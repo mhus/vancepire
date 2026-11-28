@@ -218,8 +218,9 @@ command="${1:-status}"
 [ $# -gt 0 ] && shift
 case "$command" in
     build)
-        mvn -B -ntp clean install "$@"
+        # Web dependencies first: the Maven build compiles the generated TypeScript types.
         pnpm install
+        mvn -B -ntp clean install "$@"
         pnpm -r build
         ;;
     brain)

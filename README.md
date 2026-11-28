@@ -1,82 +1,92 @@
 # 𝕧 Vancepire
 
-Eine schlanke Variante von [Vancetope](https://github.com/mhus/vance) für die Forschung an agentischen Loops: Wie
-baut man Agenten am besten? Konfiguriert wird über Dokumente.
+A slim variant of [Vancetope](https://github.com/mhus/vance) for research on agentic loops: what is the best way to
+build agents? Everything is configured through documents.
 
-Vancepire ist ein harter Fork. Es gibt keinen Abgleich mit Vancetope, keine Zusage an Stabilität und keinen
-Produktionsbetrieb: ein Server-Prozess, eine MongoDB, lokal.
+Vancepire is a hard fork. It is not kept in sync with Vancetope, it makes no promise of stability and it is not meant
+for production: one server process, one MongoDB, running locally.
 
-## Was drin ist
+Specifications, plans and other documentation in this repository are written in German.
 
-- **Brain** — der Server: Engines (`arthur`, `eddie`, `ford`, `frankie`, `marvin`, `vogon`, `zaphod`, `benjy`,
-  `hactar`, `slartibartfast`, `wonko`, `wowbagger`, `trillian`, `zem` und weitere), Recipes, Tools, Memory,
-  Workflows, Scheduler und Hooks, MCP als Client und Server.
-- **Nutrimat** — das Loop-Labor, zugleich das Referenz-Addon.
-- **Foot** — der Terminal-Client, auch als Daemon.
-- **Runner** — ein zweiter Ausführungsort für Kommandos und Dateien, austauschbar.
-- **Web-UI** — Chat, Cortex (Dokumente und Ausführung), Insights, Settings.
-- **QA** — Integrationstests, LLM-Tests, Benchmarks und das Modell-Labor unter `qa/`.
+## What is in it
 
-## Starten
+- **Brain** — the server: engines (`arthur`, `eddie`, `ford`, `frankie`, `marvin`, `vogon`, `zaphod`, `benjy`,
+  `hactar`, `slartibartfast`, `wonko`, `wowbagger`, `trillian`, `zem` and more), recipes, tools, memory, workflows,
+  scheduler and hooks, MCP as client and server.
+- **Nutrimat** — the loop laboratory, which also serves as the reference addon.
+- **Foot** — the terminal client, which can run as a daemon too.
+- **Runner** — a second, replaceable place to execute commands and work with files.
+- **Web UI** — chat, Cortex (documents and execution), insights, settings.
+- **QA** — integration tests, LLM tests, benchmarks and the model lab under `qa/`.
 
-Voraussetzungen: Java 25, Maven, Node mit pnpm, MongoDB 7 auf `localhost:27017` (Login `root`/`example`).
+## Getting started
+
+Requirements: Java 25, Maven, Node with pnpm, MongoDB 7 on `localhost:27017` (login `root`/`example`).
 
 ```bash
-docker compose up -d        # MongoDB, falls keine läuft
-scripts/dev.sh build        # Maven install und Web-Pakete
-scripts/dev.sh start        # Brain auf 9971, Web-UI auf 9961
+docker compose up -d        # MongoDB, unless one is already running
+scripts/dev.sh build        # web dependencies, Maven install and web packages
+scripts/dev.sh start        # brain on port 9971, web UI on port 9961
 ```
 
-Die lokalen Einstellungen legt das Skript beim ersten Start in `confidential/dev.env` an. Mit
-`VANCE_BOOTSTRAP_ACME=true` (Voreinstellung) entsteht der Demo-Mandant `acme`; die LLM-Schlüssel liest der Brain dann
-aus `confidential/init-settings.yaml` (Vorlage: `qa/init-settings.yaml.dist`).
+On the first start the script writes the local settings to `confidential/dev.env`. With `VANCE_BOOTSTRAP_ACME=true`
+(the default) the demo tenant `acme` is created, and the brain reads the LLM keys from
+`confidential/init-settings.yaml` (template: `qa/init-settings.yaml.dist`). The seed users and their passwords are
+listed in [`qa/configurations/README.md`](qa/configurations/README.md).
 
-Für einen eigenen Mandanten beschreibt eine Bootstrap-Datei Mandant, Admin, Settings und Runner, siehe
-[`bootstrap.example.yaml`](bootstrap.example.yaml). Der Brain liest sie über `VANCE_BOOTSTRAP_FILE`.
+For a tenant of your own, a bootstrap file describes the tenant, its admin, settings and runner, see
+[`bootstrap.example.yaml`](bootstrap.example.yaml). The brain reads it from `VANCE_BOOTSTRAP_FILE`.
 
-Der Terminal-Client:
+The terminal client:
 
 ```bash
 VANCE_BRAIN_HTTPBASE=http://localhost:9971 VANCE_BRAIN_WSBASE=ws://localhost:9971 \
   java -jar vancepire-foot/target/vancepire-foot.jar
 ```
 
-## Eine eigene Engine
+## Your own engine
 
-Engines und Tools kommen als normale Maven-Abhängigkeit dazu. `vancepire-addon-nutrimat` zeigt den ganzen Weg:
+Engines and tools are added as ordinary Maven dependencies. `vancepire-addon-nutrimat` shows the whole path:
 
-1. Ein Maven-Modul mit `vancepire-api`, `vancepire-toolpack`, `vancepire-shared` und `vancepire-brain` im Scope
+1. A Maven module with `vancepire-api`, `vancepire-toolpack`, `vancepire-shared` and `vancepire-brain` in scope
    `provided`.
-2. Eine `@AutoConfiguration`-Klasse, die das eigene Paket scannt, eingetragen in
+2. An `@AutoConfiguration` class that scans your package, listed in
    `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
-3. Eine Spring-Bean, die `ThinkEngine` implementiert. Sie meldet sich selbst bei der Engine-Registry an.
-4. Mindestens ein Recipe unter `src/main/resources/vance-defaults/_vance/recipes/`, das die Engine benennt.
-5. Optional eine Bean `VanceAddon`, damit das Addon in Insights erscheint.
-6. Das Modul in `vancepire-distribution/pom.xml` als Abhängigkeit eintragen und neu bauen.
+3. A Spring bean implementing `ThinkEngine`. It registers itself with the engine registry.
+4. At least one recipe under `src/main/resources/vance-defaults/_vance/recipes/` that names the engine.
+5. Optionally a `VanceAddon` bean, so that the addon shows up in the insights view.
+6. Add the module as a dependency in `vancepire-distribution/pom.xml` and build again.
 
-Als Erweiterungspunkte gedacht sind `ThinkEngine`, `Tool`, Recipes, Guards und das Runner-Protokoll
-(`vancepire-runner-protocol`). Für alles andere gibt es keine Kompatibilitätszusage. Die Java-Pakete heißen weiter
+The intended extension points are `ThinkEngine`, `Tool`, recipes, guards and the runner protocol
+(`vancepire-runner-protocol`). Nothing else comes with a compatibility promise. The Java packages are still named
 `de.mhus.vance`.
 
 ## Tests
 
 ```bash
-mvn install                 # Unit-Tests
-scripts/qa.sh it            # Integrationstests ohne LLM
-scripts/qa.sh all           # mit LLM-Tests (kostet Geld)
-scripts/qa.sh benchmark     # Modell-Benchmarks (kostet Geld)
+pnpm install                # once: the Maven build compiles the generated TypeScript types
+mvn install                 # unit tests
+scripts/qa.sh it            # integration tests without an LLM
+scripts/qa.sh all           # including LLM tests (costs money)
+scripts/qa.sh benchmark     # model benchmarks (costs money)
 ```
 
-## Dokumente
+The integration tests need Docker.
 
-- [`specification/`](specification/README.md) — Specs der Subsysteme; bei Widerspruch gilt der Code.
-- `planning/` — Pläne, verworfene Wege und Messungen, auch der Plan der Abtrennung (`planning/vancepire.md`).
-- `readme/` — Beschreibungen umgesetzter Teile.
-- [`CLAUDE.md`](CLAUDE.md) und `agent/` — Regeln für Menschen und Coding-Agenten.
+## Documentation
 
-Specs, Pläne und Beschreibungen stammen aus Vancetope. Einzelne Verweise zeigen auf Dateien, die hier fehlen.
+- [`specification/`](specification/README.md) — specifications of the subsystems; where they disagree with the code,
+  the code wins.
+- `planning/` — plans, rejected approaches and measurements, including the plan of the split
+  (`planning/vancepire.md`).
+- `readme/` — descriptions of implemented parts.
+- [`CLAUDE.md`](CLAUDE.md) and `agent/` — rules for humans and coding agents.
 
-## Lizenz
+Specifications, plans and descriptions originate in Vancetope. Some references point to files that are not part of this
+repository.
 
-GNU AGPLv3 (`AGPL-3.0-only`), siehe [`LICENSE.txt`](LICENSE.txt). Vancepire ist aus Vancetope hervorgegangen;
-Copyright (c) 2024-present Mike Hummel. Der Name und das Zeichen von Vancetope gehören nicht zu diesem Projekt.
+## License
+
+GNU AGPLv3 (`AGPL-3.0-only`), see [`LICENSE.txt`](LICENSE.txt). Contributions require the
+[Contributor License Agreement](CLA.md). Vancepire grew out of Vancetope; Copyright (c) 2024-present Mike Hummel. The
+name and the logo of Vancetope are not part of this project.
