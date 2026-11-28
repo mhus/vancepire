@@ -45,7 +45,7 @@
         <lanterna.version>3.1.5</lanterna.version>
         <graaljs.version>25.4.4.1.1</graaljs.version>
         <jgit.version>7.8.0.202609011348-r</jgit.version>
-        <anthropic.sdk.version>2.71.0</anthropic.sdk.version>
+        <anthropic.sdk.version>3.14.0</anthropic.sdk.version>
         <!-- swagger-parser 2.x supports both OpenAPI 3.x and Swagger 2.x. Used by
              RestApiToolPackFactory to materialise REST-API packs into Vance Tools. -->
         <swagger.parser.version>2.1.48</swagger.parser.version>
