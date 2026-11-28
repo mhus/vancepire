@@ -1,0 +1,86 @@
+# Permission policy for ScriptCapabilityBenchmark ONLY — installed as the
+# CENTRAL policy by FootProcess.startSandboxed(yaml, policyResource).
+#
+# Scoped to the one class that needs it: the foot starts per test class
+# (@BeforeAll, surefire reuseForks=false), so every other benchmark class
+# keeps running with the sandbox on and nothing allowed. Opening this for
+# the whole suite would hand host access to nine classes that never asked
+# for it.
+# A project-local file may only tighten (PermissionConfigLoader drops
+# local allow rules by design), so an allow-list has nowhere else to live.
+#
+# WHY THIS EXISTS
+# ScriptCapabilityBenchmark asks the model to write and run a script. Models
+# reach for the client route — `python3 -c …`, or writing a .py and executing
+# it — and hit a deny with nothing allowed. Measured: qwen3.6 was refused on
+# `client_exec_run` with python3, muse-glimmer on `client_file_write` of a
+# .py file. The class then scored the sandbox, not the model.
+#
+# WHY NOT --no-sandbox
+# The gate has already earned its keep here: a model in
+# PhantomToolResultBenchmark wandered into `screencapture` and
+# `tccutil reset` (see permissions-exec-echo.yaml in ai-test). Benchmarks
+# run real models against open-ended prompts on a developer machine, so the
+# blunt switch is the wrong instrument — it also drops the non-overridable
+# deny floor (~/.ssh, ~/.aws, ~/.gnupg, ~/.vancepire), which stays in force
+# with this file.
+#
+# SCOPE — AND WHAT IT DOES NOT CONTAIN
+# Interpreters plus read-only inspection. Read the deny list below as a
+# tripwire, not as a boundary: allowing an interpreter allows everything the
+# interpreter can do. `python3 -c "import urllib.request, shutil; …"` reaches
+# the network and the filesystem without ever touching curl, wget, rm — or
+# `client_file_*`, because the access happens inside the interpreter process
+# and never passes the gate. The path rules and the non-overridable deny floor
+# (~/.ssh, ~/.aws, ~/.gnupg, ~/.vancepire) do not apply to it either.
+#
+# That is accepted here, deliberately: this class exists to measure whether a
+# model can write and run a script, which is the same capability. What the
+# deny list buys is the ACCIDENT — a model reaching for `screencapture` or a
+# package installer as an obvious next step gets stopped and the attempt lands
+# in the trace as a measured signal. What it does not buy is protection from a
+# model that goes through the interpreter, and no regex list can.
+#
+# If real containment is wanted, the lever is OS-level and already specified:
+# `permissions.exec.isolation` with a `mode: custom` wrapper
+# (bwrap / sandbox-exec / container) — see specification/public/foot-sandbox.md.
+# Until that is configured here, treat a benchmark run as code execution on
+# this machine, because that is what it is.
+permissions:
+  commands:
+    allow:
+      # Script execution — the capability under test.
+      - "^python3?( |$)"
+      - "^node( |$)"
+      # Trivial inspection a model uses to verify its own work.
+      - "^echo( |$)"
+      - "^cat( |$)"
+      - "^ls( |$)"
+      - "^pwd( |$)"
+      - "^sleep( |$)"
+    deny:
+      # Tripwires for the accidental route, not a boundary — see SCOPE above.
+      # These showed up in real benchmark runs or are the obvious next step a
+      # model reaches for; an interpreter bypasses every one of them.
+      - "screencapture"
+      - "tccutil"
+      - "curl"
+      - "wget"
+      - "ssh"
+      - "scp"
+      - "(^|/)(rm|sudo|chmod|chown)( |$)"
+      - "(pip|npm|brew|apt|apt-get)( |$)"
+  paths:
+    allow:
+      # `**` — NOT a wildcard over the whole filesystem. PermissionPaths
+      # expands a relative pattern against the foot's CWD, which IS its
+      # working directory, so this reads as "<workdir>/**": everything the
+      # benchmark writes, nothing outside it. $HOME stays denied and the
+      # non-overridable floor (~/.ssh, ~/.aws, ~/.gnupg, ~/.vancepire)
+      # applies regardless.
+      #
+      # The first attempt used "**/qa/benchmark/target/**" and silently
+      # matched nothing: relative patterns are prefixed with the CWD, so it
+      # expanded to "<workdir>/**/qa/benchmark/target/**". client_file_write
+      # was refused all night while the policy looked correct.
+      - "**"

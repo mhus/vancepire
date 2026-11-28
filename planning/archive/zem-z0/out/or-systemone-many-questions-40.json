@@ -1,0 +1,185 @@
+{
+  "target": "or-systemone",
+  "case": "many-questions-40",
+  "url": "https://openrouter.ai/api/v1/systemone",
+  "request": "<large>",
+  "response": {
+    "status": 200,
+    "ms": 393,
+    "body": {
+      "model": "typesafe/jev-1.13-20260917",
+      "answers": {
+        "q0": {
+          "type": "noul",
+          "noul": 0.02
+        },
+        "q1": {
+          "type": "noul",
+          "noul": 0.06
+        },
+        "q2": {
+          "type": "noul",
+          "noul": 0.42
+        },
+        "q3": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q4": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q5": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q6": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q7": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q8": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q9": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q10": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q11": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q12": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q13": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q14": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q15": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q16": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q17": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q18": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q19": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q20": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q21": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q22": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q23": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q24": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q25": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q26": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q27": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q28": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q29": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q30": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q31": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q32": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q33": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q34": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q35": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q36": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q37": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q38": {
+          "type": "noul",
+          "noul": 0.01
+        },
+        "q39": {
+          "type": "noul",
+          "noul": 0
+        }
+      },
+      "usage": {
+        "input_tokens": 998,
+        "output_tokens": 714,
+        "cost": 4.1916e-05
+      },
+      "id": "gen-dec-1791790156-HiBUQfkfRpAzOQmZtWyT",
+      "provider": "TypeSafe"
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

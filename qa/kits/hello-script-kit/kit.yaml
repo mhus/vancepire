@@ -1,0 +1,13 @@
+name: hello-script-kit
+description: |
+  Static fixture for HelloScriptSkillE2ETest. Ships one skill that
+  declares a BRAIN-target script under
+  {@code documents/skills/hello-script/scripts/greet.js}. When the
+  skill is active, the script gets mounted as the virtual tool
+  {@code skill_hello-script__greet}. The skill body instructs the
+  LLM to call that tool whenever the user asks for a greeting.
+
+  Pure plumbing test — no LLM judgement involved beyond "use the
+  named tool". Proves the §13 Phase-2 tool-mount end-to-end.
+version: "1.0"
+hasEncryptedSecrets: false

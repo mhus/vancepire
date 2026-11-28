@@ -1,0 +1,9 @@
+ ______     ______     ______     __     __   __
+/\  == \   /\  == \   /\  __ \   /\ \   /\ "-.\ \
+\ \  __<   \ \  __<   \ \  __ \  \ \ \  \ \ \-.  \
+ \ \_____\  \ \_\ \_\  \ \_\ \_\  \ \_\  \ \_\\"\_\
+  \/_____/   \/_/ /_/   \/_/\/_/   \/_/   \/_/ \/_/
+
+Vancepire Brain
+Copyright (c) 2024-present Mike Hummel. Licensed under the GNU AGPLv3, without warranty.
+Source: https://github.com/mhus/vancepire

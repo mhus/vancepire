@@ -1,0 +1,136 @@
+# Pattern-based defaults for the per-model quirk fields
+# (ModelInfo.messageParser, ModelInfo.outputTokenParam). Applies
+# whenever a per-model YAML under _vance/model/<provider>/<model>.yaml
+# does not explicitly set the field — the bundled file is the global
+# fallback, so we maintain one entry per known quirk family instead of
+# touching every provider directory.
+#
+# Resolution cascade (outermost → innermost; innermost wins):
+#   1. Project / tenant / _vance YAML overrides (per-model)
+#   2. Bundled per-model YAML (per-model)
+#   3. THIS FILE (cross-provider pattern)
+#   4. null  (no parser — pass through)
+#
+# Matching: case-insensitive glob over the model wire name.
+#   *  zero-or-more characters
+#   ?  exactly one character
+# Resolution is per field: the first matching rule that carries the
+# requested field wins, so a messageParser-only rule does not shadow a
+# later outputTokenParam rule for the same model.
+#
+# `fimTemplate` — the Fill-In-the-Middle prompt shape of a
+# completion-trained model family. Markers `{prefix}` and `{suffix}`
+# are spliced with the text before/after the cursor; the model's own
+# FIM control tokens are part of the template because the families
+# genuinely differ (Qwen <fim_*>-tokens, DeepSeek <|fim▁*|>-tokens,
+# Codestral [PREFIX]/[SUFFIX]/[MIDDLE]). Consumed by
+# FimCompletionService when `ai.alias.default.fim` points at the
+# model. Absent = the model has no known FIM shape and must not be
+# routed FIM traffic.
+#
+# Adding a new rule = add an entry here. The corresponding parser bean
+# must already be registered (de.mhus.vance.brain.ai.parser package).
+# A name without a registered bean produces a WARN log line at boot
+# but is otherwise harmless — the response simply passes through.
+
+rules:
+  # DeepSeek-V4 family: strict OpenAI-compatible endpoints reject
+  # their own previous output when function.arguments carries
+  # trailing garbage. The parser round-trips through Jackson with
+  # FAIL_ON_TRAILING_TOKENS=false so the garbage drops out.
+  - match: "deepseek-v4*"
+    messageParser: "deepseek-v4"
+
+  # GLM-5.x family (Zhipu, via cortecs): the model occasionally emits
+  # structurally invalid JSON in function.arguments — observed
+  # signature is an unquoted string value ({"glob": "...", "path":
+  # repos/vance"} — the value has no opening quote). The cortecs
+  # STREAMING deserializer then rejects its own replayed output for the
+  # whole request, surfaced misleadingly as `messages[N]: missing field
+  # content` (HTTP 400), which kills the turn. The "deepseek-v4" bean is
+  # the generic ToolArgumentNormalizer (name is historical) — its
+  # round-trip collapses structurally-invalid args to "{}", which the
+  # gateway accepts. Confirmed against api.cortecs.ai/v1 glm-5.2.
+  - match: "glm-*"
+    messageParser: "deepseek-v4"
+
+  # Gemma-4 family hosted via LM Studio / llama.cpp HTTP: emits tool
+  # calls as plain assistant text in a Gemma-internal pseudo-JSON
+  # shape with <|"|> as the string delimiter, instead of populating
+  # the structured tool_calls field. The parser synthesizes a real
+  # ToolExecutionRequest so engines (Arthur, Eddie, Ford, Vogon) see
+  # the same shape as for structured-output-capable models.
+  - match: "gemma-4*"
+    messageParser: "gemma4"
+
+  # OpenAI reasoning models (o-series, gpt-5 and newer) speak a
+  # narrower Chat-Completions dialect. Two deviations, both hard
+  # HTTP 400s, both verified 2026-08-10 against openai:gpt-5.6-sol
+  # (ModelWireProbeAiTest — that run is what these lists encode):
+  #
+  #   "Unsupported parameter: 'max_tokens' is not supported with this
+  #    model. Use 'max_completion_tokens' instead."
+  #   "Unsupported value: 'temperature' does not support 0.2 with this
+  #    model. Only the default (1) value is supported."
+  #   "Unsupported parameter: 'top_p' / 'presence_penalty' / 'stop'
+  #    is not supported with this model."
+  #
+  # `seed` and the output cap under its new name are accepted, so the
+  # lists stay narrow. Dropping an unsupported knob costs sampling
+  # control; sending it costs the whole turn — hence drop.
+  #
+  # Only OpenAI proper (and gateways tracking its current API) speak
+  # this dialect, so it stays a family pattern rather than a
+  # provider-wide switch. The globs match the bare wire names OpenAI
+  # uses; a gateway that prefixes them ("openai/gpt-5") needs the
+  # fields in its own model YAML.
+  #
+  # Third deviation, gpt-5 only: the model reasons by default and then
+  # refuses to do so alongside function tools —
+  #
+  #   "Function tools with reasoning_effort are not supported for
+  #    gpt-5.6-sol in /v1/chat/completions. To use function tools, use
+  #    /v1/responses or set reasoning_effort to 'none'."
+  #
+  # Every engine turn carries a tool manifest, so "no reasoning" has to
+  # be said out loud rather than by omitting the field. The o-series
+  # predates the 'none' value and must NOT get this line.
+  - match: "gpt-5*"
+    outputTokenParam: "max_completion_tokens"
+    unsupportedParams: ["temperature", "top_p", "frequency_penalty", "presence_penalty", "stop"]
+    reasoningEffortWhenOff: "none"
+  - match: "o1*"
+    outputTokenParam: "max_completion_tokens"
+    unsupportedParams: ["temperature", "top_p", "frequency_penalty", "presence_penalty", "stop"]
+  - match: "o3*"
+    outputTokenParam: "max_completion_tokens"
+    unsupportedParams: ["temperature", "top_p", "frequency_penalty", "presence_penalty", "stop"]
+  - match: "o4-mini*"
+    outputTokenParam: "max_completion_tokens"
+    unsupportedParams: ["temperature", "top_p", "frequency_penalty", "presence_penalty", "stop"]
+
+  # Gemini 2.5 family: intermittently emits tool calls as `tool_code`
+  # pseudo-code in the assistant text (fenced ```tool_code``` block or a
+  # bare `tool_code: name(args)` line) instead of a structured tool_call —
+  # even for properly declared functions, and even though the prompt
+  # forbids it. It then narrates success while nothing ran (observed
+  # 2026-07-01: workspace page never created). The parser rewrites those
+  # pseudo-calls into real ToolExecutionRequests.
+  - match: "gemini-2.5*"
+    messageParser: "gemini-tool-code"
+
+  # ── Fill-In-the-Middle families ──────────────────────
+  # Completion-trained code models (Qwen2.5/Qwen3-Coder, DeepSeek-Coder,
+  # Codestral, StarCoder) fill a hole between prefix and suffix when the
+  # request carries their family's control tokens. vLLM / llama.cpp /
+  # LM Studio accept the token sequence as a plain user message over
+  # the OpenAI-compatible chat wire, so no separate completion endpoint
+  # is needed — the template is the whole prompt.
+  - match: "qwen*coder*"
+    fimTemplate: "<fim_prefix>{prefix}<fim_suffix>{suffix}<fim_middle>"
+  - match: "deepseek-coder*"
+    fimTemplate: "<|fim▁begin|>{prefix}<|fim▁hole|>{suffix}<|fim▁end|>"
+  - match: "codestral*"
+    fimTemplate: "[PREFIX]{prefix}[SUFFIX]{suffix}[MIDDLE]"
+  - match: "starcoder*"
+    fimTemplate: "<fim_prefix>{prefix}<fim_suffix>{suffix}<fim_middle>"

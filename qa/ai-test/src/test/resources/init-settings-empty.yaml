@@ -1,0 +1,13 @@
+# Intentionally-empty init-settings file for the integration-test lane.
+#
+# `scripts/qa.sh` (default) and `scripts/qa.sh it` point VANCE_INIT_SETTINGS_FILE at this file
+# (absolute path). InitSettingsLoader.locateFile() matches it as a regular file
+# and returns immediately — it therefore NEVER falls back to the conventional
+# confidential/init-settings.yaml, so no LLM provider credentials get seeded.
+#
+# Effect: the brain boots with zero provider keys. Integration tests (@Tag("it"))
+# don't call any model, so they pass; an accidentally-mistagged LLM test would
+# fail fast (no provider) instead of silently spending real tokens.
+#
+# This file MUST stay empty of settings (comments only). YAML parses it to null,
+# which the loader logs as "empty; nothing to apply".

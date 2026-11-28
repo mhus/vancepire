@@ -1,0 +1,20 @@
+{
+  "name": "@vance/runner-registry",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared runtime registry for document Run adapters; the host (vance-face) populates it at boot.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": ["src"],
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "vue": "^3.5.43"
+  }
+}

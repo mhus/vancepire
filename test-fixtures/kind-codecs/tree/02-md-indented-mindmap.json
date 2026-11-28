@@ -1,0 +1,30 @@
+{
+  "description": "markdown bullet-less indented mindmap, root((X)) wrapper stripped",
+  "mime": "text/markdown",
+  "input": "---\nkind: tree\n---\nroot((Ideas))\n  Branch 1\n  Branch 2\n    Leaf\n",
+  "expected": {
+    "$meta": {
+      "kind": "tree"
+    },
+    "items": [
+      {
+        "text": "Ideas",
+        "children": [
+          {
+            "text": "Branch 1",
+            "children": []
+          },
+          {
+            "text": "Branch 2",
+            "children": [
+              {
+                "text": "Leaf",
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

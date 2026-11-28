@@ -1,0 +1,3 @@
+# LLM-lane test classes that qa-llm-usage.sh skips when no classes are given.
+# Format: <ClassName> # <reason>. Explicitly named classes still run.
+CreatorSourceAnalysisLlmTest # clones github.com/mhus/vancepire, which is not published yet

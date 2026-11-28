@@ -1,0 +1,63 @@
+# Server build check — Java 25 / Maven reactor at the repo root.
+#
+# When it runs:
+#   - push to ANY branch (feature + dependabot) → always, if Java sources changed
+#   - push to main                              → only if the commit message
+#                                                 contains the keyword [ci]
+#   - manual "Run workflow"                     → always (workflow_dispatch)
+#
+# The main-gate keeps everyday WIP commits on main from building on every push,
+# while Dependabot PRs (on their own branches) are always verified. Change the
+# `if:` below to `github.event_name == 'workflow_dispatch'` for manual-only.
+
+name: build-server
+
+on:
+  push:
+    paths:
+      - "pom.xml"
+      - ".mvn/**"
+      - "plugins/**"
+      - "vancepire-*/**"
+      - ".github/workflows/build-server.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: build-server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Non-main branches + manual runs always build; main only with [ci].
+    if: >-
+      github.event_name != 'push'
+      || github.ref != 'refs/heads/main'
+      || contains(github.event.head_commit.message, '[ci]')
+    runs-on: ubuntu-latest
+    steps:
+      # Full history (fetch-depth: 0): the Spotless format check bound to
+      # `validate` ratchets against `origin/main` and needs the ref to
+      # resolve — with the default depth-1 checkout of a feature branch,
+      # origin/main does not exist and the build fails on ref resolution.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # clean install (not verify) mirrors `mvn install` — the in-reactor
+      # generate-java-to-ts plugin must be installed to ~/.m2 before vance-api
+      # consumes it. -DskipTests still compiles test sources (catches API
+      # breaks) but skips execution, so a green build means "it compiles and
+      # packages". Drop -DskipTests to also run the unit tests.
+      #
+      # -Dskip.pnpm=true: this Java-only runner has no pnpm/Node on PATH, so
+      # skip vance-api's post-generate `pnpm build` of @vance/generated. The
+      # TypeScript dist/ is (re)built by the separate build-client.yml workflow.
+      - name: Build (mvn clean install)
+        run: mvn -B -ntp clean install -DskipTests -Dskip.pnpm=true

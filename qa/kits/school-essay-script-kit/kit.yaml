@@ -1,0 +1,22 @@
+name: school-essay-script-kit
+description: |
+  Script-orchestrated alternative to the Slartibartfast-driven
+  school-essay kit. Same domain — a Klasse 9-10 Pro/Contra essay
+  with five chapters + sources + final consolidation under essay/ —
+  but the persistence + assembly path is a deterministic JavaScript
+  skill-script instead of a Slart-generated Vogon strategy.
+
+  Division of labour:
+    - LLM (Ford-worker, skill active) does the creative work:
+      web_search research, argument extraction, drafting each
+      chapter in its own reply.
+    - Script (skill_school-essay-script__assemble) handles the
+      deterministic side: persisting each chapter under
+      essay/chapters/<NN>-<slug>.md, the sources list, the research
+      question, and concatenating the chapters into essay/final-essay.md.
+      No LLM call inside the script — pure dispatch to doc_write.
+
+  Same OUTPUT.md contract as kits/school-essay/, so downstream
+  consumers (validators, tooling) see the identical file layout.
+version: "1.0"
+hasEncryptedSecrets: false

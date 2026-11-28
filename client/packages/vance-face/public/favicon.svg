@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Vancepire favicon. Mark = mathematical double-struck small "v"
+       (U+1D567), outlined from STIX Two Math so the SVG renders
+       identically on every device. -->
+  <rect width="1024" height="1024" rx="180" fill="#ffffff"/>
+  <path fill="#1e3a8a"
+        transform="matrix(1.576 0 0 -1.576 131.4 871.3)"
+        d="M474 456H426L299 96H296L170 455H9L174 0H311ZM270 42H204L73 412H139Z"/>
+</svg>

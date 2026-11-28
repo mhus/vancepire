@@ -1,0 +1,77 @@
+# Benjy coding recipe — full pipeline for iterative coding tasks on
+# small/local models. Adds the stages the default recipe leaves off:
+# a mechanical check (exec command, ground truth), the reflect gate
+# before DONE and escalation to a bigger worker (Frankie's `coding`)
+# when an item keeps failing.
+#
+# The check command is deliberately NOT set here: a wrong default would
+# fail every run's checks. Projects pin it via their own recipe override
+# document (_vance/recipes/benjy-coding.yaml in the project) or via
+# spawn params. Without a check command the coding chain degrades to
+# do → evaluate → close (evaluate still judges against criteria).
+
+title: "Benjy Coding"
+listed: true
+category: coding
+description: |
+  Iterative coding orchestration: Benjy decomposes the goal into items,
+  delegates each to a focused coding worker, verifies mechanically
+  (check command), evaluates against acceptance criteria, reflects on
+  the goal before DONE and escalates stuck items to the Frankie coding
+  worker. Pin `features.check.command` to your project's build/test
+  command (project recipe override or spawn params).
+
+engine: benjy
+
+params:
+  doRecipe: benjy-do-coding
+  taskTypes: [info, coding, planning, analysis]
+  features:
+    interpret:
+      recipe: benjy-interpret
+    route:
+      recipe: benjy-route
+    evaluate:
+      recipe: benjy-evaluate
+    reflect:
+      recipe: benjy-reflect
+    escalation:
+      # Fehlerbasierte Eskalation (§17): fires when the small model
+      # fails, not when the task is trivial. Delegation target is
+      # Frankie's coding worker — the big sibling.
+      recipe: coding
+    # check: { command: "<your build/test command>" }  ← project pins this
+  # Safety nets (§6): stagnation counts tasks without observable progress;
+  # the reflect convergence cap parks after repeated 'not achieved' verdicts.
+  # Exhaustion is a checkpoint question, not a terminal verdict.
+  maxStagnation: 15
+  maxReflectNo: 3
+  maxItemAttempts: 3
+  maxWallclockMinutes: 30
+  maxTokens: 2000000
+  maxToolCalls: 15
+  # Structural cap on items committed per batch (interpret / split / revise);
+  # the rest arrives via reflect-gaps → route. Raise for tasks whose structure
+  # is evident from the task text; keep low for small models on open-ended work.
+  maxInitialItems: 5
+  workTarget:
+    kind: RUNNER
+
+# Facelift desktop app — CLIENT dispatch like the foot profile of the
+# frankie coding recipe: the desktop app registers the client_file_* /
+# client_exec_* backends on its session when the user released them per
+# account. The default (web) stays on the project's runner.
+profiles:
+  desktop:
+    params:
+      workTarget:
+        kind: CLIENT
+    promptPrefixAppend: |
+      You are connected to the Facelift desktop app. The CLIENT work
+      target is the user's machine through the app's sandboxed tool
+      bridge: every file or exec call may surface a native permission
+      dialog the user has to approve — a denied call reports
+      denyReason, so respect it instead of retrying.
+tags:
+  - worker
+  - coding

@@ -1,0 +1,35 @@
+{
+  "target": "or-systemone",
+  "case": "bad-model",
+  "url": "https://openrouter.ai/api/v1/systemone",
+  "request": {
+    "model": "typesafe/does-not-exist",
+    "state": {
+      "message": "My card was charged twice for the same order and I need a refund.",
+      "channel": "support"
+    },
+    "questions": {
+      "q": {
+        "type": "noul",
+        "instructions": "Is this a billing-related request?",
+        "criteria": {
+          "true": "The message concerns a charge, payment, invoice, or refund.",
+          "false": "The message does not concern billing."
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 400,
+    "ms": 106,
+    "body": {
+      "error": {
+        "message": "Model typesafe/does-not-exist does not exist",
+        "code": 400
+      }
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}

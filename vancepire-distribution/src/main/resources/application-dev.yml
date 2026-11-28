@@ -1,0 +1,29 @@
+server:
+  port: 9991
+
+# Local development profile (--spring.profiles.active=dev). It lives in this
+# bundle, not in vancepire-brain, so no production artifact carries these
+# throwaway defaults.
+vance:
+  language:
+    # Dev default: German. Assistant + content default to 'de' when no
+    # chat.language / content.language scope setting picks a language
+    # (see application.yml for the property doc).
+    default: de
+  encryption:
+    # Local IDE/dev default so this profile boots without setting
+    # VANCE_ENCRYPTION_PASSWORD. Deliberately NOT "changeit" (the service
+    # rejects that publicly-known key); production application.yml carries
+    # no default and fails fast if the env var is unset (code-review F4).
+    password: ${VANCE_ENCRYPTION_PASSWORD:vance-local-dev}
+  web:
+    # The face dev server paired with this brain (`pnpm dev:1`, FACE_PORT
+    # 9901). Links the brain hands out are built from this — it must be the URL
+    # the browser and MCP clients actually use.
+    public-base-url: ${VANCE_WEB_PUBLICBASEURL:http://localhost:9901}
+
+logging:
+  file:
+    name: vance-brain.log
+  level:
+    de.mhus.vance: TRACE

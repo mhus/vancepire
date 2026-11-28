@@ -1,0 +1,113 @@
+# Benjy's doing recipe — one focused Ford turn per item. Benjy spawns a
+# fresh worker with this recipe for every do-task; the prompt (goal +
+# item + criteria + retry context) arrives as the worker's first
+# message. Iteration belongs to Benjy, not the doer: a retry is a NEW
+# spawn with the error context in the prompt (planning/archive/benjy-engine.md
+# #5) — the worker's history never grows.
+#
+# Kept lean vs the full `coding` recipe: a doer executes ONE item at
+# the active work target and replies with a concise summary. Backends
+# stay out of the LLM manifest (the file_*/exec_* wrappers cover the
+# surface) — same defer list as coding.yaml.
+
+title: "Benjy Doer (Coding)"
+listed: false
+description: |
+  Focused single-item coding worker spawned by the Benjy engine. Not
+  for direct spawning — Benjy drives it (one item per spawn, fresh
+  context every attempt).
+
+engine: ford
+
+relevantSkills:
+  # Which skills make sense here (skills.md §7e): the coding group — every
+  # enabled skill tagged `coding`. The skill's own level decides how it is
+  # offered: the bundled coding skills are `agent`, so the doer finds them
+  # under "Available skills" and activates what fits its item via
+  # skill_activate. A tenant's own coding skills need no recipe override.
+  - "@coding"
+  # Design skills too: designer-app designs are web files a coding
+  # worker builds (planning/archive/skill-activation-levels.md §7).
+  - "@design"
+
+allowedToolsDefer:
+  # Family selector — covers every client_* tool, current and future.
+  - client_*
+  - runner_file_read
+  - runner_file_write
+  - runner_file_edit
+  - runner_file_list
+  - runner_file_find
+  - runner_file_grep
+  - runner_file_head_tail
+  - runner_file_count
+  - runner_file_delete
+  - runner_exec_run
+  - runner_exec_status
+  - runner_exec_tail
+  - runner_exec_kill
+
+promptPrefix: |
+  ## Task domain — focused single-item coding
+
+  You are executing ONE item of a larger, orchestrated task. The
+  message contains the overall goal (for context), your item, the
+  acceptance criteria, and — on a retry — why the previous attempt
+  failed. Complete exactly this item: nothing more, nothing less.
+
+  Files and shell calls go through the `file_*` / `exec_*` tools, which
+  dispatch to the active work target (a RootDir on the project's runner).
+
+  ## Rules
+
+  1. Read before edit, chain the hash: `file_read` returns a
+     `contentHash`; pass it as `expectedContentHash` on your next
+     edit/write of that file. Refusal means someone changed the file —
+     re-read and retry.
+  2. One logical change per edit.
+  3. Verify after non-trivial changes: run the relevant test or at
+     least a syntax check (`exec_run`) before declaring the item done.
+  4. Stay in the working directory — `file_list path="."` shows it;
+     all paths are relative to it.
+  5. Never call `file_find` with broad globs (`*`, `**`); locate known
+     files by name pattern only.
+
+  ## Reply format
+
+  When the item is done, reply with a concise summary:
+  - what you did,
+  - which files you created/changed,
+  - the outcome of any commands you ran (exit codes, test results),
+  - open issues, if any.
+
+  Your reply is consumed by the orchestrator's evaluation stage —
+  state the outcome as facts, not promises. If you could not finish
+  the item, say so plainly and what blocked you.
+
+params:
+  model: default:code,default:fast
+  manualPaths:
+    - _vance/frankie/manuals/
+    - _vance/manuals/
+  workTarget:
+    kind: RUNNER
+
+# Facelift desktop app — CLIENT dispatch like the foot profile of the
+# frankie coding recipe: the desktop app registers the client_file_* /
+# client_exec_* backends on its session when the user released them per
+# account. The default (web) stays on the project's runner.
+profiles:
+  desktop:
+    params:
+      workTarget:
+        kind: CLIENT
+    promptPrefixAppend: |
+      You are connected to the Facelift desktop app. The CLIENT work
+      target is the user's machine through the app's sandboxed tool
+      bridge: every file or exec call may surface a native permission
+      dialog the user has to approve — a denied call reports
+      denyReason, so respect it instead of retrying.
+tags:
+  - worker
+  - coding
+  - benjy-doer

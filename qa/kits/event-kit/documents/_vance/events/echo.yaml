@@ -1,0 +1,16 @@
+description: "Event-kit fixture: synchronous script event that returns its result."
+
+script:
+  source: document
+  path: _vance/scripts/echo.js
+
+methods: [POST]
+
+# Auth is mandatory. Inline token — testfriendly; production events use
+# auth.tokenSetting (see specification/public/events.md §5.2).
+auth:
+  token: event-kit-secret
+
+# Left unstated on purpose: a script event defaults to synchronous, which
+# is exactly what this fixture is here to demonstrate.
+# async: false

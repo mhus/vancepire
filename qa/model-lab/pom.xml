@@ -1,0 +1,85 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.mhus.vance</groupId>
+        <artifactId>vancepire-qa</artifactId>
+        <version>0.7.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vancepire-model-lab</artifactId>
+    <name>model-lab</name>
+    <description>Model behaviour laboratory. Talks straight to a provider endpoint over HTTP — no brain, no Spring context, no Mongo, no foot. Where qa/benchmark asks "how good is this model", model-lab asks "which part of the prompt causes this behaviour": it builds a scenario the size of a real Arthur turn, provokes the effect, then ablates prompt components to attribute it. Manual-only (@Tag("manual")); needs a running local provider.</description>
+    <packaging>jar</packaging>
+
+    <dependencies>
+        <!-- Deliberately minimal. Adding vancepire-brain here would defeat the
+             purpose: the point is a prompt we control byte-for-byte, not one
+             assembled by twenty services. Real prompts and the tool surface
+             are READ from the repo (see RepoPaths), never re-declared. -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Not used for mocking — the parent's Surefire argLine carries
+             `-javaagent:${org.mockito:mockito-core:jar}`, and that property is
+             only populated when mockito-core resolves in this module. Sibling
+             modules get it transitively via spring-boot-starter-test, which
+             this module deliberately does not pull in. Without it the forked
+             test JVM refuses to start. -->
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <!-- Where the ToolSurfaceDumpE2ETest output lands.
+                             Produce it with `scripts/qa.sh ToolSurfaceDumpE2ETest`. -->
+                        <vance.lab.tool-surface>${project.basedir}/../ai-test/target/tool-surface/tool-surface.json</vance.lab.tool-surface>
+                        <vance.lab.report-dir>${project.basedir}/reports</vance.lab.report-dir>
+                    </systemPropertyVariables>
+                    <!-- VANCE_LAB_BASE_URL (provider host) and
+                         VANCE_LAB_MODELS (comma-separated model list) are read
+                         straight from the environment by the tests, which carry
+                         their own defaults. Do NOT re-declare them here as
+                         <environmentVariables>${env.X}</environmentVariables>:
+                         Maven leaves an undefined ${env.X} as that literal
+                         string, Surefire then hands the fork a non-blank value,
+                         and the tests' defaults never apply — every measurement
+                         runs against the host "${env.VANCE_LAB_BASE_URL}". -->
+                    <!-- One fork: every test in this module talks to the same
+                         local provider. Parallel forks would contend for its
+                         GPU and its prompt-prefix cache, and both distort the
+                         token counts this module exists to measure. -->
+                    <forkCount>1</forkCount>
+                    <reuseForks>true</reuseForks>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

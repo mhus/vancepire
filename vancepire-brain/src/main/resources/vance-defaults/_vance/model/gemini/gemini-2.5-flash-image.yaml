@@ -1,0 +1,18 @@
+# Gemini 2.5 Flash Image ("Nano Banana") — current `default:image`.
+kind: image
+maxInputReferences: 1
+timeoutSeconds: 90
+supportedAspectRatios:
+- '1:1'
+- '2:3'
+- '3:2'
+- '3:4'
+- '4:3'
+- '4:5'
+- '5:4'
+- '9:16'
+- '16:9'
+- '21:9'
+costPerImage:
+  standard: 0.039
+maxPromptChars: 480

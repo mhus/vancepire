@@ -1,0 +1,24 @@
+# QA config — `_acme-automaton` service account on the seeded `acme`
+# tenant. Auth-only: foot daemons don't open a session, so no
+# bootstrap.project-id is needed here — the `--project=<p>` CLI flag
+# of vance-foot decides which project the daemon registers in.
+#
+# Seeded by BootstrapBrainService on brain startup.
+#
+# Usage:
+#   ./deployment/local/vance-daemon <project> <daemonName>
+#
+# or directly:
+#   java -jar vancepire-foot.jar \
+#       --config qa/configurations/_acme-automaton.yaml \
+#       -d --project=<p> --name=<x>
+vance:
+  brain:
+    http-base: http://localhost:9971
+    ws-base: ws://localhost:9971
+  auth:
+    tenant: acme
+    username: _acme-automaton
+    password: anvils-fall-down
+  client:
+    version: 0.1.0

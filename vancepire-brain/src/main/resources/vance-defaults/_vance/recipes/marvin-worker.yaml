@@ -1,0 +1,22 @@
+description: |
+  Marvin v2 worker contract. The Marvin engine itself drives every
+  WORKER node through the five-phase state machine
+  (SCOPE → REFLECT → POST_CHILDREN → CONCLUDE → VALIDATE); the
+  engine is the actual driver, this recipe just supplies the
+  shared system prompt that explains the phases and the live
+  PLAN snapshot mechanic to the LLM.
+
+  This recipe is referenced by name from MarvinEngine.WORKER_RECIPE_NAME
+  but isn't spawned as a regular Ford process — its prompt is read
+  through the document cascade at prompts/marvin-worker-system.md.
+
+  Listed here so the recipe registry can surface it and so model /
+  thinking-budget defaults can be overridden per project.
+engine: marvin
+params:
+  model: default:marvin-worker,default:analyze
+  thinking: high
+tags:
+  - marvin
+  - worker
+  - engine-default

@@ -1,0 +1,31 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.mhus.vance</groupId>
+        <artifactId>vancepire</artifactId>
+        <version>0.7.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vancepire-qa</artifactId>
+    <name>qa</name>
+    <description>Quality assurance — aggregator for end-to-end test modules. Intentionally NOT part of the main reactor: tests here boot brain + foot + Mongo testcontainer and are too heavy for every regular build. Run via `scripts/qa.sh`.</description>
+    <packaging>pom</packaging>
+
+    <properties>
+        <!-- PMD is inherited from the vance parent but skipped here: qa/
+        is test sources plus sandbox code (model-lab) — bug-pattern
+        analysis adds nothing to E2E tests that the product trees already
+        carry. See agent/build-test.md. -->
+        <pmd.skip>true</pmd.skip>
+    </properties>
+
+    <modules>
+        <module>ai-test</module>
+        <module>benchmark</module>
+        <module>model-lab</module>
+    </modules>
+
+</project>

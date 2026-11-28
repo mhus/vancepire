@@ -1,0 +1,11 @@
+contextWindowTokens: 1047576
+defaultMaxOutputTokens: 8192
+size: SMALL
+capabilities:
+- vision
+pricing:
+  currency: USD
+  inputPerMTok: 0.1
+  outputPerMTok: 0.4
+  cacheReadPerMTok: 0.025
+  cacheWritePerMTok: 0.0

@@ -1,0 +1,18 @@
+# QA config — Wile E. Coyote on the seeded `acme` tenant.
+# Seeded by de.mhus.vance.brain.bootstrap.BootstrapBrainService on brain startup.
+#
+# Usage:
+#   mvn -o exec:java -pl vance-cli \
+#     -Dexec.args="chat --config ../../qa/configurations/wile.coyote.yaml"
+vance:
+  brain:
+    http-base: http://localhost:9971
+    ws-base: ws://localhost:9971
+  auth:
+    tenant: acme
+    username: wile.coyote
+    password: acme-rocket
+  client:
+    version: 0.1.0
+  bootstrap:
+    project-id: _user_wile.coyote

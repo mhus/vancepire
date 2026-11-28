@@ -1,0 +1,29 @@
+{
+  "target": "ollama",
+  "case": "state-null",
+  "url": "http://localhost:11434/v1/systemone",
+  "request": {
+    "model": "nimble",
+    "state": null,
+    "questions": {
+      "q": {
+        "type": "noul",
+        "instructions": "Is this a billing-related request?",
+        "criteria": {
+          "true": "The message concerns a charge, payment, invoice, or refund.",
+          "false": "The message does not concern billing."
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 400,
+    "ms": 3,
+    "body": {
+      "error": "state: must be a string, object, or array"
+    },
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    }
+  }
+}

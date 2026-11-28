@@ -1,0 +1,205 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.mhus.vance</groupId>
+        <artifactId>vancepire-qa</artifactId>
+        <version>0.7.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vancepire-ai-test</artifactId>
+    <name>ai-test</name>
+    <description>End-to-end tests that boot brain (in-process) and foot (subprocess) against a fresh Mongo testcontainer. Drives the system through the foot debug REST endpoint. Used by Claude / other LLM agents to iterate on implementation and prompts.</description>
+    <packaging>jar</packaging>
+
+    <properties>
+        <testcontainers.version>1.21.3</testcontainers.version>
+    </properties>
+
+    <dependencies>
+
+        <!-- Brain runs in-process inside the test JVM via @SpringBootTest. -->
+        <!-- NOTE: vancepire-anus must NEVER be a dependency of this module. Anus is
+             a second Spring application: its application.yml would shadow the
+             brain's (Spring Boot loads only the first one on the classpath).
+             Anus-context E2E lives in qa/anus-test instead. -->
+        <!-- Nutrimat — the experimental loop-lab engines (nutrimat-janx and
+             friends) register their ThinkEngine beans from this addon; the
+             E2E loop tests need it on the brain test classpath. -->
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-addon-nutrimat</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-brain</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- The runner, started in-process by InProcessRunner: the brain has no workspace of its
+             own any more, so file and exec work in the E2E tests goes to this runner. -->
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-runner</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <!-- The runner's standalone logger; the brain logs through logback. -->
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>slf4j-simple</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- Foot is exec'd as a subprocess from its built jar. We declare the
+             dependency so the local Maven repo carries an up-to-date artefact;
+             the executable jar is consumed by ProcessBuilder, not on the
+             classpath. Build vancepire-foot via `mvn install` before `scripts/qa.sh`. -->
+
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-foot</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Plain classes of the same module (the main artefact is a boot fat
+             jar, see vancepire-foot/pom.xml). Needed so the client_* tool schemas
+             can be compared against their work_* counterparts in
+             WorkTargetToolSymmetryTest — vancepire-brain and vancepire-foot cannot see
+             each other, so qa is the only module where that check can live. -->
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-foot</artifactId>
+            <version>${project.version}</version>
+            <classifier>classes</classifier>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+            <exclusions>
+                <!-- Pulls com.vaadin.external.google:android-json, a second org.json.JSONObject next to org.json:json; no test uses JSONAssert. -->
+                <exclusion>
+                    <groupId>org.skyscreamer</groupId>
+                    <artifactId>jsonassert</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>mongodb</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!--
+              Expose the test classes (AbstractAiTest, FootProcess, MongoFixture, …)
+              as a test-jar so the sibling qa/benchmark module can reuse the
+              brain + foot + Mongo bootstrap without copying ~700 lines of
+              scaffolding. The packaging stays jar (main artefact empty) plus
+              a tests classifier.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>tests-jar</id>
+                        <goals>
+                            <goal>test-jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!--
+                      Each ai-test class boots its own brain via @SpringBootTest
+                      with WebEnvironment.DEFINED_PORT (18080). Spring's TestContext
+                      cache keeps prior contexts alive across classes in the same
+                      JVM, so the second class's bind fails with
+                      "Port 18080 is already in use". A fresh JVM per class drops
+                      the prior context (and frees the port) cleanly.
+                      See AbstractAiTest's class-level note.
+                    -->
+                    <forkCount>1</forkCount>
+                    <reuseForks>false</reuseForks>
+                    <systemPropertyVariables>
+                        <vance.foot.jar>${project.basedir}/../../vancepire-foot/target/vancepire-foot.jar</vance.foot.jar>
+                        <vance.aitest.workdir>${project.build.directory}/ai-test</vance.aitest.workdir>
+                        <vance.confidential.dir>${project.basedir}/../../confidential</vance.confidential.dir>
+                    </systemPropertyVariables>
+                    <!--
+                      No <environmentVariables> block. The surefire fork
+                      inherits this process' environment, so the four vars this
+                      module reacts to arrive on their own:
+
+                        DOCKER_HOST / DOCKER_API_VERSION — current Docker Desktop
+                          on macOS routes /var/run/docker.sock (and
+                          ~/.docker/run/docker.sock) through a CLI-relay socket
+                          whose /info response is empty, which Testcontainers
+                          rejects. The raw API socket is at
+                          ~/Library/Containers/com.docker.docker/Data/docker.raw.sock
+                          and needs API >= 1.40 (docker-java 3.4.x still defaults
+                          to 1.32). Export both in the shell; Linux and older
+                          Docker Desktop setups need neither.
+                        VANCE_INIT_SETTINGS_FILE — horizontal provider swap,
+                          selects which confidential/init-settings-*.yaml the
+                          brain loads on boot (`scripts/qa.sh` exports it to strip the
+                          LLM creds for the IT lane). See readme/ai-test.md.
+                        VANCE_AI_OPENAI_BASE_URL — Spring property pickup for the
+                          OpenAI base URL; Cortecs runs point it at
+                          https://api.cortecs.ai/v1, everything else leaves it
+                          unset so Vance uses the provider default.
+
+                      Do NOT re-declare them as
+                      <environmentVariables>${env.X}</environmentVariables>:
+                      Maven leaves an UNDEFINED ${env.X} as exactly that literal
+                      string (verified in the effective pom), and Surefire then
+                      hands the fork a non-blank value — so an unset DOCKER_HOST
+                      becomes the docker host "${env.DOCKER_HOST}" and an unset
+                      VANCE_INIT_SETTINGS_FILE a settings path that cannot exist,
+                      instead of the intended "not configured". Same correction
+                      as qa/benchmark/pom.xml and qa/model-lab/pom.xml.
+                    -->
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

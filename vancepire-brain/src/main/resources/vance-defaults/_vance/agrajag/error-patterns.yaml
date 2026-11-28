@@ -1,0 +1,174 @@
+# Bundled tool-error pattern rules for the synchronous AgrajagChecker.
+#
+# First-match-wins — rule order is semantic. Tenants override by
+# placing a file at `_tenant/agrajag/error-patterns.yaml` in their tenant
+# system project; projects can refine further at
+# `<project>/agrajag/error-patterns.yaml`. Rules with the same `id` in a
+# closer scope completely replace the bundled entry (no field-merge).
+#
+# Fields:
+#   id              stable identifier, unique within the file
+#   match           selector — AND across fields; arrays are OR
+#     httpStatus    exact HTTP status integer
+#     httpStatusRange [lo, hi] inclusive
+#     exceptionType array of fully-qualified Java exception classes
+#                   matched against the cause-chain (any frame counts)
+#     bodyContains  array of substrings, OR-matched against the tool
+#                   response payload (best-effort string form)
+#     errorCode     array of tool-result `error.code` markers
+#   signature       stable cooldown key (short, descriptive)
+#   classification  one of TECHNICALLY_BROKEN / USER_SPECIFIC_TECHNICAL
+#                          / USER_PERMISSION / USER_INPUT / INTERMITTENT
+#                          / UNCLEAR
+#   cooldown        ISO-8601 Duration or special "header:retry-after"
+#   healthAction    none | markUnavailable | markDegraded   (default none)
+#                   when set, the checker writes a status entry directly
+#                   without enqueuing Agrajag
+#   locked          true → future auto-pattern-pflege won't touch this rule
+#   note            optional audit string
+
+patterns:
+  - id: http-401-expired-token
+    match:
+      httpStatus: 401
+      bodyContains: ["expired_token", "token_expired", "ExpiredAccessToken"]
+    signature: http-401-expired
+    classification: USER_SPECIFIC_TECHNICAL
+    cooldown: PT24H
+    locked: true
+    note: "Token-refresh is tool-specific; user must re-link credentials."
+
+  - id: http-401-generic
+    match: { httpStatus: 401 }
+    signature: http-401
+    classification: UNCLEAR
+
+  - id: http-403
+    match: { httpStatus: 403 }
+    signature: http-403
+    classification: USER_PERMISSION
+    cooldown: PT24H
+    locked: true
+    note: "User lacks the required permission — not a tool-health issue."
+
+  - id: http-404-endpoint
+    match: { httpStatus: 404 }
+    signature: http-404
+    classification: UNCLEAR
+    note: "Could be path drift or server reconfiguration — escalate."
+
+  # Quota exhaustion at the search-provider endpoint — Zarniwoop
+  # (`research:<instanceId>:<modality>` subjects) and any future
+  # search-protocol that surfaces "out of credits" via 402 / 429+body.
+  # Must precede the generic http-429 rule so the body-aware variant
+  # wins on first-match.
+  - id: http-402-quota
+    match: { httpStatus: 402 }
+    signature: quota-exhausted
+    classification: TECHNICALLY_BROKEN
+    healthAction: markUnavailable
+    cooldown: PT24H
+    locked: true
+    note: "Endpoint quota depleted (HTTP 402). Cools down for 24h."
+
+  - id: http-429-quota
+    match:
+      httpStatus: 429
+      bodyContains: ["quota", "credit", "limit exceeded", "out of credits"]
+    signature: quota-exhausted
+    classification: TECHNICALLY_BROKEN
+    healthAction: markUnavailable
+    cooldown: header:retry-after
+    locked: true
+    note: "Endpoint quota depleted (HTTP 429 + quota body)."
+
+  - id: http-429
+    match: { httpStatus: 429 }
+    signature: http-429
+    classification: INTERMITTENT
+    cooldown: header:retry-after
+    locked: true
+
+  - id: http-5xx
+    match:
+      httpStatusRange: [500, 599]
+    signature: http-5xx
+    classification: UNCLEAR
+
+  - id: socket-timeout
+    match:
+      exceptionType: ["java.net.SocketTimeoutException", "java.util.concurrent.TimeoutException"]
+    signature: timeout
+    classification: UNCLEAR
+
+  - id: connect-refused
+    match:
+      exceptionType: ["java.net.ConnectException", "java.net.UnknownHostException", "java.net.NoRouteToHostException"]
+    signature: connect-refused
+    classification: TECHNICALLY_BROKEN
+    healthAction: markUnavailable
+    cooldown: PT5M
+    locked: true
+
+  - id: schema-violation
+    match:
+      bodyContains: ["__schema_violation__"]
+    signature: schema-violation
+    classification: UNCLEAR
+
+  # `manual_read` raises a clear "Manual not found:" ToolException
+  # when the LLM asks for a manual that does not exist in the cascade
+  # (typical for manuals an addon would bring that are NOT in the bundled
+  # `vance-defaults/manuals/`).
+  # That is a USER_INPUT-class error — the tool worked correctly and
+  # told the model the requested name does not exist. No diagnose
+  # worker, no health degradation; the model should be free to retry
+  # with `manual_list` and a corrected name on the next turn.
+  #
+  # MUST stay above `tool-exception-generic` so this specific rule
+  # wins over the generic UNCLEAR catch-all on first-match.
+  - id: manual-read-not-found
+    match:
+      exceptionType: ["de.mhus.vance.toolpack.ToolException"]
+      bodyContains: ["Manual not found"]
+    signature: manual-not-found
+    classification: USER_INPUT
+    locked: true
+    note: "User asked for a non-existent manual. The tool is fine; the model can retry with a corrected name (e.g. via manual_list)."
+
+  # A TLS certificate-validation failure (PKIX path building / unknown
+  # CA / untrusted or incomplete chain) is a property of the *remote
+  # target*, not of the fetch tool — exactly like a 404. The tool
+  # worked and reported that this specific URL can't be trusted; the
+  # model should just skip it and fetch another source. Left as the
+  # generic UNCLEAR ToolException it escalates to an Agrajag diagnose
+  # worker, which then judged web_fetch TECHNICALLY_BROKEN and marked
+  # the whole tool DOWN for the project (observed: a single .edu.iq host
+  # with a broken chain took web_fetch down for iron-research). Classify
+  # as USER_INPUT — cooldown-only on this exact signature, no health
+  # degradation, no diagnose spawn.
+  #
+  # MUST stay above `tool-exception-generic` so this specific rule wins
+  # over the UNCLEAR catch-all on first-match.
+  - id: tls-cert-path
+    match:
+      exceptionType: ["de.mhus.vance.toolpack.ToolException", "javax.net.ssl.SSLHandshakeException", "sun.security.validator.ValidatorException"]
+      bodyContains: ["PKIX path building failed", "unable to find valid certification path", "certificate_unknown"]
+    signature: tls-cert-path
+    classification: USER_INPUT
+    locked: true
+    note: "Remote target's TLS cert can't be validated (untrusted/incomplete chain). The tool is fine; the model should fetch a different source."
+
+  - id: tool-exception-generic
+    match:
+      exceptionType: ["de.mhus.vance.toolpack.ToolException"]
+    signature: tool-exception
+    classification: UNCLEAR
+
+  # Catch-all — empty match always succeeds; placed last so all the
+  # specific rules above can win first.
+  - id: fallback
+    match: {}
+    signature: unclassified
+    classification: UNCLEAR
+    locked: true

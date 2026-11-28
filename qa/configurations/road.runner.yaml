@@ -1,0 +1,26 @@
+# QA config — Road Runner on the seeded `acme` tenant.
+# Seeded by de.mhus.vance.brain.bootstrap.BootstrapBrainService on brain startup.
+#
+# Usage:
+#   mvn -o exec:java -pl vance-cli \
+#     -Dexec.args="chat --config ../../qa/configurations/road.runner.yaml"
+vance:
+  brain:
+    http-base: http://localhost:9971
+    ws-base: ws://localhost:9971
+  auth:
+    tenant: acme
+    username: road.runner
+    password: beep-beep
+  client:
+    version: 0.1.0
+  # Auto-bootstrap (vance-foot): fires after the welcome frame.
+  # Used by AutoBootstrapService — vance-cli reads the same shape from its
+  # own config schema. Skip with --no-bootstrap.
+  #
+  # The session-chat (Arthur) is auto-spawned by the brain — no need to
+  # list it under `processes`. Add explicit entries only for *additional*
+  # worker processes you want at session-start (e.g. a parallel ford
+  # for raw-LLM testing).
+  bootstrap:
+    project-id: instant-hole

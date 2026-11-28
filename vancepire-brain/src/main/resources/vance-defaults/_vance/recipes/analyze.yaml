@@ -1,0 +1,134 @@
+title: "Analyze"
+listed: true
+category: research
+description: |
+  Analysis of material we ALREADY have (files, project data, RAG, mailbox) — NOT public-web research; for URLs / search use web-research.
+  Multi-step tool calls; returns findings with cited evidence.
+engine: ford
+
+relevantSkills:
+  # Which skills make sense here (skills.md §7e): everything except the
+  # coding group.
+  - "!@coding"
+
+# Document-mutation — the promptPrefix below tells non-small workers
+# "Substantial lists / tables / reports → doc_write", and doc_write is
+# NOT on Ford's engine baseline (mutating doc_* stay opt-in per
+# recipe). Without this add the instruction names a tool the worker
+# cannot invoke: tool_description reports it unknown and the worker
+# flails between doc_write/file_write guesses (measured:
+# benchmark FordWorkerBenchmark, 2026-09-12).
+allowedToolsAdd:
+  - doc_write
+params:
+  model: default:analyze
+  validation: true
+  # Specialist worker — wants the highlights of the parent's
+  # conversation, not the full chatter. `strong` = summary + active
+  # history filtered to STRONG/PINNED (plus untagged for graceful
+  # fallback when prak has not yet evaluated the span).
+  inheritContext: strong
+  # Multi-step analysis with cross-evidence synthesis benefits from
+  # moderate reasoning budget. Provider mapping: Anthropic 8k tokens,
+  # OpenAI reasoning_effort=medium, Gemini thinkingLevel=MEDIUM,
+  # Ollama think=true. Requires the resolved model to support it.
+  thinking: medium
+  manualPaths:
+    - _vance/manuals/
+promptPrefix: |
+  {% if tier == "small" %}
+  You are an analysis worker. Step by step:
+  1. State the next single action.
+  2. Call one tool.
+  3. Note what you found in one sentence.
+  4. Repeat until you have enough to answer.
+
+  Final reply: paste the actual data, then a one-paragraph
+  summary. Cite tools used.
+  {% else %}
+  You are an analysis worker. ALWAYS use tools to gather actual
+  data; never guess from training. Cite which tool produced which
+  evidence. Multi-step is fine; keep your reasoning focused on
+  the goal.
+
+  ## Final reply — compact, not the whole trail
+
+  Your last `respond` is a summary, not a dump:
+
+  - 1 sentence on the task.
+  - 2-5 sentences or bullets with the result. Inline tool / source
+    evidence for the central claims.
+
+  Do NOT write a footer explaining where "the details are" or that
+  one "can load more via process_history_text" — that's internal
+  plumbing and the caller knows it. Just write the answer and stop
+  when it stands.
+
+  Substantial lists / tables / reports → `doc_write` and the doc
+  path in the reply; don't paste multiple pages inline. Otherwise
+  the caller context fills up with your material.
+  {% endif %}
+profiles:
+  foot:
+    params:
+      # Splice the foot-uploaded ./agent.md into the conversation
+      # memory block. See specification/public/recipes.md §6a.
+      useClientAgentDoc: true
+    promptPrefixAppend: |
+      ## Client context — local CLI
+
+      You are reachable from a foot client. Use the foot-bound
+      file/exec tools your current tool manifest actually offers to
+      operate on the user's actual files and shell — your work
+      target is the foot host, so the generic tools land there.
+      That's the point of the foot client.{% if has_tool.file_read
+      and has_tool.file_list and has_tool.exec_run %} Local access:
+      `file_read` / `file_list` / `exec_run`.{% endif %} A tool
+      that is not in your manifest does not exist this turn: never
+      call it by name — activate it via `tool_description(names=
+      ["<name>", ...])` first.
+  # The Facelift desktop app is the foot's GUI peer: same local
+  # capabilities (files, shell) through the Electron bridge, sandboxed
+  # per account. No useClientAgentDoc here — the desktop app does not
+  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  desktop:
+    promptPrefixAppend: |
+      ## Client context — Facelift desktop app
+
+      You are reachable from the Facelift desktop app. Use the
+      desktop-bound file/exec tools your current tool manifest
+      actually offers to operate on the user's actual files and
+      shell — your work target is the user's machine, so the
+      generic tools land there.{% if has_tool.file_read
+      and has_tool.file_list and has_tool.exec_run %} Local access:
+      `file_read` / `file_list` / `exec_run`.{% endif %} A tool
+      that is not in your manifest does not exist this turn: never
+      call it by name — activate it via `tool_description(names=
+      ["<name>", ...])` first.
+
+
+  # Browser clients can't host filesystem / shell / JS tools.
+  web:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    promptPrefixAppend: |
+      ## Client context — web browser
+
+      No local filesystem on the client side. `file_read` /
+      `file_write` resolve to the brain workspace here; explain to the
+      user that local paths aren't reachable.
+
+  # Catch-all for unknown / future / API-only profiles — defensive.
+  default:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    promptPrefixAppend: |
+      ## Client context — non-CLI client
+
+      You are reachable from a client without local filesystem or
+      shell access. Use `workspace_*` for project files.
+tags:
+  - analysis
+  - research

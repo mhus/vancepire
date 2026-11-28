@@ -1,0 +1,79 @@
+title:
+  de: "Vogon-Strategie planen"
+  en: "Plan a Vogon strategy"
+description:
+  de: "Mehrphasige Strategie für eine konkrete Aufgabe — z.B. Vergleichsbericht, Recherche, Konzept."
+  en: "Multi-phase strategy for a concrete deliverable — e.g. comparison report, research, concept."
+icon: clipboard-list
+category: strategie
+
+fields:
+  - name: outputName
+    type: string
+    required: true
+    label:
+      de: "Name der Strategie (Dateiname)"
+      en: "Strategy name (filename)"
+
+  - name: deliverable
+    type: textarea
+    rows: 3
+    required: true
+    label:
+      de: "Was soll am Ende rauskommen?"
+      en: "What is the final deliverable?"
+    help:
+      de: "Konkret: Format, Umfang, Zielgruppe. Z.B. '3-4-seitiger Vergleichsbericht für CTO'."
+      en: "Be concrete: format, length, audience. E.g. '3-4 page comparison report for the CTO'."
+
+  - name: scope
+    type: textarea
+    rows: 4
+    required: true
+    label:
+      de: "Inhalt / Scope"
+      en: "Content / scope"
+    help:
+      de: "Welche Aspekte sollen abgedeckt werden? Stichpunkte reichen."
+      en: "Which aspects should be covered? Bullet points are fine."
+
+  - name: depth
+    type: select
+    required: true
+    defaultValue: "balanced"
+    label:
+      de: "Tiefe"
+      en: "Depth"
+    choices:
+      - value: light
+        label:
+          de: "Überblick (1-2 Phasen)"
+          en: "Overview (1-2 phases)"
+      - value: balanced
+        label:
+          de: "Ausgewogen (3-4 Phasen)"
+          en: "Balanced (3-4 phases)"
+      - value: deep
+        label:
+          de: "Tiefgehend (5+ Phasen mit Quellen-Validierung)"
+          en: "Deep (5+ phases with source validation)"
+
+  - name: runNow
+    type: boolean
+    defaultValue: "true"
+    label:
+      de: "Direkt ausführen"
+      en: "Run immediately"
+
+promptTemplate: |
+  Use slart to create a Vogon strategy:
+
+  **Deliverable:** {{ deliverable }}
+
+  **Scope:**
+  {{ scope }}
+
+  **Depth:** {% if depth == "light" %}Overview with 1-2 phases.{% elseif depth == "deep" %}In-depth with 5+ phases including source validation and cross-checks.{% else %}Balanced with 3-4 phases.{% endif %}
+
+  Save it under '{{ outputName }}'.
+  {% if runNow == "true" %}Run it directly.{% else %}Only generate the strategy, without executing.{% endif %}

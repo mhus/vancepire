@@ -1,0 +1,29 @@
+# ByteDance Seedream 5.0 Flash via OpenRouter's dedicated Image API.
+# Flat per-image billing ($0.018/image) — the fast/cheap tier of the
+# Seedream 5 family, a candidate `default:image` for OpenRouter-only
+# tenants.
+kind: image
+maxInputReferences: 14
+timeoutSeconds: 120
+supportedAspectRatios:
+- '1:1'
+- '1:2'
+- '2:1'
+- '2:3'
+- '3:2'
+- '3:4'
+- '4:3'
+- '4:5'
+- '5:4'
+- '9:16'
+- '16:9'
+- '9:19.5'
+- '19.5:9'
+- '9:20'
+- '20:9'
+- '9:21'
+- '21:9'
+- 'auto'
+costPerImage:
+  standard: 0.018
+maxPromptChars: 4000

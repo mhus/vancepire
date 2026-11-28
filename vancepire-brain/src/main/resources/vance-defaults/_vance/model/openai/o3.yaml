@@ -1,0 +1,13 @@
+contextWindowTokens: 200000
+# Reasoning model — the cap must cover the thinking pass, not just the
+# visible answer (see glm-5.2.yaml for the failure mode).
+defaultMaxOutputTokens: 32768
+size: LARGE
+capabilities:
+- thinking
+pricing:
+  currency: USD
+  inputPerMTok: 2.0
+  outputPerMTok: 8.0
+  cacheReadPerMTok: 0.5
+  cacheWritePerMTok: 0.0

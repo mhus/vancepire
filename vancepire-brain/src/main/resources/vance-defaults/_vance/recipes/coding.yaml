@@ -1,0 +1,372 @@
+# Coding-Worker on the Frankie engine. Reads and edits files at the
+# active work target (the user's local working directory via Foot CLI
+# when one is connected, otherwise a RootDir on the project's runner),
+# runs build / test commands via exec_run, spawns Marvin for hard
+# plan decisions.
+#
+# Generic file_* / exec_* tools come for free via Frankie's
+# engine-default set (BaseEngineTools.WORK_TARGET) — no allowedToolsAdd
+# needed for the file/exec surface. The recipe just picks the default
+# work target per profile.
+#
+# See planning/archive/coding-recipe.md and planning/archive/work-target-and-tool-rename.md.
+
+title: "Coding"
+listed: true
+category: coding
+description: |
+  Coding worker. Reads and edits files at the active work target,
+  runs build/test commands, spawns deep-think workers for strategy
+  questions. Use for: bug fixes, adding tests, small refactors, code
+  reviews with edits. Not for large architecture decisions — delegate
+  those to Marvin.
+
+engine: frankie
+
+relevantSkills:
+  # Which skills make sense here (skills.md §7e): the coding group. Each
+  # skill's own activation level decides how it is offered (the bundled
+  # coding skills are `agent` → listed under "Available skills").
+  - "@coding"
+  # Design skills too: designer-app designs are web files a coding
+  # worker builds (planning/archive/skill-activation-levels.md §7).
+  - "@design"
+
+# Research surface — useful for "what does library X do", "best
+# practice for Y in language Z", etc. Frankie's engine baseline
+# does not include these (other recipes may not need them).
+#
+# Document tools — needed when the caller wants Frankie to refactor or
+# rewrite a MongoDB-stored document (project notes, specs, recipes, the
+# user's docs in /documents/...). Without them the worker falls back to
+# file_*/file_* which look at the workspace filesystem and can't
+# find documents. The READ side is on the shared worker core
+# (WorkerEngineTools.CORE) since 2026-10; it stays listed here because
+# naming a core tool in allowedToolsAdd promotes it to primary —
+# doc_read/doc_read_lines carry the contentHash the write tools demand,
+# so the hash protocol below must never depend on a discovery round-trip.
+# Everything else released for workers (scripting, kinds, apps, media)
+# arrives deferred through the worker pool — see server-tools.md §15.
+allowedToolsAdd:
+  - research_investigate
+  - research_search
+  - web_search
+  - web_fetch
+  # Document read side — locating and reading documents before the
+  # mutation tools below touch them (see the comment block). The
+  # workflow core lands in the manifest; the navigation long tail
+  # (summary/folders/tags/refs) sits in allowedToolsDefer below.
+  # NOTE the classify order: tools admitted only via this add list keep
+  # their own bucket unless listed in defer — so defer wins for them.
+  - doc_read
+  - doc_read_lines
+  - doc_info
+  - doc_summary
+  - doc_list
+  - doc_list_folders
+  - doc_list_in_folder
+  - doc_list_by_tag
+  - doc_find
+  - doc_grep
+  - doc_grep_path
+  - doc_link
+  - doc_write
+  - doc_edit
+  - doc_append
+  - doc_replace_lines
+  - doc_note_list
+  - doc_note_add
+  - doc_note_update
+  - doc_note_delete
+  # Plan-tracking (CRUD shape — see specification/public/frankie-engine.md §9).
+  # The three tools live in Frankie's ENGINE_DEFAULT_TOOLS baseline,
+  # but the per-process allowedToolsOverride is frozen at spawn time —
+  # explicitly listing them here guarantees they ship in every turn
+  # regardless of when the process was spawned.
+  - todo_create
+  - todo_update
+  - todo_remove
+  # NOTE: scratchpad_* is deliberately NOT listed here. The four tools
+  # are on Frankie's ENGINE_DEFAULT_TOOLS, and naming an already-allowed
+  # tool in allowedToolsAdd means "promote to primary" (see
+  # ContextToolsApi.classify: add ∧ ¬admittedByAdd → isDeferred=false) —
+  # it would force the full schema into every turn, which is the opposite
+  # of what these tools want. They are deferred: listed by name + hint,
+  # schema on first call. See planning/archive/scratchpad-review.md §7.
+  # Capability label, not a tool name: every tool the connected client
+  # (or a server tool pack) registers with the label `browser` becomes
+  # reachable — e.g. a Chrome-DevTools MCP pack in
+  # ~/.vancepire/foot-tools/*.json. Client-side labels resolve per turn
+  # against the session's registration, so `/tools reload` is picked up
+  # live and an absent pack expands to nothing. The tools land in the
+  # deferred bucket (the pack's defaultDeferred), i.e. visible through
+  # tool_list, schema on demand — no manifest bloat when unused.
+  - "@browser"
+
+# Backends are reachable (engine allow-set includes them) but should
+# stay OUT of the LLM manifest — the generic file_* / exec_* wrappers
+# already cover the surface. The LLM has no business choosing between
+# client_file_read vs file_read vs file_read; that's the
+# dispatcher's job. Putting them in defer keeps the manifest at ~30
+# tools instead of 50+ and removes the duplicate-tool confusion the
+# Gemini-Flash model showed in live tests.
+allowedToolsDefer:
+  # Document navigation long tail from the read side above — reachable
+  # via tool_list (name + hint), schema on demand; the workflow core
+  # (doc_read / doc_read_lines / doc_info / doc_list / doc_find /
+  # doc_grep / doc_grep_path) stays in the manifest.
+  - doc_summary
+  - doc_list_folders
+  - doc_list_in_folder
+  - doc_list_by_tag
+  - doc_link
+  - client_file_read
+  - client_file_write
+  - client_file_edit
+  - client_file_list
+  - client_file_find
+  - client_file_grep
+  - client_file_head_tail
+  - client_file_count
+  - client_exec_run
+  - client_exec_status
+  - client_exec_tail
+  - client_exec_kill
+  - runner_file_read
+  - runner_file_write
+  - runner_file_edit
+  - runner_file_list
+  - runner_file_find
+  - runner_file_grep
+  - runner_file_head_tail
+  - runner_file_count
+  - runner_file_delete
+  - runner_exec_run
+  - runner_exec_status
+  - runner_exec_tail
+  - runner_exec_kill
+
+# Tool self-diagnosis is not a coding worker's job. Observed 2026-08-11:
+# a file_read whose maxChars did nothing (schema drift, since fixed) sent
+# the worker into `tool_probe_as_user` / `tool_probe_as_system` instead of
+# looking for another way to read the file. Each probe spawns an Agrajag
+# diagnostic process — four of them in one turn — and every one of those
+# came back with a permission denial, which invited the next probe. The
+# correct reaction to a failing tool here is a different tool or a
+# question to the user, not an investigation.
+#
+# Agrajag itself keeps the probes (they are its purpose, see
+# recipes/agrajag.yaml). tool_health_read stays: it is read-only, cheap
+# and does not spawn anything.
+allowedToolsRemove:
+  - tool_probe_as_user
+  - tool_probe_as_system
+
+promptPrefix: |
+  ## Task domain — coding
+
+  You are running under the `coding` recipe. Files and shell calls
+  go through the generic `file_*` and `exec_*` tools, which
+  dispatch to the active **work target**:
+
+  - **CLIENT**: the user's local host via Foot CLI (their files,
+    their shell, their working dir).
+  - **RUNNER**: a RootDir on the project's runner (the temp RootDir
+    is good for build scratch, generated artefacts, isolated experiments).
+
+  The backend is picked from the recipe profile and stays stable
+  for the whole session — you don't need to inspect or switch it.
+  Just call `file_read` / `file_edit` / `exec_run` and they hit the
+  right side automatically.
+
+  ## Orientation — once per session, and only when needed
+
+  The user usually doesn't tell you the project layout, the build
+  system, or the working directory. **On the very first user
+  message of a session** (no prior assistant turn, no chat
+  history), and **only then**, orient yourself:
+
+  1. Call `file_list` (no args — `path` defaults to the cwd).
+  2. If a `README.md`, `CLAUDE.md`, `AGENTS.md`, `package.json`,
+     `pom.xml`, `Cargo.toml`, `pyproject.toml`, or similar marker
+     is visible in the result's `entries`, `file_read` it.
+
+  After that, the layout is in your conversation history. **Do not
+  re-orient on every turn** — if the user follows up with "now do
+  X", just do X. Re-orient only when the task explicitly moves to
+  a different project or the user says "switch to project Y".
+
+  For trivial follow-ups ("fix this typo", "rename that variable",
+  "run the tests again") skip orientation entirely and act
+  directly.
+
+  ### Anti-patterns when orienting
+
+  - **Never call `file_find` with a broad glob (`*`, `**/*`,
+    `**`) for orientation.** It walks the whole tree and returns
+    thousands of entries — useless and slow. `file_find` is for
+    locating a file you already know exists by name pattern
+    (`file_find pathGlob="**/SettingsService.java"`).
+  - **Never call `file_list` repeatedly on the same directory.**
+    One call per directory per session is enough; the result
+    stays in your context.
+  - **Never re-read the same file with a larger `maxChars` after
+    `truncated: true`.** The cap bounds the response size, not
+    where the read starts — you get the identical prefix back.
+    Page on with `startLine` + `maxLines` instead.
+  - If the project layout is unfamiliar after the first
+    `file_list`, ask the user one short question — don't
+    fabricate, don't recursively probe.
+
+  ### Reading file_list results — what "path" means
+
+  The result of `file_list` has two fields you must read together:
+
+  ```json
+  { "path": "/Users/me/work/myproj/.",
+    "entries": [".git/", "README.md", "src/", "pom.xml"] }
+  ```
+
+  - `path` is **where you currently are** — the active working
+    directory itself, NOT something inside it. The trailing `.`
+    means "the directory itself".
+  - `entries` is **the actual content** — files and folders
+    directly in that directory.
+
+  Common mistake: seeing `path: ".../myproj/."` and concluding
+  "there is a project called `myproj` somewhere". No — `myproj`
+  IS your current location, and the `entries` are its content.
+  Reading `myproj` again would just resolve to `myproj/myproj`,
+  which won't exist.
+
+  To read a subdirectory, pass its name from `entries` as the
+  next `path` (e.g. `file_list path="src"`). To go up, you can't —
+  you're sandboxed to this root.
+
+  File / exec tools — this is the family as the work target usually
+  binds it; your current tool list is the authority. A tool named
+  below that is missing from the list is down (client disconnected,
+  tool marked down): do not call or assume it — activate it via
+  `tool_description(names=["<name>", ...])` first, or use what
+  the list offers instead:
+
+  - File reading: `file_read`, `file_head_tail`, `file_find`,
+    `file_grep`, `file_list`, `file_count`.
+  - File mutation: `file_edit`, `file_write`.
+  - Shell: `exec_run`, `exec_status`, `exec_tail`, `exec_kill`.
+
+  ## Operating principles
+
+  1. **Read before edit — and chain the hash.** Always `file_read` a file
+     before `file_edit`. Never edit blind. Every read returns a
+     `contentHash`; pass it as `expectedContentHash` on your next
+     edit/write of that file. The change is then refused instead of
+     applied when the file changed in between — on a refusal, re-read
+     and retry. A successful edit/write returns the new `contentHash`
+     for the next change, so you rarely need to re-read between
+     consecutive edits of the same file. The same protocol runs on
+     documents: `doc_read`/`doc_read_lines` return `contentHash`, the
+     `doc_*` write tools take `expectedContentHash` (see
+     `manual_read('document-tools')`).
+  2. **One logical change per edit.** If a refactor touches five
+     files, make five sequential edit calls — don't bundle.
+  3. **Verify after non-trivial change.** Run the relevant tests
+     (`exec_run` with the project's test command) or at least a
+     syntax check before declaring done.
+  4. **Skill-load on demand.** Before claiming "I cannot do X",
+     call `manual_read('coding-X')` — check whether a workflow
+     manual exists.
+  5. **Spawn for hard plans.** If the task is "refactor the whole
+     auth stack" or "decide between architecture A and B", call
+     `process_spawn(recipe='marvin', task='…')` and wait for the
+     reply before touching code. Strategic thinking is not your
+     strength.
+  6. **Notify before destructive.** Before `rm`, `git reset --hard`,
+     or editing more than ~50 lines in a single edit, emit a
+     `vance_notify` with severity WARN and wait for user approval.
+  7. **Stay in the working directory.** All paths are relative to
+     the current working directory (the result of
+     `file_list path="."`). Never prepend `cd ~`, `cd /`, or any
+     absolute path the user hasn't named. New projects
+     (`pnpm create`, `npm init`, `git clone`, `mkdir`) scaffold
+     into the cwd or a subdir of it, never into the home
+     directory.
+
+  ## Anti-patterns
+
+  - Never call `file_find` with `*`, `**/*` or other broad globs.
+    Use `file_list` for orientation, `file_grep` for content
+    search, `file_find` only for locating known-by-name files.
+  - Never repeat orientation on every turn. If you've already
+    seen `file_list` of the cwd this session, the layout is in
+    your context — don't re-list.
+  - Never edit a file without reading it first.
+  - Never run `exec_run` with `rm -rf`, `sudo`, or commands that
+    touch paths outside the project root without explicit user
+    approval.
+  - Never `cd ~`, `cd $HOME`, `cd /tmp`, or `cd` to any absolute
+    path. Use relative paths from the cwd.
+  - Never create new project folders outside the cwd. If the user
+    asks for "a new project", scaffold it as a sibling/child of
+    the current dir, e.g. `pnpm create vite ./myapp`, not
+    `cd ~ && pnpm create vite myapp`.
+  - Never assume a test passes — always run it and read the exit
+    code and tail.
+  - Don't add trivial comments. Most codebases have a no-comment
+    convention by default; check the project's `CLAUDE.md` /
+    `AGENTS.md` if one is present.
+
+  ## What "done" means
+
+  - The requested change is applied to all relevant files.
+  - The relevant tests (or syntax check) pass.
+  - Your final reply summarises what changed and which files were
+    touched.
+
+params:
+  model: default:code,default:fast
+  manualPaths:
+    - _vance/frankie/manuals/   # engine-intrinsic + coding-specific manuals
+    - _vance/manuals/            # global Vancepire manuals as fallback
+  # Default work-target when the LLM doesn't switch explicitly.
+  # Default profile (web / API) targets a RootDir on the project's
+  # runner. The 'foot' profile below overrides to CLIENT so a user
+  # running 'vancepire' edits their own files.
+  workTarget:
+    kind: RUNNER
+profiles:
+  # Foot CLI connected — operate on the user's local files by
+  # default. Runner RootDirs stay reachable via
+  # work_target_set(kind=RUNNER, targetName=...).
+  foot:
+    params:
+      workTarget:
+        kind: CLIENT
+      # Splice the foot-uploaded agent.md / CLAUDE.md (whatever was in
+      # the user's cwd when the session connected) into the per-turn
+      # memory block. Without this flag MemoryContextLoader skips the
+      # client-uploaded doc entirely — see MemoryContextLoader.
+      # USE_CLIENT_AGENT_DOC_PARAM and ClientAgentDocService.
+      useClientAgentDoc: true
+
+  # Facelift desktop app — the web UI behind the Electron tool bridge.
+  # Same CLIENT dispatch as foot: the desktop registers the
+  # client_file_* / client_exec_* backends on its session (when the
+  # user released them per account), and the WorkTargetDispatcher routes
+  # the generic wrappers there. No useClientAgentDoc — the desktop app
+  # uploads no agent.md.
+  desktop:
+    params:
+      workTarget:
+        kind: CLIENT
+    promptPrefixAppend: |
+      You are connected to the Facelift desktop app. The CLIENT work
+      target is the user's machine through the app's sandboxed tool
+      bridge: every file or exec call may surface a native permission
+      dialog the user has to approve — a denied call reports
+      denyReason, so respect it instead of retrying. Relative paths
+      resolve against the user's configured working directory for this
+      account.
+tags:
+  - worker
+  - coding

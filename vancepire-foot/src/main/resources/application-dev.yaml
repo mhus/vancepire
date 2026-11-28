@@ -1,0 +1,16 @@
+# Local-development profile for the Foot CLI.
+#
+# Activate with --spring.profiles.active=dev. Disables the plaintext-
+# transport gate so Foot can talk to a NON-loopback dev brain without TLS
+# (e.g. a LAN / mini-cluster host). Loopback (localhost) plaintext works
+# without this profile — the gate only refuses non-loopback plaintext by
+# default so production stays secure (code-review Phase 2, foot-core).
+
+vance:
+  brain:
+    allowInsecureTransport: true
+  # Age-encrypted documents (kind 'age') — the default path offered by
+  # /ui-documents View when it prompts for an identity file. Optional and
+  # pure convenience: the prompt stays editable every time.
+  # age:
+  #   identity-file: ~/.config/vance/age-identity.txt

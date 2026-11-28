@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/generated" },
+    { "path": "./packages/shared" },
+    { "path": "./packages/vance-face" },
+    { "path": "./packages/kind-registry" },
+    { "path": "./packages/runner-registry" }
+  ]
+}

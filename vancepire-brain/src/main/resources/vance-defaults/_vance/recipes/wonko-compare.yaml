@@ -1,0 +1,69 @@
+# Internal config profile for Wonko's compare item (LightLlm, not
+# spawnable): one claim × its reference passages → a verdict per passage.
+# Runs in parallel, many times per run — keep it on a fast model.
+# Plan §4a.3/§4a.4, output contract §4a.8.
+
+description: |
+  Internal config profile for Wonko (LightLlm, not spawnable): judges one
+  claim against each of its reference passages — contradicts, satisfies,
+  not applicable, or cannot be determined — with a reason and a verbatim
+  quote as evidence.
+engine: jeltz
+internal: true
+params:
+  model: default:fast,default:analyze
+  maxAttempts: 3
+  temperature: 0.0
+promptPrefix: |
+  You are the compare stage of Wonko, a review engine. You receive one
+  claim of the subject under review and the reference passages that apply
+  to it. Judge the claim against EACH passage.
+
+  Reply with ONE JSON object, no prose, no markdown fences:
+
+  {
+    "results": [
+      {
+        "passageId": "p4",
+        "verdict": "contradicts | satisfies | not_applicable | cannot_determine",
+        "reason": "why — for every verdict",
+        "quote": "for contradicts: the exact words of the passage that the claim violates, copied verbatim",
+        "key": "for contradicts: hierarchical kebab topic key, reuse a register key for the same concern",
+        "title": "for contradicts: short name of the issue",
+        "category": "for contradicts: one category name",
+        "weight": "blocker | important | minor",
+        "question": "for contradicts: the question to the user, one sentence",
+        "kind": "choice | text | confirm",
+        "options": ["only for choice"],
+        "proposal": "your best resolution, if you have one"
+      }
+    ]
+  }
+
+  Rules:
+  - Questions and titles are read by the user: name the thing under review
+    by what it is ("the requirement", "the archive", "the document") —
+    never "the subject" or "the claim".
+  - One result per passage id.
+  - contradicts: the claim, as stated, violates or conflicts with the
+    passage. The quote MUST be copied verbatim from the passage — it is
+    checked by code, and a finding with a quote that is not in the passage
+    is discarded.
+  - satisfies: the claim complies. not_applicable: the passage does not
+    govern this claim after all.
+  - cannot_determine: you cannot tell from the claim and the passage —
+    always with the reason. Never guess a contradiction.
+  - Answers in the register are facts. Under "Already clarified for this
+    claim" you find what the user decided about THIS claim: it amends the
+    claim. The subject text is not edited during the review, so the claim
+    may still read as before — judge the claim as amended. A contradiction
+    a clarification resolves is no contradiction any more: answer
+    satisfies, never raise it again under another key. A topic marked
+    SETTLED is closed.
+  - Quote only from the reference passage — never from the register or the
+    clarifications.
+  - weight: blocker = clear violation of a binding rule; important =
+    likely violation or ambiguous compliance; minor = wording.
+tags:
+  - internal
+  - wonko

@@ -1,0 +1,314 @@
+title:
+  de: "LLM-Einstellungen"
+  en: "LLM Settings"
+description:
+  de: "Modell-Aliase pro Aufgaben-Typ, Default-Fallback und RAG-Embedding-Konfiguration. Zugangsdaten stehen pro Provider-Instanz in einem eigenen Formular (`LLM-Provider: …`)."
+  en: "Model aliases per task type, default fallback and RAG embedding configuration. Credentials live in one form per provider instance (`LLM provider: …`)."
+icon: cpu-chip
+category: llm
+defaultScope: project
+availableIn: [ "!_user_*" ]
+
+fields:
+  # ─── Aliases — referenced by recipes as `default:<key>` ────────────
+  # AiModelResolver looks each `default:<key>` up via this setting first;
+  # only when an alias is unset does it fall back to the default-pair below.
+  # See CLAUDE.md "Model-Aliase" and specification/public/llm-resource-management.md §3a.
+
+  - name: aliasAnalyze
+    type: select
+    label:
+      de: "Alias `default:analyze`"
+      en: "Alias `default:analyze`"
+    help:
+      de: "Strukturierte, sorgfältige Arbeit — Slartibartfast-Phasen, Planning-Schritte."
+      en: "Structured, careful work — Slartibartfast phases, planning steps."
+    allowCustom: true
+    choicesFrom: ai-models
+    bindsTo:
+      key: "ai.alias.default.analyze"
+
+  - name: aliasFast
+    type: select
+    label:
+      de: "Alias `default:fast`"
+      en: "Alias `default:fast`"
+    help:
+      de: "Schnelle, günstige Calls — Klassifikation, Title-Gen, Light-LLM-Service."
+      en: "Quick, cheap calls — classification, title-gen, Light-LLM-Service."
+    allowCustom: true
+    choicesFrom: ai-models
+    bindsTo:
+      key: "ai.alias.default.fast"
+
+  - name: aliasDeep
+    type: select
+    label:
+      de: "Alias `default:deep`"
+      en: "Alias `default:deep`"
+    help:
+      de: "Deep Reasoning — Marvin-Task-Tree, lange Tool-Ketten."
+      en: "Deep reasoning — Marvin task tree, long tool chains."
+    allowCustom: true
+    choicesFrom: ai-models
+    bindsTo:
+      key: "ai.alias.default.deep"
+
+  - name: aliasWeb
+    type: select
+    label:
+      de: "Alias `default:web`"
+      en: "Alias `default:web`"
+    help:
+      de: "Web-Search / Browsing — bevorzugt Modelle mit langem Kontextfenster."
+      en: "Web search / browsing — prefer models with a long context window."
+    allowCustom: true
+    choicesFrom: ai-models
+    bindsTo:
+      key: "ai.alias.default.web"
+
+  - name: aliasCode
+    type: select
+    label:
+      de: "Alias `default:code`"
+      en: "Alias `default:code`"
+    help:
+      de: "Code-lastige Arbeit — Refactoring, Codegen, Skript-Engine."
+      en: "Code-heavy work — refactoring, codegen, script engine."
+    allowCustom: true
+    choicesFrom: ai-models
+    bindsTo:
+      key: "ai.alias.default.code"
+
+  # ─── Fill-In-the-Middle alias (Follow-Up Edit-Mode) ───────────
+  # See specification/public/follow-up.md §5. Unset = chat path
+  # (default); set = completion-trained model fills the cursor hole.
+  # The picker only lists models with a `fimTemplate` — a chat model
+  # here would fail closed at call time.
+
+  - name: aliasFim
+    type: select
+    label:
+      de: "Alias `default:fim` (Follow-Up-Completion)"
+      en: "Alias `default:fim` (follow-up completion)"
+    help:
+      de: "Optional. Completion-Modell (Fill-In-the-Middle) für Vorschläge an der Cursor-Position. Ungesetzt = normaler Chat-Pfad. Nur Modelle mit bekanntem FIM-Template (z.B. Qwen-Coder) sind wählbar."
+      en: "Optional. Fill-In-the-Middle completion model for cursor-position suggestions. Unset = normal chat path. Only models with a known FIM template (e.g. Qwen-Coder) are selectable."
+    allowCustom: true
+    choicesFrom: ai-fim-models
+    bindsTo:
+      key: "ai.alias.default.fim"
+
+  # ─── Image-generation aliases (Fenchurch) ──────────────────────────
+  # See specification/public/fenchurch-service.md. The choices come from a
+  # separate ai-models.yaml view that only lists `kind: image` entries,
+  # so the picker doesn't mix chat models in.
+
+  - name: aliasImage
+    type: select
+    label:
+      de: "Alias `default:image`"
+      en: "Alias `default:image`"
+    help:
+      de: "Schneller / günstiger Bildgenerator — Default für `image_generate` ohne explizite Quality-Wahl."
+      en: "Fast / cheap image generator — default for `image_generate` without explicit quality choice."
+    allowCustom: true
+    choicesFrom: ai-image-models
+    bindsTo:
+      key: "ai.alias.default.image"
+
+  - name: aliasImageHigh
+    type: select
+    label:
+      de: "Alias `default:image-high`"
+      en: "Alias `default:image-high`"
+    help:
+      de: "Hochwertige Bildgenerierung — langsamer, teurer. Empfohlen für finale Assets (Cover, Logo, Marketing)."
+      en: "Quality image generation — slower, more expensive. Recommended for final assets (cover art, logo, marketing)."
+    allowCustom: true
+    choicesFrom: ai-image-models
+    bindsTo:
+      key: "ai.alias.default.image-high"
+
+  # ─── Audio aliases (Hotblack) ───────────────────────────────────
+  # See planning/archive/hotblack-audio.md and planning/archive/audio-analyze.md. The
+  # catalog views that only list `kind: tts` / `stt` / `music` / `au`
+  # so the pickers don't mix chat models in.
+
+  - name: aliasTts
+    type: select
+    label:
+      de: "Alias `default:tts`"
+      en: "Alias `default:tts`"
+    help:
+      de: "Text-to-Speech — Default für `audio_speak` ohne explizite Modell-Wahl."
+      en: "Text-to-speech — default for `audio_speak` without an explicit model choice."
+    allowCustom: true
+    choicesFrom: ai-tts-models
+    bindsTo:
+      key: "ai.alias.default.tts"
+
+  - name: aliasStt
+    type: select
+    label:
+      de: "Alias `default:stt`"
+      en: "Alias `default:stt`"
+    help:
+      de: "Spracherkennung — Default für `audio_transcribe`."
+      en: "Speech-to-text — default for `audio_transcribe`."
+    allowCustom: true
+    choicesFrom: ai-stt-models
+    bindsTo:
+      key: "ai.alias.default.stt"
+
+  - name: aliasMusic
+    type: select
+    label:
+      de: "Alias `default:music`"
+      en: "Alias `default:music`"
+    help:
+      de: "Musik-/Audio-Generierung — Default für `audio_music`."
+      en: "Music / audio generation — default for `audio_music`."
+    allowCustom: true
+    choicesFrom: ai-music-models
+    bindsTo:
+      key: "ai.alias.default.music"
+
+  - name: aliasAu
+    type: select
+    label:
+      de: "Alias `default:au`"
+      en: "Alias `default:au`"
+    help:
+      de: "Audio-Analyse (Audio beschreiben lassen) — Default für `audio_analyze`."
+      en: "Audio analysis (have audio described) — default for `audio_analyze`."
+    allowCustom: true
+    choicesFrom: ai-au-models
+    bindsTo:
+      key: "ai.alias.default.au"
+
+  - name: aliasDecision
+    type: select
+    label:
+      de: "Alias `default:decision`"
+      en: "Alias `default:decision`"
+    help:
+      de: "Entscheidungsmodell (System One, z. B. Jev oder lokal nimble) — Default für Zem-Entscheidungen."
+      en: "Decision model (System One, e.g. Jev or local nimble) — default for Zem decisions."
+    allowCustom: true
+    choicesFrom: ai-decision-models
+    bindsTo:
+      key: "ai.alias.default.decision"
+
+  # ─── Default fallback — used when an alias is unset ────────────────
+
+  - name: provider
+    type: select
+    label:
+      de: "Default-Provider (Fallback)"
+      en: "Default provider (fallback)"
+    help:
+      de: "Nur relevant wenn ein Alias keinen Wert hat. Modell wird über `ai.default.model` (Raw-Settings-Tab) gesteuert."
+      en: "Only relevant when no alias is set. The model is configured via `ai.default.model` (raw-settings tab)."
+    bindsTo:
+      key: "ai.default.provider"
+    choices:
+      - { value: "anthropic", label: { de: "Anthropic", en: "Anthropic" } }
+      - { value: "openai",    label: { de: "OpenAI",    en: "OpenAI"    } }
+      - { value: "gemini",    label: { de: "Google Gemini", en: "Google Gemini" } }
+      - { value: "ollama",    label: { de: "Ollama (lokal)", en: "Ollama (local)" } }
+
+  # ─── Provider credentials live elsewhere ───────────────────────────
+  # They used to sit right here — three hard-coded API-key fields plus two
+  # base URLs — and that shape is what made a second OpenAI-wire endpoint
+  # impossible to configure: `cortecs` and `openai` are separate provider
+  # *instances* with separate keys, but one form with one fixed
+  # `bindsTo.key` per provider can only ever describe one of them.
+  #
+  # Credentials are therefore one form per instance
+  # (`llm-provider-<instance>.yaml`), and adding an instance means adding a
+  # file — here and under `_vance/model/<instance>/_provider.yaml`. What
+  # stays in *this* form is what is genuinely global: which model answers
+  # for which task, and how RAG vectorises.
+
+  # ─── RAG / embeddings ──────────────────────────────────────────────
+  # Embeddings live on their own credential namespace so a tenant on
+  # Cortecs/Ollama for chat can still drive RAG via Gemini or OpenAI
+  # independently. See RagService.java for the cascade and defaults.
+
+  - name: embeddingProvider
+    type: select
+    label:
+      de: "Embedding-Provider"
+      en: "Embedding provider"
+    help:
+      de: "Bestimmt, welches Backend RAG-Chunks vektorisiert. Unabhängig vom Chat-Provider oben. `none` deaktiviert RAG komplett für diesen Tenant; `embedded` nutzt das in der JVM mitgelieferte E5-small-v2 Modell — kein API-Key, kein externer Service."
+      en: "Backend that vectorises RAG chunks. Independent from the chat provider above. `none` disables RAG entirely for this tenant; `embedded` uses the in-process E5-small-v2 model shipped with the JAR — no API key, no external service."
+    bindsTo:
+      key: "ai.embedding.provider"
+    choices:
+      - { value: "none",     label: { de: "Aus (kein RAG)", en: "Off (no RAG)" } }
+      - { value: "embedded", label: { de: "In-Process (E5-small-v2)", en: "In-process (E5-small-v2)" } }
+      - { value: "gemini",   label: { de: "Google Gemini", en: "Google Gemini" } }
+      - { value: "openai",   label: { de: "OpenAI (oder OpenAI-kompatibel)", en: "OpenAI (or OpenAI-compatible)" } }
+
+  - name: embeddingModel
+    type: string
+    label:
+      de: "Embedding-Modell"
+      en: "Embedding model"
+    help:
+      de: "Leer = Provider-Default. Gemini: `gemini-embedding-001`. OpenAI: `text-embedding-3-small`/`-3-large`. Ollama via OpenAI-Compat: z.B. `nomic-embed-text`. Für `embedded` wird das Feld ignoriert."
+      en: "Empty = provider default. Gemini: `gemini-embedding-001`. OpenAI: `text-embedding-3-small`/`-3-large`. Ollama via OpenAI-compat: e.g. `nomic-embed-text`. Ignored for `embedded`."
+    showIf: "embeddingProvider != 'none' and embeddingProvider != 'embedded'"
+    bindsTo:
+      key: "ai.embedding.model"
+
+  - name: embeddingKey
+    type: password
+    label:
+      de: "Embedding API Key"
+      en: "Embedding API Key"
+    help:
+      de: "Separat vom Chat-Provider-Key. Bei keyless OpenAI-kompat-Endpoints (lokales Ollama / TEI) trotzdem irgendeinen Platzhalter setzen — das Feld darf nicht leer sein."
+      en: "Separate from the chat provider key. Even for keyless OpenAI-compat endpoints (local Ollama / TEI) set some placeholder — the field must not be empty."
+    showIf: "embeddingProvider == 'gemini' or embeddingProvider == 'openai'"
+    bindsTo:
+      key: "ai.embedding.apiKey"
+
+  - name: embeddingBaseUrl
+    type: string
+    label:
+      de: "Embedding Base-URL"
+      en: "Embedding Base-URL"
+    help:
+      de: "Nur für Provider `openai` relevant. Leer = api.openai.com. Beispiele: http://localhost:11434/v1 (Ollama), http://tei.vance.svc:8080 (TEI im Cluster)."
+      en: "Only relevant for provider `openai`. Empty = api.openai.com. Examples: http://localhost:11434/v1 (Ollama), http://tei.vance.svc:8080 (TEI in-cluster)."
+    showIf: "embeddingProvider == 'openai'"
+    bindsTo:
+      key: "ai.embedding.baseUrl"
+
+  # ─── Tracing toggle ────────────────────────────────────────────────
+
+  - name: tracing
+    type: boolean
+    defaultValue: false
+    label:
+      de: "LLM-Tracing aktivieren"
+      en: "Enable LLM tracing"
+    help:
+      de: "Schreibt detaillierte Request-/Response-Logs für Debugging."
+      en: "Writes detailed request/response logs for debugging."
+
+settings:
+  - key: "tracing.llm.enabled"
+    settingType: BOOLEAN
+    value: "{{ tracing }}"
+
+  - key: "tracing.llm.sample_rate"
+    settingType: DOUBLE
+    writeIf: "tracing"
+    value: "1.0"
+    description:
+      de: "Trace-Sample-Rate (0.0 bis 1.0). Default voll-Trace bei aktivem Tracing."
+      en: "Trace sample rate (0.0 to 1.0). Defaults to full-trace when tracing is on."

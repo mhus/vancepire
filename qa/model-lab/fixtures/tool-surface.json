@@ -1,0 +1,2003 @@
+[ {
+  "name" : "app_rebuild",
+  "primary" : false,
+  "labels" : [ "write", "application", "eddie", "document" ],
+  "required" : [ "folder" ],
+  "params" : [ "folder", "projectId" ],
+  "description" : "Regenerate every derived artefact in a Vance application folder. Reads _app.yaml, dispatches to the right app service based on `$meta.app`. For app: calendar this means both _gantt.md and _conflicts.yaml. Idempotent — rerun freely after edits to refresh the views."
+}, {
+  "name" : "compose_block_clear_output",
+  "primary" : false,
+  "labels" : [ "document", "write" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Clear the shown output of a compose document (addressed by id or path): removes the managed $output:/$run: blocks while keeping the hand-authored manifest intact. An open editor updates live. Use this to reset a compose block's output."
+}, {
+  "name" : "compose_block_run",
+  "primary" : true,
+  "labels" : [ "document", "write" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Run the compose held by a document and write the produced artifacts back into its $output: block — so an open editor shows them live, exactly as if the user had pressed Run. Works on a top-level kind:compose document, and on an inline compose block inside a workpage: the block the user selected is run (or the single block if there is only one). Use this to actually EXECUTE a compose the user is working on, not just to edit it. The run reads the stored document, so edits you made earlier this turn are included. Runs async: a quick compose returns per-task status + outputs inline; a long one returns {runId, running:true} and you receive a COMPOSE_FINISHED event when it completes. Halts at the first failing task."
+}, {
+  "name" : "compose_run",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ ],
+  "params" : [ "composePath", "composeYaml" ],
+  "description" : "Run a Damogran workspace compose: provision a named workspace, import documents/URLs into it, run a linear list of tasks (exec / js / python / spawn / llm / addon tasks such as tex), and export results back to documents. Takes composePath (a compose document) or inline composeYaml. Runs async: a quick compose returns per-task status + outputs inline; a long one returns {runId, running:true} and you receive a COMPOSE_FINISHED event when it completes — end your turn and resume on the event rather than blocking. Halts at the first failing task."
+}, {
+  "name" : "cross_process_create",
+  "primary" : true,
+  "labels" : [ "cross-project", "executive" ],
+  "required" : [ "projectId", "name", "recipe", "goal" ],
+  "params" : [ "projectId", "name", "recipe", "goal", "title", "steerContent" ],
+  "description" : "Spawn a worker process in a different project. The worker's tool calls operate in that project's scope, so its doc_* / file_* / exec_* tools act on the right documents and workspace. The worker becomes a child of you, so DONE / FAILED events flow back to your inbox. Use this for any work that needs to happen outside your home project."
+}, {
+  "name" : "current_time",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "zone" ],
+  "description" : "Returns the current wall-clock time as an ISO-8601 string."
+}, {
+  "name" : "data_delete",
+  "primary" : false,
+  "labels" : [ "write", "eddie", "kind-data", "document" ],
+  "required" : [ "path" ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Delete a value at a JSON Pointer in a `kind: data` document. Removing an array element shifts subsequent indices."
+}, {
+  "name" : "data_get",
+  "primary" : false,
+  "labels" : [ "kind-data", "read-only", "eddie" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Read a value from a `kind: data` document at the given JSON Pointer path. Empty path returns the whole body."
+}, {
+  "name" : "data_set",
+  "primary" : false,
+  "labels" : [ "write", "eddie", "kind-data", "document" ],
+  "required" : [ "path", "value" ],
+  "params" : [ "id", "projectId", "path", "value" ],
+  "description" : "Set a value in a `kind: data` document at the given JSON Pointer. Creates intermediate objects on demand. Use '-' as the last token to append to an array."
+}, {
+  "name" : "doc_add_tag",
+  "primary" : false,
+  "labels" : [ "write", "tags", "eddie", "document" ],
+  "required" : [ "tag" ],
+  "params" : [ "id", "projectId", "path", "tag" ],
+  "description" : "Add a tag to a document. No-op when the tag is already present."
+}, {
+  "name" : "doc_append",
+  "primary" : true,
+  "labels" : [ "write", "eddie", "text-edit", "document" ],
+  "required" : [ "content" ],
+  "params" : [ "id", "projectId", "path", "content" ],
+  "description" : "Append content to the end of an existing document. Auto-inserts a single newline separator when the body doesn't already end with one. Use for chronological logs (notes, journals); for structured edits prefer doc_edit or doc_replace_lines."
+}, {
+  "name" : "doc_concat",
+  "primary" : false,
+  "labels" : [ "document", "write" ],
+  "required" : [ "sources", "newPath" ],
+  "params" : [ "header", "projectId", "newPath", "separator", "sources", "title", "tags", "footer" ],
+  "description" : "Concatenate the text of several documents (verbatim) into one new target document. Pass `sources` (ordered path list) and `target` path. Optional `separator`, `header`, `footer`, `title`, `tags`. The target path must not exist yet — unlike doc_write this does NOT upsert."
+}, {
+  "name" : "doc_copy",
+  "primary" : false,
+  "labels" : [ "write", "doc-management", "eddie", "document" ],
+  "required" : [ "newPath" ],
+  "params" : [ "id", "projectId", "path", "newPath", "title" ],
+  "description" : "Copy a document to a new path within the same project. The source remains; the copy gets its own id. Pending in-flight changes on the source are flushed first."
+}, {
+  "name" : "doc_create_kind",
+  "primary" : false,
+  "labels" : [ "write", "doc-management", "eddie", "document" ],
+  "required" : [ "path", "kind" ],
+  "params" : [ "projectId", "path", "kind", "mimeType", "title", "tags", "body" ],
+  "description" : "DEPRECATED — use `doc_write(kind=…, path=…, content=…)` instead, which unifies kind-typed and text creation and supports upsert. Kept as a legacy alias for kits and scripts that hardcode the old name. Creates a typed document with the given `kind` and an appropriate stub body. Returns the new document id. Pass `body` to override the default stub."
+}, {
+  "name" : "doc_delete",
+  "primary" : false,
+  "labels" : [ "write", "doc-management", "eddie", "document" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Soft-delete a document by moving it to the project's trash folder (`_vance/trash/<UUID>_<name>`). The id stays valid for `doc_restore`. For permanent removal use `doc_purge`."
+}, {
+  "name" : "doc_edit",
+  "primary" : true,
+  "labels" : [ "write", "eddie", "text-edit", "document" ],
+  "required" : [ "oldText", "newText" ],
+  "params" : [ "id", "projectId", "path", "oldText", "newText", "replaceAll" ],
+  "description" : "Patch an inline document by replacing an exact substring. The match must be unique unless replace_all=true. Use the smallest old_string that uniquely identifies the target — avoid pasting 10+ lines when 2-4 are enough."
+}, {
+  "name" : "doc_find",
+  "primary" : true,
+  "labels" : [ "document", "read-only" ],
+  "required" : [ "query" ],
+  "params" : [ "pathPrefix", "query", "limit", "projectId" ],
+  "description" : "Find documents in a project by case-insensitive substring match against path / name / title / tags. Use this when you know roughly what the doc is called. For semantic search use rag_query."
+}, {
+  "name" : "doc_get_selection",
+  "primary" : true,
+  "labels" : [ "text-search", "eddie", "cortex", "read-only" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path", "fromChar", "toChar", "head", "tail" ],
+  "description" : "Read the text the user has selected in the chat-bound Cortex document. Call with NO arguments to read the selection that came with the current message — that's what the user means by \"the selected part\" / \"diesen Teil\". Or pass `path`/`id` + `fromChar` + `toChar` for an explicit character range (offsets into the body, NOT line numbers). Use `head`/`tail` to page a large selection. Errors if called with no args when no selection was sent this turn."
+}, {
+  "name" : "doc_getting_started",
+  "primary" : false,
+  "labels" : [ "onboarding", "docs" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Onboarding cheat sheet: what Vance is, how sessions and projects relate, and how to drive the chat. Read this when the user looks lost.\n"
+}, {
+  "name" : "doc_grep",
+  "primary" : true,
+  "labels" : [ "read-only", "text-search", "eddie" ],
+  "required" : [ "pattern" ],
+  "params" : [ "id", "projectId", "path", "pattern", "caseInsensitive", "contextBefore", "contextAfter", "limit" ],
+  "description" : "Search one document for lines matching a regex pattern. Returns matching lines with their 1-based line numbers, optionally with context lines before/after. Pattern is Java regex; literal substring is fine."
+}, {
+  "name" : "doc_grep_path",
+  "primary" : true,
+  "labels" : [ "read-only", "text-search", "eddie" ],
+  "required" : [ "pattern" ],
+  "params" : [ "projectId", "pathPrefix", "pattern", "caseInsensitive", "contextBefore", "contextAfter", "outputMode", "limit" ],
+  "description" : "Search every inline document under a path prefix for lines matching a regex. Returns either matching lines (with documentId, path, line number, optionally context lines before/after) or just the list of files containing at least one match. Capped at 1000 matches."
+}, {
+  "name" : "doc_imap_tools",
+  "primary" : false,
+  "labels" : [ "mail", "imap", "docs", "tools" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "How to wire an `imap_mailbox` server-tool — IMAP access with auth in project- or user-settings. Covers credential scope (per-project vs per-user), STARTTLS vs implicit-TLS choice, the read sub-tools the factory always emits (list_folders, list_messages, get_message), the opt-in write sub-tools triggered by `readonly: false` (set_seen, set_flagged, move_message, delete_message with soft/hard mode), and the recipe for scheduler-driven polling.\n"
+}, {
+  "name" : "doc_import_url",
+  "primary" : false,
+  "labels" : [ "document", "write" ],
+  "required" : [ "url" ],
+  "params" : [ "insecure", "url", "projectId", "path", "summary", "title", "tags", "ifExists" ],
+  "description" : "Fetch a URL and persist the body as a project document. Use when the user wants to keep / refer to the page (article, doc, snippet). For one-shot reads use web_fetch instead. Idempotent by default: if the target path already exists the existing doc is returned (set ifExists='update' to refresh)."
+}, {
+  "name" : "doc_info",
+  "primary" : false,
+  "labels" : [ "document", "read-only" ],
+  "required" : [ ],
+  "params" : [ "stats", "id", "projectId", "path" ],
+  "description" : "Inspect a document's metadata without loading its body. Identify by path (within the active project) or by id. Returns identity (id, path, name, title), shape (mimeType, kind, size in bytes, tags, front-matter headers, inline flag), lifecycle (status, createdAt, createdBy, version, lastArchivedAt), and cached AI metadata (summary if cached, summarizedAt, autoSummary, ragEnabled). Pass stats=true to additionally compute charCount/wordCount/lineCount (loads the body for storage-backed docs)."
+}, {
+  "name" : "doc_link",
+  "primary" : true,
+  "labels" : [ "document", "link", "read", "arthur", "eddie" ],
+  "required" : [ ],
+  "params" : [ "path", "id", "projectId", "text", "mode", "imageStyle" ],
+  "description" : "Build a Markdown link to a Document in the workspace. Resolves path, kind, project; returns the ready-to-insert `markdownLink` string with the correct vance: URI, kind hint, and link syntax. Never hand-construct vance: URIs — use this tool."
+}, {
+  "name" : "doc_list",
+  "primary" : true,
+  "labels" : [ "document", "read-only" ],
+  "required" : [ ],
+  "params" : [ "pathPrefix", "projectId", "tag" ],
+  "description" : "List documents in a project (active project by default). Optional tag filter. Returns path, name, title, mimeType, size, tags — no content."
+}, {
+  "name" : "doc_list_by_tag",
+  "primary" : false,
+  "labels" : [ "tags", "read-only", "eddie" ],
+  "required" : [ "tag" ],
+  "params" : [ "pathPrefix", "projectId", "tag" ],
+  "description" : "List documents in the project that carry the given tag. Optional `pathPrefix` narrows the result. Trashed documents are excluded."
+}, {
+  "name" : "doc_list_folders",
+  "primary" : false,
+  "labels" : [ "read-only", "folders", "eddie" ],
+  "required" : [ ],
+  "params" : [ "pathPrefix", "projectId" ],
+  "description" : "List virtual folders inside a project. Folders are derived from document paths — no separate folder entity exists. Optional `parentPath` restricts the listing to that subtree."
+}, {
+  "name" : "doc_list_in_folder",
+  "primary" : false,
+  "labels" : [ "read-only", "folders", "eddie" ],
+  "required" : [ ],
+  "params" : [ "pathPrefix", "projectId", "recursive" ],
+  "description" : "List documents directly inside `folder` (non-recursive by default). Set `recursive=true` to include subfolders. Trashed documents are filtered out."
+}, {
+  "name" : "doc_list_trash",
+  "primary" : false,
+  "labels" : [ "read-only", "eddie", "doc-management" ],
+  "required" : [ ],
+  "params" : [ "projectId" ],
+  "description" : "List every document currently in the project's trash folder (`_vance/trash/`). Each entry includes the trashed path, original path (if recorded) and the id for restore / purge."
+}, {
+  "name" : "doc_lock_add",
+  "primary" : false,
+  "labels" : [ "lock", "document", "write" ],
+  "required" : [ "role" ],
+  "params" : [ "id", "projectId", "path", "documentId", "role" ],
+  "description" : "Add a writer role to the soft document-lock. Use AI to block LLM writes, USER for manual user writes, KIT for Kit-Apply content updates. The three roles are independent."
+}, {
+  "name" : "doc_lock_remove",
+  "primary" : false,
+  "labels" : [ "lock", "document", "write" ],
+  "required" : [ "role" ],
+  "params" : [ "id", "projectId", "path", "documentId", "role" ],
+  "description" : "Remove a writer role from the soft document-lock. The three roles are independent — removing one does not touch the others."
+}, {
+  "name" : "doc_lock_set",
+  "primary" : false,
+  "labels" : [ "lock", "document", "write" ],
+  "required" : [ "lockedFor" ],
+  "params" : [ "id", "projectId", "path", "documentId", "lockedFor" ],
+  "description" : "Set the soft document-lock on a document outright. lockedFor lists the writer roles to block: AI (LLM writes), USER (manual user writes), KIT (Kit-Apply content updates). Empty array clears the lock. The three roles are independently selectable — no auto-add, no implicit rules."
+}, {
+  "name" : "doc_move",
+  "primary" : false,
+  "labels" : [ "write", "doc-management", "eddie", "document" ],
+  "required" : [ "newPath" ],
+  "params" : [ "id", "projectId", "path", "newPath" ],
+  "description" : "Rename or move a document to a new path within the same project. The document id stays the same; only `path` and `name` change. Pending buffered writes are flushed first so the rename doesn't lose in-flight content."
+}, {
+  "name" : "doc_note_add",
+  "primary" : true,
+  "labels" : [ "write", "text-edit", "document", "note" ],
+  "required" : [ "text" ],
+  "params" : [ "id", "projectId", "path", "text", "line" ],
+  "description" : "Attach a sticky-note to a document. Notes are separate from the body and survive edits. Returns the noteId you need for later doc_note_update / doc_note_delete."
+}, {
+  "name" : "doc_note_delete",
+  "primary" : true,
+  "labels" : [ "write", "text-edit", "document", "note" ],
+  "required" : [ "noteId" ],
+  "params" : [ "id", "projectId", "path", "noteId" ],
+  "description" : "Remove a sticky-note from a document by id. Idempotent: deleting an unknown noteId returns deleted=false without erroring."
+}, {
+  "name" : "doc_note_list",
+  "primary" : true,
+  "labels" : [ "read", "text-edit", "document", "note" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "List all sticky-notes attached to a document, ordered by display order (then by creation time). Each entry carries the noteId you need for doc_note_update / doc_note_delete."
+}, {
+  "name" : "doc_note_update",
+  "primary" : true,
+  "labels" : [ "write", "text-edit", "document", "note" ],
+  "required" : [ "noteId" ],
+  "params" : [ "id", "projectId", "path", "noteId", "text", "done", "line" ],
+  "description" : "Patch fields on an existing sticky-note: text, done flag, or line anchor. At least one field must be provided. Use line=0 to clear the line anchor."
+}, {
+  "name" : "doc_oauth_tools",
+  "primary" : false,
+  "labels" : [ "docs", "oauth", "tools" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "How to wire a server tool that talks to Slack / Jira / Google / GitHub / any OAuth-protected API. Resolver syntax for OAuth tokens, the recipe for MCP-and-REST tools that ride on user tokens, what to do when the user hasn't connected yet. Read this before creating a tool whose auth field references `{{secret:user:oauth.…}}`.\n"
+}, {
+  "name" : "doc_processes_overview",
+  "primary" : false,
+  "labels" : [ "docs", "processes" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Reference on think-process lifecycle, suspend/resume semantics, and how processes relate to sessions.\n"
+}, {
+  "name" : "doc_purge",
+  "primary" : false,
+  "labels" : [ "write", "doc-management", "eddie", "document" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path", "force" ],
+  "description" : "Permanently delete a document. By default the document must already be in the trash (use `doc_delete` first); set `force: true` to skip that check. There is no undo."
+}, {
+  "name" : "doc_read",
+  "primary" : false,
+  "labels" : [ "document", "read-only" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Read a document's text content. Identify it by path (within the active project) or by id. Returns title, tags, mimeType, content (text). Long documents are truncated past 50000 characters — when 'truncated' is true, page on with doc_read_lines (startLine/maxLines); re-reading here returns the same prefix."
+}, {
+  "name" : "doc_read_lines",
+  "primary" : true,
+  "labels" : [ "read-only", "text-search", "eddie" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path", "startLine", "maxLines" ],
+  "description" : "Read a slice of an inline document by line range, prefixed with line numbers in `<n>\\t<line>` format. Use `startLine` (1-based) and `maxLines` to page through large bodies without loading the whole thing into context."
+}, {
+  "name" : "doc_remove_tag",
+  "primary" : false,
+  "labels" : [ "write", "tags", "eddie", "document" ],
+  "required" : [ "tag" ],
+  "params" : [ "id", "projectId", "path", "tag" ],
+  "description" : "Remove a tag from a document. No-op when the tag isn't there."
+}, {
+  "name" : "doc_replace_lines",
+  "primary" : false,
+  "labels" : [ "write", "eddie", "text-edit", "document" ],
+  "required" : [ "fromLine", "toLine", "newContent" ],
+  "params" : [ "id", "projectId", "path", "fromLine", "toLine", "newContent", "expectedFirstLine", "expectedLastLine" ],
+  "description" : "Replace lines [fromLine, toLine] (1-based, inclusive) of an inline document with newContent. Use this when you know the line range — e.g. from a doc_grep or doc_read_lines result — and want a precise line-level patch without the uniqueness constraints of doc_edit."
+}, {
+  "name" : "doc_rest_tools",
+  "primary" : false,
+  "labels" : [ "docs", "rest", "tools" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "How to wire a server tool of `type: rest_api` against any REST API with an OpenAPI 3.x spec. Covers spec sourcing (URL vs inline), base-URL templating for multi-tenant APIs (per-user cloudId etc.), auth (bearer / basic / apiKey), include/exclude filters, per-op label overrides (POST-but-read-only endpoints), and the recipe for OAuth-protected APIs. Read this before authoring a tool of this type — almost every REST API is already documented and exposed via OpenAPI, so you rarely need to hand-write tool schemas.\n"
+}, {
+  "name" : "doc_restore",
+  "primary" : false,
+  "labels" : [ "write", "doc-management", "eddie", "document" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path", "newPath" ],
+  "description" : "Restore a trashed document from `_vance/trash/`. By default it goes back to its original path; pass `newPath` to land it somewhere else. Errors when the target is already occupied."
+}, {
+  "name" : "doc_set_color",
+  "primary" : false,
+  "labels" : [ "write", "eddie", "color", "document" ],
+  "required" : [ "color" ],
+  "params" : [ "id", "projectId", "path", "color" ],
+  "description" : "Set or clear the accent color of a document. Color palette is case-insensitive; pass an empty string or 'none' to clear."
+}, {
+  "name" : "doc_set_summary",
+  "primary" : false,
+  "labels" : [ "document", "write" ],
+  "required" : [ "summary" ],
+  "params" : [ "id", "projectId", "path", "documentId", "summary" ],
+  "description" : "Set / update the document.summary field. The summary is the human caption / one-line description; for images and PDFs the LLM is expected to write this directly because there's no auto-summary scheduler. Slideshows fall back to it when no caption is set in the manifest."
+}, {
+  "name" : "doc_smtp_tools",
+  "primary" : false,
+  "labels" : [ "smtp", "mail", "docs", "tools" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "How to wire an `smtp_sender` server-tool — outbound transactional mail with auth in project-settings. Covers port + TLS choice (587 STARTTLS vs 465 implicit-TLS), why `primary: false` is the default, app-password use for 2FA accounts, and the recipe for notification workers that need to promote the pack to primary for the turn.\n"
+}, {
+  "name" : "doc_summary",
+  "primary" : false,
+  "labels" : [ "document", "read-only" ],
+  "required" : [ "path" ],
+  "params" : [ "path" ],
+  "description" : "Return a 1-3-sentence summary + 3-8 topical tags for a project document. Reads from cache when the auto-summary scheduler has already indexed the doc; otherwise synchronously generates the summary via a Jeltz call (~1-3s) and writes it back. Use this for a quick recap before deciding whether the full content via doc_read is needed."
+}, {
+  "name" : "doc_tool_installation",
+  "primary" : false,
+  "labels" : [ "docs", "install", "tool-template" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "How to install Vance tool integrations (Atlassian, IMAP, SMTP, Slack, …) from the tenant's tool-template catalog. Covers the three template tools (tool_template_list / describe / apply), multi-select feature pickers (e.g. atlassian → Jira and/or Confluence), how to choose the target project, how to handle PASSWORD inputs safely, re-apply with a different feature selection, and the post-install hook flow (e.g. \"now open Connected Accounts and click Connect Atlassian\"). Read this when the user says any of \"richte mir X ein\", \"set up X\", \"verbinde Vance mit X\".\n"
+}, {
+  "name" : "doc_tools_overview",
+  "primary" : false,
+  "labels" : [ "tools", "docs" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Catalogue and conventions for the available tools — when to use `tool_list` vs. primary tools, error handling, scoping.\n"
+}, {
+  "name" : "doc_version_list",
+  "primary" : false,
+  "labels" : [ "read", "doc-management", "eddie", "document" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "List the saved versions of a document, newest first. Each entry has an archiveId (pass to doc_version_restore), a timestamp (archivedAtMs) and size. Select the document by path or id."
+}, {
+  "name" : "doc_version_restore",
+  "primary" : false,
+  "labels" : [ "write", "doc-management", "eddie", "document" ],
+  "required" : [ "archiveId" ],
+  "params" : [ "id", "projectId", "path", "archiveId", "newFile", "newPath" ],
+  "description" : "Restore a saved version. Default: overwrite the live document (current content archived first, undoable). With newFile=true or a targetPath: restore into a NEW file beside it instead (name auto-generated, nothing overwritten). Get the archiveId from doc_version_list. Not for trash — that is doc_restore. Select the document by path or id."
+}, {
+  "name" : "doc_version_snapshot",
+  "primary" : false,
+  "labels" : [ "write", "doc-management", "eddie", "document" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Save the current state of a document as a new version (snapshot). Use before a risky rewrite or at a milestone so it can be restored later with doc_version_restore. Bypasses the version cooldown but skips the write when the content is unchanged since the last version (no duplicate versions) — returns created=false with reason=UNCHANGED then. Select the document by path or id."
+}, {
+  "name" : "doc_write",
+  "primary" : true,
+  "labels" : [ "document", "text-edit", "write", "doc-management", "eddie" ],
+  "required" : [ "path", "content" ],
+  "params" : [ "content", "title", "projectId", "mimeType", "tags", "kind", "path" ],
+  "description" : "Write a document — create new at the given path, or overwrite the whole body if it already exists. Pick `kind` by content shape (NOT file extension): `diagram` for Mermaid, `mindmap` for radial outlines, `chart` for numeric data, `graph` for node/edge networks, `records` for tables, `slides` for decks, `formula` for math/chemistry formulas (KaTeX), `text` for free-form prose. The Web-UI renders typed kinds into their specific editors; `kind=text` is plain markdown. `kind` is optional — on overwrite the existing kind is kept, on create it defaults to `text`. Full overwrite is the bluntest write; prefer `doc_edit` or `doc_replace_lines` when only a portion needs to change. Body shape is kind-specific — see `manual_read('kind-<kind>')` when unsure."
+}, {
+  "name" : "event_delete",
+  "primary" : false,
+  "labels" : [ "events", "write" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Delete the project-local copy of an event. Cascade-resolved tenant entries with the same name are untouched. Response carries 'deleted: true|false' (false → no local entry existed; the cascade entry, if any, remains visible)."
+}, {
+  "name" : "event_fire",
+  "primary" : false,
+  "labels" : [ "events", "admin" ],
+  "required" : [ "name" ],
+  "params" : [ "name", "payload" ],
+  "description" : "Trigger a configured UrsaEvent from the current project, bypassing the webhook bearer-token check. Returns correlationId + logPath so the run can be inspected via doc_read on the resulting _vance/logs/events/... document, plus targetName + spawnedId on success."
+}, {
+  "name" : "event_get",
+  "primary" : false,
+  "labels" : [ "events", "read-only" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Return the full YAML body and resolved metadata of one event. Resolves through the project → _tenant cascade."
+}, {
+  "name" : "event_list",
+  "primary" : false,
+  "labels" : [ "events", "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List all events visible to the current project (project-local plus cascade-resolved from _tenant), sorted by name."
+}, {
+  "name" : "event_set",
+  "primary" : false,
+  "labels" : [ "events", "write" ],
+  "required" : [ "name", "yaml" ],
+  "params" : [ "name", "yaml" ],
+  "description" : "Create or replace an event in the current project. Idempotent: if an event with this name already exists locally its YAML is overwritten (the previous version is auto-archived). A cascade-resolved tenant entry is shadowed, not modified — the write creates a project-local override. Response includes 'created: true|false'."
+}, {
+  "name" : "exec_kill",
+  "primary" : true,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ "id" ],
+  "params" : [ "id" ],
+  "description" : "Kill an exec job at the active work target. Dispatches to client_exec_kill or work_exec_kill."
+}, {
+  "name" : "exec_run",
+  "primary" : true,
+  "labels" : [ "side-effect", "executive" ],
+  "required" : [ "command" ],
+  "params" : [ "deadlineSeconds", "dirName", "command", "waitMs" ],
+  "description" : "Execute a shell command at the active work target. CWD is the Foot --workdir for CLIENT or the workspace RootDir for WORK — the active target picks where it runs. Dispatches to client_exec_run or work_exec_run."
+}, {
+  "name" : "exec_status",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "id" ],
+  "params" : [ "id" ],
+  "description" : "Check status and inline output of a previously started exec job at the active work target. Dispatches to client_exec_status or work_exec_status."
+}, {
+  "name" : "exec_tail",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "id" ],
+  "params" : [ "stream", "id", "n" ],
+  "description" : "Tail stdout/stderr of an exec job at the active work target. Dispatches to client_exec_tail or work_exec_tail."
+}, {
+  "name" : "execute_javascript",
+  "primary" : true,
+  "labels" : [ "side-effect", "executive" ],
+  "required" : [ "code" ],
+  "params" : [ "timeoutMs", "code" ],
+  "description" : "Execute JavaScript on the brain server for accurate calculations: math, sorting, filtering, aggregating, string processing, date math etc. The host binding 'vance' exposes vance.tools.call(name, params), vance.context (read-only scope) and vance.log. The return value of the last expression is returned."
+}, {
+  "name" : "execute_python",
+  "primary" : true,
+  "labels" : [ "side-effect", "executive" ],
+  "required" : [ "code" ],
+  "params" : [ "args", "flags", "waitMs", "code" ],
+  "description" : "Execute Python on the brain server — the Python analog of `execute_javascript`. Pass the source as `code`; the tool sets up a default Python environment (`_python` RootDir + venv, idempotent) and runs the script immediately. stdout / stderr come back as the tool result. Use for quick calculations, data transforms, anything where you want a one-shot Python execution without managing RootDirs explicitly. For persisted multi-file projects use the lower-level `python_run(file, dirName)` with `python_create` / `python_install`."
+}, {
+  "name" : "execute_work_javascript",
+  "primary" : true,
+  "labels" : [ "side-effect", "executive" ],
+  "required" : [ "path" ],
+  "params" : [ "dirName", "path", "timeoutMs" ],
+  "description" : "Execute a JavaScript file previously written to a project scratch RootDir. The script sees the 'vance' host binding (vance.tools.call, vance.context, vance.log). Returns the value of the last expression."
+}, {
+  "name" : "file_count",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "path", "pathGlob", "pattern", "caseInsensitive", "maxDepth", "includeGenerated", "dirName" ],
+  "description" : "Count lines, characters, and bytes for one file or across many files at the active work target. An optional regex narrows the line count to matches (wc-style stats). Dispatches to client_file_count (CLIENT) or work_file_count (WORK)."
+}, {
+  "name" : "file_delete",
+  "primary" : true,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ "path" ],
+  "params" : [ "dirName", "path" ],
+  "description" : "Delete a file at the active work target. Safe to call on a path that doesn't exist — returns deleted=false. Dispatches to client_file_delete (CLIENT) or work_file_delete (WORK) transparently. On CLIENT this removes a file from the user's own machine and needs their sandbox approval."
+}, {
+  "name" : "file_edit",
+  "primary" : true,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ "path", "oldText", "newText" ],
+  "params" : [ "newText", "dirName", "oldText", "path" ],
+  "description" : "Replace one occurrence of oldText with newText inside a file at the active work target. Fails if oldText is not found or appears more than once — add surrounding context until the match is unique. Dispatches to client_file_edit (CLIENT) or work_file_edit (WORK)."
+}, {
+  "name" : "file_find",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "path", "pathGlob", "minSizeBytes", "maxSizeBytes", "modifiedAfter", "modifiedBefore", "sortBy", "maxDepth", "limit", "includeGenerated", "dirName" ],
+  "description" : "Find files at the active work target by path glob, size range, and modification-time range. Returns relative paths with size + mtime. Dispatches to client_file_find (CLIENT) or work_file_find (WORK)."
+}, {
+  "name" : "file_grep",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "pattern" ],
+  "params" : [ "pattern", "path", "pathGlob", "caseInsensitive", "contextBefore", "contextAfter", "maxDepth", "limit", "includeGenerated", "dirName" ],
+  "description" : "Recursively grep regex patterns across files at the active work target. Returns matching lines with path + 1-based line number, optionally with context lines. Dispatches to client_file_grep (CLIENT) or work_file_grep (WORK)."
+}, {
+  "name" : "file_head_tail",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "path" ],
+  "params" : [ "head", "tail", "dirName", "path" ],
+  "description" : "Return the first N lines (head) and / or last N lines (tail) of a file at the active work target. Dispatches to client_file_head_tail (CLIENT) or work_file_head_tail (WORK)."
+}, {
+  "name" : "file_list",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "dirName", "path" ],
+  "description" : "List one directory level at the active work target. Returns entry names, directories marked with a trailing '/'. Use file_find for a recursive listing. Dispatches to client_file_list (CLIENT) or work_file_list (WORK)."
+}, {
+  "name" : "file_read",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "path" ],
+  "params" : [ "dirName", "path", "maxChars", "maxLines", "startLine" ],
+  "description" : "Read a text file from the active work target. Dispatches to client_file_read (CLIENT) or work_file_read (WORK) transparently — the recipe picks the backend, you just call this with a path."
+}, {
+  "name" : "file_write",
+  "primary" : true,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ "path", "content" ],
+  "params" : [ "content", "dirName", "path" ],
+  "description" : "Create or overwrite a text file at the active work target. Dispatches to client_file_write (CLIENT) or work_file_write (WORK) transparently."
+}, {
+  "name" : "foreign_doc_copy",
+  "primary" : false,
+  "labels" : [ "document", "cross-project", "write" ],
+  "required" : [ "fromProjectId", "fromPath" ],
+  "params" : [ "fromProjectId", "toProjectId", "toPath", "fromPath", "title" ],
+  "description" : "Copy a document from another project into (by default) your current project. `toProjectId` overrides the destination. Needs read access to the source and create access to the destination. Fresh copy — new id, no lineage link."
+}, {
+  "name" : "foreign_doc_list",
+  "primary" : false,
+  "labels" : [ "read-only", "document", "cross-project" ],
+  "required" : [ "projectId" ],
+  "params" : [ "projectId", "folder" ],
+  "description" : "List documents (and sub-folders) of ANOTHER project in your tenant at one folder level. Read-only; requires read access to that project. Use foreign_project_list first to find the project name, then foreign_doc_read / foreign_doc_copy on a hit."
+}, {
+  "name" : "foreign_doc_move",
+  "primary" : false,
+  "labels" : [ "document", "cross-project", "write" ],
+  "required" : [ "fromProjectId", "fromPath" ],
+  "params" : [ "fromProjectId", "toProjectId", "toPath", "fromPath", "title" ],
+  "description" : "Move a document from one project to another (copy-to-destination + trash-source). Needs delete access to the source and create access to the destination. The copy gets a fresh id; the source is trashed. Use foreign_doc_copy to keep the original."
+}, {
+  "name" : "foreign_doc_read",
+  "primary" : false,
+  "labels" : [ "read-only", "document", "cross-project" ],
+  "required" : [ "projectId" ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Read a document's text content from ANOTHER project in your tenant. Identify it by path (preferred) or id. Read-only; requires read access to that project. Returns title, tags, mimeType, content (truncated past 50000 chars)."
+}, {
+  "name" : "foreign_doc_search",
+  "primary" : false,
+  "labels" : [ "read-only", "document", "cross-project" ],
+  "required" : [ "projectId", "query" ],
+  "params" : [ "projectId", "query", "limit" ],
+  "description" : "Search ANOTHER project's documents by title/summary/tags and get ranked hits with snippets. Read-only; requires read access to that project. Metadata search, not semantic RAG. Follow up with foreign_doc_read or foreign_doc_copy on a hit."
+}, {
+  "name" : "foreign_project_list",
+  "primary" : false,
+  "labels" : [ "cross-project", "read-only" ],
+  "required" : [ ],
+  "params" : [ "query" ],
+  "description" : "List other projects in your tenant that you may read, with name + title + group + kind. Use before foreign_doc_list / foreign_doc_search / foreign_doc_read / foreign_doc_copy to discover which projects exist. Optional `query` filters by name/title. SYSTEM projects are excluded."
+}, {
+  "name" : "git_checkout",
+  "primary" : false,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ "repoUrl" ],
+  "params" : [ "repoUrl", "label", "asWorkingDir", "branch", "credentialAlias" ],
+  "description" : "Clone a git repository into a scratch RootDir. Returns the dirName so other tools can read/write inside the checkout. Pass asWorkingDir=true to make it the default for subsequent workspace_* calls."
+}, {
+  "name" : "graph_add_edge",
+  "primary" : false,
+  "labels" : [ "write", "eddie", "document", "kind-graph" ],
+  "required" : [ "source", "target" ],
+  "params" : [ "id", "projectId", "path", "source", "target", "label", "color" ],
+  "description" : "Add an edge between two nodes in a `kind: graph` document. Both source and target ids must already exist. Duplicate edges (same source+target) are rejected."
+}, {
+  "name" : "graph_add_node",
+  "primary" : false,
+  "labels" : [ "write", "eddie", "document", "kind-graph" ],
+  "required" : [ "id" ],
+  "params" : [ "id", "projectId", "path", "label", "color" ],
+  "description" : "Add a node with the given unique id (and optional label/color) to a `kind: graph` document."
+}, {
+  "name" : "graph_find_node",
+  "primary" : false,
+  "labels" : [ "kind-graph", "read-only", "eddie" ],
+  "required" : [ "query" ],
+  "params" : [ "id", "projectId", "path", "query" ],
+  "description" : "Find nodes whose id or label contains the query (case-insensitive)."
+}, {
+  "name" : "graph_get",
+  "primary" : false,
+  "labels" : [ "kind-graph", "read-only", "eddie" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Read a `kind: graph` document. Returns the directed flag, all nodes (id/label/color/position), and all edges (source/target/label/color)."
+}, {
+  "name" : "graph_remove_edge",
+  "primary" : false,
+  "labels" : [ "write", "eddie", "document", "kind-graph" ],
+  "required" : [ "source", "target" ],
+  "params" : [ "id", "projectId", "path", "source", "target" ],
+  "description" : "Remove the edge between source and target from a `kind: graph` document. Errors if no such edge exists."
+}, {
+  "name" : "graph_remove_node",
+  "primary" : false,
+  "labels" : [ "write", "eddie", "document", "kind-graph" ],
+  "required" : [ "id" ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Remove the node with the given id from a `kind: graph` document. All incident edges (incoming and outgoing) are dropped too."
+}, {
+  "name" : "graph_set_directed",
+  "primary" : false,
+  "labels" : [ "write", "eddie", "document", "kind-graph" ],
+  "required" : [ "directed" ],
+  "params" : [ "id", "projectId", "path", "directed" ],
+  "description" : "Set the document-level `directed` flag on a `kind: graph` document. Affects rendering only; edges are unchanged."
+}, {
+  "name" : "hactar_run",
+  "primary" : false,
+  "labels" : [ ],
+  "required" : [ "scriptRef" ],
+  "params" : [ "scriptRef", "name", "validateBeforeRun", "scriptAllowedTools", "scriptParams", "timeout" ],
+  "description" : "Run a JavaScript orchestrator script via Hactar. Spawns a new Hactar process bound to the bundled `hactar-run` recipe; the script body is loaded from the supplied document path, validated, and executed in a sandboxed GraalJS context. Returns the spawned process info — poll its ProcessEvent for the return value."
+}, {
+  "name" : "history_recall",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "turnIds" ],
+  "params" : [ "turnIds", "scope" ],
+  "description" : "Load full content of one or more past turns into context. Use sparingly — each recalled turn costs the full message tokens. Returns turns in chronological order."
+}, {
+  "name" : "history_search",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "scope", "since", "tags", "limit", "query" ],
+  "description" : "Search this process's past conversation history — including turns no longer in the active context window. Returns turn IDs plus short snippets; use history_recall to load full turn content into context."
+}, {
+  "name" : "hook_delete",
+  "primary" : false,
+  "labels" : [ "hook", "write" ],
+  "required" : [ "event", "name" ],
+  "params" : [ "event", "name" ],
+  "description" : "Move a hook into the project trash. The hook stops firing immediately. Tenant-tier hooks shadowed by the same name become visible again."
+}, {
+  "name" : "hook_get",
+  "primary" : false,
+  "labels" : [ "hook", "read-only" ],
+  "required" : [ "event", "name" ],
+  "params" : [ "event", "name" ],
+  "description" : "Fetch the full YAML body of one hook in the current project."
+}, {
+  "name" : "hook_list",
+  "primary" : false,
+  "labels" : [ "hook", "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List all hooks visible to the current project — from both the project itself and the tenant-wide _vance/hooks/ folder. Returns one entry per (event, name) with type, enabled flag, source, and last-run summary."
+}, {
+  "name" : "hook_refresh",
+  "primary" : false,
+  "labels" : [ "hook", "admin" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Force a full re-read of all hooks for this project. Useful after bulk document edits outside the tool path."
+}, {
+  "name" : "hook_set",
+  "primary" : false,
+  "labels" : [ "hook", "write" ],
+  "required" : [ "event", "name", "yaml" ],
+  "params" : [ "event", "name", "yaml" ],
+  "description" : "Create or replace a hook in the current project. Idempotent: if a hook with the same (event, name) already exists its YAML is overwritten (the previous version is auto-archived). Response includes 'created: true|false' so the caller can tell which path ran."
+}, {
+  "name" : "how_do_i",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "intent" ],
+  "params" : [ "intent" ],
+  "description" : "Semantic discovery across Vance's capabilities (manuals, skills, tools). Pass a one-sentence intent and the tool returns one of: `loaded` (a confident single match — for type:manual the body is already inlined as `loaded.content`, use it directly), `alternatives` (a ranked candidate list — pick one by `summary`/`score` and call `manual_read('<name>')` to load it), or `hint` (no match, refine the intent). Call this BEFORE saying you cannot do something — the system often knows more than your training data does."
+}, {
+  "name" : "image_adjust",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "path" ],
+  "params" : [ "path", "targetPath", "contrast", "gamma", "brightness", "saturation" ],
+  "description" : "Adjust brightness, contrast, saturation, and/or gamma. Each parameter is optional but at least one must be set. Apply order is fixed (gamma → brightness → contrast → saturation). Output preserves source MIME. For a one-call \"fix this flat photo\" pass, prefer `image_auto_enhance` instead."
+}, {
+  "name" : "image_auto_enhance",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "path" ],
+  "params" : [ "path", "targetPath" ],
+  "description" : "Auto-enhance an image with the classic histogram-stretch + light gamma + saturation boost. Deterministic, no external API call, no parameters. Good first try for flat / underexposed photos; for fine control use `image_adjust` instead. Output preserves source MIME."
+}, {
+  "name" : "image_crop",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "path", "x", "y", "width", "height" ],
+  "params" : [ "path", "targetPath", "width", "x", "y", "height" ],
+  "description" : "Crop a rectangular region out of an existing image document. Coordinates are pixel-based with origin top-left. Output preserves the source MIME (PNG/JPEG/GIF/BMP). When `targetPath` is omitted the source is overwritten and the prior version archived via document-versioning. Synchronous, returns once the new bytes are committed."
+}, {
+  "name" : "image_filter",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "path", "filter" ],
+  "params" : [ "targetPath", "params", "filter", "path" ],
+  "description" : "Apply one named effect filter to an image. Filters available: blur_gaussian (radius 1-50), sharpen, grayscale, sepia, invert, edge, emboss, posterize (levels 2-8), solarize, threshold (0-255). Use `params` for the knob (e.g. `{filter: 'blur_gaussian', params: {radius: 12}}`). Output preserves source MIME."
+}, {
+  "name" : "image_flip",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "path", "axis" ],
+  "params" : [ "axis", "path", "targetPath" ],
+  "description" : "Mirror an image. `axis: horizontal` flips left-right; `axis: vertical` flips top-bottom. Output preserves source MIME."
+}, {
+  "name" : "image_generate",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "prompt" ],
+  "params" : [ "title", "aspectRatio", "prompt", "path" ],
+  "description" : "Generate one image from a text prompt via the Fenchurch image-generation service. Writes the bytes to the document store and returns the path so the worker can render the image with Markdown (`![alt](path)`). Synchronous — a single call can take from a few seconds (fast model) up to several minutes (quality model); plan accordingly and do NOT loop. For bulk generation use a Marvin plan with one child per image. For persistent style ('medieval', 'transparent background'), prefer `image_style_set` over baking it into every prompt."
+}, {
+  "name" : "image_resize",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "path" ],
+  "params" : [ "path", "targetPath", "width", "height", "background", "mode" ],
+  "description" : "Resize an image. Choose `mode`: `exact` (forces dimensions, may distort), `width` / `height` (proportional), `cover` (fills, crops excess), `contain` (fits, pads with `background`). Output preserves source MIME. Overwrites source unless `targetPath` is given."
+}, {
+  "name" : "image_rotate",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "path", "degrees" ],
+  "params" : [ "targetPath", "degrees", "background", "path" ],
+  "description" : "Rotate an image clockwise by `degrees` (any real number). Corners exposed by the rotation are filled with `background` (default: transparent for PNG/GIF, white for JPEG/BMP). Output preserves source MIME."
+}, {
+  "name" : "image_search",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "query" ],
+  "params" : [ "query", "num" ],
+  "description" : "Search the web for images. Returns pre-validated entries — each imageUrl has been liveness-checked against the source host. Drop imageUrl straight into '![alt](url)' Markdown to embed; the UI renders external https image URLs out of the box. Prefer this over web_search when the user asks to see pictures."
+}, {
+  "name" : "image_style_get",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Read the calling LLM's own Fenchurch style layer (session scope). Returns {scope, prefix} or {scope, prefix: null} when nothing is set. Use this to check what YOU set; for the full merged prefix that will actually be applied to the next image, use `image_style_prompt`."
+}, {
+  "name" : "image_style_prompt",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Inspect the effective Fenchurch style prefix for the current call. Returns {merged, layers} where `merged` is the comma-joined string the next `image_generate` call will prepend to its prompt, and `layers` lists each contributing scope (tenant, user, project, session) with its raw value. Use this to debug surprise styles, or before writing with `image_style_set` to see what's already in effect."
+}, {
+  "name" : "image_style_set",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "prefix" ],
+  "params" : [ "scope", "prefix" ],
+  "description" : "Persist a Fenchurch image-generation style prefix in one of four scopes (session, project, user, tenant). The merged prefix from all active scopes is prepended to every image_generate prompt — additive, not replacing. Useful when the user says 'all my images should be watercolour' or 'this project is medieval'. Default scope is `session`; ask the user before writing to a broader scope."
+}, {
+  "name" : "inbox_post",
+  "primary" : false,
+  "labels" : [ "executive" ],
+  "required" : [ "targetUserId", "type", "title" ],
+  "params" : [ "payload", "criticality", "body", "targetUserId", "title", "tags", "type", "documentRef" ],
+  "description" : "Post an item to a user's inbox — analyses, decision-asks, feedback-asks, etc. Asks block the calling process if the caller waits for an answer."
+}, {
+  "name" : "invoke_tool",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "name" ],
+  "params" : [ "name", "params" ],
+  "description" : "Invokes any tool your engine is allowed to use, by name, with a parameter object. Use this to call a tool discovered through tool_list."
+}, {
+  "name" : "kind_validate",
+  "primary" : false,
+  "labels" : [ "document", "read-only" ],
+  "required" : [ ],
+  "params" : [ "content", "path", "kind", "projectId" ],
+  "description" : "Validate content or a saved document against its document kind. Give exactly one of 'content' (check what you just built before saving) or 'path' (check a stored doc). 'kind' is optional — inferred from the $meta.kind header; set it only for bare content. Read-only, advisory (never blocks). Returns { ok, errors, warnings, findings[] }. Unknown kinds return a warning, not an error. Use it to self-check before telling the user it's done."
+}, {
+  "name" : "kit_apply",
+  "primary" : false,
+  "labels" : [ "executive" ],
+  "required" : [ "url" ],
+  "params" : [ "url", "path", "branch", "commit", "token", "project", "vault_password", "keep_passwords" ],
+  "description" : "Apply a kit's contents to the project without tracking it. Existing files / tools are silently overwritten. Use keep_passwords=true to preserve PASSWORD-settings the user has already configured."
+}, {
+  "name" : "kit_export",
+  "primary" : false,
+  "labels" : [ "executive" ],
+  "required" : [ ],
+  "params" : [ "project", "url", "path", "branch", "token", "vault_password", "commit_message" ],
+  "description" : "Push the project's active kit back to a git repository. Only the top-layer artefacts (per kit-manifest) are written; inherits are referenced via kit.yaml."
+}, {
+  "name" : "kit_install",
+  "primary" : false,
+  "labels" : [ "executive" ],
+  "required" : [ "url" ],
+  "params" : [ "url", "path", "branch", "commit", "token", "project", "vault_password" ],
+  "description" : "Install a kit (skills, recipes, documents, settings, server-tools) from a git repository into a project. Fails if the project already has an active kit."
+}, {
+  "name" : "kit_list",
+  "primary" : true,
+  "labels" : [ "read-only", "eddie" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List the project-kits available in this tenant. Each entry has a name (the catalog key to pass to project_create as kitName), a title and an optional description. The list is curated tenant-side; offer the user one of these instead of guessing kit URLs."
+}, {
+  "name" : "kit_status",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "project" ],
+  "description" : "Return the active kit's manifest (name, origin, files, settings, tools) or null if no kit is installed in the project."
+}, {
+  "name" : "kit_update",
+  "primary" : false,
+  "labels" : [ "executive" ],
+  "required" : [ ],
+  "params" : [ "url", "path", "branch", "commit", "token", "project", "vault_password", "prune" ],
+  "description" : "Update the project's active kit by re-fetching its source. Override url/path/branch/commit when the manifest origin needs to change. `prune=true` removes artefacts no longer in the kit."
+}, {
+  "name" : "list_append",
+  "primary" : true,
+  "labels" : [ "kind-list", "write", "eddie", "document" ],
+  "required" : [ "text" ],
+  "params" : [ "id", "projectId", "path", "text" ],
+  "description" : "Append a new item with the given text to the end of a `kind: list` document."
+}, {
+  "name" : "list_clear",
+  "primary" : false,
+  "labels" : [ "kind-list", "write", "eddie", "document" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Remove all items from a `kind: list` document. The document and its front-matter remain."
+}, {
+  "name" : "list_edited_resources",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "sinceTag", "since", "scope" ],
+  "description" : "List the deduplicated set of resources (client files, workspace files, documents) that have been edited within this process. Optional scope expands the lookup to children or the whole session. Optional since / sinceTag bound the time window — use sinceTag to anchor on a marker like a plan-step start."
+}, {
+  "name" : "list_find",
+  "primary" : false,
+  "labels" : [ "read-only", "kind-list", "eddie" ],
+  "required" : [ "query" ],
+  "params" : [ "id", "projectId", "path", "query" ],
+  "description" : "Find items whose text contains the query (case-insensitive). Returns matching indices with their text."
+}, {
+  "name" : "list_get",
+  "primary" : true,
+  "labels" : [ "read-only", "kind-list", "eddie" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Read all items from a `kind: list` document. Identify the document by id or by (projectId, path)."
+}, {
+  "name" : "list_insert",
+  "primary" : false,
+  "labels" : [ "kind-list", "write", "eddie", "document" ],
+  "required" : [ "index", "text" ],
+  "params" : [ "id", "projectId", "path", "index", "text" ],
+  "description" : "Insert a new item at position `index` in a `kind: list` document. Use 0 to prepend, items.size to append."
+}, {
+  "name" : "list_remove",
+  "primary" : false,
+  "labels" : [ "kind-list", "write", "eddie", "document" ],
+  "required" : [ "index" ],
+  "params" : [ "id", "projectId", "path", "index" ],
+  "description" : "Remove the item at `index` from a `kind: list` document. Returns the removed text and the new count."
+}, {
+  "name" : "list_replace",
+  "primary" : false,
+  "labels" : [ "kind-list", "write", "eddie", "document" ],
+  "required" : [ "index", "text" ],
+  "params" : [ "id", "projectId", "path", "index", "text" ],
+  "description" : "Replace the text of the item at `index` in a `kind: list` document. Per-item `extra` fields are preserved."
+}, {
+  "name" : "manual_list",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List Markdown manuals describing how Vance works in the current scope — recipe-configured folder list (see params.manualPaths). Read one with manual_read(name). Consult these whenever the user asks about Vance itself or you need to operate a feature you are unsure about."
+}, {
+  "name" : "manual_read",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Read a specific manual by name. Use manual_list first to see what's available. Pass the name without the .md extension."
+}, {
+  "name" : "memory_search",
+  "primary" : true,
+  "labels" : [ "memory", "read-only" ],
+  "required" : [ "query" ],
+  "params" : [ "query", "topK", "minScore", "pathPrefix" ],
+  "description" : "Search the current project's default memory (auto-indexed documents) with a natural-language query. Returns chunks ranked by similarity, with content, score, path and position. Optional minScore + pathPrefix filters."
+}, {
+  "name" : "node_create",
+  "primary" : false,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ ],
+  "params" : [ "label", "credentialAlias", "repoUrl", "branch", "asWorkingDir", "npmPath" ],
+  "description" : "Ensure a Node scratch RootDir with a local node_modules tree exists. Idempotent on 'label' (default '_jsengine'). Returns the dirName so node_install and the JavaScript engine's require() pathway can target it."
+}, {
+  "name" : "node_install",
+  "primary" : false,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ ],
+  "params" : [ "package", "packages", "dirName" ],
+  "description" : "Install one or more npm packages into the named Node RootDir (npm install --save --ignore-scripts). Provide 'package' (single spec) or 'packages' (array)."
+}, {
+  "name" : "node_uninstall",
+  "primary" : false,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ ],
+  "params" : [ "package", "packages", "dirName" ],
+  "description" : "Remove one or more npm packages from the named Node RootDir (npm uninstall --save)."
+}, {
+  "name" : "pdf_metadata",
+  "primary" : false,
+  "labels" : [ "read-only", "document", "eddie" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Read a PDF's metadata: title, author, subject, keywords, creator, producer, pageCount, creationDate, modificationDate, sizeBytes. Returns only fields that were actually populated in the PDF — missing fields are omitted (not nulled). Cheap probe before pdf_read."
+}, {
+  "name" : "pdf_read",
+  "primary" : false,
+  "labels" : [ "read-only", "document", "eddie" ],
+  "required" : [ ],
+  "params" : [ "pages", "id", "projectId", "path" ],
+  "description" : "Extract plain text from a PDF document. Identify it by path (within the active project) or by id. Optional `pages` parameter (1-based range like '1-5' or '3-') narrows extraction. Returns title, pageCount, requestedPages, content (text). Long documents are truncated past 50000 characters; contentLength reports full size. Pure text extraction — no OCR. For scanned PDFs without an embedded text layer the result will be empty; ask the user for a text-bearing PDF."
+}, {
+  "name" : "pdf_search",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "query" ],
+  "params" : [ "query", "num" ],
+  "description" : "Search the web for PDF documents. Returns pre-validated entries — each URL has been HEAD-probed and confirmed to serve an application/pdf payload, so dead links and HTML-pretending-to-be-PDF pages never reach you. Present hits to the user as plain Markdown links: '[Title](url)'. The Web-UI renders each link as a card with title + hostname; you do not need to embed the PDF inline. Prefer this over web_search when the user asks for papers, reports, standards, manuals, or 'find me the PDF of X'."
+}, {
+  "name" : "peer_notify",
+  "primary" : false,
+  "labels" : [ "executive", "eddie" ],
+  "required" : [ "type", "summary" ],
+  "params" : [ "type", "payload", "summary" ],
+  "description" : "Notify all other Eddie hub-sessions of the same user about something this hub just did. Use sparingly — for project/process state changes that the user should see across devices, not for every chat turn."
+}, {
+  "name" : "peer_read_chat_memory",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "processName" ],
+  "params" : [ "limit", "processName" ],
+  "description" : "Read the raw chat transcript of another process in this session. Use it to observe a sub-session you spawned, or to re-read what the human told Control."
+}, {
+  "name" : "process_history_text",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "name", "id", "roles", "since", "includeArchived", "includeActiveSummary", "minStrength", "lastN", "maxChars" ],
+  "description" : "Read another think-process's chat history as a single Markdown transcript. Use this when a `<process-event>` worker summary is not enough and you need the reasoning trail, sources consulted, or tool-call results. Returns one text block — not a list to iterate over."
+}, {
+  "name" : "process_list",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "includeTerminated" ],
+  "description" : "List all think-processes in the current session — name, engine, status, optional goal."
+}, {
+  "name" : "process_observe",
+  "primary" : true,
+  "labels" : [ "executive", "eddie" ],
+  "required" : [ "processId" ],
+  "params" : [ "channelMode", "processId" ],
+  "description" : "Open (or refresh) a live Working-WS to a worker process so Eddie sees plan-updates, stream-tokens, and progress as they happen. Idempotent — call again to change channelMode."
+}, {
+  "name" : "process_pause",
+  "primary" : false,
+  "labels" : [ "executive" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Pause a think-process in the current session. The process transitions to PAUSED at the next safe boundary; pending messages still queue but do not wake it. Use process_resume to wake it back up."
+}, {
+  "name" : "process_resume",
+  "primary" : false,
+  "labels" : [ "executive" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Resume a paused or suspended think-process in the current session. The process transitions to IDLE and any queued pending messages are drained immediately. Pair with process_steer first if you want to push correction info into the process before it resumes."
+}, {
+  "name" : "process_spawn",
+  "primary" : false,
+  "labels" : [ "executive" ],
+  "required" : [ "name", "task" ],
+  "params" : [ "name", "task", "recipe", "wait", "title", "params", "fallbackOnNone", "timeoutSeconds" ],
+  "description" : "Spawn a worker process in the current session and run it on its `task`. The worker starts working immediately — `task` is both its goal and its first message. Routing: pass `recipe` for a known recipe (unknown → suggestion list), or omit it so the trigger-gated selector picks from `task` (NONE → tenant fallback recipe). `wait=false` (default) returns spawn metadata and the worker reports back asynchronously; `wait=true` blocks for one turn and returns the worker's reply under `reply` (for tight script orchestration). Selector mode returns {decision, recipe, engine, rationale, fallback?, process?}."
+}, {
+  "name" : "process_status",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Get detail for one think-process in the current session — engine, status, goal, current chat-history length."
+}, {
+  "name" : "process_steer",
+  "primary" : false,
+  "labels" : [ "executive" ],
+  "required" : [ "name", "content" ],
+  "params" : [ "name", "content" ],
+  "description" : "Send a chat message to another think-process in the current session and wait for its turn to complete. Returns the new chat messages produced. Cannot target the current process (use the normal user-message path)."
+}, {
+  "name" : "process_stop",
+  "primary" : false,
+  "labels" : [ "executive" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Stop a think-process in the current session. The engine's stop hook runs and the process transitions to STOPPED. Returns the final status."
+}, {
+  "name" : "project_chat_send",
+  "primary" : true,
+  "labels" : [ "executive", "eddie" ],
+  "required" : [ "message" ],
+  "params" : [ "message", "projectId" ],
+  "description" : "Send a chat message to another project's Arthur chat-process. Asynchronous: returns when enqueued; Arthur's reply comes back later as a ProcessEvent. Use this to steer / continue conversations with workers you previously spawned via project_create."
+}, {
+  "name" : "project_create",
+  "primary" : true,
+  "labels" : [ "executive", "eddie" ],
+  "required" : [ "name" ],
+  "params" : [ "projectGroupId", "initialPrompt", "kitName", "title", "name" ],
+  "description" : "Create a new user project, start a session in it, and bootstrap the project's Arthur chat-process. Optionally hand Arthur an initial prompt so he starts the work immediately. The new chat-process reports DONE / BLOCKED back to me across the project boundary."
+}, {
+  "name" : "project_current",
+  "primary" : true,
+  "labels" : [ "read-only", "eddie" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Return the currently active project (set by project_switch). Result {active: null} when no project is selected."
+}, {
+  "name" : "project_list",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "includeSystem", "includeClosed" ],
+  "description" : "List the projects in the current tenant that YOU can read. Returns name, title, kind, status, projectGroupId. SYSTEM and ARCHIVED are hidden by default. The list is filtered by your permissions — a project missing from it may still exist and simply be out of your reach. Never conclude from this list that a project does not exist."
+}, {
+  "name" : "project_switch",
+  "primary" : true,
+  "labels" : [ "write", "eddie" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Switch the active project context. Subsequent tools (doc_*, team_*, inbox_post) default to this project until you switch again."
+}, {
+  "name" : "python_create",
+  "primary" : false,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ ],
+  "params" : [ "credentialAlias", "pythonPath", "repoUrl", "branch", "asWorkingDir", "label" ],
+  "description" : "Ensure a Python scratch RootDir with a local .venv exists. Idempotent on 'label' (default 'python') — if a Python RootDir with that label is already there, returns it untouched (status='exists') rather than creating a parallel one. Optional git repo URL for source persistence. Returns the dirName so python_install, python_run and workspace_* tools can operate inside it."
+}, {
+  "name" : "python_install",
+  "primary" : false,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ ],
+  "params" : [ "dirName", "package", "packages", "waitMs", "flags" ],
+  "description" : "Install one or more Python packages via pip into the named Python RootDir's venv. Pass 'package' for a single spec or 'packages' for a batch — one pip call either way. Refreshes requirements.txt with pip freeze afterwards so suspend captures the new pins."
+}, {
+  "name" : "python_run",
+  "primary" : false,
+  "labels" : [ "side-effect", "executive" ],
+  "required" : [ "file" ],
+  "params" : [ "dirName", "args", "waitMs", "flags", "file" ],
+  "description" : "Run a Python file with the named Python RootDir's venv interpreter. Working directory is the RootDir. Returns the same shape as work_exec_run; long-running scripts come back with status=RUNNING and a job id for work_exec_status."
+}, {
+  "name" : "python_set_interpreter",
+  "primary" : false,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ "pythonPath" ],
+  "params" : [ "dirName", "pythonPath" ],
+  "description" : "Switch the Python interpreter of a Python RootDir. Wipes .venv, recreates it with the new interpreter, and reinstalls from requirements.txt if present."
+}, {
+  "name" : "python_uninstall",
+  "primary" : false,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ "package" ],
+  "params" : [ "package", "flags", "dirName", "waitMs" ],
+  "description" : "Uninstall a Python package from the named Python RootDir's venv (pip uninstall -y). Refreshes requirements.txt afterwards."
+}, {
+  "name" : "rag_add_document",
+  "primary" : false,
+  "labels" : [ "rag-bridge", "write", "eddie", "document" ],
+  "required" : [ "ragName" ],
+  "params" : [ "id", "projectId", "path", "ragName" ],
+  "description" : "Index a Vance document (by id or path) into a RAG. Uses the document id as the RAG sourceRef so re-ingest replaces prior chunks of the same document — idempotent on repeated calls."
+}, {
+  "name" : "rag_add_path",
+  "primary" : false,
+  "labels" : [ "rag-bridge", "write", "eddie", "document" ],
+  "required" : [ "ragName" ],
+  "params" : [ "pathPrefix", "projectId", "ragName" ],
+  "description" : "Bulk-index every inline document under `pathPrefix` into the named RAG. Each document is indexed with its id as sourceRef, so a later re-run replaces just those chunks (idempotent). Trash documents are skipped. Caps at 500 documents per call."
+}, {
+  "name" : "rag_add_text",
+  "primary" : false,
+  "labels" : [ "write" ],
+  "required" : [ "name", "text" ],
+  "params" : [ "sourceRef", "name", "text" ],
+  "description" : "Add text to a RAG: chunk + embed + store. With an optional sourceRef, re-ingest replaces prior chunks of the same source."
+}, {
+  "name" : "rag_add_work_file",
+  "primary" : false,
+  "labels" : [ "write" ],
+  "required" : [ "name", "path" ],
+  "params" : [ "dirName", "name", "path" ],
+  "description" : "Read a project scratch file and ingest it into a RAG. sourceRef is the relative path; re-running on the same file replaces its prior chunks."
+}, {
+  "name" : "rag_create",
+  "primary" : false,
+  "labels" : [ "write" ],
+  "required" : [ "name" ],
+  "params" : [ "chunkSize", "chunkOverlap", "name", "description" ],
+  "description" : "Create a new RAG (retrieval index) in the current project. The embedding model is configured tenant-wide; the RAG records which model and vector dimension it uses."
+}, {
+  "name" : "rag_delete",
+  "primary" : false,
+  "labels" : [ "write" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Delete a RAG and all its chunks from the current project. Destructive — confirm with the user before calling."
+}, {
+  "name" : "rag_list",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List the RAGs available in the current project — name, description, chunk count, embedding model."
+}, {
+  "name" : "rag_query",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "name", "query" ],
+  "params" : [ "topK", "query", "name" ],
+  "description" : "Search a project RAG with a natural-language query. Returns the top-K most similar chunks with their content, score, and source reference."
+}, {
+  "name" : "recipe_describe",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Get the full configuration of one recipe — engine, default params, prompt-prefix, tool adjustments, source."
+}, {
+  "name" : "recipe_list",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List all worker recipes available in this scope. Use the result to pick a `recipe` for `process_create`."
+}, {
+  "name" : "records_add_column",
+  "primary" : false,
+  "labels" : [ "write", "kind-records", "eddie", "document" ],
+  "required" : [ "field" ],
+  "params" : [ "id", "projectId", "path", "field" ],
+  "description" : "Append a new column to the schema. Existing rows get an empty string for the new field."
+}, {
+  "name" : "records_add_row",
+  "primary" : false,
+  "labels" : [ "write", "kind-records", "eddie", "document" ],
+  "required" : [ "values" ],
+  "params" : [ "id", "projectId", "path", "values" ],
+  "description" : "Append a new row to a `kind: records` document. Values is an object keyed by field name; schema fields not present in `values` default to empty string."
+}, {
+  "name" : "records_find",
+  "primary" : false,
+  "labels" : [ "read-only", "kind-records", "eddie" ],
+  "required" : [ "query" ],
+  "params" : [ "id", "projectId", "path", "field", "query" ],
+  "description" : "Find rows whose values contain the query (case-insensitive). Optional `field` restricts the search to one column."
+}, {
+  "name" : "records_get_rows",
+  "primary" : false,
+  "labels" : [ "read-only", "kind-records", "eddie" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Read all rows of a `kind: records` document. Returns the schema and an array of rows; each row is an object keyed by field name."
+}, {
+  "name" : "records_get_schema",
+  "primary" : false,
+  "labels" : [ "read-only", "kind-records", "eddie" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Return the schema (ordered list of field names) of a `kind: records` document."
+}, {
+  "name" : "records_remove_column",
+  "primary" : false,
+  "labels" : [ "write", "kind-records", "eddie", "document" ],
+  "required" : [ "field" ],
+  "params" : [ "id", "projectId", "path", "field" ],
+  "description" : "Remove a column from the schema. Each row's value for that field is dropped. The schema must keep at least one column."
+}, {
+  "name" : "records_remove_row",
+  "primary" : false,
+  "labels" : [ "write", "kind-records", "eddie", "document" ],
+  "required" : [ "rowIndex" ],
+  "params" : [ "id", "projectId", "path", "rowIndex" ],
+  "description" : "Remove the row at `rowIndex` from a `kind: records` document. Subsequent row indices shift down by one."
+}, {
+  "name" : "records_update_field",
+  "primary" : false,
+  "labels" : [ "write", "kind-records", "eddie", "document" ],
+  "required" : [ "rowIndex", "field", "value" ],
+  "params" : [ "id", "projectId", "path", "rowIndex", "field", "value" ],
+  "description" : "Update one cell in a `kind: records` document — set `field` of `rowIndex` to `value`."
+}, {
+  "name" : "relations_add",
+  "primary" : false,
+  "labels" : [ "write" ],
+  "required" : [ "source", "target" ],
+  "params" : [ "note", "type", "source", "target", "file" ],
+  "description" : "Add a document-to-document relation by appending a YAML entry to relations/default.yaml (or another file you specify). Creates the file with a kind: relations header on first use."
+}, {
+  "name" : "relations_find",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "type", "source", "target", "related", "limit" ],
+  "description" : "Look up document-to-document relations declared in the project's relations/*.yaml files. Filter by source, target, type, or related (source-or-target). All filters are optional and combine with AND."
+}, {
+  "name" : "report_from_markdown",
+  "primary" : false,
+  "labels" : [ "document", "eddie", "write" ],
+  "required" : [ "format" ],
+  "params" : [ "outputPath", "documentRef", "title", "format", "markdown", "projectId" ],
+  "description" : "Render a markdown report as PDF or DOCX and import the result as a Vance Document. Provide the markdown either inline via `markdown` or by reference via `documentRef` (path/id of an existing markdown doc). Choose `format=pdf` for the final submission file, `format=docx` when the user needs to polish it locally in Word or LibreOffice. Returns the created Document plus `markdownLink` you paste back into chat so the user can download it."
+}, {
+  "name" : "research_document",
+  "primary" : true,
+  "labels" : [ "documents", "research", "write" ],
+  "required" : [ "question" ],
+  "params" : [ "question", "tags", "projectId", "path" ],
+  "description" : "Research a question across the project's configured sources, synthesize a Markdown document that answers it, save it, and attach each source as a sticky-note citation. Returns a POINTER — path + a short summary + tags — not the full body, so you can keep working on the (possibly large) document via doc_read ranges / grep while using the summary. Use this instead of research_investigate when the result should PERSIST as a document or be handed off to other work; use research_investigate when you want the raw corpus in your own context to reason over right now. Creates a document, so you need write access to the project."
+}, {
+  "name" : "research_investigate",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "question" ],
+  "params" : [ "question" ],
+  "description" : "Run a curated multi-source research pass for a question. Slower than research_search — it plans the searches, runs them in parallel across the project's configured providers, then scores and filters the hits with a relevance-evaluation pass. Returns a ranked corpus (top hits + dropped hits with reasons) — NOT a written report. Compose your reply from the ranked hits yourself. Use this when the user asks for 'research', 'find me the best sources', 'what do we know about X' — anything where the caller wants curation, not raw search results."
+}, {
+  "name" : "research_providers",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List the search provider instances available in the current project. Each entry carries instance id, protocol, the modalities it supports, its availability (READY / NO_CREDENTIALS / QUOTA_EXHAUSTED / COOLDOWN / DISABLED) and — when the protocol exposes it — the current quota. Use this when you want to pin a specific instance via research_search_expert, or to debug why a search fell back to a different provider."
+}, {
+  "name" : "research_rich",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "query" ],
+  "params" : [ "query" ],
+  "description" : "Search the web and return a mixed result set — text snippets, images, videos, and PDF documents in one call. Use when the user asks 'show me something on X', 'give me an impression of Y' — anything that wants a rounded view. Each bucket comes with its own validation: images and PDFs are HEAD-probed, videos are oEmbed-checked. For text-only deep research, call research_search directly instead."
+}, {
+  "name" : "research_search",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "query" ],
+  "params" : [ "num", "modality", "query" ],
+  "description" : "Search the web (and other configured sources) for information about a topic. Returns ranked hits with title, URL and snippet. Default modality is 'web' — set 'modality' to image / video / pdf / news / academic / book / encyclopedia / internal_doc when you specifically want that kind of result. For richer control over filters and provider selection, see research_search_expert."
+}, {
+  "name" : "research_search_expert",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "query", "modality" ],
+  "params" : [ "query", "instance", "domain", "locale", "modality", "num", "site", "filetype", "dateFrom", "dateTo" ],
+  "description" : "Expert-tier search with precise filter control. Use when you need to pin a specific endpoint (e.g. 'wiki-de'), restrict by site / filetype / date range, or steer domain affinity. The 'instance' parameter overrides the normal default/fallback cascade. Other filters are forwarded to the protocol — protocols that don't understand a filter ignore it silently."
+}, {
+  "name" : "respond",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "message" ],
+  "params" : [ "message", "awaiting_user_input" ],
+  "description" : "Final user-facing reply for this turn. Call this exactly once per turn after any other tool calls. Set awaiting_user_input=false when the engine has spawned async work and does not need the user to react."
+}, {
+  "name" : "scheduler_delete",
+  "primary" : false,
+  "labels" : [ "scheduler", "write" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Remove a scheduler from the current project. Cancels its cron registration; previously spawned processes continue to run in their system session and terminate normally. The system session itself is left for audit and event-history."
+}, {
+  "name" : "scheduler_fire",
+  "primary" : false,
+  "labels" : [ "scheduler", "admin" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Trigger a scheduler immediately, bypassing its cron schedule. Returns the correlationId and the path of the scheduler-log document — read it with doc_read to see whether the run succeeded, failed, or is still pending. Overlap policy applies as for a cron tick; the run is marked trigger=manual."
+}, {
+  "name" : "scheduler_get",
+  "primary" : false,
+  "labels" : [ "scheduler", "read-only" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Return the full YAML body and parsed fields of one scheduler. Pass the name without the .yaml suffix."
+}, {
+  "name" : "scheduler_list",
+  "primary" : false,
+  "labels" : [ "scheduler", "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List all schedulers visible to the current project — from both the project itself and the tenant-wide _vance/scheduler/ folder. Returns name, description, cron, recipe, enabled flag, last run, next run."
+}, {
+  "name" : "scheduler_refresh",
+  "primary" : false,
+  "labels" : [ "scheduler", "admin" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Re-read every scheduler in the current project from the document layer and re-register them with the cron registry. Use after bulk edits made outside the scheduler tools."
+}, {
+  "name" : "scheduler_set",
+  "primary" : false,
+  "labels" : [ "scheduler", "write" ],
+  "required" : [ "name", "yaml" ],
+  "params" : [ "name", "yaml" ],
+  "description" : "Create or replace a scheduler in the current project. Idempotent: if a scheduler with this name already exists its YAML is overwritten (the previous version is auto-archived). Response includes 'created: true|false' so the caller can tell which path ran."
+}, {
+  "name" : "scratchpad_delete",
+  "primary" : false,
+  "labels" : [ "write" ],
+  "required" : [ "title" ],
+  "params" : [ "title" ],
+  "description" : "Delete a named scratchpad slot. The slot disappears from scratchpad_list and scratchpad_get returns found=false; the prior content stays in the audit trail."
+}, {
+  "name" : "scratchpad_get",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "title" ],
+  "params" : [ "title" ],
+  "description" : "Read a named scratchpad slot. Returns the current content or found=false if the slot doesn't exist."
+}, {
+  "name" : "scratchpad_list",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List active scratchpad slots for the current think-process with content previews."
+}, {
+  "name" : "scratchpad_set",
+  "primary" : false,
+  "labels" : [ "write" ],
+  "required" : [ "title", "content" ],
+  "params" : [ "title", "content" ],
+  "description" : "Write a named scratchpad slot for the current think-process. Overwrites any existing entry with the same title; the prior value is kept (superseded) for audit."
+}, {
+  "name" : "script_run_doc",
+  "primary" : false,
+  "labels" : [ ],
+  "required" : [ "path" ],
+  "params" : [ "path", "params", "timeoutSeconds" ],
+  "description" : "Run a JavaScript file stored in the document cascade. Same sandbox as skill scripts; returns the mapped value or an error object."
+}, {
+  "name" : "script_run_work",
+  "primary" : false,
+  "labels" : [ ],
+  "required" : [ "dirName", "path" ],
+  "params" : [ "dirName", "path", "params", "timeoutSeconds" ],
+  "description" : "Run a JavaScript file stored in a workspace RootDir. The RootDir must exist; the executor does not auto-create it. Returns the mapped value or error."
+}, {
+  "name" : "sheet_add_column",
+  "primary" : false,
+  "labels" : [ "kind-sheet", "write", "eddie", "document" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Append the next column letter (A→B→…→Z→AA→…) to the sheet's schema. Cells in the new column are empty until set."
+}, {
+  "name" : "sheet_add_row",
+  "primary" : false,
+  "labels" : [ "kind-sheet", "write", "eddie", "document" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Append one row to the sheet's visible row count. Cells in the new row are empty until set via sheet_set_cell."
+}, {
+  "name" : "sheet_calc",
+  "primary" : false,
+  "labels" : [ "kind-sheet", "write", "eddie", "document" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Recalculate all formulas in a `kind: sheet` document (server-side, Apache POI) and persist the computed values. Formula cells (data starting with '=') get their evaluated result; source cells are unchanged. Returns the computed values."
+}, {
+  "name" : "sheet_clear_cell",
+  "primary" : false,
+  "labels" : [ "kind-sheet", "write", "eddie", "document" ],
+  "required" : [ "field" ],
+  "params" : [ "id", "projectId", "path", "field" ],
+  "description" : "Remove a cell from a `kind: sheet` document — both data and any formatting. No-op if the cell wasn't set."
+}, {
+  "name" : "sheet_find",
+  "primary" : false,
+  "labels" : [ "read-only", "kind-sheet", "eddie" ],
+  "required" : [ "query" ],
+  "params" : [ "id", "projectId", "path", "query" ],
+  "description" : "Find cells whose data contains the query (case-insensitive). Returns matching addresses with their data."
+}, {
+  "name" : "sheet_get_cell",
+  "primary" : false,
+  "labels" : [ "read-only", "kind-sheet", "eddie" ],
+  "required" : [ "field" ],
+  "params" : [ "id", "projectId", "path", "field" ],
+  "description" : "Read a single cell from a `kind: sheet` document by its A1 address. Returns the cell's data (value or formula string), formatting, and — for formula cells — the server-evaluated `computedValue`."
+}, {
+  "name" : "sheet_get_range",
+  "primary" : false,
+  "labels" : [ "read-only", "kind-sheet", "eddie" ],
+  "required" : [ "range" ],
+  "params" : [ "id", "projectId", "path", "range" ],
+  "description" : "Read every populated cell in an Excel-style A1:C3 range from a `kind: sheet` document. Formula cells also carry the server-evaluated `computedValue`."
+}, {
+  "name" : "sheet_set_cell",
+  "primary" : false,
+  "labels" : [ "kind-sheet", "write", "eddie", "document" ],
+  "required" : [ "field", "data" ],
+  "params" : [ "id", "projectId", "path", "field", "data", "color", "background", "bold", "italic", "align", "numberFormat", "borders" ],
+  "description" : "Set a cell's content (and optional color / background) in a `kind: sheet` document. Replaces the cell if it already exists; creates it otherwise."
+}, {
+  "name" : "task_complete",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "taskId", "result" ],
+  "params" : [ "taskId", "result" ],
+  "description" : "Report a task as completed successfully. Sends a task_done event to the paired Trillian Control process so the human gets notified."
+}, {
+  "name" : "task_enqueue",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "description" ],
+  "params" : [ "description" ],
+  "description" : "Push a task into the paired Trillian User worker's inbox. Use after confirming the task line with the human. Returns a taskId you can reference later."
+}, {
+  "name" : "task_failed",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "taskId", "reason" ],
+  "params" : [ "taskId", "reason" ],
+  "description" : "Report a task as failed. Sends a task_failed event to the paired Trillian Control process with a reason."
+}, {
+  "name" : "task_needs_input",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "taskId", "question" ],
+  "params" : [ "taskId", "question" ],
+  "description" : "Escalate a task to the human via Control because more information is needed. Sends a task_needs_input event carrying the clarification question."
+}, {
+  "name" : "team_describe",
+  "primary" : false,
+  "labels" : [ "read-only", "eddie" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Describe a team — title, member usernames, enabled flag. Use team_list to discover team names."
+}, {
+  "name" : "team_list",
+  "primary" : true,
+  "labels" : [ "read-only", "eddie" ],
+  "required" : [ ],
+  "params" : [ "projectId" ],
+  "description" : "List teams. Default scope: teams with access to the active project. Pass projectId='all' for the tenant-wide team list."
+}, {
+  "name" : "todo_create",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "items" ],
+  "params" : [ "items" ],
+  "description" : "Append one or more TodoItems to the current process's plan. IDs are assigned by the server and shown in the prompt block — use them with todo_update / todo_remove. Items: [{content, activeForm?}]."
+}, {
+  "name" : "todo_remove",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "ids" ],
+  "params" : [ "ids" ],
+  "description" : "Drop one or more TodoItems from the current process's plan by id. Unknown ids are ignored."
+}, {
+  "name" : "todo_update",
+  "primary" : true,
+  "labels" : [ "write" ],
+  "required" : [ "items" ],
+  "params" : [ "items" ],
+  "description" : "Update one or more TodoItems on the current process. id is required; status / content / activeForm are optional and only overwrite when present. Convention: set IN_PROGRESS when picking up a step, COMPLETED when done. When every item becomes COMPLETED the list is auto-cleared."
+}, {
+  "name" : "tool_description",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "names" ],
+  "params" : [ "names" ],
+  "description" : "Returns the full specification (description + parameter schema) for the named tools — pass several names at once. Describing a deferred tool also activates it for the rest of this session."
+}, {
+  "name" : "tool_health_clear_cooldown",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "scope", "toolName", "errorSignature" ],
+  "params" : [ "scope", "toolName", "userId", "errorSignature", "scopeId" ],
+  "description" : "Clear a specific cooldown entry — used by Agrajag when the original cause is resolved (token renewed, permissions granted, transient issue gone)."
+}, {
+  "name" : "tool_health_read",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "toolName" ],
+  "params" : [ "toolName", "scope" ],
+  "description" : "Read the current tool-health document and its history for a tool. Uses the scope cascade by default; pass `scope` to force a particular layer."
+}, {
+  "name" : "tool_health_set_available",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "scope", "toolName" ],
+  "params" : [ "scopeId", "note", "toolName", "scope" ],
+  "description" : "Mark a tool as OK in the tool-health document. Used after a successful probe confirms the tool is back."
+}, {
+  "name" : "tool_health_set_cooldown",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "scope", "toolName", "errorSignature", "duration", "classification" ],
+  "params" : [ "scopeId", "errorSignature", "note", "toolName", "scope", "duration", "userId", "classification" ],
+  "description" : "Set or refresh a cooldown entry on a tool-health document. Cooldowns suppress further Agrajag spawns for the same (toolName, signature[, userId]) until the duration expires."
+}, {
+  "name" : "tool_health_set_unavailable",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "scope", "toolName", "classification" ],
+  "params" : [ "classification", "scopeId", "scope", "note", "toolName", "expectedRecoveryAt" ],
+  "description" : "Mark a tool as DOWN in the tool-health document. Used by Agrajag to record a technical-broken or user-specific-technical diagnosis with an estimated recovery window."
+}, {
+  "name" : "tool_list",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "prefix" ],
+  "description" : "Lists the names of all tools you may call — 'inContext' (schema already in your manifest) and 'available' (callable, schema via tool_description). Optional name prefix filter."
+}, {
+  "name" : "tool_probe_as_system",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "toolName", "sampleInput" ],
+  "params" : [ "toolName", "sampleInput" ],
+  "description" : "Re-invoke a SAFE_PROBE tool without user credentials. Used to tell technical outages apart from user-specific issues (token expired, permission denied)."
+}, {
+  "name" : "tool_probe_as_user",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "toolName", "sampleInput" ],
+  "params" : [ "sampleInput", "toolName", "userId" ],
+  "description" : "Re-invoke a SAFE_PROBE tool with a substituted user identity to distinguish user-specific failures from generic technical issues."
+}, {
+  "name" : "tool_result_read",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "id" ],
+  "params" : [ "maxChars", "id", "offset" ],
+  "description" : "Fetch the content of a previously-truncated tool result. When a tool returns more bytes than fit inline, the engine persists the full payload and hands you a stub with a '_resultId'. Pass that id here to get the original content back verbatim (the exact JSON-serialised string the inline form would have shown). Content is returned in windows: when 'hasMore' is true, call again with offset='nextOffset' to page forward instead of re-reading from the start. The result is session-scoped and only valid for the current session."
+}, {
+  "name" : "tool_template_apply",
+  "primary" : false,
+  "labels" : [ "side-effect", "tool-template", "write" ],
+  "required" : [ "name", "projectId", "inputs" ],
+  "params" : [ "inputs", "token", "name", "projectId" ],
+  "description" : "Apply a tool-template with user-supplied inputs. Validates the inputs against the template's schema, substitutes {{var:fieldName}} in the kit's documents, persists documents + settings. PASSWORD inputs are stored encrypted via SettingService — they never land inline in a YAML document. Returns the post-install hook (e.g. 'now connect Atlassian in Connected Accounts') for the agent to surface."
+}, {
+  "name" : "tool_template_describe",
+  "primary" : false,
+  "labels" : [ "read-only", "tool-template" ],
+  "required" : [ "name" ],
+  "params" : [ "name" ],
+  "description" : "Resolve one tool-template by name and return its input schema (name, type, label, help, required, default, choices, target) plus the post-install hook (e.g. 'oauth-connect → atlassian'). Use this to know which inputs to ask the user about before calling tool_template_apply."
+}, {
+  "name" : "tool_template_list",
+  "primary" : false,
+  "labels" : [ "read-only", "tool-template" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List the tool-templates curated for this tenant (Jira, IMAP, SMTP, …). Returns each entry's name (the lookup key for tool_template_describe / tool_template_apply), title, description and category. The list is curated by the tenant admin — offer the user from these instead of guessing kit URLs."
+}, {
+  "name" : "transfer_client_to_work",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "localPath", "dirName", "remotePath" ],
+  "params" : [ "localPath", "dirName", "remotePath", "mode" ],
+  "description" : "Pull a file from the user's local disk (foot host) into the brain workspace. Use it to ingest user-supplied files for downstream processing. Returns when the file is fully received and verified."
+}, {
+  "name" : "transfer_work_to_client",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "dirName", "remotePath", "localPath" ],
+  "params" : [ "dirName", "localPath", "remotePath", "mode" ],
+  "description" : "Push a file from the brain workspace to the user's local disk (foot host). Use it to deliver generated artefacts to the user. Returns when the file is fully written and verified."
+}, {
+  "name" : "transform_document",
+  "primary" : false,
+  "labels" : [ "document", "eddie", "write" ],
+  "required" : [ "fromDocument" ],
+  "params" : [ "title", "projectId", "format", "toDocument", "fromDocument" ],
+  "description" : "Convert an existing Vance document into a different format and store the result as a new document. Calls: fromDocument (path/id) + toDocument (path) + optional format. Format is inferred from toDocument's extension when omitted. Supported today: kind:records → xlsx; markdown → pdf; markdown → docx. Returns the new document plus `markdownLink` you embed in your reply."
+}, {
+  "name" : "tree_add_child",
+  "primary" : false,
+  "labels" : [ "kind-tree", "write", "eddie", "document" ],
+  "required" : [ "text" ],
+  "params" : [ "id", "projectId", "path", "parentPath", "position", "text" ],
+  "description" : "Add a child node under the item at `parentPath` (empty string for root level). Returns the new node's path."
+}, {
+  "name" : "tree_add_sibling",
+  "primary" : false,
+  "labels" : [ "kind-tree", "write", "eddie", "document" ],
+  "required" : [ "path", "text" ],
+  "params" : [ "id", "projectId", "path", "text" ],
+  "description" : "Add a sibling immediately after the item at `path`. Returns the new node's path."
+}, {
+  "name" : "tree_find",
+  "primary" : false,
+  "labels" : [ "read-only", "kind-tree", "eddie" ],
+  "required" : [ "query" ],
+  "params" : [ "id", "projectId", "path", "query" ],
+  "description" : "Find paths to items whose text contains the query (case-insensitive). Each match returns the comma-separated index path and the matching text."
+}, {
+  "name" : "tree_get",
+  "primary" : false,
+  "labels" : [ "read-only", "kind-tree", "eddie" ],
+  "required" : [ ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Read the whole tree of a `kind: tree` (or `kind: mindmap`) document. Returns nested items with their text and children as a tree-shaped JSON object."
+}, {
+  "name" : "tree_move",
+  "primary" : false,
+  "labels" : [ "kind-tree", "write", "eddie", "document" ],
+  "required" : [ "path", "newParentPath" ],
+  "params" : [ "id", "projectId", "path", "newParentPath", "position" ],
+  "description" : "Move the item at `path` (with its entire subtree) to become a child of `newParentPath` at the given `position` (or appended). Cannot move an item into its own subtree."
+}, {
+  "name" : "tree_remove",
+  "primary" : false,
+  "labels" : [ "kind-tree", "write", "eddie", "document" ],
+  "required" : [ "path" ],
+  "params" : [ "id", "projectId", "path" ],
+  "description" : "Remove the item at `path` together with its entire subtree. Use `path` carefully — subsequent sibling indices shift down by one."
+}, {
+  "name" : "tree_replace_text",
+  "primary" : false,
+  "labels" : [ "kind-tree", "write", "eddie", "document" ],
+  "required" : [ "path", "text" ],
+  "params" : [ "id", "projectId", "path", "text" ],
+  "description" : "Replace the text of the item at `path` without touching its children or extras."
+}, {
+  "name" : "trillian_ask",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "question", "blocker" ],
+  "params" : [ "blocker", "question" ],
+  "description" : "Ask a question and wait. Use this when you cannot continue without something only a human can decide — a blocked target, a choice between two paths, a missing fact. You stay alive with everything you have worked out; the answer is delivered back to you and you carry on from where you stopped. Do NOT use trillian_done for a question: that ends you, and your work is lost."
+}, {
+  "name" : "trillian_done",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "summary" ],
+  "params" : [ "summary", "data" ],
+  "description" : "Signal that this Trillian worker has finished its task. Terminates the worker cleanly with DONE and delivers the summary to Trillian-User. Call exactly once when work is complete — do NOT natural-stop without this, Trillian-User would never know you're done."
+}, {
+  "name" : "trillian_session_create",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ ],
+  "params" : [ "initialMessage", "title" ],
+  "description" : "Spawn a fresh top-level Trillian-Control session in the current project. The session has its own paired Trillian-User worker. The human can open the session later via its sessionId."
+}, {
+  "name" : "trillian_session_send",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "sessionId", "message" ],
+  "params" : [ "message", "sessionId" ],
+  "description" : "Deliver a chat message into a Trillian-Control session you previously spawned. The Control process treats it like a normal user message; the calling userId is recorded as the writer."
+}, {
+  "name" : "user_attr_clear",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Clear all attributes on the paired Trillian-User worker. The worker keeps running; only its free-form attribute map is reset."
+}, {
+  "name" : "user_attr_list",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "List all attributes currently set on the paired Trillian-User worker."
+}, {
+  "name" : "user_attr_set",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "name", "value" ],
+  "params" : [ "name", "value" ],
+  "description" : "Set a free-form attribute on the paired Trillian-User worker. Attributes shape how the worker behaves (persona, mode hints, preferences). The current Nature consumes them — Nature void simply surfaces them in the worker's prompt."
+}, {
+  "name" : "user_clear",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Drop every queued task_request on the Trillian User worker's inbox. The worker keeps running; use this when the human changes direction completely."
+}, {
+  "name" : "user_continue",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Resume the paired Trillian User worker. Drains any task_request events that piled up during the pause."
+}, {
+  "name" : "user_project_request",
+  "primary" : true,
+  "labels" : [ ],
+  "required" : [ "projectId" ],
+  "params" : [ "projectId", "reason" ],
+  "description" : "Request access for the paired Trillian worker to another project, so it can spawn workers there. This does NOT grant anything: an administrator of the target project has to approve it. Tell the user that approval is pending — do not claim the worker can already work there."
+}, {
+  "name" : "user_reset",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Soft-reset the Trillian User worker: clear queued tasks and return the engine to IDLE. Use when the worker is in a confused state and you want a clean slate without losing the user-identity."
+}, {
+  "name" : "user_status",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Get the current status of the paired Trillian User worker: runtime status, queued-task count, bound service-account name."
+}, {
+  "name" : "user_stop",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Pause the paired Trillian User worker. Queued tasks stay queued; the engine just stops draining until user_continue."
+}, {
+  "name" : "vance_notify",
+  "primary" : false,
+  "labels" : [ "notification" ],
+  "required" : [ "text" ],
+  "params" : [ "text", "severity" ],
+  "description" : "Fire a short attention-grabbing notification on the user's client (beep + toast / system notification). Use only at notable boundaries — process done, long wait resolved, escalation. Status chatter belongs in the progress side-channel. Notifications are flüchtig: no inbox entry, no replay if the user is offline. Use inbox_post if persistence is required."
+}, {
+  "name" : "vance_support_request",
+  "primary" : true,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ "text" ],
+  "params" : [ "text" ],
+  "description" : "Send a free-form report about **Vance itself** — a bug you hit, a feature you'd want, a documentation gap, or other feedback. **Exactly one parameter, named `text`** (string), containing what happened, what you expected, or what you wish Vance did. Do not name the parameter `description`, `message`, or `body` — the field is `text`. Fook classifies the type, derives the title, and decides severity from your text — you don't pick those. Queued for async triage; the user receives an inbox item with the outcome. Do NOT use this for the user's project content or for tasks the user is asking you to do right now — only for changes to or problems with Vance as a system."
+}, {
+  "name" : "vault_secret_generate",
+  "primary" : false,
+  "labels" : [ "secret", "vault" ],
+  "required" : [ "key" ],
+  "params" : [ "key", "length", "format" ],
+  "description" : "Generate a random secret server-side, store it in the vault under <key>, and return only its reference (never the value). Use to provision fresh credentials the model must not see — then reference them with {{secret:vault:<key>}}. Needs project-scope write; no external secret manager has to be configured — without one the secret is stored as a HIDDEN setting."
+}, {
+  "name" : "vault_secret_set",
+  "primary" : false,
+  "labels" : [ "secret", "vault" ],
+  "required" : [ "key", "value" ],
+  "params" : [ "key", "value" ],
+  "description" : "Store a secret value in the vault under <key>. WARNING: the value passes through the model context — by the time you call this it is already in the conversation. For a secret that must stay hidden from the model, use vault_secret_generate. Needs project-scope write; no external secret manager has to be configured — without one the value is stored as a HIDDEN setting."
+}, {
+  "name" : "video_search",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "query" ],
+  "params" : [ "query", "num" ],
+  "description" : "Search the web for videos (YouTube). Returns pre-validated entries — each video has been checked for embed availability via YouTube oEmbed. Each result carries an `embedFence` field with a ready-to-paste ```youtube fenced block. **Copy `embedFence` VERBATIM** into your reply — do not rewrite the body as YAML (`id: ...`, `title: ...`) or change the URL form. Other fields (title, channel, duration) are context for your prose around the fence, not for inside it. Prefer this over web_search when the user asks for a video, tutorial, ride-along, or 'show me how X looks'."
+}, {
+  "name" : "video_transcript",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "url" ],
+  "params" : [ "language", "url", "timestamps", "fallback", "asrModel" ],
+  "description" : "Fetch the spoken-word transcript of a YouTube video. Tries existing captions first (manual / auto-generated, seconds, no audio download). When the video has no captions, falls back to ASR — downloads the audio with yt-dlp and transcribes it with faster-whisper (minutes; emits progress messages so the user sees the long stage isn't stalled). Returns plain text plus metadata (language, source=manual|asr-whisper-*, durationSec, segmentCount, videoId). YouTube only. Long videos are truncated past 50000 characters — contentLength reports the full size. Set fallback='captions' to disable the ASR stage if you want a fast deterministic answer."
+}, {
+  "name" : "wakeup_cancel",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "correlationId" ],
+  "params" : [ "correlationId" ],
+  "description" : "Cancel a wakeup scheduled via wakeup_in. Scoped to the calling process so foreign correlationIds are silently ignored. Returns {cancelled: true|false}."
+}, {
+  "name" : "wakeup_in",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "seconds", "label" ],
+  "params" : [ "seconds", "label", "payload" ],
+  "description" : "Schedule a self-wakeup. After 'seconds' the calling process receives a SCHEDULED_WAKEUP event in its inbox with the given label and optional payload. Returns a correlationId you can pass to wakeup_cancel to revoke before it fires. \nHeartbeat pattern for long-running exec jobs: pair with work_exec_run(deadlineSeconds=N) and work_exec_check. On each wakeup, call work_exec_check(jobId, ifRunning='extend', extendSeconds=N) to push the lease out, then queue the next wakeup_in(N/2, ...). If you forget a heartbeat the watchdog kills the job and emits EXEC_TIMEOUT — the lease is your safety net."
+}, {
+  "name" : "web_fetch",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "url" ],
+  "params" : [ "accept", "url", "flags" ],
+  "description" : "Fetch the content of a specific http(s) URL and return the body. HTML pages are parsed and returned as extracted visible text by default (script/style content stripped, entities decoded, whitespace normalised) — the usual case when you want the article's prose. JSON, plain-text and other non-HTML content passes through unchanged. Body is truncated past 50000 characters — contentLength reports the original size. When the origin publishes an llms.txt overview, the response also carries an 'originOverview' field with a curated index of the site (cached per origin). Optional 'flags' parameter — comma- or space-separated tokens — controls behaviour: 'raw' opts out of HTML text extraction and returns the original markup; 'no-llms' skips the originOverview probe entirely; 'insecure' skips TLS certificate verification for this one call — only use when the user has explicitly asked to bypass a known-broken cert chain. Returns the body once and does NOT persist it — to save a page as a project document the user can find later, use doc_import_url instead."
+}, {
+  "name" : "web_search",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "query" ],
+  "params" : [ "query", "num" ],
+  "description" : "Search the web for information about a topic. Returns titles, URLs, and snippets. Use this for fresh facts or anything you don't already know."
+}, {
+  "name" : "whoami",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Get the current user, tenant, project, session, and process ids — handy for `inbox_post` (targetUserId), delegations, audit notes."
+}, {
+  "name" : "work_exec_check",
+  "primary" : true,
+  "labels" : [ "executive" ],
+  "required" : [ "id", "ifRunning" ],
+  "params" : [ "id", "ifRunning", "extendSeconds" ],
+  "description" : "Check on a running exec job and decide what to do in one atomic step. Use as the heartbeat for long-running jobs started with deadlineSeconds — pair with wakeup_in to wake yourself up periodically and extend the lease. Returns the same fields as work_exec_status plus 'decision' and (on extend) 'newDeadline'."
+}, {
+  "name" : "work_exec_kill",
+  "primary" : false,
+  "labels" : [ "side-effect", "executive" ],
+  "required" : [ "id" ],
+  "params" : [ "id" ],
+  "description" : "Force-kill a still-running exec job. Returns killed=false if the job already finished or was not found."
+}, {
+  "name" : "work_exec_list",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "onlyRunning", "ownerLabel", "sessionId" ],
+  "description" : "List shell executions across brain and connected foot clients within the caller's tenant + project. Each entry carries owner ('brain' or 'foot:<editorId>'), status, command, lastOutputAt, exitCode. Use work_exec_stat for details and work_exec_tail for output."
+}, {
+  "name" : "work_exec_run",
+  "primary" : false,
+  "labels" : [ "side-effect", "executive" ],
+  "required" : [ "command" ],
+  "params" : [ "deadlineSeconds", "dirName", "command", "waitMs" ],
+  "description" : "Execute a shell command in the session scratch and wait up to ~15s for completion. If it finishes in time you get status + stdout + stderr; otherwise you get the job id and follow up with work_exec_status. stdoutPath / stderrPath are the complete log files on disk — page through them with bounded further work_exec_run calls (head, tail, grep -m, sed -n 'A,Bp').\nPush-completion: when the job finally exits you also get an EXEC_FINISHED event in your inbox (or EXEC_TIMEOUT if the watchdog killed it) — no need to keep polling work_exec_status. For genuinely long-running jobs pass deadlineSeconds, then use the wakeup_in + work_exec_check heartbeat pattern to keep the lease alive (or let it expire and the watchdog cleans up automatically)."
+}, {
+  "name" : "work_exec_stat",
+  "primary" : true,
+  "labels" : [ "read-only" ],
+  "required" : [ "id" ],
+  "params" : [ "id" ],
+  "description" : "Compact status of an exec job: status, startedAt, lastOutputAt, finishedAt, exitCode, runtime, log sizes/mtimes. Routes via the cross-side execution registry so brain- and foot-side jobs answer the same way. No stdout/stderr bodies — use work_exec_tail for those."
+}, {
+  "name" : "work_exec_status",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "id" ],
+  "params" : [ "id" ],
+  "description" : "Check status and inline output of a previously started exec job by id. Returns the same shape as work_exec_run. Passive read — use work_exec_check instead when you need to commit to extend / kill in the same call (the watchdog heartbeat)."
+}, {
+  "name" : "work_exec_tail",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "id" ],
+  "params" : [ "stream", "id", "n" ],
+  "description" : "Return the last N lines (default 10, max 500) of a job's stdout or stderr log file. Lines come back oldest-first."
+}, {
+  "name" : "work_file_count",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "path", "dirName", "pathGlob", "pattern", "caseInsensitive", "maxDepth", "includeGenerated" ],
+  "description" : "Count lines, characters, and bytes for a single workspace file or across many files matching a glob. Optional regex narrows the line-count to matches (wc-style line/char/byte stats)."
+}, {
+  "name" : "work_file_delete",
+  "primary" : false,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ "path" ],
+  "params" : [ "dirName", "path" ],
+  "description" : "Delete a file from a project workspace RootDir. Safe to call on a path that doesn't exist — returns deleted=false."
+}, {
+  "name" : "work_file_edit",
+  "primary" : false,
+  "labels" : [ "workspace", "write", "side-effect" ],
+  "required" : [ "path", "oldText", "newText" ],
+  "params" : [ "newText", "dirName", "oldText", "path" ],
+  "description" : "Replace one occurrence of oldText with newText inside a file in a project workspace RootDir. Fails if oldText is not found or appears more than once — add surrounding context until the match is unique. Preferred over rewriting the whole file via work_file_write."
+}, {
+  "name" : "work_file_find",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ "dirName", "path", "pathGlob", "minSizeBytes", "maxSizeBytes", "modifiedAfter", "modifiedBefore", "sortBy", "maxDepth", "limit", "includeGenerated" ],
+  "description" : "Find files inside a workspace RootDir by path glob, size range, and modification-time range. Returns relative paths with size + mtime. Sort by path (default), mtime, or size."
+}, {
+  "name" : "work_file_from_doc",
+  "primary" : false,
+  "labels" : [ "write", "workspace-bridge", "eddie", "workspace" ],
+  "required" : [ "workspacePath" ],
+  "params" : [ "id", "projectId", "path", "workspacePath", "dirName" ],
+  "description" : "Write a document's inline body into the brain workspace as a file. The document is untouched; only the workspace gets the copy. Pending buffered writes are flushed first so the file matches the latest in-flight content."
+}, {
+  "name" : "work_file_grep",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "pattern" ],
+  "params" : [ "pattern", "dirName", "path", "pathGlob", "caseInsensitive", "contextBefore", "contextAfter", "maxDepth", "limit", "includeGenerated" ],
+  "description" : "Recursively grep regex patterns across files in a workspace RootDir. Returns matching lines with file path + 1-based line number, optionally with context lines. Binary / oversized files are skipped."
+}, {
+  "name" : "work_file_head_tail",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ "path" ],
+  "params" : [ "path", "dirName", "head", "tail" ],
+  "description" : "Return the first N lines (head) and / or last N lines (tail) of a workspace file. At least one of head / tail must be > 0. Lines are 1-based; the response carries lineNumber so the LLM can address them again."
+}, {
+  "name" : "work_file_list",
+  "primary" : false,
+  "labels" : [ "side-effect", "read-only" ],
+  "required" : [ ],
+  "params" : [ "dirName", "path" ],
+  "description" : "List one directory level in a project workspace RootDir. Returns entry names, directories marked with a trailing '/'. Use file_find for a recursive listing."
+}, {
+  "name" : "work_file_read",
+  "primary" : false,
+  "labels" : [ "side-effect", "read-only" ],
+  "required" : [ "path" ],
+  "params" : [ "dirName", "path", "maxChars", "maxLines", "startLine" ],
+  "description" : "Read a text file from a project workspace RootDir. Returns the file content; if longer than the cap, only the prefix is returned and 'truncated' is true."
+}, {
+  "name" : "work_file_to_doc",
+  "primary" : false,
+  "labels" : [ "write", "workspace-bridge", "eddie", "document" ],
+  "required" : [ "workspacePath", "documentPath" ],
+  "params" : [ "projectId", "workspacePath", "dirName", "documentPath", "title", "mimeType" ],
+  "description" : "Import a brain-workspace file into the project's document pool. Creates the document when `documentPath` is unused, updates the existing one when it's already there. Capped at 200000 characters; bigger files should stay in the workspace."
+}, {
+  "name" : "work_file_write",
+  "primary" : false,
+  "labels" : [ "workspace", "write", "side-effect" ],
+  "required" : [ "path", "content" ],
+  "params" : [ "content", "dirName", "path" ],
+  "description" : "Create or overwrite a text file in a project workspace RootDir on the brain server. Use this for scripts, intermediate artifacts, build outputs, or anything you want to operate on with python_run / work_exec_run / work_file_grep next. Workspace RootDirs are a sandbox — files here are not searchable knowledge and may be discarded when the project suspends. NOT for: lasting knowledge the user will want to find/read later (use doc_write), or files on the user's own machine (use client_file_write). Use relative paths; parent directories are created automatically. Promote a workspace file to a real document with work_file_to_doc when it earns it."
+}, {
+  "name" : "work_target_get",
+  "primary" : false,
+  "labels" : [ "read-only" ],
+  "required" : [ ],
+  "params" : [ ],
+  "description" : "Report the current WorkTarget — i.e. where the generic file_* and exec_* tools currently dispatch to. Three kinds: CLIENT (session-bound Foot CLI on the user's host), WORK (Brain-server workspace RootDir; targetName picks which RootDir, null = process temp) and DAEMON (a named profile=daemon Foot in this project; targetName is the daemon name). The response also lists alternatives the caller can switch to via work_target_set: whether a foot client is connected, the existing workspace RootDir names, and the names of online daemons in the current project."
+}, {
+  "name" : "work_target_set",
+  "primary" : false,
+  "labels" : [ "side-effect", "write" ],
+  "required" : [ "kind" ],
+  "params" : [ "kind", "targetName" ],
+  "description" : "Switch where the generic file_* / exec_* tools dispatch to. Persists on the process; subsequent turns see the new target. The recipe sets the default — only use this for the rare case the LLM needs an explicit switch mid-task."
+}, {
+  "name" : "workflow_start",
+  "primary" : false,
+  "labels" : [ "side-effect", "write", "workflow" ],
+  "required" : [ ],
+  "params" : [ "name", "path", "params" ],
+  "description" : "Start a workflow run, unattended. Address the plan either by 'name' (resolved against _vance/workflows/<name>.yaml, project before tenant) or by 'path' (any document in this project) — never copy a plan into _vance/workflows/ to make it startable. Returns a workflowRunId for later status calls. The run belongs to the project: anything the plan needs from a person goes to the inbox, and nobody is waiting on the result. When somebody IS waiting — they asked for it and want the answer here — spawn the 'vogon' recipe instead. See manual_read('plans')."
+}, {
+  "name" : "xlsx_from_records",
+  "primary" : false,
+  "labels" : [ "document", "eddie", "write" ],
+  "required" : [ ],
+  "params" : [ "schema", "items", "documentRef", "projectId", "title", "outputPath" ],
+  "description" : "Export a kind:records document as a downloadable Excel (.xlsx) file. Header row from the records schema, one body row per record. Returns the created Document plus `markdownLink` you paste back into chat so the user can download the file. Uses Apache POI XSSF — no external binary, pure Java. Opens in Excel, LibreOffice, Pages, Google Sheets."
+} ]

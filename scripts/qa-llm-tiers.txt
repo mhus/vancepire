@@ -1,0 +1,23 @@
+# Per-class start tier for qa-llm-usage.sh: "<ClassName> <tierName> # note".
+# Written by the wrapper when a class passes only on a higher tier; classes not
+# listed start on the first tier. Remove a line to try the cheapest tier again.
+FordLoopLlmTest complex # failed twice on the simple model, passed on the complex one (2026-11-09)
+ArthurMarvinRecipeTest complex # failed twice on the simple model, passed on the complex one (2026-11-09)
+ArthurMultiWorkerStressTest complex # failed twice on the simple model, passed on the complex one (2026-11-09)
+ArthurVogonTest complex # failed twice on the simple model, passed on the complex one (2026-11-09)
+EddieHubTest complex # failed twice on the simple model, passed on the complex one (2026-11-09)
+HasenbratenAiTest complex # failed twice on the simple model, passed on the complex one (2026-11-09)
+NutrimatWorkerLlmTest complex # failed twice on the simple model, passed on the complex one (2026-11-09)
+RecipeSkillCompositionTest complex # failed twice on the simple model, passed on the complex one (2026-11-09)
+SchoolEssayScriptLoopE2ETest complex # failed twice on the simple model, passed on the complex one (2026-11-09)
+ArthurLombokConstructorRefactorTest hard # passed only on hard (2026-11-10)
+ArthurPetClinicRefactorTest hard # passed only on hard (2026-11-10)
+PlanModePauseResumeTest hard # passed only on hard (2026-11-10)
+ArthurVogonRecipeTest hard # passed only on hard (2026-11-28)
+EddieResearchRestraintTest complex # passed only on complex (2026-11-28)
+PrakPeriodicTriggerAiTest complex # passed only on complex (2026-11-28)
+RecipeCustomizationTest hard # passed only on hard (2026-11-28)
+WonkoWorkerLlmTest complex # passed only on complex (2026-11-28)
+EddieCrossProcessHistoryTest complex # passed only on complex (2026-11-28)
+ArthurPythonRecipeTest complex # passed only on complex (2026-11-28)
+SlartibartfastFramingLlmTest sonnet # passed only on sonnet (2026-11-28)

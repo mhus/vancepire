@@ -1,0 +1,38 @@
+# Nutrimat loop-lab experiment: nature `salitos` — the stop is a decision
+# the loop makes itself: at every stop the model answers a JSON
+# {done, reason, answer}. Endless by design. See
+# specification/public/nutrimat-engine.md.
+title: "Nutrimat salitos — the loop decides when it is done"
+listed: true
+surface: expert
+category: experimental
+description: |
+  Experimental loop-lab worker. Nature `salitos` lets the model call tools
+  as long as it wants, but a stop is not a given: whenever the model stops
+  calling tools it must answer with a JSON decision — done true/false, a
+  reason, and the answer when done. "Not done" sends it back to work with
+  its own reason; "done" ends the turn with the answer. No round or
+  decision cap — endless by design, every decision is published to the
+  loop state and the client.
+engine: nutrimat-salitos
+# Chat look for sessions on this recipe: warm red transcript with the
+# exclamation-mark frieze (_vance/chat-themes/nutrimat.css) — the shared
+# "this is an experiment" signal. Applies when this recipe runs as the
+# session chat; worker echoes in other sessions inherit that session's
+# theme. Pure UI metadata, never read by spawn or engine logic. See
+# specification/public/chat-themes.md.
+webTheme: nutrimat
+params:
+  # Primary on the analyze tier. The comma form is an alias-resolution
+  # cascade (first DEFINED alias wins), NOT a runtime fallback — the
+  # chain fallback is the list below, same convention as ford.yaml.
+  model: default:analyze,default:fast
+  # Degraded-but-available fallback: if the analyze-tier model is broken
+  # at the provider (404/rate-limit/5xx), retry on the fast tier rather
+  # than failing the whole turn (live fund 2026-10-04: 'All 1 chat-model
+  # chain entries exhausted' killed every turn after exhausted).
+  fallbackModels:
+    - default:fast
+tags:
+  - nutrimat
+  - experimental

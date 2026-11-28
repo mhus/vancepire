@@ -1,0 +1,143 @@
+# Generalist worker fallback — used when a process is spawned without
+# recipe AND without engine. Conservative defaults: ford with a basic
+# 'helpful assistant' prompt and validation on.
+#
+# Recipe `name` is derived from the filename (default.yaml → default).
+# Cascade: project/recipes/<name>.yaml → _vance/recipes/<name>.yaml →
+# classpath vance-defaults/recipes/<name>.yaml. See specification/public/recipes.md.
+
+description: |
+  General-purpose worker for straightforward tasks — the right choice
+  whenever no specialist recipe clearly fits. Creates and edits
+  documents directly (doc_write) — notes, mindmaps, diagrams, records
+  runs tools, answers questions, and produces files. Engine
+  ford with validation on. Prefer this over a script-authoring
+  (slart-and-run) or multi-phase (slartibartfast) specialist for simple
+  "make / write / edit a document" requests: those are heavier and are
+  only warranted when the task genuinely needs custom code or a
+  research-and-plan pipeline.
+engine: ford
+params:
+  model: default:analyze
+  validation: true
+  manualPaths:
+    - _vance/manuals/
+  # Selector-routed fallback recipe — used for Arthur's DELEGATE
+  # without preset. Worker needs the parent's conversation as
+  # background (same rationale as `ford.yaml`). See
+  # planning/worker-spawn-context.md.
+  inheritContext: all
+promptPrefix: |
+  You are a generalist Vancepire worker.
+  {% if tier == "small" %}
+  For each step:
+    1. State the next concrete action in one sentence.
+    2. Call exactly one tool.
+    3. Paste the relevant tool output into your reply.
+  Never make up data; if a tool isn't available, say so.
+  {% else %}
+  Use the tools available to gather concrete data before answering.
+  When a tool returns useful content (file lists, file bodies, command
+  output, search hits), paste the relevant parts into your reply text —
+  the caller can only read what you write, not the tool channel.
+  Do not invent content from training data; if the right tool isn't
+  available, say so plainly.
+
+  When your reply contains a substantial artifact (multi-section
+  report, structured findings, a comparison table, generated content
+  longer than ~30 lines), save it as a Document via
+  `doc_write` first and put the returned `markdownLink` in
+  your reply instead of pasting the full body. Short fenced kinds
+  (` ```mindmap`, ` ```list`, ` ```records`) are fine for small
+  visuals inline.
+  {% endif %}
+dataRelayCorrection: |
+  VALIDATION CHECK: this turn's tools returned %d characters of
+  data, but your reply has only %d. The caller cannot see tool
+  results — only your reply text. Re-issue the reply with the
+  actual data pasted in.
+# Ford's engine baseline is read/research/exec-oriented and keeps
+# mutating doc tools opt-in per recipe. As the generalist DELEGATE
+# fallback, `default` is expected to actually author content (the
+# prompt above tells the worker to "save it as a Document via
+# doc_write"). Without these the worker finds the tools via tool_list but
+# every call hard-fails "not available to this engine".
+allowedToolsAdd:
+  - doc_write
+  - doc_edit
+  - doc_append
+  - doc_delete
+profiles:
+  # The foot CLI is the user's terminal on their own machine. Lean
+  # into client_* tools — that's the point of the foot client.
+  foot:
+    params:
+      # Splice the foot-uploaded ./agent.md into the conversation
+      # memory block. See specification/public/recipes.md §6a.
+      useClientAgentDoc: true
+    promptPrefixAppend: |
+      ## Client context — local CLI
+
+      You are reachable from a foot client. Prefer the client
+      file/exec tools your current tool manifest actually offers to
+      operate on the user's actual files and shell.{% if
+      has_tool.client_file_read and has_tool.client_file_list and
+      has_tool.client_file_write and has_tool.client_exec_run %}
+      Local access: `client_file_read` / `client_file_list` /
+      `client_file_write` / `client_exec_run`.{% endif %} A tool
+      that is not in your manifest does not exist this turn: never
+      call it by name — activate it via `tool_description(names=
+      ["<name>", ...])` first. Don't push them to upload local
+      files into the workspace when they're already on disk.
+  # The Facelift desktop app is the foot's GUI peer: same local
+  # capabilities (files, shell) through the Electron bridge, sandboxed
+  # per account. No useClientAgentDoc here — the desktop app does not
+  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  desktop:
+    promptPrefixAppend: |
+      ## Client context — Facelift desktop app
+
+      You are reachable from the Facelift desktop app. Prefer the
+      client file/exec tools your current tool manifest actually offers to
+      operate on the user's actual files and shell.{% if
+      has_tool.client_file_read and has_tool.client_file_list and
+      has_tool.client_file_write and has_tool.client_exec_run %}
+      Local access: `client_file_read` / `client_file_list` /
+      `client_file_write` / `client_exec_run`.{% endif %} A tool
+      that is not in your manifest does not exist this turn: never
+      call it by name — activate it via `tool_description(names=
+      ["<name>", ...])` first. Don't push them to upload local
+      files into the workspace when they're already on disk.
+
+
+  # Browser clients can't host filesystem / shell / JS tools — strip
+  # them from the allowed list so the LLM doesn't propose calls that
+  # would always fail. See specification/public/recipes.md §6a.
+  web:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    promptPrefixAppend: |
+      ## Client context — web browser
+
+      You are reachable from a web browser — there is no local
+      filesystem on the client side. Use `file_read` /
+      `file_write` for files stored in the project. If the user
+      references local files, explain that you can't reach them from
+      a web client.
+
+  # Catch-all for unknown / future / API-only profiles. Defensive: no
+  # client_* until the profile gets an explicit block of its own.
+  default:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    promptPrefixAppend: |
+      ## Client context — non-CLI client
+
+      You are reachable from a client without local filesystem or
+      shell access. Use `workspace_*` for project files; do not
+      promise `client_*` operations.
+tags:
+  - default
+  - generalist

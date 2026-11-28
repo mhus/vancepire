@@ -1,0 +1,51 @@
+# Maven build output
+target/
+*.class
+
+# Logs
+*.log
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Per-developer Spring profile overrides — never committed.
+**/application-default.yml
+**/application-local.yml
+
+# Node / pnpm
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# Module Federation build temp (regenerated on every build)
+.__mf__temp/
+
+# Maven build
+dependency-reduced-pom.xml
+
+# QA artefacts
+qa/benchmark/logs/
+qa/ai-test-results/
+qa/results/
+
+# Local secrets
+/confidential/
+
+# CLI input history of the QA configurations
+qa/configurations/*.history*
+
+# Session exports of coding agents
+.claude/
+.pi/

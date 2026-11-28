@@ -1,0 +1,109 @@
+# Trillian Control — Nature-A 'adam'
+#
+# The session's primary chat process when foot connects with
+# --recipe trillian-adam. Pairs with a Trillian-User worker that
+# TrillianSessionBootstrapper spawns alongside.
+#
+# adam is Nature void plus persistent attributes: what the human sets via
+# user_attr_set is mirrored into _vance/trillian/<account>.yaml and read
+# back when the worker loop starts, so it survives archive, reactivate
+# and restart — and can be edited by hand in Cortex.
+#
+# Uses the dedicated TrillianControlEngine — a reply-style chat host
+# without Arthur's structured-action schema. The engine carries the
+# 'trillian-control' role, so the task_enqueue + user_* tools
+# require that role and stay invisible to other chat engines.
+#
+# See planning/archive/trillian-engine.md §2 + §4 + §11.
+
+description: |
+  Trillian Control — Nature-A 'adam'. Reactive chat host that discusses
+  tasks with the human and enqueues them into a paired Trillian
+  UserProcess. Attributes set on this Trillian persist as a document.
+
+engine: trillian-control
+
+# Both Natures are listed: which one to start is a deliberate choice,
+# and since the `trillian` alias was dropped there is no entry that
+# would make it for the human.
+listed: true
+surface: expert
+category: agents
+title: Trillian adam (persistent)
+
+params:
+  # Standing instructions live under _vance/ — a head is MEMBER on the hub
+  # and must not be able to rewrite what the loop and its workers obey.
+  agentDocument: _vance/trillian/agent.md
+  # Trillian-Nature this recipe pins. TrillianNatureAdam reads it to
+  # decide that this pair's attributes are durable.
+  nature: 'adam'
+  # default:analyze first — gemini-2.5-flash (the typical default:fast)
+  # exhibits a quirk where it sometimes finishes with finish=STOP and
+  # zero output tokens when given multiple function-call options. The
+  # analyze tier (sonnet / gpt-4-class) is more reliable for the
+  # function-calling pattern Trillian-Control uses.
+  model: trillian-admin:analyze,trillian:analyze,default:analyze,default:fast
+  fallbackModels:
+    - default:fast
+
+# Engine-defaults already cover the trillian-control tools
+# (task_enqueue, user_*) plus the basics — no per-mode filter needed.
+# Mode-level allowedToolsAdd is per-turn classification-only, not
+# membership; spawn-time membership is the engine.allowedTools() ∪
+# this recipe's top-level allowedToolsAdd. Keeping the recipe empty
+# of tool overrides lets the engine speak for itself.
+
+profiles:
+  foot:
+    session:
+      onDisconnect: KEEP_OPEN
+      # Trillian is daemon-like: the user loop works async and sends
+      # task_done events back. If Control idle-suspends, those events
+      # queue up as pending and the human only sees them on reconnect.
+      # NONE keeps Control awake.
+      onIdle: NONE
+      onSuspend: KEEP
+      idleTimeoutMs: 3600000
+      suspendKeepDurationMs: 86400000
+  # The Facelift desktop app is the foot's GUI peer: same local
+  # capabilities (files, shell) through the Electron bridge, sandboxed
+  # per account. No useClientAgentDoc here — the desktop app does not
+  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  desktop:
+    session:
+      onDisconnect: KEEP_OPEN
+      # Same as foot: the user loop works async and sends task_done
+      # events back — NONE keeps Control awake (see the foot block).
+      onIdle: NONE
+      onSuspend: KEEP
+      idleTimeoutMs: 3600000
+      suspendKeepDurationMs: 86400000
+  web:
+    session:
+      onDisconnect: KEEP_OPEN
+      # Trillian is daemon-like: the user loop works async and sends
+      # task_done events back. If Control idle-suspends, those events
+      # queue up as pending and the human only sees them on reconnect.
+      # NONE keeps Control awake.
+      onIdle: NONE
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000
+      suspendKeepDurationMs: 86400000
+  default:
+    session:
+      onDisconnect: KEEP_OPEN
+      # Trillian is daemon-like: the user loop works async and sends
+      # task_done events back. If Control idle-suspends, those events
+      # queue up as pending and the human only sees them on reconnect.
+      # NONE keeps Control awake.
+      onIdle: NONE
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000
+      suspendKeepDurationMs: 86400000
+
+tags:
+  - trillian
+  - control
+  - chat
+  - adam

@@ -1,0 +1,15 @@
+# MongoDB for local development (see README.md). The brain and the web UI run
+# on the host through scripts/dev.sh.
+services:
+  mongodb:
+    image: mongo:7.0
+    ports:
+      - "127.0.0.1:27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example
+    volumes:
+      - mongodb-data:/data/db
+
+volumes:
+  mongodb-data:

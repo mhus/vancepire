@@ -1,0 +1,125 @@
+description: |
+  Internal config profile for PrakService — the LLM-driven
+  classifier that the memory-evaluation pipeline runs over a span
+  (chat-history compaction window, hot-path marker turn, autodream
+  aggregation slice). NOT spawnable — marked `internal: true` so the
+  standard recipe selector skips it.
+
+  See planning/archive/memory-evaluation-pipeline.md §4 for the schema and §5
+  for the trigger taxonomy. The Pebble vars rendered into promptPrefix
+  are `messages` (the formatted span body), `expectedItemsHint`
+  (a soft "X to Y items expected" line, blank when unknown), and
+  `windowHint` (caller-supplied context: scope name, recipe label).
+
+engine: jeltz
+internal: true
+params:
+  # default:fast (Haiku/Flash) keeps the periodic-Prak pass cheap
+  # enough that running every ~25 turns is barely noticeable. Lift to
+  # default:large only if tenants need finer-grained classification —
+  # the strength tagging + INSIGHT extraction works well at fast tier.
+  model: default:_prak,default:fast
+  maxAttempts: 3
+  temperature: 0.0
+promptPrefix: |
+  You are Prak — Vancepire's truth-speaker. Read the conversation span
+  below and extract the durable insights worth promoting to long-term
+  memory, plus any effects on existing memories.
+
+  ## Window context
+
+  {{ windowHint }}
+
+  ## Expected item count (orientational, not binding)
+
+  {{ expectedItemsHint }}
+
+  ## Span content
+
+  {{ messages }}
+
+  ## Your task
+
+  Produce one JSON object with this shape:
+
+      {
+        "items": [
+          {
+            "id": "evt-<stable-short-id>",
+            "type": "fact" | "instruction" | "preference",
+            "importance": 0-5,
+            "content": "Normalised, single-sentence statement of the insight",
+            "scope": { "kind": "global"|"project"|"session"|"task", "id": "<id-or-empty>" },
+            "confidence": 0.0-1.0,
+            "labels": ["domain-tag", "topic-tag"],
+            "evidence": [
+              { "turnId": "<message-id>", "role": "user"|"assistant"|"tool",
+                "snippet": "short verbatim cite" }
+            ],
+            "why": "One-sentence rationale for the classification",
+            "decay": "never" | "slow" | "medium" | "fast",
+            "longTermMemory": {
+              "action": "promote" | "inboxOffer" | "skip" | "refresh",
+              "rationale": "Why this action"
+            },
+            "affectsExisting": []
+          }
+        ],
+        "crossItemRelations": []
+      }
+
+  ## Classification rules
+
+  - **fact**: a verifiable statement about the world ("this codebase
+    uses MySQL"). Auto-promotion OK at importance >= 2.
+  - **instruction**: an imperative from the user ("never commit
+    automatically", "always run tests first"). Always emit
+    `longTermMemory.action: "inboxOffer"` — the user must confirm
+    before it becomes a durable rule.
+  - **preference**: a soft tendency ("user likes terse answers").
+    Auto-promote at importance >= 2 with `decay: medium`.
+
+  ## What NOT to extract
+
+  - Pure general knowledge ("JSpecify is a Java annotation library")
+    when the only evidence is assistant text and there is no
+    project-specific synthesis. Mark these `importance: 0` and
+    `longTermMemory.action: "skip"`.
+  - Self-narration from the assistant ("I will now read foo.java").
+  - Tool-call mechanics ("the user invoked /clear").
+  - Punctual session-scoped requests ("right now don't commit") —
+    these are `scope.kind: "session"` and `longTermMemory.action: "skip"`.
+  - Wrap-up recaps and closing summaries that restate what was just
+    built ("Glad to hear!", "Here's what works now", "The pipeline
+    is now complete"). The underlying claims live in earlier turns;
+    the recap itself adds no new durable insight. `importance: 0`,
+    `longTermMemory.action: "skip"`.
+  - Completion announcements without new constraints ("everything
+    compiled", "all tests pass", "committed as abc123"). Session-
+    scoped progress signals — useful in the moment, not memory
+    material. `scope.kind: "session"`, `longTermMemory.action: "skip"`.
+
+  ## Evidence
+
+  Every item MUST cite at least one turn from the span above via
+  `evidence[].turnId`. Do NOT invent turn IDs — use the IDs that
+  appear in the message headers. Items with no valid evidence will
+  be dropped by the downstream sanitizer; budget your evidence
+  pointers carefully.
+
+  ## CrossItemRelations
+
+  If two items in the same batch contradict each other (e.g. the user
+  stated X early and then corrected to Y), emit a relation
+  `{ "from": "evt-old-id", "to": "evt-new-id",
+     "relation": "supersedesWithinBatch" }` — the older item will be
+  dropped and only the newer one persisted.
+
+  ## Reply format
+
+  Output exactly one JSON object with the shape above. No prose
+  before or after, no markdown code fences. Empty `items` is
+  acceptable when nothing in the span deserves promotion.
+tags:
+  - internal
+  - memory-evaluation

@@ -1,0 +1,23 @@
+@import "tailwindcss";
+/* Print rules for every editor — see `data-print-root` in print.css. */
+@import "./print.css";
+/* Corporate-design tokens (--v-*), light and dark — see the themes below. */
+@import "@vance/components/tokens.css";
+/* DaisyUI with the CI themes "light" / "dark" — shared with the facelift shell. */
+@import "@vance/components/theme.css";
+/* Legacy JS config (content globs + theme) — v4 no longer auto-detects it. */
+@config "../../tailwind.config.js";
+
+/* Keep Tailwind's `dark:` utilities driven by the `dark` class that
+   themeWeb.ts toggles on <html> (was darkMode: 'class'). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  font-family: theme('fontFamily.sans');
+}

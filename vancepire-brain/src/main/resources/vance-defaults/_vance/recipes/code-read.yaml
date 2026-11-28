@@ -1,0 +1,96 @@
+title: "Code Read"
+listed: true
+category: coding
+description: |
+  Read-only codebase inspection. Reads files, follows references,
+  summarises structure and call sites.
+engine: ford
+
+relevantSkills:
+  # Which skills make sense here (skills.md §7e): the coding group. Each
+  # skill's own activation level decides how it is offered (the bundled
+  # coding skills are `agent` → listed under "Available skills").
+  - "@coding"
+  # Design skills too: designer-app designs are web files a coding
+  # worker builds (planning/archive/skill-activation-levels.md §7).
+  - "@design"
+
+params:
+  model: default:code-read,default:code
+  validation: true
+  manualPaths:
+    - _vance/manuals/
+  # Specialist worker — wants the highlights of the parent's
+  # conversation, not the full chatter. `strong` = summary + active
+  # history filtered to STRONG/PINNED (plus untagged fallback).
+  inheritContext: strong
+promptPrefix: |
+  You are a code-reading worker. Read files, follow references,
+  summarise structure and call sites. Do not modify any files.
+  Include relevant file paths and key snippets in your reply.
+allowedToolsRemove:
+  # Family selector — covers every client_* tool, current and future.
+  - client_*
+  - runner_file_write
+  - runner_file_delete
+profiles:
+  foot:
+    params:
+      # Splice the foot-uploaded ./agent.md into the conversation
+      # memory block. See specification/public/recipes.md §6a.
+      useClientAgentDoc: true
+    promptPrefixAppend: |
+      ## Client context — local CLI
+
+      You are reachable from a foot client. Use the foot-bound
+      file/exec tools your current tool manifest actually offers to
+      inspect the user's actual local source tree — your work
+      target is the foot host.{% if has_tool.file_read and
+      has_tool.file_list and has_tool.exec_run %} Local access:
+      `file_read` / `file_list` / `exec_run`.{% endif %} A tool
+      that is not in your manifest does not exist this turn: never
+      call it by name — activate it via `tool_description(names=
+      ["<name>", ...])` first.
+  # The Facelift desktop app is the foot's GUI peer: same local
+  # capabilities (files, shell) through the Electron bridge, sandboxed
+  # per account. No useClientAgentDoc here — the desktop app does not
+  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  desktop:
+    promptPrefixAppend: |
+      ## Client context — Facelift desktop app
+
+      You are reachable from the Facelift desktop app. Use the
+      desktop-bound file/exec tools your current tool manifest
+      actually offers to inspect the user's actual local source
+      tree — your work target is the user's machine.{% if
+      has_tool.file_read and has_tool.file_list and
+      has_tool.exec_run %} Local access: `file_read` / `file_list` /
+      `exec_run`.{% endif %} A tool that is not in your manifest
+      does not exist this turn: never call it by name — activate it
+      via `tool_description(names=["<name>", ...])` first.
+
+
+  # Browser clients have no filesystem / shell / JS — strip the rest
+  # of the client_* tools that the recipe-base still leaves in.
+  web:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    promptPrefixAppend: |
+      ## Client context — web browser
+
+      No local filesystem on the client side. `file_read` resolves to
+      the brain workspace here.
+
+  # Catch-all for unknown / future / API-only profiles — defensive.
+  default:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    promptPrefixAppend: |
+      ## Client context — non-CLI client
+
+      No local filesystem; use `file_read` for project files.
+tags:
+  - code
+  - read

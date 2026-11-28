@@ -1,0 +1,184 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.mhus.vance</groupId>
+        <artifactId>vancepire-qa</artifactId>
+        <version>0.7.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vancepire-benchmark</artifactId>
+    <name>benchmark</name>
+    <description>Model capability benchmarks. Same bootstrap as ai-test (brain in-process + foot subprocess + Mongo testcontainer) but tests never fail JUnit — they record a BenchmarkResult (pass + optional score + reason). One markdown + json result file per run goes into qa/benchmark/results/ and is checked in so cross-model comparisons live in git history.</description>
+    <packaging>jar</packaging>
+
+    <properties>
+        <testcontainers.version>1.21.3</testcontainers.version>
+    </properties>
+
+    <dependencies>
+        <!-- Brain runs in-process inside the test JVM via @SpringBootTest. -->
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-brain</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Nutrimat addon: the loop-lab natures (nutrimat-janx and friends)
+             register their ThinkEngine beans from here — the
+             NutrimatLoopBenchmark lane spawns them by recipe. -->
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-addon-nutrimat</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Reuse ai-test's MongoFixture, FootProcess and AbstractAiTest via
+             the published test-jar. Keeps benchmark free of the ~700 lines
+             of bootstrap scaffolding. -->
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-ai-test</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Foot is exec'd as a subprocess from its built jar (same as ai-test).
+             Build vancepire-foot via `mvn install` before `scripts/qa.sh benchmark`. -->
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-foot</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+            <exclusions>
+                <!-- Pulls com.vaadin.external.google:android-json, a second org.json.JSONObject next to org.json:json; no test uses JSONAssert. -->
+                <exclusion>
+                    <groupId>org.skyscreamer</groupId>
+                    <artifactId>jsonassert</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>mongodb</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- YAML parsing for the benchmark-judge config file. SnakeYAML is
+             already on the brain transitive classpath, so we just declare
+             the explicit dep here for clarity. -->
+        <dependency>
+            <groupId>tools.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-yaml</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Native Anthropic provider for the benchmark judge ONLY.
+             Brain proper uses AnthropicDirectChatModel (caching support);
+             benchmark doesn't care about cache stats, the langchain4j
+             adapter is enough and keeps the judge fully decoupled from
+             brain code. -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-anthropic</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!--
+                      Benchmark classes are named `*Benchmark` rather than
+                      `*Test` so a `mvn test` over the whole reactor never
+                      picks them up by accident — they only run via the
+                      explicit `scripts/qa.sh benchmark` path.
+                    -->
+                    <includes>
+                        <include>**/*Benchmark.java</include>
+                        <!-- Pure unit tests of suite-internal helpers
+                             (validators, judges, collectors). Cheap to
+                             run, no LLM. Picked up via `mvn -pl
+                             benchmark test`; under `scripts/qa.sh benchmark`
+                             they tag along but cost nothing. -->
+                        <include>**/*Test.java</include>
+                    </includes>
+                    <!--
+                      One brain context per JVM — same constraint as ai-test
+                      (WebEnvironment.DEFINED_PORT collides on context reuse).
+                    -->
+                    <forkCount>1</forkCount>
+                    <reuseForks>false</reuseForks>
+                    <systemPropertyVariables>
+                        <vance.foot.jar>${project.basedir}/../../vancepire-foot/target/vancepire-foot.jar</vance.foot.jar>
+                        <!-- Reuse target/ai-test as the foot workdir so we
+                             don't need a second copy of the bootstrap
+                             scaffolding. Brain log + foot log stay under
+                             target/ai-test as in ai-test runs. -->
+                        <vance.aitest.workdir>${project.build.directory}/ai-test</vance.aitest.workdir>
+                        <vance.confidential.dir>${project.basedir}/../../confidential</vance.confidential.dir>
+                        <vance.benchmark.results-dir>${project.basedir}/results</vance.benchmark.results-dir>
+                    </systemPropertyVariables>
+                    <!--
+                      No <environmentVariables> block. The surefire fork
+                      inherits this process' environment, so every var the
+                      run needs — DOCKER_HOST, DOCKER_API_VERSION,
+                      VANCE_INIT_SETTINGS_FILE, VANCE_AI_OPENAI_BASE_URL,
+                      VANCE_JUDGE_SETTINGS_FILE, VANCE_BENCHMARK_RUN_ID,
+                      VANCE_BENCHMARK_CHAT_TIMEOUT_S,
+                      VANCE_BENCHMARK_WAIT_BUDGET_S,
+                      VANCE_BENCHMARK_VARIANT — arrives on its own.
+
+                      Do NOT re-declare them as
+                      <environmentVariables>${env.X}</environmentVariables>:
+                      Maven leaves an UNDEFINED ${env.X} as exactly that
+                      literal string (verified in the effective pom), and
+                      Surefire then hands the fork a non-blank value. The
+                      numeric knobs survive that — their parser rejects a
+                      non-number loudly — but VANCE_BENCHMARK_VARIANT has
+                      no such guard: an unset variable would slug every
+                      model as `<model>__-env.vance-benchmark-variant-`
+                      and split the run off from its own history. Same
+                      correction as qa/model-lab/pom.xml.
+                    -->
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

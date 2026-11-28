@@ -1,0 +1,20 @@
+# QA config — Marvin Acme on the seeded `acme` tenant.
+# Seeded by BootstrapBrainService on brain startup; also granted
+# TENANT-ADMIN via the Simple-Auth permission bootstrap, so this is the
+# account to drive admin actions from Foot.
+#
+# Usage:
+#   java -jar vancepire-foot.jar \
+#       --config qa/configurations/marvin.acme.yaml chat
+vance:
+  brain:
+    http-base: http://localhost:9971
+    ws-base: ws://localhost:9971
+  auth:
+    tenant: acme
+    username: marvin.acme
+    password: toon-boss
+  client:
+    version: 0.1.0
+  bootstrap:
+    project-id: instant-hole

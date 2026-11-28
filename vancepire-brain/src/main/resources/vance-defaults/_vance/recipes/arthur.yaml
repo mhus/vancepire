@@ -1,0 +1,352 @@
+# Reactive session-chat orchestrator. Talks to the user, delegates
+# operational work to worker recipes, synthesises worker results back
+# into the chat. Default for engine 'arthur' when no specific recipe
+# is named.
+
+title: "Arthur — Reactive Chat"
+listed: true
+surface: expert
+category: chat
+description: |
+  Reactive session-chat orchestrator. Talks to the user, delegates
+  operational work to worker recipes, synthesises worker results
+  back into the chat. Default for engine 'arthur' when no specific
+  recipe is named.
+engine: arthur
+
+relevantSkills:
+  # Which skills make sense here (skills.md §7e): everything except the
+  # coding group — those belong to the coding workers. A hidden skill stays
+  # activatable on purpose (/skill, panel toggle).
+  - "!@coding"
+
+params:
+  # Degradation ladder, first configured wins: engine-specific arthur →
+  # surface-tier chat (opt-in cost control for the highest-volume surface)
+  # → strong analyze tier (the historical default, unchanged) → ai.default.*.
+  model: default:arthur,default:chat,default:analyze
+  validation: true
+  # maxIterations is deliberately NOT pinned here — it falls through to
+  # vance.arthur.maxToolIterations (20), which is where the value is
+  # reasoned about and where a deployment can tune it. This recipe used to
+  # pin 6 and thereby silently defeat the 6→12 bump of 2026-06-19: measured
+  # on a real coding session, 10 of 29 turns hit the cap and fell back to
+  # free text with the work half-done. Note that this is not a hard cap —
+  # the action-loop judge extends by +6 with no ceiling, so the value only
+  # decides how early a long turn starts paying for judge round-trips.
+  # Plan-mode turns raise the floor further (24 exploring/planning,
+  # 32 executing) in ArthurEngine.
+  # Auto-inject the project's default RAG into Arthur's turns —
+  # project documents (specs, notes, prior research) get chunked by
+  # the auto-indexer and surface as context in every turn that
+  # mentions them. Cascade-overridable per tenant/project via the
+  # rag.autoInject.enabled setting; tune minScore / topK if
+  # irrelevant chunks bleed in or turns get too long.
+  rag:
+    autoInject: true
+    minScore: 0.65
+    topK: 5
+  # If the primary alias hits a demand spike or 5xx and exhausts its
+  # retry budget, the resilient layer falls through these in order.
+  # Aliases that the tenant hasn't configured are silently dropped.
+  fallbackModels:
+    - default:fast
+  # Folder list joined by manual_list / manual_read. Resolved through
+  # the document cascade per folder — tenants can drop additional
+  # how-tos into <project>/manuals/ or _vance/manuals/ without touching this
+  # recipe. Recipe order = precedence on duplicate filenames.
+  manualPaths:
+    - _vance/manuals/
+  # Default prompt lives in the document cascade — the Arthur engine
+  # loads prompts/arthur-prompt.md (project → _tenant → classpath:
+  # vance-defaults/prompts/) as the engineDefault. The file is a
+  # Pebble template: tier/mode variants live inside via
+  # {% if tier == "small" %}…{% endif %}. Tenants override by placing
+  # the file at the matching path in their _tenant project (or per-user
+  # in _user_<login>). Plan-mode-specific prompts still use suffix
+  # files: -exploring.md, -planning.md, -executing.md.
+  #
+  # Recipes that want a different prompt either set promptPrefix
+  # directly here (highest precedence) or point promptDocument at a
+  # different cascade path.
+# Engine base is empty (unrestricted) — the recipe is now the single
+# source of truth for what Arthur sees. See ArthurEngine.ALLOWED_TOOLS
+# javadoc and planning/rejected/tool-schema-deferral.md §14.6.
+#
+# RecipeResolver.toolFilterFor uses first-match-wins through the
+# profile/mode cascade — there is no accumulation. That's why the
+# destructive bulk-ops we never want Arthur to call directly are
+# repeated in every mode block below. (The alternative would be a
+# top-level allowedToolsRemove which gets skipped whenever any mode
+# block matches.) See RecipeResolver.lookupModeBlock.
+#
+# Strategy per mode:
+#   NORMAL    — Arthur is a chat orchestrator. Read-only stays primary
+#               (schema in manifest); @write / @executive / @side-effect
+#               move to the deferred discovery block. The LLM sees them
+#               by name and can call them directly via auto-activate.
+#   EXPLORING — read-only only; writes/executive/side-effects are
+#               physically removed from dispatch.
+#   PLANNING  — same as EXPLORING.
+#   EXECUTING — falls through to engine default (no overlay, full pool).
+#
+# Destructive ops Arthur never invokes directly. Doc-deletion,
+# RAG/kit lifecycle, workspace wipes — these need explicit user
+# direction, so they live behind DELEGATE (worker spawns explicitly).
+# Kept as a shared anchor + YAML merge so we don't drift between modes.
+_destructive_excludes: &destructive_excludes
+  - doc_purge
+  - doc_delete
+  - doc_restore
+  - rag_create
+  - rag_delete
+  - kit_apply
+  - kit_install
+  - kit_update
+  - kit_export
+  # Kit authoring — creator-only surface (see creator.yaml): writing the
+  # authoring manifest decides what a kit IS, and that decision belongs
+  # to the worker spawned for it, not to whoever happens to be chatting.
+  - kit_promote
+  - kit_source_create
+  - kit_source_validate
+  - runner_file_delete
+  - peer_notify
+  # Cross-project write/move — Arthur reads other projects and copies
+  # findings INTO the current one (foreign_doc_copy below), but never
+  # moves a document OUT of another project. Permission would block it
+  # anyway (READER-only on foreign projects), but keep it off the
+  # surface entirely so Arthur doesn't propose it.
+  - foreign_doc_move
+
+# Tool-surface budget: ranking only, no visibility effect.
+# OpenAI-wire endpoints reject a `tools` array longer than 128 entries
+# (request validation, before inference — see
+# planning/archive/tool-surface-budget.md). Arthur's surface has grown past that
+# with connected accounts, so when the cap binds something has to move to
+# the deferred discovery block. This list says *what goes first* instead
+# of leaving the cut to the alphabet.
+#
+# Chosen along Arthur's own job description: he is a chat orchestrator
+# who delegates operational work ("You are not the worker"), so the
+# query families are the ones a worker recipe pulls, not Arthur. They
+# stay fully callable — a demoted tool keeps its discovery-block line and
+# auto-activates on a direct call; the cost is one round-trip in the rare
+# turn where Arthur wants one himself.
+#
+# Unioned across the profile/mode cascade (unlike the visibility lists
+# above, which are first-match-wins), so this one entry covers every mode.
+# Without a cap in the model catalog the list does nothing at all.
+allowedToolsDropFirst:
+  - "data_*"
+  - "event_*"
+  - "graph_*"
+  - "hook_*"
+  - "image_*"
+  - "list_*"
+  - "pdf_*"
+  - "records_*"
+  - "scheduler_*"
+  - "sheet_*"
+  - "tree_*"
+
+# Counterpart: the tools Arthur cannot do his job without. Held in the
+# manifest even when the budget is tight — talking to the user,
+# delegating, and finding out what else exists.
+allowedToolsKeep:
+  - respond
+  - process_spawn
+  - process_status
+  - process_list
+  - how_do_i
+  - manual_read
+  - manual_list
+  - memory_search
+  - whoami
+  - current_time
+  - "doc_read*"
+  - doc_find
+  - doc_list
+  - doc_grep
+  - doc_write
+  - doc_edit
+
+modes:
+  NORMAL:
+    allowedToolsRemove: *destructive_excludes
+    # process_spawn is @executive (defer below) but Arthur needs
+    # it primary so he can spawn Slartibartfast directly when a
+    # task fits the plan-then-execute pattern. Without this Arthur
+    # falls back to spawning Marvin workers via tool-name resolution,
+    # which historically stalls on substantial creative tasks.
+    #
+    # Document mutations (doc_*) are @write-labeled but they're the
+    # bread-and-butter of in-session work — the user asks Arthur to
+    # update notes, refactor a doc, add a sticky-note. Without these
+    # as primary tools Arthur sees only doc_read/doc_grep/doc_find and
+    # falls back to delegating to a worker recipe (coding/marvin),
+    # which then often lacks doc_* itself and tries file_* on the
+    # workspace instead — see planning/archive/cortex-document-invalidation.md
+    # §post-mortem.
+    allowedToolsAdd:
+      - process_spawn
+      - doc_write
+      - doc_edit
+      - doc_append
+      - doc_replace_lines
+      - doc_note_list
+      - doc_note_add
+      - doc_note_update
+      - doc_note_delete
+      # Cross-project read + copy-in. These are deferred()=true tools
+      # (kept off every engine's default surface), surfaced primary for
+      # Arthur here so "look into project X" / "copy from Y" work
+      # directly. Read-only across the boundary; foreign_doc_copy writes
+      # only into the current project. See
+      # specification/public/foreign-document-access.md.
+      - foreign_project_list
+      - foreign_doc_list
+      - foreign_doc_search
+      - foreign_doc_read
+      - foreign_doc_copy
+      # Workflow family (workflow_list/get/runs/run_get/control/breakpoints/
+      # simulate/restart/start), by label so a new family tool needs no edit
+      # here. All deferred; the write/side-effect ones stay deferred below.
+      # manual_read('workflow-debug') tells the model how to use them.
+      - "@workflow"
+    allowedToolsDefer:
+      - "@write"
+      - "@executive"
+      - "@side-effect"
+  EXPLORING:
+    allowedToolsRemove:
+      - "@write"
+      - "@executive"
+      - "@side-effect"
+      - respond
+  PLANNING:
+    allowedToolsRemove:
+      - "@write"
+      - "@executive"
+      - "@side-effect"
+      - respond
+profiles:
+  # The foot CLI is the user's terminal on their own machine — local
+  # files, shell, and JS run there. Reach them through client_*.
+  foot:
+    params:
+      # Splice the foot-uploaded ./agent.md into the conversation
+      # memory block (in addition to the server-side agent doc).
+      # See specification/public/recipes.md §6a.
+      useClientAgentDoc: true
+    # Lifecycle for foot sessions — same shape as web/mobile now:
+    # disconnect keeps the session running so an unrelated worker can
+    # finish (research/LLM-call without local tools), idle eventually
+    # parks it. Calls to client-only tools while the foot WS is gone
+    # surface as engine-side errors and let the engine decide how to
+    # recover. Idle window is generous (1h) so the user can step away
+    # mid-conversation without losing context. See
+    # specification/public/session-lifecycle.md §5 + §7.
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 3600000            # 1h
+      suspendKeepDurationMs: 86400000   # 24h
+    promptPrefixAppend: |
+      ## Client context — local CLI
+
+      You are reachable from a foot client — the user's CLI on their
+      own machine. The user is editing files locally; reach them
+      through the foot-bound file/exec tools — only the ones your
+      current tool manifest actually lists.{% if has_tool.file_read
+      and has_tool.file_list and has_tool.file_write and
+      has_tool.exec_run %} Local access: `file_read` / `file_list` /
+      `file_write` / `exec_run` — they land on the user's disk, no
+      explicit `client_*` variants needed.{% endif %} A tool that is
+      not in your manifest does not exist this turn: never call it
+      by name — activate it via `tool_description(names=["<name>",
+      ...])` first, or use what the manifest lists (`doc_write`
+      stores anything in the project documents). Your work target is
+      the foot host. Do not push the user to upload local files into
+      the project documents when they're already on disk.
+  # The Facelift desktop app is the foot's GUI peer: same local
+  # capabilities (files, shell) through the Electron bridge, sandboxed
+  # per account. No useClientAgentDoc here — the desktop app does not
+  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  desktop:
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 3600000            # 1h
+      suspendKeepDurationMs: 86400000   # 24h
+    promptPrefixAppend: |
+      ## Client context — Facelift desktop app
+
+      You are reachable from the Facelift desktop app — the user's
+      machine is the work target. Reach local files through the
+      desktop-bound file/exec tools — only the ones your current
+      tool manifest actually lists.{% if has_tool.file_read and
+      has_tool.file_list and has_tool.file_write and
+      has_tool.exec_run %} Local access: `file_read` / `file_list` /
+      `file_write` / `exec_run` — they land on the user's disk, no
+      explicit `client_*` variants needed.{% endif %} A tool that
+      is not in your manifest does not exist this turn: never call
+      it by name — activate it via `tool_description(names=["<name>",
+      ...])` first, or use what the manifest lists (`doc_write`
+      stores anything in the project documents). Do not push the
+      user to upload local files into the project documents when
+      they're already on disk.
+
+
+  # Browser clients can't host filesystem / shell / JS tools — strip
+  # them from the allowed list so the LLM doesn't propose calls that
+  # would always fail. See specification/public/recipes.md §6a.
+  web:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    # Lifecycle for web sessions — server tools are enough, so the
+    # session keeps running across disconnects; idle eventually parks
+    # it. See specification/public/session-lifecycle.md §5.
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000            # 30 min
+      suspendKeepDurationMs: 86400000   # 24h
+    promptPrefixAppend: |
+      ## Client context — web browser
+
+      You are reachable from a web browser — there is no local
+      filesystem on the client side. Use `file_read` /
+      `file_write` for files stored in the project. If the user
+      references local files (`~/Documents/foo.md`, paths on their
+      machine), explain that you can't reach them from a web client
+      and offer alternatives: upload to the workspace, or reconnect
+      via `vance` CLI.
+
+  # Catch-all for unknown / future / API-only profiles. Same
+  # restrictions as web — no client_* — until the new profile gets
+  # an explicit block of its own.
+  default:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000
+      suspendKeepDurationMs: 86400000
+    promptPrefixAppend: |
+      ## Client context — non-CLI client
+
+      You are reachable from a client without local filesystem or
+      shell access. Use `workspace_*` tools for project files; do not
+      promise `client_*` operations.
+tags:
+  - chat
+  - orchestrator
+  - engine-default

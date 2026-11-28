@@ -1,0 +1,70 @@
+# Brain config for the ai-test profile. Loaded by @SpringBootTest in the
+# ai-test module under the workbench-root qa/ aggregator. The Mongo URI is
+# overridden at runtime by MongoFixture (the testcontainer port is fixed but
+# the username/database can change).
+
+spring:
+  application:
+    # Pin LocationService to a deterministic host so multi-brain tests
+    # can compare endpoints by equality without relying on the
+    # network-interface scan picking the same address twice.
+    host: 127.0.0.1
+  mongodb:
+    database: vance-aitest
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+server:
+  # Fixed but non-default — brain default is 9990.
+  port: 18080
+
+vance:
+  # The demo tenant "acme" the tests log in to. Off by default in the product.
+  bootstrap:
+    acme: true
+  net:
+    ssrf:
+      # E2E tests reach in-process mock servers on 127.0.0.1 (REST packs,
+      # OAuth, MCP). The egress guard (server-tools.md §16) blocks loopback
+      # by default; this operator switch is the documented dev/test hatch.
+      allow-private: true
+  # vance.init.settings-file is left at brain's default
+  # (confidential/init-settings.yaml). For horizontal model swaps, set
+  # VANCE_INIT_SETTINGS_FILE=confidential/init-settings-<provider>.yaml on
+  # the test invocation — Spring's relaxed binding picks it up and
+  # surefire inherits env from the parent shell. See readme/ai-test.md.
+  ws:
+    path: /brain/*/ws
+  storage:
+    chunk-size: 524288
+    cleanup-interval-ms: 900000
+  services:
+    storage-cleanup: true
+    magrathea: true                  # workflow subsystem (planning/archive/workflow-service.md)
+    server-version: 0.1.0
+    protocol-version: 1
+    ping-interval-seconds: 30
+    capabilities: []
+  encryption:
+    password: aitest-encryption
+  exec:
+    base-dir: target/ai-test/exec
+
+logging:
+  file:
+    # Relative to surefire's working directory (the ai-test module dir).
+    name: target/ai-test/brain.log
+  level:
+    root: WARN
+    de.mhus.vance: DEBUG
+    # The benchmark tests trace their post-turn polls (START/HIT/MISS) so the
+    # test timeline can be lined up against the brain log — that is the whole
+    # point of those timestamps, and at DEBUG they would never be emitted.
+    de.mhus.vance.benchmark: TRACE
+    # Every LLM request and reply verbatim (AiTraceLogger) — a failing E2E
+    # can then be judged against what the model actually saw, instead of
+    # guessing whether code or model went wrong.
+    de.mhus.vance.brain.ai.trace: TRACE

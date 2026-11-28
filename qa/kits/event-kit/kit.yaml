@@ -1,0 +1,13 @@
+name: event-kit
+description: |
+  Static fixture for MagratheaEventE2ETest. Contributes one event document
+  under {@code documents/_vance/events/ping.yaml} (POST-only, bearer
+  auth via inline literal) plus the trivial workflow it spawns at
+  {@code documents/_vance/workflows/ping-workflow.yaml}. Once installed,
+  the test calls the event endpoint and asserts the spawned workflow
+  reaches DONE with the POST payload reachable inside the run.
+
+  No inherits-cascade, no settings, no tools — keeps the test surface
+  to the events subsystem only.
+version: "1.0"
+hasEncryptedSecrets: false

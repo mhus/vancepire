@@ -1,0 +1,16 @@
+{
+  "target": "ollama",
+  "case": "choice-256",
+  "url": "http://localhost:11434/v1/systemone",
+  "request": "<large>",
+  "response": {
+    "status": 400,
+    "ms": 2,
+    "body": {
+      "error": "question \"q\": criteria must contain 2–26 candidates"
+    },
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    }
+  }
+}

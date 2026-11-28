@@ -1,0 +1,37 @@
+# Bootstrap file of the brain: what has to exist before anybody can log in.
+# Use it with VANCE_BOOTSTRAP_FILE=/path/to/bootstrap.yaml.
+#
+# Applied on every start. Accounts and projects that exist are left alone;
+# settings and runner registrations named here are written again. A wrong or
+# missing file stops the start.
+tenants:
+  lab:
+    title: Lab
+    admin:
+      username: admin
+      # Either passwordEnv or password.
+      passwordEnv: VANCEPIRE_ADMIN_PASSWORD
+      # Locked out? Set once, start, remove again.
+      # resetPassword: true
+
+    # Same format as the init-settings file; stored for the whole tenant.
+    settings:
+      ai.default.provider: { type: STRING, value: anthropic }
+      ai.default.model: { type: STRING, value: your-model }
+      ai.provider.anthropic.apiKey: { type: PASSWORD, value: "" }   # blank = untouched
+      # vancetope.* keys are protected: only this file (or the init-settings file) sets them.
+      # vancetope.mcp.brain.enabled: { type: STRING, value: "false" }
+
+    # Runner of the tenant. Relative paths start at this file's folder.
+    # tenantKeysFile is what the runner trusts (VANCE_RUNNER_TENANT_KEYS);
+    # recipientFile is the runner's identity file (VANCE_RUNNER_IDENTITY_FILE).
+    # tenantKeysFile: shared/lab-keys.pem
+    # runner:
+    #   id: lab
+    #   url: http://runner:9840
+    #   recipientFile: shared/runner.identity   # or recipient: age1...
+
+    # projects:
+    #   experiment-b:
+    #     title: Experiment B
+    #     runner: { id: other, url: "http://other:9840", recipient: age1... }

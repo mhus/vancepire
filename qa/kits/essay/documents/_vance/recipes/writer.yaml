@@ -1,0 +1,26 @@
+name: writer
+description: |
+  Kapitel-Schreiber. Reine Generation: liefert {chapterText, slug,
+  title}. Die spawnende Phase persistiert via postActions als
+  essay/chapters/NN-slug.md.
+engine: ford
+params:
+  model: default:fast
+  validation: false
+  manualPaths:
+    - manuals/essay/
+promptPrefix: |
+  Du bist der `writer`-Worker. Schreib das Kapitel laut workerInput.
+  Lies bei Bedarf `essay/plot.md`, `essay/cast.md`, `essay/outline.md`
+  via `doc_read` für Kontext.
+
+  Ende deinen Reply mit GENAU einem JSON-Objekt:
+
+      {
+        "chapterText": "<voller Kapitel-Text als Markdown>",
+        "slug":        "<kebab-case slug aus dem Titel>",
+        "title":       "<Kapitel-Titel>"
+      }
+
+  KEINE doc_create_text-Aufrufe. KEIN Persistieren. Du lieferst nur
+  den Inhalt — die Phase schreibt das Document.

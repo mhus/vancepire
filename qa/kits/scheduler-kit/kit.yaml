@@ -1,0 +1,12 @@
+name: scheduler-kit
+description: |
+  Static fixture for SchedulerKitImportTest. Contributes one scheduler
+  document under {@code _vance/scheduler/heartbeat.yaml} that fires every
+  20 seconds — once installed and the scheduler subsystem has been
+  refreshed, the test waits for the first event-log entries to appear
+  and asserts the trigger path is live.
+
+  No inherits-cascade, no settings, no tools — keeps the test surface
+  to the scheduler subsystem only.
+version: "1.0"
+hasEncryptedSecrets: false

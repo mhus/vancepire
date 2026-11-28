@@ -1,0 +1,164 @@
+# Bootstrap settings for vance-brain — applied on startup by
+# InitSettingsLoader after the tenant has been ensured. All entries land
+# under reference 'tenant:<tenantId>'. PASSWORD entries are encrypted
+# server-side on first save.
+#
+# This file is gitignored (parent /confidential rule). Edit freely.
+# Re-running the brain re-applies the contents (idempotent upsert).
+#
+# Format:
+#   <tenantId>:
+#     <setting.key>:
+#       type: STRING|INT|LONG|DOUBLE|BOOLEAN|PASSWORD
+#       value: <string>
+#       description: <optional>
+
+acme:
+  ai.default.provider:
+    type: STRING
+    value: gemini
+    description: Default AI provider for new sessions.
+
+  ai.default.model:
+    type: STRING
+    value: gemini-2.5-flash
+    description: Default model id for the configured provider.
+
+  # Replace with your real Gemini API key (https://aistudio.google.com/app/apikey).
+  ai.provider.gemini.apiKey:
+    type: PASSWORD
+    value: ""
+
+  # Anthropic alternative — leave blank if you only use Gemini.
+  ai.provider.anthropic.apiKey:
+    type: PASSWORD
+    value: ""
+
+  # ─── RAG / embeddings ────────────────────────────────────────────
+  # Embeddings live on a separate credential namespace from chat-LLM
+  # (`ai.provider.*.apiKey`), so a tenant on Cortecs/Ollama for chat
+  # can still use Gemini or OpenAI embeddings independently. Provider
+  # choices:
+  #   `none`     — RAG disabled for this tenant (fresh-install default;
+  #                no indexing, no embed calls, no API key needed).
+  #   `embedded` — in-process E5-small-v2 (384-dim, English-leaning).
+  #                Ships with vance-brain, keyless.
+  #   `gemini`   — Google AI Studio API (needs ai.embedding.apiKey).
+  #   `openai`   — OpenAI proper or any OpenAI-compat endpoint via
+  #                ai.embedding.baseUrl (Ollama, TEI, vLLM, …).
+  ai.embedding.provider:
+    type: STRING
+    value: "none"
+    description: Embedding provider for RAG indexing (none|embedded|gemini|openai).
+
+  ai.embedding.apiKey:
+    type: PASSWORD
+    value: ""
+
+  # Serper.dev — backs the web_search tool.
+  web.serper.apiKey:
+    type: PASSWORD
+    value: ""
+
+#  ai.alias.default.fast:
+#    type: STRING
+#    value: gemini:gemini-2.5-flash
+#
+#  ai.alias.default.analyze:
+#    type: STRING
+#    value: anthropic:claude-sonnet-4-5
+#
+#  ai.alias.default.deep:
+#    type: STRING
+#    value: anthropic:claude-opus-4-7
+#
+#  ai.alias.default.web:
+#    type: STRING
+#    value: gemini:gemini-2.5-pro
+#
+#  ai.alias.default.code:
+#    type: STRING
+#    value: anthropic:claude-sonnet-4-5
+#
+#  ai.alias.default.fim:
+#    type: STRING
+#    value: lmstudio:qwen3-coder-30b
+
+  ai.alias.default.fast:
+    type: STRING
+    value: gemini:gemini-2.5-flash
+
+  ai.alias.default.analyze:
+    type: STRING
+    value: gemini:gemini-2.5-pro
+
+  ai.alias.default.deep:
+    type: STRING
+    value: gemini:gemini-2.5-pro
+
+  ai.alias.default.web:
+    type: STRING
+    value: gemini:gemini-2.5-pro
+
+  ai.alias.default.code:
+    type: STRING
+    value: gemini:gemini-2.5-pro
+
+  # ─── Fill-In-the-Middle completion (Follow-Up Edit-Mode) ──────
+  # Optional — deliberately NOT set here: unset keeps the follow-up
+  # endpoint on the chat path (specification/public/follow-up.md §5).
+  # Only enable for a completion-trained model with a known FIM
+  # template (model-quirks.yaml family or per-model `fimTemplate`
+  # YAML); pointing it at a chat model fails closed at call time.
+  # Picker in the LLM-Settings form lists only FIM-capable models.
+  #
+  #  ai.alias.default.fim:
+  #    type: STRING
+  #    value: lmstudio:qwen3-coder-30b
+
+  tracing.llm:
+    type: BOOLEAN
+    value: true
+
+  # ─── Vault (external secret manager) ─────────────────────────────
+  # Binds a tenant-wide default vault so {{secret:vault:<key>}} (tool
+  # templates, SMTP, REST tools) and compose `secrets:` resolve against it.
+  # Leave vault.type empty to disable. Per-user / per-project bindings are
+  # set through the *Vault* setting-form (Profile / Workspace), not here —
+  # a binding on an inner scope wins over this tenant-wide one as a whole.
+  # Provider v1: infisical (self-hostable). Auth = machine identity
+  # (Universal Auth). See specification/public/vault-access.md.
+  vault.type:
+    type: STRING
+    value: ""
+    description: Secret-manager type (infisical) — empty disables the vault.
+
+  vault.baseUrl:
+    type: STRING
+    value: "https://app.infisical.com"
+    description: Infisical endpoint — self-hosted instance URL for on-prem.
+
+  vault.project:
+    type: STRING
+    value: ""
+    description: Infisical project / workspace ID.
+
+  vault.environment:
+    type: STRING
+    value: "prod"
+    description: Infisical environment slug (prod, staging, …).
+
+  vault.path:
+    type: STRING
+    value: "/"
+    description: Default secret folder within the environment.
+
+  vault.clientId:
+    type: STRING
+    value: ""
+    description: Machine-identity (Universal Auth) client ID.
+
+  vault.clientSecret:
+    type: PASSWORD
+    value: ""
+    description: Machine-identity client secret (encrypted at rest).

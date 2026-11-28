@@ -1,0 +1,60 @@
+{
+  "name": "@vance/components",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared Vancepire UI primitives \u2014 the V* component family (VButton, VAlert, ...). This is the ONLY workspace package allowed to use DaisyUI utility classes directly (btn, input, alert, card, dialog, ...). Consumed by vance-face and by every Brain addon's client package.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./src/index.ts"
+    },
+    "./tokens.css": "./src/style/tokens.css",
+    "./fonts.css": "./src/style/fonts.css",
+    "./theme.css": "./src/style/theme.css"
+  },
+  "files": [
+    "src",
+    "dist"
+  ],
+  "scripts": {
+    "build": "vue-tsc -b",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-java": "^6.0.2",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/lang-xml": "^6.1.0",
+    "@codemirror/lang-yaml": "^6.1.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.14",
+    "@lezer/highlight": "^1.2.5",
+    "@vance/generated": "workspace:*",
+    "@vance/shared": "workspace:*",
+    "lucide-vue-next": "^1.0.0"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0",
+    "daisyui": "^5.7.47"
+  },
+  "devDependencies": {
+    "daisyui": "^5.7.47",
+    "vue": "^3.5.43",
+    "vue-tsc": "^3.3.13"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
+}

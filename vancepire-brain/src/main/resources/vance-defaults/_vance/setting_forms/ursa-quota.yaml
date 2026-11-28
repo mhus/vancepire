@@ -1,0 +1,69 @@
+title:
+  de: "Trigger-Quota"
+  en: "Trigger Quota"
+description:
+  de: "Begrenzt, wie viele Scheduler, Events und Hooks ein Projekt dieses
+       Mandanten gleichzeitig aktiv haben darf. Gezählt werden die Dokumente
+       des Projekts selbst; vom Mandanten geerbte laufen immer. Wer über der
+       Grenze liegt, wird nicht ausgeführt — die ältesten bleiben aktiv, das
+       Dokument selbst bleibt unverändert und läuft wieder, sobald die
+       Grenze steigt. Die Änderung wirkt innerhalb einer halben Minute.
+       Leer oder `0` = unbegrenzt."
+  en: "Caps how many schedulers, events and hooks a project of this tenant
+       may have active at once. The project's own documents count; those
+       inherited from the tenant always run. What lies over the limit is not
+       run — the oldest stay active, the document itself is left as it is
+       and runs again once the limit is raised. A change takes effect within
+       half a minute. Empty or `0` = unlimited."
+icon: gauge
+category: quotas
+defaultScope: project
+# Tenant-only: the quota is read from _tenant and nowhere else, so offering
+# the form in a regular project would write a setting nothing reads.
+availableIn: [ "_tenant" ]
+
+fields:
+
+  - name: schedulerMaxActive
+    type: integer
+    integerMin: 0
+    label:
+      de: "Max. aktive Scheduler pro Projekt"
+      en: "Max active schedulers per project"
+    help:
+      de: "Obergrenze für aktive Scheduler eines Projekts. Leer oder `0` =
+           unbegrenzt."
+      en: "Ceiling for a project's active schedulers. Empty or `0` =
+           unlimited."
+    bindsTo:
+      key: "ursa.quota.scheduler.maxActive"
+
+  - name: eventMaxActive
+    type: integer
+    integerMin: 0
+    label:
+      de: "Max. aktive Events pro Projekt"
+      en: "Max active events per project"
+    help:
+      de: "Obergrenze für aktive Events (Webhooks) eines Projekts. Ein Event
+           über der Grenze antwortet wie ein abgeschaltetes mit 404. Leer
+           oder `0` = unbegrenzt."
+      en: "Ceiling for a project's active events (webhooks). An event over
+           the limit answers 404 like a disabled one. Empty or `0` =
+           unlimited."
+    bindsTo:
+      key: "ursa.quota.event.maxActive"
+
+  - name: hookMaxActive
+    type: integer
+    integerMin: 0
+    label:
+      de: "Max. aktive Hooks pro Projekt"
+      en: "Max active hooks per project"
+    help:
+      de: "Obergrenze für aktive Hooks eines Projekts, über alle Ereignisse
+           zusammen. Leer oder `0` = unbegrenzt."
+      en: "Ceiling for a project's active hooks, across all events together.
+           Empty or `0` = unlimited."
+    bindsTo:
+      key: "ursa.quota.hook.maxActive"

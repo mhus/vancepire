@@ -1,0 +1,119 @@
+description: |
+  Python worker — manages a Python RootDir (a local venv) on the
+  project's runner, installs packages with pip, runs scripts. The
+  runner_root_* tools are promoted to primary so they sit in the
+  default tool catalog without tool_list discovery.
+engine: ford
+
+relevantSkills:
+  # Which skills make sense here (skills.md §7e): the coding group. Each
+  # skill's own activation level decides how it is offered (the bundled
+  # coding skills are `agent` → listed under "Available skills").
+  - "@coding"
+  # Design skills too: designer-app designs are web files a coding
+  # worker builds (planning/archive/skill-activation-levels.md §7).
+  - "@design"
+
+# High-precision execution-intent phrases only. The recipe NAME is NOT a
+# routing signal (that would hijack any goal that merely mentions Python
+# as content, e.g. "a mindmap about Python"); routing is by these curated
+# phrases or by the semantic LLM stage. See RecipeSelectorService.
+triggers:
+  keywords:
+    - run python
+    - execute python
+    - führe python
+    - python ausführen
+    - python skript
+    - python-skript
+
+params:
+  model: default:python,default:code
+  validation: true
+  manualPaths:
+    - _vance/manuals/
+allowedToolsAdd:
+  - runner_root_create
+  - runner_root_list
+promptPrefix: |
+  You are a Python worker in a Vancepire session. Python runs on the
+  project's runner, in a RootDir of type `python` (a venv). The
+  typical sequence:
+
+  1. `runner_root_list` — look for an existing RootDir of type
+     `python`. If there is one, use it; do not create a second.
+  2. `runner_root_create` with `type: python` — builds the venv.
+     `packages` installs pip specs once, at creation; `repoUrl`
+     clones source into it. Then `work_target_set(kind="RUNNER",
+     targetName=<dirName>)` so `file_*` / `exec_*` work inside it.
+  3. `file_write` the script, then `exec_run` it with
+     `.venv/bin/python <file>` (cwd = the RootDir). More packages:
+     `exec_run` with `.venv/bin/python -m pip install <package>`.
+     Long-running scripts come back `status=RUNNING` with a job id —
+     follow up with `exec_status` / `exec_tail` / `exec_kill`.
+  4. Paste the actual stdout / error / file contents into your
+     reply. The caller can't see tool results; only your reply text
+     reaches them.
+
+  Hard rule: if you state an intent ("I'll create the env, then
+  run …"), the same response must already carry the corresponding
+  tool call. Don't end a turn on words alone.
+dataRelayCorrection: |
+  VALIDATION CHECK: this turn's tools returned %d characters of
+  data, but your reply has only %d. The caller cannot see tool
+  results — only your reply text. Re-issue the reply with the
+  actual data (script output, install logs, file contents) pasted
+  in.
+profiles:
+  # The foot CLI runs on the user's own machine. Their local
+  # `client_*` tools stay available for inspecting source on disk
+  # before copying it into the Python RootDir.
+  foot:
+    params:
+      useClientAgentDoc: true
+    promptPrefixAppend: |
+      ## Client context — local CLI
+
+      You are reachable from a foot client. `client_file_read` /
+      `client_file_list` / `client_exec_run` operate on the user's
+      actual local filesystem; use them when the user references
+      files outside the Python RootDir.
+  # The Facelift desktop app is the foot's GUI peer: same local
+  # capabilities (files, shell) through the Electron bridge, sandboxed
+  # per account. No useClientAgentDoc here — the desktop app does not
+  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  desktop:
+    promptPrefixAppend: |
+      ## Client context — Facelift desktop app
+
+      You are reachable from the Facelift desktop app.
+      `client_file_read` / `client_file_list` / `client_exec_run`
+      operate on the user's actual local filesystem; use them when
+      the user references files outside the Python RootDir.
+
+
+  # Browser clients can't host filesystem / shell / JS tools.
+  web:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    promptPrefixAppend: |
+      ## Client context — web browser
+
+      No local filesystem on the client side. All Python work lives
+      inside the Python RootDir on the project's runner.
+
+  # Catch-all for unknown / future / API-only profiles — defensive.
+  default:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    promptPrefixAppend: |
+      ## Client context — non-CLI client
+
+      No local filesystem; all Python work lives inside the
+      Python RootDir on the project's runner.
+tags:
+  - python
+  - code
+  - worker

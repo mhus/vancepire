@@ -1,0 +1,256 @@
+// The icon vocabulary of the UI (corporate-design.md §5): one meaning, one
+// icon. Keys name what an icon MEANS, values pick the Lucide glyph — so a view
+// asks for `delete`, never for `Trash2`, and swapping a glyph is a one-line
+// change here. Only the icons listed here end up in a bundle (Lucide is
+// tree-shaken per named import).
+//
+// Need a new meaning? Add it here, and to the table in corporate-design §5 when
+// it is a general one. Emojis and Unicode arrows are not icons (§5).
+
+import type { Component } from 'vue';
+import {
+  AppWindow, Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp,
+  ArrowUpDown, Ban, Bell, Bot, Bug, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
+  CircleCheck, CircleHelp, CircleX, Code, Copy, Crop, Download, FileDiff, Ellipsis, ExternalLink, Eye, EyeOff,
+  File, FilePlus, FileText, Folder, FolderInput, FolderOpen, FolderPlus, Globe, GripVertical, History, House, Image, Inbox,
+  Info, KeyRound, LayoutGrid, Link, List, ListFilter, Loader, Lock, LockOpen, LogIn, LogOut, MapPin,
+  Maximize2, Menu, MessageSquare, Mic, Minimize2, Minus, Moon, Package, PanelLeft, PanelRight,
+  Paperclip, Palette, Pause, Pencil, Pin, Play, Plus, Power, Redo2, RotateCw, Save, Search, Send, Settings,
+  Share, Sparkles, Square, SquareKanban, StepForward, Star, Sun, Table, Tag, Terminal, TriangleAlert, Trash2,
+  Undo2, Upload, User, Users, Volume2, Wrench, X,
+  // document kinds and file types
+  Braces, BrainCircuit, Contact, Database, FileArchive, FileAudio, FileCode, FileImage, FileJson,
+  FileQuestionMark, FileSpreadsheet, FileType, FileVideo, ListChecks, ListTree, Presentation, QrCode,
+  Waypoints,
+  SlidersHorizontal, StickyNote,
+  // workflow task types
+  CornerDownLeft, Repeat, Workflow,
+  // sheet editing
+  AlignCenter, AlignLeft, AlignRight, BetweenHorizontalEnd, BetweenHorizontalStart,
+  BetweenVerticalEnd, BetweenVerticalStart, Bold, Delete, Eraser, Italic, PanelBottom, PanelTop,
+  // chat
+  Brain, Clock, CornerDownRight, Ear, Flag, FlaskConical, Hourglass, Phone, Pilcrow, VolumeX,
+  Building2,
+  // addon surfaces
+  ChartLine, Expand, Group, Monitor, Pointer, RotateCwSquare, ScanText, Smartphone, Smile,
+  Layers, SquareDashedMousePointer, Tablet, ZoomIn, ZoomOut,
+  // contacts
+  CircleUserRound, Mail,
+} from 'lucide-vue-next';
+
+export const ICONS = {
+  // actions
+  'add': Plus,
+  'add-folder': FolderPlus,
+  'add-file': FilePlus,
+  'delete': Trash2,
+  'edit': Pencil,
+  'close': X,
+  'refresh': RotateCw,
+  'power': Power,
+  'search': Search,
+  'filter': ListFilter,
+  'sort': ArrowUpDown,
+  'download': Download,
+  'upload': Upload,
+  'share': Share,
+  // Move to another place (folder, scope) — not Share: the thing leaves where it was.
+  'move': FolderInput,
+  'copy': Copy,
+  'save': Save,
+  'undo': Undo2,
+  'redo': Redo2,
+  'crop': Crop,
+  'more': Ellipsis,
+  'menu': Menu,
+  'drag': GripVertical,
+  'send': Send,
+  'attach': Paperclip,
+  'voice': Mic,
+  'play': Play,
+  'pause': Pause,
+  'stop': Square,
+  // Run one step of a halted debug run, then halt again.
+  'step': StepForward,
+  // Give up the step in progress, not the run.
+  'abort': Ban,
+  // Replace a state's result by one you give (debugger).
+  'simulate': FlaskConical,
+  'show': Eye,
+  'hide': EyeOff,
+  'pin': Pin,
+  'star': Star,
+  'archive': Archive,
+  'restore': ArchiveRestore,
+  'diff': FileDiff,
+  'external': ExternalLink,
+  'link': Link,
+  'open-in-app': AppWindow,
+  // A folder that is an application (holds an _app.yaml) — opened as a unit.
+  'app': AppWindow,
+  'maximize': Maximize2,
+  'minimize': Minimize2,
+  'sign-in': LogIn,
+  'sign-out': LogOut,
+  'report-bug': Bug,
+
+  // navigation
+  'back': ChevronLeft,
+  'forward': ChevronRight,
+  'expand': ChevronDown,
+  'collapse': ChevronUp,
+  'arrow-left': ArrowLeft,
+  'arrow-right': ArrowRight,
+  'arrow-up': ArrowUp,
+  'arrow-down': ArrowDown,
+  'swap': ArrowLeftRight,
+  'home': House,
+  'sidebar': PanelLeft,
+  'panel-right': PanelRight,
+
+  // places and things
+  'folder': Folder,
+  'folder-open': FolderOpen,
+  'document': FileText,
+  'file': File,
+  'image': Image,
+  'code': Code,
+  'table': Table,
+  'kanban': SquareKanban,
+  'grid': LayoutGrid,
+  'list': List,
+  'calendar': Calendar,
+  'chat': MessageSquare,
+  'inbox': Inbox,
+  'notification': Bell,
+  'history': History,
+  'kit': Package,
+  'tag': Tag,
+  'location': MapPin,
+  'terminal': Terminal,
+  'tool': Wrench,
+  'agent': Bot,
+  'ai': Sparkles,
+  'user': User,
+  'team': Users,
+  'tenant': Building2,
+  'key': KeyRound,
+  'lock': Lock,
+  'unlock': LockOpen,
+  'language': Globe,
+  'theme': Palette,
+  'volume': Volume2,
+  'settings': Settings,
+  'properties': SlidersHorizontal,
+  'note': StickyNote,
+  'help': CircleHelp,
+  'light': Sun,
+  'dark': Moon,
+
+  // document kinds (front-matter `kind`) and file types — DocumentIcon
+  'kind-list': ListChecks,
+  'kind-tree': ListTree,
+  'kind-text': FileText,
+  'kind-mindmap': BrainCircuit,
+  'kind-graph': Waypoints,
+  'kind-sheet': FileSpreadsheet,
+  'kind-slides': Presentation,
+  'kind-data': Database,
+  'kind-records': Contact,
+  'kind-contact': CircleUserRound,
+  'kind-qrcode': QrCode,
+  'kind-questions': FileQuestionMark,
+  'kind-schema': Braces,
+  'file-pdf': FileType,
+  'file-structured': FileJson,
+  'file-web': Globe,
+  'file-style': Palette,
+  'file-database': Database,
+  'file-image': FileImage,
+  'file-video': FileVideo,
+  'file-audio': FileAudio,
+  'file-archive': FileArchive,
+  'file-code': FileCode,
+
+  // chat (activity strip, composer, message bubbles, picker)
+  'waiting': Hourglass,
+  'milestone': Flag,
+  'listening': Ear,
+  'call': Phone,
+  'mail': Mail,
+  'mute': VolumeX,
+  'multiline': Pilcrow,
+  'thinking': Brain,
+  'reference': CornerDownRight,
+  'recipe': FlaskConical,
+
+  // sheet editing (SheetView toolbar and format panel)
+  'row-insert-above': BetweenHorizontalStart,
+  'row-insert-below': BetweenHorizontalEnd,
+  'column-insert-left': BetweenVerticalStart,
+  'column-insert-right': BetweenVerticalEnd,
+  'bold': Bold,
+  'italic': Italic,
+  'align-left': AlignLeft,
+  'align-center': AlignCenter,
+  'align-right': AlignRight,
+  'border-top': PanelTop,
+  'border-left': PanelLeft,
+  'border-right': PanelRight,
+  'border-bottom': PanelBottom,
+  'border-outer': Square,
+  'border-clear': Eraser,
+
+  // addon surfaces (calendar, canvas, designer, scribble, workbook, finance)
+  'kind-chart': ChartLine,
+  'zoom-in': ZoomIn,
+  'zoom-out': ZoomOut,
+  'group': Group,
+  'device-desktop': Monitor,
+  'device-tablet': Tablet,
+  'device-phone': Smartphone,
+  'rotate': RotateCwSquare,
+  'eraser': Eraser,
+  'backspace': Delete,
+  'touch': Pointer,
+  'select': SquareDashedMousePointer,
+  'stack': Layers,
+  'fit': Expand,
+  'ocr': ScanText,
+  'emoji': Smile,
+
+  // states
+  'check': Check,
+  'success': CircleCheck,
+  'info': Info,
+  'warning': TriangleAlert,
+  'error': CircleX,
+  'loading': Loader,
+  'minus': Minus,
+  // document review state (specification/public/document-review.md): who last wrote the
+  // content and whether a person approved it
+  'review-unknown': CircleHelp,
+  'review-human': User,
+  'review-ai': Bot,
+  'review-pending': Clock,
+  'review-approved': Check,
+  'review-rejected': X,
+  // workflow task types (workflows.md §13): one meaning per task type
+  'task-agent': Bot,
+  'task-shell': Terminal,
+  'task-script': FileCode,
+  'task-tool': Wrench,
+  'task-gate': Inbox,
+  'task-timer': Hourglass,
+  'task-condition': Waypoints,
+  'task-workflow': Workflow,
+  'task-for-each': Repeat,
+  'task-end': CornerDownLeft,
+  'task-terminal': Flag,
+} as const satisfies Record<string, Component>;
+
+export type IconName = keyof typeof ICONS;
+
+export function isIconName(value: string): value is IconName {
+  return Object.prototype.hasOwnProperty.call(ICONS, value);
+}

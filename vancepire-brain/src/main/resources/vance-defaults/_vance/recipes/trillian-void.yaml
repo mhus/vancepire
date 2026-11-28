@@ -1,0 +1,111 @@
+# Trillian Control — Nature void
+#
+# The session's primary chat process when foot connects with
+# --recipe trillian-void. Pairs with a Trillian-User worker that
+# TrillianSessionBootstrapper spawns alongside.
+#
+# There used to be a `trillian` recipe next to this one that mirrored
+# "whatever Nature is current". It is gone: with adam shipped, picking a
+# Trillian means picking a Nature — void and adam behave differently
+# enough (adam's attributes survive a restart, void's do not) that
+# "current" was a question nobody was actually asking. A recipe that
+# silently becomes a different agent on upgrade is the opposite of what
+# the pinned names exist for.
+#
+# Uses the dedicated TrillianControlEngine — a reply-style chat host
+# without Arthur's structured-action schema. The engine carries the
+# 'trillian-control' role, so the task_enqueue + user_* tools
+# require that role and stay invisible to other chat engines.
+#
+# See planning/archive/trillian-engine.md §2 + §4 + §11.
+
+description: |
+  Trillian Control — Nature void. Reactive chat host that discusses tasks
+  with the human and enqueues them into a paired Trillian UserProcess.
+
+engine: trillian-control
+
+# In the recipe picker alongside trillian-adam: the two Natures are the
+# choice a human makes, and there is no third entry standing in for one
+# of them any more.
+listed: true
+surface: expert
+category: agents
+title: Trillian void (baseline)
+
+params:
+  # Standing instructions live under _vance/ — a head is MEMBER on the hub
+  # and must not be able to rewrite what the loop and its workers obey.
+  agentDocument: _vance/trillian/agent.md
+  # Trillian-Nature this recipe pins. Engines may branch internal
+  # behaviour on this value when later natures (A, B, …) ship; for
+  # Nature void it's metadata only.
+  nature: 'void'
+  # default:analyze first — gemini-2.5-flash (the typical default:fast)
+  # exhibits a quirk where it sometimes finishes with finish=STOP and
+  # zero output tokens when given multiple function-call options. The
+  # analyze tier (sonnet / gpt-4-class) is more reliable for the
+  # function-calling pattern Trillian-Control uses.
+  model: trillian-admin:analyze,trillian:analyze,default:analyze,default:fast
+  fallbackModels:
+    - default:fast
+
+# Engine-defaults already cover the trillian-control tools
+# (task_enqueue, user_*) plus the basics — no per-mode filter needed.
+# Mode-level allowedToolsAdd is per-turn classification-only, not
+# membership; spawn-time membership is the engine.allowedTools() ∪
+# this recipe's top-level allowedToolsAdd. Keeping the recipe empty
+# of tool overrides lets the engine speak for itself.
+
+profiles:
+  foot:
+    session:
+      onDisconnect: KEEP_OPEN
+      # Trillian is daemon-like: the user loop works async and sends
+      # task_done events back. If Control idle-suspends, those events
+      # queue up as pending and the human only sees them on reconnect.
+      # NONE keeps Control awake.
+      onIdle: NONE
+      onSuspend: KEEP
+      idleTimeoutMs: 3600000
+      suspendKeepDurationMs: 86400000
+  # The Facelift desktop app is the foot's GUI peer: same local
+  # capabilities (files, shell) through the Electron bridge, sandboxed
+  # per account. No useClientAgentDoc here — the desktop app does not
+  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  desktop:
+    session:
+      onDisconnect: KEEP_OPEN
+      # Same as foot: the user loop works async and sends task_done
+      # events back — NONE keeps Control awake (see the foot block).
+      onIdle: NONE
+      onSuspend: KEEP
+      idleTimeoutMs: 3600000
+      suspendKeepDurationMs: 86400000
+  web:
+    session:
+      onDisconnect: KEEP_OPEN
+      # Trillian is daemon-like: the user loop works async and sends
+      # task_done events back. If Control idle-suspends, those events
+      # queue up as pending and the human only sees them on reconnect.
+      # NONE keeps Control awake.
+      onIdle: NONE
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000
+      suspendKeepDurationMs: 86400000
+  default:
+    session:
+      onDisconnect: KEEP_OPEN
+      # Trillian is daemon-like: the user loop works async and sends
+      # task_done events back. If Control idle-suspends, those events
+      # queue up as pending and the human only sees them on reconnect.
+      # NONE keeps Control awake.
+      onIdle: NONE
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000
+      suspendKeepDurationMs: 86400000
+
+tags:
+  - trillian
+  - control
+  - chat

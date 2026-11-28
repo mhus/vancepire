@@ -1,0 +1,58 @@
+{
+  "name": "@vance/shared",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vancepire client-side library: auth, REST client, WebSocket connection, speech preferences. Platform-neutral \u2014 no Vue, no Tailwind, no DaisyUI, no direct browser-only APIs (storage and REST behaviour are bound by the host via configurePlatform).",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./integration-connection": {
+      "types": "./dist/rest/integrationConnectionCodec.d.ts",
+      "import": "./dist/rest/integrationConnectionCodec.js"
+    },
+    "./auth": {
+      "types": "./dist/auth/index.d.ts",
+      "import": "./dist/auth/index.js"
+    },
+    "./rest": {
+      "types": "./dist/rest/index.d.ts",
+      "import": "./dist/rest/index.js"
+    },
+    "./platform": {
+      "types": "./dist/platform/index.d.ts",
+      "import": "./dist/platform/index.js"
+    },
+    "./storage": {
+      "types": "./dist/storage/keys.d.ts",
+      "import": "./dist/storage/keys.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@vance/generated": "workspace:*",
+    "js-yaml": "^5.4.3"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vitest": "^5.0.4"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    }
+  }
+}

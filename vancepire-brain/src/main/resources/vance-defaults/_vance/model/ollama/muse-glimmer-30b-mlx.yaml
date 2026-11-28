@@ -1,0 +1,36 @@
+wireName: muse-glimmer:30b-mlx
+contextWindowTokens: 131072
+defaultMaxOutputTokens: 8192
+# Local models get the small-tier prompt: it is markedly more directive
+# (arthur-prompt.md branches on `tier == "small"` — "every turn ends with
+# exactly one arthur_action call, no plain assistant text"), and that is
+# what a ~30B model needs. LARGE is for frontier models. Also keeps the
+# four local benchmark peers on one prompt branch — gpt-oss:20b was SMALL
+# while the others were LARGE, which made that comparison apples to
+# oranges.
+#
+# `size` carries a second effect: PromptDateBlock.autoFor gives SMALL a
+# day-granular date block where LARGE gets hours. Accepted here — the
+# local models do not need clock precision — but it is why the measured
+# LARGE/SMALL delta is not purely a prompt-branch delta.
+size: SMALL
+capabilities:
+- vision
+timeoutSeconds: 600
+# Ollama renders this model with its built-in `glimmer` renderer, which
+# writes the COMPLETE tool manifest once per system message
+# (model/renderers/glimmer.go, v0.32.11). Vancepire sends up to nine system
+# blocks, so a 286-tool surface (~36.8K tokens) is multiplied until the
+# 131K window overflows. Merging the blocks on the way out is the only
+# lever — the renderer is server-side.
+# Measurements: planning/archive/model-context-inflation-lab.md
+mergeSystemMessages: true
+# Runs locally — no vendor bill. The zero rates are declared rather than
+# omitted: a missing `pricing:` block means "price unknown" and is counted
+# against the usage report's coverage, which would make every local call
+# look like a gap in the invoice. USD so the zero folds into the same
+# currency series as everything else instead of opening a second one.
+pricing:
+  currency: USD
+  inputPerMTok: 0.0
+  outputPerMTok: 0.0

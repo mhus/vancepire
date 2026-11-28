@@ -1,0 +1,43 @@
+{
+  "target": "ollama",
+  "case": "dotted-name",
+  "url": "http://localhost:11434/v1/systemone",
+  "request": {
+    "model": "nimble",
+    "state": {
+      "message": "My card was charged twice for the same order and I need a refund.",
+      "channel": "support"
+    },
+    "questions": {
+      "a.b": {
+        "type": "noul",
+        "instructions": "Is this a billing-related request?",
+        "criteria": {
+          "true": "The message concerns a charge, payment, invoice, or refund.",
+          "false": "The message does not concern billing."
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "ms": 65,
+    "body": {
+      "model": "nimble",
+      "answers": {
+        "a.b": {
+          "type": "noul",
+          "noul": 0.998498817743263
+        }
+      },
+      "usage": {
+        "input_tokens": 203,
+        "output_tokens": 0
+      },
+      "prompt_eval_cached_count": 115
+    },
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    }
+  }
+}

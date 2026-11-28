@@ -1,0 +1,9 @@
+ ______   ______     ______     ______
+/\  ___\ /\  __ \   /\  __ \   /\__  _\
+\ \  __\ \ \ \/\ \  \ \ \/\ \  \/_/\ \/
+ \ \_\    \ \_____\  \ \_____\    \ \_\
+  \/_/     \/_____/   \/_____/     \/_/
+
+Vancepire
+Copyright (c) 2024-present Mike Hummel. Licensed under the GNU AGPLv3, without warranty.
+Source: https://github.com/mhus/vancepire

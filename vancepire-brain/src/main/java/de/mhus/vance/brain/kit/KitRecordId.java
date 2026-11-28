@@ -1,0 +1,121 @@
+package de.mhus.vance.brain.kit;
+
+import de.mhus.vance.api.kit.KitInheritDto;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Locale;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Identity of an installed kit inside a project: a readable slug of the
+ * kit name plus six hex characters derived from {@code (url, path)}.
+ *
+ * <p>The suffix is what makes the identity correct rather than merely
+ * pretty. A kit's identity for the purpose of "is this the same kit,
+ * update it" is its source coordinates — the name is a display label a
+ * kit author picks freely, so two vendors may well both ship
+ * {@code security}. Re-installing the same coordinates therefore lands
+ * on the same record (an update by definition), while same-named kits
+ * from different sources coexist.
+ *
+ * <p>The full {@code origin} is stored inside the record, so the hash is
+ * verifiable rather than magic.
+ *
+ * <p>Spec: {@code planning/kit-installed-multi.md} §D3.
+ */
+public final class KitRecordId {
+
+    /** Keeps file names workable; kit names are display strings and may be long. */
+    private static final int MAX_SLUG_LENGTH = 48;
+
+    private static final int HASH_LENGTH = 6;
+
+    private KitRecordId() {}
+
+    /** Convenience overload for a source descriptor. */
+    public static String of(String kitName, KitInheritDto source) {
+        return of(kitName, source.getUrl(), source.getPath());
+    }
+
+    /**
+     * Build the record id.
+     *
+     * @param kitName the kit's declared name; only shapes the readable part
+     * @param url source repository url — part of the identity
+     * @param path sub-path within the repo, null or blank for the root
+     * @return {@code <slug>-<hash6>}, safe as a document file name
+     */
+    public static String of(String kitName, String url, @Nullable String path) {
+        return slug(kitName) + "-" + hash(url, path);
+    }
+
+    /**
+     * Reduce a kit name to lowercase alphanumerics plus single dashes.
+     * A name that reduces to nothing (all punctuation, non-latin script)
+     * falls back to {@code kit} — the hash still separates it from
+     * everything else, so a collision is impossible either way.
+     */
+    static String slug(String kitName) {
+        String lower = kitName.trim().toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder(lower.length());
+        boolean lastWasDash = false;
+        for (int i = 0; i < lower.length() && out.length() < MAX_SLUG_LENGTH; i++) {
+            char c = lower.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+                out.append(c);
+                lastWasDash = false;
+            } else if (!lastWasDash && out.length() > 0) {
+                out.append('-');
+                lastWasDash = true;
+            }
+        }
+        while (out.length() > 0 && out.charAt(out.length() - 1) == '-') {
+            out.setLength(out.length() - 1);
+        }
+        return out.length() == 0 ? "kit" : out.toString();
+    }
+
+    /**
+     * Six hex characters over the normalised source coordinates. Not a
+     * security primitive — it only has to separate different sources
+     * from each other within one project.
+     */
+    static String hash(String url, @Nullable String path) {
+        String canonical = normalizeUrl(url) + "\0" + normalizePath(path);
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] bytes = digest.digest(canonical.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(HASH_LENGTH);
+            for (int i = 0; hex.length() < HASH_LENGTH; i++) {
+                hex.append(String.format("%02x", bytes[i]));
+            }
+            return hex.substring(0, HASH_LENGTH);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+
+    /**
+     * The identity of a kit, normalised: source url plus sub-path, with
+     * trailing and leading slashes taken out so that "the same coordinates
+     * typed slightly differently" is still the same kit.
+     */
+    static String originKey(String url, @Nullable String path) {
+        return normalizeUrl(url) + " " + normalizePath(path);
+    }
+
+    private static String normalizeUrl(String url) {
+        String s = url.trim();
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        return s;
+    }
+
+    private static String normalizePath(@Nullable String path) {
+        if (path == null) return "";
+        String s = path.trim();
+        while (s.startsWith("/")) s = s.substring(1);
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        return s;
+    }
+}

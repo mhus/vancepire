@@ -1,0 +1,16 @@
+description: |
+  Vogon-driven sequential plan: planning → implementation → review,
+  with the person asked to approve in between and a scored review that
+  can send the work back. Use this when a request genuinely needs
+  phased execution with checkpoints, not when a single Marvin/Ford
+  worker would suffice.
+engine: vogon
+params:
+  workflow: waterfall
+  planningRecipe: analyze
+  implementationRecipe: marvin-worker
+  reviewRecipe: code-read
+tags:
+  - plan
+  - waterfall
+  - feature

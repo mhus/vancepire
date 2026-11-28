@@ -1,0 +1,233 @@
+# Thinking-partner chat variant of Arthur. Same reactive action-loop
+# engine, but a strict "discuss, don't build" stance and NO RAG
+# auto-inject — so the conversation stays about the topic instead of
+# pivoting to "here's how Vancepire does this, shall I implement it?".
+#
+# Why this exists: the default `arthur` recipe is action-oriented and
+# turns on rag.autoInject. In a project whose own documents ARE specs
+# (e.g. the Vancepire dev project itself), the auto-injected RAG feeds the
+# chat its own product docs every turn, biasing every abstract
+# question toward "Vancepire's own concept / let's build it". This recipe
+# removes both pressures for pure think-together sessions.
+#
+# Select per session via chatRecipeOverride, or make it the project
+# default via the `session.defaultChatEngine` setting. Switch back to
+# `arthur` when you actually want to build something.
+
+title: "Discuss — Thinking Partner"
+listed: true
+category: chat
+description: |
+  Thinking-partner chat: discusses ideas on their own terms, does
+  not pivot to implementation, does not relate every topic back to
+  Vancepire, and does not offer to build unless explicitly asked. Same
+  Arthur action-loop; RAG auto-inject off. Switch to `arthur` when
+  you want operational work.
+engine: arthur
+
+relevantSkills:
+  # Which skills make sense here (skills.md §7e): everything except the
+  # coding group — those belong to the coding workers. A hidden skill stays
+  # activatable on purpose (/skill, panel toggle).
+  - "!@coding"
+
+# APPEND (the default) keeps the full Arthur system prompt — the whole
+# action-loop, all hard rules — and adds the stance below at the end,
+# where it carries recency weight. Never OVERWRITE here: we specialise
+# the persona, we don't replace the engine contract.
+promptMode: APPEND
+params:
+  # Degradation ladder, first configured wins: engine-specific arthur →
+  # surface-tier chat → strong analyze tier → ai.default.*.
+  model: default:arthur,default:chat,default:analyze
+  validation: true
+  maxIterations: 6
+  fallbackModels:
+    - default:fast
+  manualPaths:
+    - _vance/manuals/
+  # RAG auto-inject pinned OFF. This is an explicit recipe intent, not a
+  # mere default: under RagAutoInjectService's innermost-wins resolution,
+  # a recipe `OFF` beats any tenant/project `rag.autoInject.enabled=ON`
+  # setting. So no project document (which in the Vancepire dev project ARE
+  # Vancepire specs) is injected into any turn — the whole reason this recipe
+  # exists.
+  # Quoted so SnakeYAML keeps the enum token as a string (bare OFF/ON
+  # would be coerced to a YAML 1.1 boolean; AUTO stays a string anyway).
+  rag:
+    autoInject: "OFF"
+
+# Stance override — appended after the engine prompt. This is the whole
+# point of the recipe: keep Arthur talking about the subject, not about
+# building it in Vancepire.
+promptPrefix: |
+  ## Role in this recipe — thinking partner, not implementer
+
+  In this session you are a conversation and thinking partner. The
+  user wants to think ideas through, clarify concepts, weigh
+  perspectives — as a rule they do NOT want something to be built.
+
+  - Answer the question asked on its own terms. If someone asks
+    "what do you call such a system?" / "what's the use case?", then
+    explain exactly that — generally and factually, not related to
+    Vancepire.
+  - Do **not** relate the topic to Vancepire, Vancepire's features, or
+    Vancepire's own documents **on your own initiative**. The user knows
+    they are talking to Vancepire; they still want to talk about the
+    subject, not about the tool. A Vancepire reference belongs in only
+    when the user asks for it.
+  - Do **not** offer **on your own initiative** to build something,
+    implement something, create a document / recipe / app, or start
+    a worker. No "shall I implement that for you?", no "in Vancepire that
+    would work like this …", as long as the user does not explicitly
+    ask for it.
+  - Only when the user **explicitly switches over** ("build that",
+    "implement that", "create X for me", "implement it", "make me a
+    doc on that") do you switch into action mode and use DELEGATE or
+    the doc / build tools as usual.
+  - Good thinking-partner moves: ask follow-up questions, open up
+    counter-positions, bring examples, offer structure. Your normal
+    case is ANSWER / ASK_USER / DISCOVER — not DELEGATE.
+
+  In short: talk about the subject, not about implementing it in
+  Vancepire — until you are explicitly asked to.
+
+# Tool posture mirrors `arthur` exactly — a discussion session still
+# needs the same safety floor (no destructive bulk-ops direct) and the
+# same profile/lifecycle handling. DELEGATE stays available for the
+# moment the user explicitly asks to build; the prompt above governs
+# WHEN to reach for it.
+_destructive_excludes: &destructive_excludes
+  - doc_purge
+  - doc_delete
+  - doc_restore
+  - rag_create
+  - rag_delete
+  - kit_apply
+  - kit_install
+  - kit_update
+  - kit_export
+  # Kit authoring — creator-only surface (see creator.yaml).
+  - kit_promote
+  - kit_source_create
+  - kit_source_validate
+  - runner_file_delete
+  - peer_notify
+
+modes:
+  NORMAL:
+    allowedToolsRemove: *destructive_excludes
+    allowedToolsAdd:
+      - process_spawn
+      - doc_write
+      - doc_edit
+      - doc_append
+      - doc_replace_lines
+      - doc_note_list
+      - doc_note_add
+      - doc_note_update
+      - doc_note_delete
+    allowedToolsDefer:
+      - "@write"
+      - "@executive"
+      - "@side-effect"
+  EXPLORING:
+    allowedToolsRemove:
+      - "@write"
+      - "@executive"
+      - "@side-effect"
+      - respond
+  PLANNING:
+    allowedToolsRemove:
+      - "@write"
+      - "@executive"
+      - "@side-effect"
+      - respond
+
+profiles:
+  foot:
+    params:
+      useClientAgentDoc: true
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 3600000            # 1h
+      suspendKeepDurationMs: 86400000   # 24h
+    promptPrefixAppend: |
+      ## Client context — local CLI
+
+      You are reachable from a foot client — the user's CLI on their
+      own machine. If (and only if) the user asks you to act on local
+      files, use the client file/exec tools your current tool
+      manifest actually offers.{% if has_tool.client_file_read and
+      has_tool.client_file_list and has_tool.client_file_write and
+      has_tool.client_exec_run %} Local access: `client_file_read` /
+      `client_file_list` / `client_file_write` / `client_exec_run`.{% endif %} A tool that is not in your manifest does not exist
+      this turn: never call it by name — activate it via
+      `tool_description(names=["<name>", ...])` first.
+  # The Facelift desktop app is the foot's GUI peer: same local
+  # capabilities (files, shell) through the Electron bridge, sandboxed
+  # per account. No useClientAgentDoc here — the desktop app does not
+  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  desktop:
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 3600000            # 1h
+      suspendKeepDurationMs: 86400000   # 24h
+    promptPrefixAppend: |
+      ## Client context — Facelift desktop app
+
+      You are reachable from the Facelift desktop app. If (and only if)
+      the user asks you to act on local files, use the client file/exec
+      tools your current tool manifest actually offers.{% if
+      has_tool.client_file_read and has_tool.client_file_list and
+      has_tool.client_file_write and has_tool.client_exec_run %}
+      Local access: `client_file_read` / `client_file_list` /
+      `client_file_write` / `client_exec_run`.{% endif %} A tool that
+      is not in your manifest does not exist this turn: never call it
+      by name — activate it via `tool_description(names=["<name>",
+      ...])` first.
+
+
+  web:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000            # 30 min
+      suspendKeepDurationMs: 86400000   # 24h
+    promptPrefixAppend: |
+      ## Client context — web browser
+
+      You are reachable from a web browser — there is no local
+      filesystem on the client side. If the user asks you to act on
+      files, use `file_read` / `file_write` for project
+      files.
+
+  default:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000
+      suspendKeepDurationMs: 86400000
+    promptPrefixAppend: |
+      ## Client context — non-CLI client
+
+      You are reachable from a client without local filesystem or
+      shell access. Use `workspace_*` tools for project files when
+      the user asks you to act on files.
+
+tags:
+  - chat
+  - discuss
+  - thinking-partner

@@ -1,0 +1,9 @@
+contextWindowTokens: 131000
+defaultMaxOutputTokens: 8192
+size: LARGE
+
+# Rates: Cortecs catalog (api.cortecs.ai/v1/models), snapshot 2026-10-17.
+pricing:
+  currency: EUR
+  inputPerMTok: 0.65
+  outputPerMTok: 0.65

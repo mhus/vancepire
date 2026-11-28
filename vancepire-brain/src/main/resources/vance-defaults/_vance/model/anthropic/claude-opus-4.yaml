@@ -1,0 +1,14 @@
+contextWindowTokens: 200000
+defaultMaxOutputTokens: 8192
+minCacheableInputTokens: 1024
+size: LARGE
+capabilities:
+- vision
+- pdf
+- thinking
+pricing:
+  currency: USD
+  inputPerMTok: 15.0
+  outputPerMTok: 75.0
+  cacheReadPerMTok: 1.5
+  cacheWritePerMTok: 18.75

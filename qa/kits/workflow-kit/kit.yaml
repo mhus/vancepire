@@ -1,0 +1,12 @@
+name: workflow-kit
+description: |
+  Static fixture for MagratheaKitImportTest. Contributes one Magrathea
+  workflow under {@code documents/_vance/workflows/heartbeat-workflow.yaml}
+  that completes immediately via a condition → terminal flow. Once
+  installed, the test spawns a run via the {@code workflow_start} tool
+  and asserts the projected status reaches DONE.
+
+  No inherits-cascade, no settings, no tools — keeps the test surface
+  to the Magrathea workflow subsystem only.
+version: "1.0"
+hasEncryptedSecrets: false

@@ -1,0 +1,36 @@
+# Nutrimat loop-lab experiment: nature `absint` — the stop is an account
+# the loop gives itself: at every stop the model answers a JSON {report}.
+# See specification/public/nutrimat-engine.md.
+title: "Nutrimat absint — the loop reports what it did"
+listed: true
+surface: expert
+category: experimental
+description: |
+  Experimental loop-lab worker. Nature `absint` lets the model call tools
+  as long as it wants; when it stops, it must answer with a JSON report
+  of what it did in this loop and what came out of it. The report is the
+  reply, and it is recorded in the process's loop state
+  (`nutrimatState.roundReports`) and pushed to the client as a
+  notification. Nobody decides about continuing — the stop is accepted.
+engine: nutrimat-absint
+# Chat look for sessions on this recipe: warm red transcript with the
+# exclamation-mark frieze (_vance/chat-themes/nutrimat.css) — the shared
+# "this is an experiment" signal. Applies when this recipe runs as the
+# session chat; worker echoes in other sessions inherit that session's
+# theme. Pure UI metadata, never read by spawn or engine logic. See
+# specification/public/chat-themes.md.
+webTheme: nutrimat
+params:
+  # Primary on the analyze tier. The comma form is an alias-resolution
+  # cascade (first DEFINED alias wins), NOT a runtime fallback — the
+  # chain fallback is the list below, same convention as ford.yaml.
+  model: default:analyze,default:fast
+  # Degraded-but-available fallback: if the analyze-tier model is broken
+  # at the provider (404/rate-limit/5xx), retry on the fast tier rather
+  # than failing the whole turn (live fund 2026-10-04: 'All 1 chat-model
+  # chain entries exhausted' killed every turn after exhausted).
+  fallbackModels:
+    - default:fast
+tags:
+  - nutrimat
+  - experimental

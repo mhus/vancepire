@@ -1,0 +1,121 @@
+# Generalist Ford-engine default. Auto-applied when a process is
+# spawned with `engine="ford"` but no specific recipe. Specialised
+# recipes (analyze, web-research, code-read…) sit on top of this —
+# pick the most specific one when applicable.
+
+title: "Ford — Generalist Worker"
+listed: true
+surface: expert
+category: workers
+description: |
+  Generalist Ford-engine default. Auto-applied when a process
+  is spawned with `engine="ford"` but no specific recipe.
+  Specialised recipes (analyze, web-research, code-read…) sit on
+  top of this — pick the most specific one when applicable.
+engine: ford
+params:
+  model: default:ford,default:analyze
+  validation: false
+  # Worker-spawn-context: Ford is a reflex worker that operates close
+  # to the user's words; it needs the parent's conversation as
+  # background or it will guess. `all` = parent's active ARCHIVED_CHAT
+  # summary + complete active history (compaction keeps it bounded).
+  # See planning/worker-spawn-context.md.
+  inheritContext: all
+  # Degraded-but-available fallback: if the analyze-tier model is
+  # rate-limited or 5xx, retry on the fast tier rather than failing
+  # the whole turn.
+  fallbackModels:
+    - default:fast
+  manualPaths:
+    - _vance/manuals/
+  # Default prompt lives in the document cascade — the Ford engine
+  # loads prompts/ford-prompt.md (project → _tenant → classpath:
+  # vance-defaults/prompts/) as the engineDefault. The file is a
+  # Pebble template: tier/mode variants live inside via
+  # {% if tier == "small" %}…{% endif %}. Tenants override by placing
+  # the file at the matching path in their _tenant project.
+  #
+  # Recipes that want a different prompt either set promptPrefix
+  # directly here (highest precedence) or point promptDocument at a
+  # different cascade path.
+dataRelayCorrection: |
+  VALIDATION CHECK: this turn's tools returned %d characters of
+  data, but your reply has only %d. The caller cannot see tool
+  results — only your reply text. Re-issue the reply with the
+  actual data pasted in: file lists, file contents, command
+  output, etc., as appropriate. If the tool returned irrelevant
+  data, say so plainly.
+profiles:
+  # The foot CLI is the user's terminal on their own machine. Lean
+  # into client_* tools — that's the point of the foot client.
+  foot:
+    params:
+      # Splice the foot-uploaded ./agent.md into the conversation
+      # memory block. See specification/public/recipes.md §6a.
+      useClientAgentDoc: true
+    promptPrefixAppend: |
+      ## Client context — local CLI
+
+      You are reachable from a foot client. Prefer the client
+      file/exec tools your current tool manifest actually offers to
+      operate on the user's actual files and shell.{% if
+      has_tool.client_file_read and has_tool.client_file_list and
+      has_tool.client_file_write and has_tool.client_exec_run %}
+      Local access: `client_file_read` / `client_file_list` /
+      `client_file_write` / `client_exec_run`.{% endif %} A tool
+      that is not in your manifest does not exist this turn: never
+      call it by name — activate it via `tool_description(names=
+      ["<name>", ...])` first. Don't push them to upload local
+      files into the workspace when they're already on disk.
+  # The Facelift desktop app is the foot's GUI peer: same local
+  # capabilities (files, shell) through the Electron bridge, sandboxed
+  # per account. No useClientAgentDoc here — the desktop app does not
+  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  desktop:
+    promptPrefixAppend: |
+      ## Client context — Facelift desktop app
+
+      You are reachable from the Facelift desktop app. Prefer the client
+      file/exec tools your current tool manifest actually offers to
+      operate on the user's actual files and shell.{% if
+      has_tool.client_file_read and has_tool.client_file_list and
+      has_tool.client_file_write and has_tool.client_exec_run %}
+      Local access: `client_file_read` / `client_file_list` /
+      `client_file_write` / `client_exec_run`.{% endif %} A tool
+      that is not in your manifest does not exist this turn: never
+      call it by name — activate it via `tool_description(names=
+      ["<name>", ...])` first. Don't push them to upload local
+      files into the workspace when they're already on disk.
+
+
+  # Browser clients can't host filesystem / shell / JS tools — strip
+  # them from the allowed list so the LLM doesn't propose calls that
+  # would always fail. See specification/public/recipes.md §6a.
+  web:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    promptPrefixAppend: |
+      ## Client context — web browser
+
+      No local filesystem on the client side. Use `file_read`
+      / `file_write` for files stored in the project. If the
+      user references local files, explain that you can't reach
+      them from a web client.
+
+  # Catch-all for unknown / future / API-only profiles — defensive,
+  # no client_*.
+  default:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    promptPrefixAppend: |
+      ## Client context — non-CLI client
+
+      You are reachable from a client without local filesystem or
+      shell access. Use `workspace_*` for project files; do not
+      promise `client_*` operations.
+tags:
+  - generalist
+  - engine-default

@@ -1,0 +1,45 @@
+{
+  "target": "ollama",
+  "case": "state-array",
+  "url": "http://localhost:11434/v1/systemone",
+  "request": {
+    "model": "nimble",
+    "state": [
+      "first: hello",
+      {
+        "message": "charged twice"
+      }
+    ],
+    "questions": {
+      "q": {
+        "type": "noul",
+        "instructions": "Is this a billing-related request?",
+        "criteria": {
+          "true": "The message concerns a charge, payment, invoice, or refund.",
+          "false": "The message does not concern billing."
+        }
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "ms": 66,
+    "body": {
+      "model": "nimble",
+      "answers": {
+        "q": {
+          "type": "noul",
+          "noul": 0.9980732653366725
+        }
+      },
+      "usage": {
+        "input_tokens": 190,
+        "output_tokens": 0
+      },
+      "prompt_eval_cached_count": 83
+    },
+    "headers": {
+      "Content-Type": "application/json; charset=utf-8"
+    }
+  }
+}

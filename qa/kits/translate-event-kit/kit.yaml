@@ -1,0 +1,30 @@
+name: translate-event-kit
+description: |
+  Static fixture for TranslateEventLlmTest — the end-to-end scenario the
+  synchronous-event work was built for: an outside HTTP caller gets an
+  LLM result back from a single request.
+
+  Three documents, one per layer of the chain:
+
+    _vance/recipes/article-translate.yaml   LightLlmService config profile
+                                            (internal: true, Pebble prompt)
+    _vance/scripts/translate-article.js     calls vance.llm.call(...)
+    _vance/events/translate-article.yaml    script event, synchronous,
+                                            bearer auth
+
+  Unlike event-kit this one costs real tokens — the test carrying it is
+  tagged `llm`, not `it`.
+
+  Deliberately a near-copy of the `translation` kit, not a reference to it:
+  an ai-test must not depend on a sibling checkout being present. This one
+  stays minimal and test-shaped (fixed inline token, no settings); the
+  shipped kit carries the defaults and the operator documentation. When the
+  chain changes, both need touching.
+
+  That shipped kit now lives in the repository of the service that depends
+  on it — `kits/translation` in github.com/mhus/hrafnagud — because the
+  payload is one contract with two halves, and one that can only be changed
+  in two commits will eventually be changed in one. It is no longer in
+  vance-kits, which keeps what more than one project can use.
+version: "1.0"
+hasEncryptedSecrets: false

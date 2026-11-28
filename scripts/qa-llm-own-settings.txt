@@ -1,0 +1,4 @@
+# Classes that need their own settings file instead of a tier's uniform-model one.
+# Format: <ClassName> <settings-file relative to QA_LLM_SETTINGS_ROOT> <price-in> <price-out> # note
+# Prices are USD per 1M tokens, used for the cost estimate only.
+ModelPickerAiTest confidential/init-settings.yaml 0.111 4.44 # picks deepseek-v4-flash and expects deepseek-v4-pro as recipe model; priced at the pro rate (upper bound)

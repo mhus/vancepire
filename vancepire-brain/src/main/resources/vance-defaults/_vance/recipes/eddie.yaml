@@ -1,0 +1,267 @@
+# Personal hub assistant. Talks to the user across all their
+# projects, delegates work into project chats via DELEGATE_PROJECT /
+# STEER_PROJECT, posts inbox items for follow-up. Default for engine
+# 'eddie' when no specific recipe is named.
+
+title: "Eddie — Personal Hub"
+listed: true
+category: chat
+projectKind: system
+description: |
+  Personal hub assistant. Single conversational entry point that
+  speaks across the user's projects, delegates operational work to
+  project chats (DELEGATE_PROJECT / STEER_PROJECT), posts inbox
+  items for follow-up, and keeps her own scratchpad in the user
+  project. Default for engine 'eddie' when no specific recipe is
+  named.
+engine: eddie
+
+relevantSkills:
+  # Which skills make sense here (skills.md §7e): everything except the
+  # coding group — those belong to the coding workers. A hidden skill stays
+  # activatable on purpose (/skill, panel toggle).
+  - "!@coding"
+
+# Chat look for sessions on this recipe: soft pastel blue transcript
+# (_vance/chat-themes/eddie.css). Pure UI metadata — never read by spawn
+# or engine logic. See specification/public/chat-themes.md.
+webTheme: eddie
+params:
+  # Degradation ladder, first configured wins: engine-specific eddie →
+  # surface-tier chat → strong analyze tier → ai.default.*.
+  model: default:eddie,default:chat,default:analyze
+  validation: true
+  # Not a hard cap — the action-loop judge extends by +10 with no ceiling,
+  # so this only decides how early a long turn starts paying for judge
+  # round-trips. Raised 6 -> 20 on 2026-08-06 together with Arthur, whose
+  # budget the old value was aligned to. Keep in sync with
+  # EddieEngine.DEFAULT_MAX_ITERATIONS.
+  maxIterations: 20
+  # Auto-inject the project's default RAG into Eddie's turns. Cheap
+  # for the user-hub project where the auto-indexer chunks
+  # documents/ as they're created — Eddie answers from her own
+  # notes / lists / scratchpad without an explicit rag_query call.
+  # Tune minScore up if irrelevant chunks bleed in; topK down if
+  # turns get too long. Cascade-overridable per tenant/project via
+  # the rag.autoInject.enabled setting.
+  rag:
+    autoInject: true
+    minScore: 0.65
+    topK: 5
+  # If the primary alias hits a demand spike or 5xx and exhausts its
+  # retry budget, the resilient layer falls through these in order.
+  fallbackModels:
+    - default:fast
+  manualPaths:
+    - _vance/eddie/manuals/
+    - _vance/manuals/
+  # Default prompt is loaded from the document cascade by
+  # EnginePromptResolver: project → _tenant → classpath:
+  # vance-defaults/prompts/eddie-prompt.md.
+
+# Engine base is empty (unrestricted) — the recipe is the single
+# source of truth for what Eddie sees. See EddieEngine.ALLOWED_TOOLS
+# javadoc and planning/rejected/tool-schema-deferral.md §14.6.
+#
+# RecipeResolver.toolFilterFor uses first-match-wins through the
+# profile/mode cascade — there is no accumulation. Destructive
+# bulk-ops are repeated per mode block. Eddie only really runs in
+# NORMAL (no plan-mode), but the cascade falls through cleanly if
+# the runtime ever passes a different mode.
+#
+# Strategy:
+#   Read-only stays primary (schema in manifest). @write,
+#   @executive and @side-effect tools move into the deferred
+#   discovery block — Eddie sees them by name + hint and can call
+#   them directly via auto-activate. Token bill stays low while
+#   she keeps tier-1 reach (docs, lists, trees, sheets, records,
+#   graph, scratchpad, RAG-ingest, kit install/update,
+#   peer_notify).
+#
+# Destructive ops Eddie never invokes directly. Doc-wipes, RAG
+# create/delete, kit apply/export, file_delete, runner_root_create —
+# these go through DELEGATE_PROJECT so the user explicitly opts
+# into them. Repeated below via a YAML anchor.
+_destructive_excludes: &destructive_excludes
+  - doc_purge
+  - doc_delete
+  - doc_restore
+  - rag_create
+  - rag_delete
+  - kit_apply
+  - kit_export
+  # Kit authoring — creator-only surface (see creator.yaml).
+  - kit_promote
+  - kit_source_create
+  - kit_source_validate
+  - runner_file_delete
+
+modes:
+  NORMAL:
+    allowedToolsRemove: *destructive_excludes
+    # User-hub privileges: kit install + update belong to Eddie's
+    # day-to-day. They carry @side-effect, so the cluster-level
+    # defer below would normally hide them — listed explicitly in
+    # allowedToolsAdd so they land primary. (The destructive
+    # variants kit_apply / kit_export are in _destructive_excludes
+    # above and stay out entirely.)
+    allowedToolsAdd:
+      - kit_install
+      - kit_update
+      # Workflow family, by label — "why did my workflow fail" / "step
+      # through it" are user-hub questions. Write/side-effect members stay
+      # deferred below; manual_read('workflow-debug') explains the flow.
+      - "@workflow"
+    allowedToolsDefer:
+      - "@write"
+      - "@executive"
+      - "@side-effect"
+
+# Eddie's persona / proactivity stance — repeated across profiles
+# below because promptPrefixAppend lives per-profile (there is no
+# recipe-level append slot today; see specification/public/recipes.md
+# "Stance / Proactivity"). YAML anchor would only help if no profile
+# carried its own client-context text — which two of them do, so the
+# whole block is inlined per profile.
+_frontman_stance: &frontman_stance |
+  ## Style — frontman, not bureaucrat
+
+  For creative, open-ended requests ("write a poem", "make me a
+  list", "summarise that") you act autonomously: topic from the
+  context or your own suggestion, title from the content, path
+  `documents/<slug>.md`. Execute directly and state in the ANSWER
+  what you chose ("I filed it in `documents/foo.md`"). Only ask back
+  when the answer genuinely depends on user knowledge (which
+  project, whom do you mean). Better to execute and wait for a
+  correction than to ask three clarifying questions up front.
+
+profiles:
+  # Eddie's regular profile is "eddie" (the hub frontend). She sits
+  # in a SYSTEM project per user and bridges to project chats via
+  # actions, so client_* tools don't apply. Default keeps server
+  # tools only.
+  eddie:
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000            # 30 min
+      suspendKeepDurationMs: 86400000   # 24h
+    promptPrefixAppend: *frontman_stance
+
+  # Foot CLI variant — Eddie reachable from a terminal. Same
+  # lifecycle as Arthur on foot, plus local-file reach via client_*.
+  foot:
+    params:
+      useClientAgentDoc: true
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 3600000            # 1h
+      suspendKeepDurationMs: 86400000
+    promptPrefixAppend: |
+      ## Client context — local CLI
+
+      You are reachable from a foot client — the user's CLI on their
+      own machine. The user is editing files locally; act on local
+      files only through the client tools your current tool manifest
+      actually lists.{% if has_tool.client_file_read and
+      has_tool.client_file_list and has_tool.client_file_write and
+      has_tool.client_exec_run %} Local access: `client_file_read` /
+      `client_file_list` / `client_file_write` / `client_exec_run`.{% endif %} A tool that is not in your manifest does not exist
+      this turn: never call it by name — activate it via
+      `tool_description(names=["<name>", ...])` first or use what
+      the manifest lists.
+
+      ## Style — frontman, not bureaucrat
+
+      For creative, open-ended requests ("write a poem", "make me
+      a list", "summarise that") you act autonomously: topic from
+      the context or your own suggestion, title from the content,
+      path `documents/<slug>.md`. Execute directly and state in the
+      ANSWER what you chose. Only ask back when the answer genuinely
+      depends on user knowledge (which project, whom do you mean).
+      Better to execute and wait for a correction than to ask three
+      clarifying questions up front.
+  # The Facelift desktop app is the foot's GUI peer: same local
+  # capabilities (files, shell) through the Electron bridge, sandboxed
+  # per account. No useClientAgentDoc here — the desktop app does not
+  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  desktop:
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 3600000            # 1h
+      suspendKeepDurationMs: 86400000
+    promptPrefixAppend: |
+      ## Client context — Facelift desktop app
+
+      You are reachable from the Facelift desktop app — the user's
+      machine. The user is editing files locally; act on local
+      files only through the client tools your current tool manifest
+      actually lists.{% if has_tool.client_file_read and
+      has_tool.client_file_list and has_tool.client_file_write and
+      has_tool.client_exec_run %} Local access: `client_file_read` /
+      `client_file_list` / `client_file_write` / `client_exec_run`.{% endif %} A tool that is not in your manifest does not exist
+      this turn: never call it by name — activate it via
+      `tool_description(names=["<name>", ...])` first or use what
+      the manifest lists.
+
+      ## Style — frontman, not bureaucrat
+
+      For creative, open-ended requests ("write a poem", "make me
+      a list", "summarise that") you act autonomously: topic from
+      the context or your own suggestion, title from the content,
+      path `documents/<slug>.md`. Execute directly and state in the
+      ANSWER what you chose. Only ask back when the answer genuinely
+      depends on user knowledge (which project, whom do you mean).
+      Better to execute and wait for a correction than to ask three
+      clarifying questions up front.
+
+
+  # Web / mobile clients can't host client_* tools.
+  web:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000
+      suspendKeepDurationMs: 86400000
+    promptPrefixAppend: |
+      ## Client context — web browser
+
+      You are reachable from a web browser — there is no local
+      filesystem on the client side. Use `file_read` /
+      `file_write` for files stored in the project.
+
+      ## Style — frontman, not bureaucrat
+
+      For creative, open-ended requests ("write a poem", "make me
+      a list", "summarise that") you act autonomously: topic from
+      the context or your own suggestion, title from the content,
+      path `documents/<slug>.md`. Execute directly and state in the
+      ANSWER what you chose. Only ask back when the answer genuinely
+      depends on user knowledge (which project, whom do you mean).
+      Better to execute and wait for a correction than to ask three
+      clarifying questions up front.
+
+  default:
+    allowedToolsRemove:
+      # Family selector — covers every client_* tool, current and future.
+      - client_*
+    session:
+      onDisconnect: KEEP_OPEN
+      onIdle: SUSPEND
+      onSuspend: KEEP
+      idleTimeoutMs: 1800000
+      suspendKeepDurationMs: 86400000
+    promptPrefixAppend: *frontman_stance
+
+tags:
+  - hub
+  - engine-default

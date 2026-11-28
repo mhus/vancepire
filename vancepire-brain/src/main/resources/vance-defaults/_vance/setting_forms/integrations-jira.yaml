@@ -1,0 +1,51 @@
+title:
+  de: "Jira-Anbindung"
+  en: "Jira Integration"
+description:
+  de: "Verbindet dieses Projekt mit einer Jira-Instanz für Ticket-Sync und Reports."
+  en: "Connects this project to a Jira instance for ticket sync and reports."
+icon: link
+category: integrations
+defaultScope: project
+availableIn: [ "!_*" ]
+
+fields:
+  - name: instanceUrl
+    type: string
+    required: true
+    label:
+      de: "Jira-URL"
+      en: "Jira URL"
+    help:
+      de: "Vollqualifiziert, z.B. https://acme.atlassian.net"
+      en: "Fully qualified, e.g. https://acme.atlassian.net"
+    bindsTo:
+      key: "credentials.jira.instance_url"
+
+  - name: apiToken
+    type: password
+    label:
+      de: "API-Token"
+      en: "API token"
+    help:
+      de: "User-bezogener API-Token für die Jira-REST-API."
+      en: "User-bound API token for the Jira REST API."
+    bindsTo:
+      key: "credentials.jira.api_token"
+
+  - name: userEmail
+    type: string
+    label:
+      de: "E-Mail"
+      en: "Email"
+    bindsTo:
+      key: "credentials.jira.user_email"
+
+settings:
+  - key: "credentials.jira.type"
+    settingType: STRING
+    value: "api_token"
+  # Marker key so the integration loader knows Jira is configured.
+  - key: "credentials.jira.configured"
+    settingType: BOOLEAN
+    value: "true"

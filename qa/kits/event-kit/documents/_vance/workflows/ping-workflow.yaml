@@ -1,0 +1,27 @@
+description: |
+  Trivial workflow spawned by the event-kit's ping event. One
+  condition_task that reads payload.action to decide between the two
+  terminals — exercises that the POST body actually reaches the workflow
+  as params.payload.
+
+start: route
+
+states:
+  route:
+    type: condition_task
+    transitions:
+      - if: "#params['payload'] != null and #params['payload']['action'] == 'cancel'"
+        to: cancelled
+      - else: accepted
+
+  accepted:
+    type: terminal
+    outcome: success
+    result:
+      branch: accepted
+
+  cancelled:
+    type: terminal
+    outcome: success
+    result:
+      branch: cancelled

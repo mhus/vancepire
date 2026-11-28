@@ -1,0 +1,13 @@
+description: "Event-kit fixture: POST-only event that spawns ping-workflow."
+
+workflow: ping-workflow
+
+methods: [POST]
+
+auth:
+  # Inline token — testfriendly. Production events should use
+  # auth.tokenSetting instead (see specification/public/events.md §5.2).
+  token: event-kit-secret
+
+params:
+  source: "event-kit"

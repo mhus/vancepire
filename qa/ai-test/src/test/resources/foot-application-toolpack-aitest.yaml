@@ -1,0 +1,33 @@
+# Foot config for the foot-side tool-pack ai-test
+# (FootToolPackLlmTest). Same outer wiring as foot-application-aitest.yaml
+# but with vance.foot.tools.dir set so FootToolPackRegistry picks up a
+# JSON pack file the test drops into the workdir before foot starts.
+#
+# 'foot-tool-packs' resolves relative to the foot subprocess's working
+# directory (target/ai-test/) — see FootProcess.start().
+
+vance:
+  brain:
+    http-base: http://localhost:18080
+    ws-base: ws://localhost:18080
+  auth:
+    tenant: acme
+    username: wile.coyote
+    password: acme-rocket
+  client:
+    version: 0.1.0-aitest
+  debug:
+    rest:
+      enabled: true
+      host: 127.0.0.1
+      port: 18766
+  history:
+    enabled: false
+  foot:
+    tools:
+      dir: foot-tool-packs
+
+logging:
+  level:
+    root: WARN
+    de.mhus.vance: DEBUG

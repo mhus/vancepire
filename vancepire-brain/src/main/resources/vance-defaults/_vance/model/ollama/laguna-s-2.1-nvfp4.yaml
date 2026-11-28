@@ -1,0 +1,27 @@
+wireName: laguna-s-2.1:nvfp4
+contextWindowTokens: 1048576
+defaultMaxOutputTokens: 8192
+# Frontier-class local MoE (118B total / 8B activated per token,
+# 70.2% Terminal-Bench 2.1) — genuinely LARGE, not the ~30B workhorse
+# class of the other local lanes. LARGE puts it on the same prompt
+# branch as the GLM-5.3 verda reference; the 30B locals stay SMALL.
+# The size field describes the model, not the lane.
+size: LARGE
+capabilities:
+- thinking
+timeoutSeconds: 600
+# Library declares text-only input — no vision capability.
+#
+# Wire probe (2026-09-13): the reasoning arrives in the OpenAI
+# endpoint's separate reasoning field, content comes through clean —
+# no inline think markup (same shape as qwen3.8:27b-mlx, unlike
+# qwen3.6:35b). stripThinkTags stays off; the reasoning field takes
+# the same provider path as the GLM-5.3 verda lane.
+stripThinkTags: false
+# Runs locally — no vendor bill. Zero rates declared rather than
+# omitted: a missing pricing block means "price unknown" and counts
+# against the usage report's coverage (see qwen3.6-35b.yaml).
+pricing:
+  currency: USD
+  inputPerMTok: 0.0
+  outputPerMTok: 0.0

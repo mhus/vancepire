@@ -1,0 +1,13 @@
+# Per-test permission policy — installed as the foot's CENTRAL policy by
+# FootProcess.startSandboxed(yaml, policyResource).
+#
+# Allows exactly what ExecutionRegistryE2ETest drives: a trivial echo, to
+# prove that client_exec_run reaches the execution registry. Everything
+# else stays denied, so a model that wanders off the script (as one did
+# in PhantomToolResultBenchmark — screencapture, tccutil reset) is stopped
+# by the gate rather than by luck.
+permissions:
+  commands:
+    allow:
+      - "^echo( |$)"
+      - "^sleep( |$)"

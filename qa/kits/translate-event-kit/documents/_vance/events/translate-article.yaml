@@ -1,0 +1,24 @@
+description: |
+  Synchronous translation endpoint for outside callers. POST a body of
+  {"text": "...", "targetLang": "de"} and the translation comes back in
+  the same response under output.value.
+
+script:
+  source: document
+  path: _vance/scripts/translate-article.js
+  # An LLM call is slow by HTTP standards. This bounds the synchronous
+  # wait — there is no separate event-level timeout because this is the
+  # only thing being waited for.
+  timeoutSeconds: 120
+
+methods: [POST]
+
+# Auth is mandatory. Inline literal here because it is a test fixture;
+# a real deployment uses auth.tokenSetting so the secret stays out of the
+# document an operator edits.
+auth:
+  token: translate-kit-secret
+
+# Unstated on purpose: a script event is synchronous by default, which is
+# the whole point of this fixture.
+# async: false
