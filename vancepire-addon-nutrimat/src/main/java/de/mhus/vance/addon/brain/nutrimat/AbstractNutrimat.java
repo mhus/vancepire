@@ -13,6 +13,7 @@ import de.mhus.vance.brain.ai.EngineChatFactory;
 import de.mhus.vance.brain.ai.ModelCatalog;
 import de.mhus.vance.brain.ai.ModelInfo;
 import de.mhus.vance.brain.ai.ModelSize;
+import de.mhus.vance.brain.ai.VanceSystemMessage;
 import de.mhus.vance.brain.context.PromptDateContextResolver;
 import de.mhus.vance.brain.events.ChunkBatcher;
 import de.mhus.vance.brain.events.ClientEventPublisher;
@@ -73,6 +74,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.UnaryOperator;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.ObjectMapper;
@@ -510,7 +512,7 @@ public abstract class AbstractNutrimat implements ThinkEngine {
             List<ResolvedSkill> activeSkills = resolveActiveSkills(process);
 
             ContextToolsApi tools = ctx.tools().withAdditional(skillTurnSupport.turnTools(process, activeSkills));
-            List<ToolSpecification> toolSpecs = tools.primaryAsLc4j();
+            ToolSurface toolSurface = new ToolSurface(tools, () -> reloadTools(process, ctx));
             ModelInfo modelInfo = modelCatalog.lookupOrDefault(
                     process.getTenantId(),
                     process.getProjectId(),
@@ -538,8 +540,8 @@ public abstract class AbstractNutrimat implements ThinkEngine {
 
             LoopInputs in = new LoopInputs(
                     aiChat,
-                    toolSpecs,
-                    tools,
+                    toolSurface,
+                    UnaryOperator.identity(),
                     messages,
                     paramBool(process, "validation", false),
                     config.providerInstance() + ":" + config.modelName(),
@@ -698,8 +700,10 @@ public abstract class AbstractNutrimat implements ThinkEngine {
     /**
      * Appends the assistant message and dispatches all of its tool calls,
      * each result appended as a tool-result message. Tool failures are
-     * stringified for the model, never thrown. Returns the total result size
-     * in chars (the data-relay heuristic's input).
+     * stringified for the model, never thrown. A batch that activated a
+     * deferred tool reloads the surface, so the next round offers it.
+     * Returns the total result size in chars (the data-relay heuristic's
+     * input).
      */
     protected final int dispatchTools(ThinkProcessDocument process, LoopInputs in, AiMessage reply) {
         in.messages().add(reply);
@@ -708,6 +712,9 @@ public abstract class AbstractNutrimat implements ThinkEngine {
             String result = invokeOne(in.tools(), call, process.getId());
             if (result != null) chars += result.length();
             in.messages().add(ToolExecutionResultMessage.from(call, result));
+        }
+        if (ContextToolsApi.activatesTools(reply.toolExecutionRequests())) {
+            in.surface().reload();
         }
         return chars;
     }
@@ -718,10 +725,13 @@ public abstract class AbstractNutrimat implements ThinkEngine {
      * own) and dispatches the rest. Unlike {@link #dispatchTools} it appends
      * nothing: the nature adds the assistant message and every
      * {@code ToolExecutionResultMessage} itself. Failures are stringified,
-     * never thrown.
+     * never thrown. A call that activated a deferred tool reloads the surface.
      */
     protected final String invokeTool(ThinkProcessDocument process, LoopInputs in, ToolExecutionRequest call) {
         String result = invokeOne(in.tools(), call, process.getId());
+        if (ContextToolsApi.activatesTools(List.of(call))) {
+            in.surface().reload();
+        }
         return result == null ? "" : result;
     }
 
@@ -741,8 +751,8 @@ public abstract class AbstractNutrimat implements ThinkEngine {
         AiChatConfig config = bundle.primaryConfig();
         return new LoopInputs(
                 bundle.chat(),
-                in.toolSpecs(),
-                in.tools(),
+                in.surface(),
+                in.toolView(),
                 in.messages(),
                 in.validation(),
                 config.providerInstance() + ":" + config.modelName(),
@@ -1079,23 +1089,67 @@ public abstract class AbstractNutrimat implements ThinkEngine {
     }
     // ──────────────────── Loop vocabulary ────────────────────
 
-    /** Everything the loop mechanics need — fixed per turn. */
+    /**
+     * Everything the loop mechanics need. Fixed per turn except the tool
+     * surface, which grows when a deferred tool is activated: {@link #toolSpecs()}
+     * and {@link #tools()} read it live, so a nature asks for them per round
+     * instead of keeping them.
+     *
+     * @param surface the turn's tools, shared by every copy of these inputs
+     * @param toolView what a round offers of the surface's specs
+     */
     public record LoopInputs(
             AiChat aiChat,
-            List<ToolSpecification> toolSpecs,
-            ContextToolsApi tools,
+            ToolSurface surface,
+            UnaryOperator<List<ToolSpecification>> toolView,
             List<ChatMessage> messages,
             boolean validation,
             String modelAlias,
             String userGoal) {
 
+        /** Inputs over a surface that stays as given — nothing to reload it from. */
+        public LoopInputs(
+                AiChat aiChat,
+                List<ToolSpecification> toolSpecs,
+                ContextToolsApi tools,
+                List<ChatMessage> messages,
+                boolean validation,
+                String modelAlias,
+                String userGoal) {
+            this(aiChat, ToolSurface.fixed(tools), ignored -> toolSpecs, messages, validation, modelAlias, userGoal);
+        }
+
+        /** The specs the next model call offers. */
+        public List<ToolSpecification> toolSpecs() {
+            return toolView.apply(surface.specs());
+        }
+
+        /** The dispatcher behind the current surface. */
+        public ContextToolsApi tools() {
+            return surface.tools();
+        }
+
         /**
-         * The same inputs with another tool surface — e.g. {@code List.of()}
-         * for a tool-less planning or reflection round, or the specs plus a
-         * loop-control tool of the nature's own. Shares the message list.
+         * The same inputs offering exactly {@code specs} — e.g. {@code List.of()}
+         * for a tool-less planning or reflection round. Shares messages and
+         * surface.
          */
         public LoopInputs withToolSpecs(List<ToolSpecification> specs) {
-            return new LoopInputs(aiChat, specs, tools, messages, validation, modelAlias, userGoal);
+            return withView(ignored -> specs);
+        }
+
+        /**
+         * The same inputs offering a derivation of the current specs — e.g.
+         * plus a loop-control tool of the nature's own. Applied on every read,
+         * so a later activation shows up too.
+         */
+        public LoopInputs withDerivedToolSpecs(UnaryOperator<List<ToolSpecification>> derivation) {
+            UnaryOperator<List<ToolSpecification>> current = toolView;
+            return withView(base -> derivation.apply(current.apply(base)));
+        }
+
+        private LoopInputs withView(UnaryOperator<List<ToolSpecification>> view) {
+            return new LoopInputs(aiChat, surface, view, messages, validation, modelAlias, userGoal);
         }
     }
 
@@ -1252,6 +1306,16 @@ public abstract class AbstractNutrimat implements ThinkEngine {
     }
 
     /**
+     * The turn's tool surface as it is now: what {@code ctx.tools()} offers
+     * after an activation, plus the tools of the process's active skills.
+     */
+    private ContextToolsApi reloadTools(ThinkProcessDocument process, ThinkEngineContext ctx) {
+        ThinkProcessDocument fresh =
+                thinkProcessService.findById(process.getId()).orElse(process);
+        return ctx.tools().withAdditional(skillTurnSupport.turnTools(fresh, resolveActiveSkills(fresh)));
+    }
+
+    /**
      * Dispatches one tool call and returns the JSON-encoded result (or a
      * readable error string) for the LLM. All failures are stringified rather
      * than thrown — the model should see them and retry or give up gracefully.
@@ -1340,7 +1404,17 @@ public abstract class AbstractNutrimat implements ThinkEngine {
         if (memoryBlock != null && !memoryBlock.isBlank()) {
             base = base + "\n\n" + memoryBlock;
         }
+        // Deferred tools are named here, so the model knows what it can activate.
+        String discoveryBlock = tools.discoveryBlockMarkdown();
+        if (!discoveryBlock.isBlank()) {
+            base = base + discoveryBlock;
+        }
         messages.add(SystemMessage.from(base));
+        // Budget-demoted half is dynamic, so a changed ranking does not bust the cached prefix.
+        String demotedBlock = tools.demotedDiscoveryBlockMarkdown();
+        if (!demotedBlock.isBlank()) {
+            messages.add(VanceSystemMessage.dynamic(demotedBlock));
+        }
         // Pack-level tool usage notes — fires only when a reachable tool's
         // ServerToolConfig.promptHint is non-empty.
         List<String> hints = tools.activePromptHints();

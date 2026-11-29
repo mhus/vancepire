@@ -184,7 +184,7 @@ public class NutrimatCortado extends AbstractNutrimat {
     @Override
     protected TurnOutcome runLoop(
             ThinkProcessDocument process, ThinkEngineContext ctx, LoopInputs in, LoopStats stats) {
-        LoopInputs rounds = in.withToolSpecs(roundSpecs(in.toolSpecs()));
+        LoopInputs rounds = in.withDerivedToolSpecs(NutrimatCortado::roundSpecs);
         rounds.messages().add(SystemMessage.from(PROTOCOL));
         int formatCorrections = 0;
         int missingAnswers = 0;

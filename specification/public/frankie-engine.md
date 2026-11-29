@@ -285,14 +285,17 @@ Frankie ist ein Worker wie Ford und teilt dessen Fläche
   freigegeben ist, kommt pro Turn **deferred** dazu: Dokument-Schreiben,
   Kinds und Apps, Scripting (`execute_javascript`,
   `script_run_*`, `python_*`/`node_*`), Medien, Inbox, Prozess-Steuerung …
-  Erreichbar über den Discovery-Block, Schema auf Abruf.
+  Erreichbar über den Discovery-Block, Schema auf Abruf; ein aktiviertes Tool
+  steht in der nächsten Runde desselben Turns im Manifest.
 
 Recipes schneiden weiter per `allowedToolsAdd` (ins Manifest ziehen),
 `allowedToolsDefer` und `allowedToolsRemove` (auch per Label). Effektive
 Allow-Set beim Spawn bleibt `(Kern ∪ recipe.add) ∖ recipe.remove`
 (`RecipeResolver.computeAllowed`); der Pool liegt pro Turn darüber und ist
 nicht eingefroren — ein neu freigegebenes Tool erreicht auch laufende
-Prozesse. `params.toolPool: false` schaltet ihn ab (§15.3).
+Prozesse. `params.toolPool: false` schaltet ihn ab; `all` — so im gebündelten
+`frankie`-Recipe — öffnet ihn für jedes Tool außer den destruktiven
+Operationen ([server-tools.md §15.3](server-tools.md)).
 
 Bis 2026-10 war die Allowlist die ganze Fläche: Frankie hatte 12 Baseline-
 Tools, das `coding`-Recipe ergänzte Dateien/Exec/Docs, alles andere

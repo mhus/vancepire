@@ -60,6 +60,8 @@ EmptyResponseDiagnosticService          drainRecent(modelLabel) hängt das
 | `vance-brain/.../ai/openai/ToolCallContentHttpClientBuilder.java` | optionale `evidenceRecording(EvidenceSpec)`-Leg; `build()` wickelt den Recorder außen um den Content-Stripper
 | `vance-brain/.../ai/EmptyResponseDiagnosticService.java` | Erweiterung: `drainRecent` pro Report; Transcript geht ins Fook-Ticket (Phantom-Fall) **und** als WARN ins Brain-Log (auch Blank-Fall, der kein Ticket filed) |
 
+Daneben meldet jede Schicht, die eine leere Antwort ersetzt, diese an die `DiscardedResponseSink` (`AiChatOptions.discardedResponseSink`). Das ist keine Diagnose, sondern Zählung: der Fortschritts-Zähler nimmt die verworfenen Tokens auf ([user-progress-channel](../specification/public/user-progress-channel.md)); das Usage-Ledger bucht ohnehin jeden Versuch.
+
 ## Kandidaten-Diff (der Kern)
 
 Rein aus dem Request rekonstruiert, kein Zustand:

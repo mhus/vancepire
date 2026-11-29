@@ -107,7 +107,7 @@ Ford hat zwei produktive Einsatzformen:
 
 Ford selbst weiß von keiner dieser Konstellationen — er macht einfach „eine Frage → eine Antwort" mit Tool-Loop und optionalem Memory-Kontext. Welche Tools erlaubt sind, welcher System-Prompt, welche Persona, welche Memory-Quellen — alles Recipe-Sache.
 
-**Tool-Fläche.** Ford teilt mit Frankie den Worker-Kern (`WorkerEngineTools.CORE` — das Manifest) und nimmt per Turn den Worker-Pool dazu: jedes Tool mit Label `worker` ist deferred erreichbar ([server-tools.md §15](server-tools.md)). Recipes ziehen Tools per `allowedToolsAdd` ins Manifest oder entfernen sie per `allowedToolsRemove`; `params.toolPool: false` hält einen Worker bewusst schlank (Zaphod-Heads und Magrathea-`agent_task` setzen es, weil sie Delegation entfernen).
+**Tool-Fläche.** Ford teilt mit Frankie den Worker-Kern (`WorkerEngineTools.CORE` — das Manifest) und nimmt per Turn den Worker-Pool dazu: jedes Tool mit Label `worker` ist deferred erreichbar ([server-tools.md §15](server-tools.md)). Die Recipes `ford` und `default` setzen `params.toolPool: all`: dann ist jedes Tool deferred erreichbar, destruktive Operationen ausgenommen (§15.3). Die deferred Tools stehen namentlich im Prompt; ein per `tool_description` aktiviertes Tool ist in der nächsten Runde aufrufbar. Recipes ziehen Tools per `allowedToolsAdd` ins Manifest oder entfernen sie per `allowedToolsRemove`; `params.toolPool: false` hält einen Worker bewusst schlank (Zaphod-Heads und Magrathea-`agent_task` setzen es, weil sie Delegation entfernen).
 
 ---
 

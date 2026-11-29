@@ -96,7 +96,14 @@ Primitive für Natures mit eigenem Loop, über `round()`/`dispatchTools()`
 hinaus: `invokeTool()` (einzelner Call ohne Anhängen — cortado),
 `withModel()` (zweites Modell im Turn, `EngineChatFactory.forModelSpec` —
 macchiato), `LoopInputs.withToolSpecs()` (tool-lose Plan-/Reflexionsrunden
-auf derselben Message-Liste).
+auf derselben Message-Liste), `LoopInputs.withDerivedToolSpecs()` (cortado:
+aktuelle Specs plus `loop_decide`).
+
+`ToolSurface` hält Dispatcher und Specs des Turns. Nach einer Aktivierung per
+`tool_description` laden `dispatchTools()` / `invokeTool()` sie neu
+(`ctx.tools()` plus Tools der aktiven Skills); `buildPromptMessages` nennt die
+deferred Tools, die vom Budget demotierten in einer dynamischen
+System-Message.
 
 ## Loop-Mechanik, die hält
 

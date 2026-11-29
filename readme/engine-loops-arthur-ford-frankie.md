@@ -18,13 +18,15 @@ Quellen:
 | **Erreicht je `DONE`?** | nie | nie (Worker bleibt `IDLE`, der Parent stoppt ihn) | nur Tool-Terminate im Worker-Mode |
 | **`maxIterations`-Cap** | Recipe-Param | **keins** per Default — nur opt-in pro Recipe (`quick-lookup` 3) | bewusst **keins** — endless-by-design |
 | **Wallclock-Deadline** | nein | ja, pro Turn, `vance.engine-loop.max-wallclock-minutes`, Default 60 | ja, `vance.frankie.maxWallclockMinutes`, Default 60 |
-| **Idle-Stuck-Detection** | nein | ja, Sliding-Hash-Window (Default 5), Status-Polls ausgenommen + gedrosselt | ja, Sliding-Hash-Window (Default 5) |
+| **Idle-Stuck-Detection** | ja, gleicher Read-Tool-Batch 5× (`StructuredActionEngine`, auch Eddie), Status-Polls ausgenommen | ja, Sliding-Hash-Window (Default 5), Status-Polls ausgenommen + gedrosselt | ja, Sliding-Hash-Window (Default 5) |
 | **External-Interrupt-Check pro Iter** | explizit pro Iter | explizit: Status + Halt-Flag am Anfang jeder Iter, Halt-Flag auch am Drain-Kopf | explizit: Status-Read am Anfang jeder Iter |
 | **Inbox-Typen** | `UserChatInput`, `ProcessEvent`, `ToolResult`, `ExternalCommand` | alle vier (Nicht-UCI turn-lokal als XML im Prompt) | `UserChatInput`, `ProcessEvent`, `ToolResult`, `ExternalCommand` |
 | **Spawnt Sub-Worker?** | ja, via `process_spawn` (fire-and-forget, async via ProcessEvent) | einzeln, via `process_spawn` (engine-default-tool), keine Orchestrierung | ja, via `process_spawn` (engine-default-tool) |
 | **Tool-Pool** | klein: Process-Control + Recipe-Catalog + Discovery, keine Files/Shell | recipe-abhängig: Memory, RAG, ggf. Files | recipe-abhängig: typisch File-/Exec-Tools (Coding) + Engine-Defaults |
 | **Mode-Konzept** | kein Plan-Mode in v1 (Plan-Mode kommt für Arthur/Eddie) | keins | reduzierte TodoList-Variante (kein EXPLORING/PLANNING/EXECUTING) |
 | **Strukturierter Output** | ja, `respond(message, awaitingUserInput)` als Pflicht-Tool | nein (freier Assistant-Text) | nein (freier Assistant-Text + optionales `_terminate`-Map-Key in Tool-Result) |
+
+Unabhängig von der Engine kürzt `RepeatedToolCalls` jede einzelne Modell-Antwort: von einem identischen Call (Name + Argumente) bleiben höchstens fünf, weitere Kopien erreichen keine Engine. Das fängt ein Modell, das innerhalb einer Antwort hängt; Wiederholungen über Antworten hinweg sind Sache der Idle-Stuck-Netze.
 
 ## Innerer Loop im Detail
 

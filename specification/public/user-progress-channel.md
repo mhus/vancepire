@@ -100,6 +100,8 @@ CLI / Web zeigt einen kompakten Status-Indikator („Iron-Man-HUD"): `arthur · 
 
 ---
 
+Eine leere Antwort, die der Resilient-Layer wiederholt oder an das Fallback-Modell weiterreicht, sieht die Engine nie, kostet aber Tokens. `EngineChatFactory` meldet sie über die `DiscardedResponseSink` an `LlmCallTracker.record`, sie zählt also in Totale und `llmCallCount` mit (je verworfener Antwort genau einmal).
+
 ## 5. Variante `PLAN`
 
 Optional und engine-spezifisch. Engines ohne Plan (Arthur, Eddie) emittieren das nicht.

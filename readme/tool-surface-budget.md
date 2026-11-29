@@ -3,8 +3,10 @@
 > Gebaut 2026-08-12. Spec: [`specification/public/server-tools.md` §14](../specification/public/server-tools.md).
 > Design-Historie und offene Punkte: `planning/archive/tool-surface-budget.md`.
 
-Hält das per-Turn-Tool-Manifest innerhalb der harten `tools`-Array-Grenze, die
-OpenAI-Wire-Endpoints per Request-Validierung erzwingen. Auslöser war ein
+Hält das per-Turn-Tool-Manifest innerhalb zweier Budgets: der harten
+`tools`-Array-Grenze, die OpenAI-Wire-Endpoints per Request-Validierung
+erzwingen, und eines weichen Token-Budgets für die Schemas
+(`vance.tools.budget.max-schema-tokens`, Default 20000). Auslöser war ein
 Produktionsfehler: 163 Tool-Schemas gegen ein Limit von 128, HTTP 400, beide
 Chain-Einträge verbrannt, Turn ohne Antwort.
 
@@ -39,16 +41,19 @@ Chain-Einträge verbrannt, Turn ohne Antwort.
    vom `ToolBudgetService`.
 2. `ContextToolsApi.classify(...)` macht wie bisher Role-Gate → Profile-Gate →
    Remove → Add → Defer → Floor.
-3. **Neu:** ist `primary ∪ activated` größer als `maxTools − reserved`, ruft
+3. Ist `primary ∪ activated` größer als `maxTools − reserved` oder übersteigen
+   die geschätzten Schema-Tokens (4 Zeichen je Token,
+   `ContextToolsApi.withSchemaSizes`) das Token-Budget, ruft
    `classify` `ToolTriage.apply(...)`. Demotierte Namen wandern in den
    deferred-Bucket derselben `Classification` — der Allow-Set bleibt unberührt,
    die Discovery-Zeile bleibt stehen.
 4. Log: INFO mit Vorher/Nachher-Zahlen und den betroffenen Familien, TRACE mit
    jedem demotierten Tool in Demotions-Reihenfolge plus dem behaltenen Set.
 
-Fällt in Schritt 1 irgendwas aus (Alias nicht auflösbar, Katalog-Lookup wirft),
-gibt es kein Budget und alles läuft wie vor dem Umbau — schlechtester Fall ist der
-Provider-400, den es vorher immer gab.
+Fällt in Schritt 1 die Limit-Ermittlung aus (Alias nicht auflösbar,
+Katalog-Lookup wirft), gibt es keine Anzahl-Grenze; das Token-Budget wirkt
+unabhängig davon. Mit `max-schema-tokens: 0` und ohne Limit läuft alles ohne
+Budget.
 
 ## Rangordnung
 
@@ -65,6 +70,9 @@ Zwei Feinheiten, die im Code stehen und leicht übersehen werden:
 - **Das Ranking entscheidet Mitgliedschaft, nicht Sortierung.** Das gesendete
   Array bleibt alphabetisch (`visibleResolved`), weil daran die
   Prompt-Cache-Prefix-Stabilität hängt.
+
+Zwei Regeln des Token-Budgets: aktivierte Tools bleiben unabhängig von ihrer
+Größe (die Anzahl-Grenze gilt auch für sie), und der Floor wird nie demotiert.
 
 ## Zählung
 

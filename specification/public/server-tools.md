@@ -309,7 +309,7 @@ Primary-Tools stehen mit vollem Schema in jedem Turn im Manifest; deferred/sekun
 
 | Surface | Was es liefert |
 |---|---|
-| **Discovery-Block** (passiv, kein Tool) | `ContextToolsApi.discoveryBlockMarkdown()` rendert die deferred Tools des Allow-Sets als `name — searchHint`, gruppiert nach Pack-Prefix mit einem `promptHint` pro Pack. Namen sind also **im Context**, nur die Schemas nicht. |
+| **Discovery-Block** (passiv, kein Tool) | `ContextToolsApi.discoveryBlockMarkdown()` rendert die deferred Tools des Allow-Sets **namentlich, eine Zeile pro Familie** (`ToolFamily`), gruppiert nach Pack-Prefix mit einem `promptHint` pro Pack; nur eine Familie mit einem einzigen Tool trägt zusätzlich ihren `searchHint`. Bei mehreren hundert Tools kostete eine Zeile mit Hint je Tool mehr als die gesparten Schemas. Namen sind also **im Context**, nur die Schemas nicht. |
 | **`tool_list(prefix?)`** | Namen **aller** aufrufbaren Tools, ohne Descriptions: `inContext` (Schema liegt schon im Manifest) und `available` (aufrufbar, Schema auf Anfrage), plus `packHints` — eine Nutzungszeile pro Multi-Tool-Pack (`<prefix>__*`). `prefix` filtert case-insensitive auf Namens-Prefix. |
 | **`tool_description(names)`** | Description + `paramsSchema` für eine **Liste** von Namen (max. 25 pro Call; Überhang landet in `skipped`). Aktiviert deferred Tools per `ThinkProcessService.activateDeferredTool` — ab dem nächsten Turn stehen sie im Primary-Manifest (bis der Decay-TTL ohne Nutzung abläuft). Unbekannte Namen kommen in `unknown`; löst **kein** Name auf, ist es ein Fehler. |
 | **`invoke_tool(name, params)`** | Named-Call-Indirection über die gebundene `ContextToolsApi` — dieselbe Allow-Set-/Rollen-/Profile-Prüfung wie ein direkter Tool-Call. Für den Regelfall unnötig: Aktivierung läuft über `tool_description`. **Kein Direkt-Call auf nicht im Manifest stehende Namen (2026-09-12):** Endpoints mit eingeschränkter Tool-Call-Dekodierung (beobachtet: GLM-5.3-verda via vLLM) verwerfen Calls auf Namen außerhalb des `tools`-Arrays im Streaming **still** — die Engine sieht eine leere Antwort und der Turn stirbt. Der Prompt-Block (Discovery + Demoted) schreibt deshalb Activate-First: `tool_description(names=[…])`, Call sobald das Tool im Manifest steht. Auf durchlässigen Endpoints (Ollama, Anthropic) kostet das einen Extra-Roundtrip beim Erstmgebrauch — bewusst eingetauscht gegen Turns, die nirgends sterben. |
@@ -344,7 +344,7 @@ Activate-First (§13) verhindert den bekanntesten Fall. Die Detection fängt ein
 
 Warum die Diagnose nicht im Engine-Code sitzt: Die Engines sehen nur die leere Antwort — der Request ist ihr Interface hinaus. Die Detection gehört dorthin, wo der Fehler sichtbar wird, nicht dorthin, wo er vermutet wird.
 
-## 14. Tool-Surface-Budget — harte `maxTools`-Grenze der Endpoints
+## 14. Tool-Surface-Budget — Endpoint-Grenze und Schema-Tokens
 
 OpenAI-Wire-Endpoints validieren die Länge des `tools`-Arrays, **bevor** das Modell etwas sieht. Ein zu großes Manifest kommt als HTTP 400 zurück:
 
@@ -368,7 +368,7 @@ Daraus folgt eine Anforderung, die es vorher nicht gab: `primary` war eine *Meng
 | `_vance/model/<instance>/_provider.yaml` → `maxTools: 128` | Default für jedes Modell dieser Instanz. Bundled für `openai` gesetzt. |
 | `_vance/model/<instance>/<slug>.yaml` → `maxTools: 64` | Override für ein Modell. |
 | `maxTools: 0` im Modell-Document | Explizit „dieses Modell hat keine Grenze" — unterdrückt den Provider-Default (gleiche Konvention wie eine leere `unsupportedParams`-Liste). |
-| Feld fehlt überall | Keine bekannte Grenze; die Triage ist ein No-op (Anthropic heute). |
+| Feld fehlt überall | Keine bekannte Anzahl-Grenze (Anthropic heute); es wirkt nur das Token-Budget (unten). |
 
 **Der Sidecar hängt am Instanz-Namen, nicht am `wireType`.** `ModelCatalog.providerSpec` schlägt `_provider.yaml` unter dem Verzeichnis `<instance>` nach. Eine Gateway-Instanz `cortecs` erbt den gebundelten `openai`-Default deshalb **nicht** — die Grenze steht in ihrem eigenen `_vance/model/cortecs/_provider.yaml`. Das ist gewollt: die Zahl ist eine Eigenschaft des Endpoints, und ein Gateway ist ein anderer Endpoint als OpenAI, auch wenn es dasselbe Wire-Format spricht.
 
@@ -382,7 +382,16 @@ Das gebundelte `cortecs`-Sidecar setzt aus demselben Grund **kein** `maxTools`: 
 
 ### 14.2 Was beschnitten wird
 
-`ContextToolsApi.classify` beendet die Bucket-Entscheidung mit einer Budget-Stufe (`ToolTriage`): solange `primary ∪ activated` das Budget übersteigt, wandern **ganze Tool-Familien** nach deferred.
+`ContextToolsApi.classify` beendet die Bucket-Entscheidung mit einer Budget-Stufe (`ToolTriage`): passt `primary ∪ activated` nicht ins Budget, wandern **ganze Tool-Familien** nach deferred.
+
+Es gibt zwei Budgets, eine Familie muss in beide passen:
+
+| Budget | Quelle | Zählt |
+|---|---|---|
+| Anzahl | `maxTools` des Endpoints (§14.1) minus Reserve | Tools im Array |
+| Schema-Tokens | `vance.tools.budget.max-schema-tokens` (Default `20000`, `0` = aus) | geschätzte Tokens aus Name, Description und Parameter-Schema (4 Zeichen je Token) |
+
+Das Token-Budget ist weich und unabhängig davon, was der Endpoint annimmt: bei einigen hundert Tools kosten allein die Schemas zehntausende Tokens je Call. Es greift auch ohne bekanntes `maxTools`. Der Floor und **aktivierte** Tools bleiben unabhängig von ihrer Größe im Manifest — ein erneutes Demotieren ließe das Modell nur erneut aktivieren; die Anzahl-Grenze gilt auch für sie.
 
 **Engine-Rollen greifen auf jedem Klassifizierungspfad (Fix 2026-10).** Unbeschränkte Engines (`allowedTools()` leer, der Ford-Default) materialisieren ihre Basis seit dem Fix **vor** allen Sonderwegen aus dem vollen Dispatcher-Universum — **role-gefiltert**. Vorher sprang `classify` bei leerer Basis + leerem Filter auf einen „unrestricted"-Marker-Frühpfad, dessen per-Tool-`primary()`-Fallback (`visibleResolved`, `budgetUnrestricted`) die `requiresEngineRoles`-Prüfung übersprang: jede unbeschränkte Engine sah sämtliche role-gefährteten Familien (`hactar_*`, `wowbagger_*`, `trillian_*`, `cross_process_create`, Agrajag-Health-Writer …). Live beobachtet als ein Hactar-Operator `cross_process_create` (role-gefährt auf `trillian-user`) rief und der Spawn mangels Params kollabierte. Der Marker-Frühpfad ist entfernt — Materialisierung kostet heute ein `resolveAll` pro Turn (Map-Lookups), dafür gilt §7b wörtlich: Rollen-zugehörigkeit ist eine Eigenschaft der Engine-Identität, nicht des Klassifizierungsmodus. Reihenfolge — grobe Klasse zuerst, gemessene Nachfrage nur innerhalb einer Klasse:
 
@@ -468,13 +477,15 @@ Das Label ist **keine Berechtigung**: Jeder Call wird weiterhin gegen die Grants
 Eine Engine deklariert zwei Dinge:
 
 - **`allowedTools()` — der Kern.** Das Manifest: die Tools, die ein Worker bei den meisten Aufgaben braucht (`WorkerEngineTools.CORE`, Ford und Frankie teilen ihn; Frankie ergänzt `todo_*`). Klein mit Absicht — bis 2026-06-21 lief Ford uneingeschränkt, und der volle Katalog im Manifest ließ Modelle der Gemini-Flash-Klasse den Fokus verlieren.
-- **`toolPoolLabels()` — der Pool.** Für die Worker `{worker}`. Jedes Tool mit einem dieser Labels kommt **pro Turn** in die Fläche, als **deferred** (Name + Hint im Discovery-Block, Schema auf Abruf über `tool_description`). Rollen-Gate, Profil-Gate und `allowedToolsRemove` (auch per Label, z. B. `"@side-effect"`) greifen auf Pool-Tools genauso; ein `allowedToolsAdd`-Eintrag, der ein Pool-Tool nennt, zieht es ins Manifest.
+- **`toolPoolLabels()` — der Pool.** Für die Worker `{worker}`. Jedes Tool mit einem dieser Labels kommt **pro Turn** in die Fläche, als **deferred** (Name im Discovery-Block, Schema auf Abruf über `tool_description`). Rollen-Gate, Profil-Gate und `allowedToolsRemove` (auch per Label, z. B. `"@side-effect"`) greifen auf Pool-Tools genauso; ein `allowedToolsAdd`-Eintrag, der ein Pool-Tool nennt, zieht es ins Manifest.
+
+**Aktivierung wirkt im laufenden Turn.** Nach einem Tool-Batch mit `tool_description` (`ContextToolsApi.activatesTools`) liest die Engine ihre Fläche neu, das aktivierte Tool steht also in der nächsten Runde im Manifest. Das gilt für Ford, Frankie, Wowbagger, `AbstractEngineSessionLoop` und die Nutrimat-Natures. Ford, Frankie und Nutrimat nennen die deferred Tools zudem im Prompt (§14.3).
 
 Mechanik: `ContextToolsApi.classify` nimmt nach der Basis die gelabelten Tools des Dispatchers auf (vor der `add`-Aufnahme, damit `add` auf ein Pool-Tool „hochziehen“ heißt) und ordnet sie deferred ein. Leere Labels oder eine uneingeschränkte (leere) Basis machen den Pool zum No-op.
 
 **Pro Turn, nicht beim Spawn.** Anders als die Label-Selektoren eines Recipes (§6, eingefrorener Snapshot) wird der Pool bei jedem Turn aufgelöst. Der Snapshot dient der Reproduzierbarkeit dessen, was ein Recipe *verlangt*; der Pool dagegen beschreibt, was *freigegeben* ist — ein später freigegebenes Tool erreicht auch laufende Prozesse, und Prozesse mit einer alten eingefrorenen Allow-Set bekommen es ebenfalls. Für die Turn-Stabilität (§14.5) ändert sich die Pool-Mitgliedschaft nur, wenn sich Tools oder Labels ändern, also mit einem Deploy oder einer Pack-Konfiguration.
 
-### 15.3 Pool abschalten
+### 15.3 Pool abschalten oder öffnen
 
 Engine-Param `toolPool: false` schaltet den Pool für einen Prozess ab. Zwei Spawn-Pfade setzen ihn, weil sie den Worker bewusst verengen und der Pool das Entfernte sonst pro Turn zurückgäbe:
 
@@ -482,6 +493,8 @@ Engine-Param `toolPool: false` schaltet den Pool für einen Prozess ab. Zwei Spa
 - **Magrathea-`agent_task`** (`AgentTaskExecutor`) — ohne `process_spawn`, damit der Schritt der ganze Schritt bleibt.
 
 Ein Recipe setzt ihn, wenn ein Worker bewusst schlank bleiben soll (kleines Modell, eng geschnittene Aufgabe). Nur ein explizites `false` schaltet ab.
+
+**`toolPool: all`** öffnet den Pool für Generalisten-Worker auf **jedes** dispatchbare Tool, verbundene Dienste (Connector-Packs) eingeschlossen. Gebündelt gesetzt in den Recipes `ford`, `default` und `frankie`. Alle Pool-Tools sind deferred; Rollen-Gate, Profil-Gate und `allowedToolsRemove` greifen weiter. Ausgenommen sind die destruktiven und Lifecycle-Operationen in `WorkerEngineTools.NEVER_FROM_FULL_POOL` (u. a. `doc_delete`, `doc_purge`, `doc_restore`, `kit_install`, `rag_delete`), sofern ein Tool nicht ausdrücklich das Label `worker` trägt. Die Labels `operator` und `internal` (§15.1) filtern bei `all` **nicht**: auch solche Tools sind erreichbar, wenn weder die Ausnahmeliste noch ein Rollen-Gate sie sperrt. Die Berechtigungsprüfung je Call bleibt. Der Wert wirkt nur bei Engines mit nicht-leeren `toolPoolLabels()`.
 
 ## 16. Egress-Guard — Ziele aus Tenant-Config
 

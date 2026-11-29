@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -15,10 +16,14 @@ import de.mhus.vance.addon.brain.nutrimat.AbstractNutrimat.LoopStats;
 import de.mhus.vance.addon.brain.nutrimat.AbstractNutrimat.TurnOutcome;
 import de.mhus.vance.api.notification.NotificationSeverity;
 import de.mhus.vance.brain.thinkengine.ThinkEngineContext;
+import de.mhus.vance.brain.tools.ContextToolsApi;
 import de.mhus.vance.shared.chat.ChatMessageDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -121,6 +126,49 @@ class NutrimatPrimitivesTest {
         // user message + assistant tool-call message + tool result
         assertThat(in.messages()).hasSize(3);
         verify(h.tools).invoke(anyString(), any());
+    }
+
+    @Test
+    void dispatchTools_activationReloadsTheSurface() {
+        AiMessage activation = AiMessage.from(ToolExecutionRequest.builder()
+                .id("t1")
+                .name("tool_description")
+                .arguments("{}")
+                .build());
+        h.script(activation, text("done"));
+        ContextToolsApi reloaded = mock(ContextToolsApi.class);
+        List<ToolSpecification> widened =
+                List.of(ToolSpecification.builder().name("doc_write").build());
+        when(reloaded.primaryAsLc4j()).thenReturn(widened);
+        LoopInputs fixed = h.inputs();
+        LoopInputs in = new LoopInputs(
+                fixed.aiChat(),
+                new ToolSurface(h.tools, () -> reloaded),
+                UnaryOperator.identity(),
+                fixed.messages(),
+                false,
+                "test-alias",
+                "do the thing");
+
+        nature(null).runLoop(h.process, h.ctx, in, new LoopStats());
+
+        assertThat(in.tools()).isSameAs(reloaded);
+        assertThat(in.toolSpecs()).isEqualTo(widened);
+    }
+
+    @Test
+    void dispatchTools_otherCallsKeepTheSurface() {
+        h.script(toolCall("{}", ""), text("done"));
+        ToolSurface surface = new ToolSurface(h.tools, () -> {
+            throw new AssertionError("no reload without an activation");
+        });
+        LoopInputs fixed = h.inputs();
+        LoopInputs in = new LoopInputs(
+                fixed.aiChat(), surface, fixed.toolView(), fixed.messages(), false, "test-alias", "do the thing");
+
+        nature(null).runLoop(h.process, h.ctx, in, new LoopStats());
+
+        assertThat(surface.tools()).isSameAs(h.tools);
     }
 
     @Test

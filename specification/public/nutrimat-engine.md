@@ -66,9 +66,10 @@ vance-addon-brain-nutrimat/                     (Addon-Modul, de.mhus.vance.addo
   etwas anzuhängen — für einen Loop mit eigenem Steuer-Tool, cortado),
   `withModel()` (dieselben Turn-Inputs mit einem zweiten Modell; teilt
   Messages und Tools, löst über `EngineChatFactory.forModelSpec` auf —
-  macchiato) und `LoopInputs.withToolSpecs()` (andere Tool-Surface auf
+  macchiato), `LoopInputs.withToolSpecs()` (feste andere Tool-Specs auf
   derselben Message-Liste, z. B. `List.of()` für eine tool-lose Plan- oder
-  Reflexionsrunde). Ausgang ist ein `TurnOutcome` (`terminal`, `failed` —
+  Reflexionsrunde) und `LoopInputs.withDerivedToolSpecs()` (Specs aus der
+  jeweils aktuellen Surface abgeleitet, z. B. plus ein Steuer-Tool). Ausgang ist ein `TurnOutcome` (`terminal`, `failed` —
   Hard-Failure mit wörtlichem Text, Worker → `INCOMPLETE`; `recovered` —
   Teilarbeit, gegenüber einem Parent als „TASK FAILED … partial" gerahmt).
   Stop-Politik, Budget, Netze und Ausgänge gehören der Nature; Code
@@ -78,6 +79,13 @@ vance-addon-brain-nutrimat/                     (Addon-Modul, de.mhus.vance.addo
   Abfragen: `iterationBudget()` (für `//nutrimat status`/`set maxturns`,
   `0` = kein Budget — durchgesetzt wird es im Loop der Nature) und
   `exhaustedStopsUntilUserInput()` (Continue-Gate der Schale, nur redbull).
+- **Die Tool-Surface lebt** (`ToolSurface`, von allen Kopien der
+  `LoopInputs` geteilt): aktiviert ein Batch per `tool_description` ein
+  deferred Tool, laden `dispatchTools()` / `invokeTool()` die Surface neu,
+  und die nächste Runde bietet es an. Die deferred Tools stehen namentlich im
+  Prompt (server-tools §14.3). Eine Nature fragt `toolSpecs()` / `tools()`
+  daher pro Runde ab, statt sie zu behalten. Nutrimat hat keinen Worker-Pool
+  (`toolPoolLabels()` leer).
 - **Eine `ThinkEngine`-Bean pro Nature**, Name `nutrimat-<nature>`. Gepinnte
   Identität pro Nature (kein gleitender `nutrimat`-Alias — Trillian-Lektion);
   ein Prozess ist damit immer seinem Loop zugeordnet. Die Nature-ID muss
@@ -262,7 +270,7 @@ Follow-up-Kontext. Implementierung:
 `vance-face/src/chat/workingLog.ts` (Client).
 ## 8. Tests
 
-- **Unit-Tests im Addon** (149, davon 79 für die Kaffee-Natures): Framework-Vertrag (Naming, ID-Validierung,
+- **Unit-Tests im Addon** (154, davon 79 für die Kaffee-Natures): Framework-Vertrag (Naming, ID-Validierung,
   Tool-Baseline, Worker-Flags, Budget-Default), die Loop-Primitive
   (`NutrimatPrimitivesTest`: Working-Log-Persistenz, Tool-Dispatch,
   Interrupt aus `round()`, Report-Kanal, Narration-Modi, `jsonObjectOf`),
