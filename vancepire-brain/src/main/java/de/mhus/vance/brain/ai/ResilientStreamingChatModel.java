@@ -114,6 +114,7 @@ public class ResilientStreamingChatModel implements StreamingChatModel {
     private final @Nullable Consumer<String> userNotifier;
     private final @Nullable ToolLimitLearner toolLimitLearner;
     private final @Nullable EmptyResponseDiagnosticSink emptyResponseSink;
+    private final @Nullable DiscardedResponseSink discardedSink;
 
     public ResilientStreamingChatModel(List<ChainEntry> chain) {
         this(chain, null, null, null);
@@ -153,6 +154,16 @@ public class ResilientStreamingChatModel implements StreamingChatModel {
             @Nullable Consumer<String> userNotifier,
             @Nullable ToolLimitLearner toolLimitLearner,
             @Nullable EmptyResponseDiagnosticSink emptyResponseSink) {
+        this(chain, userNotifier, toolLimitLearner, emptyResponseSink, null);
+    }
+
+    /** As above, plus the {@link DiscardedResponseSink} for empty replies this layer replaces. */
+    public ResilientStreamingChatModel(
+            List<ChainEntry> chain,
+            @Nullable Consumer<String> userNotifier,
+            @Nullable ToolLimitLearner toolLimitLearner,
+            @Nullable EmptyResponseDiagnosticSink emptyResponseSink,
+            @Nullable DiscardedResponseSink discardedSink) {
         if (chain == null || chain.isEmpty()) {
             throw new IllegalArgumentException("chain must contain at least one entry");
         }
@@ -160,6 +171,7 @@ public class ResilientStreamingChatModel implements StreamingChatModel {
         this.userNotifier = userNotifier;
         this.toolLimitLearner = toolLimitLearner;
         this.emptyResponseSink = emptyResponseSink;
+        this.discardedSink = discardedSink;
     }
 
     @Override
@@ -396,6 +408,7 @@ public class ResilientStreamingChatModel implements StreamingChatModel {
                     maxAttempts,
                     backoffMs);
             notifyRetry(entry, attempt, backoffMs, cause);
+            DiscardedResponseSink.fire(discardedSink, entry.label(), request, complete);
             CompletableFuture.runAsync(
                     () -> attempt(chainIdx, attempt + 1, request, caller, cause, evidence), delayed(backoffMs));
             return;
@@ -407,6 +420,7 @@ public class ResilientStreamingChatModel implements StreamingChatModel {
         if (chainIdx + 1 < chain.size()) {
             log.warn("ResilientChatModel '{}': {} → advance", entry.label(), why);
             notifyChainAdvance(entry, chainIdx, cause);
+            DiscardedResponseSink.fire(discardedSink, entry.label(), request, complete);
             attempt(chainIdx + 1, 1, request, caller, cause, evidence);
             return;
         }

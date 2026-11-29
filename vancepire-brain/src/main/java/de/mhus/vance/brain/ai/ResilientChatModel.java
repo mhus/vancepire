@@ -135,6 +135,7 @@ public class ResilientChatModel implements ChatModel {
     private final @Nullable Duration deadline;
     private final @Nullable Consumer<String> answeredBy;
     private final @Nullable EmptyResponseDiagnosticSink emptyResponseSink;
+    private final @Nullable DiscardedResponseSink discardedSink;
 
     public ResilientChatModel(List<SyncChainEntry> chain) {
         this(chain, null, null, null, null, null);
@@ -153,6 +154,18 @@ public class ResilientChatModel implements ChatModel {
             @Nullable Duration deadline,
             @Nullable Consumer<String> answeredBy,
             @Nullable EmptyResponseDiagnosticSink emptyResponseSink) {
+        this(chain, userNotifier, toolLimitLearner, deadline, answeredBy, emptyResponseSink, null);
+    }
+
+    /** As above, plus the {@link DiscardedResponseSink} for empty replies this layer replaces. */
+    public ResilientChatModel(
+            List<SyncChainEntry> chain,
+            @Nullable Consumer<String> userNotifier,
+            @Nullable ToolLimitLearner toolLimitLearner,
+            @Nullable Duration deadline,
+            @Nullable Consumer<String> answeredBy,
+            @Nullable EmptyResponseDiagnosticSink emptyResponseSink,
+            @Nullable DiscardedResponseSink discardedSink) {
         if (chain == null || chain.isEmpty()) {
             throw new IllegalArgumentException("chain must contain at least one entry");
         }
@@ -162,6 +175,7 @@ public class ResilientChatModel implements ChatModel {
         this.deadline = deadline;
         this.answeredBy = answeredBy;
         this.emptyResponseSink = emptyResponseSink;
+        this.discardedSink = discardedSink;
     }
 
     /**
@@ -259,6 +273,11 @@ public class ResilientChatModel implements ChatModel {
                         throw exhausted(lastError);
                     }
                     continue;
+                }
+
+                // A newer reply replaces the empty one kept so far: that one will never reach the caller.
+                if (lastEmpty != null && lastEmptyFrom != null) {
+                    DiscardedResponseSink.fire(discardedSink, lastEmptyFrom.label(), request, lastEmpty);
                 }
 
                 if (!isEmpty(response)) {

@@ -89,6 +89,8 @@ class FordLoopTest {
         properties.setPollThrottleStepMs(0); // no real sleeping in tests
         lenient().when(turnContextHandlers.apply(any(), any(), any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(tools.primaryAsLc4j()).thenReturn(List.of());
+        lenient().when(tools.discoveryBlockMarkdown()).thenReturn("");
+        lenient().when(tools.demotedDiscoveryBlockMarkdown()).thenReturn("");
         lenient().when(tools.primary()).thenReturn(java.util.Set.of());
         lenient().when(tools.activePromptHints()).thenReturn(List.of());
         lenient().when(tools.withAdditional(any())).thenReturn(tools);

@@ -18,6 +18,9 @@ description: |
   research-and-plan pipeline.
 engine: ford
 params:
+  # A generalist worker reaches every tool (all deferred, schema on demand), connected
+  # services included — not only the ones released for workers by label.
+  toolPool: all
   model: default:analyze
   validation: true
   manualPaths:

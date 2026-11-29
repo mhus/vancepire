@@ -7,6 +7,7 @@ import de.mhus.vance.brain.events.ClientEventPublisher;
 import de.mhus.vance.brain.progress.ProgressEmitter;
 import de.mhus.vance.brain.progress.ProgressToolListener;
 import de.mhus.vance.brain.recipe.RecipeResolver;
+import de.mhus.vance.brain.tools.ContextToolsApi;
 import de.mhus.vance.brain.tools.ToolDispatcher;
 import de.mhus.vance.brain.tools.ToolInvocationListeners;
 import de.mhus.vance.shared.chat.ChatMessageService;
@@ -288,8 +289,8 @@ public class ThinkEngineService {
      * The engine's tool-pool labels, unless the process switched the pool
      * off ({@link ThinkEngine#PARAM_TOOL_POOL} {@code = false}) — a spawn
      * path that narrowed the worker on purpose, or a recipe that keeps it
-     * lean. Only an explicit {@code false} disables it; any other value
-     * keeps the engine default.
+     * lean — or widened it to every tool ({@code = all}, the generalist
+     * worker recipes). Any other value keeps the engine default.
      */
     static Set<String> toolPoolLabels(ThinkProcessDocument process, ThinkEngine engine) {
         Set<String> labels = engine.toolPoolLabels();
@@ -299,6 +300,9 @@ public class ThinkEngineService {
                 : process.getEngineParams().get(ThinkEngine.PARAM_TOOL_POOL);
         if (Boolean.FALSE.equals(flag) || "false".equalsIgnoreCase(String.valueOf(flag))) {
             return Set.of();
+        }
+        if (ThinkEngine.TOOL_POOL_ALL.equalsIgnoreCase(String.valueOf(flag))) {
+            return Set.of(ContextToolsApi.POOL_EVERY_TOOL);
         }
         return Set.copyOf(labels);
     }

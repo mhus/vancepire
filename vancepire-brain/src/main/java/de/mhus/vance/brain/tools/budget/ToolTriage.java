@@ -77,16 +77,14 @@ public final class ToolTriage {
             Set<String> keepFamilies,
             Set<String> dropFirstFamilies) {
 
-        public static final Hints EMPTY =
-                new Hints(Set.of(), Set.of(), Set.of(), Set.of(), Set.of());
+        public static final Hints EMPTY = new Hints(Set.of(), Set.of(), Set.of(), Set.of(), Set.of());
 
         public Hints {
             keep = keep == null ? Set.of() : Set.copyOf(keep);
             add = add == null ? Set.of() : Set.copyOf(add);
             dropFirst = dropFirst == null ? Set.of() : Set.copyOf(dropFirst);
             keepFamilies = keepFamilies == null ? Set.of() : Set.copyOf(keepFamilies);
-            dropFirstFamilies = dropFirstFamilies == null
-                    ? Set.of() : Set.copyOf(dropFirstFamilies);
+            dropFirstFamilies = dropFirstFamilies == null ? Set.of() : Set.copyOf(dropFirstFamilies);
         }
 
         /** Per-name hints only — no family-level override configured. */
@@ -95,8 +93,11 @@ public final class ToolTriage {
         }
 
         public boolean isEmpty() {
-            return keep.isEmpty() && add.isEmpty() && dropFirst.isEmpty()
-                    && keepFamilies.isEmpty() && dropFirstFamilies.isEmpty();
+            return keep.isEmpty()
+                    && add.isEmpty()
+                    && dropFirst.isEmpty()
+                    && keepFamilies.isEmpty()
+                    && dropFirstFamilies.isEmpty();
         }
 
         /**
@@ -122,7 +123,8 @@ public final class ToolTriage {
             if (entries.isEmpty()) return false;
             if (entries.contains(name)) return true;
             for (String entry : entries) {
-                if (entry.length() > 1 && entry.endsWith("*")
+                if (entry.length() > 1
+                        && entry.endsWith("*")
                         && name.startsWith(entry.substring(0, entry.length() - 1))) {
                     return true;
                 }
@@ -145,11 +147,7 @@ public final class ToolTriage {
      * @param limit           the effective limit that was applied
      */
     public record Result(
-            Set<String> primary,
-            Set<String> activated,
-            List<String> demoted,
-            List<String> demotedFamilies,
-            int limit) {
+            Set<String> primary, Set<String> activated, List<String> demoted, List<String> demotedFamilies, int limit) {
 
         public boolean changed() {
             return !demoted.isEmpty();
@@ -170,11 +168,7 @@ public final class ToolTriage {
      * @throws ToolBudgetException when the limit cannot even hold the floor
      */
     public static Result apply(
-            Set<String> primary,
-            Set<String> activated,
-            Set<String> mandatory,
-            Hints hints,
-            ToolBudget budget) {
+            Set<String> primary, Set<String> activated, Set<String> mandatory, Hints hints, ToolBudget budget) {
         Set<String> primaryIn = primary == null ? Set.of() : primary;
         Set<String> activatedIn = activated == null ? Set.of() : activated;
         Set<String> floor = mandatory == null ? Set.of() : mandatory;
@@ -189,9 +183,11 @@ public final class ToolTriage {
         for (String name : activatedIn) {
             if (!primaryIn.contains(name)) surfaceSize++;
         }
-        if (budget == null || !budget.hasLimit() || surfaceSize <= budget.effectiveLimit()) {
-            return new Result(primaryIn, activatedIn, List.of(), List.of(),
-                    budget == null ? 0 : budget.effectiveLimit());
+        if (budget == null
+                || !budget.hasLimit()
+                || (surfaceSize <= budget.effectiveLimit() && fitsTokens(primaryIn, activatedIn, budget))) {
+            return new Result(
+                    primaryIn, activatedIn, List.of(), List.of(), budget == null ? 0 : budget.effectiveLimit());
         }
 
         int limit = budget.effectiveLimit();
@@ -202,11 +198,10 @@ public final class ToolTriage {
             if (floor.contains(name)) keptFloor.add(name);
         }
         if (keptFloor.size() > limit) {
-            throw new ToolBudgetException(
-                    "Tool budget too small: maxTools=" + budget.maxTools()
-                            + " minus reserved=" + budget.reserved()
-                            + " leaves " + limit + " slot(s), but the mandatory floor needs "
-                            + keptFloor.size() + " (" + String.join(", ", keptFloor) + ")");
+            throw new ToolBudgetException("Tool budget too small: maxTools=" + budget.maxTools()
+                    + " minus reserved=" + budget.reserved()
+                    + " leaves " + limit + " slot(s), but the mandatory floor needs "
+                    + keptFloor.size() + " (" + String.join(", ", keptFloor) + ")");
         }
 
         // Activations beyond the cap lose their top-class standing and
@@ -240,11 +235,18 @@ public final class ToolTriage {
         List<List<String>> givenUp = new ArrayList<>();
         List<String> demotedFamilies = new ArrayList<>();
         int remaining = limit - keptFloor.size();
+        long remainingTokens =
+                budget.maxSchemaTokens() > 0 ? budget.maxSchemaTokens() - tokensOf(keptFloor, budget) : Long.MAX_VALUE;
         for (Map.Entry<GroupKey, List<String>> entry : ranked) {
             List<String> members = entry.getValue();
-            if (members.size() <= remaining) {
+            long cost = tokensOf(members, budget);
+            // A tool the model activated stays regardless of its size: demoting it again would only make
+            // the model activate it again. The endpoint cap still applies to it.
+            boolean affordable = entry.getKey().tier() == TIER_ACTIVATED || cost <= remainingTokens;
+            if (members.size() <= remaining && affordable) {
                 keepNames.addAll(members);
                 remaining -= members.size();
+                remainingTokens -= cost;
                 continue;
             }
             // Whole family goes. Skipping it (instead of stopping) lets a
@@ -269,8 +271,20 @@ public final class ToolTriage {
         for (String name : activatedIn) {
             if (keepNames.contains(name)) keptActivated.add(name);
         }
-        return new Result(keptPrimary, keptActivated, List.copyOf(demoted),
-                List.copyOf(demotedFamilies), limit);
+        return new Result(keptPrimary, keptActivated, List.copyOf(demoted), List.copyOf(demotedFamilies), limit);
+    }
+
+    private static boolean fitsTokens(Set<String> primary, Set<String> activated, ToolBudget budget) {
+        if (budget.maxSchemaTokens() <= 0) return true;
+        Set<String> surface = new LinkedHashSet<>(primary);
+        surface.addAll(activated);
+        return tokensOf(surface, budget) <= budget.maxSchemaTokens();
+    }
+
+    private static long tokensOf(java.util.Collection<String> names, ToolBudget budget) {
+        long sum = 0;
+        for (String name : names) sum += budget.schemaTokens().getOrDefault(name, 0);
+        return sum;
     }
 
     /**
@@ -278,10 +292,9 @@ public final class ToolTriage {
      * (most recently activated, then most-called), then by name so the
      * outcome is reproducible for identical inputs.
      */
-    private static Comparator<Map.Entry<GroupKey, List<String>>> groupComparator(
-            ToolBudget budget) {
-        return Comparator
-                .<Map.Entry<GroupKey, List<String>>>comparingInt(e -> e.getKey().tier())
+    private static Comparator<Map.Entry<GroupKey, List<String>>> groupComparator(ToolBudget budget) {
+        return Comparator.<Map.Entry<GroupKey, List<String>>>comparingInt(
+                        e -> e.getKey().tier())
                 .thenComparing(e -> recencyOf(e.getValue(), budget), Comparator.reverseOrder())
                 .thenComparing(e -> usageOf(e.getValue(), budget), Comparator.reverseOrder())
                 .thenComparing(e -> e.getKey().family());
@@ -314,16 +327,14 @@ public final class ToolTriage {
         int cap = budget.maxActivated();
         if (cap <= 0 || activated.size() <= cap) return Set.of();
         List<String> byRecency = new ArrayList<>(activated);
-        byRecency.sort(Comparator
-                .comparing((String n) -> budget.activationRecency()
-                        .getOrDefault(n, Instant.EPOCH))
-                .reversed()
-                .thenComparing(Comparator.naturalOrder()));
+        byRecency.sort(
+                Comparator.comparing((String n) -> budget.activationRecency().getOrDefault(n, Instant.EPOCH))
+                        .reversed()
+                        .thenComparing(Comparator.naturalOrder()));
         return new LinkedHashSet<>(byRecency.subList(cap, byRecency.size()));
     }
 
-    private static GroupKey groupKeyFor(
-            String name, boolean isActivated, boolean staleActivation, Hints hints) {
+    private static GroupKey groupKeyFor(String name, boolean isActivated, boolean staleActivation, Hints hints) {
         if (staleActivation && !hints.matchesKeep(name)) {
             // Past the activation cap: give up the top class and compete
             // last. An explicit per-name keep still overrules the cap.

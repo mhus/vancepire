@@ -3072,6 +3072,10 @@ public class ArthurEngine extends de.mhus.vance.brain.thinkengine.action.Structu
                 .append("Use one of these names for `process_create(recipe=…)`. "
                         + "Call `recipe_list` at runtime if you want the live catalog.\n\n");
         for (ResolvedRecipe r : recipes) {
+            // Internal recipes are config profiles a service loads by name, not workers to delegate to.
+            if (r.internal()) {
+                continue;
+            }
             sb.append("- `")
                     .append(r.name())
                     .append("` — ")

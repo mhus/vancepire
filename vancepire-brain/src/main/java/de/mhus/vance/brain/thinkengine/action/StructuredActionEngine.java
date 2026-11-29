@@ -16,6 +16,7 @@ import de.mhus.vance.brain.thinkengine.SteerMessage;
 import de.mhus.vance.brain.thinkengine.SystemPromptComposer;
 import de.mhus.vance.brain.thinkengine.ThinkEngine;
 import de.mhus.vance.brain.thinkengine.ThinkEngineContext;
+import de.mhus.vance.brain.thinkengine.loop.ToolLoopSafetyNet;
 import de.mhus.vance.brain.tools.ContextToolsApi;
 import de.mhus.vance.brain.tools.Lc4jSchema;
 import de.mhus.vance.brain.tools.ToolErrorPayload;
@@ -130,6 +131,9 @@ public abstract class StructuredActionEngine implements ThinkEngine {
      * kept a touch tighter for the interactive single-action engines.
      */
     private static final long TURN_WALLCLOCK_MINUTES = 30;
+
+    /** The same read-tool batch this many times in a row ends the loop. */
+    private static final int IDLE_STUCK_THRESHOLD = 5;
 
     /** Action-less text shorter than this is preamble, not an answer worth keeping. */
     private static final int MIN_DROPPED_PROSE_CHARS = 400;
@@ -536,6 +540,7 @@ public abstract class StructuredActionEngine implements ThinkEngine {
         // Prose of a reply that skipped the action call and was sent into a
         // correction round. The user has already seen it stream in.
         String unsentProse = "";
+        java.util.Deque<String> recentReadBatches = new java.util.ArrayDeque<>();
 
         for (int iter = 0; iter < maxIters; iter++) {
             // Mid-loop interrupt — checked before the next LLM call so
@@ -726,6 +731,20 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                 } else {
                     readCalls.add(call);
                 }
+            }
+
+            // Idle-stuck net, as in the other tool loops: the same read batch over and over is not progress.
+            if (!readCalls.isEmpty()
+                    && !ToolLoopSafetyNet.isPollingOnly(readCalls, ToolLoopSafetyNet.DEFAULT_POLLING_TOOLS)
+                    && ToolLoopSafetyNet.isIdleStuck(
+                            recentReadBatches, ToolLoopSafetyNet.hash(readCalls), IDLE_STUCK_THRESHOLD)) {
+                log.warn(
+                        "{} id='{}' action-loop idle-stuck on '{}' — falling back (toolInvocations={})",
+                        name(),
+                        process.getId(),
+                        readCalls.get(0).name(),
+                        toolInvocations);
+                return ActionLoopResult.fallback(bestFreeText, "idle-stuck", null, toolInvocations);
             }
 
             messages.add(reply);

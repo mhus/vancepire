@@ -68,8 +68,8 @@ class ChainedAiChat implements AiChat {
         // Both levels (inner per-entry, outer across-entries) get the same
         // sink — the fire-once guard applied at the composition point
         // (AiModelService.createChat) keeps exactly one of them winning.
-        this.streaming =
-                new ResilientStreamingChatModel(outerChain, null, null, options.getEmptyResponseDiagnosticSink());
+        this.streaming = new ResilientStreamingChatModel(
+                outerChain, null, null, options.getEmptyResponseDiagnosticSink(), options.getDiscardedResponseSink());
         List<SyncChainEntry> outerSyncChain = entries.stream()
                 .map(c -> new SyncChainEntry(c.chatModel(), c.getName(), ADVANCE_ONLY))
                 .toList();
@@ -79,7 +79,8 @@ class ChainedAiChat implements AiChat {
                 options.getToolLimitLearner(),
                 options.getSyncCallDeadline(),
                 options.getSyncAnsweredBy(),
-                options.getEmptyResponseDiagnosticSink());
+                options.getEmptyResponseDiagnosticSink(),
+                options.getDiscardedResponseSink());
     }
 
     @Override

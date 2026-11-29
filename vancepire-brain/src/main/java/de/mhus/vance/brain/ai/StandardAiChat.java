@@ -119,8 +119,11 @@ public class StandardAiChat implements AiChat {
             throw new IllegalArgumentException("sync ChatModel is null for '" + name + "' — an AiChat must carry "
                     + "both a sync and a streaming model");
         }
-        this.sync = maybeSanitize(wrapSync(name, sync, options), sanitizer, stripThinkTags, messageParser);
-        this.streaming = wrapStreaming(name, streaming, options, messageParser);
+        // Outermost on both sides: whatever the engines receive has no runaway repeats in it.
+        this.sync = new RepeatedToolCallChatModel(
+                maybeSanitize(wrapSync(name, sync, options), sanitizer, stripThinkTags, messageParser), name);
+        StreamingChatModel stacked = wrapStreaming(name, streaming, options, messageParser);
+        this.streaming = stacked == null ? null : new RepeatedToolCallStreamingChatModel(stacked, name);
         this.options = options;
     }
 
@@ -143,7 +146,8 @@ public class StandardAiChat implements AiChat {
                 options.getToolLimitLearner(),
                 options.getSyncCallDeadline(),
                 options.getSyncAnsweredBy(),
-                options.getEmptyResponseDiagnosticSink());
+                options.getEmptyResponseDiagnosticSink(),
+                options.getDiscardedResponseSink());
     }
 
     /**
@@ -191,7 +195,8 @@ public class StandardAiChat implements AiChat {
                 List.of(new ChainEntry(logged, name, RetryPolicy.DEFAULT)),
                 options.getUserNotifier(),
                 options.getToolLimitLearner(),
-                options.getEmptyResponseDiagnosticSink());
+                options.getEmptyResponseDiagnosticSink(),
+                options.getDiscardedResponseSink());
         return SanitizingStreamingChatModel.wrapIfNeeded(resilient, messageParser);
     }
 

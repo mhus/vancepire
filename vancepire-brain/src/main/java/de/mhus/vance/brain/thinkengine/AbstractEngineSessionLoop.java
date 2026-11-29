@@ -383,13 +383,16 @@ public abstract class AbstractEngineSessionLoop {
 
     private ToolLoopResult runToolLoop(
             AiChat aiChat,
-            List<ToolSpecification> toolSpecs,
-            ContextToolsApi tools,
+            List<ToolSpecification> initialToolSpecs,
+            ContextToolsApi initialTools,
             List<ChatMessage> messages,
             ThinkEngineContext ctx,
             ThinkProcessDocument process,
             LoopLimits limits,
             String modelAlias) {
+        // Mutable within the turn: activating a deferred tool widens the manifest.
+        List<ToolSpecification> toolSpecs = initialToolSpecs;
+        ContextToolsApi tools = initialTools;
         String engine = engineName();
         String bestFreeText = "";
         ToolLoopSafetyNet net = new ToolLoopSafetyNet(limits, thinkProcessService, process.getId());
@@ -459,6 +462,11 @@ public abstract class AbstractEngineSessionLoop {
             for (ToolExecutionRequest call : calls) {
                 String result = invokeOne(tools, call, process.getId());
                 messages.add(ToolExecutionResultMessage.from(call, result));
+            }
+            // A deferred tool activated in this batch has to be in the next round's manifest.
+            if (ContextToolsApi.activatesTools(calls)) {
+                tools = ctx.tools();
+                toolSpecs = tools.primaryAsLc4j();
             }
             net.afterToolBatch(calls);
         }

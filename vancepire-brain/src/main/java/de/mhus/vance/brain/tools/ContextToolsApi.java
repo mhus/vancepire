@@ -5,7 +5,9 @@ import de.mhus.vance.api.tools.ToolSpec;
 import de.mhus.vance.brain.history.HistoryTagBuilder;
 import de.mhus.vance.brain.history.HistoryTagSink;
 import de.mhus.vance.brain.recipe.RecipeResolver.ToolFilter;
+import de.mhus.vance.brain.thinkengine.WorkerEngineTools;
 import de.mhus.vance.brain.tools.budget.ToolBudget;
+import de.mhus.vance.brain.tools.budget.ToolFamily;
 import de.mhus.vance.brain.tools.budget.ToolTriage;
 import de.mhus.vance.shared.toolhealth.ToolHealthDocument;
 import de.mhus.vance.shared.toolhealth.ToolHealthService;
@@ -13,6 +15,7 @@ import de.mhus.vance.toolpack.Tool;
 import de.mhus.vance.toolpack.ToolBus;
 import de.mhus.vance.toolpack.ToolException;
 import de.mhus.vance.toolpack.ToolInvocationContext;
+import de.mhus.vance.toolpack.ToolLabels;
 import de.mhus.vance.toolpack.ToolTeasers;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import java.time.Instant;
@@ -110,6 +113,14 @@ public final class ContextToolsApi implements ToolBus {
      * floor makes the declaration optional, not wrong.
      */
     public static final Set<String> MANDATORY_TOOLS = Set.of("tool_list", "tool_description");
+
+    /** True when the batch activated deferred tools — the manifest of the next round has to be read again. */
+    public static boolean activatesTools(java.util.List<dev.langchain4j.agent.tool.ToolExecutionRequest> calls) {
+        return calls.stream().anyMatch(c -> "tool_description".equals(c.name()));
+    }
+
+    /** Pool "label" that admits every dispatchable tool, minus {@link WorkerEngineTools#NEVER_FROM_FULL_POOL}. */
+    public static final String POOL_EVERY_TOOL = "*";
 
     private final ToolDispatcher dispatcher;
     private final ToolInvocationContext ctx;
@@ -548,7 +559,7 @@ public final class ContextToolsApi implements ToolBus {
         return renderDiscoveryBlock(
                 stable,
                 "\n\n## Available deferred tools\n\n"
-                        + "These tools are listed by name + hint only (full schemas "
+                        + "These tools are listed by name, one family per line (full schemas "
                         + "are kept out of the manifest to save tokens). To use one, "
                         + "activate it first: `tool_description(names=[\"<name>\", "
                         + "...])` — pass every candidate in one call; it returns the "
@@ -578,7 +589,7 @@ public final class ContextToolsApi implements ToolBus {
                 demoted,
                 "\n\n## Tools not in this turn's manifest\n\n"
                         + "These are also available, but their schemas did not fit "
-                        + "the endpoint's tool limit this turn. Same protocol as the "
+                        + "this turn's tool budget. Same protocol as the "
                         + "deferred tools above: activate with "
                         + "`tool_description(names=[\"<name>\", ...])` and call it once "
                         + "it appears in your manifest. Never call a name your "
@@ -635,7 +646,27 @@ public final class ContextToolsApi implements ToolBus {
                 sb.append('\n').append(h).append("\n");
             }
             sb.append('\n');
-            for (ToolDispatcher.Resolved r : packTools) {
+            appendToolNames(sb, packKey, packTools);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * One line per tool family, names only: with several hundred tools a line with a hint each costs more than
+     * the schemas it was meant to save. Names are self-describing; {@code how_do_i} and {@code tool_description}
+     * give the rest. A family of one keeps its hint — it costs a single line either way.
+     */
+    private static void appendToolNames(
+            StringBuilder sb, String packKey, java.util.List<ToolDispatcher.Resolved> tools) {
+        java.util.LinkedHashMap<String, java.util.List<ToolDispatcher.Resolved>> families =
+                new java.util.LinkedHashMap<>();
+        for (ToolDispatcher.Resolved r : tools) {
+            String family = packKey.isEmpty() ? ToolFamily.of(r.tool().name()) : packKey;
+            families.computeIfAbsent(family, k -> new java.util.ArrayList<>()).add(r);
+        }
+        for (java.util.List<ToolDispatcher.Resolved> members : families.values()) {
+            if (members.size() == 1) {
+                ToolDispatcher.Resolved r = members.get(0);
                 ToolSpec spec = r.tool().toSpec(r.source().sourceId());
                 String hint =
                         spec.getSearchHint() == null || spec.getSearchHint().isBlank()
@@ -646,9 +677,14 @@ public final class ContextToolsApi implements ToolBus {
                         .append("` — ")
                         .append(hint)
                         .append('\n');
+                continue;
             }
+            sb.append("- ")
+                    .append(members.stream()
+                            .map(r -> r.tool().name())
+                            .collect(java.util.stream.Collectors.joining(", ")))
+                    .append('\n');
         }
-        return sb.toString();
     }
 
     /**
@@ -1142,7 +1178,12 @@ public final class ContextToolsApi implements ToolBus {
                 bc.hints().dropFirstFamilies());
         Set<String> floor = new LinkedHashSet<>(MANDATORY_TOOLS);
         floor.retainAll(mergedPrimary);
-        ToolTriage.Result triaged = ToolTriage.apply(mergedPrimary, activatedIn, floor, hints, bc.budget());
+        ToolTriage.Result triaged = ToolTriage.apply(
+                mergedPrimary,
+                activatedIn,
+                floor,
+                hints,
+                withSchemaSizes(bc.budget(), dispatcher, ctx, mergedPrimary, activatedIn));
         if (!triaged.changed()) {
             return copyWith(mergedAllowed, mergedPrimary, deferredIn, activatedIn);
         }
@@ -1483,7 +1524,14 @@ public final class ContextToolsApi implements ToolBus {
                 String name = r.tool().name();
                 if (pool.contains(name) || !rolesPermit(r, effectiveRoles)) continue;
                 Set<String> labels = r.tool().labels();
-                if (labels == null || java.util.Collections.disjoint(labels, toolPoolLabels)) continue;
+                boolean labelled = labels != null
+                        && (labels.contains(ToolLabels.WORKER)
+                                || !java.util.Collections.disjoint(labels, toolPoolLabels));
+                if (toolPoolLabels.contains(POOL_EVERY_TOOL)) {
+                    if (!labelled && WorkerEngineTools.NEVER_FROM_FULL_POOL.contains(name)) continue;
+                } else if (labels == null || java.util.Collections.disjoint(labels, toolPoolLabels)) {
+                    continue;
+                }
                 pool.add(name);
                 admittedByPool.add(name);
             }
@@ -1598,8 +1646,9 @@ public final class ContextToolsApi implements ToolBus {
         if (budget != null && budget.hasLimit()) {
             Set<String> floor = new LinkedHashSet<>(MANDATORY_TOOLS);
             floor.retainAll(primary);
+            ToolBudget sized = withSchemaSizes(budget, dispatcher, ctx, primary, activated);
             ToolTriage.Result triaged =
-                    ToolTriage.apply(primary, activated, floor, hintsFrom(filter, familyHints), budget);
+                    ToolTriage.apply(primary, activated, floor, hintsFrom(filter, familyHints), sized);
             if (triaged.changed()) {
                 Set<String> cut = new LinkedHashSet<>(triaged.demoted());
                 cut.retainAll(primary);
@@ -1629,6 +1678,27 @@ public final class ContextToolsApi implements ToolBus {
      * author made about what to give up first — on the engines with the
      * widest surface, which are exactly the ones the cut hits.
      */
+    /** {@code budget} with the estimated schema size of every tool that would ship in the manifest. */
+    private static ToolBudget withSchemaSizes(
+            ToolBudget budget,
+            ToolDispatcher dispatcher,
+            ToolInvocationContext ctx,
+            Set<String> primary,
+            Set<String> activated) {
+        if (budget.maxSchemaTokens() <= 0) return budget;
+        java.util.Map<String, Integer> tokens = new java.util.HashMap<>();
+        for (ToolDispatcher.Resolved r : dispatcher.resolveAll(ctx)) {
+            String name = r.tool().name();
+            if (!primary.contains(name) && !activated.contains(name)) continue;
+            // Four characters per token is rough, and only the proportions matter for the cut.
+            int chars = name.length()
+                    + String.valueOf(r.tool().description()).length()
+                    + String.valueOf(r.tool().paramsSchema()).length();
+            tokens.put(name, chars / 4);
+        }
+        return budget.withSchemaTokens(tokens);
+    }
+
     /** Every required role of the resolved tool is carried by the engine. */
     private static boolean rolesPermit(ToolDispatcher.Resolved r, Set<String> effectiveRoles) {
         Set<String> required = r.tool().requiresEngineRoles();
@@ -1662,7 +1732,8 @@ public final class ContextToolsApi implements ToolBus {
     private static void logDemotion(
             ToolInvocationContext ctx, ToolTriage.Result triaged, int surfaceBefore, ToolBudget budget) {
         log.info(
-                "Tool-surface budget: {} → {} schemas (maxTools={} reserved={}) "
+                "Tool-surface budget: {} → {} schemas (maxTools={} reserved={} maxSchemaTokens="
+                        + budget.maxSchemaTokens() + ") "
                         + "tenant='{}' project='{}' process='{}' — demoted {} tool(s) "
                         + "in families {} to deferred; still reachable via tool_list",
                 surfaceBefore,

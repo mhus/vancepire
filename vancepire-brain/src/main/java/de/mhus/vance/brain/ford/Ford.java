@@ -783,7 +783,10 @@ public class Ford implements ThinkEngine {
             // A skill activated mid-turn brings its tools: into this turn —
             // its instructions already came back as the tool result, its
             // tools must be callable on the next round, not the next turn.
-            if (calls.stream().anyMatch(c -> SkillTurnSupport.ACTIVATE_TOOL.equals(c.name()))) {
+            // The same holds for a deferred tool the model just activated: without a fresh manifest it is
+            // never offered, and the model keeps asking for its description.
+            if (ContextToolsApi.activatesTools(calls)
+                    || calls.stream().anyMatch(c -> SkillTurnSupport.ACTIVATE_TOOL.equals(c.name()))) {
                 ThinkProcessDocument fresh =
                         thinkProcessService.findById(process.getId()).orElse(process);
                 tools = ctx.tools()
@@ -976,7 +979,18 @@ public class Ford implements ThinkEngine {
         if (memoryBlock != null && !memoryBlock.isBlank()) {
             base = base + "\n\n" + memoryBlock;
         }
+        // Deferred-tool discovery (the §14 contract): what is held back from the manifest is named here, so
+        // the worker knows what it can activate.
+        String discoveryBlock = tools == null ? "" : tools.discoveryBlockMarkdown();
+        if (!discoveryBlock.isBlank()) {
+            base = base + discoveryBlock;
+        }
         messages.add(SystemMessage.from(base));
+        // Budget-demoted half is dynamic, so a changed ranking does not bust the cached prefix.
+        String demotedBlock = tools == null ? "" : tools.demotedDiscoveryBlockMarkdown();
+        if (!demotedBlock.isBlank()) {
+            messages.add(de.mhus.vance.brain.ai.VanceSystemMessage.dynamic(demotedBlock));
+        }
         // Pack-level tool usage notes — see ContextToolsApi.activePromptHints.
         // Fires only when a reachable tool's ServerToolConfig.promptHint
         // is non-empty (Jira: "cloudId is auto-injected", etc.).

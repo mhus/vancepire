@@ -33,6 +33,28 @@ public final class WorkerEngineTools {
     /** Labels the worker engines take into their pool. */
     public static final Set<String> POOL_LABELS = Set.of(ToolLabels.WORKER);
 
+    /**
+     * What a worker with the full pool ({@code toolPool: all}) still does not get unless the tool is released for
+     * workers by label: the destructive and lifecycle operations Arthur keeps off his own surface (recipe
+     * {@code arthur}, {@code _destructive_excludes}).
+     */
+    public static final Set<String> NEVER_FROM_FULL_POOL = Set.of(
+            "doc_purge",
+            "doc_delete",
+            "doc_restore",
+            "rag_create",
+            "rag_delete",
+            "kit_apply",
+            "kit_install",
+            "kit_update",
+            "kit_export",
+            "kit_promote",
+            "kit_source_create",
+            "kit_source_validate",
+            "runner_file_delete",
+            "peer_notify",
+            "foreign_doc_move");
+
     /** The shared worker core — see the class doc. */
     public static final Set<String> CORE;
 

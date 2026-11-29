@@ -30,6 +30,13 @@ import java.util.Map;
  *                          observed rather than guessed.
  * @param usage             {@code toolName → demand count} in this
  *                          project/tenant. Weak signal, ordering only.
+ * @param maxSchemaTokens   soft budget for the estimated tokens of the
+ *                          schemas in the manifest, independent of any
+ *                          endpoint cap. {@code <= 0} disables it.
+ *                          Families that do not fit move to the deferred
+ *                          block; the mandatory floor and activated tools
+ *                          stay whatever they cost.
+ * @param schemaTokens      {@code toolName → estimated schema tokens}
  * @param maxActivated      how many activated deferred tools may hold a
  *                          top-class slot. Beyond that, the oldest
  *                          activations compete in the lowest class —
@@ -44,7 +51,9 @@ public record ToolBudget(
         int reserved,
         Map<String, Instant> activationRecency,
         Map<String, Long> usage,
-        int maxActivated) {
+        int maxActivated,
+        int maxSchemaTokens,
+        Map<String, Integer> schemaTokens) {
 
     /** No limit known — {@link ToolTriage} leaves the surface untouched. */
     public static final ToolBudget UNLIMITED = new ToolBudget(0, 0, Map.of(), Map.of(), 0);
@@ -54,6 +63,23 @@ public record ToolBudget(
         usage = usage == null ? Map.of() : Map.copyOf(usage);
         if (reserved < 0) reserved = 0;
         if (maxActivated < 0) maxActivated = 0;
+        if (maxSchemaTokens < 0) maxSchemaTokens = 0;
+        schemaTokens = schemaTokens == null ? Map.of() : Map.copyOf(schemaTokens);
+    }
+
+    /** Count budget only — no schema-token budget. */
+    public ToolBudget(
+            int maxTools,
+            int reserved,
+            Map<String, Instant> activationRecency,
+            Map<String, Long> usage,
+            int maxActivated) {
+        this(maxTools, reserved, activationRecency, usage, maxActivated, 0, Map.of());
+    }
+
+    /** The same budget with the schema sizes of the surface at hand. */
+    public ToolBudget withSchemaTokens(Map<String, Integer> tokens) {
+        return new ToolBudget(maxTools, reserved, activationRecency, usage, maxActivated, maxSchemaTokens, tokens);
     }
 
     /**
@@ -64,13 +90,18 @@ public record ToolBudget(
         this(maxTools, reserved, Map.of(), Map.of(), 0);
     }
 
-    /** Is a cap configured at all? */
+    /** Is anything to be fitted at all — an endpoint cap or a schema-token budget? */
     public boolean hasLimit() {
+        return hasToolCap() || maxSchemaTokens > 0;
+    }
+
+    /** Is an endpoint cap on the number of tools known? */
+    public boolean hasToolCap() {
         return maxTools > 0;
     }
 
     /** Slots available for classified tools, after the reservation. */
     public int effectiveLimit() {
-        return Math.max(0, maxTools - reserved);
+        return hasToolCap() ? Math.max(0, maxTools - reserved) : Integer.MAX_VALUE;
     }
 }

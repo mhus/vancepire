@@ -24,6 +24,15 @@ public class ToolBudgetProperties {
     private boolean enabled = true;
 
     /**
+     * Soft budget for the estimated tokens of the tool schemas sent with a
+     * request, whatever the endpoint would accept: with a few hundred tools
+     * the schemas alone cost tens of thousands of tokens on every call. The
+     * families that do not fit are listed by name and activated on demand.
+     * {@code 0} disables it.
+     */
+    private int maxSchemaTokens = 20_000;
+
+    /**
      * Extra slots held back on top of {@link #externalReserve}.
      *
      * <p>Default 0, and that is not an oversight: every path that grows

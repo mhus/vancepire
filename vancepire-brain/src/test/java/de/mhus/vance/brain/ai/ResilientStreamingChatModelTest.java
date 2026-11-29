@@ -12,6 +12,7 @@ import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import dev.langchain4j.model.output.FinishReason;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -165,6 +166,39 @@ class ResilientStreamingChatModelTest {
         assertThat(primaryCalls.get()).isEqualTo(1);
         assertThat(fallbackCalls.get()).isEqualTo(1);
         assertThat(delivered.get()).isEqualTo("fallback answer");
+    }
+
+    @Test
+    void discardedReplies_areReportedOnce_andTheDeliveredOneIsNot() throws Exception {
+        ChatResponse capped = truncatedEmpty();
+        List<String> discarded = new CopyOnWriteArrayList<>();
+        DiscardedResponseSink sink = (label, request, response) -> {
+            assertThat(response).isSameAs(capped);
+            discarded.add(label);
+        };
+        // Nested the way a fallback chain is built: each model has its own retry layer, one more spans them.
+        StreamingChatModel inner = new ResilientStreamingChatModel(
+                List.of(new ChainEntry(scripted(new AtomicInteger(), capped), "primary", FAST)),
+                null,
+                null,
+                null,
+                sink);
+        ResilientStreamingChatModel outer = new ResilientStreamingChatModel(
+                List.of(
+                        new ChainEntry(inner, "primary", FAST),
+                        new ChainEntry(scripted(new AtomicInteger(), response("fallback answer")), "fallback", FAST)),
+                null,
+                null,
+                null,
+                sink);
+
+        AtomicReference<String> delivered = new AtomicReference<>();
+        CountDownLatch done = new CountDownLatch(1);
+        outer.chat(REQUEST, completeOnly(delivered, done));
+
+        assertThat(done.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(delivered.get()).isEqualTo("fallback answer");
+        assertThat(discarded).containsExactly("primary");
     }
 
     @Test

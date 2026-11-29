@@ -124,7 +124,8 @@ public class ToolBudgetService {
             return ToolBudget.UNLIMITED;
         }
         OptionalInt limit = limitFor(process);
-        if (limit.isEmpty()) {
+        int maxSchemaTokens = Math.max(0, properties.getMaxSchemaTokens());
+        if (limit.isEmpty() && maxSchemaTokens == 0) {
             return ToolBudget.UNLIMITED;
         }
         int reserved = Math.max(0, properties.getExternalReserve()) + Math.max(0, properties.getActivationHeadroom());
@@ -134,11 +135,13 @@ public class ToolBudgetService {
         // frozenDemand for why the per-turn counters must not re-rank.
         Map<String, Long> demand = frozenDemand(process, projectId);
         return new ToolBudget(
-                limit.getAsInt(),
+                limit.orElse(0),
                 reserved,
                 activationRecency == null ? Map.of() : activationRecency,
                 demand,
-                properties.getMaxActivatedTools());
+                properties.getMaxActivatedTools(),
+                maxSchemaTokens,
+                Map.of());
     }
 
     /**

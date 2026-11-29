@@ -100,6 +100,9 @@ public interface ThinkEngine {
      */
     String PARAM_TOOL_POOL = "toolPool";
 
+    /** {@link #PARAM_TOOL_POOL} value that widens a worker's pool to every tool (see {@code WorkerEngineTools}). */
+    String TOOL_POOL_ALL = "all";
+
     /**
      * Tool labels whose tools join this engine's surface on top of
      * {@link #allowedTools()}. The allow-set stays the engine's core — the

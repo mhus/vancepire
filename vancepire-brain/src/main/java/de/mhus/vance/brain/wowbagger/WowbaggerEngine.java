@@ -489,13 +489,16 @@ public class WowbaggerEngine implements ThinkEngine {
      */
     private TurnOutcome runToolLoop(
             AiChat aiChat,
-            List<ToolSpecification> toolSpecs,
-            ContextToolsApi tools,
+            List<ToolSpecification> initialToolSpecs,
+            ContextToolsApi initialTools,
             List<ChatMessage> messages,
             ThinkEngineContext ctx,
             ThinkProcessDocument process,
             LoopLimits limits,
             String modelAlias) {
+        // Mutable within the turn: activating a deferred tool widens the manifest.
+        List<ToolSpecification> toolSpecs = initialToolSpecs;
+        ContextToolsApi tools = initialTools;
         String bestFreeText = "";
         ToolLoopSafetyNet net = new ToolLoopSafetyNet(limits, thinkProcessService, process.getId(), POLLING_TOOLS);
         for (int iter = 0; ; iter++) {
@@ -552,6 +555,12 @@ public class WowbaggerEngine implements ThinkEngine {
             for (ToolExecutionRequest call : calls) {
                 String result = invokeOne(tools, call, process.getId());
                 messages.add(ToolExecutionResultMessage.from(call, result));
+            }
+            // A deferred tool activated in this batch has to be in the next round's manifest.
+            if (ContextToolsApi.activatesTools(calls)) {
+                tools = ctx.tools()
+                        .withAdditional(skillTurnSupport.turnTools(process, skillTurnSupport.resolveActive(process)));
+                toolSpecs = tools.primaryAsLc4j();
             }
             net.afterToolBatch(calls);
         }

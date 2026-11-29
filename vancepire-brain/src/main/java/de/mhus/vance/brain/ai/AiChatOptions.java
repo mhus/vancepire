@@ -212,6 +212,13 @@ public class AiChatOptions {
     private @Nullable EmptyResponseDiagnosticSink emptyResponseDiagnosticSink;
 
     /**
+     * Told about every empty reply the resilient layer replaces, so a running
+     * token total can include it. {@link EngineChatFactory} wires it to the
+     * progress counter; {@code null} for chats nobody watches.
+     */
+    private @Nullable DiscardedResponseSink discardedResponseSink;
+
+    /**
      * Where to place the {@code cache_control} marker on the
      * outbound request. Default {@link CacheBoundary#SYSTEM_AND_TOOLS_AND_TAIL}
      * — system + tools cached, plus a marker on the conversation history where

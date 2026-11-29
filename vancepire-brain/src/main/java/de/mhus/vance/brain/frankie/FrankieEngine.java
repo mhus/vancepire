@@ -420,8 +420,8 @@ public class FrankieEngine implements ThinkEngine {
                                     bundle.primaryConfig().provider()),
                             modelInfo.capabilities())
                     : null;
-            List<ChatMessage> messages =
-                    buildPromptMessages(process, chatLog, extras, drained, activeSkills, modelInfo, attachmentContext);
+            List<ChatMessage> messages = buildPromptMessages(
+                    process, chatLog, extras, drained, activeSkills, modelInfo, attachmentContext, tools);
 
             // Turn-start compaction: identical to Arthur/Eddie/Ford.
             // Trigger ratio uses outgoing prompt vs model context window;
@@ -438,7 +438,7 @@ public class FrankieEngine implements ThinkEngine {
                         cr0.summaryChars(),
                         cr0.memoryId());
                 messages = buildPromptMessages(
-                        process, chatLog, extras, drained, activeSkills, modelInfo, attachmentContext);
+                        process, chatLog, extras, drained, activeSkills, modelInfo, attachmentContext, tools);
             }
 
             // Context-scaled streaming timeout: rebuild the chat model with
@@ -549,7 +549,7 @@ public class FrankieEngine implements ThinkEngine {
                             cr.memoryId());
                     List<ChatMessage> inflightTail = new ArrayList<>(messages.subList(anchorSize, messages.size()));
                     messages = buildPromptMessages(
-                            process, chatLog, extras, drained, activeSkills, modelInfo, attachmentContext);
+                            process, chatLog, extras, drained, activeSkills, modelInfo, attachmentContext, tools);
                     anchorSize = messages.size();
                     messages.addAll(inflightTail);
                 }
@@ -987,7 +987,8 @@ public class FrankieEngine implements ThinkEngine {
             List<SteerMessage> turnUserInputs,
             List<ResolvedSkill> activeSkills,
             @Nullable ModelInfo modelInfo,
-            AttachedUserMessageComposer.@Nullable Context attachmentContext) {
+            AttachedUserMessageComposer.@Nullable Context attachmentContext,
+            ContextToolsApi tools) {
         List<ChatMessage> messages = new ArrayList<>();
         // Per-turn client context: which app the reader has open, the
         // bound document and selection, voice mode, inbox thread, collab.
@@ -1014,7 +1015,18 @@ public class FrankieEngine implements ThinkEngine {
         if (memoryBlock != null && !memoryBlock.isBlank()) {
             base = base + "\n\n" + memoryBlock;
         }
+        // Deferred-tool discovery (the §14 contract): what is held back from the manifest is named here, so
+        // the worker knows what it can activate.
+        String discoveryBlock = tools.discoveryBlockMarkdown();
+        if (!discoveryBlock.isBlank()) {
+            base = base + discoveryBlock;
+        }
         messages.add(SystemMessage.from(base));
+        // Budget-demoted half is dynamic, so a changed ranking does not bust the cached prefix.
+        String demotedBlock = tools.demotedDiscoveryBlockMarkdown();
+        if (!demotedBlock.isBlank()) {
+            messages.add(de.mhus.vance.brain.ai.VanceSystemMessage.dynamic(demotedBlock));
+        }
         String skillSection = skillPromptComposer.compose(
                 activeSkills, ctxBuilder.build(), de.mhus.vance.brain.skill.SkillTurnSupport.rawArgsByName(process));
         if (skillSection != null && !skillSection.isBlank()) {

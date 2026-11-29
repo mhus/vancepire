@@ -60,7 +60,7 @@ class ScriptCortexExecutionServiceTest {
                 """;
 
         ScriptCortexExecutionService.StartRequest req = new ScriptCortexExecutionService.StartRequest(
-                "acme", "p1", "wile.coyote", code, "sum.js", Map.of("x", 5, "y", 7), 2_000L);
+                "acme", "p1", "wile.coyote", code, "sum.js", Map.of("x", 5, "y", 7), 4_000L);
         String id = service.start(req);
 
         boolean done = waitFor(

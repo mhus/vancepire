@@ -87,6 +87,43 @@ class ResilientChatModelTest {
         return new SyncChainEntry(model, label, FAST);
     }
 
+    // ──────────────────── discarded replies ────────────────────
+
+    @Test
+    void every_replaced_empty_reply_is_reported_and_the_delivered_one_is_not() {
+        List<String> discarded = new ArrayList<>();
+        ResilientChatModel model = new ResilientChatModel(
+                List.of(entry("openai:a", scripted(new AtomicInteger(), empty(), empty(), response("ok")))),
+                null,
+                null,
+                null,
+                null,
+                null,
+                (label, request, reply) -> discarded.add(label));
+
+        assertThat(model.chat(REQUEST).aiMessage().text()).isEqualTo("ok");
+        assertThat(discarded).containsExactly("openai:a", "openai:a");
+    }
+
+    @Test
+    void a_chain_that_ends_empty_does_not_report_the_reply_it_delivers() {
+        List<String> discarded = new ArrayList<>();
+        ResilientChatModel model = new ResilientChatModel(
+                List.of(
+                        entry("openai:a", scripted(new AtomicInteger(), truncatedEmpty())),
+                        entry("openai:b", scripted(new AtomicInteger(), truncatedEmpty()))),
+                null,
+                null,
+                null,
+                null,
+                null,
+                (label, request, reply) -> discarded.add(label));
+
+        model.chat(REQUEST);
+
+        assertThat(discarded).containsExactly("openai:a");
+    }
+
     // ──────────────────── retry within one entry ────────────────────
 
     @Test

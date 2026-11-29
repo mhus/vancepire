@@ -108,6 +108,11 @@ public final class ToolLoopSafetyNet {
     }
 
     private boolean isPollingOnly(List<ToolExecutionRequest> calls) {
+        return isPollingOnly(calls, pollingTools);
+    }
+
+    /** True when every call of a non-empty batch only polls a running job. */
+    public static boolean isPollingOnly(List<ToolExecutionRequest> calls, Set<String> pollingTools) {
         if (calls.isEmpty()) {
             return false;
         }
@@ -154,7 +159,7 @@ public final class ToolLoopSafetyNet {
      * called the same tools with the same arguments N times in a row. A
      * threshold of {@code 0} disables the net.
      */
-    static boolean isIdleStuck(Deque<String> recentHashes, String batchHash, int threshold) {
+    public static boolean isIdleStuck(Deque<String> recentHashes, String batchHash, int threshold) {
         if (threshold <= 0) return false;
         recentHashes.addLast(batchHash);
         while (recentHashes.size() > threshold) {
@@ -167,7 +172,8 @@ public final class ToolLoopSafetyNet {
         return true;
     }
 
-    private static String hash(List<ToolExecutionRequest> calls) {
+    /** Identity of a batch for the idle-stuck net: names and arguments, in order. */
+    public static String hash(List<ToolExecutionRequest> calls) {
         StringBuilder sb = new StringBuilder();
         for (ToolExecutionRequest c : calls) {
             sb.append(c.name())

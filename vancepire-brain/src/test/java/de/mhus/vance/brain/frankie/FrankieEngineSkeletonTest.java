@@ -108,6 +108,8 @@ class FrankieEngineSkeletonTest {
         lenient().when(engineChatFactory.forProcess(any(), any(), any(), any())).thenReturn(bundle);
 
         lenient().when(tools.primaryAsLc4j()).thenReturn(List.of());
+        lenient().when(tools.discoveryBlockMarkdown()).thenReturn("");
+        lenient().when(tools.demotedDiscoveryBlockMarkdown()).thenReturn("");
         // Skills add no extra tools by default — the per-turn allow-set
         // stays untouched. `withAdditional(empty)` returns `this`.
         lenient().when(tools.withAdditional(any())).thenReturn(tools);
