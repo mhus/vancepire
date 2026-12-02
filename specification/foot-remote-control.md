@@ -1,227 +1,224 @@
 # Vancetope — Foot Remote Control
 
-> Fernsteuerung laufender CLI-Clients über den bestehenden Brain-WebSocket.
-> Siehe auch: [live-ws](live-ws.md) (Envelope, Kanal-Inventar),
-> [foot-sandbox](foot-sandbox.md) (Permission-Gate, dessen Prompt hier remote
-> beantwortbar wird), [signals-channel](signals-channel.md) (dieselbe
-> Kanal-Bauform).
-> Status: v1 gebaut, im Browser noch nicht verifiziert.
+> Remote control of running CLI clients via the existing brain WebSocket.
+> See also: [live-ws](live-ws.md) (envelope, channel inventory),
+> [foot-sandbox](foot-sandbox.md) (permission gate whose prompt becomes
+> answerable remotely here), [signals-channel](signals-channel.md) (the same
+> channel design).
+> Status: v1 built, not yet verified in the browser.
 
-> Herleitung, verworfene Wege und Abweichungen beim Bauen:
+> Derivation, rejected paths and deviations during the build:
 > planning/archive/foot-remote-control.md.
 
 ---
 
-## 1. Wofür
+## 1. What for
 
-Foot läuft auf dem Laptop und arbeitet. Der Mensch ist unterwegs. Remote Control
-macht sichtbar, was der Client gerade tut, und bedienbar, wo er **wartet**.
+Foot runs on the laptop and works. The human is on the go. Remote control
+makes visible what the client is currently doing, and operable where it is **waiting**.
 
-Der wertvolle Moment ist nicht das Tippen einer Chat-Nachricht, sondern eine
-offene Sandbox-Rückfrage: `client_exec_run` will etwas tun, wofür keine Regel
-existiert, und ohne Antwort verfällt sie nach 25 Sekunden in ein Deny. Genau
-diese Stelle ist vom Handy aus erreichbar.
+The valuable moment is not typing a chat message, but an
+open sandbox prompt: `client_exec_run` wants to do something for which no rule
+exists, and without an answer it lapses into a deny after 25 seconds. Exactly
+this point is reachable from the phone.
 
-## 2. Was es nicht ist
+## 2. What it is not
 
-**Kein Terminal-Mirror.** Übertragen werden *Zeilen* (`ChatTerminal.Line` mit
-Level und Sequenznummer), kein ANSI-Byte-Strom. Foot betreibt kein PTY; für
-einen echten Mirror müsste es unter einen PTY-Master gehängt werden. Der einzige
-Zugewinn eines Terminal-Emulators wäre die Lanterna-Vollbild-UI — und die ist
-remote bewusst gesperrt (§6).
+**No terminal mirror.** *Lines* are transmitted (`ChatTerminal.Line` with
+level and sequence number), no ANSI byte stream. Foot operates no PTY; for
+a real mirror it would have to be hung under a PTY master. The only
+gain of a terminal emulator would be the Lanterna fullscreen UI — and that is
+deliberately locked remotely (§6).
 
-Konsequenz für die Oberfläche: ein `<pre>` in Monospace, eingefärbt nach
-`level` mit dem Theme der Web-UI. **Keine `xterm.js`-Abhängigkeit.**
+Consequence for the surface: a `<pre>` in monospace, colored by
+`level` with the theme of the web UI. **No `xterm.js` dependency.**
 
-## 3. Kanal
+## 3. Channel
 
-Ein eigener Live-WS-Channel **`clients`** (`LiveChannels.CLIENTS`), nicht
-`control` — der ist laut [live-ws](live-ws.md) §3.1 für Keepalive,
-Auth-Refresh und Capability-Handshake reserviert.
+A Live-WS channel of its own **`clients`** (`LiveChannels.CLIENTS`), not
+`control` — which per [live-ws](live-ws.md) §3.1 is reserved for keepalive,
+auth refresh and capability handshake.
 
-Alle Frames sind **Notifications**. Es gibt kein Request/Reply und damit kein
-Cross-Pod-RPC; die Wirkung eines Kommandos erscheint im Ausgabestrom, den der
-Watcher ohnehin abonniert hat.
+All frames are **notifications**. There is no request/reply and thus no
+cross-pod RPC; the effect of a command appears in the output stream that the
+watcher has subscribed to anyway.
 
-| Richtung | Frame | Zweck |
+| Direction | Frame | Purpose |
 |---|---|---|
-| foot → brain | `client-announce` | Nach jedem WELCOME: clientId, Label, Version, Capabilities |
-| foot → brain | `client-heartbeat` | Roster-TTL auffrischen; Nutzlast ist der State |
-| foot → brain → watcher | `client-output` | Zeilen-Batch mit `seq` |
-| foot → brain → watcher | `client-state` | Verbindung, Session, UI-Modus, busy |
-| foot → brain → watcher | `client-prompt` | Client wartet auf eine Antwort |
-| watcher → brain | `client-list` | Roster anfordern → Antwort `client-roster` |
-| watcher → brain → foot | `client-attach` / `client-detach` | Output-Streaming an/aus, Replay ab `sinceSeq` |
-| watcher → brain → foot | `client-input` | Eine Zeile, wie am JLine-Prompt getippt |
-| watcher → brain → foot | `client-interrupt` | Pause bzw. Stop |
+| foot → brain | `client-announce` | After every WELCOME: clientId, label, version, capabilities |
+| foot → brain | `client-heartbeat` | Refresh roster TTL; payload is the state |
+| foot → brain → watcher | `client-output` | Line batch with `seq` |
+| foot → brain → watcher | `client-state` | Connection, session, UI mode, busy |
+| foot → brain → watcher | `client-prompt` | Client waits for an answer |
+| watcher → brain | `client-list` | Request roster → reply `client-roster` |
+| watcher → brain → foot | `client-attach` / `client-detach` | Output streaming on/off, replay from `sinceSeq` |
+| watcher → brain → foot | `client-input` | One line, as typed at the JLine prompt |
+| watcher → brain → foot | `client-interrupt` | Pause or stop |
 
-## 4. Session- und projektunabhängig
+## 4. Independent of session and project
 
-Ein Client ist erreichbar, **sobald sein WebSocket steht** — ohne gebundene
-Session, ohne Projekt. Das ist keine Bequemlichkeit, sondern Voraussetzung: ein
-foot, der gerade arbeitet, soll bedienbar sein, egal woran.
+A client is reachable **as soon as its WebSocket stands** — without a bound
+session, without a project. This is not a convenience, but a prerequisite: a
+foot that is currently working should be operable, no matter on what.
 
-Präzedenzfall ist `profile=daemon`, das sich schon immer ohne Session
-registriert hat. Der Unterschied ist der Schlüssel: Daemons sind
-projekt-gescoped, Remote-Clients sind **user-gescoped**.
+The precedent is `profile=daemon`, which has always registered without a session.
+The difference is the key: daemons are
+project-scoped, remote clients are **user-scoped**.
 
-## 6. `clientId` und Reconnect
+## 6. `clientId` and reconnect
 
-`clientId` ist **prozess-stabil**, nicht die WS-Session-Id:
+`clientId` is **process-stable**, not the WS session id:
 
-- Reconnect (auch auf einen anderen Pod) → gleiche Id, der Prozess lebt.
-- Neustart → neue Id. Das ist ehrlich, der Arbeitszustand ist ohnehin weg.
+- Reconnect (also to another pod) → same id, the process lives.
+- Restart → new id. This is honest, the working state is gone anyway.
 
-`ChatTerminal` vergibt pro Zeile eine monotone `seq`, unabhängig vom
-500-Zeilen-Ring. Beim Attach liefert foot ab `sinceSeq` nach; reichte der Ring
-nicht zurück, trägt der Batch `truncated=true` — die Lücke wird **gemeldet**,
-nicht durch eine kürzere Liste kaschiert.
+`ChatTerminal` assigns a monotone `seq` per line, independent of the
+500-line ring. On attach foot delivers from `sinceSeq` onwards; if the ring
+did not reach back, the batch carries `truncated=true` — the gap is **reported**,
+not disguised by a shorter list.
 
-Dasselbe gilt im laufenden Betrieb: die Sende-Warteschlange ist begrenzt, und
-ein Überlauf setzt `truncated` auf dem nächsten Batch. Der Watcher soll die
-Lücke nicht aus einem `seq`-Sprung ableiten müssen — sonst muss jeder Konsument
-Kontinuitätsprüfung korrekt implementieren, und wer es vergisst, zeigt ein
-lückenhaftes Protokoll als vollständig an.
+The same applies during running operation: the send queue is bounded, and
+an overflow sets `truncated` on the next batch. The watcher should not have to
+derive the gap from a `seq` jump — otherwise every consumer has to implement
+the continuity check correctly, and whoever forgets shows a
+gappy log as complete.
 
-Kommandos, die in eine Reconnect-Lücke fallen, sind **verloren und bleiben es**.
-Eine Warteschlange würde ein „ja" auf eine Permission-Abfrage zustellen, die es
-Minuten später nicht mehr gibt.
+Commands that fall into a reconnect gap are **lost and stay lost**.
+A queue would deliver a "yes" to a permission prompt that no longer exists
+minutes later.
 
-## 7. Was remote gesperrt ist
+## 7. What is locked remotely
 
-Während `uiMode == FULLSCREEN` (Lanterna-Excursion) lehnt foot Eingaben ab und
-sagt warum. Zwei Gründe: die Excursion besitzt die TTY exklusiv, JLine liest
-nicht — und ein remote ausgelöstes Vollbild würde den Bildschirm eines Rechners
-kapern, vor dem niemand sitzt.
+While `uiMode == FULLSCREEN` (Lanterna excursion) foot rejects input and
+says why. Two reasons: the excursion owns the TTY exclusively, JLine does not
+read — and a remotely triggered fullscreen would hijack the screen of a machine
+in front of which nobody sits.
 
-Die Ablehnung kommt als Text vom Client (`inputBlockedReason`) und wird
-unverändert angezeigt; die Oberfläche rät nicht.
+The rejection comes as text from the client (`inputBlockedReason`) and is displayed
+unchanged; the surface does not guess.
 
-## 8. Autorisierung
+## 8. Authorization
 
-Sich an einen foot zu hängen ist praktisch Shell-Zugriff auf dessen Maschine.
-Deshalb zwei unabhängige Schranken.
+Attaching to a foot is practically shell access to its machine.
+Therefore two independent barriers.
 
-**Serverseitig: nur der Besitzer.** Der Roster liegt unter der User-Id, ein
-Client eines anderen Nutzers wird also nicht abgelehnt, sondern *nicht gefunden*
-— die Antwort ist `404`, nicht `403`. Hier gilt **kein** Admin-Override; das ist
-die Stelle, an der „Tenant-Admin darf alles" nicht greift.
+**Server-side: only the owner.** The roster lies under the user id, so a
+client of another user is not rejected but *not found*
+— the answer is `404`, not `403`. **No** admin override applies here; this is
+the place where "tenant admin may do everything" does not apply.
 
-Frames **vom Client** werden über die Socket-Bindung des Announce zugeordnet,
-nie über die `clientId` in der Nutzlast. Sonst könnte eine beliebige Verbindung
-die Roster-Zeile eines fremden Clients überschreiben oder Ausgabe fälschen.
+Frames **from the client** are assigned via the socket binding of the announce,
+never via the `clientId` in the payload. Otherwise an arbitrary connection
+could overwrite the roster row of a foreign client or forge output.
 
-**Clientseitig: `vance.remote.mode`.**
+**Client-side: `vance.remote.mode`.**
 
-| Modus | Bedeutung |
+| Mode | Meaning |
 |---|---|
-| `off` | Der Client meldet sich nie an, er ist nicht listbar. `--no-remote-control` |
-| `ask` (Default) | Meldet sich an und streamt Ausgabe, **lehnt Eingabe ab** bis lokal `/remote allow` läuft |
-| `allow` | Nimmt Eingabe sofort an. `--remote-control` — der Modus, den man setzt, *bevor* man weggeht |
+| `off` | The client never announces, it is not listable. `--no-remote-control` |
+| `ask` (default) | Announces and streams output, **rejects input** until `/remote allow` runs locally |
+| `allow` | Accepts input immediately. `--remote-control` — the mode you set *before* you leave |
 
-Der Modus ist auch **pro Projekt** hinterlegbar — `defaults.remoteControl` in
-`.vancetope/config.yaml`, wie `recipe` oder `sandbox` daneben:
+The mode can also be stored **per project** — `defaults.remoteControl` in
+`.vancetope/config.yaml`, like `recipe` or `sandbox` next to it:
 
 ```yaml
 defaults:
-  remoteControl: allow   # off | ask | allow (true/false als Alias für allow/off)
+  remoteControl: allow   # off | ask | allow (true/false as alias for allow/off)
 ```
 
-Präzedenz wie überall in foot: `application.yaml < .vancetope/config.yaml <
-CLI`. `--remote-control`/`--no-remote-control` schlagen die Datei also.
-Das Feld ist **nullable** und nicht auf `ask` vorbelegt: ein Projekt, das nichts
-sagt, darf einen Client nicht stillschweigend aus einem `allow` zurückholen, das
-`application.yaml` gesetzt hat. Ein unbekannter Wert fällt auf `ask` zurück —
-ein Tippfehler weitet den Zugang nie.
+Precedence as everywhere in foot: `application.yaml < .vancetope/config.yaml <
+CLI`. `--remote-control`/`--no-remote-control` thus beat the file.
+The field is **nullable** and not pre-set to `ask`: a project that says nothing
+must not silently pull a client back from an `allow` that
+`application.yaml` set. An unknown value falls back to `ask` —
+a typo never widens access.
 
-Bewusst **kein** blockierender Prompt beim ersten Attach: der Fall, für den das
-Feature existiert, ist der ohne Menschen davor, und ein Prompt, der dann immer in
-die Ablehnung läuft, ist keine Sicherheitsfrage, sondern eine verzögerte
-Fehlermeldung.
+Deliberately **no** blocking prompt on first attach: the case for which the
+feature exists is the one without a human in front, and a prompt that then always runs into
+rejection is not a security question, but a delayed
+error message.
 
-**Jede angenommene Zeile wird lokal geechot** (`❯ [remote] …`). Ein stiller
-Zweitkanal in ein Terminal, das später jemand liest, ist ausgeschlossen.
+**Every accepted line is echoed locally** (`❯ [remote] …`). A silent
+second channel into a terminal that someone reads later is ruled out.
 
-Zwei Details, die aus derselben Regel folgen:
+Two details that follow from the same rule:
 
-- Ein `client-announce` auf eine `clientId`, die schon einem anderen Nutzer
-  gehört, wird mit `409` abgelehnt. Die Ids sind zufällig genug, dass das kein
-  realistischer Angriff ist — aber die Folge wäre schwer: der Übernehmende
-  besäße den Routing-Eintrag, die Frames des echten Clients gälten als
-  „unangemeldet", und dessen Besitzer käme an die eigene Maschine nicht mehr
-  heran.
-- **`client-detach` ist autorisiert wie jeder andere Watcher-Frame.** Sonst
-  genügte die Kenntnis einer `clientId`, um den Watcher eines Fremden zu lösen
-  und dessen Client verstummen zu lassen.
+- A `client-announce` for a `clientId` that already belongs to another user
+  is rejected with `409`. The ids are random enough that this is no
+  realistic attack — but the consequence would be severe: the taker-over
+  would own the routing entry, the frames of the real client would count as
+  "unannounced", and its owner could no longer reach their own machine.
+- **`client-detach` is authorized like every other watcher frame.** Otherwise
+  knowing a `clientId` would suffice to detach the watcher of a stranger
+  and make their client fall silent.
 
-Die Watcher-Identität (`RemoteAttachRequest.watcherId`) setzt **der Brain** aus
-der Verbindung, nie der Absender. Der Client zählt darüber seine Watcher; ein
-vom Absender gelieferter Wert ließe einen Watcher den anderen abmelden.
+The watcher identity (`RemoteAttachRequest.watcherId`) is set **by the brain** from
+the connection, never by the sender. The client counts its watchers by it; a
+value supplied by the sender would let one watcher sign off the other.
 
 ## 9. Prompts
 
-Blockiert ein Client auf einer Frage, geht ein `client-prompt` an die Watcher —
-mit Text, Betreff und den wählbaren Antworten.
+If a client blocks on a question, a `client-prompt` goes to the watchers —
+with text, subject and the selectable answers.
 
-**Eine Antwort ist eine gewöhnliche Eingabe.** Jede Option trägt die Zeile, die
-sie einreicht (`"1"`…`"4"`); der Client leitet sie über seinen normalen
-Eingabepfad an den wartenden Prompt. Es gibt kein zweites Antwortprotokoll, das
-mit dem Menü aus dem Tritt geraten könnte.
+**An answer is an ordinary input.** Every option carries the line that
+submits it (`"1"`…`"4"`); the client routes it via its normal
+input path to the waiting prompt. There is no second answer protocol that
+could get out of step with the menu.
 
-**Eine Prompt-Antwort läuft aber nicht über den Eingabe-Executor.** Der ist
-einthreadig, und ein Chat-Submit belegt ihn für den ganzen Roundtrip —
-einschließlich des Tool-Calls, dessen Permission-Abfrage auf genau diese Antwort
-wartet. Die Antwort würde sich dahinter einreihen und der Prompt in ein Deny
-laufen. Sie wird deshalb direkt auf dem Socket-Thread zugestellt
-(`ChatInputService.offerToActivePrompt`, nicht-blockierend). Dieselbe Falle
-umgeht `submitFromRepl` seit jeher für den lokalen REPL.
+**A prompt answer does not run via the input executor, however.** That one is
+single-threaded, and a chat submit occupies it for the whole round trip —
+including the tool call whose permission prompt waits for exactly this answer.
+The answer would queue up behind it and the prompt would run into a deny. It is therefore delivered directly on the socket thread
+(`ChatInputService.offerToActivePrompt`, non-blocking). The same trap
+has always been circumvented by `submitFromRepl` for the local REPL.
 
-Weil eine Antwort Eingabe ist, unterliegt sie auch dem Modus-Gate aus §8: in
-`ask` ohne `/remote allow` sind die Knöpfe **deaktiviert**, mit sichtbarer
-Begründung. Ein aktiver Knopf, dessen Ablehnung nur im fernen Terminal landet,
-wäre schlechter als gar keiner.
+Because an answer is input, it is also subject to the mode gate of §8: in
+`ask` without `/remote allow` the buttons are **disabled**, with a visible
+reason. An active button whose rejection lands only in the remote terminal
+would be worse than none at all.
 
-Der Sandbox-Prompt hat dafür **zwei** Anpassungen bekommen:
+The sandbox prompt got **two** adjustments for this:
 
-1. Ein angehängter Watcher gilt als Antwortfläche. Ohne das wäre ein foot ohne
-   Live-Region von unterwegs nie zu entsperren.
-2. Der Timeout folgt der Antwortfläche: 25 s lokal, `vance.remote.prompt-timeout`
-   (Default 5 min) sobald jemand zuschaut. Die 25 s sind auf jemanden an der
-   Tastatur zugeschnitten und würden ablehnen, bevor eine Benachrichtigung
-   gelesen ist.
+1. An attached watcher counts as an answer surface. Without that, a foot without a
+   live region could never be unlocked from the road.
+2. The timeout follows the answer surface: 25 s locally, `vance.remote.prompt-timeout`
+   (default 5 min) as soon as someone is watching. The 25 s are tailored to
+   someone at the keyboard and would reject before a notification is read.
 
-v1 kündigt nur die Permission-Abfrage als Prompt-Karte an; `ask_user` und
-Line-Prompts sind bereits beantwortbar (eine Eingabezeile genügt), erscheinen
-aber noch nicht als eigene Karte.
+v1 announces only the permission prompt as a prompt card; `ask_user` and
+line prompts are already answerable (an input line suffices), but do not yet
+appear as a card of their own.
 
-## 10. Oberfläche
+## 10. Surface
 
-Tab **Clients** neben der Session-Liste im Chat-Editor (`PickerView`). Ein
-laufender Client ist ein *Peer* zur Session — man wechselt zwischen „womit habe
-ich geredet" und „was läuft gerade für mich". Ein eigener eigener HTML-Entry wäre eine
-Seite, die meistens leer ist.
+A **Clients** tab next to the session list in the chat editor (`PickerView`). A
+running client is a *peer* of the session — one switches between "what have
+I talked to" and "what is running for me right now". An HTML entry of its own would be a
+page that is mostly empty.
 
-Liste, Zeilenstrom, Statuszeile, Eingabezeile, Prompt-Karte,
-Pause/Stop/Detach. Der Tab ignoriert die Projektauswahl der Sidebar bewusst.
+List, line stream, status line, input line, prompt card,
+pause/stop/detach. The tab deliberately ignores the project selection of the sidebar.
 
-## 11. Konfiguration
+## 11. Configuration
 
-| Property | Default | Bedeutung |
+| Property | Default | Meaning |
 |---|---|---|
-| `vance.remote.mode` | `ask` | siehe §8 |
-| `vance.remote.heartbeat` | 30 s | Roster-Auffrischung |
-| `vance.remote.flush-interval` | 250 ms | Zeilen-Bündelung |
-| `vance.remote.max-batch-lines` | 200 | Zeilen pro Frame |
-| `vance.remote.prompt-timeout` | 5 min | Prompt-Fenster bei angehängtem Watcher |
-| `vance.remote.roster-heartbeat-ms` (Brain) | 30000 | TTL-Auffrischung der Roster-Keys |
+| `vance.remote.mode` | `ask` | see §8 |
+| `vance.remote.heartbeat` | 30 s | Roster refresh |
+| `vance.remote.flush-interval` | 250 ms | Line batching |
+| `vance.remote.max-batch-lines` | 200 | Lines per frame |
+| `vance.remote.prompt-timeout` | 5 min | Prompt window with an attached watcher |
+| `vance.remote.roster-heartbeat-ms` (brain) | 30000 | TTL refresh of the roster keys |
 
 CLI: `--remote-control`, `--no-remote-control`.
-Projekt: `defaults.remoteControl` in `.vancetope/config.yaml` (siehe §8).
+Project: `defaults.remoteControl` in `.vancetope/config.yaml` (see §8).
 Slash: `/remote status\|allow\|deny\|on\|off`.
 
-## 12. Nicht in v1
+## 12. Not in v1
 
-Kein Terminal-Emulator und kein ANSI. Keine Vollbild-Bedienung. Keine
-Persistenz (kein Ausgabe-Archiv über den Ring hinaus). Keine Freigabe an andere
-Nutzer — nur der Besitzer. **Kein LLM-Tool**: was eine fremde Shell fernsteuert,
-bekommt keinen stillen Agenten-Pfad. Mobile (`vance-fingers`/facelift) folgt.
+No terminal emulator and no ANSI. No fullscreen operation. No
+persistence (no output archive beyond the ring). No sharing with other
+users — only the owner. **No LLM tool**: what remotely controls a foreign shell
+gets no silent agent path. Mobile (`vance-fingers`/facelift) follows.

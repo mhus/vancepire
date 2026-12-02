@@ -1,272 +1,269 @@
 # Vancetope — MCP Server
 
-> Vancetope exponiert sein **eigenes** Tool-Inventar als **MCP-Server** unter
-> `POST /brain/{tenant}/mcp`. Ein externer MCP-Client (Claude Code, Cursor,
-> beliebiger MCP-Host) verbindet sich, ruft `tools/list` und `tools/call` und
-> arbeitet damit im Projekt genauso, wie es der interne LLM tut — dieselben
-> Tools, dieselbe Permission-Kette. Transport ist JSON-RPC 2.0 über Streamable
-> HTTP; Auth ist der bestehende Bearer-JWT.
+> Vancetope exposes its **own** tool inventory as an **MCP server** under
+> `POST /brain/{tenant}/mcp`. An external MCP client (Claude Code, Cursor,
+> any MCP host) connects, calls `tools/list` and `tools/call` and
+> works in the project with it just as the internal LLM does — the same
+> tools, the same permission chain. Transport is JSON-RPC 2.0 over streamable
+> HTTP; auth is the existing bearer JWT.
 >
-> **Abgrenzung:** Dies ist die **Server**-Richtung. Vancetope als MCP-**Client**
-> (Vancetope ruft fremde MCP-Server auf) ist [`mcp-tool-routing.md`](mcp-tool-routing.md)
-> + [`server-tools.md`](server-tools.md). Beide teilen sich den JSON-RPC-Envelope-
-> Code (`McpJsonRpc`).
+> **Distinction:** this is the **server** direction. Vancetope as MCP **client**
+> (Vancetope calls foreign MCP servers) is [`mcp-tool-routing.md`](mcp-tool-routing.md)
+> + [`server-tools.md`](server-tools.md). Both share the JSON-RPC envelope
+> code (`McpJsonRpc`).
 >
-> **Status:** v1 implementiert. Ausgelegt für **geschlossene Testsysteme / interne
-> Netze** — nicht für Internet-Exposition gehärtet (kein API-Key-System, kein
-> Tool-Result-Cap; siehe §8). Login per OAuth (Discovery aus dem 401,
-> Browser-Login + Consent) liefert der OAuth-Server.
+> **Status:** v1 implemented. Designed for **closed test systems / internal
+> networks** — not hardened for internet exposure (no API key system, no
+> tool result cap; see §8). Login via OAuth (discovery from the 401,
+> browser login + consent) is delivered by the OAuth server.
 >
-> Siehe auch: [`live-ws.md`](live-ws.md) · [`permission-system.md`](permission-system.md) · `identity-credentials.md`
+> See also: [`live-ws.md`](live-ws.md) · [`permission-system.md`](permission-system.md) · `identity-credentials.md`
 
-> **Zweite Tür:** Diese Spec beschreibt die **globale** Fläche `POST /brain/{tenant}/mcp`
-> (volles Tool-Inventar, Grenze = Grants des Accounts). Das reglementierte, projektscharfe
-> Gegenstück für externe Agenten — `POST /brain/{tenant}/mcp/{project}`, feste `doc_*`-Allow-List,
-> `_vance/config/mcp-access.yaml`, Integration-Token-Profil `mcp-project` — ist eine eigene Spec:
+> **Second door:** this spec describes the **global** surface `POST /brain/{tenant}/mcp`
+> (full tool inventory, boundary = grants of the account). The regulated, project-precise
+> counterpart for external agents — `POST /brain/{tenant}/mcp/{project}`, fixed `doc_*` allow list,
+> `_vance/config/mcp-access.yaml`, integration token profile `mcp-project` — is a spec of its own:
 > [`mcp-project-access.md`](mcp-project-access.md).
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Ein externer Agent soll Dinge in Vancetope **anlegen und verändern** können —
-Dokumente, Apps (Workbook, Canvasbook), Kits, Ausführungen — ohne dass man die
-71 SPA-orientierten REST-Controller einzeln als Agenten-API dokumentiert.
+An external agent should be able to **create and change** things in Vancetope —
+documents, apps (workbook, canvasbook), kits, executions — without having to document the
+71 SPA-oriented REST controllers individually as an agent API.
 
-Die Einsicht: Vancetope hat sein Agenten-API bereits gebaut. Es heißt **Tools**, nicht
-REST. Das interne Tool-Interface
+The insight: Vancetope has already built its agent API. It is called **tools**, not
+REST. The internal tool interface
 (`Tool`)
-trägt exakt das MCP-Schema — `name`, `description`, JSON-Schema-`paramsSchema`,
-`invoke`. Ein MCP-Server-Adapter muss daher im Kern nur zwei Dinge mappen:
+carries exactly the MCP schema — `name`, `description`, JSON schema `paramsSchema`,
+`invoke`. An MCP server adapter therefore only has to map two things at its core:
 
-- `tools/list` → das Tool-Katalog-Listing des Projekts
-- `tools/call` → eine Tool-Invocation
+- `tools/list` → the tool catalog listing of the project
+- `tools/call` → a tool invocation
 
-Der externe Agent bekommt damit dieselbe Handlungsfläche wie der interne LLM.
-Das ist bewusst deckungsgleich mit der Vancetope-Grundidee: **alles ein Dokument,
-agenten-steuerbar** — die externe Exposition ist keine neue API, sondern eine
-zweite Tür in dieselbe Tool-Ebene.
+The external agent thereby gets the same surface for action as the internal LLM.
+This is deliberately congruent with the Vancetope core idea: **everything is a document,
+agent-controllable** — the external exposure is no new API, but a
+second door into the same tool layer.
 
-## 2. Endpoint & Transport
+## 2. Endpoint & transport
 
-Ein einziger Endpoint, implementiert in
+A single endpoint, implemented in
 `McpServerController`:
 
-| Route | Methode | Zweck |
+| Route | Method | Purpose |
 |-------|---------|-------|
-| `/brain/{tenant}/mcp` | `POST` | JSON-RPC-2.0-Frames (siehe §3) |
-| `/brain/{tenant}/mcp` | `GET` | `405 Method Not Allowed` — es wird **kein** server-initiierter SSE-Stream angeboten (spec-konform) |
+| `/brain/{tenant}/mcp` | `POST` | JSON-RPC 2.0 frames (see §3) |
+| `/brain/{tenant}/mcp` | `GET` | `405 Method Not Allowed` — **no** server-initiated SSE stream is offered (spec-compliant) |
 
-**Transport = MCP „Streamable HTTP".** Jeder POST trägt genau ein JSON-RPC-Frame
-im Body und bekommt genau eine JSON-Antwort (`Content-Type: application/json`).
-Es gibt bewusst **keine** SSE-Upgrade-Antwort und **keine** `Mcp-Session-Id`: der
-Server ist stateless, jeder POST ist über den Bearer selbst-authentifizierend.
-Server→Client-Notifications (z.B. `tools/list_changed`) sind nicht Teil von v1 —
-genau deshalb reicht die synchrone JSON-Antwort.
+**Transport = MCP "streamable HTTP".** Every POST carries exactly one JSON-RPC frame
+in the body and gets exactly one JSON response (`Content-Type: application/json`).
+There is deliberately **no** SSE upgrade response and **no** `Mcp-Session-Id`: the
+server is stateless, every POST is self-authenticating via the bearer.
+Server→client notifications (e.g. `tools/list_changed`) are not part of v1 —
+which is exactly why the synchronous JSON response suffices.
 
-Der Query-Parameter `projectId` (Business-Name des Projekts, nicht die Mongo-Id)
-scopet den Tool-Katalog. Fehlt er, fällt der Server auf das tenant-weite
-System-Projekt (`_tenant`,
-`HomeBootstrapService.TENANT_PROJECT_NAME`)
-zurück. MCP-Clients konfigurieren eine feste Server-URL — der Query-Param an der
-URL ist der natürliche, statische Ort für die Projekt-Wahl:
+The query parameter `projectId` (business name of the project, not the Mongo id)
+scopes the tool catalog. If it is missing, the server falls back to the tenant-wide
+system project (`_tenant`,
+`HomeBootstrapService.TENANT_PROJECT_NAME`).
+MCP clients configure a fixed server URL — the query param on the
+URL is the natural, static place for the project choice:
 
 ```
 POST /brain/acme/mcp?projectId=showcase
 ```
 
-## 3. JSON-RPC-Methoden
+## 3. JSON-RPC methods
 
-Die Protokoll-Logik liegt HTTP-frei in
+The protocol logic lies HTTP-free in
 `McpServerService`.
-Vier Methoden sind implementiert — die, die ein MCP-Client für reine Tool-Nutzung
-braucht:
+Four methods are implemented — the ones an MCP client needs for pure tool use:
 
-| Methode | Params | Result |
+| Method | Params | Result |
 |---------|--------|--------|
 | `initialize` | `{protocolVersion?, capabilities?, clientInfo?}` | `{protocolVersion, capabilities:{tools:{listChanged:false}}, serverInfo:{name:"vance-brain", version}}` |
-| `notifications/initialized` | — (Notification, keine `id`) | HTTP `202`, kein Body |
+| `notifications/initialized` | — (notification, no `id`) | HTTP `202`, no body |
 | `ping` | — | `{}` |
 | `tools/list` | `{}` | `{tools:[{name, description, inputSchema}, …]}` |
 | `tools/call` | `{name, arguments}` | `{content:[{type:"text", text}], isError}` |
 
-Die MCP-Revision ist `2025-03-26` (spiegelt die Client-Seite in
-`McpConnection`). `initialize` **echot** die vom Client angeforderte
-`protocolVersion` zurück, wenn vorhanden — der Envelope ist versions-agnostisch.
+The MCP revision is `2025-03-26` (mirrors the client side in
+`McpConnection`). `initialize` **echoes** the `protocolVersion` requested by the
+client back, if present — the envelope is version-agnostic.
 
 ### 3.1 `tools/list`
 
-Der Katalog kommt aus
+The catalog comes from
 `ServerToolService.listAll(tenant, project, ctx)`
-— das ist die server-verwaltete Sicht (Built-in-Beans + konfigurierte Cascade
-`project → _tenant → built-in`). Bewusst **nicht**
-`ToolDispatcher.resolveAll`: Client-gepushte Foot-Tools (`ClientToolSource`) und
-Skill-Script-Tools werden **nicht** nach außen exponiert, weil sie eine
-Live-WS-Verbindung mit Profil voraussetzen.
+— that is the server-managed view (built-in beans + configured cascade
+`project → _tenant → built-in`). Deliberately **not**
+`ToolDispatcher.resolveAll`: client-pushed foot tools (`ClientToolSource`) and
+skill script tools are **not** exposed to the outside, because they require a
+live WS connection with a profile.
 
-Pro Tool wird gemappt: `name` ← `name()`, `description` ← `description()`,
-`inputSchema` ← `paramsSchema()`. `paramsSchema()` ist bereits ein
-JSON-Schema-`object` und wird 1:1 durchgereicht; ein leeres oder typloses Schema
-bekommt die minimale Hülle `{type:"object", properties:{}}`, damit strikte
-Clients es akzeptieren.
+Per tool it maps: `name` ← `name()`, `description` ← `description()`,
+`inputSchema` ← `paramsSchema()`. `paramsSchema()` is already a
+JSON schema `object` and is passed through 1:1; an empty or typeless schema
+gets the minimal shell `{type:"object", properties:{}}`, so that strict
+clients accept it.
 
 ### 3.2 `tools/call`
 
-Invocation läuft über
+Invocation runs via
 `ToolDispatcher.invoke(name, arguments, ctx)`
-— **nicht** direkt `tool.invoke`. Der Dispatcher ist die Trust-Grenze: er
-erzwingt `permissionService.enforce(…, Action.EXECUTE)` (§7), löst Team-Grants
-auf, macht Health-/Cooldown-Tracking und reichert Fehlermeldungen mit
-`troubleshootingHint` an.
+— **not** directly `tool.invoke`. The dispatcher is the trust boundary: it
+enforces `permissionService.enforce(…, Action.EXECUTE)` (§7), resolves team grants,
+does health/cooldown tracking and enriches error messages with
+`troubleshootingHint`.
 
-Der `ToolInvocationContext`
-wird pro Call gebaut: `tenantId` aus dem Pfad/JWT, `projectId` aus dem
-Query-Param, `userId` aus dem authentifizierten Account; `sessionId`/`processId`
-sind `null` (Invocation außerhalb eines Think-Prozesses).
+The `ToolInvocationContext`
+is built per call: `tenantId` from the path/JWT, `projectId` from the
+query param, `userId` from the authenticated account; `sessionId`/`processId`
+are `null` (invocation outside a think process).
 
-Das flache Result-`Map` des Tools wird als JSON serialisiert und in **einen**
-Text-Content-Block verpackt: `{content:[{type:"text", text:<json>}], isError:false}`.
+The flat result `Map` of the tool is serialized as JSON and packed into **one**
+text content block: `{content:[{type:"text", text:<json>}], isError:false}`.
 
-## 4. Fehlermodell
+## 4. Error model
 
-Zwei Fehlerkanäle, sauber getrennt:
+Two error channels, cleanly separated:
 
-- **Protokoll-Fehler** → JSON-RPC-`error`-Frame mit Code:
-  - `-32700` Parse-Fehler (Body kein gültiges JSON; `id: null`)
-  - `-32601` Methode unbekannt
-  - `-32602` `tools/call` ohne `name`
-- **Tool-Ausführungsfehler** (`ToolException` aus erfolgreichem Dispatch) →
-  **kein** JSON-RPC-Error, sondern eine **erfolgreiche** Response mit
-  `{content:[{type:"text", text:<message>}], isError:true}`. Das ist
-  MCP-Konvention: der aufrufende Client-LLM sieht den Fehlertext und kann
-  reagieren, statt einen Protokoll-Abbruch zu bekommen. Beispiel: ein
-  `document_locked`-Fehler wird als `isError:true`-Content mit der
-  Lock-Erklärung durchgereicht.
+- **Protocol errors** → JSON-RPC `error` frame with code:
+  - `-32700` parse error (body is no valid JSON; `id: null`)
+  - `-32601` method unknown
+  - `-32602` `tools/call` without `name`
+- **Tool execution errors** (`ToolException` from a successful dispatch) →
+  **no** JSON-RPC error, but a **successful** response with
+  `{content:[{type:"text", text:<message>}], isError:true}`. This is
+  MCP convention: the calling client LLM sees the error text and can
+  react, instead of getting a protocol abort. Example: a
+  `document_locked` error is passed through as `isError:true` content with the
+  lock explanation.
 
-## 5. Authentifizierung
+## 5. Authentication
 
-Auth ist die **bestehende** Bearer-JWT-Kette — **keine** neue Infrastruktur. Der
-Pfad `/brain/{tenant}/mcp` fällt automatisch korrekt durch
+Auth is the **existing** bearer JWT chain — **no** new infrastructure. The
+path `/brain/{tenant}/mcp` automatically passes correctly through
 `BrainAccessFilter`:
-JWT-Pflicht greift, `TokenType.ACCESS` wird akzeptiert, und der Filter erzwingt
-`pathTenant == claims.tenantId()` (Tenant-Isolation geschenkt). Der Token kommt
-über `Authorization: Bearer <jwt>`.
+the JWT requirement applies, `TokenType.ACCESS` is accepted, and the filter enforces
+`pathTenant == claims.tenantId()` (tenant isolation for free). The token comes
+via `Authorization: Bearer <jwt>`.
 
-Für einen **nicht-interaktiven Agenten** (kein Mensch, der sich einloggt) ist der
-saubere Weg ein **Service-Account**
-(Username mit `_`-Prefix, siehe `identity-credentials.md`)
-mit `loginEnabled=true` + Passwort:
+For a **non-interactive agent** (no human who logs in) the clean way is a **service account**
+(username with `_` prefix, see `identity-credentials.md`)
+with `loginEnabled=true` + password:
 
 ```bash
-# 24h-Access-Token holen:
+# fetch a 24h access token:
 curl -X POST https://<brain>/brain/<tenant>/access/_showcase \
      -H 'Content-Type: application/json' -d '{"password":"…"}'
 # → { "token": "<jwt>", "expiresAtTimestamp": …, "refreshToken": … }
 ```
 
-Der Token lebt 24h. Der Client trägt ihn statisch als Bearer-Header. Ein
-`REFRESH`-Token wird vom Filter als Bearer **abgelehnt** — der Client kann sich
-nicht selbst refreshen; nach Ablauf wird neu geminted. (Ein langlebiges
-API-Key-System ist v2, §8.)
+The token lives 24h. The client carries it statically as a bearer header. A
+`REFRESH` token is **rejected** by the filter as a bearer — the client cannot
+refresh itself; after expiry it is minted anew. (A long-lived
+API key system is v2, §8.)
 
-**Zwei weitere Wege, beide verengt auf genau diese Tür** (Profil `mcp`):
+**Two further ways, both narrowed to exactly this door** (profile `mcp`):
 
-- **OAuth** (oauth-server.md): der Client trägt nur die URL
-  ein; der `401` nennt im `WWW-Authenticate` die Protected-Resource-Metadaten,
-  der Client meldet sich im Browser an, der Mensch stimmt zu. Access 1 h,
-  rotierender Refresh-Token.
-- **Integration-Token** mit Profil `mcp` ([integration-tokens.md](integration-tokens.md)),
-  langlebig und widerrufbar.
+- **OAuth** (oauth-server.md): the client only enters the URL;
+  the `401` names the protected-resource metadata in `WWW-Authenticate`,
+  the client logs in in the browser, the human consents. Access 1 h,
+  rotating refresh token.
+- **Integration token** with profile `mcp` ([integration-tokens.md](integration-tokens.md)),
+  long-lived and revocable.
 
-Beide brauchen zusätzlich einen Eintrag in `_vance/config/mcp-global-access.yaml`
-des `_tenant`-Projekts — der Tenant-Admin entscheidet, wer den vollen
-Tool-Katalog an ein fremdes Programm geben darf (oauth-server.md §6.2).
-Fail-closed: ohne Datei kommt kein verengter Ausweis durch diese Tür. Der volle
-Login-Token oben ist davon nicht betroffen.
+Both additionally need an entry in `_vance/config/mcp-global-access.yaml`
+of the `_tenant` project — the tenant admin decides who may hand the full
+tool catalog to a foreign program (oauth-server.md §6.2).
+Fail-closed: without the file no narrowed credential gets through this door. The full
+login token above is unaffected by this.
 
-## 6. Client-Konfiguration
+## 6. Client configuration
 
-Beispiel für einen MCP-Host (Claude Code / Cursor), Streamable-HTTP-Server mit
-statischem Bearer:
+Example for an MCP host (Claude Code / Cursor), streamable-HTTP server with
+static bearer:
 
 ```json
 {
   "mcpServers": {
     "vance": {
       "type": "http",
-      "url": "https://<brain>/brain/<tenant>/mcp?projectId=<projekt>",
+      "url": "https://<brain>/brain/<tenant>/mcp?projectId=<project>",
       "headers": { "Authorization": "Bearer <jwt>" }
     }
   }
 }
 ```
 
-Nach `initialize` liefert `tools/list` das komplette Tool-Inventar des Projekts;
-der Agent ruft `document_create`, `workbook_app_create`, `canvasbook_page_create`
-etc. direkt auf.
+After `initialize`, `tools/list` delivers the complete tool inventory of the project;
+the agent calls `document_create`, `workbook_app_create`, `canvasbook_page_create`
+etc. directly.
 
-## 7. Autorisierung — wo die Grenze wirklich liegt
+## 7. Authorization — where the boundary really lies
 
-Es gibt in v1 **keinen** Tool-Allow-List-Filter im MCP-Server. Auf einem
-geschlossenen Testsystem wird das komplette Inventar exponiert. Das ist eine
-bewusste Entscheidung, kein Versäumnis:
+In v1 there is **no** tool allow-list filter in the MCP server. On a
+closed test system the complete inventory is exposed. This is a
+deliberate decision, not an omission:
 
-**Ein Filter, der als Setting oder Tenant-Dokument liegt, wäre self-defeating** —
-sobald der Agent ein Tool hat, das Settings/Permissions/`_vance/`-Dokumente
-schreibt (`setting_*`, `doc_write`), kann er die Sperre
-selbst aufheben. Die Sperre läge im Zugriffsbereich dessen, den sie sperren soll.
+**A filter that lies as a setting or tenant document would be self-defeating** —
+as soon as the agent has a tool that writes settings/permissions/`_vance/` documents
+(`setting_*`, `doc_write`), it can lift the lock
+itself. The lock would lie within the access area of the one it is meant to lock.
 
-Die **wirksame** Grenze liegt an zwei Orten außerhalb der Tool-Reichweite des
-Accounts:
+The **effective** boundary lies in two places outside the tool reach of the
+account:
 
-1. **Die Rollen des aufrufenden Accounts.**
-   `ToolDispatcher.invoke` erzwingt pro Aufruf `Action.EXECUTE` gegen die
-   Identität aus dem `ToolInvocationContext` (siehe
-   [`permission-system.md`](permission-system.md)). Ist `_showcase` nur
-   READER/MEMBER eines Projekts (kein ADMIN), scheitern Schreibzugriffe auf
-   `_vance/…` (Projekt-ADMIN nötig) automatisch, und Rollen ändert kein Tool —
-   die `role_request_*`-Tools fragen nur an. Das ist der eigentliche Filter, und
-   er ist manipulationssicher, weil die Rollen nicht über Tools des Accounts
-   änderbar sind.
-2. **Eine optionale Server-Config-Allowlist** (`application.yaml`, **nie** ein
-   Tenant-Dokument), ausgewertet in `McpServerService`. Andockpunkt ist im
-   Service-Javadoc markiert (`toolsList`/`toolsCall`). v2 (§8).
+1. **The roles of the calling account.**
+   `ToolDispatcher.invoke` enforces `Action.EXECUTE` per call against the
+   identity from the `ToolInvocationContext` (see
+   [`permission-system.md`](permission-system.md)). If `_showcase` is only
+   READER/MEMBER of a project (not ADMIN), write accesses to `_vance/…`
+   (project ADMIN required) fail automatically, and no tool changes roles —
+   the `role_request_*` tools only request. That is the actual filter, and
+   it is tamper-proof, because the roles cannot be changed via tools of the account.
+2. **An optional server config allow list** (`application.yaml`, **never** a
+   tenant document), evaluated in `McpServerService`. The docking point is marked in the
+   service Javadoc (`toolsList`/`toolsCall`). v2 (§8).
 
-Für den Testbetrieb: `_showcase` bekommt die Rechte, die der Showcase braucht;
-später einfach die Grants beschneiden — kein Code-Change nötig, die
-Enforcement-Kette greift schon.
+For test operation: `_showcase` gets the rights the showcase needs;
+later simply trim the grants — no code change needed, the
+enforcement chain already applies.
 
-## 7a. Betreiber-Schalter pro Tür
+## 7a. Operator switches per door
 
-Die drei externen Türen — globaler MCP (`/mcp`), Agents (`/agents`) und Projekt-MCP
-(`/mcp/{project}`) — lassen sich pro Mandant vom Betreiber sperren. Schalter sind
-Settings im `_tenant`-Projekt, im geschützten `vancetope.*`-Namensraum, also nur über die
-Admin-Shell (anus, `force`-Familie) setzbar:
+The three external doors — global MCP (`/mcp`), agents (`/agents`) and project MCP
+(`/mcp/{project}`) — can be locked per tenant by the operator. The switches are
+settings in the `_tenant` project, in the protected `vancetope.*` namespace, so settable only via the
+admin shell (anus, `force` family):
 
-| Setting | Tür |
+| Setting | Door |
 |---|---|
 | `vancetope.mcp.brain.enabled` | `/mcp` |
 | `vancetope.mcp.agents.enabled` | `/agents` |
 | `vancetope.mcp.project.enabled` | `/mcp/{project}` |
 
-Offen ist der Default; nur der Wert `false` schließt die Tür. Eine geschlossene Tür antwortet
-`403`, bevor Tokens oder Zugriffskonfiguration ausgewertet werden. Der OAuth-Consent verweigert
-Grants für eine geschlossene Tür. Die Werte werden mit kurzer TTL (15 s) gelesen — der
-Schalter ist ein Not-Aus, kein Cache-Thema. Er sperrt nur den externen Zugang; interne
-Aufrufer (Web-UI, foot, Trillian) laufen nicht über diese Türen. Die feinere Schicht
-(`mcp-access.yaml`, `mcp-global-access.yaml`, Exposure) bleibt davon getrennt.
+Open is the default; only the value `false` closes the door. A closed door answers
+`403` before tokens or access configuration are evaluated. The OAuth consent refuses
+grants for a closed door. The values are read with a short TTL (15 s) — the
+switch is an emergency off, not a cache topic. It locks only the external access; internal
+callers (web UI, foot, Trillian) do not run through these doors. The finer layer
+(`mcp-access.yaml`, `mcp-global-access.yaml`, exposure) remains separate from it.
 
-## 8. Grenzen (v1) & Reserviert (v2)
+## 8. Limits (v1) & reserved (v2)
 
-- **Nur `initialize`/`tools/list`/`tools/call`/`ping`.** Keine MCP-`resources`-,
-  `prompts`- oder `sampling`-Capabilities. Ein externer Agent nutzt Vancetope-Tools,
-  nicht Vancetope-Ressourcen-Handles.
-- **Kein Server-Push.** Keine SSE, kein `notifications/tools/list_changed`. Ein
-  Client, der Tool-Änderungen sehen will, ruft `tools/list` erneut.
-- **Kein API-Key-System.** Nur 24h-`ACCESS`-Token (Service-Account-Login) oder
-  out-of-band geminteter Token. Langlebige API-Keys für Service-Accounts sind v2.
-- **Kein Tool-Result-Cap.** Der interne Pfad kürzt große Tool-Results
-  (`ToolResultStorage`); der MCP-Pfad reicht sie ungekürzt an den Client. Bei
-  Exposition außerhalb eines Testsystems ist ein Cap angeraten.
-- **Kein JSON-RPC-Batching.** Der Body muss ein einzelnes JSON-Objekt sein
-  (`McpJsonRpc.parse` akzeptiert kein Top-Level-Array).
+- **Only `initialize`/`tools/list`/`tools/call`/`ping`.** No MCP `resources`,
+  `prompts` or `sampling` capabilities. An external agent uses Vancetope tools,
+  not Vancetope resource handles.
+- **No server push.** No SSE, no `notifications/tools/list_changed`. A
+  client that wants to see tool changes calls `tools/list` again.
+- **No API key system.** Only 24h `ACCESS` tokens (service account login) or
+  out-of-band minted tokens. Long-lived API keys for service accounts are v2.
+- **No tool result cap.** The internal path truncates large tool results
+  (`ToolResultStorage`); the MCP path passes them to the client untruncated. For
+  exposure outside a test system a cap is advisable.
+- **No JSON-RPC batching.** The body must be a single JSON object
+  (`McpJsonRpc.parse` accepts no top-level array).

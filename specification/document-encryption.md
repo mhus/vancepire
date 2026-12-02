@@ -1,26 +1,26 @@
-# Vancetope — Dokument-Verschlüsselung (age)
+# Vancetope — Document Encryption (age)
 
-> Dokumente, deren Inhalt der Server **nie im Klartext sieht**. Eine Datei `bericht.md.age` speichert ausschließlich armored age-Ciphertext; Ver- und Entschlüsselung laufen vollständig im Client (Web-UI zum Bearbeiten, Foot zum Ansehen, Standard-`age`-CLI überall sonst). Der Schlüssel bleibt beim User. age ist die **zweite** Schranke auf dem Inhalt — die Server-ACL bleibt die erste.
+> Documents whose content the server **never sees in plaintext**. A file `report.md.age` stores only armored age ciphertext; encryption and decryption run entirely in the client (web UI for editing, Foot for viewing, the standard `age` CLI everywhere else). The key stays with the user. age is the **second** barrier on the content — the server ACL remains the first.
 >
-> Siehe auch: [document-lock](document-lock.md) | [document-versioning](document-versioning.md) | [documents-channel](documents-channel.md) | webdav | [server-tools](server-tools.md)
+> See also: [document-lock](document-lock.md) | [document-versioning](document-versioning.md) | [documents-channel](documents-channel.md) | webdav | [server-tools](server-tools.md)
 
 ---
 
-## 1. Zweck & Abgrenzung
+## 1. Purpose & distinction
 
-**Problem.** Backups, Mongo-Admin-Zugriff, WebDAV-Sync-Ziele, LLM-Kontext, RAG-Index: viele Stellen sehen Dokumentinhalte, die nur der Eigentümer lesen soll. Rechte-Schranken (Tenant/Projekt/Permission) regeln *wer überhaupt* zugreift — hier geht es um *selbst der Server sieht den Inhalt nicht*.
+**Problem.** Backups, Mongo admin access, WebDAV sync targets, LLM context, RAG index: many places see document content that only the owner should read. Rights barriers (tenant/project/permission) regulate *who may access at all* — here it is about *even the server does not see the content*.
 
-**Lösung.** Ein Dokument-Kind `age` trägt ausschließlich Ciphertext. Der Server verwaltet Metadaten und Bytes, ohne sie deuten oder öffnen zu können. Clients entschlüsseln lokal: die Web-UI öffnet den normalen Editor *im Inneren* des Ciphertexts, Foot zeigt den Klartext an, und eine per WebDAV gezogene Datei ist ein gültiges age-File für `age -d`.
+**Solution.** A document kind `age` carries only ciphertext. The server manages metadata and bytes without being able to interpret or open them. Clients decrypt locally: the web UI opens the normal editor *inside* the ciphertext, Foot shows the plaintext, and a file pulled via WebDAV is a valid age file for `age -d`.
 
-**Bedrohungsmodell — was es schützt:** Inhalt at rest (Server, Mongo, Backups, Admin-Zugriff, WebDAV-Konsumenten ohne Schlüssel, LLM-Tools/Summary/RAG — die letzten per Ausschluss, siehe §4).
+**Threat model — what it protects:** content at rest (server, Mongo, backups, admin access, WebDAV consumers without a key, LLM tools/summary/RAG — the latter by exclusion, see §4).
 
-**Was es nicht schützt:** einen kompromittierten Client (Plaintext liegt im Editor — inhärent), Metadaten (Pfad, Titel; die Doppel-Extension verrät den Innentyp — bewusst, sonst unbedienbar), Verfügbarkeit (der Server kann Ciphertext löschen), den Transport (TLS-Aufgabe).
+**What it does not protect:** a compromised client (plaintext is in the editor — inherent), metadata (path, title; the double extension reveals the inner type — deliberate, otherwise unusable), availability (the server can delete ciphertext), the transport (a TLS task).
 
-**Abgrenzung zum [Document-Lock](document-lock.md):** der Lock fängt *Unfälle* ab (weiche Sperre, krypto-frei). Age macht *dem Server* den Inhalt unzugänglich — wer den Schlüssel hat, schreibt trotzdem normal.
+**Distinction from the [document lock](document-lock.md):** the lock catches *accidents* (soft lock, crypto-free). Age makes the content inaccessible *to the server* — whoever has the key still writes normally.
 
 ## 2. Format
 
-[age v1](https://age-encryption.org/v1) (C2SP), ausschließlich das **armored** Textformat:
+[age v1](https://age-encryption.org/v1) (C2SP), exclusively the **armored** text format:
 
 ```
 -----BEGIN AGE ENCRYPTED FILE-----
@@ -29,98 +29,98 @@ YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IF...
 -----END AGE ENCRYPTED FILE-----
 ```
 
-**Warum armored statt Binärformat.** Der Ciphertext läuft durch dieselben Text-Nahten wie jeder Dokumentkörper: `/content`-Endpunkte, Versions-Archive, Diff, WebDAV. PEM-artiger Text funktioniert dort ohne eine Änderung — und ist die einzige Form, in der eine per WebDAV synchronisierte Datei für `age -d` direkt brauchbar bleibt. Der ~35 % Base64-Overhead ist für Text-Dokumente irrelevant.
+**Why armored instead of binary format.** The ciphertext runs through the same text seams as every document body: `/content` endpoints, version archives, diff, WebDAV. PEM-like text works there without a change — and is the only form in which a file synchronized via WebDAV stays directly usable for `age -d`. The ~35 % base64 overhead is irrelevant for text documents.
 
-**Standardumfang v1:** X25519-Recipients (`age1…`) und scrypt-Passphrases (Workfactor 18). Bewusst draußen: ssh-Stanzas und die typage-Extras (WebAuthn-Passkeys, Post-Quantum) — beides nicht im Standardformat, bricht die CLI-Interop.
+**Standard scope v1:** X25519 recipients (`age1…`) and scrypt passphrases (work factor 18). Deliberately out: ssh stanzas and the typage extras (WebAuthn passkeys, post-quantum) — both not in the standard format, they break CLI interop.
 
-**Interop ist Konstruktionsmerkmal:** die Referenz-Go-CLI erzeugt die eingecheckten Test-Fixtures, die TS- und Java-Implementierungen müssen sie lesen (und die Gegenrichtung per `age -d`). Ein Vance-verschlüsseltes Dokument ist außerhalb von Vance ein normales age-File.
+**Interop is a design feature:** the reference Go CLI produces the checked-in test fixtures, the TS and Java implementations must read them (and the reverse direction via `age -d`). A Vance-encrypted document is an ordinary age file outside Vance.
 
-## 3. Datenmodell
+## 3. Data model
 
-Das Dreiklang **kind `age` — MIME `application/age+armored` — Endung `.age`**. Der MIME ist unsere eigene Wahl (nichts registriert); er muss nur überall gleich ankommen. Alle drei Marker entstehen voneinander abgeleitet: Endung → MIME (Upload/WebDAV-Mapping), MIME → Kind (Header-Anwendung), Endungs-Anhängung erzwingt der `doc_encrypt`-Tool-Weg.
+The triad **kind `age` — MIME `application/age+armored` — extension `.age`**. The MIME is our own choice (nothing registered); it only has to arrive the same everywhere. All three markers are derived from one another: extension → MIME (upload/WebDAV mapping), MIME → kind (header application), appending the extension is enforced by the `doc_encrypt` tool path.
 
-**Body** ist der armored Ciphertext als Bytes im StorageService — exakt wie jeder andere Textkörper. `GET/PUT /documents/{id}/content` unverändert.
+**Body** is the armored ciphertext as bytes in the StorageService — exactly like any other text body. `GET/PUT /documents/{id}/content` unchanged.
 
-**Server-Invariante — Armor-Form-Guard.** Ein Dokument mit `kind: age` speichert *nur* armored Ciphertext. Jeder Schreibpfad (`create` mit Stream-Peek auf die erste Zeile, `replaceContent`, `update`, `replaceBinaryContent`) verweigert Plaintext mit einer benannten `AgeContentException` (REST: 400, WebDAV-Upload wie auch Content-PUT). Das ist die eine Regel, die jeden Leser den Body ohne Key-Roundtrip vertrauen lässt — und die klassische Datenverlust-Bahn (Plaintext über `geheim.md.age` gespeichert) endet in einem benannten Fehler statt in stiller Zerstörung des Ciphertexts.
+**Server invariant — armor form guard.** A document with `kind: age` stores *only* armored ciphertext. Every write path (`create` with stream peek at the first line, `replaceContent`, `update`, `replaceBinaryContent`) refuses plaintext with a named `AgeContentException` (REST: 400, WebDAV upload as well as content PUT). This is the one rule that lets every reader trust the body without a key round trip — and the classic data-loss path (plaintext saved over `secret.md.age`) ends in a named error instead of silent destruction of the ciphertext.
 
-**Innentyp.** Die Doppel-Extension (`bericht.md.age`) ist der *Hinweis* auf den inneren Typ — kein Pflichtfeld. Verbindlich erkannt wird der Innentyp erst vom Client, nach dem Entschlüsseln, per normalem Kind-Sniffing auf dem Plaintext (Front-Matter `$meta.kind` etc. — alles Bestehende, unverändert). Der Server weiß vom Innentyp nichts. Regressionstest sichert, dass der Armor-Header nicht als Front-Matter fehlinterpretiert wird.
+**Inner type.** The double extension (`report.md.age`) is the *hint* for the inner type — not a mandatory field. The inner type is recognized authoritatively only by the client, after decryption, by normal kind sniffing on the plaintext (front matter `$meta.kind` etc. — all existing, unchanged). The server knows nothing about the inner type. A regression test ensures that the armor header is not misinterpreted as front matter.
 
-**Kind-Mirror-Skip.** Andere Kinds spiegeln ihr Kind aus dem Body-Header in das Document-Feld. Ein age-Body kann sein Kind nicht deklarieren — ohne Skip würde jeder Save das Feld auf `null` ziehen. Skip-Kriterium: Age-MIME bzw. gesetztes Kind `age`.
+**Kind mirror skip.** Other kinds mirror their kind from the body header into the document field. An age body cannot declare its kind — without the skip, every save would pull the field to `null`. Skip criterion: age MIME or set kind `age`.
 
-## 4. Server-Verhalten — Verwaltung ohne Krypto
+## 4. Server behavior — management without crypto
 
-Der Server **verschlüsselt und entschlüsselt nichts** und bekommt keine Crypto-Entscheidung zu sehen: er speichert, versioniert, verschiebt, serviert Bytes. Architektur-Aussage, nicht Bequemlichkeit — wäre der Schlüssel auf dem Server, schützte das Feature nur vor DB-Reads, nicht vor dem Server.
+The server **encrypts and decrypts nothing** and gets to see no crypto decision: it stores, versions, moves, serves bytes. An architecture statement, not a convenience — if the key were on the server, the feature would protect only against DB reads, not against the server.
 
-Inhaltslesende Server-Features schließen age-Docs **benannt** aus:
+Content-reading server features exclude age docs **by name**:
 
-| Feature | Verhalten |
+| Feature | Behavior |
 |---|---|
-| `autoSummary` | mime-basiert ausgeschlossen |
-| RAG (`ragEnabled`, Claim-Queries) | ausgeschlossen (Jaglan-Muster: nicht per Flag erreichbar) |
-| `doc_read` / `doc_read_lines` / `doc_concat` / `doc_grep` / `foreign_doc_read` | benannte Verweigerung: „age-encrypted, Klartext existiert nur im Client des Users; in der Web-UI öffnen" |
-| `doc_grep_path` / `rag_add_path` | still übersprungen + Beschreibungshinweis |
-| `doc_write` / `doc_edit` / `doc_append` / `doc_replace_lines` | verweigern — der Agent könnte Ciphertext nur mit Plaintext zerstören |
-| `doc_create_kind` mit `kind: age` | verweigert (modellgenerierter Body wäre Plaintext); *Durchreichen* echter Armored-Bytes über `doc_write` ist erlaubt (Workspace-Kopie) |
-| `doc_info` | `statsUnavailable` statt Zeilen/Wörter über Chiffretext |
+| `autoSummary` | excluded by MIME |
+| RAG (`ragEnabled`, claim queries) | excluded (Jaglan pattern: not reachable via flag) |
+| `doc_read` / `doc_read_lines` / `doc_concat` / `doc_grep` / `foreign_doc_read` | named refusal: "age-encrypted, plaintext exists only in the user's client; open in the web UI" |
+| `doc_grep_path` / `rag_add_path` | silently skipped + description hint |
+| `doc_write` / `doc_edit` / `doc_append` / `doc_replace_lines` | refuse — the agent could only destroy ciphertext with plaintext |
+| `doc_create_kind` with `kind: age` | refused (a model-generated body would be plaintext); *passing through* real armored bytes via `doc_write` is allowed (workspace copy) |
+| `doc_info` | `statsUnavailable` instead of lines/words over ciphertext |
 
-**Unverändert funktionieren** (alles kopiert nur Bytes): Versions-Archive, Trash, Rename, Move, Copy, WebDAV-Auslieferung (liefert Ciphertext — Feature: `age -d` lokal), Pfad-/Titel-Suche (liest Metadaten). Einbettungen (Chat-Embeds, Canvas-Doc-Nodes, Binder) zeigen nur eine „verschlüsselt"-Karte — kein Decrypt in fremden Renderern.
+**Continue to work unchanged** (all just copy bytes): version archives, trash, rename, move, copy, WebDAV delivery (delivers ciphertext — a feature: `age -d` locally), path/title search (reads metadata). Embeddings (chat embeds, canvas doc nodes, binder) show only an "encrypted" card — no decrypt in foreign renderers.
 
 ## 5. Clients
 
-### 5.1 Web-UI (Cortex)
+### 5.1 Web UI (Cortex)
 
-**Age ist ein Content-Transform, kein eigener Editor.** Öffnen: Content laden → dearmor → decrypt (Session-Schlüssel) → Innentyp erkennen → das Tab-Modell trägt die *inneren* kind/mime → normale Binding-Auflösung. Ein entschlüsseltes Markdown öffnet den Code-Editor mit Preview, ein workpage den Block-Editor. Ohne Schlüssel: gesperrte Ansicht (`AgeDocumentView`) mit Chiffre-Preview und Unlock-Form; nur der *locked* Zustand läuft über die Kind-Registry (bedient Cortex und Embeds mit einem Eintrag).
+**Age is a content transform, not an editor of its own.** Opening: load content → dearmor → decrypt (session key) → recognize inner type → the tab model carries the *inner* kind/mime → normal binding resolution. A decrypted markdown opens the code editor with preview, a workpage the block editor. Without a key: locked view (`AgeDocumentView`) with cipher preview and unlock form; only the *locked* state runs via the kind registry (serves Cortex and embeds with one entry).
 
-**Schlüssel-Store** (Pinia, **nur Speicher**): mehrere Identitäten und Passphrases parallel, beim Decrypt werden alle probiert; die passende wird fürs Re-Verschlüsseln gemerkt. Identitäten vor Passphrases (X25519 ist Millisekunden, scrypt bewusst ~1 s CPU pro Verschlüsselung). Kein localStorage — nach Reload neu importieren, das ist der bewusste Preis. Der Schlüssel verlässt den Browser nie.
+**Key store** (Pinia, **memory only**): several identities and passphrases in parallel, on decrypt all are tried; the matching one is remembered for re-encryption. Identities before passphrases (X25519 is milliseconds, scrypt deliberately ~1 s CPU per encryption). No localStorage — re-import after reload, that is the deliberate price. The key never leaves the browser.
 
-**Manueller Save.** Jeder Save erzeugt komplett neuen Ciphertext — ein 3-Way-Merge über Ciphertext wäre Merge über Rauschen. Deshalb: **kein Autosave** für age-Tabs, Save explizit (🔐-Button, Ctrl+S, File→Save). Der `documents`-Channel bleibt abonniert: changed bei cleanem Tab → silent Reload + Re-Decrypt; bei dirty → Banner („verwerfen & neu laden" vs. „eigene Version speichern"); If-Match-409 als Race-Fallback. Run-Controls und JS-Tool-Aktionen sind ausgeblendet (das Backend lädt den Body serverseitig = Chiffretext).
+**Manual save.** Every save produces completely new ciphertext — a 3-way merge over ciphertext would be a merge over noise. Therefore: **no autosave** for age tabs, save explicit (🔐 button, Ctrl+S, File→Save). The `documents` channel stays subscribed: changed on a clean tab → silent reload + re-decrypt; on dirty → banner ("discard & reload" vs. "save own version"); If-Match 409 as a race fallback. Run controls and JS tool actions are hidden (the backend loads the body server-side = ciphertext).
 
-**Actions → Encrypt / Decrypt** — die dauerhafte Umwandlung: `text.md` ⇄ `text.md.age`, **neue Datei im selben Ordner, das Original bleibt unangetastet** (v1; aufräumen macht der User). Encrypt verschlüsselt auf die Session-Identitäten — ohne Schlüssel ist der Dialog der erste Berührungspunkt: Einfügen, **Generieren (Keygen-Datei herunterladen — ohne sie ist das Dokument später nicht lesbar)** oder Passphrase (mit Kosten-Hinweis). Decrypt braucht den Schlüssel wie jeder Leser. Ziel belegt → Server-409 als klare Meldung. Ein neues age-Dokument anlegen = Dokument schreiben + Encrypt; kein eigener Scaffold.
+**Actions → Encrypt / Decrypt** — the permanent conversion: `text.md` ⇄ `text.md.age`, **new file in the same folder, the original stays untouched** (v1; cleaning up is up to the user). Encrypt encrypts to the session identities — without a key the dialog is the first point of contact: paste, **generate (download keygen file — without it the document cannot be read later)** or passphrase (with a cost hint). Decrypt needs the key like any reader. Target occupied → server 409 as a clear message. Creating a new age document = write document + encrypt; no scaffold of its own.
 
 ### 5.2 Foot
 
-`/ui-documents` → View: age-Docs entschlüsseln vor der Anzeige — Passphrase (maskierter Prompt) oder Identity-Datei (Default-Pfad aus dem Setting `vance.age.identity-file`; alle `AGE-SECRET-KEY-1`-Zeilen werden probiert, wie `age -i`). Falscher Schlüssel → Dialog + Retry, Abbruch endet ohne Änderung. **Download bleibt verschlüsselt** — die heruntergeladene Datei ist ein gültiges age-File. Foot schreibt nie verschlüsselten Content (kein Encrypt in v1).
+`/ui-documents` → view: decrypt age docs before display — passphrase (masked prompt) or identity file (default path from the setting `vance.age.identity-file`; all `AGE-SECRET-KEY-1` lines are tried, like `age -i`). Wrong key → dialog + retry, abort ends without change. **Download stays encrypted** — the downloaded file is a valid age file. Foot never writes encrypted content (no encrypt in v1).
 
-### 5.3 Agenten-Tool `doc_encrypt`
+### 5.3 Agent tool `doc_encrypt`
 
-Ein Tool, zwei Modi wie `doc_write`: `fromPath` (bestehendes Klartext-Dokument) oder `content` (generierter Text) — plus `recipients`.
+One tool, two modes like `doc_write`: `fromPath` (existing plaintext document) or `content` (generated text) — plus `recipients`.
 
-- **`recipients` sind rohe `age1…`-Public-Keys** — öffentliche Schlüssel sind chat-sicher, der User pastet sie ins Gespräch. **Niemals Passphrasen als Tool-Parameter**: sie landeten im Verlauf und im Session-Memory. Passphrase-Verschlüsselung bleibt Menschen-Sache (Web-UI-Dialog).
-- `toPath` defaultet auf `<fromPath>.age`; fehlende Endung wird angehängt (Endung↔MIME↔Kind-Dreiklang bleibt gewahrt).
-- Quelle bleibt unangetastet; age-verschlüsselte Quelle → klare Verweigerung (Re-Encrypt bräuchte den Private Key, den nur der User hat).
-- Ziel wird **nie überschrieben** — der Agent kann nicht prüfen, was er zerstören würde; 409 mit Wechsel-Hinweis.
-- Metadaten: `primary=false`, `deferred=true` — taucht erst bei Bedarf im Manifest auf. Manual `age-encryption` (triggers + die tragenden Regeln: Private Key verlässt den User nie, Passphrase nie in den Chat, woher kommt der Recipient) über `manual_read` verlinkt.
+- **`recipients` are raw `age1…` public keys** — public keys are chat-safe, the user pastes them into the conversation. **Never passphrases as tool parameters**: they would land in the history and in session memory. Passphrase encryption stays a human matter (web UI dialog).
+- `toPath` defaults to `<fromPath>.age`; a missing extension is appended (the extension↔MIME↔kind triad stays intact).
+- The source stays untouched; an age-encrypted source → clear refusal (re-encrypt would need the private key, which only the user has).
+- The target is **never overwritten** — the agent cannot check what it would destroy; 409 with a hint to switch.
+- Metadata: `primary=false`, `deferred=true` — appears in the manifest only when needed. Manual `age-encryption` (triggers + the load-bearing rules: private key never leaves the user, passphrase never in the chat, where does the recipient come from) linked via `manual_read`.
 
-## 6. Schlüssel-Verwahrung
+## 6. Key custody
 
-| Ort | Lebensdauer | Zweck |
+| Location | Lifetime | Purpose |
 |---|---|---|
-| Web-UI Key-Store | Browser-Speicher, Session | Entschlüsseln + Re-Verschlüsseln beim Save |
-| Keygen-Download | Datei beim User | Backup der erzeugten Identität |
-| Foot-Identity-Datei | Datei beim User, Pfad als Setting | Ansehen in `/ui-documents` |
-| Chat-Verlauf | — | nur `age1…`-Public-Keys, niemals Secrets oder Passphrasen |
+| Web UI key store | browser memory, session | Decrypt + re-encrypt on save |
+| Keygen download | file with the user | Backup of the generated identity |
+| Foot identity file | file with the user, path as a setting | Viewing in `/ui-documents` |
+| Chat history | — | only `age1…` public keys, never secrets or passphrases |
 
-Der Server hat keine Schlüsselablage. Metadaten (Pfad, Titel, Extensions) bleiben lesbar — das ist das bestätigte Threat-Modell, randomisierte Namen wären „echtes" E2EE, aber unbedienbar.
+The server has no key storage. Metadata (path, title, extensions) stays readable — that is the confirmed threat model, randomized names would be "real" E2EE, but unusable.
 
-## 7. Verworfen / v2-Kandidaten
+## 7. Rejected / v2 candidates
 
-- **`participants`-Auflösung** (Nutzernamen statt Keys): v1 hat kein Key-Verzeichnis. Mit einem Public-Key-Verzeichnis (v2-Kandidat: `_user_*`-Projekt-Setting + „auf Projektmitglieder verschlüsseln") kann das Tool zusätzlich Namen akzeptieren — die Recipienten-Form bleibt als universeller Fallback, kein API-Bruch.
-- Passphrase-Wechsel / Re-Encrypt auf andere Recipients (Key-Rotation).
-- Plaintext-3-Way-Merge für Live-Collab auf age-Docs.
-- Binäre Innendateien (`bild.png.age` → ImageView nach Decrypt), ssh-Stanzas, Web Worker für scrypt.
+- **`participants` resolution** (user names instead of keys): v1 has no key directory. With a public key directory (v2 candidate: `_user_*` project setting + "encrypt to project members") the tool can additionally accept names — the recipient form stays as a universal fallback, no API break.
+- Passphrase change / re-encrypt to other recipients (key rotation).
+- Plaintext 3-way merge for live collab on age docs.
+- Binary inner files (`image.png.age` → ImageView after decrypt), ssh stanzas, web worker for scrypt.
 
-## 8. Implementierungs-Referenzen
+## 8. Implementation references
 
-| Layer | Datei |
+| Layer | File |
 |---|---|
-| Kontrakt-Konstanten | `vance-api/.../api/documents/AgeDocumentKind.java` — kind/MIME/Endung/Armor-Marker |
-| Markerverwaltung | `vance-shared/.../document/DocumentService.java` — `mimeFromPath`, `applyHeader`-Age-Zweig, Kind-Mirror-Skip, RAG/Summary-Excludes, Armor-Form-Guard, `AgeContentException` |
-| Kind-Erkennung | `vance-shared/.../document/kind/AgeKindHandler.java` (Armor-Marker, Priority 5) |
-| Upload-Mapping | `vance-brain/.../documents/DocumentController.java` — `.age` bei octet-stream; `AgeContentException` → 400 |
-| Tool-Guards | `vance-brain/.../tools/document/AgeDocumentGuard.java` |
-| Agenten-Tool | `vance-brain/.../tools/kinds/DocEncryptTool.java` + `_vance/manuals/age-encryption.md` |
-| Java-Crypto-Fassade | `vance-age/` — `AgeCipher`, `AgeKeys`, `AgeSecrets` (jagged; konsumiert von foot **und** brain) |
-| TS-Crypto | `client/packages/age/` (`@vance/age`) — Wrapper um typage, Konstanten-Zwilling von `AgeDocumentKind`, Go-CLI-Fixtures |
+| Contract constants | `vance-api/.../api/documents/AgeDocumentKind.java` — kind/MIME/extension/armor marker |
+| Marker management | `vance-shared/.../document/DocumentService.java` — `mimeFromPath`, `applyHeader` age branch, kind mirror skip, RAG/summary excludes, armor form guard, `AgeContentException` |
+| Kind detection | `vance-shared/.../document/kind/AgeKindHandler.java` (armor marker, priority 5) |
+| Upload mapping | `vance-brain/.../documents/DocumentController.java` — `.age` on octet-stream; `AgeContentException` → 400 |
+| Tool guards | `vance-brain/.../tools/document/AgeDocumentGuard.java` |
+| Agent tool | `vance-brain/.../tools/kinds/DocEncryptTool.java` + `_vance/manuals/age-encryption.md` |
+| Java crypto facade | `vance-age/` — `AgeCipher`, `AgeKeys`, `AgeSecrets` (jagged; consumed by foot **and** brain) |
+| TS crypto | `client/packages/age/` (`@vance/age`) — wrapper around typage, constant twin of `AgeDocumentKind`, Go CLI fixtures |
 | Cortex | `vance-face/.../cortex/ageDocument.ts`, `stores/ageKeyStore.ts`, `kindViews/AgeDocumentView.vue`, `components/AgeTransformDialog.vue` |
 | Foot | `vance-foot/.../command/UiDocumentsCommand.java` — `decryptForView` |
-| Tests | `vance-shared` `DocumentServiceAgeTest`, `vance-brain` `AgeDocumentGuardTest` / `DocEncryptToolTest`, `vance-age`/`@vance/age` Unit + Interop, `qa/ai-test` `AgeEncryptionE2ETest` |
+| Tests | `vance-shared` `DocumentServiceAgeTest`, `vance-brain` `AgeDocumentGuardTest` / `DocEncryptToolTest`, `vance-age`/`@vance/age` unit + interop, `qa/ai-test` `AgeEncryptionE2ETest` |

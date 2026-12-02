@@ -1,44 +1,44 @@
 # Vancetope — Document Kind `tree`
 
 > Specifies the **`tree` payload** for documents that carry a hierarchical, ordered set of items. Builds directly on the `list` schema — same per-item shape, same three on-disk formats — and adds `children`-based nesting.
-> Siehe auch: [doc-kind-items](doc-kind-items.md) | [web-ui](web-ui.md)
+> See also: [doc-kind-items](doc-kind-items.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-`kind: list` (siehe [doc-kind-items](doc-kind-items.md)) ist explizit **flach**. Sobald Items echte Hierarchie tragen — Outliner, Strukturpläne, Aufzählungen mit Unterpunkten — kommt `kind: tree` ins Spiel. Beide Kinds nutzen denselben Codec-Stil, ein anderes Item-Modell (rekursive `children`).
+`kind: list` (see [doc-kind-items](doc-kind-items.md)) is explicitly **flat**. As soon as items carry real hierarchy — outliners, structure plans, enumerations with sub-points — `kind: tree` comes into play. Both kinds use the same codec style, a different item model (recursive `children`).
 
-Trennung statt gemeinsamer Editor mit Mode-Switch:
+Separation instead of a shared editor with a mode switch:
 
-- **list** ist 1D — Reorder ist eindimensional, Editor minimal.
-- **tree** ist 2D — Reorder + Indent/Outdent. Andere Affordances, andere Tastenbelegung, andere D&D-Regeln.
-- Ein gemeinsamer Editor müsste den Komplexitätsteil von tree auch list-Documents zumuten. Lieber zwei Komponenten.
+- **list** is 1D — reorder is one-dimensional, the editor minimal.
+- **tree** is 2D — reorder + indent/outdent. Different affordances, different key bindings, different D&D rules.
+- A shared editor would have to impose the complexity part of tree on list documents too. Better two components.
 
-**Was diese Spec festlegt:**
-- Erweitertes Item-Schema (`children` rekursiv).
-- Format-Mapping md/json/yaml mit Nesting.
-- Editor-Verhalten v1 — Keyboard-Indent statt full-2D-Drag.
+**What this spec determines:**
+- Extended item schema (`children` recursive).
+- Format mapping md/json/yaml with nesting.
+- Editor behavior v1 — keyboard indent instead of full 2D drag.
 
-**Was sie nicht festlegt:**
-- Multi-Select-Bulk-Operationen über Hierarchie-Grenzen (siehe §6).
-- Drag-zwischen-Levels (§4 v1-Limit, §6 Future).
-- `kind: mindmap` — eigenes Kind, eigene Spec, andere UI (graph-Layout).
+**What it does not determine:**
+- Multi-select bulk operations across hierarchy boundaries (see §6).
+- Drag between levels (§4 v1 limit, §6 future).
+- `kind: mindmap` — a kind of its own, a spec of its own, different UI (graph layout).
 
 ---
 
-## 2. Items-Modell
+## 2. Item model
 
-Pro Item:
+Per item:
 
-| Feld       | Typ              | Pflicht | Bedeutung                                                                 |
+| Field      | Type             | Required | Meaning                                                                   |
 |------------|------------------|---------|---------------------------------------------------------------------------|
-| `text`     | `string`         | ja      | Anzeigetext, ein- bis mehrzeilig.                                         |
-| `children` | `Item[]`         | nein    | Untergeordnete Items, rekursiv. Fehlend / leeres Array = Blatt-Knoten.    |
+| `text`     | `string`         | yes     | Display text, one or several lines.                                       |
+| `children` | `Item[]`         | no      | Subordinate items, recursive. Missing / empty array = leaf node.          |
 
-**Forward-Kompatibilität:** Wie bei `list` werden unbekannte Felder per `extra`-Map durchgeschleift (json/yaml). Markdown kann nur `text` + Nesting darstellen — andere Felder gehen beim md-Round-trip verloren, dokumentiertes Verhalten.
+**Forward compatibility:** as with `list`, unknown fields are passed through via the `extra` map (json/yaml). Markdown can only represent `text` + nesting — other fields are lost in the md round trip, documented behavior.
 
-**Kanonische Form** (JSON):
+**Canonical form** (JSON):
 
 ```json
 {
@@ -54,13 +54,13 @@ Pro Item:
 }
 ```
 
-`children` darf für Blätter weggelassen oder als leeres Array geschrieben werden — beim Schreiben kanonisch `[]` für „explizit Blatt", weggelassen ist auch akzeptiert beim Lesen.
+`children` may be omitted for leaves or written as an empty array — on writing canonically `[]` for "explicitly a leaf", omitted is also accepted on reading.
 
-**Header-Konvention pro Format:** identisch zu [doc-kind-items §2](doc-kind-items.md#2-items-modell) — sowohl JSON als auch YAML tragen `kind` in einem `$meta`-Mapping am Top-Level. MD-Frontmatter unverändert.
+**Header convention per format:** identical to [doc-kind-items §2](doc-kind-items.md#2-item-model) — both JSON and YAML carry `kind` in a `$meta` mapping at the top level. MD front matter unchanged.
 
 ---
 
-## 3. On-Disk-Formate
+## 3. On-disk formats
 
 ### 3.1 Markdown
 
@@ -74,25 +74,25 @@ kind: tree
 - second top-level
 ```
 
-**Reading-Regeln:**
-- Front-Matter wie bei `list` (`---`-Fences, flat key/value, `kind:` privilegiert).
-- Body: jede Zeile, die mit `\s*[-*]\s+` beginnt, ist ein Item. Die Anzahl Leerzeichen **vor** dem Bullet-Marker bestimmt die Tiefe.
-- Tiefen-Berechnung: Indent in Leerzeichen, geteilt durch **2** (zwei Leerzeichen pro Level — Markdown-Konvention). Tabs werden als 4 Leerzeichen interpretiert. Items, deren Indent kein Vielfaches von 2 ist, werden auf das nächst-flache Level gemappt.
-- Ein Item, das tiefer eingerückt ist als sein direkter Vorgänger + 1, wird auf Vorgänger + 1 gekappt. Es gibt keine „Skip-Level"-Knoten.
-- Continuation-Lines (Multi-Line-Text) wie bei `list`: Folge-Zeilen mit Indent ≥ Item-Indent + 2 *und* ohne eigenen Bullet-Marker hängen an `text` mit `\n`-Separator.
+**Reading rules:**
+- Front matter as with `list` (`---` fences, flat key/value, `kind:` privileged).
+- Body: every line that begins with `\s*[-*]\s+` is an item. The number of spaces **before** the bullet marker determines the depth.
+- Depth calculation: indent in spaces, divided by **2** (two spaces per level — markdown convention). Tabs are interpreted as 4 spaces. Items whose indent is not a multiple of 2 are mapped to the next flatter level.
+- An item that is indented deeper than its direct predecessor + 1 is capped to predecessor + 1. There are no "skip-level" nodes.
+- Continuation lines (multi-line text) as with `list`: following lines with indent ≥ item indent + 2 *and* without a bullet marker of their own attach to `text` with a `\n` separator.
 
-**Writing-Regeln:**
-- Pre-order DFS. Pro Item: Indent (Tiefe × 2 Spaces) + `- ` + erste `text`-Zeile.
-- Continuation: Folge-Zeilen mit Indent + 2 zusätzlichen Spaces.
-- `extra`-Felder pro Item gehen verloren (md-Limitation).
-- Trailing-Newline am EOF.
+**Writing rules:**
+- Pre-order DFS. Per item: indent (depth × 2 spaces) + `- ` + first `text` line.
+- Continuation: following lines with indent + 2 additional spaces.
+- `extra` fields per item are lost (md limitation).
+- Trailing newline at EOF.
 
 ### 3.2 JSON
 
-`$meta`-Wrapper für `kind`, `items` als Top-Level-Array mit `children: []` rekursiv. Beim Schreiben:
-- 2-Space-Indent, pretty-printed über mehrere Zeilen.
-- Reihenfolge der Top-Level-Keys: `$meta`, `items`, dann passthrough.
-- Reihenfolge der Item-Keys: `text`, dann `children`, dann `extra`-Felder in Insertion-Reihenfolge.
+`$meta` wrapper for `kind`, `items` as a top-level array with `children: []` recursively. On writing:
+- 2-space indent, pretty-printed over several lines.
+- Order of the top-level keys: `$meta`, `items`, then passthrough.
+- Order of the item keys: `text`, then `children`, then `extra` fields in insertion order.
 
 ### 3.3 YAML
 
@@ -110,104 +110,104 @@ items:
     children: []
 ```
 
-Single-Document mit `$meta` als erstem Top-Level-Key. Block-Style-Sequenzen, 2-Space-Indent, ein Item pro Zeile (mit Continuation-Block für Multi-Line `text`). String-Shorthand wie bei `list` wird bei Tree **nicht** akzeptiert: ein Item ohne `children` muss als Object geschrieben werden, weil sonst die Trennung zwischen „Item-Text" und „Sub-Item" mehrdeutig wird.
+Single document with `$meta` as the first top-level key. Block-style sequences, 2-space indent, one item per line (with continuation block for multi-line `text`). String shorthand as with `list` is **not** accepted for tree: an item without `children` must be written as an object, because otherwise the separation between "item text" and "sub-item" becomes ambiguous.
 
 ---
 
-## 4. Server-Pfad
+## 4. Server path
 
-Wie `list`: **kein eigener Endpoint**, kein server-seitiger Parser. Der Editor lädt das Document via `GET /documents/{id}`, parsed im Browser, schreibt mit `PUT /documents/{id}` den serialisierten Body zurück. Der bestehende `HeaderStrategy`-Pfad mirrort `kind: tree` automatisch auf `DocumentDocument.kind` — keine Server-Änderung nötig.
+Like `list`: **no endpoint of its own**, no server-side parser. The editor loads the document via `GET /documents/{id}`, parses in the browser, writes the serialized body back with `PUT /documents/{id}`. The existing `HeaderStrategy` path automatically mirrors `kind: tree` onto `DocumentDocument.kind` — no server change needed.
 
 ---
 
-## 5. Web-UI
+## 5. Web UI
 
-### 5.1 Editor-Aktivierung
+### 5.1 Editor activation
 
-- **`kind === 'tree'`** + Format ∈ {md, json, yaml} → der Tree-Editor wird zusätzlich zum Raw-Editor angeboten. Tab-Wechsel `Tree` / `Raw`, Default `Tree`.
-- Sonst: nur Raw-Editor.
+- **`kind === 'tree'`** + format ∈ {md, json, yaml} → the tree editor is offered in addition to the raw editor. Tab switch `Tree` / `Raw`, default `Tree`.
+- Otherwise: raw editor only.
 
-Tab-Wechsel ist in-memory (Codec-Round-trip), keine REST-Calls. Save-Pfad ist der bestehende Document-Update-Pfad.
+The tab switch is in-memory (codec round trip), no REST calls. The save path is the existing document update path.
 
-### 5.2 Funktionsumfang v1
+### 5.2 Scope of functions v1
 
-| Feature                              | v1 | Notiz |
+| Feature                              | v1 | Note |
 |--------------------------------------|----|-------|
-| Read-only render (rekursiv)          | ✓  | erste Inkarnation |
-| Add / edit / delete pro Knoten       | ✓  | inline edit, gleiche Tastenkürzel wie list |
-| Reorder (drag & drop) im selben Level | ✓ | vue-draggable-plus, nested per Group `tree-{depth}` (oder gleicher Group-Name; Re-Parent-Test über parent-Path) |
-| Indent / Outdent                     | ✓  | **Tastenkürzel only**: Tab / Shift+Tab im Edit-Modus |
-| Add-child-Button am Item             | ✓  | erscheint im Hover, fügt leeres Item als erstes Child ein |
-| Expand / Collapse                    | ✓  | per Knoten-Klick auf Disclosure-Triangle, persistiert nicht |
-| Drag zwischen Levels (Re-Parent via Drag) | ✗ | siehe §6 |
-| Multi-Select über Hierarchie         | ✗ | siehe §6 |
+| Read-only render (recursive)         | ✓  | first incarnation |
+| Add / edit / delete per node         | ✓  | inline edit, same shortcuts as list |
+| Reorder (drag & drop) within the same level | ✓ | vue-draggable-plus, nested per group `tree-{depth}` (or the same group name; re-parent test via parent path) |
+| Indent / outdent                     | ✓  | **Keyboard shortcuts only**: Tab / Shift+Tab in edit mode |
+| Add-child button on the item         | ✓  | appears on hover, inserts an empty item as the first child |
+| Expand / collapse                    | ✓  | via click on the disclosure triangle per node, does not persist |
+| Drag between levels (re-parent via drag) | ✗ | see §6 |
+| Multi-select across hierarchy        | ✗ | see §6 |
 
-### 5.3 Tastenkürzel
+### 5.3 Keyboard shortcuts
 
-Im Edit-Modus eines Knotens:
+In the edit mode of a node:
 
-| Taste            | Aktion |
+| Key              | Action |
 |------------------|--------|
-| `Enter`          | Commit, neues Sibling-Item danach (gleiche Tiefe), Edit auf neuem Item |
-| `Shift+Enter`    | Newline im `text` (mehrzeiliges Item) |
-| `Tab`            | **Indent** — das aktuelle Item wird Child des direkten Vorgänger-Siblings. Edit bleibt aktiv, Cursor unverändert |
-| `Shift+Tab`      | **Outdent** — das Item wandert eine Ebene nach oben (wird Sibling seines Parents). Wenn schon auf Top-Level: no-op |
+| `Enter`          | Commit, new sibling item after it (same depth), edit on the new item |
+| `Shift+Enter`    | Newline in `text` (multi-line item) |
+| `Tab`            | **Indent** — the current item becomes a child of the direct preceding sibling. Edit stays active, cursor unchanged |
+| `Shift+Tab`      | **Outdent** — the item moves up one level (becomes a sibling of its parent). If already at top level: no-op |
 | `Esc`            | Cancel |
-| `Backspace` (leer) | Item löschen, Fokus auf vorigen Knoten (DFS-prev) |
+| `Backspace` (empty) | Delete item, focus on the previous node (DFS-prev) |
 
-**Indent-Regeln:**
-- Indent funktioniert nur, wenn ein direktes Vorgänger-Sibling existiert. Erstes Sibling im Level → no-op.
-- Children des indenteten Items wandern mit (das ganze Subbaum-Stück bleibt zusammen).
-- Outdent verschiebt das Item *nach* dem aktuellen Parent (ans Ende der Sibling-Reihe des Parent-Parents). Children wandern mit.
+**Indent rules:**
+- Indent works only if a direct preceding sibling exists. First sibling in the level → no-op.
+- Children of the indented item move along (the whole subtree piece stays together).
+- Outdent moves the item *after* the current parent (to the end of the sibling row of the parent's parent). Children move along.
 
-### 5.4 Drag-Reorder-Regeln
+### 5.4 Drag-reorder rules
 
-- Innerhalb desselben Levels: Drag-Handle greifen, vertikal zwischen Siblings verschieben. Reorder unter dem gemeinsamen Parent.
-- **Nicht erlaubt v1:** Item zwischen Levels per Drag verschieben. Dafür Tab/Shift+Tab.
-- Implementierung: alle `VueDraggable`-Instanzen teilen sich denselben `group`-Name *nicht* — jede Ebene hat ihre eigene Group, sodass `vue-draggable-plus` Cross-Level-Drops von vornherein verbietet. Optisch klar: Items aus dem aktuellen Level zeigen Drop-Position an, andere Levels nicht.
+- Within the same level: grab the drag handle, move vertically between siblings. Reorder under the common parent.
+- **Not allowed v1:** moving an item between levels by drag. Use Tab/Shift+Tab for that.
+- Implementation: all `VueDraggable` instances deliberately do *not* share the same `group` name — every level has its own group, so that `vue-draggable-plus` forbids cross-level drops from the start. Visually clear: items from the current level show a drop position, other levels do not.
 
-### 5.5 Komponenten
+### 5.5 Components
 
-- `<TreeView>` — Top-Level-Container, rendert die `<VueDraggable>` der Top-Level-Items.
-- `<TreeNode>` — pro Knoten: Disclosure-Triangle, Drag-Handle, Text/Edit, Trash-Icon, Add-Child-Button. Enthält sich selbst rekursiv für seine `children` (umschlossen wieder von einer eigenen `<VueDraggable>` mit der Level-eigenen Group-ID).
+- `<TreeView>` — top-level container, renders the `<VueDraggable>` of the top-level items.
+- `<TreeNode>` — per node: disclosure triangle, drag handle, text/edit, trash icon, add-child button. Contains itself recursively for its `children` (again enclosed by its own `<VueDraggable>` with the level's own group ID).
 
-### 5.6 Visuelle Konventionen
+### 5.6 Visual conventions
 
-- **Indent pro Level:** 1.5rem links.
-- **Disclosure-Triangle:** `▾` (offen) / `▸` (zu). Default offen. State liegt im Tree-Component, geht beim Reload verloren — keine Persistenz in v1.
-- **Drag-Handle:** `⠿` wie bei list, aber pro Level-Instance separat.
-
----
-
-## 6. Future (nicht v1)
-
-### 6.1 Drag zwischen Levels (Re-Parent via Drag)
-
-Vollständiges 2D-Drag mit Drop-Zonen zwischen Items, an Item-Endkanten und beim Hover über einen Knoten (= „mach mich zum Child"). Implementierungs-Schwerpunkte:
-
-- **Drop-Zone-Detection:** beim `dragover` Position innerhalb der Row erkennen — obere Hälfte = Drop-Above, untere Hälfte = Drop-Below, X-Offset rechts vom Indent = „werde Child".
-- **Self-Drop-Schutz:** ein Item darf nicht in seinen eigenen Subbaum gezogen werden. Beim Drag-Start markieren wir alle Knoten im Subbaum und blockieren Drops dort.
-- **Live-Preview:** Indent-Indikator während des Drags zeigt, welche Tiefe bei Drop entstünde.
-
-Das ist 3-4× mehr Code als die Keyboard-Variante und braucht eigene UX-Iteration. Wir machen das, sobald reale Nutzung zeigt, dass Tab/Shift+Tab nicht reicht.
-
-### 6.2 Multi-Select über Hierarchie
-
-`list` hat Shift-/Ctrl-Click-Selection und Bulk-Delete. In `tree` ist das offen:
-
-- **Was passiert beim Bulk-Delete eines Parents** — Children mitlöschen oder hochpromoten? Beide Verhaltensweisen sind valid; das Default ist nicht eindeutig.
-- **Range-Select über Levels** — der Range geht in der DFS-Reihenfolge, das ist intuitiv, aber visuell kann es verwirrend sein, weil die selektierten Knoten nicht zusammenhängen.
-
-Lieber erst Use-Case warten, dann bauen.
-
-### 6.3 Persistente Expand/Collapse
-
-State pro Knoten beim Reload erhalten — entweder als per-User-Setting (`webui.tree.<docId>.collapsed`) oder direkt im Document als `extra`-Feld pro Item. Beide Wege haben Nachteile: User-Setting wächst unbegrenzt, Item-`extra` macht Document-Diffs weniger lesbar. Nicht jetzt.
+- **Indent per level:** 1.5rem left.
+- **Disclosure triangle:** `▾` (open) / `▸` (closed). Default open. State lives in the tree component, is lost on reload — no persistence in v1.
+- **Drag handle:** `⠿` as with list, but separate per level instance.
 
 ---
 
-## 7. Offene Punkte
+## 6. Future (not v1)
 
-- **Markdown-Indent-Größe:** 2 Spaces ist der gängige Default, aber 4 ist auch verbreitet. Codec liest **beide** (jeder Indent-Level wird beim Lesen normalisiert), schreibt kanonisch **2**.
-- **Empty-Items in der Hierarchie:** ein leerer `text` mit `children` ist erlaubt — der Knoten wirkt als reines Gruppierungs-Element. Im md-Format wird er als `- ` ohne Text geschrieben. Beim Round-trip stabil.
-- **Reihenfolge der Item-Keys** beim Schreiben: `text` zuerst, dann `children`, dann passthrough-`extra`. Reicht für jetzt; Recipe-Tooling und LLM-Output-Quality können die Konvention später bei Bedarf nachschärfen.
+### 6.1 Drag between levels (re-parent via drag)
+
+Full 2D drag with drop zones between items, at item end edges and when hovering over a node (= "make me a child"). Implementation focus:
+
+- **Drop zone detection:** on `dragover` detect the position within the row — upper half = drop-above, lower half = drop-below, X offset right of the indent = "become child".
+- **Self-drop protection:** an item must not be dragged into its own subtree. At drag start we mark all nodes in the subtree and block drops there.
+- **Live preview:** an indent indicator during the drag shows which depth would result on drop.
+
+This is 3-4× more code than the keyboard variant and needs its own UX iteration. We will do it as soon as real usage shows that Tab/Shift+Tab is not enough.
+
+### 6.2 Multi-select across hierarchy
+
+`list` has shift/ctrl-click selection and bulk delete. In `tree` this is open:
+
+- **What happens on bulk delete of a parent** — delete children along or promote them? Both behaviors are valid; the default is not clear.
+- **Range select across levels** — the range goes in DFS order, which is intuitive, but visually it can be confusing because the selected nodes are not contiguous.
+
+Better to wait for a use case first, then build.
+
+### 6.3 Persistent expand/collapse
+
+Keep the state per node on reload — either as a per-user setting (`webui.tree.<docId>.collapsed`) or directly in the document as an `extra` field per item. Both ways have drawbacks: the user setting grows without bound, item `extra` makes document diffs less readable. Not now.
+
+---
+
+## 7. Open points
+
+- **Markdown indent size:** 2 spaces is the common default, but 4 is also widespread. The codec reads **both** (every indent level is normalized on reading), writes canonically **2**.
+- **Empty items in the hierarchy:** an empty `text` with `children` is allowed — the node acts as a pure grouping element. In md format it is written as `- ` without text. Stable on round trip.
+- **Order of the item keys** on writing: `text` first, then `children`, then passthrough `extra`. Enough for now; recipe tooling and LLM output quality can sharpen the convention later if needed.

@@ -1,62 +1,62 @@
 # Vancetope — Document Lock
 
-> Weiche, freiwillige Edit-Schutz-Mechanik pro Dokument. Jedes Dokument trägt ein `lockedFor: Set<WriterRole>` mit den geblockten Writer-Klassen (`AI`, `USER`, `KIT`); ein Write-Versuch durch eine geblockte Klasse wird vom `DocumentService` abgewiesen. Der Lock ist orthogonal zum echten Rechte-System — er fängt Unfälle ab, nicht böswillige Zugriffe. Jeder Beteiligte kann ihn jederzeit lösen.
+> A soft, voluntary edit-protection mechanism per document. Every document carries a `lockedFor: Set<WriterRole>` with the blocked writer classes (`AI`, `USER`, `KIT`); a write attempt by a blocked class is rejected by the `DocumentService`. The lock is orthogonal to the real rights system — it catches accidents, not malicious access. Every participant can release it at any time.
 >
-> Siehe auch: [document-versioning](document-versioning.md) | [documents-channel](documents-channel.md) | [kits](kits.md) | [web-ui](web-ui.md)
+> See also: [document-versioning](document-versioning.md) | [documents-channel](documents-channel.md) | [kits](kits.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Vancetope-Dokumente werden von vielen Akteuren geschrieben: Mensch im Cortex / Foot, LLM via Document-Tools, Skripte via `vance.documents.write`, Engines, Kit-Apply beim Import. Das **Rechtesystem** (Tenant/Projekt-Membership, Role) bleibt davon unberührt — es regelt **wer überhaupt** auf ein Document zugreifen darf. Hier geht es um die orthogonale Frage: **soll ein bestimmtes Document versehentliche Schreibzugriffe abfangen, obwohl der Schreiber prinzipiell darf?**
+Vancetope documents are written by many actors: human in Cortex / Foot, LLM via document tools, scripts via `vance.documents.write`, engines, kit apply on import. The **rights system** (tenant/project membership, role) remains untouched by this — it regulates **who may access** a document at all. Here it is about the orthogonal question: **should a certain document catch accidental write accesses, although the writer is allowed in principle?**
 
-Typische Auslöser:
+Typical triggers:
 
-- **Kit-Import:** Skills, Manuals, Recipe-Files aus einem Kit sollen vom LLM nicht überschrieben werden, wenn dieses während der Session "kreativ" wird.
-- **User-Fork:** User hat ein Kit-Default stark angepasst und will gegen zukünftige Kit-Updates schützen — aber selbst weiter dran arbeiten.
-- **Operator-Freeze:** Audit-/Vertrags-Document soll vom Menschen nicht versehentlich geändert werden; Kit-Apply darf es aber refreshen, wenn die Vorlage upstreamed wurde.
-- **Vollfrost:** Notiz als "fertig" markiert — niemand fasst sie ohne expliziten Unlock an.
+- **Kit import:** skills, manuals, recipe files from a kit should not be overwritten by the LLM when it gets "creative" during the session.
+- **User fork:** the user has heavily adapted a kit default and wants to protect against future kit updates — but keep working on it themselves.
+- **Operator freeze:** an audit/contract document should not be changed accidentally by a human; but kit apply may refresh it if the template was upstreamed.
+- **Full freeze:** a note marked "done" — nobody touches it without an explicit unlock.
 
-**Soft Lock:** Jeder Beteiligte (Mensch über UI, LLM über eigenes Tool, Kit-Operator über CLI-Flag) kann die Sperre lösen, wenn er die bewusste Entscheidung trifft. Es gibt keine Master-Override-Hierarchie, keine kryptografische Verriegelung. Das ist Absicht — Vancetope-Daten sollen jederzeit reparierbar bleiben.
+**Soft lock:** every participant (human via UI, LLM via own tool, kit operator via CLI flag) can release the lock if they make the conscious decision. There is no master override hierarchy, no cryptographic locking. That is intentional — Vancetope data should stay repairable at any time.
 
-## 2. Datenmodell
+## 2. Data model
 
-### 2.1 WriterRole-Enum
+### 2.1 WriterRole enum
 
-Drei Writer-Klassen, in `vance-api`:
+Three writer classes, in `vance-api`:
 
 ```java
 public enum WriterRole {
-    AI,     // LLM/Tools, Engine-Spawns, Skript-API
-    USER,   // manueller User-Write (Cortex Save, Foot, REST PUT /content)
-    KIT     // KitApplyService beim Install/Update
+    AI,     // LLM/tools, engine spawns, script API
+    USER,   // manual user write (Cortex save, Foot, REST PUT /content)
+    KIT     // KitApplyService on install/update
 }
 ```
 
-Die Rollen sind **unabhängig wählbar** — keine Auto-Add-Logik, keine "wenn X dann auch Y"-Magie. Der User markiert was er sperren will, der Server speichert exakt das. Häufige sinnvolle Kombinationen:
+The roles are **independently selectable** — no auto-add logic, no "if X then also Y" magic. The user marks what they want to lock, the server stores exactly that. Common meaningful combinations:
 
-| `lockedFor`        | Bedeutung                                            |
+| `lockedFor`        | Meaning                                              |
 |--------------------|------------------------------------------------------|
-| `{}`               | kein Lock (Default)                                  |
-| `{AI}`             | AI-Schutz: Kit-Default, das LLM nicht anfassen soll  |
-| `{AI, USER}`       | Operator-Freeze: nur Kit-Apply refresht noch         |
-| `{AI, KIT}`        | User-Fork: User editiert, Kit/AI bleiben weg         |
-| `{AI, USER, KIT}`  | Vollfrost: niemand schreibt mehr                     |
+| `{}`               | no lock (default)                                    |
+| `{AI}`             | AI protection: kit default the LLM should not touch  |
+| `{AI, USER}`       | Operator freeze: only kit apply still refreshes      |
+| `{AI, KIT}`        | User fork: user edits, kit/AI stay away              |
+| `{AI, USER, KIT}`  | Full freeze: nobody writes any more                  |
 
-Andere Kombinationen (`{USER}`, `{KIT}`, `{USER, KIT}` ohne AI) sind ebenfalls zulässig — auch wenn semantisch ungewöhnlich.
+Other combinations (`{USER}`, `{KIT}`, `{USER, KIT}` without AI) are also permitted — even if semantically unusual.
 
-### 2.2 Persistenz — Live-State vs. Initial-Hint
+### 2.2 Persistence — live state vs. initial hint
 
-**Live, autoritativ** auf `DocumentDocument` (`vance-shared`):
+**Live, authoritative** on `DocumentDocument` (`vance-shared`):
 
 ```java
 @Builder.Default
 private Set<WriterRole> lockedFor = EnumSet.noneOf(WriterRole.class);
 ```
 
-Das Feld ist Live-State im Mongo-Record, **nicht** Teil des Datei-Inhalts. Jede User-/LLM-Aktion ändert nur diesen Wert. Migration: fehlend ⇒ leeres Set, keine Backfill-Aktion nötig.
+The field is live state in the Mongo record, **not** part of the file content. Every user/LLM action changes only this value. Migration: missing ⇒ empty set, no backfill action needed.
 
-**Initial-Hint** im `$meta`-Header der Datei (optional, nur Markdown):
+**Initial hint** in the `$meta` header of the file (optional, markdown only):
 
 ```yaml
 ---
@@ -67,16 +67,16 @@ $meta:
 …
 ```
 
-Verhalten:
+Behavior:
 
-- Bei Document-Create wird `DocumentDocument.lockedFor` einmalig aus `$meta.lockedForInitial` geseedet (via `DocumentService.parseLockedForInitial`).
-- Bei späteren Writes wird das Feld **gelesen aber ignoriert** — User-Toggles wandern nicht in den Datei-Inhalt zurück.
-- Unterschiedliche Feldnamen (`lockedFor` vs. `lockedForInitial`) machen bei einem Diff sofort sichtbar: das eine ist Seed, das andere Live-State.
-- YAML- und JSON-`$meta`-Strategien droppen Listen-Werte beim Parsen — Header-Inhalt landet als `Map<String,String>`. Für diese Formate seedet `$meta.lockedForInitial` daher **nicht**; Kit-Manifest-Override (`documents: [{path, lockedForInitial}]`) ist der Fallback.
+- On document create, `DocumentDocument.lockedFor` is seeded once from `$meta.lockedForInitial` (via `DocumentService.parseLockedForInitial`).
+- On later writes the field is **read but ignored** — user toggles do not travel back into the file content.
+- Different field names (`lockedFor` vs. `lockedForInitial`) make it immediately visible in a diff: one is a seed, the other live state.
+- YAML and JSON `$meta` strategies drop list values on parsing — header content lands as `Map<String,String>`. For these formats `$meta.lockedForInitial` therefore does **not** seed; the kit manifest override (`documents: [{path, lockedForInitial}]`) is the fallback.
 
-### 2.3 API-Surface
+### 2.3 API surface
 
-`DocumentDto` (in `vance-api`) führt das Feld als sortiertes Array:
+`DocumentDto` (in `vance-api`) carries the field as a sorted array:
 
 ```typescript
 interface DocumentDto {
@@ -85,39 +85,39 @@ interface DocumentDto {
 }
 ```
 
-TS-Generierung produziert `WriterRole` als echtes Enum (`WriterRole.AI` etc.); Sets serialisieren stabil über `EnumSet`-Iterationsreihenfolge.
+TS generation produces `WriterRole` as a real enum (`WriterRole.AI` etc.); sets serialize stably via `EnumSet` iteration order.
 
 ## 3. Enforcement
 
-### 3.1 WriterIdentity → WriterRole Mapping
+### 3.1 WriterIdentity → WriterRole mapping
 
-Der `DocumentService` mappt eine inbound `WriterIdentity` (mit `editorId` / `userId` / `displayName`) auf die `WriterRole` des Schreibers:
+The `DocumentService` maps an inbound `WriterIdentity` (with `editorId` / `userId` / `displayName`) to the `WriterRole` of the writer:
 
-| `WriterIdentity.editorId` | → Rolle |
+| `WriterIdentity.editorId` | → Role |
 |---------------------------|---------|
 | `_kit` (sentinel `EDITOR_ID_KIT`) | `KIT` |
 | `_tool` (sentinel `EDITOR_ID_TOOL`), null | `AI` |
-| jede andere ID (echte Client-UUID) | `USER` |
+| any other ID (real client UUID) | `USER` |
 
-`DocumentService.KIT_IDENTITY` und `TOOL_IDENTITY` sind die fertigen Sentinel-Records. `KitApplyService` ruft alle Document-Writes mit `KIT_IDENTITY` auf; LLM-Tools nutzen `TOOL_IDENTITY`; REST-Controller bauen die Identity aus JWT + `X-Editor-Id`-Header — siehe `documents-channel.md` §Writer-Identity.
+`DocumentService.KIT_IDENTITY` and `TOOL_IDENTITY` are the ready-made sentinel records. `KitApplyService` calls all document writes with `KIT_IDENTITY`; LLM tools use `TOOL_IDENTITY`; REST controllers build the identity from JWT + `X-Editor-Id` header — see `documents-channel.md` §Writer identity.
 
-### 3.2 Check-Matrix
+### 3.2 Check matrix
 
-`DocumentService.requireWriteAllowed(doc, identity)` ist der zentrale Gate, aufgerufen in jeder mutierenden Methode (`replaceContent`, `update`, `delete`, `trash`):
+`DocumentService.requireWriteAllowed(doc, identity)` is the central gate, called in every mutating method (`replaceContent`, `update`, `delete`, `trash`):
 
 ```
-lockedFor enthält →    AI                | USER              | KIT
+lockedFor contains →   AI                | USER              | KIT
 ─────────────────────┼───────────────────┼───────────────────┼───────────────────
-Writer-Rolle: AI    | DocumentLocked    | OK                | OK
-Writer-Rolle: USER  | OK                | DocumentLocked    | OK
-Writer-Rolle: KIT   | OK                | OK                | DocumentLocked
+Writer role: AI     | DocumentLocked    | OK                | OK
+Writer role: USER   | OK                | DocumentLocked    | OK
+Writer role: KIT    | OK                | OK                | DocumentLocked
 ```
 
-Die `DocumentService.DocumentLockedException` (inner class) trägt `blockedRole` + `lockedFor` (defensive Kopie, unmodifiable). Eine User-driven REST-Lock-Änderung läuft **nicht** durch diesen Check — sonst könnte man ein gelocktes Document nie unlocken. `setLockedFor(id, roles)` schreibt nur das `lockedFor`-Feld, keinen Content.
+The `DocumentService.DocumentLockedException` (inner class) carries `blockedRole` + `lockedFor` (defensive copy, unmodifiable). A user-driven REST lock change does **not** run through this check — otherwise a locked document could never be unlocked. `setLockedFor(id, roles)` writes only the `lockedFor` field, no content.
 
-### 3.3 Fehlerverhalten — drei Surfaces
+### 3.3 Error behavior — three surfaces
 
-**REST.** `@ExceptionHandler` im `DocumentController` mappt `DocumentLockedException` auf HTTP 409 mit strukturiertem Body:
+**REST.** `@ExceptionHandler` in the `DocumentController` maps `DocumentLockedException` to HTTP 409 with a structured body:
 
 ```json
 {
@@ -128,9 +128,9 @@ Die `DocumentService.DocumentLockedException` (inner class) trägt `blockedRole`
 }
 ```
 
-Web-UI fängt das ab und kann eine "Document is locked — unlock first?"-Aktion anbieten.
+The web UI catches this and can offer a "Document is locked — unlock first?" action.
 
-**LLM-Tools.** Der `ToolDispatcher` hat einen spezifischen Catch für `DocumentLockedException` und übersetzt in eine `ToolException` mit klarem `document_locked:`-Präfix:
+**LLM tools.** The `ToolDispatcher` has a specific catch for `DocumentLockedException` and translates it into a `ToolException` with a clear `document_locked:` prefix:
 
 ```
 document_locked: write blocked because the document's lockedFor set
@@ -139,11 +139,11 @@ document properties panel, or call doc_lock_remove if you have
 a clear reason.
 ```
 
-So sieht das Modell ein wiedererkennbares Signal statt eines generischen "Tool failed: …"-Wrappers und kann entscheiden, ob es den User fragt oder selbst entlockt.
+This way the model sees a recognizable signal instead of a generic "Tool failed: …" wrapper and can decide whether to ask the user or unlock itself.
 
-**Kit-Apply.** Der `KitInstaller` fängt `DocumentLockedException(KIT)` pro File ab und behandelt es als Skip-with-Log: das einzelne Document bleibt unverändert, andere Files des gleichen Kit-Updates laufen normal durch. Skipped-Pfade landen in `KitOperationResultDto.documentsSkipped` und sind im Op-Report sichtbar.
+**Kit apply.** The `KitInstaller` catches `DocumentLockedException(KIT)` per file and treats it as skip-with-log: the individual document stays unchanged, other files of the same kit update run through normally. Skipped paths land in `KitOperationResultDto.documentsSkipped` and are visible in the op report.
 
-## 4. Lock-Mutation
+## 4. Lock mutation
 
 ### 4.1 REST
 
@@ -152,39 +152,39 @@ PATCH /brain/{tenant}/documents/{id}/lock
 Body: { "lockedFor": ["AI", "KIT"] }
 ```
 
-Bewusst eigener Endpoint, **nicht** Teil von `PUT /documents/{id}` — verhindert, dass ein einziger Write-Call versehentlich Content **und** Lock-Status gleichzeitig ändert. Body ist `DocumentLockRequest` (in `vance-api`); `null`/empty `lockedFor` clearen den Lock. Response ist das frische `DocumentDto`.
+Deliberately an endpoint of its own, **not** part of `PUT /documents/{id}` — prevents a single write call from accidentally changing content **and** lock status at the same time. The body is `DocumentLockRequest` (in `vance-api`); `null`/empty `lockedFor` clears the lock. The response is the fresh `DocumentDto`.
 
-### 4.2 LLM-Tools
+### 4.2 LLM tools
 
-Drei Tools im Document-Tool-Set:
+Three tools in the document tool set:
 
-- **`doc_lock_set(documentId, lockedFor)`** — Komplettes Reassignment. Leeres Array clear den Lock.
-- **`doc_lock_add(documentId, role)`** — Eine Rolle hinzufügen. No-op wenn schon drin.
-- **`doc_lock_remove(documentId, role)`** — Eine Rolle entfernen. No-op wenn nicht drin.
+- **`doc_lock_set(documentId, lockedFor)`** — complete reassignment. An empty array clears the lock.
+- **`doc_lock_add(documentId, role)`** — add one role. No-op if already in.
+- **`doc_lock_remove(documentId, role)`** — remove one role. No-op if not in.
 
-Alle drei Tools schreiben über `DocumentService.setLockedFor(...)`, das selbst nicht vom Lock-Check geblockt wird (sonst keine Unlock-Möglichkeit). Es gibt **keine** "reason"-Pflicht beim Entfernen von Rollen — die drei Rollen sind unabhängig und der User wird über die Tool-Description darauf hingewiesen.
+All three tools write via `DocumentService.setLockedFor(...)`, which itself is not blocked by the lock check (otherwise no way to unlock). There is **no** "reason" requirement when removing roles — the three roles are independent and the user is pointed to this via the tool description.
 
-### 4.3 Web-UI
+### 4.3 Web UI
 
-`DocumentPropertiesPanel` in Cortex zeigt drei unabhängige Checkboxen (`AI` / `USER` / `KIT`) mit Hover-Tooltips ("Block LLM / tool writes", "Block manual user writes", "Freeze against Kit-Apply updates"). Keine UI-Magic — Boxen sind frei wählbar. Lock-Änderungen werden zusammen mit Title/Tags/MIME/Color über den einzigen "Save properties"-Button persistiert; intern feuert der Save erst den `PATCH /lock` und dann den `PUT /documents/{id}`, falls beides dirty ist.
+`DocumentPropertiesPanel` in Cortex shows three independent checkboxes (`AI` / `USER` / `KIT`) with hover tooltips ("Block LLM / tool writes", "Block manual user writes", "Freeze against kit-apply updates"). No UI magic — boxes are freely selectable. Lock changes are persisted together with title/tags/MIME/color via the single "Save properties" button; internally the save fires first the `PATCH /lock` and then the `PUT /documents/{id}`, if both are dirty.
 
-`VLockBadge` (in `packages/vance-face/src/components/`) rendert in der Tab-Header neben dem Pfad ein 🔒-Icon mit kompakten Role-Initials (z.B. `A·K` für `{AI, KIT}`) plus Tooltip "Locked against: AI, KIT". Leeres `lockedFor` rendert das Badge gar nicht.
+`VLockBadge` (in `packages/vance-face/src/components/`) renders in the tab header next to the path a 🔒 icon with compact role initials (e.g. `A·K` for `{AI, KIT}`) plus tooltip "Locked against: AI, KIT". An empty `lockedFor` does not render the badge at all.
 
-**USER-Lock und Code-Editor.** Wenn `USER ∈ lockedFor`, gibt der `DocumentTabShell` den `CodeEditor` in `readOnly`-Modus an die User-Tab — der Edit-View wird weiterhin angezeigt (User kann lesen, Syntax-Highlighting bleibt, Notes sichtbar), aber Tastendrücke fallen auf der CodeMirror-Ebene weg. Save wird durch den 409 aus dem Server zusätzlich abgefangen. Typed-Model-Views (ChecklistView, MindmapView, …) haben aktuell **kein** generelles Lock-Gating — Follow-up.
+**USER lock and code editor.** If `USER ∈ lockedFor`, the `DocumentTabShell` passes the `CodeEditor` in `readOnly` mode to the user tab — the edit view is still shown (the user can read, syntax highlighting stays, notes visible), but keystrokes are dropped at the CodeMirror level. Save is additionally caught by the 409 from the server. Typed-model views (ChecklistView, MindmapView, …) currently have **no** general lock gating — follow-up.
 
-## 5. Kit-Apply
+## 5. Kit apply
 
-Mit dem `$meta.lockedForInitial`-Seed aus §2.2 ist die Seed-Seite trivial. Der eigentliche Effekt eines `KIT`-Eintrags im Lock-Set zeigt sich beim Re-Apply:
+With the `$meta.lockedForInitial` seed from §2.2 the seed side is trivial. The actual effect of a `KIT` entry in the lock set shows on re-apply:
 
-| Apply-Zustand                                | Verhalten                            |
+| Apply state                                  | Behavior                             |
 |----------------------------------------------|--------------------------------------|
-| Document existiert nicht                     | Create + Seed aus `$meta.lockedForInitial` |
-| Existiert, `KIT ∉ lockedFor`                 | Content wird überschrieben; `lockedFor` bleibt |
-| Existiert, `KIT ∈ lockedFor`                 | Write geskippt; Pfad im Op-Report `documentsSkipped` |
+| Document does not exist                      | Create + seed from `$meta.lockedForInitial` |
+| Exists, `KIT ∉ lockedFor`                    | Content is overwritten; `lockedFor` stays |
+| Exists, `KIT ∈ lockedFor`                    | Write skipped; path in op report `documentsSkipped` |
 
-Lock-Level **wandert nicht** vom Kit-Update auf existierende Documents — wenn der Kit-Author seine `$meta.lockedForInitial` zwischen zwei Versionen ändert, sehen nur Neu-Installationen den neuen Seed. Force-Reset auf Kit-Defaults erfordert ein expliziter Operator-Befehl (geplant: `wb kit apply --reset-locks --force`; noch nicht implementiert).
+The lock level **does not migrate** from a kit update to existing documents — if the kit author changes their `$meta.lockedForInitial` between two versions, only new installations see the new seed. A force reset to kit defaults requires an explicit operator command (planned: `wb kit apply --reset-locks --force`; not yet implemented).
 
-**Binär-Dateien** (PDFs, Bilder, …) tragen keinen `$meta`-Header. Optional-Fallback im Kit-Manifest:
+**Binary files** (PDFs, images, …) carry no `$meta` header. Optional fallback in the kit manifest:
 
 ```yaml
 documents:
@@ -192,28 +192,28 @@ documents:
     lockedForInitial: [AI]
 ```
 
-Bewusst gleicher Feldname wie der `$meta`-Key, damit der mentale Mapper stimmt.
+Deliberately the same field name as the `$meta` key, so that the mental mapper fits.
 
-## 6. Was der Lock NICHT macht
+## 6. What the lock does NOT do
 
-- **Kein Rechte-Modell.** Tenant-/Projekt-Membership und Action-Permissions bleiben die einzigen Autorisierungs-Quellen. Ein User ohne Write-Permission scheitert weiterhin am Permission-Check, völlig unabhängig vom Lock.
-- **Keine kryptografische Verriegelung.** Ein Operator mit Mongo-Zugriff kann das Feld direkt setzen / clearen. Das ist Absicht — die Verriegelung soll Unfälle blocken, nicht ein Disaster-Recovery verhindern.
-- **Kein Document-Delete-Schutz auf System-Ebene.** Garbage-Collection (z.B. `_chatbox/...`-Ablauf, Session-Cleanup) läuft heute über `delete(id)` mit `TOOL_IDENTITY` → `AI`-Rolle. Ein User, der unbedingt einen Session-Workspace einfrieren will, kann `USER`-Lock setzen, aber Cleanup würde ihn dann nicht mehr aufräumen können. Wenn der Bedarf real wird: vierte `SYSTEM`-Rolle als Bypass.
-- **Keine Vererbung über Verzeichnis-Hierarchien.** Locks sind pro Document. Pattern-basierte Locks (z.B. `_vance/manuals/*` als Gruppe) sind out-of-scope für v1.
-- **Kein Audit-Log für Lock-Änderungen.** `document_archives` (siehe `document-versioning.md`) wird Lock-Level später mit-archivieren, wenn der Bedarf entsteht — aktuell gibt es keinen Wer-/Wann-Trace.
-- **Kein zeitbasiertes Auto-Unlock.** Locks bleiben bis sie manuell entfernt werden.
+- **No rights model.** Tenant/project membership and action permissions remain the only authorization sources. A user without write permission still fails at the permission check, completely independent of the lock.
+- **No cryptographic locking.** An operator with Mongo access can set/clear the field directly. That is intentional — the lock is meant to block accidents, not to prevent disaster recovery.
+- **No document delete protection at system level.** Garbage collection (e.g. `_chatbox/...` expiry, session cleanup) runs today via `delete(id)` with `TOOL_IDENTITY` → `AI` role. A user who absolutely wants to freeze a session workspace can set a `USER` lock, but cleanup would then no longer be able to clean it up. If the need becomes real: a fourth `SYSTEM` role as bypass.
+- **No inheritance across directory hierarchies.** Locks are per document. Pattern-based locks (e.g. `_vance/manuals/*` as a group) are out of scope for v1.
+- **No audit log for lock changes.** `document_archives` (see `document-versioning.md`) will archive the lock level along later if the need arises — currently there is no who/when trace.
+- **No time-based auto-unlock.** Locks stay until they are removed manually.
 
-## 7. Implementierungs-Referenzen
+## 7. Implementation references
 
-| Layer | Datei |
+| Layer | File |
 |-------|-------|
 | Enum | `vance-api/.../api/documents/WriterRole.java` |
 | DTOs | `vance-api/.../api/documents/DocumentDto.java`, `DocumentLockRequest.java` |
-| Document-Feld | `vance-shared/.../document/DocumentDocument.java` (`lockedFor`) |
-| Service-Gate | `vance-shared/.../document/DocumentService.java` — `requireWriteAllowed`, `setLockedFor`, `writerRoleOf`, `normalizeLockedFor`, `parseLockedForInitial`, `DocumentLockedException`, `KIT_IDENTITY` |
+| Document field | `vance-shared/.../document/DocumentDocument.java` (`lockedFor`) |
+| Service gate | `vance-shared/.../document/DocumentService.java` — `requireWriteAllowed`, `setLockedFor`, `writerRoleOf`, `normalizeLockedFor`, `parseLockedForInitial`, `DocumentLockedException`, `KIT_IDENTITY` |
 | REST | `vance-brain/.../brain/documents/DocumentController.java` — `updateLock`, `handleDocumentLocked` |
-| LLM-Tools | `vance-brain/.../brain/tools/document/DocLock{Set,Add,Remove}Tool.java` |
-| Tool-Dispatcher | `vance-brain/.../brain/tools/ToolDispatcher.java` — `document_locked:`-Übersetzung |
-| Kit-Apply | `vance-brain/.../brain/kit/KitInstaller.java` — Skip-on-KIT + `documentsSkipped`-Report |
-| Web-UI | `vance-face/.../cortex/components/DocumentPropertiesPanel.vue`, `DocumentTabShell.vue` (USER-readonly), `components/VLockBadge.vue` |
+| LLM tools | `vance-brain/.../brain/tools/document/DocLock{Set,Add,Remove}Tool.java` |
+| Tool dispatcher | `vance-brain/.../brain/tools/ToolDispatcher.java` — `document_locked:` translation |
+| Kit apply | `vance-brain/.../brain/kit/KitInstaller.java` — skip-on-KIT + `documentsSkipped` report |
+| Web UI | `vance-face/.../cortex/components/DocumentPropertiesPanel.vue`, `DocumentTabShell.vue` (USER read-only), `components/VLockBadge.vue` |
 | Tests | `vance-shared/.../test/.../document/DocumentLockTest.java` |

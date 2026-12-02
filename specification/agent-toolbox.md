@@ -1,91 +1,91 @@
-# Agent-Toolbox — Gebackenes vs. Selbst-Installiertes
+# Agent Toolbox — baked vs. self-installed
 
-> **Stand Vancepire:** Das Repository baut kein Brain-Image und kein Deployment. Kommandos laufen auf dem Runner
-> (`server/vancepire-runner/Dockerfile`); was hier über den „Brain-Container" und Pods steht, beschreibt Vancetope.
+> **State in Vancepire:** The repository builds no brain image and no deployment. Commands run on the runner
+> (`server/vancepire-runner/Dockerfile`); what is written here about the "brain container" and pods describes Vancetope.
 
-> Die Toolchain des Brain-Containers hat zwei Schichten: eine kleine, deterministische Grundausstattung **im Image** (`gh`, Installer-Set, JDK 25 via GraalVM-Basis) und alles Weitere als **Laufzeit-Selbstversorgung des Agenten** — user-space, ohne Root, nach `/app/data/tools`, per `env.sh` boot-zeitig auf `PATH`. Der `VANCE_EXEC_ENV`-Marker sagt dem Agenten, welcher Ausführungskontext gerade gilt (Container vs. Workstation); dieses Dokument ist die Design-Referenz, das LLM-facing Muster (Befehle, Regeln) steht im Manual `self-installed-tools` (`_vance/manuals/`).
+> The toolchain of the brain container has two layers: a small, deterministic base set **in the image** (`gh`, installer set, JDK 25 via GraalVM base) and everything else as **runtime self-supply by the agent** — user space, without root, to `/app/data/tools`, put on `PATH` at boot via `env.sh`. The `VANCE_EXEC_ENV` marker tells the agent which execution context applies (container vs. workstation); this document is the design reference, the LLM-facing pattern (commands, rules) is in the manual `self-installed-tools` (`_vance/manuals/`).
 
-## 1. Zwei Schichten der Toolchain
+## 1. Two layers of the toolchain
 
-| Schicht | Inhalt | Wer entscheidet |
+| Layer | Content | Who decides |
 |----------|--------|-----------------|
-| **Image** | `gh`, Installer-Set (`curl`, `git`, `unzip`, `tar`, `zip`), JDK 25 (GraalVM, inkl. `javac`), Node 20 + npm, Python 3.12 + pip | Operator, per Dockerfile-Change + Redeploy |
-| **Runtime** | JVM-Toolchains (Maven, Gradle, weitere Java-Versionen), statische Einzelbinaries | der Agent, on demand, im laufenden Pod |
+| **Image** | `gh`, installer set (`curl`, `git`, `unzip`, `tar`, `zip`), JDK 25 (GraalVM, including `javac`), Node 20 + npm, Python 3.12 + pip | Operator, via Dockerfile change + redeploy |
+| **Runtime** | JVM toolchains (Maven, Gradle, further Java versions), static single binaries | the agent, on demand, in the running pod |
 
-Die Grenze ist bewusst so gezogen:
+The boundary is deliberately drawn like this:
 
-- **`gh` ist gebacken**, weil es ab der ersten Runde da sein muss — es ist das Standard-Interface zu GitHub (Issues, PRs, Releases, Clone-Credentials via `gh auth setup-git`) und damit oft genau das Tool, das *vor* der ersten Selbst-Installation gebraucht wird.
-- **JDK/Maven sind nicht gebacken.** Die GraalVM-Basis ist bereits die **aktuelle LTS** (JDK 25) als volle JDK — `javac` inklusive; „aktuelles LTS-JDK installieren" ist durch die Basis abgedeckt. Maven & Co. sind hohe, bewegliche Massen auf dem Wire (vgl. die Layer-Disziplin im Dockerfile: „One RUN per concern, ordered most-stable-first"), aber geringe Installationskosten im User-Space — sie gehören in die Runtime-Schicht.
-- **Das Installer-Set ist gebacken** (`curl`, `git`, `unzip`, `tar`, `zip`), damit die Selbstversorgung niemals an fehlenden Werkzeugen scheitert. Der Agent installiert die *Werkzeuge*, nicht die *Installer*.
+- **`gh` is baked**, because it has to be there from the first round — it is the standard interface to GitHub (issues, PRs, releases, clone credentials via `gh auth setup-git`) and thus often exactly the tool needed *before* the first self-installation.
+- **JDK/Maven are not baked.** The GraalVM base is already the **current LTS** (JDK 25) as a full JDK — `javac` included; "install the current LTS JDK" is covered by the base. Maven & co. are tall, moving masses on the wire (cf. the layer discipline in the Dockerfile: "One RUN per concern, ordered most-stable-first"), but have low installation costs in user space — they belong in the runtime layer.
+- **The installer set is baked** (`curl`, `git`, `unzip`, `tar`, `zip`), so that self-supply never fails for lack of tools. The agent installs the *tools*, not the *installers*.
 
-**Zwei Image-Varianten** (ein Dockerfile, `ARG VARIANT`, Stufen `base` → `tools-solo` | `tools-cloud` → App):
+**Two image variants** (one Dockerfile, `ARG VARIANT`, stages `base` → `tools-solo` | `tools-cloud` → app):
 
-| Image | Inhalt | RootDirs |
+| Image | Content | RootDirs |
 |---|---|---|
-| `vancetope-brain` (`solo`) | alles oben, dazu ffmpeg, faster-whisper, yt-dlp | `local` |
-| `vancetope-brain-cloud` (`cloud`) | JDK, Node 20 + npm (Script-Bibliotheken), Python 3.12 + `pymongo` (nur fürs Addon-Staging im Entrypoint), `curl`, `unzip`, bubblewrap — **kein** `gh`/`git`/`zip`, kein ffmpeg/whisper/yt-dlp (`tar` bringt das Basis-Image mit) | `off` (Image-Default) |
+| `vancetope-brain` (`solo`) | everything above, plus ffmpeg, faster-whisper, yt-dlp | `local` |
+| `vancetope-brain-cloud` (`cloud`) | JDK, Node 20 + npm (script libraries), Python 3.12 + `pymongo` (only for addon staging in the entrypoint), `curl`, `unzip`, bubblewrap — **no** `gh`/`git`/`zip`, no ffmpeg/whisper/yt-dlp (`tar` comes with the base image) | `off` (image default) |
 
-Im Cloud-Brain gibt es keine Exec-Jobs, also auch keine Selbstversorgung des Agenten; dieses Dokument beschreibt das Solo-Image. Die schweren Programme wandern dort in den Runner (`planning/multi-tenant-isolation.md` E9, O12). Was das Image tatsächlich trägt, leitet der Brain beim Start selbst ab (`PodCapabilities`, ein Probe-Lauf pro Programm) — nicht aus Konfiguration.
+In the cloud brain there are no exec jobs, hence no self-supply by the agent either; this document describes the solo image. The heavy programs move into the runner there (`planning/multi-tenant-isolation.md` E9, O12). What the image actually carries is derived by the brain itself at startup (`PodCapabilities`, one probe run per program) — not from configuration.
 
-## 2. Ausführungskontexte und der Marker
+## 2. Execution contexts and the marker
 
-`exec_run` läuft je nach Konstellation an grundverschiedenen Orten — ein Manual, das nur einen davon beschreibt, wäre auf den anderen **falsch** statt nur nutzlos:
+`exec_run` runs in fundamentally different places depending on the constellation — a manual that describes only one of them would be **wrong** on the others, not merely useless:
 
-| Kontext | Wo läuft `exec_run` | Marker |
+| Context | Where `exec_run` runs | Marker |
 |---|---|---|
-| **A. Deployed Brain, RUNNER-Target** | im Container | `VANCE_EXEC_ENV=container` |
-| **B. Lokaler Dev-Brain (IDE, MacBook)** | auf der Workstation des Entwicklers | unset |
-| **C. Deployed Brain, CLIENT-Target** | auf dem Rechner des Users via foot (`client_exec_run`) | unset |
+| **A. Deployed brain, RUNNER target** | in the container | `VANCE_EXEC_ENV=container` |
+| **B. Local dev brain (IDE, MacBook)** | on the developer's workstation | unset |
+| **C. Deployed brain, CLIENT target** | on the user's machine via foot (`client_exec_run`) | unset |
 
-**Der Marker:** `ENV VANCE_EXEC_ENV=container` im brain-Dockerfile. Er ist ein bewusstes First-Class-Signal statt Pfad-Heuristik: gesetzt = Kommandos laufen im Image, unset = Workstation. **Ein Wert genügt** für docker-compose wie k8s, weil das Manual Persistenz gegen die **Pod-Lebenszeit** formuliert, nicht gegen konkrete Volume-Mounts — gibt das Deployment später persistenten Storage unter `/app/data`, bleibt die Formulierung unverändert korrekt, nur die Wiederholungshäufigkeit der Installationen sinkt.
+**The marker:** `ENV VANCE_EXEC_ENV=container` in the brain Dockerfile. It is a deliberate first-class signal instead of a path heuristic: set = commands run in the image, unset = workstation. **One value suffices** for docker-compose as well as k8s, because the manual formulates persistence against the **pod lifetime**, not against concrete volume mounts — if the deployment later gives persistent storage under `/app/data`, the formulation stays correct unchanged, only the repetition frequency of the installations drops.
 
-**Sealed-Exec-Vertrag:** Der Marker steht in der INHERITABLE-Basis der `ExecEnvPolicy` (Sealed-by-default, Issue #62) — `exec_run`-Kinder sehen ihn also immer, sonst wäre der Container für das Manual ununterscheidbar von einer Workstation. Die Toolchain-Variablen des `env.sh`-Hooks (`SDKMAN_DIR`, `SDKMAN_CANDIDATES_DIR`, `JAVA_HOME`, `MAVEN_OPTS`, `GRADLE_USER_HOME`, `PIP_CACHE_DIR`, ggf. `GH_TOKEN`) sind bewusst **kein** Basis-Default, sondern liegen als `VANCE_EXEC_ENV_ALLOW` (=`vance.exec.env.allow`) im brain-Dockerfile neben dem Marker — alles andere, vor allem die Credentials der Deployment-Env, bleibt den Subprozessen vorenthalten.
+**Sealed-exec contract:** the marker is in the INHERITABLE base of the `ExecEnvPolicy` (sealed by default, issue #62) — `exec_run` children thus always see it, otherwise the container would be indistinguishable from a workstation for the manual. The toolchain variables of the `env.sh` hook (`SDKMAN_DIR`, `SDKMAN_CANDIDATES_DIR`, `JAVA_HOME`, `MAVEN_OPTS`, `GRADLE_USER_HOME`, `PIP_CACHE_DIR`, possibly `GH_TOKEN`) are deliberately **not** a base default, but lie as `VANCE_EXEC_ENV_ALLOW` (=`vance.exec.env.allow`) in the brain Dockerfile next to the marker — everything else, above all the credentials of the deployment env, is withheld from the subprocesses.
 
-Kontext B und C teilen sich den Workstation-Zweig des Manuals (brew/apt, ask-first, kein `/app/data`). Der Unterschied: In C steht mit der foot-Sandbox bereits ein **Mechanismus-Gatter** (deny→allow→ask, Default-Deny — siehe foot-sandbox.md) vor jeder Installation; in B gibt es kein Gatter, dort trägt die Prompt-Disziplin („ask first") die gleiche Last allein.
+Contexts B and C share the workstation branch of the manual (brew/apt, ask first, no `/app/data`). The difference: in C the foot sandbox already stands as a **mechanism gate** (deny→allow→ask, default deny — see foot-sandbox.md) in front of every installation; in B there is no gate, there the prompt discipline ("ask first") alone carries the same load.
 
-## 3. Der Tool-Ort und seine Lebenszeit
+## 3. The tool location and its lifetime
 
-Der Container mountet `/app/data` und `/app/logs`; im k8s-Deployment (der Test-Server) sind beide **`emptyDir`**. Daraus folgt der Vertrag:
+The container mounts `/app/data` and `/app/logs`; in the k8s deployment (the test server) both are **`emptyDir`**. From that follows the contract:
 
-- `/app/data/tools` ist der agent-beschreibbare Tool-Ort **für die Lebenszeit des Pods**: Container-Restarts im selben Pod überlebt er, **jeder Rollout wischt ihn**. Selbst-Installationen sind damit **Cache, kein Besitz** — wiederholbar per gepinnter Befehlsfolge, die das Manual selbst bereithält. Das Manual (in `vance-defaults`, in jedem Tenant) *ist* der Persistenzlayer für das Install-Wissen.
-- **`HOME` (`/app`) ist strenger verboten als das Tools-Verzeichnis:** Pod-FS stirbt sogar beim Container-Restart und zählt zusätzlich zur Node-Ephemeral-Quota — volle Node-Disk ist ein k8s-**Eviction**-Pfad. Caches gehören deshalb aktiv auf `/app/data` gelenkt (`MAVEN_OPTS=-Dmaven.repo.local=…`, `PIP_CACHE_DIR=…`), nicht nach `~/.m2` und Konsorten.
-- **RootDirs sind kein Tool-Ort** — nicht wegen Ephemeralität, sondern weil sie projekt-scoped sind und mit dem Projekt verschwinden: Ein 300-MB-JDK im RootDir frisst Projekt-Platz und geht mit dem Projekt. (Auf dem Runner liegen RootDirs unter `/app/data/workspaces`, im selben Volume wie `/app/data/tools` — Checkouts/venvs/node_modules und Tools teilen ein deklariertes Budget.)
-- **Per-Pod, nicht per-Tenant:** `/app/data` ist pro Pod. Ein zweiter Pod installiert seine eigene Kopie beim ersten Bedarf; eingerechnete Duplikation, alternativ Synchronisation wäre teurer.
-- **Zugriff nur über `exec_run`:** Die `runner_file_*`-Tools sind auf den RootDir konfiniert und erreichen `/app/data` bewusst nicht. Das Exec-Isolations-Feature (work-target.md §8, bubblewrap) schaltet bei Aktivierung die Install-Pfade mit ab.
+- `/app/data/tools` is the agent-writable tool location **for the lifetime of the pod**: it survives container restarts in the same pod, **every rollout wipes it**. Self-installations are thus **cache, not possession** — repeatable via a pinned command sequence that the manual itself provides. The manual (in `vance-defaults`, in every tenant) *is* the persistence layer for the install knowledge.
+- **`HOME` (`/app`) is more strictly forbidden than the tools directory:** pod FS dies even on container restart and additionally counts against the node ephemeral quota — a full node disk is a k8s **eviction** path. Caches should therefore be actively steered to `/app/data` (`MAVEN_OPTS=-Dmaven.repo.local=…`, `PIP_CACHE_DIR=…`), not to `~/.m2` and the like.
+- **RootDirs are not a tool location** — not because of ephemerality, but because they are project-scoped and disappear with the project: a 300 MB JDK in the RootDir eats project space and goes with the project. (On the runner, RootDirs lie under `/app/data/workspaces`, in the same volume as `/app/data/tools` — checkouts/venvs/node_modules and tools share one declared budget.)
+- **Per pod, not per tenant:** `/app/data` is per pod. A second pod installs its own copy on first need; accounted-for duplication, synchronization as an alternative would be more expensive.
+- **Access only via `exec_run`:** the `runner_file_*` tools are confined to the RootDir and deliberately do not reach `/app/data`. The exec isolation feature (work-target.md §8, bubblewrap) switches off the install paths along with it when activated.
 
-## 4. Die `env.sh`-Mechanik
+## 4. The `env.sh` mechanics
 
-`/app/data/tools/env.sh` ist eine Agent-geschriebene Datei mit `export`-Zeilen (`PATH`, `JAVA_HOME`, `MAVEN_OPTS`, ggf. `GH_TOKEN`). Der Entrypoint (Phase 2b) sourced sie **vor** dem JVM-Start:
+`/app/data/tools/env.sh` is an agent-written file with `export` lines (`PATH`, `JAVA_HOME`, `MAVEN_OPTS`, possibly `GH_TOKEN`). The entrypoint (phase 2b) sources it **before** the JVM start:
 
-- Die Exporte landen in der Prozess-Umgebung der JVM und damit in jedem `runner_exec_run`-Kindprozess — ein installiertes Tool ist nach dem **nächsten Container-Restart** pod-weit auf `PATH`, ohne per-Call-PATH-Handgriffe.
-- **Syntax-Guard:** Der Entrypoint prüft die Datei mit `sh -n`, bevor er sie sourced. Eine kaputte `env.sh` darf das Brain-Boot nicht kosten — sie wird mit Warnung übersprungen; Folge ist, dass alle Selbst-Installationen von PATH verschwinden, bis jemand die Datei repariert. Der Manual-Disziplin „append-only, eine Zeile pro Tool" ist genau das Gegenmittel.
-- Bis zum Restart setzt der Agent `PATH` im Call selbst (`exec_run` erlaubt volle Shell-Syntax, hat aber bewusst keinen env-Parameter).
-- Ein neuer Pod startet mit leerem Tools-Verzeichnis: kein `env.sh`-Inlining verspricht dort etwas, was nicht mehr da ist.
+- The exports land in the process environment of the JVM and thus in every `runner_exec_run` child process — an installed tool is on `PATH` pod-wide after the **next container restart**, without per-call PATH handiwork.
+- **Syntax guard:** the entrypoint checks the file with `sh -n` before sourcing it. A broken `env.sh` must not cost the brain boot — it is skipped with a warning; the consequence is that all self-installations vanish from PATH until someone repairs the file. The manual discipline "append-only, one line per tool" is exactly the antidote.
+- Until the restart the agent sets `PATH` in the call itself (`exec_run` allows full shell syntax, but deliberately has no env parameter).
+- A new pod starts with an empty tools directory: no `env.sh` inlining promises something there that is no longer there.
 
-## 5. Pflichten des Agenten
+## 5. Duties of the agent
 
-Die Regeln sind LLM-facing im Manual `self-installed-tools` festgehalten; die Design-Begründung hier:
+The rules are recorded LLM-facing in the manual `self-installed-tools`; the design rationale here:
 
-| Regel | Warum |
+| Rule | Why |
 |-------|-------|
-| Versionen pinnen, nie `latest` | Reproduzierbarkeit; jedes Modell lädt sonst still etwas anderes |
-| Keine parallelen Installationen | sdkman ist nicht nebenläufigkeitssicher |
-| Alte Versionen räumen, Caches lenken | Das Volume ist ein Budget, geteilt mit den RootDirs und Exec-Logs; Node-Eviction ist ein harter Kill-Pfad |
-| `gh`-Token pro Call, nicht persistieren | `env.sh` liegt im Klartext auf dem Volume; persistente Tokens nur auf ausdrücklichen Wunsch des Users |
-| Nur `/app/data/tools` anfassen | „Cleanup" jenseits des eigenen Verzeichnisses trifft Projektdaten |
-| Auf der Workstation: ask-first | Kein Gatter vor einer Installation auf der Maschine eines Menschen (Kontext B); in C greift die foot-Sandbox |
+| Pin versions, never `latest` | Reproducibility; otherwise every model silently downloads something different |
+| No parallel installations | sdkman is not concurrency-safe |
+| Clean up old versions, steer caches | The volume is a budget, shared with the RootDirs and exec logs; node eviction is a hard kill path |
+| `gh` token per call, do not persist | `env.sh` lies in plain text on the volume; persistent tokens only at the explicit wish of the user |
+| Touch only `/app/data/tools` | "Cleanup" beyond one's own directory hits project data |
+| On the workstation: ask first | No gate in front of an installation on a human's machine (context B); in C the foot sandbox applies |
 
-## 7. Grenzen & verworfene Alternativen
+## 7. Limits & rejected alternatives
 
-- **Kein Homebrew (im Container):** Default-Prefix braucht Root, Custom-Prefix ist unsupported, bräuchte eine Build-Toolchain, die das Slim-Image nicht hat, ~1 GB Masse. sdkman + statische Binaries decken denselben Bedarf mit zwei Curl-Aufrufen. Auf der Workstation ist brew natürlich das Mittel der Wahl — der Marker entscheidet.
-- **Kein sdkman-Template im Image:** Alles unter `/app/data` wird vom Volume-Mount überdeckt — eine gebackene Kopie wäre unsichtbar. Der Bootstrap-Installer (`get.sdkman.io`) ist der eine bewusst akzeptierte Runtime-Download; danach installiert sdkman selbst.
-- **Kein PVC statt emptyDir (Stand heute):** hätte Node-Pinning, Storage-Klassen-Diskussion und ReadWriteOnce-Kanten gebracht und ein Brain-seitiges Persistenz-Versprechen gegeben, das es nicht mehr gibt. Upgrade-Pfad bleibt offen: Der Vertrag „Tools unter `/app/data/tools`, Formulierung gegen die Pod-Lebenszeit" übersteht einen späteren PVC-Tausch unverändert.
-- **Kein zweiter Marker-Wert fürs k8s:** das Agenten-Verhalten unterscheidet sich nicht, nur die Erwartungshaltung — und die ist bereits defensiv formuliert.
-- **Supply-Chain-Restrisiko:** Die Laufzeit-Selbstversorgung bedeutet, dass das LLM Binaries aus dem Netz lädt und ausführt. Mitigation: gepinnte Releases als Manual-Pflicht, unprivilegierter User ohne Root, Container-Grenze, opt-in bubblewrap-Isolation. Ein deterministisches Gesamt-Image wäre nur mit Verlust der Selbstversorgung zu haben.
-- **Image-Änderungen bleiben die Ausnahme:** Jede gebackene Ergänzung kostet einen Redeploy aller Pods. Die Schwelle fürs Einbacken ist: „ab der ersten Runde nötig" (gh) oder „sonst geht gar keine Selbstversorgung" (Installer-Set).
+- **No Homebrew (in the container):** the default prefix needs root, a custom prefix is unsupported, it would need a build toolchain that the slim image does not have, ~1 GB of mass. sdkman + static binaries cover the same need with two curl calls. On the workstation brew is of course the means of choice — the marker decides.
+- **No sdkman template in the image:** everything under `/app/data` is covered by the volume mount — a baked copy would be invisible. The bootstrap installer (`get.sdkman.io`) is the one deliberately accepted runtime download; after that sdkman installs itself.
+- **No PVC instead of emptyDir (as of today):** would have brought node pinning, storage class discussion and ReadWriteOnce edges, and given a brain-side persistence promise that no longer exists. The upgrade path stays open: the contract "tools under `/app/data/tools`, formulation against the pod lifetime" survives a later PVC swap unchanged.
+- **No second marker value for k8s:** the agent behavior does not differ, only the expectation — and that is already formulated defensively.
+- **Supply-chain residual risk:** runtime self-supply means that the LLM downloads binaries from the net and executes them. Mitigation: pinned releases as a manual duty, unprivileged user without root, container boundary, opt-in bubblewrap isolation. A deterministic overall image would be available only at the loss of self-supply.
+- **Image changes remain the exception:** every baked addition costs a redeploy of all pods. The threshold for baking in is: "needed from the first round" (gh) or "otherwise no self-supply works at all" (installer set).
 
-## 8. Verweise
+## 8. References
 
 - Manual: `vance-brain/src/main/resources/vance-defaults/_vance/manuals/self-installed-tools.md`
-- Umsetzung des Runner-Images: `server/vancepire-runner/Dockerfile`
-- Ausführungsorte: work-target.md (CLIENT/RUNNER/DAEMON, §8 Isolation) · foot-Gatter: foot-sandbox.md · Runner: `readme/runner.md`
+- Implementation of the runner image: `server/vancepire-runner/Dockerfile`
+- Execution locations: work-target.md (CLIENT/RUNNER/DAEMON, §8 isolation) · foot gate: foot-sandbox.md · runner: `readme/runner.md`

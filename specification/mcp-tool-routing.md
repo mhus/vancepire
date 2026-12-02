@@ -1,25 +1,25 @@
-# Vancetope — MCP & Tool-Routing
+# Vancetope — MCP & Tool Routing
 
-> Definiert wo MCP-Tools leben (Server vs. Client), wie das Routing funktioniert, und was passiert wenn kein Client da ist.
-> Siehe auch: [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [integrations-external-systems](integrations-external-systems.md)
+> Defines where MCP tools live (server vs. client), how routing works, and what happens when no client is there.
+> See also: [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [integrations-external-systems](integrations-external-systems.md)
 
 ---
 
-## 1. Das Problem
+## 1. The problem
 
-Ein Task braucht ein Tool. Wo läuft das Tool?
+A task needs a tool. Where does the tool run?
 
-| Situation | Beispiel | Wo muss es laufen? |
+| Situation | Example | Where must it run? |
 |-----------|---------|-------------------|
-| Brain arbeitet autonom, kein Client verbunden | „Erstelle Jira-Issue mit dem Ergebnis" | **Server** — sonst geht's nicht |
-| User arbeitet am Desktop | „Lies die Datei ~/papers/review.pdf" | **Client** — Datei liegt lokal |
-| Tool existiert nur auf dem Server | „Suche im Web" (API-Key im Server) | **Server** |
-| Tool existiert nur beim Client | „Lies meinen Obsidian Vault" (lokal) | **Client** |
-| Tool existiert beidseitig | „Suche in Google Drive" (OAuth auf beiden Seiten möglich) | **Egal** — aber Server ist robuster |
+| Brain works autonomously, no client connected | "Create a Jira issue with the result" | **Server** — otherwise it does not work |
+| User works at the desktop | "Read the file ~/papers/review.pdf" | **Client** — the file is local |
+| Tool exists only on the server | "Search the web" (API key in the server) | **Server** |
+| Tool exists only at the client | "Read my Obsidian vault" (local) | **Client** |
+| Tool exists on both sides | "Search in Google Drive" (OAuth possible on both sides) | **Either** — but the server is more robust |
 
 ---
 
-## 2. Zwei MCP Runtimes
+## 2. Two MCP runtimes
 
 ```
 ┌─────────────────────────────────────────────┐
@@ -31,149 +31,149 @@ Ein Task braucht ein Tool. Wo läuft das Tool?
 │     ├── Gmail MCP Server                     │
 │     ├── Slack MCP Server                     │
 │     ├── Web Search Tool                      │
-│     └── ... (remote-fähige Tools)            │
+│     └── ... (remote-capable tools)           │
 │                                              │
 │   Tool Router                                │
-│     → Entscheidet: Server oder Client?       │
-│     → Fallback wenn Client offline?          │
+│     → Decides: server or client?             │
+│     → Fallback if the client is offline?     │
 │                                              │
 └──────────────┬───────────────────────────────┘
                │ WebSocket
-               │ (Tool-Request / Tool-Result)
+               │ (tool request / tool result)
 ┌──────────────▼───────────────────────────────┐
-│           Lokaler Client                      │
+│           Local client                        │
 │                                              │
 │   Client MCP Client                          │
-│     ├── Obsidian MCP Server (lokaler Vault)  │
+│     ├── Obsidian MCP Server (local vault)    │
 │     ├── Filesystem MCP Server                │
 │     ├── Git MCP Server                       │
 │     ├── IDE MCP Server                       │
-│     ├── Lokale DB Tools                      │
-│     └── ... (lokal-gebundene Tools)          │
+│     ├── Local DB tools                       │
+│     └── ... (locally bound tools)            │
 │                                              │
-│   Native Tools (kein MCP)                    │
-│     ├── Shell Execution                      │
-│     ├── File Read/Write                      │
-│     └── Process Management                   │
+│   Native tools (no MCP)                      │
+│     ├── Shell execution                      │
+│     ├── File read/write                      │
+│     └── Process management                   │
 │                                              │
 └──────────────────────────────────────────────┘
 ```
 
-### Server-MCP
+### Server MCP
 
-| Aspekt | Details |
+| Aspect | Details |
 |--------|---------|
-| **Wann** | Immer verfügbar, 24/7 |
-| **Für** | Remote-APIs, Cloud-Services, alles was einen API-Key braucht |
-| **Vorteil** | Autonomer Betrieb — Brain kann nachts Jira-Issues erstellen |
-| **Nachteil** | Kein Zugriff auf lokale Ressourcen des Users |
-| **Auth** | API-Keys und OAuth-Tokens im Brain (verschlüsselt in MongoDB) |
+| **When** | Always available, 24/7 |
+| **For** | Remote APIs, cloud services, everything that needs an API key |
+| **Advantage** | Autonomous operation — the brain can create Jira issues at night |
+| **Disadvantage** | No access to the user's local resources |
+| **Auth** | API keys and OAuth tokens in the brain (encrypted in MongoDB) |
 
-### Client-MCP
+### Client MCP
 
-| Aspekt | Details |
+| Aspect | Details |
 |--------|---------|
-| **Wann** | Nur wenn ein Client verbunden ist |
-| **Für** | Lokale Dateien, lokale Apps, lokale MCP-Server die der User schon hat |
-| **Vorteil** | Zugriff auf alles Lokale, User hat MCP-Server ggf. schon konfiguriert |
-| **Nachteil** | Offline wenn Laptop zu ist |
-| **Auth** | Läuft lokal, nutzt die lokalen Credentials des Users |
+| **When** | Only when a client is connected |
+| **For** | Local files, local apps, local MCP servers that the user already has |
+| **Advantage** | Access to everything local, the user may already have configured MCP servers |
+| **Disadvantage** | Offline when the laptop is closed |
+| **Auth** | Runs locally, uses the user's local credentials |
 
 ---
 
-## 3. Tool Registry
+## 3. Tool registry
 
-Jedes Tool das Vancetope kennt hat einen **Location-Typ**:
+Every tool that Vancetope knows has a **location type**:
 
 ```yaml
 tools:
   - name: jira_create_issue
     location: server               # server | client | both | prefer_server | prefer_client
     mcp_server: jira-mcp
-    description: "Erstellt ein Jira-Issue"
+    description: "Creates a Jira issue"
 
   - name: read_local_file
     location: client
-    type: native                    # native (kein MCP, direkt im Client SDK)
-    description: "Liest eine lokale Datei"
+    type: native                    # native (no MCP, directly in the client SDK)
+    description: "Reads a local file"
 
   - name: obsidian_read_note
     location: client
     mcp_server: obsidian-mcp
-    description: "Liest eine Notiz aus dem lokalen Obsidian Vault"
+    description: "Reads a note from the local Obsidian vault"
 
   - name: google_drive_search
-    location: both                  # Server und Client können das
+    location: both                  # server and client can do this
     mcp_server: google-drive-mcp
-    prefer: server                  # Bei 'both': welche Seite bevorzugt?
-    description: "Sucht in Google Drive"
+    prefer: server                  # for 'both': which side is preferred?
+    description: "Searches in Google Drive"
 
   - name: shell_execute
     location: client
     type: native
-    description: "Führt einen Shell-Befehl lokal aus"
+    description: "Runs a shell command locally"
 
   - name: web_search
     location: server
     type: built_in
-    description: "Web-Suche"
+    description: "Web search"
 ```
 
-### Location-Typen
+### Location types
 
-| Typ | Bedeutung |
+| Type | Meaning |
 |-----|----------|
-| `server` | Nur auf dem Server. Immer verfügbar. |
-| `client` | Nur auf dem Client. Nur wenn verbunden. |
-| `both` | Auf beiden Seiten verfügbar. `prefer` bestimmt Standard. |
-| `prefer_server` | Shorthand für `both` + `prefer: server` |
-| `prefer_client` | Shorthand für `both` + `prefer: client` |
+| `server` | Only on the server. Always available. |
+| `client` | Only on the client. Only when connected. |
+| `both` | Available on both sides. `prefer` determines the default. |
+| `prefer_server` | Shorthand for `both` + `prefer: server` |
+| `prefer_client` | Shorthand for `both` + `prefer: client` |
 
 ---
 
-## 4. Tool Router
+## 4. Tool router
 
-Der Brain hat einen **Tool Router** der bei jedem Tool-Call entscheidet:
+The brain has a **tool router** that decides on every tool call:
 
 ```
-Task braucht Tool X
+Task needs tool X
   │
   ├── Location = server?
-  │     → Server führt aus. Fertig.
+  │     → Server executes. Done.
   │
   ├── Location = client?
-  │     ├── Client verbunden?
-  │     │     → Tool-Request via WebSocket an Client
-  │     │     → Client führt aus, sendet Result zurück
-  │     └── Client NICHT verbunden?
-  │           → Task wird als 'blocked' markiert
-  │           → blocked_reason: "Wartet auf Client für Tool: read_local_file"
-  │           → Brain macht mit anderen Tasks weiter (wenn vorhanden)
-  │           → Wenn Client sich verbindet → Task wird automatisch re-queued
+  │     ├── Client connected?
+  │     │     → Tool request via WebSocket to the client
+  │     │     → Client executes, sends result back
+  │     └── Client NOT connected?
+  │           → Task is marked 'blocked'
+  │           → blocked_reason: "Waiting for client for tool: read_local_file"
+  │           → Brain continues with other tasks (if any)
+  │           → When the client connects → task is automatically re-queued
   │
   ├── Location = both?
   │     ├── prefer = server?
-  │     │     → Server führt aus.
+  │     │     → Server executes.
   │     └── prefer = client?
-  │           ├── Client verbunden? → Client führt aus.
-  │           └── Client nicht da? → Fallback auf Server.
+  │           ├── Client connected? → Client executes.
+  │           └── Client not there? → Fallback to server.
   │
-  └── Tool unbekannt?
-        → Task failed mit Fehler
+  └── Tool unknown?
+        → Task failed with an error
 ```
 
-### Fallback-Strategie
+### Fallback strategy
 
-Das ist der Kern: **was passiert wenn der Brain autonom arbeitet und ein Client-Tool braucht?**
+This is the core: **what happens when the brain works autonomously and needs a client tool?**
 
-Dieser Fall tritt insbesondere in **Autonomous Sessions** auf (siehe [execution-and-persistence §3.2](execution-and-persistence.md)) — dort ist per Definition kein Client da, der `location: client`-Tools ausführen könnte. Die unten stehenden Strategien gelten dort regulär; in Interactive Sessions nur, solange der Client temporär nicht verbunden ist.
+This case occurs in particular in **autonomous sessions** (see [execution-and-persistence §3.2](execution-and-persistence.md)) — there, by definition, no client is there that could execute `location: client` tools. The strategies below apply there regularly; in interactive sessions only as long as the client is temporarily not connected.
 
-| Strategie | Verhalten | Konfigurierbar per |
+| Strategy | Behavior | Configurable via |
 |-----------|----------|-------------------|
-| **block** | Task wird `blocked`, wartet auf Client | Default für `location: client` |
-| **skip** | Task wird übersprungen, nächster Task | Think-Process-Setting |
-| **fallback** | Nutzt Server-Alternative wenn vorhanden | Tool-Config `fallback_tool` |
-| **queue** | Task kommt in eine „pending-client" Queue | Default für autonomen Betrieb |
+| **block** | Task becomes `blocked`, waits for the client | Default for `location: client` |
+| **skip** | Task is skipped, next task | Think-process setting |
+| **fallback** | Uses a server alternative if available | Tool config `fallback_tool` |
+| **queue** | Task goes into a "pending-client" queue | Default for autonomous operation |
 
 ```yaml
 - name: read_local_file
@@ -183,17 +183,17 @@ Dieser Fall tritt insbesondere in **Autonomous Sessions** auf (siehe [execution-
 - name: google_drive_search
   location: both
   prefer: client
-  offline_strategy: fallback       # fällt auf Server-Version zurück
+  offline_strategy: fallback       # falls back to the server version
 ```
 
 ---
 
-## 5. Client-Tool-Discovery
+## 5. Client tool discovery
 
-Wenn ein Client sich verbindet, meldet er seine verfügbaren Tools an:
+When a client connects, it announces its available tools:
 
 ```json
-// Client → Brain bei Connect
+// Client → brain on connect
 {
   "type": "client_connected",
   "session_id": "sess_123",
@@ -220,107 +220,107 @@ Wenn ein Client sich verbindet, meldet er seine verfügbaren Tools an:
 }
 ```
 
-Der Brain merged das mit seiner Server-Tool-Registry:
+The brain merges this with its server tool registry:
 
 ```
-Server-Tools (immer da):
+Server tools (always there):
   jira_create_issue, gmail_send, web_search, google_drive_search, ...
 
-+ Client-Tools (jetzt verfügbar):
++ Client tools (now available):
   obsidian_read_note, shell_execute, read_local_file, git_status, ...
 
-= Aktive Tool-Registry für diese Session
+= Active tool registry for this session
 ```
 
-Wenn der Client disconnected, werden die Client-Tools aus der aktiven Registry entfernt. Laufende Tasks die Client-Tools brauchen werden `blocked`.
+When the client disconnects, the client tools are removed from the active registry. Running tasks that need client tools become `blocked`.
 
 ---
 
-## 6. Tool-Routing im Task-Baum
+## 6. Tool routing in the task tree
 
-Tasks können explizit angeben welche Tools sie brauchen:
+Tasks can state explicitly which tools they need:
 
 ```yaml
 - id: extract_from_paper
-  goal: "Extrahiere Kernthesen aus Paper"
-  tools: [read_local_file]          # braucht Client
-  execution_target: auto             # Router entscheidet
+  goal: "Extract key theses from the paper"
+  tools: [read_local_file]          # needs client
+  execution_target: auto             # router decides
 
 - id: create_jira_story
-  goal: "Erstelle Jira Story aus Ergebnis"
-  tools: [jira_create_issue]        # Server-Tool
+  goal: "Create a Jira story from the result"
+  tools: [jira_create_issue]        # server tool
   execution_target: auto
 
 - id: analyze_code
-  goal: "Analysiere den Code im Repo"
-  tools: [shell_execute, git_status] # Client-Tools
-  execution_target: client            # explizit Client
+  goal: "Analyze the code in the repo"
+  tools: [shell_execute, git_status] # client tools
+  execution_target: client            # explicitly client
 ```
 
 `execution_target`:
-- `auto` — Router entscheidet basierend auf Tool-Location
-- `server` — muss auf dem Server laufen
-- `client` — muss auf dem Client laufen
-- `any` — egal, nimm was verfügbar ist
+- `auto` — router decides based on the tool location
+- `server` — must run on the server
+- `client` — must run on the client
+- `any` — does not matter, take what is available
 
 ---
 
-## 7. Typische Konfigurationen
+## 7. Typical configurations
 
-### Wissenschaftler (Desktop Client)
-
-```
-Server-MCP:
-  - Google Scholar Search
-  - Gmail (Paper-Anfragen senden)
-  - Google Drive (geteilte Dokumente)
-
-Client-MCP:
-  - Obsidian Vault (lokale Notizen)
-  - Zotero (lokale Bibliothek)
-  - LaTeX Compiler (lokal)
-
-Client Native:
-  - Filesystem (Papers lesen)
-  - PDF-Extraktion (lokal)
-```
-
-### Entwickler (CLI Client)
+### Scientist (desktop client)
 
 ```
-Server-MCP:
-  - Jira (Issues erstellen)
-  - Confluence (Docs lesen/schreiben)
-  - Slack (Notifications)
+Server MCP:
+  - Google Scholar search
+  - Gmail (send paper requests)
+  - Google Drive (shared documents)
 
-Client-MCP:
-  - Git MCP Server
-  - IDE MCP Server (VS Code)
+Client MCP:
+  - Obsidian vault (local notes)
+  - Zotero (local library)
+  - LaTeX compiler (local)
 
-Client Native:
-  - Shell (Befehle ausführen)
-  - Filesystem (Code lesen/schreiben)
-  - Build-Tools (Maven, npm)
+Client native:
+  - Filesystem (read papers)
+  - PDF extraction (local)
 ```
 
-### Autonomer Nacht-Betrieb (kein Client)
+### Developer (CLI client)
 
 ```
-Nur Server-MCP verfügbar:
-  - Web Search (Recherche)
-  - Google Drive (Dokumente lesen)
-  - Gmail (Ergebnis-Zusammenfassung senden)
-  - Jira (Issues erstellen)
+Server MCP:
+  - Jira (create issues)
+  - Confluence (read/write docs)
+  - Slack (notifications)
 
-Tasks die Client-Tools brauchen:
-  → blocked, warten auf nächste Client-Verbindung
+Client MCP:
+  - Git MCP server
+  - IDE MCP server (VS Code)
+
+Client native:
+  - Shell (run commands)
+  - Filesystem (read/write code)
+  - Build tools (Maven, npm)
+```
+
+### Autonomous night operation (no client)
+
+```
+Only server MCP available:
+  - Web search (research)
+  - Google Drive (read documents)
+  - Gmail (send result summary)
+  - Jira (create issues)
+
+Tasks that need client tools:
+  → blocked, wait for the next client connection
 ```
 
 ---
 
-## 8. Think-Process-Tool-Konfiguration
+## 8. Think-process tool configuration
 
-Pro Think-Process kann konfiguriert werden welche Tools verfügbar sind:
+Per think process it can be configured which tools are available:
 
 ```yaml
 engine:
@@ -328,26 +328,26 @@ engine:
   tools:
     server: [web_search, google_drive_search, gmail_send]
     client: [obsidian_read_note, read_local_file, zotero_search]
-    auto_fallback: true    # Bei Client-Offline auf Server-Alternative fallen
+    auto_fallback: true    # fall back to the server alternative when the client is offline
 ```
 
-Das verhindert dass ein Think-Process unnötige Tools hat (z.B. ein Analyse-Think-Process braucht kein `shell_execute`) und macht das LLM-Toolset pro Think-Process fokussierter.
+This prevents a think process from having unnecessary tools (e.g. an analysis think process does not need `shell_execute`) and makes the LLM toolset more focused per think process.
 
 ---
 
-## 9. Umsetzungs-Phasen
+## 9. Implementation phases
 
-| Phase | Was |
+| Phase | What |
 |-------|-----|
-| **v1 (Phase 2)** | Nur Server-seitige Tools, hardcoded (Web Search, etc.) |
-| **v1 (Phase 5)** | Client Native Tools (Shell, Filesystem) via WebSocket |
-| **v1.5 (Phase 6)** | Server-MCP Client: erste MCP-Server im Brain |
-| **v2 (Phase 10)** | Client-MCP: Client meldet lokale MCP-Server an |
-| **v2 (Phase 10)** | Tool Router mit Fallback-Strategien |
-| **v2 (Phase 10)** | Tool-Discovery bei Client-Connect |
-| **v3** | Think-Process-spezifische Tool-Konfiguration |
-| **v3** | MCP-Server Hot-Reload (neue Tools ohne Restart) |
+| **v1 (phase 2)** | Only server-side tools, hardcoded (web search, etc.) |
+| **v1 (phase 5)** | Client native tools (shell, filesystem) via WebSocket |
+| **v1.5 (phase 6)** | Server MCP client: first MCP servers in the brain |
+| **v2 (phase 10)** | Client MCP: client announces local MCP servers |
+| **v2 (phase 10)** | Tool router with fallback strategies |
+| **v2 (phase 10)** | Tool discovery on client connect |
+| **v3** | Think-process-specific tool configuration |
+| **v3** | MCP server hot reload (new tools without restart) |
 
 ---
 
-*Siehe auch: [integrations-external-systems](integrations-external-systems.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [vision](vision.md)*
+*See also: [integrations-external-systems](integrations-external-systems.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [vision](vision.md)*

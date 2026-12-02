@@ -1,55 +1,55 @@
 # Multi-User Sessions
 
-Status: **v1 produktiv (2026-06-26).** Implementierungs-Historie in
+Status: **v1 in production (2026-06-26).** Implementation history in
 `planning/archive/multi-user-sessions.md`.
 
-Eine Session war bis hierhin 1:1 an einen Client gebunden. Mit der
-Multi-User-Erweiterung kann eine Session gleichzeitig mehrere
-Verbindungen halten — derselbe Chat-Verlauf, ein gemeinsamer Agent,
-gegenseitige Sichtbarkeit. Macht aus der 1:1-Konversation einen
-Mini-Slack-Channel mit AI-Teilnehmer.
+A session used to be bound 1:1 to a client. With the multi-user
+extension a session can hold several connections at the same time — the same
+chat history, one shared agent,
+mutual visibility. This turns the 1:1 conversation into a
+mini Slack channel with an AI participant.
 
-Vancetope bleibt **Think-Tool.** Multi-User ist *kein* PM-Feature und
-*keine* Doc-Collab (dafür ist der `documents`-Channel da, siehe
-`specification/documents-channel.md`). Es geht um gemeinsames Denken
-vor demselben Agent — Pair-Thinking, Brainstorming, Schulungs-Sessions
-oder ein zweiter User, der einen laufenden Workflow mitliest.
+Vancetope stays a **think tool.** Multi-user is *not* a PM feature and
+*not* doc collab (that is what the `documents` channel is for, see
+`specification/documents-channel.md`). It is about thinking together
+in front of the same agent — pair thinking, brainstorming, training sessions
+or a second user reading along on a running workflow.
 
-## 1. Session-Property `allowMultipleClients`
+## 1. Session property `allowMultipleClients`
 
-`SessionDocument.allowMultipleClients: boolean` — die **Erlaubnis**,
-nicht der Mode-Switch. Der tatsächliche Mode (ob Mention-Pflicht greift)
-ergibt sich zur Laufzeit aus dem Flag UND der Anzahl aktiver
-Connections.
+`SessionDocument.allowMultipleClients: boolean` — the **permission**,
+not the mode switch. The actual mode (whether the mention requirement applies)
+results at runtime from the flag AND the number of active
+connections.
 
-- **Default beim Create: `false`** (Day-1-safe für jeden bestehenden
-  Caller von `SessionService.create(...)`). Die Owner-UI flippt um.
-- `false` = **private**: zweite Verbindung wird abgelehnt (mit Ausnahme
-  einer `kick-old`-Reconnection desselben Users — siehe §3).
-- `true` = **shared**: jede Verbindung im selben Tenant darf joinen.
-- Hub-Sessions (`ProjectKind.SYSTEM`, also `_user_<login>`) sind immer
-  privat — die Owner-UI verbirgt den Toggle dort.
-- Owner darf umflippen via `session-metadata-patch` (`SessionMetadataPatchRequest.allowMultipleClients`).
-  Backend-Check: `SessionMetadataPatchHandler` lehnt Non-Owner mit 403 ab.
-- System-Sessions (`SessionDocument.isSystem()`) lehnen den Flip silent
-  ab — der Service ignoriert das Feld in `patchMetadata`.
+- **Default on create: `false`** (day-1 safe for every existing
+  caller of `SessionService.create(...)`). The owner UI flips it.
+- `false` = **private**: a second connection is rejected (except for
+  a `kick-old` reconnection of the same user — see §3).
+- `true` = **shared**: any connection in the same tenant may join.
+- Hub sessions (`ProjectKind.SYSTEM`, i.e. `_user_<login>`) are always
+  private — the owner UI hides the toggle there.
+- The owner may flip it via `session-metadata-patch` (`SessionMetadataPatchRequest.allowMultipleClients`).
+  Backend check: `SessionMetadataPatchHandler` rejects non-owners with 403.
+- System sessions (`SessionDocument.isSystem()`) silently reject the flip
+  — the service ignores the field in `patchMetadata`.
 
-## 2. Mention-Routing
+## 2. Mention routing
 
-`vance-brain/chat/ChatMentionParser` entscheidet pro USER-Turn, ob der
-Agent geweckt wird. Regex: `(?<!\w)@([A-Za-z][A-Za-z0-9_-]*)(?!\w)`,
+`vance-brain/chat/ChatMentionParser` decides per USER turn whether the
+agent is woken. Regex: `(?<!\w)@([A-Za-z][A-Za-z0-9_-]*)(?!\w)`,
 case-insensitive. Whitelist:
 
-- `@ai`, `@vance` — generische Mentions.
+- `@ai`, `@vance` — generic mentions.
 - `@<engine-name>` — `@arthur`, `@eddie`, `@ford`, `@hactar`,
   `@jeltz`, `@frankie`, `@marvin`, `@slartibartfast`, `@trillian`,
-  `@vogon`, `@zaphod`. Für Sessions mit mehreren Engines vorgesehen;
-  v1 hat eine pro Session.
-- `@here`, `@all` — **nicht** als Agent-Mention behandelt. Slack-Style
-  Human-Broadcast-Marker. Aktuell ohne separaten Effekt (Multi-User
-  broadcastet User-Messages eh automatisch).
+  `@vogon`, `@zaphod`. Intended for sessions with several engines;
+  v1 has one per session.
+- `@here`, `@all` — **not** treated as agent mentions. Slack-style
+  human broadcast markers. Currently without a separate effect (multi-user
+  broadcasts user messages automatically anyway).
 
-`ProcessSteerHandler.handle` bestimmt zur Receive-Zeit:
+`ProcessSteerHandler.handle` determines at receive time:
 
 ```
 collabActive = session.isAllowMultipleClients()
@@ -57,257 +57,257 @@ collabActive = session.isAllowMultipleClients()
 addressedToAgent = !collabActive || ChatMentionParser.isAddressedToAgent(content)
 ```
 
-- **Addressed**: heutiger Pfad — Pending-Message-Anhang +
-  `LaneScheduler.submit` für Engine-Drain.
-- **Background** (`collabActive && !addressed`): direkter
-  `chatMessageService.append(ChatMessageDocument)` mit `role=USER`,
-  `senderUserId`/`senderDisplayName` aus `ConnectionContext`,
-  `addressedToAgent=false`. **Kein** Pending-Append, **kein** Lane-Wake,
-  **kein** Engine-Turn. Reply geht sofort raus mit dem aktuellen
-  Process-Status (für Symmetrie zum addressed-Reply).
+- **Addressed**: today's path — pending-message append +
+  `LaneScheduler.submit` for engine drain.
+- **Background** (`collabActive && !addressed`): direct
+  `chatMessageService.append(ChatMessageDocument)` with `role=USER`,
+  `senderUserId`/`senderDisplayName` from `ConnectionContext`,
+  `addressedToAgent=false`. **No** pending append, **no** lane wake,
+  **no** engine turn. The reply goes out immediately with the current
+  process status (for symmetry with the addressed reply).
 
-Bewusste Vereinfachung: in Solo-Mode (`connectionCount <= 1`) gilt
-jede USER-Message als addressed — verhält sich exakt wie vor v1, keine
-Regression.
+Deliberate simplification: in solo mode (`connectionCount <= 1`) every
+USER message counts as addressed — behaves exactly as before v1, no
+regression.
 
-### 2a. Auto-AI-Mode (Client-Side)
+### 2a. Auto-AI mode (client-side)
 
-Pilot/Navigator-Workflow: ein Teilnehmer arbeitet aktiv mit dem Agent,
-ein anderer kommentiert. Beide Clients (Web-Composer + Foot) haben einen
-**in-memory Auto-AI-Toggle** pro Verbindung:
+Pilot/navigator workflow: one participant works actively with the agent,
+another comments. Both clients (web composer + Foot) have an
+**in-memory auto-AI toggle** per connection:
 
-- `/aa` (Slash-Command) oder **F4** (Hotkey) togglet das Flag.
-- Wenn an: Client prependet `@ai ` zu jeder gesendeten Message, bevor
-  sie raus geht. Composer/Echo zeigt den fertigen Text.
-- **`@no `** am Anfang einer Message escapt für diesen einen Turn: der
-  Prefix wird gestrippt, Message geht ohne Mention raus (Pilot kann mid-
-  conversation kurz mit Navigator reden).
-- State ist Per-Tab/Per-Process; Reload setzt zurück. Kein Mongo-Schema.
+- `/aa` (slash command) or **F4** (hotkey) toggles the flag.
+- When on: the client prepends `@ai ` to every sent message before
+  it goes out. The composer/echo shows the finished text.
+- **`@no `** at the start of a message escapes for this one turn: the
+  prefix is stripped, the message goes out without a mention (the pilot can briefly talk to the
+  navigator mid-conversation).
+- State is per tab/per process; reload resets. No Mongo schema.
 
-Backend kennt nur `@ai` — der Client tut das Tippen für den Pilot.
+The backend knows only `@ai` — the client does the typing for the pilot.
 
-## 3. Connection-Registry
+## 3. Connection registry
 
-`vance-brain/events/SessionConnectionRegistry` ist 1:N umgestellt:
-`Map<sessionId, List<ConnectionEntry>>` mit
+`vance-brain/events/SessionConnectionRegistry` has been changed to 1:N:
+`Map<sessionId, List<ConnectionEntry>>` with
 `ConnectionEntry(userId, editorId, displayName, wsSession)`.
 
 API:
 
 - `register(sessionId, userId, editorId, displayName, ws, allowMultipleClients)`
-  → `RegisterResult` mit Outcome `ACCEPTED` / `KICKED_OLD` / `REJECTED`.
-  - **Same user, second connect** → kick-old: Resultat enthält die
-    rausgeworfene WS, Caller schließt sie mit
-    `SessionConnectionRegistry.closeKicked(result)`. Der neue Editor
-    übernimmt den Slot.
-  - **Different user, `allowMultipleClients=false`** → `REJECTED`. Der
-    Connect-Handler antwortet mit 409 / 403, Client schließt.
-  - **Different user, `allowMultipleClients=true`** → `ACCEPTED`. Beide
-    Connections koexistieren.
-- `unregister(sessionId, editorId)` — editor-scoped, nur diese
-  Verbindung. `unregisterAll(sessionId)` als Wipe.
-- `find(sessionId)` (Legacy: erste Connection), `findAll(sessionId)`
-  (Broadcast-Pfad), `findForUser(sessionId, userId)` (user-scoped Push
-  z.B. für Inbox-Notifications), `firstEntry(sessionId)` (Bind-Holder-
-  Eskalation), `snapshotEntries(sessionId)` (Roster-Build),
-  `participantDisplayNames(sessionId)` (Prompt-Variable),
-  `connectionCount(sessionId)` (collab-Mode-Indikator).
+  → `RegisterResult` with outcome `ACCEPTED` / `KICKED_OLD` / `REJECTED`.
+  - **Same user, second connect** → kick-old: the result contains the
+    thrown-out WS, the caller closes it with
+    `SessionConnectionRegistry.closeKicked(result)`. The new editor
+    takes over the slot.
+  - **Different user, `allowMultipleClients=false`** → `REJECTED`. The
+    connect handler answers with 409 / 403, the client closes.
+  - **Different user, `allowMultipleClients=true`** → `ACCEPTED`. Both
+    connections coexist.
+- `unregister(sessionId, editorId)` — editor-scoped, only this
+  connection. `unregisterAll(sessionId)` as a wipe.
+- `find(sessionId)` (legacy: first connection), `findAll(sessionId)`
+  (broadcast path), `findForUser(sessionId, userId)` (user-scoped push
+  e.g. for inbox notifications), `firstEntry(sessionId)` (bind-holder
+  escalation), `snapshotEntries(sessionId)` (roster build),
+  `participantDisplayNames(sessionId)` (prompt variable),
+  `connectionCount(sessionId)` (collab mode indicator).
 
-Roster-Mutationen feuern `SessionRosterChangedEvent` (Spring
-`ApplicationEvent`), `SessionRosterBroadcaster` hört async und pusht
-`session-roster`-Frames an alle Connections.
+Roster mutations fire `SessionRosterChangedEvent` (Spring
+`ApplicationEvent`), `SessionRosterBroadcaster` listens async and pushes
+`session-roster` frames to all connections.
 
-### 3a. Bind-Holder-Eskalation
+### 3a. Bind-holder escalation
 
-`SessionDocument.boundConnectionId` bleibt **single-binding** —
-Mongo-Bind hängt an einer Connection. In Multi-User-Sessions:
+`SessionDocument.boundConnectionId` stays **single-binding** —
+the Mongo bind hangs on one connection. In multi-user sessions:
 
-- **Connect**: Owner → `tryBindWithUserTakeover` (unconditional, kick-
-  own-old). Non-Owner auf shared Session → `tryBind` (free-or-stale
-  only) — klaut nie den Owner-Bind. Wenn der Bind nicht erlangt wird,
-  bleibt der Client trotzdem in der Registry und broadcastet mit.
+- **Connect**: owner → `tryBindWithUserTakeover` (unconditional, kick-
+  own-old). Non-owner on a shared session → `tryBind` (free-or-stale
+  only) — never steals the owner bind. If the bind is not obtained,
+  the client nevertheless stays in the registry and broadcasts along.
 - **Disconnect** (`VanceWebSocketHandler.afterConnectionClosed`):
-  - Editor verlässt → `connectionRegistry.unregister(sessionId, editorId)`.
-  - Survivor in der Registry? → `sessionService.tryEscalateBind(sessionId, leaving, survivor)`
-    (atomic `updateFirst` auf `boundConnectionId`). Wenn erfolgreich:
-    kein `onDisconnect`-Lifecycle. Die Session bleibt live für die
-    übrigen Teilnehmer.
-  - Kein Survivor → bestehender unbind + `onDisconnect`-Pfad.
-- **Owner-Driven-Side-Effects** (Profile-Update auf den Think-Prozessen,
-  `resumeSessionCascade`) laufen nur, wenn der bindende Editor der
-  Owner ist. Sekundäre Connections ändern den Session-State nicht.
+  - Editor leaves → `connectionRegistry.unregister(sessionId, editorId)`.
+  - Survivor in the registry? → `sessionService.tryEscalateBind(sessionId, leaving, survivor)`
+    (atomic `updateFirst` on `boundConnectionId`). If successful:
+    no `onDisconnect` lifecycle. The session stays live for the
+    remaining participants.
+  - No survivor → existing unbind + `onDisconnect` path.
+- **Owner-driven side effects** (profile update on the think processes,
+  `resumeSessionCascade`) run only if the binding editor is the
+  owner. Secondary connections do not change the session state.
 
 ### 3b. Heartbeat
 
-`SessionService.heartbeat(sessionId, editorId)` ist multi-user-aware:
-matched, wenn entweder `boundConnectionId == editorId` ODER
-`allowMultipleClients == true`. So überlebt eine sekundäre Connection,
-die keinen Mongo-Bind hält, den Pre-Frame-Heartbeat-Check in
-`VanceWebSocketHandler.dispatch`. Implementation nutzt
-`getMatchedCount()` (nicht `getModifiedCount()`), damit ein
-millisekunden-identischer `lastActivityAt`-Wert keine false-positive
-Disconnect-Drops liefert.
+`SessionService.heartbeat(sessionId, editorId)` is multi-user-aware:
+it matches if either `boundConnectionId == editorId` OR
+`allowMultipleClients == true`. This way a secondary connection
+that holds no Mongo bind survives the pre-frame heartbeat check in
+`VanceWebSocketHandler.dispatch`. The implementation uses
+`getMatchedCount()` (not `getModifiedCount()`), so that a
+millisecond-identical `lastActivityAt` value yields no false-positive
+disconnect drops.
 
-## 4. Persistenz: Sender-Identity + addressedToAgent
+## 4. Persistence: sender identity + addressedToAgent
 
-`ChatMessageDocument` (vance-shared/chat) hat drei zusätzliche Felder:
+`ChatMessageDocument` (vance-shared/chat) has three additional fields:
 
-- `senderUserId: String?` — Author-userId für USER-Turns; null für
-  ASSISTANT/SYSTEM und Legacy-Rows.
-- `senderDisplayName: String?` — captured DisplayName zum Zeitpunkt
-  des Writes (LLM-Render-Präfix + UI-Anzeige ohne Per-Frame-UserService-
-  Lookup).
-- `addressedToAgent: boolean` — `@Builder.Default = true` für legacy
-  + ASSISTANT/SYSTEM. `false` markiert Background-Turns.
+- `senderUserId: String?` — author userId for USER turns; null for
+  ASSISTANT/SYSTEM and legacy rows.
+- `senderDisplayName: String?` — display name captured at the time
+  of the write (LLM render prefix + UI display without a per-frame UserService
+  lookup).
+- `addressedToAgent: boolean` — `@Builder.Default = true` for legacy
+  + ASSISTANT/SYSTEM. `false` marks background turns.
 
-Keine Migration: Defaults sind backward-safe. Read-Time-Fallback im
-LLM-Render: wenn `senderUserId == null` → `SessionDocument.userId`.
+No migration: defaults are backward-safe. Read-time fallback in the
+LLM render: if `senderUserId == null` → `SessionDocument.userId`.
 
-Pending-Queue (`PendingMessageDocument`) trägt `fromUserDisplayName`
-ebenfalls; `SteerMessageCodec` round-trippt — Pod-Restart-Replay
-verliert die Attribution nicht.
+The pending queue (`PendingMessageDocument`) carries `fromUserDisplayName`
+as well; `SteerMessageCodec` round-trips — pod-restart replay
+does not lose the attribution.
 
-## 5. LLM-Render mit DisplayName-Präfix
+## 5. LLM render with display-name prefix
 
 `vance-brain/chat/ChatHistoryRenderer.toLangchain(ChatMessageDocument, collabActive)`
-ist der zentrale Konvertierungs-Hook. Wenn `collabActive == true` und
-`senderDisplayName != null/blank`, prepend `"<DisplayName>: "` vor den
-Content. Solo-Sessions: kein Präfix (1:1-Erhalt).
+is the central conversion hook. If `collabActive == true` and
+`senderDisplayName != null/blank`, prepend `"<DisplayName>: "` before the
+content. Solo sessions: no prefix (1:1 preserved).
 
-ArthurEngine, EddieEngine, Ford und FrankieEngine delegieren ihre
-private `toLangchain`-Methoden an den Helper. Arthur's
-`buildUserMessageWithAttachments` ruft `applySenderPrefix(senderDisplayName, content, collabActive)`
-für den current-turn Pfad (Attachments) — sonst wäre der Präfix nur
-in der History sichtbar.
+ArthurEngine, EddieEngine, Ford and FrankieEngine delegate their
+private `toLangchain` methods to the helper. Arthur's
+`buildUserMessageWithAttachments` calls `applySenderPrefix(senderDisplayName, content, collabActive)`
+for the current-turn path (attachments) — otherwise the prefix would be visible
+only in the history.
 
-`collabActive` wird im Engine berechnet (`CollabContextResolver.resolve(sessionId, mentionedBy)`)
-und parallel als Pebble-Variable (`collabActive`, `participants`,
-`mentionedBy`) in den Prompt-Render-Kontext gelegt. Die Default-Prompts
-für Arthur und Eddie haben einen `{% if collabActive %}`-Block, der dem
-Modell den Präfix erklärt („`<Name>:` is routing metadata, not part of
+`collabActive` is computed in the engine (`CollabContextResolver.resolve(sessionId, mentionedBy)`)
+and in parallel placed as Pebble variables (`collabActive`, `participants`,
+`mentionedBy`) in the prompt render context. The default prompts
+for Arthur and Eddie have a `{% if collabActive %}` block that explains the prefix to the
+model ("`<Name>:` is routing metadata, not part of
 the user's content").
 
-## 6. WS-Channel: Frames + Endpoints
+## 6. WS channel: frames + endpoints
 
-Drei neue Message-Types (siehe `specification/websocket-protocol.md`):
+Three new message types (see `specification/websocket-protocol.md`):
 
-- **`session-roster`** (Server-Push) — payload `SessionRosterData`
+- **`session-roster`** (server push) — payload `SessionRosterData`
   `{ sessionId, participants: [{ editorId, userId, displayName }] }`.
-  Pushed an alle Connections nach register/unregister/escalate.
-- **`session-who`** (Client → Server, Reply) — leerer Request, Reply
-  `SessionRosterData` mit aktueller Liste. Round-trip-Variante für
-  `/who`-Slash-Command und sichere Initial-Baseline beim Attach
-  (Race-Resolution).
+  Pushed to all connections after register/unregister/escalate.
+- **`session-who`** (client → server, reply) — empty request, reply
+  `SessionRosterData` with the current list. A round-trip variant for the
+  `/who` slash command and a safe initial baseline on attach
+  (race resolution).
 
-Plus drei neue Felder in den existierenden Chat-DTOs
+Plus three new fields in the existing chat DTOs
 (`ChatMessageDto`, `ChatMessageAppendedData`):
-`senderUserId`, `senderDisplayName`, `addressedToAgent`. Additiv,
-TS-Generation spiegelt automatisch.
+`senderUserId`, `senderDisplayName`, `addressedToAgent`. Additive,
+TS generation mirrors automatically.
 
 `MessageMetadataPatchWsRequest` + `SessionMetadataDto` +
-`SessionSummaryRichDto` tragen `allowMultipleClients` mit (Owner-Toggle
-UI + Picker-Anzeige).
+`SessionSummaryRichDto` carry `allowMultipleClients` along (owner toggle
+UI + picker display).
 
-## 7. Read-Visibility (Picker + REST)
+## 7. Read visibility (picker + REST)
 
-`SessionService.listWithFilters` filtert pro Tenant über zwei
-Branches: `userId == me` ODER `allowMultipleClients == true`. Heißt:
-ein zweiter User im selben Tenant sieht **alle** geteilten Sessions
-und seine eigenen. Wenn nicht owner, klickt er drauf → joined.
+`SessionService.listWithFilters` filters per tenant over two
+branches: `userId == me` OR `allowMultipleClients == true`. That means:
+a second user in the same tenant sees **all** shared sessions
+and their own. If not the owner, they click on it → joined.
 
-Picker-UX:
+Picker UX:
 
-- Bound + shared → grünes „live · join"-Badge, kein Hijack-Prompt.
-- Bound + private + owner == me → confirm-Dialog für same-user
-  Takeover (anderer Tab).
-- Bound + private + owner != me → bleibt blockiert (rotes „occupied").
-- 👥-Icon neben dem Titel für jede shared Session.
+- Bound + shared → green "live · join" badge, no hijack prompt.
+- Bound + private + owner == me → confirm dialog for same-user
+  takeover (another tab).
+- Bound + private + owner != me → stays blocked (red "occupied").
+- 👥 icon next to the title for every shared session.
 
-`ChatHistoryController` (GET `/sessions/{id}/messages`) lockert den
-Owner-Check für shared Sessions — Non-Owner darf History lesen.
-`SessionLifecycleController.setCortexState` antwortet Non-Owner-shared
-mit silent 204 (no-op), private mit 403 — Cortex-Tab-State ist
-Owner-owned, aber das UI-PUT soll nicht spammen.
+`ChatHistoryController` (GET `/sessions/{id}/messages`) loosens the
+owner check for shared sessions — a non-owner may read history.
+`SessionLifecycleController.setCortexState` answers a non-owner on a shared session
+with silent 204 (no-op), on a private one with 403 — Cortex tab state is
+owner-owned, but the UI PUT should not spam.
 
-## 8. UI-Affordances (Web + Foot)
+## 8. UI affordances (web + Foot)
 
-**Web-UI** (`vance-face`):
+**Web UI** (`vance-face`):
 
-- `SessionHeader.vue`: 👥-Wide-Layout-Button (Owner-only) und
-  Overflow-Menü-Eintrag. Toggle via existierende `session-metadata-patch`.
-  Alle anderen Owner-Aktionen (Pin, Color, Tags, Archive, Delete,
-  Title-Edit) sind ebenfalls hinter `isOwner` gated.
-- `insights.html` (Session-Header): derselbe Toggle als Button neben
-  Stop/Force/Export — aber **admin-gated** über
+- `SessionHeader.vue`: 👥 wide-layout button (owner-only) and
+  overflow menu entry. Toggle via the existing `session-metadata-patch`.
+  All other owner actions (pin, color, tags, archive, delete,
+  title edit) are also gated behind `isOwner`.
+- `insights.html` (session header): the same toggle as a button next to
+  stop/force/export — but **admin-gated** via
   `SessionSharingAdminController` (`POST /admin/sessions/{id}/sharing`),
-  nicht über den Owner-Pfad: die Insights-Fläche administriert auch fremde
-  Sessions. Siehe `planning/archive/session-control.md` §2.4.
-- `MessageBubble.vue`: USER-Turns von anderen Teilnehmern rendern
-  **links** (wie AI), mit deterministischer Farbe per `userId` (12er-
-  Palette gehasht) und DisplayName als Bubble-Header. Eigene
-  USER-Turns unverändert rechts/primary.
-- `ChatComposer.vue`: `/aa` und F4 togglen Auto-AI. Placeholder wechselt
-  auf „🤖 Auto-AI aktiv…". Feedback-Banner nach Toggle (2.5s).
-- Drop-in-Component `SessionParticipants.vue` (Avatar-Stack) +
-  Composable `useSessionRoster` (subscribed `session-roster`,
-  fetched Baseline via `session-who` beim Attach, emit `onChange` /
-  `onInitial` Hooks).
-- `ChatView.vue`: Activity-Feed unter den Messages — `joined`, `left`,
-  `who`. Non-persistent (in-memory), Page-Reload wischt; eine
-  „currently here"-Zeile beim Attach emit der `onInitial`-Hook.
+  not via the owner path: the insights surface also administers foreign
+  sessions. See `planning/archive/session-control.md` §2.4.
+- `MessageBubble.vue`: USER turns from other participants render
+  **on the left** (like AI), with a deterministic color per `userId` (12-
+  palette hashed) and display name as bubble header. Own
+  USER turns unchanged right/primary.
+- `ChatComposer.vue`: `/aa` and F4 toggle auto-AI. The placeholder changes
+  to "🤖 Auto-AI active…". Feedback banner after toggle (2.5 s).
+- Drop-in component `SessionParticipants.vue` (avatar stack) +
+  composable `useSessionRoster` (subscribes `session-roster`,
+  fetches baseline via `session-who` on attach, emits `onChange` /
+  `onInitial` hooks).
+- `ChatView.vue`: activity feed below the messages — `joined`, `left`,
+  `who`. Non-persistent (in-memory), page reload wipes it; a
+  "currently here" line on attach emits the `onInitial` hook.
 
 **Foot** (`vance-foot`):
 
-- Slash-Commands `/share [on|off]`, `/who`, `/aa [on|off|status]`.
-- `AutoAiService` Bean trägt den in-memory Toggle, `LiveRegion`
-  exposed `setF4Listener(Runnable)` — `ChatRepl` verdrahtet das mit
-  `autoAi.toggle()`. F4-Decoding für beide üblichen Escape-Sequenzen
+- Slash commands `/share [on|off]`, `/who`, `/aa [on|off|status]`.
+- `AutoAiService` bean carries the in-memory toggle, `LiveRegion`
+  exposes `setF4Listener(Runnable)` — `ChatRepl` wires this to
+  `autoAi.toggle()`. F4 decoding for both common escape sequences
   (`ESC O S` SS3, `ESC [ 14 ~` CSI).
-- `ChatMessageAppendedHandler` rendert USER-Turns mit
-  `senderDisplayName` als `[chat · Alice Smith]` statt
+- `ChatMessageAppendedHandler` renders USER turns with
+  `senderDisplayName` as `[chat · Alice Smith]` instead of
   `[chat · user]`.
 
-## 9. Bewusst NICHT (v1)
+## 9. Deliberately NOT (v1)
 
-- **AI-zu-AI im selben Chat** (zwei Agents in einer Session) — Endless-
-  Loop-Risiko, separates Spec-Thema.
-- **Per-User-Conversation-Branching** — jeder User sieht „seine" Sicht.
-  Sprengt das Memory-Modell.
-- **Kick / Ban / Per-Session-ACL** — Membership auf Projekt-Ebene
-  reicht. Wenn der Owner private schaltet, fliegen aktive Mitschauer
-  beim nächsten Action raus.
-- **Cross-Pod-Roster** mit Redis Pub/Sub — nicht nötig, da es genau
-  einen Server-Prozess gibt.
-- **AI-Judge ob Antwort sinnvoll** (statt expliziter Mention) — Latenz
-  + Kosten + Privacy-Implikationen. `@ai` ist explizit und billig.
-- **Background-Turn-Limit / Lazy-Pull-Tool** — heute geht volle History
-  in den LLM-Context, Memory-Compaction kümmert sich. Nur reaktivieren
-  wenn Token-Kosten in Praxis schmerzen.
-- **Worker-Engine-Sender-Identity-Mapper** — Ford, Frankie, Trillian,
-  Vogon, Zaphod, Slartibartfast lesen DisplayName aus, schreiben aber
-  keinen `senderUserId` auf `ChatMessageDocument` in ihren eigenen
-  Persist-Pfaden. Multi-User-Sessions haben Primary-Process typisch
-  Arthur oder Eddie; Worker-Updates erfolgen on demand.
-- **Join/Leave-System-Messages persistent** — Activity-Feed ist
-  ephemer per Design (Reconnect-Flapping würde sonst History fluten).
+- **AI-to-AI in the same chat** (two agents in a session) — endless
+  loop risk, a separate spec topic.
+- **Per-user conversation branching** — every user sees "their" view.
+  Blows up the memory model.
+- **Kick / ban / per-session ACL** — membership at the project level
+  suffices. If the owner switches to private, active co-watchers
+  are thrown out on the next action.
+- **Cross-pod roster** with Redis pub/sub — not needed, since there is exactly
+  one server process.
+- **AI judge whether an answer makes sense** (instead of an explicit mention) — latency
+  + costs + privacy implications. `@ai` is explicit and cheap.
+- **Background-turn limit / lazy-pull tool** — today the full history goes
+  into the LLM context, memory compaction takes care of it. Reactivate only
+  if token costs hurt in practice.
+- **Worker engine sender identity mapper** — Ford, Frankie, Trillian,
+  Vogon, Zaphod, Slartibartfast read the display name, but write
+  no `senderUserId` on `ChatMessageDocument` in their own
+  persist paths. Multi-user sessions typically have Arthur or Eddie as the primary process;
+  worker updates occur on demand.
+- **Persistent join/leave system messages** — the activity feed is
+  ephemeral by design (reconnect flapping would otherwise flood the history).
 
-## 10. Schnittstellen zu anderen Specs
+## 10. Interfaces to other specs
 
-- `specification/architecture-scopes-clients.md` — Scope-Hierarchie
-  unverändert; Multi-User ist eine Session-Property, keine neue
-  Scope-Ebene.
-- `specification/session-lifecycle.md` — Bind-Holder-Eskalation +
-  Multi-User-Heartbeat-Logik überschreibt die single-binding-Annahme.
-- `specification/websocket-protocol.md` — neue MessageTypes
-  `session-roster`, `session-who` und zusätzliche Chat-DTO-Felder.
-- `specification/documents-channel.md` — Presence-Mechanik
-  (Redis-HASH + Pub/Sub) wird **nicht** wiederverwendet (v1
+- `specification/architecture-scopes-clients.md` — scope hierarchy
+  unchanged; multi-user is a session property, no new
+  scope level.
+- `specification/session-lifecycle.md` — bind-holder escalation +
+  multi-user heartbeat logic overrides the single-binding assumption.
+- `specification/websocket-protocol.md` — new message types
+  `session-roster`, `session-who` and additional chat DTO fields.
+- `specification/documents-channel.md` — presence mechanics
+  (Redis hash + pub/sub) are **not** reused (v1
   in-process).
-- `specification/memory-compaction.md` — Background-Turns landen in
-  der normalen Compaction, kein Sonder-Profil.
-- `specification/voice-mode.md` — `voiceMode` bleibt per-Client.
-  CollabMode mischt voice/text Teilnehmer; Markdown-Speak/Show-Konvention
-  trägt das.
-- `specification/think-engines.md` — Engine-Lifecycle unverändert;
-  nur Arthur und Eddie konsumieren die CollabContext-Pebble-Variablen
-  + setzen Sender-Identity auf `ChatMessageDocument`.
+- `specification/memory-compaction.md` — background turns land in
+  the normal compaction, no special profile.
+- `specification/voice-mode.md` — `voiceMode` stays per client.
+  CollabMode mixes voice/text participants; the markdown speak/show convention
+  carries it.
+- `specification/think-engines.md` — engine lifecycle unchanged;
+  only Arthur and Eddie consume the CollabContext Pebble variables
+  + set sender identity on `ChatMessageDocument`.

@@ -1,211 +1,210 @@
-# Model-Catalog-Sync — Provider-Listen in den gebündelten Katalog
+# Model Catalog Sync — provider lists into the bundled catalog
 
-> `./wb models <provider>` holt die Live-Modellliste eines Providers und
-> gleicht sie mit dem **gebündelten** Model-Catalog ab
+> `./wb models <provider>` fetches the live model list of a provider and
+> reconciles it with the **bundled** model catalog
 > (`vance-brain/src/main/resources/vance-defaults/_vance/model/<provider>/`).
-> Neue Modelle bekommen ein Dokument, bestehende werden in den beobachtbaren
-> Feldern nachgezogen, verschwundene nur gemeldet.
+> New models get a document, existing ones are updated in the observable
+> fields, vanished ones are only reported.
 >
-> Das ist **Dev-Tooling**, kein Laufzeit-Feature: Ergebnis sind Dateien im
-> Repo, die mit dem nächsten Release ausgeliefert werden. Die Laufzeit-Discovery
-> („Discover AI Models", `_vance/model-auto/`) bleibt davon unberührt — sie
-> beobachtet pro Tenant, der Sync kuratiert für alle.
+> This is **dev tooling**, not a runtime feature: the result is files in the
+> repo that ship with the next release. The runtime discovery
+> ("Discover AI Models", `_vance/model-auto/`) remains unaffected — it
+> observes per tenant, the sync curates for everyone.
 >
-> Status: **produktiv** (2026-10-17) für `cortecs`, `ollama-cloud`, `openrouter`.
+> Status: **in production** (2026-10-17) for `cortecs`, `ollama-cloud`, `openrouter`.
 >
-> Code: `scripts/models/` (Workbench-Root), Einstieg `.wb/models.sh`.
-> Katalog-Felder: `ModelCatalog.KNOWN_MODEL_FIELDS`,
-> [`public/llm-resource-management.md`](llm-resource-management.md).
+> Code: `scripts/models/` (workbench root), entry `.wb/models.sh`.
+> Catalog fields: `ModelCatalog.KNOWN_MODEL_FIELDS`,
+> [`llm-resource-management.md`](llm-resource-management.md).
 
-## 1. Aufruf
+## 1. Invocation
 
 ```
 ./wb models <cortecs|ollama-cloud|openrouter> [--dry-run] [--prune] [--regenerate]
                                               [--agent [--agent-model M]]
-./wb models cortecs --key-file F     # sonst $CORTECS_API_KEY, dann confidential/cortecs.key
+./wb models cortecs --key-file F     # otherwise $CORTECS_API_KEY, then confidential/cortecs.key
 ```
 
-| Flag | Wirkung |
+| Flag | Effect |
 |---|---|
-| `--dry-run` | nur Report, nichts schreiben |
-| `--prune` | **generierte** Dokumente (§4) löschen, die der Provider nicht mehr listet; kuratierte werden nur gemeldet |
-| `--regenerate` | **generierte** Dokumente (§4) neu schreiben — damit neue Regeln auch bereits angelegte Modelle erreichen |
-| `--agent` | `size` für Modelle ohne Regel per `pi`-Agent statt per Heuristik (§5) |
+| `--dry-run` | report only, write nothing |
+| `--prune` | delete **generated** documents (§4) that the provider no longer lists; curated ones are only reported |
+| `--regenerate` | rewrite **generated** documents (§4) — so that new rules also reach models already created |
+| `--agent` | `size` for models without a rule via the `pi` agent instead of the heuristic (§5) |
 
-Nach einem Lauf: Diff im besitzenden Repo (`repos/vance`) prüfen, `mvn install`
-als Fertigstellungsprüfung — der Unit-Test-Lauf lädt den gesamten gebündelten
-Katalog und meldet Feld- und Typfehler.
+After a run: check the diff in the owning repo (`repos/vance`), `mvn install`
+as the completion check — the unit test run loads the entire bundled
+catalog and reports field and type errors.
 
-Cortecs braucht einen Key (die Liste zeigt nur, was der Key darf). Ollama Cloud
-und OpenRouter listen öffentlich.
+Cortecs needs a key (the list shows only what the key may use). Ollama Cloud
+and OpenRouter list publicly.
 
-## 2. Aufbau
+## 2. Structure
 
 ```
 scripts/models/
-  sync.py          Einstieg, Provider-Auswahl, Ablauf (§3), Report
-  catalog.py       provider-neutral: Observed, Rule, Familien-Regeln,
-                   Heuristik, Dokument schreiben/aktualisieren, pi-Agent
-  cortecs.py       Adapter: /v1/models (EUR, reich an Metadaten)
-  ollama_cloud.py  Adapter: /api/tags + /api/show pro Modell
-  openrouter/      Adapter mit einem Teil pro Modell-Art
+  sync.py          entry, provider selection, flow (§3), report
+  catalog.py       provider-neutral: Observed, Rule, family rules,
+                   heuristic, write/update document, pi agent
+  cortecs.py       adapter: /v1/models (EUR, rich in metadata)
+  ollama_cloud.py  adapter: /api/tags + /api/show per model
+  openrouter/      adapter with one part per model kind
     chat.py        /api/v1/models                          → chat
     image.py       /api/v1/images/models (+ /endpoints)     → image
     audio.py       /api/v1/models?output_modalities=all     → tts / stt
-    decision.py    ebenda                                   → decision
+    decision.py    same                                     → decision
 ```
 
-Ein **Adapter** holt und normalisiert nur — er liefert eine Liste von
-`Observed` (Wire-Name, Kontext, Output-Cap, Reasoning, Vision, Tools,
-Thinking-Steuerbarkeit, Preise, Art + art-spezifische Felder, Hinweise,
-Skip-Grund). Alles, was ein Dokument schreibt oder ändert, liegt in
-`catalog.py`. Ein neuer Provider ist ein neues Modul mit `NAME`, `RULES`,
+An **adapter** only fetches and normalizes — it delivers a list of
+`Observed` (wire name, context, output cap, reasoning, vision, tools,
+thinking controllability, prices, kind + kind-specific fields, hints,
+skip reason). Everything that writes or changes a document lives in
+`catalog.py`. A new provider is a new module with `NAME`, `RULES`,
 `fetch()`, `pricing_comment()`, `new_pricing_block()`, `ensure_provider()`,
-`never_stale()` und ein Eintrag in `sync.PROVIDERS` + `.wb/models.sh`.
+`never_stale()` and an entry in `sync.PROVIDERS` + `.wb/models.sh`.
 
-**Ein Teil pro Art**, wenn ein Provider mehrere Modell-Arten serviert
-(OpenRouter): Die Arten haben verschiedene Quellen, Felder und
-Preis-Semantiken; ein gemeinsamer Parser würde an jeder Stelle verzweigen.
+**One part per kind**, when a provider serves several model kinds
+(OpenRouter): the kinds have different sources, fields and
+price semantics; a shared parser would branch at every point.
 
-## 3. Ablauf pro Modell
+## 3. Flow per model
 
-| Fall | Behandlung |
+| Case | Handling |
 |---|---|
-| **bestehend, Chat** | in place nachziehen: `contextWindowTokens`, `pricing`-Block (wenn der Provider Preise veröffentlicht, mit Snapshot-Kommentar), fehlende Capabilities `vision`/`thinking`. Andere Felder und **alle Kommentare bleiben**. Eine Capability wird nie entfernt, nur gemeldet. |
-| **bestehend, andere Art** (oder Art-Wechsel) | **nicht angefasst**. Nicht-Chat-Dokumente tragen live verifizierte Wire-Fakten (Formate, Reihenfolgen, Limits), die keine Liste kennt. |
-| **neu** | Dokument aus Liste + Regeln (§4); Größe aus Regel, sonst Agent (`--agent`), sonst Heuristik (§5) |
-| **Skip** | Grund im Report, gruppiert wenn mehr als drei Modelle denselben Grund haben |
-| **verschwunden** | nur Report (`?`); mit `--prune` gelöscht, aber nur solange das Dokument den Generator-Marker trägt (§4) — kuratierte Dokumente beschreiben teils Modelle, die kein Script-Teil beobachtet (Musik, Audio-Verständnis), und bleiben |
+| **existing, chat** | update in place: `contextWindowTokens`, `pricing` block (if the provider publishes prices, with snapshot comment), missing capabilities `vision`/`thinking`. Other fields and **all comments stay**. A capability is never removed, only reported. |
+| **existing, other kind** (or kind change) | **not touched**. Non-chat documents carry live-verified wire facts (formats, orders, limits) that no list knows. |
+| **new** | document from list + rules (§4); size from rule, otherwise agent (`--agent`), otherwise heuristic (§5) |
+| **skip** | reason in the report, grouped if more than three models have the same reason |
+| **vanished** | report only (`?`); with `--prune` deleted, but only as long as the document carries the generator marker (§4) — curated documents partly describe models that no script part observes (music, audio understanding), and stay |
 
-Ein zweiter Lauf ohne Listen-Änderung ändert **nichts** — Preise werden nur
-neu geschrieben, wenn sie sich unterscheiden, der Snapshot-Datum-Kommentar
-wandert nur mit. Meldet die Liste weder Input- noch Output-Preis, gilt das
-als „Preis unbekannt“, nicht als „kostenlos“: ein vorhandener
-`pricing`-Block bleibt, ein neues Dokument bekommt keinen.
+A second run without list changes changes **nothing** — prices are only
+rewritten if they differ, the snapshot date comment only moves along. If the list reports neither input nor output price, this
+counts as "price unknown", not "free": an existing
+`pricing` block stays, a new document gets none.
 
-Fügt das Nachziehen ein Feld neu ein (`contextWindowTokens`, `capabilities`),
-landet es hinter dem führenden Kommentarblock — der Generator-Marker muss
-die erste Zeile bleiben, sonst gilt das Dokument als kuratiert.
+If the update newly inserts a field (`contextWindowTokens`, `capabilities`),
+it lands behind the leading comment block — the generator marker must
+stay the first line, otherwise the document counts as curated.
 
-## 4. Generierte vs. kuratierte Dokumente
+## 4. Generated vs. curated documents
 
-Jedes neu geschriebene Dokument beginnt mit dem Marker
+Every newly written document begins with the marker
 
 ```
 # Generated by ./wb models <provider> — delete this line once the file is curated
 # by hand; until then `--regenerate` rewrites it from listing + rules.
 ```
 
-- **Mit Marker** = maschinen-eigen. `--regenerate` schreibt es komplett neu.
-- **Marker gelöscht** = handkuratiert. Ab dann gilt §3 „bestehend": nur noch
-  beobachtbare Felder, Kommentare und eigene Felder bleiben.
+- **With marker** = machine-owned. `--regenerate` rewrites it completely.
+- **Marker deleted** = hand-curated. From then on §3 "existing" applies: only
+  observable fields are updated, comments and own fields stay.
 
-So wirkt eine neue Regel rückwirkend auf alle noch nicht kuratierten Modelle,
-ohne je ein von Hand gepflegtes Dokument zu überschreiben.
+This way a new rule takes retroactive effect on all models not yet curated,
+without ever overwriting a document maintained by hand.
 
-## 5. Regeln, Heuristik, Agent
+## 5. Rules, heuristic, agent
 
-**Wissen schlägt Mechanik.** Was über eine Modell-Familie bekannt oder live
-gemessen ist, steht als `Rule` im Adapter und gewinnt gegen die Flags der
-Liste, die Heuristik und den Agenten.
+**Knowledge beats mechanics.** What is known or measured live about a model family
+is stated as a `Rule` in the adapter and wins against the flags of the
+list, the heuristic and the agent.
 
 ```python
 Rule(match, why, size=None, reasoning=None, thinking=None, skip=False, fields=())
 ```
 
-- `match` — Regex auf den Wire-Namen (verankern).
-- Pro Attribut gewinnt die **erste** passende Regel — enge Regeln vor breite.
-- `why` landet als Kommentar im generierten Dokument; nur Regeln, die
-  tatsächlich gegriffen haben, werden kommentiert. Eine Regel ohne
-  Entscheidung (nur `why`) ist ein reiner Hinweis (z. B. `:free`).
-- `fields` sind feste YAML-Felder (z. B. `timeoutSeconds`).
+- `match` — regex on the wire name (anchor it).
+- Per attribute the **first** matching rule wins — narrow rules before broad ones.
+- `why` ends up as a comment in the generated document; only rules that
+  actually took effect are commented. A rule without a
+  decision (only `why`) is a pure hint (e.g. `:free`).
+- `fields` are fixed YAML fields (e.g. `timeoutSeconds`).
 
-**Familien-Regeln** (`catalog.FAMILY_RULES`) gelten für alle Provider und
-matchen mit oder ohne Vendor-Präfix: Größen-Stufen von Claude
+**Family rules** (`catalog.FAMILY_RULES`) apply to all providers and
+match with or without vendor prefix: size tiers of Claude
 (Haiku SMALL, Sonnet/Opus LARGE), GPT (Luna SMALL, Sol/Terra LARGE),
 Gemini (Pro/Argon LARGE), Nova (Pro/Premier LARGE, Micro/Lite SMALL),
-Phi (SMALL), Gemma (SMALL wie im lokalen Katalog).
+Phi (SMALL), Gemma (SMALL as in the local catalog).
 
-**Heuristik** (wenn keine Regel die Größe setzt): Namensmarker
-`flash|mini|nano|lite|micro|small|haiku|tiny|ministral` → SMALL — geprüft
-wird nur der Teil nach dem letzten `/`, damit ein Vendor-Präfix wie
-`microsoft/` nicht als `micro` zählt;
-≤ 40 B Gesamt-Parameter → SMALL; MoE mit ≤ 5 B aktiven Parametern (`a3b`,
-`a4b`) → SMALL; sonst LARGE. Parameter aus dem Namen oder (Ollama) aus
+**Heuristic** (if no rule sets the size): name markers
+`flash|mini|nano|lite|micro|small|haiku|tiny|ministral` → SMALL — only the
+part after the last `/` is checked, so that a vendor prefix such as
+`microsoft/` does not count as `micro`;
+≤ 40 B total parameters → SMALL; MoE with ≤ 5 B active parameters (`a3b`,
+`a4b`) → SMALL; otherwise LARGE. Parameters from the name or (Ollama) from
 `/api/show`.
 
-**Agent** (`--agent`): `pi -p --no-tools --thinking off`, Batches à 6 Modelle,
-nur für Modelle ohne Größen-Regel. Bewusst **opt-in**: Mit Reasoning dauerte ein
-12er-Batch über 10 Minuten; ohne Reasoning ~15 s, aber die Kommentare waren
-teils erfunden. Die Heuristik plus Regeln ist der Default.
+**Agent** (`--agent`): `pi -p --no-tools --thinking off`, batches of 6 models,
+only for models without a size rule. Deliberately **opt-in**: with reasoning a
+batch of 12 took over 10 minutes; without reasoning ~15 s, but the comments were
+partly invented. Heuristic plus rules is the default.
 
-## 6. Provider-Wissen (Stand 2026-10-17)
+## 6. Provider knowledge (as of 2026-10-17)
 
-„Verifiziert" heißt: Probe-Call gegen `/chat/completions` mit Tools +
+"Verified" means: probe call against `/chat/completions` with tools +
 `temperature` + `reasoning_effort`.
 
 ### 6.1 Cortecs
 
-- Das `Reasoning`-Tag der Liste ist unzuverlässig (gpt-4o, gpt-4.1, llama-3,
-  gemma-3, mistral-7b, mixtral, pixtral, nova-v1, …) → Regel `reasoning=False`.
-- `thinking` verifiziert für GPT-5/6 (Cortecs leitet `reasoning_effort` + Tools
-  auf OpenAIs Responses-API um — genau die Kombination, die bei OpenAI direkt
-  auf `/chat/completions` 400 liefert), Gemini, Kimi, Mistral-Large-4.
-- **Kein** `thinking` für Claude: 5.x ignoriert `reasoning_effort`, Haiku 4.5
-  (Bedrock) lehnt jede `temperature` ≠ 1 ab, sobald Thinking an ist.
-- DeepSeek V4: `timeoutSeconds: 180`, `actionLoopCorrections: 0` (gemessen,
-  siehe `cortecs/deepseek-v4-pro.yaml`).
-- `claude-sonnet-4` gelistet, aber Bedrock-EOL (404) → Skip.
-- Image-Modelle fehlen in `/v1/models` → `kind: image`-Dokumente gelten nie als
-  verschwunden.
+- The `Reasoning` tag of the list is unreliable (gpt-4o, gpt-4.1, llama-3,
+  gemma-3, mistral-7b, mixtral, pixtral, nova-v1, …) → rule `reasoning=False`.
+- `thinking` verified for GPT-5/6 (Cortecs redirects `reasoning_effort` + tools
+  to OpenAI's Responses API — exactly the combination that at OpenAI directly
+  on `/chat/completions` yields 400), Gemini, Kimi, Mistral-Large-4.
+- **No** `thinking` for Claude: 5.x ignores `reasoning_effort`, Haiku 4.5
+  (Bedrock) rejects any `temperature` ≠ 1 as soon as thinking is on.
+- DeepSeek V4: `timeoutSeconds: 180`, `actionLoopCorrections: 0` (measured,
+  see `cortecs/deepseek-v4-pro.yaml`).
+- `claude-sonnet-4` listed, but Bedrock EOL (404) → skip.
+- Image models are missing from `/v1/models` → `kind: image` documents never count as
+  vanished.
 
 ### 6.2 Ollama Cloud
 
-- Keine Preise (Abo) → Dokumente deklarieren `0.0 USD`, damit der
-  Usage-Report die Calls nicht als unbepreist zählt.
-- `thinking` aus den `/api/show`-Capabilities (der Provider mappt die Stufe auf
+- No prices (subscription) → documents declare `0.0 USD`, so that the
+  usage report does not count the calls as unpriced.
+- `thinking` from the `/api/show` capabilities (the provider maps the level to
   `think`).
-- Decision-Modelle (`clef:27b`) werden übersprungen: Es gibt nur einen
-  `OllamaDecisionProvider` für lokales Ollama, keinen für `ollama-cloud`.
-- `_provider.yaml` legt der Sync beim ersten Lauf an (`wireType: ollama-cloud`).
+- Decision models (`clef:27b`) are skipped: there is only one
+  `OllamaDecisionProvider` for local Ollama, none for `ollama-cloud`.
+- `_provider.yaml` is created by the sync on the first run (`wireType: ollama-cloud`).
 
 ### 6.3 OpenRouter
 
-- **Chat:** `thinking` wenn die Liste den unified `reasoning`-Parameter anbietet
-  — verifiziert für Claude, GPT-5, Gemini, DeepSeek, GLM (OpenRouter fängt auch
-  Claudes Temperatur-Zwang ab). `expiration_date` wird Kommentar, ein
-  vergangenes Datum ein Skip.
-- **Image:** Seitenverhältnisse und `maxInputReferences` aus dem
-  Capability-Deskriptor; `costPerImage.standard` nur bei Preis pro Bild (günstigste
-  Variante), Token-/Megapixel-Abrechnung bleibt ohne — der
-  `OpenRouterImageProvider` bucht `usage.cost`.
-- **TTS/STT:** Stimmen aus der Liste; Preise nur als Kommentar, weil die Einheit
-  (Zeichen oder Token) nicht angegeben ist. STT bucht `usage.cost`, **TTS nicht**
-  — generierte TTS-Modelle laufen daher unbepreist. Gemini-TTS:
-  `supportedFormats: [pcm]` per Regel; sonst Katalog-Defaults (der Provider
-  wiederholt einen abgelehnten Format-Request als pcm).
-- **Decision:** alle Fremd-Anbieter beantworten `/api/v1/systemone` (noul +
-  choice). Limits sind **nicht** gemessen → Katalog-Defaults; nur
-  `costPerMillionInput` ist mechanisch. `respan/span-01*` akzeptiert nur noul —
-  der Katalog kann „nur noul" nicht ausdrücken (Limit `0` wird auf den Default
-  geklemmt) → Skip.
-- **Skips:** `:batch` (kein synchroner Pfad), `~…-latest` (wandernde Aliase),
-  Router-Modelle (Preis `-1`, `openrouter/*`), `-vector` (Fenchurch hat kein
-  SVG-Ziel), Musik- und Audio-Analyse-Modelle (handkuratiert,
-  Wire-Reihenfolge live verifiziert), Video/Embeddings/Rerank (keine
-  Katalog-Art).
+- **Chat:** `thinking` if the list offers the unified `reasoning` parameter
+  — verified for Claude, GPT-5, Gemini, DeepSeek, GLM (OpenRouter also catches
+  Claude's temperature constraint). `expiration_date` becomes a comment, a
+  past date a skip.
+- **Image:** aspect ratios and `maxInputReferences` from the
+  capability descriptor; `costPerImage.standard` only with price per image (cheapest
+  variant), token/megapixel billing stays without — the
+  `OpenRouterImageProvider` books `usage.cost`.
+- **TTS/STT:** voices from the list; prices only as a comment, because the unit
+  (characters or tokens) is not given. STT books `usage.cost`, **TTS does not**
+  — generated TTS models therefore run unpriced. Gemini TTS:
+  `supportedFormats: [pcm]` via rule; otherwise catalog defaults (the provider
+  repeats a rejected format request as pcm).
+- **Decision:** all third-party providers answer `/api/v1/systemone` (noul +
+  choice). Limits are **not** measured → catalog defaults; only
+  `costPerMillionInput` is mechanical. `respan/span-01*` accepts only noul —
+  the catalog cannot express "only noul" (limit `0` is clamped to the
+  default) → skip.
+- **Skips:** `:batch` (no synchronous path), `~…-latest` (moving aliases),
+  router models (price `-1`, `openrouter/*`), `-vector` (Fenchurch has no
+  SVG target), music and audio-analysis models (hand-curated,
+  wire order live-verified), video/embeddings/rerank (no
+  catalog kind).
 
-## 7. Grenzen und offene Punkte
+## 7. Limits and open points
 
-- **Keine Preise für TTS:** Solange `OpenRouterAudioProvider` bei
-  `/audio/speech` kein `usage.cost` liest und die Einheit des Listenpreises
-  unbekannt ist, bleiben diese Calls unbepreist.
-- **Decision-Limits** (Fragen, Optionen, Score-Stufen, State-Tokens, Rate) müssen
-  pro Modell gemessen werden, bevor ein generiertes Decision-Dokument
-  kuratiert wird.
-- **Verifizierte Regeln altern.** Die Probe-Ergebnisse tragen ihr Datum im
-  `why`; bei Verhaltensänderungen eines Gateways die Regel anpassen und
-  `--regenerate` laufen lassen.
-- **`thinking` für bestehende Dokumente** wird ergänzt, wenn eine Regel es
-  freigibt (so kamen die Cortecs-Kimi-Dokumente dazu) — eine Regel, die es
-  verbietet, entfernt es aber nicht aus kuratierten Dokumenten.
+- **No prices for TTS:** as long as `OpenRouterAudioProvider` reads no `usage.cost` at
+  `/audio/speech` and the unit of the list price is
+  unknown, these calls stay unpriced.
+- **Decision limits** (questions, options, score levels, state tokens, rate) have to be
+  measured per model before a generated decision document
+  is curated.
+- **Verified rules age.** The probe results carry their date in
+  `why`; when a gateway changes behavior, adjust the rule and
+  run `--regenerate`.
+- **`thinking` for existing documents** is added if a rule
+  allows it (that is how the Cortecs Kimi documents came about) — a rule that
+  forbids it does not remove it from curated documents, however.
