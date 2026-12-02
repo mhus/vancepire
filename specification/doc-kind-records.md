@@ -1,87 +1,87 @@
 # Vancetope — Document Kind `records`
 
-> Specifies the **`records` payload** for documents that carry a flat, ordered table — a fixed schema in the metadata plus one record per item, with each record holding values for the schema's fields. Direct extension of [`kind: list`](doc-kind-items.md): same flat structure, same Bullet-pro-Item-Form in Markdown, aber pro Item ein Map-aus-Schema-Feldern statt eines einzelnen `text`-Strings.
-> Siehe auch: [doc-kind-items](doc-kind-items.md) | [web-ui](web-ui.md)
+> Specifies the **`records` payload** for documents that carry a flat, ordered table — a fixed schema in the metadata plus one record per item, with each record holding values for the schema's fields. Direct extension of [`kind: list`](doc-kind-items.md): same flat structure, same one-bullet-per-item form in Markdown, but per item a map of schema fields instead of a single `text` string.
+> See also: [doc-kind-items](doc-kind-items.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-`kind: list` ist eine flache Item-Liste mit nur einem `text`-Feld. `kind: records` ist die natürliche Erweiterung dafür: **viele gleichförmige Datensätze**, jeder Datensatz hat **mehrere benannte Felder**, das Feldset wird einmal im Document-Header deklariert und gilt für alle Records.
+`kind: list` is a flat item list with only a `text` field. `kind: records` is the natural extension: **many uniform records**, each record has **several named fields**, the field set is declared once in the document header and applies to all records.
 
-Use-Cases:
-- CRUD-artige Listen mit mehreren Spalten (Personen, Orte, Inventar, Lookup-Tables).
-- Eingabe-Formulare für Recipes/Tools, bei denen die Felder fix sind.
-- Strukturierte Note-Pads im Stil „eine Zeile pro Eintrag, Spalten beschreiben den Eintrag".
+Use cases:
+- CRUD-style lists with several columns (people, places, inventory, lookup tables).
+- Input forms for recipes/tools where the fields are fixed.
+- Structured note pads in the style "one line per entry, columns describe the entry".
 
-Abgrenzungen:
-- **list**: ein `text` pro Item, kein Schema, keine Spalten. Records ist die direkte Erweiterung — derselbe Codec-Stil, gleiche on-disk-Form, nur reicheres Item-Modell.
-- **records**: flach, fixes Feldset, ein Wert pro Feld pro Record. Tabellenartig. Bewusst **keine** Hierarchie — Schema-Invariante gilt für alle Records gleich; Sub-Records würden den globalen Schema-Begriff brechen und sind mit aktueller LLM-Output-Qualität unzuverlässig.
-- **sheet**: eigenes, später zu spezifizierendes Kind für freie 2D-Sheets ohne Schema-Zwang.
-- **dataset/tree-of-records** (hypothetisch): Hierarchie über Records-Gruppen ist additiv möglich, aber **nicht** Teil dieser Spec — würde ein eigenes Kind bekommen.
+Distinctions:
+- **list**: one `text` per item, no schema, no columns. Records is the direct extension — same codec style, same on-disk form, only a richer item model.
+- **records**: flat, fixed field set, one value per field per record. Table-like. Deliberately **no** hierarchy — the schema invariant applies equally to all records; sub-records would break the global schema notion and are unreliable with current LLM output quality.
+- **sheet**: a kind of its own, to be specified later, for free 2D sheets without schema constraint.
+- **dataset/tree-of-records** (hypothetical): hierarchy over record groups is additively possible, but **not** part of this spec — it would get a kind of its own.
 
-**Was diese Spec festlegt:**
-- Schema-Deklaration im Header (Komma-separiert in md, Array in json/yaml).
-- Pro-Record-Feldwerte (positional in md, named in json/yaml).
-- Resilienz-Regeln: fehlende Felder → leer, unbekannte Felder → Pass-through.
-- On-Disk-Format für md/json/yaml.
-- Web-UI-Aktivierung (Tab `Records` zusätzlich zum Raw-Editor).
+**What this spec determines:**
+- Schema declaration in the header (comma-separated in md, array in json/yaml).
+- Per-record field values (positional in md, named in json/yaml).
+- Resilience rules: missing fields → empty, unknown fields → pass-through.
+- On-disk format for md/json/yaml.
+- Web UI activation (tab `Records` in addition to the raw editor).
 
-**Was sie nicht festlegt:**
-- Feld-Typen (string/number/date/…). v1 ist alles `string`. Type-System ist eigener Spec-Schritt.
-- Server-seitige Indexierung pro Feld. Records leben im `inlineText`-Body, nicht in eigenen Mongo-Spalten.
-- Validierungs-Regeln (required, length, regex). Spätere Erweiterung.
-- Schema-Editing über die UI (Spalten hinzufügen/umbenennen/löschen) — siehe §6.
+**What it does not determine:**
+- Field types (string/number/date/…). In v1 everything is `string`. A type system is a spec step of its own.
+- Server-side indexing per field. Records live in the `inlineText` body, not in Mongo columns of their own.
+- Validation rules (required, length, regex). A later extension.
+- Schema editing via the UI (add/rename/delete columns) — see §6.
 
-**Naming:** Der Kind-Name ist `records` (Plural), passend zu den bestehenden `KIND_CREATE_OPTIONS` in `DocumentApp.vue` und der Liste in `instructions/web-ui.md`. Singular `record` würde der gleichen Konvention folgen wie `list`/`tree`/`sheet`/`graph` — falls gewünscht, ist das ein einfacher Rename, der hier explizit offen gelassen wird (siehe §7).
+**Naming:** The kind name is `records` (plural), matching the existing `KIND_CREATE_OPTIONS` in `DocumentApp.vue` and the list in `instructions/web-ui.md`. The singular `record` would follow the same convention as `list`/`tree`/`sheet`/`graph` — if desired, that is a simple rename, left explicitly open here (see §7).
 
 ---
 
-## 2. Schema und Records-Modell
+## 2. Schema and records model
 
 ### 2.1 Schema
 
-Das `schema` deklariert die Reihenfolge **und** die Namen der Felder, die jeder Record hat. Es lebt als **Top-Level-Feld** im Document, nicht innerhalb der Records.
+The `schema` declares the order **and** the names of the fields each record has. It lives as a **top-level field** in the document, not inside the records.
 
-Zulässige Formen:
+Permitted forms:
 
-| Wo                | Form                                       | Beispiel                                     |
+| Where                | Form                                       | Example                                     |
 |-------------------|--------------------------------------------|----------------------------------------------|
-| Markdown-Front-Matter | Komma-separierter String (eine Zeile)   | `schema: name, email, role`                 |
+| Markdown front matter | Comma-separated string (one line)   | `schema: name, email, role`                 |
 | JSON              | Array of strings                           | `"schema": ["name", "email", "role"]`       |
-| YAML              | Block- oder Flow-Sequence of strings       | `schema: [name, email, role]`               |
+| YAML              | Block or flow sequence of strings       | `schema: [name, email, role]`               |
 
-**Field-Name-Regeln:**
-- Whitespace um die Field-Names wird beim Lesen getrimmt.
+**Field name rules:**
+- Whitespace around the field names is trimmed on reading.
 - Case-sensitive (`Name` ≠ `name`).
-- Empty-String als Field-Name ist nicht erlaubt; der Parser ignoriert leere Einträge (z.B. trailing comma `name, email, ` → 2 Felder).
-- Doppelte Field-Names sind nicht erlaubt; bei Konflikt nimmt der Parser die erste Vorkommnis und ignoriert den Rest mit einem Codec-Warning (kein Throw — Resilienz).
-- Empfohlene Form: `kebab-case` oder `camelCase`. Sonderzeichen außer `-`, `_`, `.` werden akzeptiert, sind aber stilistisch unerwünscht.
+- An empty string as a field name is not allowed; the parser ignores empty entries (e.g. trailing comma `name, email, ` → 2 fields).
+- Duplicate field names are not allowed; on conflict the parser takes the first occurrence and ignores the rest with a codec warning (no throw — resilience).
+- Recommended form: `kebab-case` or `camelCase`. Special characters other than `-`, `_`, `.` are accepted but stylistically undesirable.
 
-**Pflicht:** Das `schema`-Feld **muss** vorhanden und nicht-leer sein. Fehlt es:
-- Markdown: `kind: records` ohne `schema:` → der Codec wirft `RecordsCodecError("Missing schema in front-matter")`.
-- JSON/YAML: kein Top-Level `schema` (oder leeres Array) → `RecordsCodecError("Missing or empty schema")`.
+**Mandatory:** the `schema` field **must** be present and non-empty. If it is missing:
+- Markdown: `kind: records` without `schema:` → the codec throws `RecordsCodecError("Missing schema in front-matter")`.
+- JSON/YAML: no top-level `schema` (or an empty array) → `RecordsCodecError("Missing or empty schema")`.
 
-Die UI fängt das ab und zeigt einen klaren Fehler-Hinweis im Records-Tab; der Raw-Editor bleibt nutzbar.
+The UI catches this and shows a clear error hint in the Records tab; the raw editor stays usable.
 
 ### 2.2 Record
 
-Ein Record ist ein **Map<FieldName, Value>**. v1: alle Werte sind Strings; `null`/`undefined` werden beim Lesen als leerer String normalisiert.
+A record is a **Map<FieldName, Value>**. v1: all values are strings; `null`/`undefined` are normalized to an empty string on reading.
 
-| Feld         | Typ                            | Pflicht | Bedeutung                                                                 |
+| Field         | Type                            | Required | Meaning                                                                 |
 |--------------|--------------------------------|---------|---------------------------------------------------------------------------|
-| `<schemaField>` | `string`                    | nein    | Wert für das Feld; fehlt es, gilt es als leer.                            |
+| `<schemaField>` | `string`                    | no      | Value for the field; if missing, it counts as empty.                            |
 
-**Resilienz-Regeln (Lesen):**
-- Fehlt ein Schema-Feld in einem Record (md: weniger Werte als Schema-Felder; json/yaml: Key fehlt im Objekt), wird der Wert als `""` (leerer String) behandelt — **nicht** als Error.
-- Hat ein Record **mehr** Werte als Schema-Felder:
-  - Markdown: überzählige Werte werden in einen impliziten `extra._overflow: string[]` geschoben und beim Schreiben am Ende der Record-Zeile re-emittiert (Round-trip-stabil).
-  - JSON/YAML: zusätzliche Object-Keys, die nicht im Schema stehen, landen in einem Pro-Record-`extra: Record<string, unknown>` (Pass-through wie bei list/tree).
-- Werte, die kein String sind (Numbers, Booleans, Null in json/yaml): beim Lesen via `String(value)` normalisiert; `null` → `""`.
+**Resilience rules (reading):**
+- If a schema field is missing in a record (md: fewer values than schema fields; json/yaml: key missing in the object), the value is treated as `""` (empty string) — **not** as an error.
+- If a record has **more** values than schema fields:
+  - Markdown: surplus values are pushed into an implicit `extra._overflow: string[]` and re-emitted at the end of the record line on writing (round-trip stable).
+  - JSON/YAML: additional object keys that are not in the schema land in a per-record `extra: Record<string, unknown>` (pass-through as with list/tree).
+- Values that are not strings (numbers, booleans, null in json/yaml): normalized on reading via `String(value)`; `null` → `""`.
 
-**Forward-Kompatibilität:** Wie bei list/tree haben Records ein `extra`-Feld, das unbekannte Schlüssel/überzählige Werte verlustfrei mit-rotiert.
+**Forward compatibility:** As with list/tree, records have an `extra` field that carries unknown keys/surplus values along losslessly.
 
-**Kanonische Form** (JSON):
+**Canonical form** (JSON):
 
 ```json
 {
@@ -95,13 +95,13 @@ Ein Record ist ein **Map<FieldName, Value>**. v1: alle Werte sind Strings; `null
 }
 ```
 
-Ein leeres Records-Document (`items: []`) ist gültig — es ist eine leere Tabelle mit definiertem Schema.
+An empty records document (`items: []`) is valid — it is an empty table with a defined schema.
 
-**Header-Konvention pro Format:** identisch zu [doc-kind-items](doc-kind-items.md) — sowohl JSON als auch YAML tragen `kind` in einem `$meta`-Mapping am Top-Level. `schema` bleibt bewusst **außerhalb** von `$meta` — als Array ist es kein Scalar und würde von `JsonHeaderStrategy`/`YamlHeaderStrategy` ohnehin gefiltert. Die typisierte Array-Form ist im Editor besser zu handhaben als ein flacher Komma-String.
+**Header convention per format:** identical to [doc-kind-items](doc-kind-items.md) — both JSON and YAML carry `kind` in a `$meta` mapping at the top level. `schema` deliberately stays **outside** `$meta` — as an array it is not a scalar and would be filtered by `JsonHeaderStrategy`/`YamlHeaderStrategy` anyway. The typed array form is easier to handle in the editor than a flat comma string.
 
 ---
 
-## 3. On-Disk-Formate
+## 3. On-disk formats
 
 ### 3.1 Markdown
 
@@ -115,26 +115,26 @@ schema: name, email, role
 - "Eve, M.D.", eve@ex.com, "viewer, read-only"
 ```
 
-Pro Record eine Bullet-Zeile. Werte werden positional dem Schema zugeordnet — der erste Wert ist `name`, der zweite `email`, der dritte `role`.
+One bullet line per record. Values are assigned positionally to the schema — the first value is `name`, the second `email`, the third `role`.
 
-**Reading-Regeln:**
-- Front-Matter wie list/tree (`---`-Fences). `schema:` ist Pflicht; alle anderen Front-Matter-Keys gehen in `doc.extra` (Pass-through).
-- Body: Bullet-Zeilen (`\s*[-*]\s+`) sind Records. Jede Bullet-Zeile wird **CSV-light** geparst:
-  - Werte sind Komma-getrennt.
-  - Ein Wert in `"…"` ist ein **quoted value**: Komma im Inneren ist Teil des Werts, `""` innerhalb des Quotes ist ein Literal-`"`. Beispiel: `"Eve, M.D."`.
-  - Leerzeichen um Trennkommas werden getrimmt; Leerzeichen innerhalb eines quoted-Werts bleiben erhalten.
-  - Leerer Wert (zwei aufeinanderfolgende Kommas, `Alice, , admin`) → `""`.
-- Continuation-Lines (Multi-Line-Werte): nicht unterstützt in v1. Wer Werte mit echten Newlines braucht, nutzt JSON/YAML. Markdown-Records bleiben einzeilig pro Bullet (Resilienz: Folge-Zeilen ohne Bullet werden ignoriert, nicht gemerged).
-- Skip-Indent: `kind: records` ist flach. Eingerückte Bullets werden auf Top-Level normalisiert (so wie `kind: list`).
+**Reading rules:**
+- Front matter like list/tree (`---` fences). `schema:` is mandatory; all other front-matter keys go into `doc.extra` (pass-through).
+- Body: bullet lines (`\s*[-*]\s+`) are records. Each bullet line is parsed as **CSV-light**:
+  - Values are comma-separated.
+  - A value in `"…"` is a **quoted value**: a comma inside is part of the value, `""` inside the quotes is a literal `"`. Example: `"Eve, M.D."`.
+  - Spaces around separator commas are trimmed; spaces inside a quoted value are preserved.
+  - Empty value (two consecutive commas, `Alice, , admin`) → `""`.
+- Continuation lines (multi-line values): not supported in v1. Whoever needs values with real newlines uses JSON/YAML. Markdown records stay single-line per bullet (resilience: follow-up lines without a bullet are ignored, not merged).
+- Skip indent: `kind: records` is flat. Indented bullets are normalized to top level (like `kind: list`).
 
-**Writing-Regeln:**
-- Pre-Order, ein Record pro Bullet-Zeile.
-- Wert-Encoding pro Feld:
-  - Wenn der Wert keine Sonderzeichen enthält (`,` oder `"` oder führendes/trailing Whitespace): unquoted, getrimmt geschrieben.
-  - Sonst: quoted (`"…"`), `"` darin als `""` escaped.
-  - Werte mit Newlines können in Markdown nicht geschrieben werden — der Writer wirft `RecordsCodecError("Value contains newline; not representable in markdown form")`. Resilienz greift erst beim **Lesen** vorhandener Daten; beim **Schreiben** muss der Writer ehrlich abbrechen, sonst wäre der Round-trip kaputt.
-- Trailing-Newline am EOF.
-- `extra._overflow`-Werte hängen am Ende der Bullet-Zeile (kommagetrennt).
+**Writing rules:**
+- Pre-order, one record per bullet line.
+- Value encoding per field:
+  - If the value contains no special characters (`,` or `"` or leading/trailing whitespace): written unquoted, trimmed.
+  - Otherwise: quoted (`"…"`), `"` inside escaped as `""`.
+  - Values with newlines cannot be written in Markdown — the writer throws `RecordsCodecError("Value contains newline; not representable in markdown form")`. Resilience applies only when **reading** existing data; when **writing** the writer must abort honestly, otherwise the round trip would be broken.
+- Trailing newline at EOF.
+- `extra._overflow` values hang at the end of the bullet line (comma-separated).
 
 ### 3.2 JSON
 
@@ -149,17 +149,17 @@ Pro Record eine Bullet-Zeile. Werte werden positional dem Schema zugeordnet — 
 }
 ```
 
-**Reading-Regeln:**
-- `kind` aus `$meta.kind`. Backward-Compat: legacy Top-Level-`kind` wird als Fallback akzeptiert.
-- Top-Level-Object mit `schema`, `items`. Andere Top-Level-Keys (außer `$meta`) → `doc.extra`.
-- `items` ist ein Array of Object. Jedes Object hat 0..n Schema-Field-Keys; alle übrigen Keys landen im Record-`extra`.
-- String-Coercion: nicht-string Werte (number/boolean/null/array/object) werden via `String(v)` zu Strings, mit Ausnahme `null` → `""` und `undefined` → `""`.
+**Reading rules:**
+- `kind` from `$meta.kind`. Backward compat: a legacy top-level `kind` is accepted as a fallback.
+- Top-level object with `schema`, `items`. Other top-level keys (besides `$meta`) → `doc.extra`.
+- `items` is an array of objects. Each object has 0..n schema field keys; all other keys land in the record `extra`.
+- String coercion: non-string values (number/boolean/null/array/object) become strings via `String(v)`, except `null` → `""` and `undefined` → `""`.
 
-**Writing-Regeln:**
-- 2-Space-Indent.
-- Reihenfolge der Top-Level-Keys: `$meta`, `schema`, `items`, dann `extra`-Pass-through.
-- Reihenfolge der Record-Keys: erst Schema-Felder in Schema-Reihenfolge, dann `extra`-Keys in Insertion-Reihenfolge.
-- Felder, die im Record leer sind (`""`), werden als `""`-String geschrieben (nicht weggelassen) — der Round-trip soll deutlich machen, dass das Feld bekannt, aber leer ist. Felder, die im Schema sind, aber im Record-`extra` lagen (sollte nicht passieren), werden zum Schema-Wert promotet.
+**Writing rules:**
+- 2-space indent.
+- Order of the top-level keys: `$meta`, `schema`, `items`, then `extra` pass-through.
+- Order of the record keys: first schema fields in schema order, then `extra` keys in insertion order.
+- Fields that are empty in the record (`""`) are written as an `""` string (not omitted) — the round trip is meant to make clear that the field is known but empty. Fields that are in the schema but lay in the record `extra` (should not happen) are promoted to the schema value.
 
 ### 3.3 YAML
 
@@ -176,141 +176,141 @@ items:
     role: user
 ```
 
-Single-Document: Top-Level-Mapping mit `$meta: { kind: records }` als erstem Key, gefolgt von `schema` und `items` auf derselben Ebene. Block-Style-Sequenzen für `items`, Flow-Style für das `schema`-Array.
+Single document: a top-level mapping with `$meta: { kind: records }` as the first key, followed by `schema` and `items` on the same level. Block-style sequences for `items`, flow style for the `schema` array.
 
-**Reading-Regeln:**
-- `kind` wird aus `$meta.kind` gelesen; `schema` und `items` liegen als Top-Level-Keys neben `$meta`.
-- Schema-Block- und Flow-Form gleich akzeptiert; kanonisch geschrieben als Flow.
+**Reading rules:**
+- `kind` is read from `$meta.kind`; `schema` and `items` lie as top-level keys next to `$meta`.
+- Schema block and flow form accepted equally; canonically written as flow.
 
-**Writing-Regeln:**
-- Single-Document, 2-Space-Indent, `$meta` als erster Top-Level-Key.
-- Schema kanonisch als Flow-Sequence (`[…]`) — kompakt und passend zum Markdown-CSV-String.
-- Records kanonisch als Block-Mapping (Key/Value pro Zeile).
-
----
-
-## 4. Server-Pfad
-
-Wie list/tree/mindmap: **kein eigener Endpoint**, kein server-seitiger Records-Parser. Der Editor lädt das Document über `GET /documents/{id}`, parsed im Browser, schreibt mit `PUT /documents/{id}` den serialisierten Body zurück. Der `HeaderStrategy`-Pfad mirrort `kind: records` automatisch auf `DocumentDocument.kind`.
-
-`schema` bleibt für den Server transparent — es ist nur ein Front-Matter-Key (md) bzw. ein Top-Level-JSON-/YAML-Key, der den `HeaderStrategy`-Pfad unverändert passiert.
+**Writing rules:**
+- Single document, 2-space indent, `$meta` as the first top-level key.
+- Schema canonically as a flow sequence (`[…]`) — compact and matching the Markdown CSV string.
+- Records canonically as a block mapping (key/value per line).
 
 ---
 
-## 5. Web-UI
+## 4. Server path
 
-### 5.1 Editor-Aktivierung
+Like list/tree/mindmap: **no endpoint of its own**, no server-side records parser. The editor loads the document via `GET /documents/{id}`, parses in the browser, writes the serialized body back with `PUT /documents/{id}`. The `HeaderStrategy` path automatically mirrors `kind: records` onto `DocumentDocument.kind`.
 
-- **`kind === 'records'`** + Format ∈ {md, json, yaml} → Tabs `Records` (Default) / `Raw`.
-- Sonst: nur Raw-Editor.
+`schema` stays transparent to the server — it is just a front-matter key (md) or a top-level JSON/YAML key that passes the `HeaderStrategy` path unchanged.
 
-Beim Wechsel `Records → Raw` wird das parsed Modell zurück serialisiert, der Raw-Editor zeigt die kanonische Form. Beim Wechsel `Raw → Records` reparst der Codec den aktuellen Body. Round-Trip ist idempotent — kein Oszillieren über die Watch-Loop.
+---
 
-### 5.2 Funktionsumfang v1
+## 5. Web UI
 
-| Feature                                | v1 | Notiz |
+### 5.1 Editor activation
+
+- **`kind === 'records'`** + format ∈ {md, json, yaml} → tabs `Records` (default) / `Raw`.
+- Otherwise: raw editor only.
+
+On the switch `Records → Raw` the parsed model is serialized back, the raw editor shows the canonical form. On the switch `Raw → Records` the codec re-parses the current body. The round trip is idempotent — no oscillation over the watch loop.
+
+### 5.2 Scope of functions v1
+
+| Feature                                | v1 | Note |
 |----------------------------------------|----|-------|
-| Read-only render (Tabelle)             | ✓  | Spalten aus `schema`, eine Zeile pro Record |
-| Edit-pro-Zelle (inline)                | ✓  | Click → Editieren, Enter → commit + nächste Zeile, Tab → nächste Zelle |
-| Add row                                | ✓  | „+ Eintrag" am Ende, fokussiert die erste Zelle |
-| Delete row                             | ✓  | ✕-Icon pro Zeile |
-| Reorder (drag-drop) der Zeilen         | ✓  | Drag-Handle wie bei list, vue-draggable-plus |
-| Multi-Select über Zeilen + Bulk-Delete | ✓  | Cmd/Ctrl-Click + Shift-Click wie bei list |
-| Schema bearbeiten (Spalten)            | ✓v2| Header-Editor: rename, add, delete, move — siehe §5.6 |
-| Validation pro Feld                    | ✗  | v2 |
-| Sortieren / Filtern                    | ✗  | v2 |
+| Read-only render (table)             | ✓  | Columns from `schema`, one row per record |
+| Edit per cell (inline)                | ✓  | Click → edit, Enter → commit + next row, Tab → next cell |
+| Add row                                | ✓  | "+ Entry" at the end, focuses the first cell |
+| Delete row                             | ✓  | ✕ icon per row |
+| Reorder (drag-drop) of the rows         | ✓  | Drag handle as with list, vue-draggable-plus |
+| Multi-select over rows + bulk delete | ✓  | Cmd/Ctrl-click + shift-click as with list |
+| Edit schema (columns)               | ✓v2| Header editor: rename, add, delete, move — see §5.6 |
+| Validation per field                    | ✗  | v2 |
+| Sort / filter                    | ✗  | v2 |
 
-### 5.3 Tastenkürzel
+### 5.3 Keyboard shortcuts
 
-| Taste            | Aktion |
+| Key            | Action |
 |------------------|--------|
-| `Enter`          | Commit der aktuellen Zelle, springe in die gleiche Spalte der nächsten Zeile (oder erzeuge neue Zeile, wenn am Ende) |
-| `Tab` / `Shift+Tab` | Nächste / vorherige Zelle (zeilenübergreifend, links→rechts→nächste Zeile) |
-| `Esc`            | Cancel der aktuellen Edits |
-| `Backspace` (leer) | Wenn alle Zellen der Zeile leer sind und Backspace in einer leeren Zelle kommt: Zeile löschen, Fokus in die vorherige Zeile/Spalte |
-| `Cmd/Ctrl-Click` | Multi-Select toggle pro Zeile |
-| `Shift-Click`    | Range-Select pro Zeile |
+| `Enter`          | Commit the current cell, jump to the same column of the next row (or create a new row if at the end) |
+| `Tab` / `Shift+Tab` | Next / previous cell (across rows, left→right→next row) |
+| `Esc`            | Cancel the current edits |
+| `Backspace` (empty) | If all cells of the row are empty and backspace comes in an empty cell: delete the row, focus the previous row/column |
+| `Cmd/Ctrl-Click` | Multi-select toggle per row |
+| `Shift-Click`    | Range select per row |
 
-### 5.4 Komponenten
+### 5.4 Components
 
-- `<RecordsView>` — Top-Level-Container. Bekommt `:doc: RecordsDocument`, emittiert `update:doc`. Verwaltet:
-  - lokales Schema-Array (Mutable Copy + Re-Emit nach Mutation).
-  - lokales Items-Array (Mutable Copy + Re-Emit nach Mutation).
-  - Inline-Edit-State (welche Zelle gerade editiert).
-  - Multi-Selection-Set (Set<number> der Zeilen-Indizes).
-  - Schema-Mode-Flag (siehe §5.6).
-  - Drag-Handler über `vue-draggable-plus`.
-- Schema-Header zeigt die Feldnamen als Spalten-Titel — read-only im Display-Modus, voll editierbar im Schema-Modus.
-- Verwendet `VButton` für Aktionen, reine Tailwind-Layout-Klassen für das Grid. Keine DaisyUI-Klassen außerhalb der Bibliothek.
+- `<RecordsView>` — top-level container. Gets `:doc: RecordsDocument`, emits `update:doc`. Manages:
+  - local schema array (mutable copy + re-emit after mutation).
+  - local items array (mutable copy + re-emit after mutation).
+  - inline edit state (which cell is currently being edited).
+  - multi-selection set (Set<number> of the row indices).
+  - schema mode flag (see §5.6).
+  - drag handler via `vue-draggable-plus`.
+- The schema header shows the field names as column titles — read-only in display mode, fully editable in schema mode.
+- Uses `VButton` for actions, pure Tailwind layout classes for the grid. No DaisyUI classes outside the library.
 
-### 5.5 Visuelle Konventionen
+### 5.5 Visual conventions
 
-- **Grid-Layout:** CSS-Grid mit `grid-template-columns: 1.25rem repeat(<n>, minmax(8rem, 1fr)) auto;` — Drag-Handle, n Spalten, Action-Slot (Delete-Row im Display-Modus, „+ column"-Button im Schema-Modus).
-- **Schema-Header-Reihe:** sticky Top, font-mono für Feldnamen, im Schema-Modus mit kontrastierendem Hintergrund-Tint (`hsl(var(--p) / 0.06)`).
-- **Empty-Zelle:** italic-graue Placeholder (`—`), klickbar wie eine gefüllte Zelle.
-- **Aktive Zelle:** Border-Highlight, Shadow analog zum List-Editor.
-- **Body im Schema-Modus:** `opacity: 0.55 + pointer-events: none` — Zeilen bleiben sichtbar, sind aber gegen Cell-Edit, Drag und Row-Delete inert.
-- **Bulk-Action-Bar:** sticky am unteren Rand, identisch zum List-Editor (`{count} selected · Clear · Delete selected`). Wird im Schema-Modus ausgeblendet.
+- **Grid layout:** CSS grid with `grid-template-columns: 1.25rem repeat(<n>, minmax(8rem, 1fr)) auto;` — drag handle, n columns, action slot (delete row in display mode, "+ column" button in schema mode).
+- **Schema header row:** sticky top, font-mono for field names, in schema mode with a contrasting background tint (`hsl(var(--p) / 0.06)`).
+- **Empty cell:** italic gray placeholder (`—`), clickable like a filled cell.
+- **Active cell:** border highlight, shadow analogous to the list editor.
+- **Body in schema mode:** `opacity: 0.55 + pointer-events: none` — rows stay visible but are inert against cell edit, drag and row delete.
+- **Bulk action bar:** sticky at the bottom edge, identical to the list editor (`{count} selected · Clear · Delete selected`). Hidden in schema mode.
 
-### 5.6 Schema-Editor (v2)
+### 5.6 Schema editor (v2)
 
-Toggle-basierter Modus, in dem die Schema-Header-Zeile zur editierbaren Spaltenleiste wird. Erreichbar über den `Edit schema`-Button in der Toolbar oben. Implementiert in `RecordsView.vue` v2.
+A toggle-based mode in which the schema header row becomes an editable column bar. Reachable via the `Edit schema` button in the toolbar at the top. Implemented in `RecordsView.vue` v2.
 
-**Operations** (alle direct-apply, kein separater Commit-Schritt; jede Mutation emittiert sofort einen frischen `RecordsDocument`):
+**Operations** (all direct-apply, no separate commit step; every mutation immediately emits a fresh `RecordsDocument`):
 
-| Operation       | UI                                          | Effekt auf Records |
+| Operation       | UI                                          | Effect on records |
 |-----------------|---------------------------------------------|--------------------|
-| Spalte umbenennen | Inline-Input pro Header-Zelle, commit auf `blur`/`Enter` | Wert wandert in jedem Record vom alten Key auf den neuen Key. |
-| Spalte hinzufügen | `+`-Button in der Action-Slot-Spalte rechts | Neue Spalte mit Default-Name `column_<N>` (kleinster freier Index); jeder Record bekommt für das neue Feld `""`. |
-| Spalte löschen   | `✕`-Button pro Spalte                       | Schema-Eintrag entfernt; entsprechender Key in jedem Record gelöscht. Disabled wenn nur eine Spalte übrig (Schema muss non-empty bleiben). |
-| Spalte verschieben | `←`/`→`-Buttons pro Spalte                | Schema-Index swap; Record-Werte unverändert. |
+| Rename column | Inline input per header cell, commit on `blur`/`Enter` | The value moves in every record from the old key to the new key. |
+| Add column | `+` button in the action-slot column on the right | New column with default name `column_<N>` (smallest free index); every record gets `""` for the new field. |
+| Delete column   | `✕` button per column                       | Schema entry removed; corresponding key deleted in every record. Disabled if only one column is left (schema must stay non-empty). |
+| Move column | `←`/`→` buttons per column                | Schema index swap; record values unchanged. |
 
 **Validation:**
-- Rename auf leeren String → reverted, Toolbar zeigt Fehler („Column name cannot be empty").
-- Rename auf einen Namen, der schon einer anderen Spalte gehört → reverted, Toolbar zeigt Fehler („Another column is already named '<name>'").
-- Lösch-Versuch auf die letzte Spalte → no-op, Toolbar zeigt Fehler („A records document needs at least one column.").
-- Default-Namens-Generator wählt automatisch einen freien `column_<N>`, sodass `addColumn` nie kollidiert.
+- Rename to an empty string → reverted, toolbar shows an error ("Column name cannot be empty").
+- Rename to a name that already belongs to another column → reverted, toolbar shows an error ("Another column is already named '<name>'").
+- Delete attempt on the last column → no-op, toolbar shows an error ("A records document needs at least one column.").
+- The default name generator automatically picks a free `column_<N>`, so `addColumn` never collides.
 
-**Constraints im Schema-Modus:**
-- Cell-Edit (Body-Zellen) ist deaktiviert — `startEdit` ist no-op.
-- Row-Drag ist deaktiviert (`VueDraggable :disabled="schemaMode"`).
-- Row-Delete-Button verschwindet aus den Body-Zeilen.
-- Multi-Select / Bulk-Bar sind ausgeblendet.
+**Constraints in schema mode:**
+- Cell edit (body cells) is disabled — `startEdit` is a no-op.
+- Row drag is disabled (`VueDraggable :disabled="schemaMode"`).
+- The row delete button disappears from the body rows.
+- Multi-select / bulk bar are hidden.
 
-**Reorder-Strategie**: Spalten-Reorder via `←/→` statt Drag, weil das Header-Grid und die Body-Grid-Spalten exakt gleiche Positionen brauchen — Drag-and-Drop für Spalten würde Layout-Re-Sync zwischen Header und Body erzwingen, was die UX-Komplexität versus dem Nutzen nicht rechtfertigt.
+**Reorder strategy**: column reorder via `←/→` instead of drag, because the header grid and the body grid columns need exactly the same positions — drag-and-drop for columns would force a layout re-sync between header and body, which the UX complexity does not justify versus the benefit.
 
-**Renames sind explizit** und nicht durch Position-Diff abgeleitet: jeder Header hat einen Input gebunden an seinen aktuellen Schema-Eintrag (`:value="field"`, `@change="renameColumn"`), sodass „rename auf X" und „delete + add X" semantisch unterschiedlich bleiben — der erste ist verlustfrei, der zweite verliert die alten Werte. Add/Delete sind separate Buttons, kein Schreibvorgang im Input löst irgendeine Add/Delete-Logik aus.
+**Renames are explicit** and not derived from a position diff: every header has an input bound to its current schema entry (`:value="field"`, `@change="renameColumn"`), so that "rename to X" and "delete + add X" stay semantically different — the first is lossless, the second loses the old values. Add/delete are separate buttons; no writing in the input triggers any add/delete logic.
 
 ---
 
-## 6. Future (nicht v1, nicht v2)
+## 6. Future (not v1, not v2)
 
-### 6.1 Field-Typen
+### 6.1 Field types
 
-Schema wird zu `[{ name: string, type: 'string'|'number'|'date'|'boolean' }]` erweitert. Typ-spezifische Inputs (Date-Picker, Number-Stepper, Checkbox). Validation und Format-Round-Trip pro Typ. Eigener Spec-Punkt — der String-Default in v1 ist absichtlich, damit existierende Records keinen Migrationspfad brauchen.
+The schema is extended to `[{ name: string, type: 'string'|'number'|'date'|'boolean' }]`. Type-specific inputs (date picker, number stepper, checkbox). Validation and format round trip per type. A spec point of its own — the string default in v1 is intentional so that existing records need no migration path.
 
-### 6.2 Sortieren, Filtern, Suchen
+### 6.2 Sorting, filtering, searching
 
-Spalten-Header werden klickbar (sort), zusätzlich ein Filter-Input pro Spalte oder ein global Search-Box. Beides ist UI-Layer, der das `items`-Array virtuell projektiert — die On-Disk-Reihenfolge ändert sich nicht.
+Column headers become clickable (sort), plus a filter input per column or a global search box. Both are a UI layer that virtually projects the `items` array — the on-disk order does not change.
 
-### 6.3 Validation-Regeln
+### 6.3 Validation rules
 
-Pro Feld: required, regex, min/max, enum-Liste. Schema wird zu `[{ name, type, validation? }]`. Editor zeigt Inline-Errors. Kommt nach Field-Typen.
+Per field: required, regex, min/max, enum list. The schema becomes `[{ name, type, validation? }]`. The editor shows inline errors. Comes after field types.
 
 ### 6.4 Export (CSV / TSV)
 
-Records sind nahe an CSV. Ein „Export CSV"-Button im Editor produziert RFC-4180-konformes CSV. Optionaler Import via File-Picker — der Spaltenname wird gegen das Schema gematcht. Eigener Spec-Punkt.
+Records are close to CSV. An "Export CSV" button in the editor produces RFC-4180-compliant CSV. Optional import via file picker — the column name is matched against the schema. A spec point of its own.
 
-### 6.5 Soft-Delete für Spalten
+### 6.5 Soft delete for columns
 
-Beim Löschen einer Spalte werden die Werte aus jedem Record verworfen. Eine sicherere Variante würde sie unter `extra._removed.<oldName>` parken, sodass ein Undo möglich bleibt. v2 wählt bewusst hart-delete für Einfachheit; v3-Variante ist additiv.
+When deleting a column the values are discarded from every record. A safer variant would park them under `extra._removed.<oldName>` so that an undo stays possible. v2 deliberately chooses hard delete for simplicity; the v3 variant is additive.
 
 ---
 
-## 7. Offene Punkte
+## 7. Open points
 
-- **Kind-Name `records` vs. `record`:** Plural matched bestehende `KIND_CREATE_OPTIONS`, Singular wäre konsistenter mit `list`/`tree`/`mindmap`/`graph`/`sheet`. Default ist hier Plural; Wechsel auf Singular ist ein Rename-PR über `KIND_CREATE_OPTIONS` + Spec-Datei + `buildKindStub`.
-- **CSV-Light vs. echtes RFC-4180:** v1 implementiert Quoting für Komma und Doublequote, aber **keine** Newlines in Werten. Echtes RFC-4180 erlaubt eingebettete Newlines in quoted values. Für Vancetope-Records mit Multi-Line-Texten ist JSON/YAML der dokumentierte Weg.
-- **`extra._overflow`** vs. silent-drop: überzählige Werte in Markdown werden konserviert. Alternative wäre stiller Verlust beim Speichern. Konservierung gewinnt — sonst geht beim Hin-und-her durch UI-Tabs Daten verloren.
-- **Reihenfolge der Schema-Felder bei mehrfacher Mention** (`schema: name, email, name`): Parser nimmt die erste Vorkommnis und droppt Duplikate. Alternative wäre Throw — wir bleiben bei resilient.
-- **Whitespace in Field-Namen:** trimmen am Komma-Splitting, aber `"name with spaces"` als quoted Schema-Feld? In v1 nicht vorgesehen — Field-Names sind tokenartig. Bei realem Bedarf nachschärfen.
+- **Kind name `records` vs. `record`:** the plural matches the existing `KIND_CREATE_OPTIONS`, the singular would be more consistent with `list`/`tree`/`mindmap`/`graph`/`sheet`. The default here is plural; switching to the singular is a rename PR over `KIND_CREATE_OPTIONS` + spec file + `buildKindStub`.
+- **CSV-light vs. real RFC 4180:** v1 implements quoting for comma and double quote, but **no** newlines in values. Real RFC 4180 allows embedded newlines in quoted values. For Vancetope records with multi-line texts JSON/YAML is the documented way.
+- **`extra._overflow`** vs. silent drop: surplus values in Markdown are preserved. The alternative would be silent loss on saving. Preservation wins — otherwise data is lost when going back and forth through UI tabs.
+- **Order of the schema fields on multiple mention** (`schema: name, email, name`): the parser takes the first occurrence and drops duplicates. The alternative would be to throw — we stay with resilient.
+- **Whitespace in field names:** trimmed at comma splitting, but `"name with spaces"` as a quoted schema field? Not foreseen in v1 — field names are token-like. Sharpen on real need.

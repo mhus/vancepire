@@ -1,153 +1,153 @@
 # Vancetope — Document Kind `checklist`
 
-> Specifies the **`checklist` payload** for documents that carry a flat list of actionable items with per-item status — todos, action-items aus Meetings, Review-Checklists, Recipes, Pre-Flight-Checks. Erweiterung der `kind: list` Familie um ein `status`-Feld. Markdown-Round-trip nutzt erweiterte GFM-Checkbox-Syntax (`- [<char>] text`).
-> Siehe auch: [doc-kind-items](doc-kind-items.md) | [doc-kind-records](doc-kind-records.md) | [web-ui](web-ui.md)
+> Specifies the **`checklist` payload** for documents that carry a flat list of actionable items with per-item status — todos, action items from meetings, review checklists, recipes, pre-flight checks. An extension of the `kind: list` family by a `status` field. The Markdown round trip uses extended GFM checkbox syntax (`- [<char>] text`).
+> See also: [doc-kind-items](doc-kind-items.md) | [doc-kind-records](doc-kind-records.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Use-Cases: persönliche Todo-Liste, Action-Items aus Meeting-Notes (`extract_actions` schreibt direkt einen Checklist-Body), Review-Checklists vor Releases, Pre-Flight für Workflows, Onboarding-Step-Tracking, Bug-Triage. Primärer Use-Case ist **LLM-Output** — der Worker extrahiert Aufgaben aus Quellen, legt sie als Checklist-Document ab, der User pflegt den Status. Sekundär: User legt manuell eine Liste an und nutzt den Editor.
+Use cases: personal todo list, action items from meeting notes (`extract_actions` writes a checklist body directly), review checklists before releases, pre-flight for workflows, onboarding step tracking, bug triage. The primary use case is **LLM output** — the worker extracts tasks from sources, stores them as a checklist document, the user maintains the status. Secondary: the user creates a list manually and uses the editor.
 
-**Abgrenzung zu `kind: list`:** Ein `list` ist eine geordnete Bullet-Liste ohne Status (z.B. Einkaufsliste, Aufzählung, Stichpunkte). Ein `checklist` ist eine geordnete Liste **actionable Items mit Status** — open/done und weitere Zustände wie blocked, in_progress, waiting. Trennung als eigener Kind statt optionales Feld auf `list`:
+**Distinction from `kind: list`:** A `list` is an ordered bullet list without status (e.g. shopping list, enumeration, bullet points). A `checklist` is an ordered list of **actionable items with status** — open/done and further states such as blocked, in_progress, waiting. Separation as a kind of its own instead of an optional field on `list`:
 
-- Editor-Komplexität sinkt: Checklist-Editor hat **immer** eine Status-Spalte, List-Editor hat **nie** eine. Kein runtime-Toggle „zeige ich Status-UI?"
-- Mental Model: Wer eine Datei „Einkaufsliste" als `list` anlegt, will kein Status-Feature; wer eine „Sprint-TODOs" als `checklist` anlegt, will es. Der Kind macht die Absicht explizit.
-- Markdown-Round-trip: `list` schreibt `- text`, `checklist` schreibt `- [<char>] text`. Beide Formen sind sauber und mischen sich nicht.
+- Editor complexity drops: the checklist editor **always** has a status column, the list editor **never** does. No runtime toggle "do I show the status UI?"
+- Mental model: whoever creates a file "shopping list" as a `list` does not want a status feature; whoever creates "sprint todos" as a `checklist` does. The kind makes the intent explicit.
+- Markdown round trip: `list` writes `- text`, `checklist` writes `- [<char>] text`. Both forms are clean and do not mix.
 
-**Abgrenzung zu Projektmanagement:** Vancetope ist Think Tool, kein Asana (`vision.md` §7, CLAUDE.md „Was Vancetope NICHT ist"). Checklists haben **keine** Due-Dates, **keine** Assignees, **keine** Cross-Document-Aggregation („alle blocked-Items über alle Projekte"), **keine** Notifications. Wer das will, exportiert nach Linear/Jira/Todoist. Das `priority`-Feld (high/low) ist die einzige Strukturdimension neben `status`, weil Prio-Filter in einer 50-Item-Liste tatsächlich nützlich ist und keinen Slippery-Slope zum PM-Tool öffnet.
+**Distinction from project management:** Vancetope is a think tool, not Asana (`vision.md` §7, CLAUDE.md "What Vancetope is NOT"). Checklists have **no** due dates, **no** assignees, **no** cross-document aggregation ("all blocked items across all projects"), **no** notifications. Whoever wants that exports to Linear/Jira/Todoist. The `priority` field (high/low) is the only structural dimension besides `status`, because a priority filter in a 50-item list is actually useful and does not open a slippery slope to a PM tool.
 
-**Designprinzip — Status als Single-Char in Markdown.** Erweitert die GFM-Checkbox-Syntax (`- [ ]`/`- [x]`) um weitere Single-Char-Marker (`[~]`, `[/]`, `[!]`, …). Konvention angelehnt an [Obsidian Tasks](https://publish.obsidian.md/tasks/Getting+Started/Statuses), divergiert bewusst an einzelnen Stellen (siehe Char-Mapping in §2.2). Vorteile:
+**Design principle — status as a single char in Markdown.** Extends the GFM checkbox syntax (`- [ ]`/`- [x]`) by further single-char markers (`[~]`, `[/]`, `[!]`, …). The convention is modeled on [Obsidian Tasks](https://publish.obsidian.md/tasks/Getting+Started/Statuses), deliberately diverging in places (see the char mapping in §2.2). Advantages:
 
-- Markdown-Round-trip-stabil: der Status lebt im Text, nicht in Sidecar-Metadata.
-- LLM-freundlich: Char-für-Status ist im Trainingsmaterial gängig.
-- Single-Token-Edit: User kann `[x]` zu `[!]` ändern, ohne YAML-Frontmatter zu öffnen.
+- Markdown round-trip stable: the status lives in the text, not in sidecar metadata.
+- LLM-friendly: char-for-status is common in training material.
+- Single-token edit: the user can change `[x]` to `[!]` without opening YAML front matter.
 
-**Designprinzip — Prio orthogonal zum Status.** Ein Item kann gleichzeitig „blocked **und** wichtig" sein. Deshalb kein gemeinsamer Char-Slot. Prio ist ein optionales separates Feld:
+**Design principle — priority orthogonal to status.** An item can be "blocked **and** important" at the same time. Therefore no shared char slot. Priority is an optional separate field:
 
-- JSON/YAML: `priority: "high"` (oder `"low"`).
-- Markdown: Trailing-Tag `#prio:high` am Zeilenende — vom Parser herausgelöst, beim Schreiben am Ende der Zeile reproduziert.
+- JSON/YAML: `priority: "high"` (or `"low"`).
+- Markdown: trailing tag `#prio:high` at the end of the line — extracted by the parser, reproduced at the end of the line on writing.
 
-**Designprinzip — Editor mit Status-Column, Drag-Reorder, Inline-Cycle.** Der Web-UI-Editor ist das primäre Affordance. Status-Dropdown pro Row, Click auf Checkbox cyclet `open → in_progress → done → open`, Drag-Handle für Reorder, Aggregat-Header oben (`12 items · 5 done · 2 blocked · 3 in_progress`). Raw-Tab für YAML/JSON/MD-Direct-Edit bleibt zugänglich (analog zu `list`).
+**Design principle — editor with status column, drag reorder, inline cycle.** The web UI editor is the primary affordance. Status dropdown per row, click on the checkbox cycles `open → in_progress → done → open`, drag handle for reorder, aggregate header on top (`12 items · 5 done · 2 blocked · 3 in_progress`). The raw tab for YAML/JSON/MD direct edit stays accessible (analogous to `list`).
 
-**Was diese Spec festlegt:**
+**What this spec determines:**
 
-- Top-Level: `items` (Array von Item-Objekten), übernommen aus `doc-kind-items.md`.
-- Item-Schema: `text` (pflicht), `status` (pflicht mit Default `open`), `priority` (optional), `extra` (Pass-Through).
-- Status-Char-Mapping für Markdown-Round-trip.
-- Format-Mapping: JSON, YAML, Markdown (alle drei voll round-trip).
-- Web-UI-Aktivierung: zwei Tabs (`Checklist` / `Raw`), Status-Dropdown, Drag-Reorder, Aggregat-Header.
-- Tooling: Standard-`doc_*` Tools; `extract_actions` als Bonus (Bonus, v2).
+- Top level: `items` (array of item objects), taken over from `doc-kind-items.md`.
+- Item schema: `text` (required), `status` (required with default `open`), `priority` (optional), `extra` (pass-through).
+- Status char mapping for the Markdown round trip.
+- Format mapping: JSON, YAML, Markdown (all three full round trip).
+- Web UI activation: two tabs (`Checklist` / `Raw`), status dropdown, drag reorder, aggregate header.
+- Tooling: standard `doc_*` tools; `extract_actions` as a bonus (bonus, v2).
 
-**Was sie nicht festlegt:**
+**What it does not determine:**
 
-- Due-Dates, Reminders, Recurrence — explizit out-of-scope (PM-Slippery-Slope).
-- Assignees / Delegate-To-User. Free-form-Tags am Item-Text wie `@alice` reichen; keine User-Resolution.
-- Cross-Document-Aggregation („alle open-Items über alle Checklists"). Wenn jemand das braucht, ist das ein separater Spec-Punkt (Knowledge-Graph-Query?).
-- Nested Subtasks. Flat in v1. Wenn Nesting kommt, wird das `kind: tree-checklist` als vierter Items-Variant (siehe `doc-kind-items.md` §6 und Open Points unten).
-- Eigene `checklist_*` Tools für granulares Item-Editing. v1 nutzt Standard-Document-Edit, der LLM schreibt den ganzen Body. Wenn LLMs damit struggeln, kommt `checklist_set_status(id, status)` etc. in v2.
+- Due dates, reminders, recurrence — explicitly out of scope (PM slippery slope).
+- Assignees / delegate-to-user. Free-form tags in the item text like `@alice` suffice; no user resolution.
+- Cross-document aggregation ("all open items across all checklists"). If someone needs that, it is a separate spec point (knowledge-graph query?).
+- Nested subtasks. Flat in v1. If nesting comes, it becomes `kind: tree-checklist` as a fourth items variant (see `doc-kind-items.md` §6 and open points below).
+- Own `checklist_*` tools for granular item editing. v1 uses standard document edit, the LLM writes the whole body. If LLMs struggle with that, `checklist_set_status(id, status)` etc. comes in v2.
 
 ---
 
-## 2. Daten-Modell
+## 2. Data model
 
-### 2.1 Top-Level
+### 2.1 Top level
 
-Identisch zu `doc-kind-items.md` §2:
+Identical to `doc-kind-items.md` §2:
 
-| Feld    | Typ                       | Pflicht | Bedeutung                                                       |
+| Field    | Type                       | Required | Meaning                                                       |
 |---------|---------------------------|---------|-----------------------------------------------------------------|
-| `kind`  | `string` = `"checklist"`  | ja      | Für die Dispatcher-Erkennung. Header-Form: `$meta.kind` siehe §3.|
-| `items` | `array<Item>`             | ja      | Flache Item-Folge. Leerer Array ist gültig (leere Checkliste).  |
-| `extra` | `object`                  | nein    | Pass-Through für unbekannte Top-Level-Keys, round-trip-stabil.  |
+| `kind`  | `string` = `"checklist"`  | yes      | For dispatcher detection. Header form: `$meta.kind`, see §3.|
+| `items` | `array<Item>`             | yes      | Flat item sequence. An empty array is valid (empty checklist).  |
+| `extra` | `object`                  | no      | Pass-through for unknown top-level keys, round-trip stable.  |
 
 ### 2.2 Item
 
-| Feld       | Typ                | Pflicht | Bedeutung                                                                                       |
+| Field       | Type                | Required | Meaning                                                                                       |
 |------------|--------------------|---------|-------------------------------------------------------------------------------------------------|
-| `text`     | `string`           | **ja**  | Anzeigetext, ein- oder mehrzeilig.                                                              |
-| `status`   | `string` (enum)    | nein    | Default `"open"`. Erlaubte Werte siehe Char-Mapping unten.                                      |
-| `priority` | `string` (enum)    | nein    | `"high"` oder `"low"`. Fehlend = normal.                                                        |
-| `extra`    | `object`           | nein    | Pass-Through für unbekannte Item-Keys, round-trip-stabil.                                       |
+| `text`     | `string`           | **yes**  | Display text, one or several lines.                                                              |
+| `status`   | `string` (enum)    | no      | Default `"open"`. Permitted values see the char mapping below.                                      |
+| `priority` | `string` (enum)    | no      | `"high"` or `"low"`. Missing = normal.                                                        |
+| `extra`    | `object`           | no      | Pass-through for unknown item keys, round-trip stable.                                       |
 
-**Status-Char-Mapping (Markdown ↔ Modell):**
+**Status char mapping (Markdown ↔ model):**
 
-| MD-Char | `status`-Wert    | Bedeutung                       | Obsidian-Tasks-Kompat |
+| MD char | `status` value    | Meaning                       | Obsidian Tasks compat |
 |---------|------------------|---------------------------------|------------------------|
-| ` ` (Leerzeichen) | `open`           | offen, noch nicht angefasst     | ✓ (identisch)          |
-| `x`     | `done`           | erledigt                        | ✓ (identisch)          |
-| `~`     | `in_progress`    | in Bearbeitung                  | ✗ (Obsidian: `/`)      |
-| `/`     | `review`         | in Review / wartet auf Feedback | ✗ (Obsidian: `/` für in_progress) |
-| `!`     | `blocked`        | blockiert                       | ✗ (Obsidian: `!` für important) |
-| `?`     | `needs_info`     | benötigt Klärung                | ✓ (≈ Obsidian-question)|
-| `-`     | `deferred`       | verschoben                      | ≈ (Obsidian: `-` für cancelled) |
-| `>`     | `delegated`      | weitergegeben                   | ≈ (Obsidian: `>` für forwarded) |
-| `<`     | `waiting`        | wartet auf externe Antwort      | ≈ (Obsidian: `<` für scheduled) |
+| ` ` (space) | `open`           | open, not touched yet     | ✓ (identical)          |
+| `x`     | `done`           | done                         | ✓ (identical)          |
+| `~`     | `in_progress`    | in progress                    | ✗ (Obsidian: `/`)      |
+| `/`     | `review`         | in review / waiting for feedback | ✗ (Obsidian: `/` for in_progress) |
+| `!`     | `blocked`        | blocked                         | ✗ (Obsidian: `!` for important) |
+| `?`     | `needs_info`     | needs clarification                | ✓ (≈ Obsidian question)|
+| `-`     | `deferred`       | deferred                      | ≈ (Obsidian: `-` for cancelled) |
+| `>`     | `delegated`      | passed on                      | ≈ (Obsidian: `>` for forwarded) |
+| `<`     | `waiting`        | waiting for an external answer      | ≈ (Obsidian: `<` for scheduled) |
 
-Bewusste Divergenz zu Obsidian-Tasks: `[~]` für in_progress (statt `/`), `[/]` für review, `[!]` für blocked. Grund: User-Konvention ist klarer auf Status-Semantik fokussiert, Obsidian mischt Status und Priorität in derselben Char-Familie. Wer ein Obsidian-Vault importiert, kann später mit einem `obsidian_to_vance_checklist`-Tool re-mappen — out-of-scope v1.
+Deliberate divergence from Obsidian Tasks: `[~]` for in_progress (instead of `/`), `[/]` for review, `[!]` for blocked. Reason: the user convention is more clearly focused on status semantics, Obsidian mixes status and priority in the same char family. Whoever imports an Obsidian vault can later re-map with an `obsidian_to_vance_checklist` tool — out of scope v1.
 
-Großbuchstaben (`X`, `~` vs. `~`, etc.) werden case-insensitive akzeptiert beim Lesen; beim Schreiben kanonisch klein.
+Uppercase letters (`X`, etc.) are accepted case-insensitively on reading; on writing canonically lowercase.
 
-**Unbekannte Chars** (`[Z]`, `[#]`, `[*]`, …): Parser liest sie als **status `open`** und legt den Original-Char in `extra._statusChar`. Beim Schreiben wird `extra._statusChar` bevorzugt, damit Custom-Chars erhalten bleiben. Keine harte Fehlerklasse — Toleranz vor Strenge.
+**Unknown chars** (`[Z]`, `[#]`, `[*]`, …): the parser reads them as **status `open`** and stores the original char in `extra._statusChar`. On writing, `extra._statusChar` is preferred so that custom chars are preserved. No hard error class — tolerance over strictness.
 
 ### 2.3 Priority
 
-Drei Stufen: `high`, normal (fehlend), `low`. Mehr braucht es nicht; eine 5-stufige Eisenhower-Matrix gehört in ein PM-Tool. Markdown-Repräsentation als Trailing-Tag:
+Three levels: `high`, normal (missing), `low`. Nothing more is needed; a 5-level Eisenhower matrix belongs in a PM tool. Markdown representation as a trailing tag:
 
-- `- [ ] Bug fixen #prio:high` → `{ text: "Bug fixen", status: "open", priority: "high" }`
-- `- [x] Doc lesen #prio:low` → `{ text: "Doc lesen", status: "done", priority: "low" }`
+- `- [ ] Fix bug #prio:high` → `{ text: "Fix bug", status: "open", priority: "high" }`
+- `- [x] Read doc #prio:low` → `{ text: "Read doc", status: "done", priority: "low" }`
 
-Parser akzeptiert `#prio:high` / `#prio:low` an beliebiger Stelle in der Zeile, entfernt sie aus `text`. Beim Schreiben wird der Tag konsistent am Zeilenende reproduziert.
+The parser accepts `#prio:high` / `#prio:low` at any place in the line and removes them from `text`. On writing the tag is reproduced consistently at the end of the line.
 
-### 2.4 Validierung
+### 2.4 Validation
 
-Permissiv (analog zu `kind: calendar`):
+Permissive (analogous to `kind: calendar`):
 
-- Items ohne `text` werden silent gedropt (eine leere Bullet `- ` ist kein Item).
-- Items mit `status` außerhalb des Char-Mappings werden zu `open` plus `extra._statusChar` (siehe oben).
-- Unbekannte Top-Level- und Item-Keys landen in `extra`.
-- Mehrzeilige `text` (siehe `doc-kind-items.md` §3.1 Continuation-Indent) bleiben erlaubt.
+- Items without `text` are silently dropped (an empty bullet `- ` is not an item).
+- Items with a `status` outside the char mapping become `open` plus `extra._statusChar` (see above).
+- Unknown top-level and item keys land in `extra`.
+- Multi-line `text` (see `doc-kind-items.md` §3.1 continuation indent) stays allowed.
 
 ---
 
-## 3. Format-Mapping
+## 3. Format mapping
 
-### 3.1 Markdown (kanonisch)
+### 3.1 Markdown (canonical)
 
 ```markdown
 ---
 kind: checklist
 ---
-- [ ] erste Aufgabe
-- [x] erledigte Aufgabe
-- [~] gerade in Arbeit #prio:high
-- [!] blockiert — warte auf Decision von Alice
-- [>] an Bob delegiert
-- [/] PR ist offen, wartet auf Review
-- [?] unklar ob das wirklich gebraucht wird
-- [-] verschoben auf Q3
-- [<] warte auf Support-Ticket
-- [ ] Niedrige Prio #prio:low
+- [ ] first task
+- [x] finished task
+- [~] currently being worked on #prio:high
+- [!] blocked — waiting for decision from Alice
+- [>] delegated to Bob
+- [/] PR is open, waiting for review
+- [?] unclear whether this is really needed
+- [-] deferred to Q3
+- [<] waiting for support ticket
+- [ ] Low priority #prio:low
 ```
 
-**Reading-Regeln:**
+**Reading rules:**
 
-- Front-Matter-Parser liest `kind: checklist` aus den `---`-Fences (siehe `MarkdownHeaderStrategy`).
-- Pro Body-Zeile, die mit `- ` oder `* ` beginnt, wird ein Item erkannt.
-- Direkt nach dem Bullet-Marker wird ein optionaler `[<char>]`-Block geparsed (mit Pflicht-Space dahinter): erkennt den Status-Char (Char-Mapping §2.2).
-- Trailing-Tags `#prio:high` / `#prio:low` werden aus dem Text-Anteil herausgelöst.
-- Plain Bullet ohne Checkbox (`- text`): Lenient — wird als `{ text, status: "open" }` interpretiert. Beim nächsten Save als `- [ ] text` zurückgeschrieben (kanonische Form).
-- Mehrzeilige Items: Continuation-Indent (mind. 2 Leerzeichen) hängt an `text` an, gleich wie `kind: list` (`doc-kind-items.md` §3.1).
-- Nesting durch tiefere Einrückung ist **nicht erlaubt** in `kind: checklist` (analog zu `list`). Wenn Nesting kommt, ist das `kind: tree-checklist`, siehe Open Points.
+- The front-matter parser reads `kind: checklist` from the `---` fences (see `MarkdownHeaderStrategy`).
+- Per body line that begins with `- ` or `* ` an item is recognized.
+- Directly after the bullet marker an optional `[<char>]` block is parsed (with a mandatory space behind it): recognizes the status char (char mapping §2.2).
+- Trailing tags `#prio:high` / `#prio:low` are extracted from the text part.
+- Plain bullet without a checkbox (`- text`): lenient — interpreted as `{ text, status: "open" }`. Written back on the next save as `- [ ] text` (canonical form).
+- Multi-line items: continuation indent (at least 2 spaces) attaches to `text`, same as `kind: list` (`doc-kind-items.md` §3.1).
+- Nesting through deeper indentation is **not allowed** in `kind: checklist` (analogous to `list`). If nesting comes, it is `kind: tree-checklist`, see open points.
 
-**Writing-Regeln:**
+**Writing rules:**
 
-- Front-Matter bleibt unverändert.
-- Pro Item: `- [<char>] {text}{ #prio:<level>}?`.
-- `<char>` aus dem Status-Char-Mapping; bei Custom-Char aus `extra._statusChar`.
-- Prio-Tag am Zeilenende, durch Space getrennt.
-- Mehrzeiliger `text` mit Continuation-Indent von 2 Leerzeichen pro Folge-Zeile.
-- Status `open` wird als `[ ]` geschrieben (Leerzeichen), nicht als leerer `[]`.
+- Front matter stays unchanged.
+- Per item: `- [<char>] {text}{ #prio:<level>}?`.
+- `<char>` from the status char mapping; for a custom char from `extra._statusChar`.
+- Priority tag at the end of the line, separated by a space.
+- Multi-line `text` with a continuation indent of 2 spaces per follow-up line.
+- Status `open` is written as `[ ]` (space), not as an empty `[]`.
 
 ### 3.2 JSON
 
@@ -155,27 +155,27 @@ kind: checklist
 {
   "$meta": { "kind": "checklist" },
   "items": [
-    { "text": "erste Aufgabe" },
-    { "text": "erledigte Aufgabe", "status": "done" },
-    { "text": "gerade in Arbeit", "status": "in_progress", "priority": "high" },
-    { "text": "blockiert — warte auf Decision von Alice", "status": "blocked" },
-    { "text": "an Bob delegiert", "status": "delegated" }
+    { "text": "first task" },
+    { "text": "finished task", "status": "done" },
+    { "text": "currently being worked on", "status": "in_progress", "priority": "high" },
+    { "text": "blocked — waiting for decision from Alice", "status": "blocked" },
+    { "text": "delegated to Bob", "status": "delegated" }
   ]
 }
 ```
 
-**Reading-Regeln:**
+**Reading rules:**
 
-- `kind` aus `$meta.kind`, legacy Top-Level-`kind` als Fallback (Backward-Compat).
-- `items` Array von Objects mit `text` (Pflicht), `status` (optional, Default `open`), `priority` (optional), beliebige weitere Keys → `extra`.
-- Items ohne `text` werden silent gedropt.
-- `items: string[]` (kompakter Shorthand, von `doc-kind-items.md` übernommen): jeder String wird zu `{ text, status: "open" }`.
+- `kind` from `$meta.kind`, legacy top-level `kind` as a fallback (backward compat).
+- `items` array of objects with `text` (required), `status` (optional, default `open`), `priority` (optional), any further keys → `extra`.
+- Items without `text` are silently dropped.
+- `items: string[]` (compact shorthand, taken over from `doc-kind-items.md`): each string becomes `{ text, status: "open" }`.
 
-**Writing-Regeln:**
+**Writing rules:**
 
-- Pretty-Printed, 2-Space-Indent.
-- Key-Order pro Item: `text`, `status` (nur wenn != `open`), `priority` (nur wenn gesetzt), `extra` in Insertion-Order.
-- Trailing newline am EOF.
+- Pretty-printed, 2-space indent.
+- Key order per item: `text`, `status` (only if != `open`), `priority` (only if set), `extra` in insertion order.
+- Trailing newline at EOF.
 
 ### 3.3 YAML
 
@@ -183,154 +183,154 @@ kind: checklist
 $meta:
   kind: checklist
 items:
-  - text: erste Aufgabe
-  - text: erledigte Aufgabe
+  - text: first task
+  - text: finished task
     status: done
-  - text: gerade in Arbeit
+  - text: currently being worked on
     status: in_progress
     priority: high
-  - text: blockiert — warte auf Decision von Alice
+  - text: blocked — waiting for decision from Alice
     status: blocked
-  - text: an Bob delegiert
+  - text: delegated to Bob
     status: delegated
 ```
 
-**Reading-Regeln:** Symmetrisch zu JSON, plus `items: string[]` Shorthand.
+**Reading rules:** Symmetric to JSON, plus the `items: string[]` shorthand.
 
-**Writing-Regeln:** Block-Style-Sequenzen, 2-Space-Indent, `$meta` zuerst, `items` Key-Order pro Item wie JSON.
+**Writing rules:** Block-style sequences, 2-space indent, `$meta` first, `items` key order per item as JSON.
 
 ---
 
-## 4. Web-UI
+## 4. Web UI
 
-Bei `kind == "checklist"` und mime ∈ {md, json, yaml} zeigt der Document-Editor zwei Tabs:
+For `kind == "checklist"` and mime ∈ {md, json, yaml} the document editor shows two tabs:
 
-- **Checklist** — `ChecklistView.vue` (read-write Editor, Default-Tab).
-- **Raw** — Standard `CodeEditor` für MD/YAML/JSON-Direct-Edit.
+- **Checklist** — `ChecklistView.vue` (read-write editor, default tab).
+- **Raw** — standard `CodeEditor` for MD/YAML/JSON direct edit.
 
-Beide Editoren teilen sich die Document-Save-Pipeline (siehe `doc-kind-items.md` §4: kein Server-Parser, Client-Round-trip, Save über `PUT /documents/{id}`).
+Both editors share the document save pipeline (see `doc-kind-items.md` §4: no server parser, client round trip, save via `PUT /documents/{id}`).
 
-### 4.1 Aggregat-Header
+### 4.1 Aggregate header
 
-Oben über der Item-Liste, eine Zeile, klein und unaufdringlich:
+On top of the item list, one line, small and unobtrusive:
 
 ```
 12 items · 5 done · 2 blocked · 3 in_progress · 2 open
 ```
 
-Nur Status mit Count > 0 werden angezeigt, in der Reihenfolge `done`, `blocked`, `in_progress`, `review`, `waiting`, `needs_info`, `delegated`, `deferred`, `open`. Klick auf einen Counter filtert die Liste auf diesen Status (Toggle).
+Only statuses with count > 0 are shown, in the order `done`, `blocked`, `in_progress`, `review`, `waiting`, `needs_info`, `delegated`, `deferred`, `open`. A click on a counter filters the list to that status (toggle).
 
-### 4.2 Item-Row
+### 4.2 Item row
 
-Pro Item eine Zeile:
+One line per item:
 
-- **Status-Indikator** (Click-Target): Checkbox/Icon mit Status-Farbe. Click cyclet `open → in_progress → done → open` (häufigste Transition). Long-Press / Right-Click öffnet Status-Dropdown mit allen 9 Werten.
-- **Text** (Inline-Edit auf Click): mehrzeiliger Text mit `Enter` für neue Row, `Shift+Enter` für Zeilenumbruch im Item.
-- **Priority-Badge** (optional, rechts neben Text): `↑` für high, `↓` für low. Click toggelt high → low → none → high.
-- **Drag-Handle** (links, on hover): für Reorder via `vue-draggable-plus`.
+- **Status indicator** (click target): checkbox/icon with status color. A click cycles `open → in_progress → done → open` (most frequent transition). Long press / right click opens a status dropdown with all 9 values.
+- **Text** (inline edit on click): multi-line text with `Enter` for a new row, `Shift+Enter` for a line break within the item.
+- **Priority badge** (optional, right of the text): `↑` for high, `↓` for low. A click toggles high → low → none → high.
+- **Drag handle** (left, on hover): for reorder via `vue-draggable-plus`.
 
-### 4.3 Status-Farben und Icons
+### 4.3 Status colors and icons
 
-| Status        | Icon (heroicons / custom) | Farbe (DaisyUI-Token)  |
+| Status        | Icon (heroicons / custom) | Color (DaisyUI token)  |
 |---------------|---------------------------|------------------------|
-| `open`        | leere Box                 | `base-content/40`      |
-| `done`        | gefüllte Box mit Check    | `success`              |
-| `in_progress` | Halbmond / Spinner-Icon   | `info`                 |
-| `review`      | Auge                      | `accent`               |
-| `blocked`     | Verbotsschild / `X`-Kreis | `error`                |
-| `needs_info`  | Fragezeichen-Kreis        | `warning`              |
-| `deferred`    | Pause-Icon                | `base-content/60`      |
-| `delegated`   | User-mit-Pfeil-rechts     | `secondary`            |
-| `waiting`     | Sanduhr                   | `base-content/60`      |
+| `open`        | empty box                 | `base-content/40`      |
+| `done`        | filled box with check    | `success`              |
+| `in_progress` | half-moon / spinner icon   | `info`                 |
+| `review`      | eye                      | `accent`               |
+| `blocked`     | prohibition sign / `X` circle | `error`                |
+| `needs_info`  | question-mark circle      | `warning`              |
+| `deferred`    | pause icon                | `base-content/60`      |
+| `delegated`   | user with arrow right     | `secondary`            |
+| `waiting`     | hourglass                  | `base-content/60`      |
 
-Konkrete Heroicon-Namen werden bei der Implementation festgelegt; die Tabelle ist Semantik-Vorgabe, kein Klassen-Cheatsheet.
+Concrete heroicon names are fixed at implementation; the table is a semantic guideline, not a class cheat sheet.
 
-### 4.4 Tastenkürzel
+### 4.4 Keyboard shortcuts
 
-- `Enter` auf einer Item-Row → neue Row darunter mit Status `open`, Cursor in Edit-Modus.
-- `Backspace` auf leerer Row → Row löschen, Fokus ins vorige Item.
-- `Esc` im Edit-Modus → Cancel.
-- `Space` (während Row-Fokus, nicht Edit) → Status-Cycle wie Click auf Checkbox.
-- `Cmd/Ctrl+1..9` → Status setzen (1=open, 2=done, 3=in_progress, …). Mapping in der Status-Dropdown sichtbar.
-- `Cmd/Ctrl+↑`/`Cmd/Ctrl+↓` → Item nach oben/unten verschieben.
-- `Cmd/Ctrl-Click` → Multi-Select toggle.
-- `Shift-Click` → Range-Select.
+- `Enter` on an item row → new row below with status `open`, cursor in edit mode.
+- `Backspace` on an empty row → delete the row, focus the previous item.
+- `Esc` in edit mode → cancel.
+- `Space` (while row focus, not edit) → status cycle like a click on the checkbox.
+- `Cmd/Ctrl+1..9` → set status (1=open, 2=done, 3=in_progress, …). Mapping visible in the status dropdown.
+- `Cmd/Ctrl+↑`/`Cmd/Ctrl+↓` → move the item up/down.
+- `Cmd/Ctrl-Click` → multi-select toggle.
+- `Shift-Click` → range select.
 
-### 4.5 Inline-Rendering im Chat
+### 4.5 Inline rendering in chat
 
-Fence-Block ` ```checklist` (oder `kind: checklist` Frontmatter in einem `markdown`-Fence) rendert `ChecklistView.vue` im `inline` Mode — read-only, kompakter (kein Drag-Handle, kein Inline-Edit, nur Aggregat-Header + Item-Liste mit Status-Icons). Click auf eine Row öffnet das Source-Document.
+A fence block ` ```checklist` (or `kind: checklist` front matter in a `markdown` fence) renders `ChecklistView.vue` in `inline` mode — read-only, more compact (no drag handle, no inline edit, only aggregate header + item list with status icons). A click on a row opens the source document.
 
-### 4.6 Konvertierung zwischen `list` und `checklist`
+### 4.6 Conversion between `list` and `checklist`
 
-Wenn ein User ein `list`-Document zu `checklist` macht (Kind-Wechsel im Properties-Panel):
+When a user turns a `list` document into a `checklist` (kind change in the properties panel):
 
-- Jedes Item bekommt `status: "open"` als Default.
-- MD-Form wird beim nächsten Save kanonisch umgeschrieben: `- text` → `- [ ] text`.
+- Each item gets `status: "open"` as the default.
+- The MD form is rewritten canonically on the next save: `- text` → `- [ ] text`.
 
-Umgekehrt (`checklist` → `list`):
+Conversely (`checklist` → `list`):
 
-- `status`-Feld wird verworfen. **Warnhinweis** im UI vor der Konvertierung („Status-Information geht verloren, fortfahren?").
-- MD-Form: `- [<char>] text` → `- text`.
-- `priority`-Feld + `#prio:*`-Tags werden ebenfalls verworfen, gleicher Warnhinweis-Bullet.
+- The `status` field is discarded. **Warning** in the UI before the conversion ("Status information is lost, continue?").
+- MD form: `- [<char>] text` → `- text`.
+- The `priority` field + `#prio:*` tags are discarded as well, same warning bullet.
 
 ---
 
 ## 5. Tooling
 
-### 5.1 Standard-Document-Tools
+### 5.1 Standard document tools
 
-`checklist`-Documents werden mit den Standard-Tools verwaltet:
+`checklist` documents are managed with the standard tools:
 
-- `doc_write(kind="checklist", path="checklists/<name>.md", content=…)` — neue Checkliste anlegen.
-- `doc_read(path|id)` / `doc_edit(path|id, …)` — Body bearbeiten (LLM schreibt MD/YAML/JSON).
-- `doc_list_in_folder("checklists/")` — Übersicht.
+- `doc_write(kind="checklist", path="checklists/<name>.md", content=…)` — create a new checklist.
+- `doc_read(path|id)` / `doc_edit(path|id, …)` — edit the body (the LLM writes MD/YAML/JSON).
+- `doc_list_in_folder("checklists/")` — overview.
 
-Der LLM ist trainiert, Markdown-Checkbox-Syntax zu schreiben — `doc_write` mit `content` als MD-String funktioniert ohne Schema-Erklärung im Prompt für Standard-`open`/`done`-Cases. Für die erweiterten Status-Chars wird ein Manual `manuals/checklist-status-chars.md` angelegt, das vom `eddie`/`arthur`-Prompt via Hook geladen wird, wenn der User „status", „blocked", „in progress" etc. erwähnt.
+The LLM is trained to write Markdown checkbox syntax — `doc_write` with `content` as an MD string works without schema explanation in the prompt for standard `open`/`done` cases. For the extended status chars a manual `manuals/checklist-status-chars.md` is created, which the `eddie`/`arthur` prompt loads via hook when the user mentions "status", "blocked", "in progress" etc.
 
-### 5.2 `extract_actions` (v2, geplant)
+### 5.2 `extract_actions` (v2, planned)
 
-Aus einer Quelle (Document-Path, Chat-Range, Email-Import) eine Checkliste erzeugen. Parameter:
+Generate a checklist from a source (document path, chat range, email import). Parameters:
 
-- `sourceRef` — Path, Id oder Chat-Message-Range.
-- `outputPath` — Default `checklists/extracted-<timestamp>.md`.
-- `projectId` — Default: aktives Projekt.
+- `sourceRef` — path, id or chat message range.
+- `outputPath` — default `checklists/extracted-<timestamp>.md`.
+- `projectId` — default: active project.
 
 Returns: `{ path, itemCount, size, vanceUri, markdownLink }`.
 
-v2 wenn der Use-Case oft genug aufkommt, dass ein dedizierter Tool das Prompt-Token-Budget spart. v1 wird das einfach mit `doc_write` + LLM-Inferenz gemacht.
+v2 if the use case comes up often enough that a dedicated tool saves the prompt token budget. v1 simply does this with `doc_write` + LLM inference.
 
-### 5.3 v2 — geplant, nicht in v1
+### 5.3 v2 — planned, not in v1
 
-- `checklist_set_status(path|id, itemIndex|itemText, status)` — granular ohne Full-Body-Rewrite.
-- `checklist_add_item` / `checklist_remove_item` — analog.
-- `checklist_stats(path|id)` → `{ total, open, done, blocked, … }` — wenn ein anderer Worker den Fortschritt einer Checkliste lesen will.
-
----
-
-## 6. Renderer-Verhalten — Edge-Cases
-
-- **Leere Checkliste:** Empty-State im View (`VEmptyState` mit „Noch keine Items. Drücke `Enter` um zu starten.").
-- **Item mit `extra._statusChar`:** Renderer zeigt den Custom-Char als kleines Badge neben der Status-Box; Click öffnet Standard-Status-Dropdown plus Eintrag „Custom: `[<char>]`".
-- **Mehrzeiliger `text`:** View rendert mit `whitespace-pre-line`, Edit-Modus zeigt `<textarea>`. Continuation-Indent in MD-Source wird beim Anzeigen verworfen.
-- **Ungültiger `priority`-Wert** (z.B. `priority: "urgent"`): wird wie fehlend behandelt (normal); Wert bleibt in `extra` und wird beim Schreiben round-trip-erhaltend zurückgegeben.
-- **Mixed Plain-Bullets und Checkboxes** in MD beim Lesen: Plain-Bullets werden als `open` interpretiert, Save schreibt kanonisch mit `[ ]`. **Erwartetes Verhalten**, keine Warning.
+- `checklist_set_status(path|id, itemIndex|itemText, status)` — granular without a full-body rewrite.
+- `checklist_add_item` / `checklist_remove_item` — analogous.
+- `checklist_stats(path|id)` → `{ total, open, done, blocked, … }` — when another worker wants to read the progress of a checklist.
 
 ---
 
-## 7. Mapping zu anderen Vancetope-Konzepten
+## 6. Renderer behavior — edge cases
 
-- **Memory:** Checklist-Documents werden in den Project-RAG indexiert (Default `ragEnabled: 'auto'` für md/yaml/json mime, siehe `doc-kind-items.md` Annahme). Status- und Prio-Felder sind kompakt genug, dass RAG-Treffer auf „was ist blocked?" funktionieren.
-- **Knowledge Graph:** Items sind keine Knoten v1. Wenn jemand „alle blocked-Tasks als Subjekte eines Insight" will, ist das ein separater Spec-Punkt.
-- **Settings:** Keine speziellen Settings v1.
-- **Wizards:** v2 könnte einen `wizard:checklist-new` anbieten, der den User durch „Titel? Initiale Items? Default-Prio?" führt — aktuell nicht.
-- **Recipes / Manuals:** Manual `manuals/checklist-status-chars.md` (siehe §5.1) erklärt dem LLM die erweiterten Chars. Engine-Prompts bleiben kompakt; das Manual wird via `manual_read('checklist-status-chars')` on-demand geladen.
+- **Empty checklist:** empty state in the view (`VEmptyState` with "No items yet. Press `Enter` to start.").
+- **Item with `extra._statusChar`:** the renderer shows the custom char as a small badge next to the status box; a click opens the standard status dropdown plus an entry "Custom: `[<char>]`".
+- **Multi-line `text`:** the view renders with `whitespace-pre-line`, edit mode shows a `<textarea>`. Continuation indent in the MD source is discarded on display.
+- **Invalid `priority` value** (e.g. `priority: "urgent"`): treated like missing (normal); the value stays in `extra` and is returned round-trip-preserving on writing.
+- **Mixed plain bullets and checkboxes** in MD on reading: plain bullets are interpreted as `open`, save writes canonically with `[ ]`. **Expected behavior**, no warning.
 
 ---
 
-## 8. Offene Punkte
+## 7. Mapping to other Vancetope concepts
 
-- **Nested Subtasks** — Geplant als `kind: tree-checklist` (vierter Items-Variant, nach `list` / `tree` / `checklist`). Vier Kinds für jede Kombination aus {flat, tree} × {ohne Status, mit Status} sind übersichtlicher als zwei Kinds mit Optional-Felder. Entscheidung pendet bis zum ersten echten Nesting-Wunsch.
-- **Status-Char-Mapping konfigurierbar?** Ein Tenant könnte argumentieren, dass `[!]` für „important" (Obsidian) verbreiteter ist als für „blocked". Falls Feedback in die Richtung kommt: Mapping in `_vance/settings/checklist.yaml` überschreibbar, Default bleibt diese Spec. Out-of-scope v1.
-- **Aggregat über mehrere Checklists** — Use-Case: „zeig mir alle blocked-Items in allen Project-Checklists". Erfordert entweder Mongo-Side-Indexing der Items (heute liegen sie nur im `inlineText`-Body) oder einen Brain-Side-Aggregator-Tool, der alle Checklists scannt. Beides v2.
-- **Item-IDs für stabile Referenzen** — Wenn `checklist_set_status` kommt, braucht es eine stabile ID pro Item (heute identifiziert die Position im Array). Vorschlag: `id`-Feld optional, Codec füllt fehlende ids beim ersten Save (wie `calendar.events.id`). Wird mit dem Tool spezifiziert.
-- **Mehrzeilige Item-Texte in MD-Round-trip** — Gleicher Open-Point wie in `doc-kind-items.md` §7; Continuation-Indent funktioniert, Stil-Entscheidung pendet.
+- **Memory:** Checklist documents are indexed in the project RAG (default `ragEnabled: 'auto'` for md/yaml/json mime, see the assumption in `doc-kind-items.md`). Status and priority fields are compact enough that RAG hits on "what is blocked?" work.
+- **Knowledge graph:** Items are not nodes in v1. If someone wants "all blocked tasks as subjects of an insight", that is a separate spec point.
+- **Settings:** No special settings in v1.
+- **Wizards:** v2 could offer a `wizard:checklist-new` that guides the user through "Title? Initial items? Default priority?" — not currently.
+- **Recipes / manuals:** The manual `manuals/checklist-status-chars.md` (see §5.1) explains the extended chars to the LLM. Engine prompts stay compact; the manual is loaded on demand via `manual_read('checklist-status-chars')`.
+
+---
+
+## 8. Open points
+
+- **Nested subtasks** — planned as `kind: tree-checklist` (fourth items variant, after `list` / `tree` / `checklist`). Four kinds for each combination of {flat, tree} × {without status, with status} are clearer than two kinds with optional fields. The decision is pending until the first real nesting request.
+- **Make the status char mapping configurable?** A tenant could argue that `[!]` for "important" (Obsidian) is more widespread than for "blocked". If feedback comes in that direction: mapping overridable in `_vance/settings/checklist.yaml`, default stays this spec. Out of scope v1.
+- **Aggregate over several checklists** — use case: "show me all blocked items in all project checklists". Requires either Mongo-side indexing of the items (today they lie only in the `inlineText` body) or a brain-side aggregator tool that scans all checklists. Both v2.
+- **Item IDs for stable references** — when `checklist_set_status` comes, a stable ID per item is needed (today the position in the array identifies). Proposal: optional `id` field, the codec fills missing ids on the first save (like `calendar.events.id`). Will be specified with the tool.
+- **Multi-line item texts in the MD round trip** — same open point as in `doc-kind-items.md` §7; continuation indent works, the style decision is pending.

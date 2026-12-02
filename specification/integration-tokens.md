@@ -1,145 +1,143 @@
 # Integration Tokens
 
-> Langlebige, verengte Credentials für externe Integrationen — Browser-Extension, Skript, Webhook-Konsument. Status: **v1 gebaut**, Browser-Verifikation offen.
+> Long-lived, narrowed credentials for external integrations — browser extension, script, webhook consumer. Status: **v1 built**, browser verification open.
 
-## 1. Wozu
+## 1. Why
 
-Eine externe Integration braucht einen Ausweis, der **nicht** der volle Ausweis ihres Menschen ist. Ein Browser-Plugin, das Links in eine Liste legt, soll Links in eine Liste legen können — und sonst nichts. Es hält seinen Ausweis über Monate auf einem Gerät, das nicht der Server ist.
+An external integration needs an ID that is **not** the full ID of its human. A browser plugin that puts links into a list should be able to put links into a list — and nothing else. It holds its ID for months on a device that is not the server.
 
-Damit stehen drei Anforderungen zusammen, die sich sonst gegenseitig ausschließen:
+That brings together three requirements that otherwise exclude each other:
 
-1. **Langlebig** — niemand tippt monatlich ein Passwort in eine Extension.
-2. **Schmal** — der Ausweis darf nur die Fläche der Integration erreichen.
-3. **Widerrufbar** — genau *weil* er langlebig ist und außer Haus liegt.
+1. **Long-lived** — nobody types a password into an extension every month.
+2. **Narrow** — the ID may reach only the surface of the integration.
+3. **Revocable** — precisely *because* it is long-lived and lies outside the house.
 
-Der bestehende `ACCESS`-Token erfüllt nur (1) nicht, der `REFRESH`-Token nur (2) und (3) nicht. `INTEGRATION` ist die vierte Token-Art, die alle drei zusammen erfüllt.
+The existing `ACCESS` token fails only (1), the `REFRESH` token fails (2) and (3). `INTEGRATION` is the fourth token kind that satisfies all three together.
 
-## 2. Was es nicht ist
+## 2. What it is not
 
-**Kein zweiter Autorisierungspfad.** Ein Integration-Token ist ein **Authentisierungsverfahren**, kein Grund, die Ausweispflicht zu umgehen. Es gibt keinen `/public/`-Namensraum, keinen Endpunkt, der seinen Key selbst prüft, und keinen Controller, der für diesen Fall etwas anderes tut als sonst. Der Token läuft durch dieselbe Filterkette, setzt dieselben drei Request-Attribute wie ein JWT und landet in demselben `SecurityContext`.
+**Not a second authorization path.** An integration token is an **authentication method**, not a reason to bypass the identification requirement. There is no `/public/` namespace, no endpoint that checks its key itself, and no controller that does something different in this case than otherwise. The token runs through the same filter chain, sets the same three request attributes as a JWT and ends up in the same `SecurityContext`.
 
-Der Grund ist mechanisch, nicht ästhetisch: `SecurityContextFactory.fromRequest` **wirft**, wenn die Attribute fehlen. Ein Controller hinter einem offenen Präfix kann `authority.enforce(request, …)` also gar nicht aufrufen — er müsste seine Autorisierung neben dem Permission-System erfinden, und dieselbe Ressource hätte zwei Türen mit verschiedenen Schlössern. Wer den Key hätte, hätte Rechte, die in keinem Grant stehen.
+The reason is mechanical, not aesthetic: `SecurityContextFactory.fromRequest` **throws** if the attributes are missing. A controller behind an open prefix cannot call `authority.enforce(request, …)` at all — it would have to invent its authorization next to the permission system, and the same resource would have two doors with different locks. Whoever had the key would have rights that stand in no grant.
 
-**Kein zweites Geheimnis.** Ein JWT mit `jti` plus Registry-Zeile *ist* die Kombination aus signiertem Token und widerrufbarem Key. Der signierte Teil transportiert die Claims, die Zeile trägt die Lebendigkeit. Zwei Credentials in einer Extension wären zwei Angriffsflächen für eine Eigenschaft.
+**Not a second secret.** A JWT with `jti` plus a registry row *is* the combination of a signed token and a revocable key. The signed part transports the claims, the row carries the liveness. Two credentials in an extension would be two attack surfaces for one property.
 
-**Kein API-Key-Tausch gegen kurzlebige Token.** Die Bauform (`REFRESH`-artig: langlebiger Key mintet 15-Minuten-Token) wurde erwogen und verworfen. Ihr einziger Vorteil ist ein signaturbasierter heißer Pfad ohne DB-Lookup — für eine Integration mit einer Handvoll Requests pro Tag eine Optimierung ohne Last. Bezahlt würde sie mit schlechterem Widerruf (der getauschte Token lebt bis zum Ablauf und ist nicht killbar), Refresh-Logik im Client, und der Frage, wie der Scope den Tausch überlebt.
+**Not an API-key exchange for short-lived tokens.** The design (`REFRESH`-like: a long-lived key mints 15-minute tokens) was considered and rejected. Its only advantage is a signature-based hot path without a DB lookup — for an integration with a handful of requests per day an optimization without load. It would be paid for with worse revocation (the exchanged token lives until expiry and is not killable), refresh logic in the client, and the question of how the scope survives the exchange.
 
-## 3. Die zwei Verengungen
+## 3. The two narrowings
 
-Ein Token trägt zwei Restriktionen, und beide sind nötig, weil jede allein ein Loch lässt.
+A token carries two restrictions, and both are necessary because each alone leaves a hole.
 
-### 3.1 Scope-Profile (`scp`) — welche Fläche
+### 3.1 Scope profile (`scp`) — which surface
 
-Ein **Name**, kein Pfad-Liste. Aufgelöst wird er zur **Prüfzeit** gegen die Beans im laufenden Prozess.
+A **name**, not a path list. It is resolved at **check time** against the beans in the running process.
 
-Das ist die tragende Entscheidung dieses Systems. Diese Token sind per Definition langlebig; eine zur Mint-Zeit eingebackene Pfadliste ist eine Berechtigungsentscheidung, die an dem Tag einfriert, während die URLs weiterlaufen. Konkret in diesem Baum: `POST`, `PATCH` und `DELETE` auf `/addon/links/entry` sind **derselbe Pfad**. Splittet das jemand auf, gälte ein Jahr alter Token zu viel oder zu wenig — ohne Fehler, ohne Spur.
+That is the load-bearing decision of this system. These tokens are by definition long-lived; a path list baked in at mint time is a permission decision that freezes on that day while the URLs keep moving. Concretely in this tree: `POST`, `PATCH` and `DELETE` on `/addon/links/entry` are **the same path**. If someone splits that up, a year-old token would apply too much or too little — without error, without a trace.
 
-Der Preis ist, dass man einem Token allein nicht ansieht, was er darf. Das beantwortet die Profil-Registry, und zwar mit der heutigen Wahrheit.
+The price is that one cannot tell from a token alone what it may do. The profile registry answers that, and with today's truth.
 
-Ein Profil ist eine **Decke**, nie eine Erlaubnis.
+A profile is a **ceiling**, never a permission.
 
-**`scp` ist eine Liste**, weil ein Fremdwerkzeug regelmäßig mehr als eine Sache
-tut — eine Browser-Erweiterung, die Links merkt *und* Seiten importiert,
-braucht zwei Fähigkeiten und darf trotzdem nur einmal eingerichtet werden.
+**`scp` is a list**, because a third-party tool regularly does more than one thing
+— a browser extension that remembers links *and* imports pages
+needs two capabilities and should nevertheless be set up only once.
 
-Die Alternative wäre gewesen, die Flächen in *ein* Profil zu verschmelzen. Dann
-müsste jemand ein Profil deklarieren, das Routen zweier fremder Module nennt —
-und ein Profil beschreibt eine **Integration**, keine App. Als Liste bleibt
-jedes Profil bei seinem Besitzer, und die Vereinigung ist die Entscheidung des
-Menschen beim Minten.
+The alternative would have been to merge the surfaces into *one* profile. Then
+someone would have to declare a profile that names routes of two foreign modules —
+and a profile describes an **integration**, not an app. As a list each profile
+stays with its owner, and the union is the human's decision when minting.
 
-Das bricht §4 nicht: die Vereinigung zweier Decken bleibt durch die Grants des
-Accounts und den Projekt-Pin gedeckelt. Die Regel sagt, dass der Token nicht
-mehr kann als der Account — nicht, dass er nur eine Fähigkeit haben darf.
+That does not break §4: the union of two ceilings stays capped by the grants of the
+account and the project pin. The rule says that the token cannot do
+more than the account — not that it may have only one capability.
 
-Zwei Regeln beim Prüfen: **ein unbekanntes Profil tötet den Token** (er wurde
-ausgestellt, um eine Fähigkeit zu tragen, die dieser Brain nicht mehr hat; den
-Rest still zu bedienen beantwortet eine andere Frage), und **verlangt irgendein
-getragenes Profil ein Projekt, braucht der Token eines** — die Alternative wäre,
-den Pin pro getroffener Route zu entscheiden, dann hinge „ist dieser Token
-gepinnt?" davon ab, welchen Endpunkt er gerade ruft.
+Two rules when checking: **an unknown profile kills the token** (it was
+issued to carry a capability this brain no longer has; quietly serving the
+rest answers a different question), and **if any carried profile requires a project, the token needs one** — the alternative would be
+to decide the pin per route hit; then "is this token
+pinned?" would depend on which endpoint it is currently calling.
 
-### 3.2 Projekt-Pin (`pid`) — welcher Ausschnitt
+### 3.2 Project pin (`pid`) — which slice
 
-Die Fläche allein begrenzt das **Ziel** nicht. `POST /addon/links/entry?projectId=…` nimmt das Projekt als Query-Parameter — ein nur flächen-verengter Token dürfte in die Links-App *jedes* Projekts schreiben. Das wäre dieselbe Breite, nur verschoben.
+The surface alone does not limit the **target**. `POST /addon/links/entry?projectId=…` takes the project as a query parameter — a token narrowed only by surface could write into the links app of *every* project. That would be the same breadth, just shifted.
 
-Deshalb trägt der Token zusätzlich das Projekt, und `PermissionService` schneidet dagegen — gegen die Ressource, die der Endpunkt **tatsächlich angefasst hat**, nicht gegen einen Parameter, dessen Namen der Filter raten müsste.
+Therefore the token additionally carries the project, and `PermissionService` cuts against it — against the resource the endpoint **actually touched**, not against a parameter whose name the filter would have to guess.
 
-Ein Profil, das kein Projekt braucht, muss das ausdrücklich sagen (`requiresProject()`); der Default ist `true`, weil ein Token, der vergessen hat welches Projekt, alle erreicht.
+A profile that needs no project must say so explicitly (`requiresProject()`); the default is `true`, because a token that forgot which project reaches all of them.
 
-Umgekehrt **verweigert** ein Profil ohne Projektbezug (`mcp`, `agents`) einen Pin: das Minting antwortet 400, wenn ein solches Profil mit `projectId` angefragt wird oder mit einem projektpflichtigen Profil in einem Token gemischt ist, und `NarrowedCredentialCheck` weist einen Token mit `pid` und einem solchen Profil zur Laufzeit ab. Grund: hinter diesen Türen baut die Tool-Ausführung den `SecurityContext` aus dem User allein — der Pin wirkte nur am Eingangs-Gate und sähe angepinnt aus, ohne es zu sein.
+Conversely a profile without project reference (`mcp`, `agents`) **refuses** a pin: minting answers 400 if such a profile is requested with `projectId` or is mixed with a project-requiring profile in one token, and `NarrowedCredentialCheck` rejects a token with `pid` and such a profile at runtime. Reason: behind these doors the tool execution builds the `SecurityContext` from the user alone — the pin would act only at the entry gate and look pinned without being so.
 
-**Der Pin reist mit dem Tool-Aufruf.** Tools bilden ihren `SecurityContext` aus dem Aufruf-Kontext, nicht aus dem
-Request. Deshalb trägt `ToolInvocationContext.confinedToProject` den Pin bis dorthin: die MCP-Projekt-Tür setzt ihn aus
-dem Token (`McpCaller`), und `SecurityContextFactory.forToolSubject(ctx)` / `writeActor(ctx, path)` sowie der
-`ToolDispatcher` bilden daraus `SecurityContext.restrictedUser`. Eine Verengung ohne User wird abgelehnt, nie zu
-SYSTEM. Wer den Aufruf dagegen für eine **andere** Person ausführt (Inbox-Besitzer, Entscheider), nutzt weiter die
-Form mit Namen. Dass kein Tool das Muster `forToolSubject(ctx.tenantId(), ctx.userId())` zurückbringt, bewacht
-`CredentialConfinementGuardTest` (die Ausnahmeliste ist leer). Apps (`VanceApplication`) bauen ihr Subjekt aus
-`ctx.toolContext()`; `CreateContext`/`RefreshContext` tragen dafür `confinedToProject`. Workflow-Läufe unter einem Pin: [workflows](workflows.md) §10a.
+**The pin travels with the tool call.** Tools form their `SecurityContext` from the call context, not from the
+request. Therefore `ToolInvocationContext.confinedToProject` carries the pin to there: the MCP project door sets it from
+the token (`McpCaller`), and `SecurityContextFactory.forToolSubject(ctx)` / `writeActor(ctx, path)` as well as the
+`ToolDispatcher` form `SecurityContext.restrictedUser` from it. A narrowing without a user is rejected, never turned into
+SYSTEM. Whoever executes the call for **another** person (inbox owner, decider) continues to use the
+form with a name. That no tool brings back the pattern `forToolSubject(ctx.tenantId(), ctx.userId())` is guarded by
+`CredentialConfinementGuardTest` (the exception list is empty). Apps (`VanceApplication`) build their subject from
+`ctx.toolContext()`; `CreateContext`/`RefreshContext` carry `confinedToProject` for that. Workflow runs under a pin: [workflows](workflows.md) §10a.
 
-## 4. Schnitt, nie Vereinigung
+## 4. Intersection, never union
 
-> **Die Sicherheitseigenschaft:** ein Integration-Token kann **niemals mehr** als der Account dahinter — nur weniger.
+> **The security property:** an integration token can **never do more** than the account behind it — only less.
 
-Durchgesetzt in `PermissionService.check`, an derselben Stelle, die schon „genau ein Provider, sonst Boot-Fail" bewacht. Der `PermissionProvider`-SPI sieht die Verengung **gar nicht** — kein Provider, auch kein EE-Governor, kann einen verengten Kontext versehentlich weiten.
+Enforced in `PermissionService.check`, at the same place that already guards "exactly one provider, otherwise boot fail". The `PermissionProvider` SPI does **not see** the narrowing at all — no provider, not even an EE governor, can accidentally widen a narrowed context.
 
-Drei Feinheiten, die alle einen Test haben:
+Three subtleties, all with a test:
 
-- **Die Verengung wird vor der System-Trust-Abkürzung geprüft.** `WriteReason.SYSTEM` heißt „dieser Schreibvorgang ist policy-seitig legitim", nicht „dieser Aufrufer darf in ein anderes Projekt". Scope wird vor Policy beantwortet, sonst trüge der System-Zweig einen verengten Token aus seinem Projekt heraus.
-- **Ressourcen ohne Projekt werden abgelehnt** — Tenant, User, Team, Inbox-Item, tenant-scoped Setting. Fail-closed, weil „können wir nicht einordnen" nicht als „geht in Ordnung" gelesen werden darf: sonst weitete jede neue `Resource`-Art still jeden bereits ausgegebenen Token.
-- **Das `switch` ist exhaustiv über das sealed `Resource`.** Eine neue Art bricht die Kompilierung genau hier — dem Moment, in dem zu entscheiden ist, ob sie ein Projekt trägt.
+- **The narrowing is checked before the system-trust shortcut.** `WriteReason.SYSTEM` means "this write is legitimate on the policy side", not "this caller may go into another project". Scope is answered before policy, otherwise the system branch would carry a narrowed token out of its project.
+- **Resources without a project are rejected** — tenant, user, team, inbox item, tenant-scoped setting. Fail-closed, because "we cannot classify it" must not be read as "that's fine": otherwise every new `Resource` kind would silently widen every token already issued.
+- **The `switch` is exhaustive over the sealed `Resource`.** A new kind breaks compilation exactly here — the moment at which it must be decided whether it carries a project.
 
-## 5. Widerruf
+## 5. Revocation
 
-Ein JWT ist selbsttragend: einmal signiert gilt es bis zum Ablauf, und es gibt keinen Rückweg. Die Registry-Zeile (`integration_tokens`, Schlüssel `jti`) ist der Rückweg.
+A JWT is self-supporting: once signed it is valid until expiry, and there is no way back. The registry row (`integration_tokens`, key `jti`) is the way back.
 
-- **Unbekannte `jti` gilt als widerrufen.** Deckt beides ab: einen Mint, der zwischen Signieren und Schreiben starb, und eine von Hand gelöschte Zeile.
-- **Jeder Schreibvorgang auf der Zeile fasst genau ein Feld an** (`$set` via `MongoTemplate`), nie ein `save()` des gerade gelesenen Dokuments. Sonst ist `lastUsedAt` ein Lost Update auf dem Feld, das nie verlieren darf: Request liest die Zeile, der Besitzer widerruft, der Request schreibt seine veraltete Kopie zurück — und `revokedAt` ist still wieder `null`, dauerhaft. Der Widerruf ist auf `revokedAt is null` bedingt, was den ursprünglichen Zeitstempel strukturell hält statt per Read-then-Write.
-- **Der Projekt-Pin wird gegengeprüft**, genau wie Tenant und User: die Signatur beweist, dass die Claims von uns sind, der Abgleich beweist, dass sie *zu dieser Zeile* geminted wurden. Das ist die Stelle, an der ein **Projekt-Rename** den Token anhält statt ihn still umzulenken — ein signierter Claim kann einem Rename nicht folgen. Ohne die Prüfung würde ein Token, dessen Projekt umbenannt wurde, auf das **neue** Projekt zeigen, das den alten Namen erbt. Der Wartungs-Handler stempelt beim Rename zusätzlich `revokedAt`, damit die Liste des Besitzers das auch sagt.
-- **Die Zeile wird vor dem Token geschrieben.** Der Fehlerfall ist dann eine Zeile ohne Token (harmlos, taucht in der Liste auf) statt eines Tokens ohne Zeile.
-- **Kein TTL-Index.** Eine abgelaufene Zeile bleibt — sie ist, was der Besitzer in „meine Tokens" sieht.
-- **Mit einem OAuth-Login geminted** (Aufrufer ist ein OAuth-`account`-Token): die Zeile trägt `parentGrantId` = Grant des Aufrufers und wird mit dem Grant widerrufen (oauth-server.md §5.4) — sonst überlebte ein über eine gestohlene, längst widerrufene CLI-Anmeldung geminteter Token. Ein bloßes Ablaufen des Grants widerruft nicht.
-- **Der Token selbst wird nie gespeichert.** Er erscheint genau einmal, in der Mint-Antwort. Eine Oberfläche, die ein Credential erneut anzeigen kann, ist eine zweite Stelle, aus der es abfließt.
+- **An unknown `jti` counts as revoked.** Covers both: a mint that died between signing and writing, and a row deleted by hand.
+- **Every write on the row touches exactly one field** (`$set` via `MongoTemplate`), never a `save()` of the just-read document. Otherwise `lastUsedAt` is a lost update on the field that must never lose: the request reads the row, the owner revokes, the request writes its stale copy back — and `revokedAt` is silently `null` again, permanently. The revocation is conditional on `revokedAt is null`, which keeps the original timestamp structurally instead of via read-then-write.
+- **The project pin is cross-checked**, just like tenant and user: the signature proves that the claims are from us, the comparison proves that they were minted *for this row*. This is the place where a **project rename** stops the token instead of silently redirecting it — a signed claim cannot follow a rename. Without the check a token whose project was renamed would point to the **new** project that inherits the old name. In addition the maintenance handler stamps `revokedAt` on rename so that the owner's list says so too.
+- **The row is written before the token.** The failure case is then a row without a token (harmless, shows up in the list) instead of a token without a row.
+- **No TTL index.** An expired row stays — it is what the owner sees in "my tokens".
+- **Minted with an OAuth login** (the caller is an OAuth `account` token): the row carries `parentGrantId` = the caller's grant and is revoked with the grant (oauth-server.md §5.4) — otherwise a token minted via a stolen, long since revoked CLI login would survive. Mere expiry of the grant does not revoke.
+- **The token itself is never stored.** It appears exactly once, in the mint response. A surface that can display a credential again is a second place from which it leaks.
 
-### 5.1 Die Cache-TTL *ist* die Widerrufs-Latenz
+### 5.1 The cache TTL *is* the revocation latency
 
-Der Liveness-Check ist gecacht (`vance.integration-token.cache-ttl-seconds`, Default 30). Das ist der bewusste Handel: ohne Cache kostet jeder Request einen Mongo-Read, mit unbegrenztem Cache arbeitet ein widerrufener Token weiter.
+The liveness check is cached (`vance.integration-token.cache-ttl-seconds`, default 30). That is the deliberate trade: without a cache every request costs a Mongo read, with an unbounded cache a revoked token keeps working.
 
-Entscheidend ist, **wer die Zahl setzt**: die Latenz ist eine Konfiguration des Betreibers, keine Eigenschaft eines vor einem Jahr ausgegebenen Tokens. Auf dem Pod, der widerruft, wirkt es sofort (lokale Eviction); andere Pods merken es innerhalb des Fensters. Ein Cross-Pod-Invalidierungskanal ist bewusst **nicht** gebaut — ein Kanal, der still ausfallen kann, macht die Schranke unzuverlässiger, nicht zuverlässiger.
+What matters is **who sets the number**: the latency is a configuration of the operator, not a property of a token issued a year ago. On the pod that revokes it takes effect immediately (local eviction); other pods notice within the window. A cross-pod invalidation channel is deliberately **not** built — a channel that can fail silently makes the barrier less reliable, not more.
 
-`lastUsedAt` wird aus demselben Cache-Miss geschrieben, also höchstens einmal pro Fenster. Es ist das Einzige, woran ein abgeflossener oder vergessener Token je auffällt.
+`lastUsedAt` is written from the same cache miss, so at most once per window. It is the only thing by which a leaked or forgotten token is ever noticed.
 
-## 6. Minten
+## 6. Minting
 
-`POST /brain/{tenant}/integration-tokens` — **nur für sich selbst** und **nur mit einem `ACCESS`-Token**.
+`POST /brain/{tenant}/integration-tokens` — **only for oneself** and **only with an `ACCESS` token**.
 
-Die zweite Bedingung ist die wichtigere: ein verengtes Credential darf keine Credentials erzeugen, sonst läuft es Profil für Profil aus seiner eigenen Beschränkung heraus. Dieselbe Regel, aus der `AccessController.refreshToken` nur `ACCESS` akzeptiert.
+The second condition is the more important one: a narrowed credential must not create credentials, otherwise it walks out of its own restriction profile by profile. The same rule from which `AccessController.refreshToken` accepts only `ACCESS`.
 
-Zusätzlich verlangt der Mint `WRITE` auf das gepinnte Projekt. Der Schnitt aus §4 machte einen zu breiten Token ohnehin wirkungslos — aber ein Token, der sich anmeldet und dann jeden Call verliert, ist ein schlechtes Ding zum Weitergeben. Besser im Moment des Fehlers ablehnen.
+In addition the mint requires `WRITE` on the pinned project. The intersection from §4 would make a too-broad token ineffective anyway — but a token that logs in and then loses every call is a bad thing to pass on. Better to reject at the moment of the error.
 
 | Route | |
 |---|---|
-| `GET …/integration-tokens/profiles` | Was dieser Brain anbietet — Quelle des Mint-Formulars |
-| `GET …/integration-tokens` | Eigene Tokens (nie mit Wert) |
-| `POST …/integration-tokens` | Minten; Antwort trägt den Token **einmal** |
-| `DELETE …/integration-tokens/{tokenId}` | Widerrufen |
+| `GET …/integration-tokens/profiles` | What this brain offers — source of the mint form |
+| `GET …/integration-tokens` | Own tokens (never with value) |
+| `POST …/integration-tokens` | Mint; the response carries the token **once** |
+| `DELETE …/integration-tokens/{tokenId}` | Revoke |
 
-Lebensdauer: Default 90 Tage, Maximum 365. Großzügig, weil der Widerruf die Kontrolle ist und der Ablauf das Sicherheitsnetz — aber nicht unbegrenzt: ein Credential, an dessen Ausgabe sich niemand erinnert, soll von selbst aufhören.
+Lifetime: default 90 days, maximum 365. Generous, because revocation is the control and expiry the safety net — but not unlimited: a credential whose issuing nobody remembers should stop by itself.
 
-Fremde Token-Id beim Widerruf ist **404, nicht 403** — ein Fremder soll nicht durch ein „darfst du nicht" erfahren, dass eine Id existiert.
+A foreign token ID on revocation is **404, not 403** — a stranger should not learn from a "you may not" that an ID exists.
 
-Der Mint schreibt einen Audit-Eintrag auf **WARN**: anders als ein Login erzeugt er etwas, das weiterläuft, während niemand hinsieht.
+The mint writes an audit entry at **WARN**: unlike a login it creates something that keeps running while nobody is looking.
 
-## 7. Profile deklarieren
+## 7. Declaring profiles
 
-`IntegrationScopeProfile` ist eine Bean, deklariert von dem, der die Fläche besitzt — dieselbe Naht wie `ShareHandler`, `RunSource`, `DamogranTask`. Doppelte `id` oder ein Profil ohne Flächen **brechen den Boot**: eine Mehrdeutigkeit in einer Autorisierungs-Eingabe ist ein Startfehler, keine Warnung.
+`IntegrationScopeProfile` is a bean, declared by whoever owns the surface — the same seam as `ShareHandler`, `RunSource`, `DamogranTask`. A duplicate `id` or a profile without surfaces **breaks the boot**: an ambiguity in an authorization input is a startup error, not a warning.
 
-`IntegrationSurface` trägt **Methode und Pfad**, Pfad Ant-artig und relativ zum Tenant-Root. Ein Pattern ohne führenden `/` wird abgelehnt — es würde nie matchen und sähe dabei konfiguriert aus.
+`IntegrationSurface` carries **method and path**, the path Ant-style and relative to the tenant root. A pattern without a leading `/` is rejected — it would never match and would look configured while doing so.
 
-### 7.1 Mitgeliefert: `links-capture`
+### 7.1 Shipped: `links-capture`
 
-Genau die drei Capture-Routen der Links-App (`app-links.md` §6.1):
+Exactly the three capture routes of the links app (`app-links.md` §6.1):
 
 ```
 GET  /addon/links/groups
@@ -147,79 +145,78 @@ GET  /addon/links/entry/lookup
 POST /addon/links/capture
 ```
 
-Das ist eine engere Erlaubnis, als es aussieht: **ein Token dieses Profils kann die Liste nicht lesen.** Es kann nach einer URL fragen, die es ohnehin schon kennt, die Gruppennamen holen und speichern. Genau das tut so ein Werkzeug — Badge, Dropdown, Speichern.
+That is a narrower permission than it looks: **a token of this profile cannot read the list.** It can ask for a URL it already knows, fetch the group names and save. Exactly what such a tool does — badge, dropdown, save.
 
-Zwei Auslassungen sind lehrreich:
+Two omissions are instructive:
 
-- **`GET /addon/links/scan`** ist draußen. Ein Capture-Tool wollte die volle Liste nur, um „ist diese Seite schon gespeichert" zu beantworten; `/entry/lookup` beantwortet das mit einer Zeile.
-- **`POST /addon/links/groups`** ist draußen, obwohl `GET` auf demselben Pfad drin ist — und es *schreibt die Überschriften um*. Das ist der schärfste Fall für methoden-bewusste Flächen in diesem Profil: die Inhalte eines Dropdowns zu lesen darf nicht das Recht mittragen, sie neu zu definieren. Ein pfad-basiertes Profil hätte hier stillschweigend beides erlaubt.
+- **`GET /addon/links/scan`** is out. A capture tool wanted the full list only to answer "is this page already saved"; `/entry/lookup` answers that with one row.
+- **`POST /addon/links/groups`** is out, although `GET` on the same path is in — and it *rewrites the headings*. That is the sharpest case for method-aware surfaces in this profile: reading the contents of a dropdown must not carry the right to redefine them. A path-based profile would have silently allowed both here.
 
-Ebenfalls draußen: `/entry` mit allen drei Verben, `/entry/viewed` (ein Erfassungswerkzeug hakt nichts ab — nichts, was es weiß, sagt, dass ein Mensch eine Seite gelesen hat), `reorder`, `group/rename`, `rebuild`.
+Also out: `/entry` with all three verbs, `/entry/viewed` (a capture tool ticks nothing off — nothing it knows says that a human read a page), `reorder`, `group/rename`, `rebuild`.
 
-### 7.0 Mitgeliefert: die MCP-Türen
+### 7.0 Shipped: the MCP doors
 
-`mcp-project` (`POST|GET /mcp/*`, Pin Pflicht), `agents` (`POST|GET /agents`,
-ohne Pin) und `mcp` (`POST|GET /mcp`, ohne Pin; die globale Tür, zusätzlich
-gegated durch `mcp-global-access.yaml`). Dieselben drei Profile tragen auch
-die OAuth-Tokens der Türen — der OAuth-Server ist eine
-zweite Ausstellungsform für dieselbe Verengung, keine zweite Verengung.
+`mcp-project` (`POST|GET /mcp/*`, pin mandatory), `agents` (`POST|GET /agents`,
+without pin) and `mcp` (`POST|GET /mcp`, without pin; the global door, additionally
+gated by `mcp-global-access.yaml`). The same three profiles also carry
+the OAuth tokens of the doors — the OAuth server is a
+second form of issuance for the same narrowing, not a second narrowing.
 
-### 7.1a Mitgeliefert: `web-grab`
+### 7.1a Shipped: `web-grab`
 
-Genau eine Fläche, `POST /grab` — siehe web-grab.md. Keine
-Leseroute: ein Grab schreibt, was der Browser schon hat. Getrennt von
-`links-capture` statt zu einem „browser-extension"-Profil verschmolzen, weil ein
-Token beide tragen kann und die Vereinigung dann die Entscheidung des Menschen
-ist statt eine, die in einem Profil festgebacken ist, das niemand nochmal
-liest.
+Exactly one surface, `POST /grab` — see web-grab.md. No
+read route: a grab writes what the browser already has. Kept separate from
+`links-capture` instead of merged into a "browser-extension" profile, because a
+token can carry both and the union is then the human's decision
+instead of one baked into a profile that nobody rereads.
 
-Löschen braucht so ein Werkzeug nie: `/capture` ist idempotent auf der URL und meldet, welcher der beiden Fälle eintrat.
+Such a tool never needs deletion: `/capture` is idempotent on the URL and reports which of the two cases occurred.
 
-## 7.2 Oberfläche
+## 7.2 Surface
 
-Es gibt (noch) keine zentrale „meine Tokens"-Seite; geminted wird dort, wo der
-Zugang gebraucht wird — für `links-capture` hinter dem ⚙ der Links-App
-(`app-links.md` §8.2). Die REST-Anbindung liegt trotzdem in **`@vance/shared`**
-(`rest/integrationTokens.ts`), nicht im Addon: das Credential gehört dem
-Account, nicht der App, die zufällig den Knopf anbietet — und die Profilseite
-als zweiter Aufrufer soll das nicht nachbauen müssen.
+There is (not yet) a central "my tokens" page; minting happens where the
+access is needed — for `links-capture` behind the ⚙ of the links app
+(`app-links.md` §8.2). The REST binding nevertheless lies in **`@vance/shared`**
+(`rest/integrationTokens.ts`), not in the addon: the credential belongs to the
+account, not to the app that happens to offer the button — and the profile page
+as a second caller should not have to rebuild it.
 
-### Der Verbindungs-String
+### The connection string
 
-Was ein Fremdwerkzeug braucht, in einem Feld zum Kopieren
+What a third-party tool needs, in one field to copy
 (`@vance/shared/rest/integrationConnection.ts`):
 
 ```
 vancetope1.<base64url({brainUrl, tenant, projectId, target?, profile, token, expiresAt?})>.<checksum>
 ```
 
-- **`target` ist ein Ziel, keine Grenze.** Der Token ist auf das *Projekt*
-  verengt; der Ordner sagt nur, wohin geschrieben werden soll. Jede Oberfläche,
-  die ihn anzeigt, muss das dazusagen.
-- **Im Browser gebaut**, weil die externe Brain-URL das Einzige ist, was ein
-  Server hinter einem Proxy zuverlässig falsch beantwortet.
-- **Die Prüfsumme deckt ab, was die JWT-Signatur nicht abdeckt** — URL, Projekt,
-  Ordner. Damage-Check, keine Sicherheitsmaßnahme.
+- **`target` is a destination, not a boundary.** The token is narrowed to the *project*;
+  the folder only says where to write. Every surface
+  that displays it must say so.
+- **Built in the browser**, because the external brain URL is the only thing that a
+  server behind a proxy reliably answers wrongly.
+- **The checksum covers what the JWT signature does not** — URL, project,
+  folder. A damage check, not a security measure.
 
-## 8. Grenzen (v1)
+## 8. Limits (v1)
 
-- **Der WebSocket ist gesperrt.** Nach dem Upgrade wird der `SecurityContext` aus `ConnectionContext` gebaut, der nur Tenant und User trägt — ein gepinnter Token käme **ungepinnt** heraus. Heute deklariert das niemand; genau deshalb steht die Sperre jetzt schon da, sonst reichte das erste Profil mit `/ws` still einen unverengten Socket heraus. Richtig öffnen heißt: `ConnectionContext` die Verengung beibringen.
-- **Minten nur am Ort des Bedarfs.** Minten gibt es nur dort, wo ein Profil
-  eine Oberfläche dafür anbietet (heute: das ⚙ der Links-App). **Auflisten und
-  Widerrufen** über alle Profile hinweg gibt es seit dem OAuth-Server auf
-  `connected-accounts.html` („Apps mit Zugriff auf dein Konto“, zusammen mit
-  den OAuth-Grants).
-- **Kein CORS.** Der Brain setzt keine CORS-Header; das ist eine Header-Frage und keine Auth-Frage. Aus einem MV3-Background-Worker mit `host_permissions` braucht es keins, aus einem Content-Script hülfe auch ein offener Endpunkt nicht.
-- **Der Projekt-Pin ist ein einzelnes Projekt**, keine Liste.
+- **The WebSocket is blocked.** After the upgrade the `SecurityContext` is built from `ConnectionContext`, which carries only tenant and user — a pinned token would come out **unpinned**. Today nobody declares that; precisely for this reason the block is in place already, otherwise the first profile with `/ws` would silently hand out an unnarrowed socket. Opening it properly means: teach `ConnectionContext` the narrowing.
+- **Minting only at the place of need.** Minting exists only where a profile
+  offers a surface for it (today: the ⚙ of the links app). **Listing and
+  revoking** across all profiles has existed since the OAuth server on
+  `connected-accounts.html` ("Apps with access to your account", together with
+  the OAuth grants).
+- **No CORS.** The brain sets no CORS headers; that is a header question and not an auth question. From an MV3 background worker with `host_permissions` none is needed, from a content script even an open endpoint would not help.
+- **The project pin is a single project**, not a list.
 
-## 9. Wartung
+## 9. Maintenance
 
-`integration_tokens` trägt `projectId` **und** `userId`, hat also beide Handler:
+`integration_tokens` carries `projectId` **and** `userId`, so it has both handlers:
 
-- **User-Handler**, `OWNED`, Order **400** (vor dem gewöhnlichen Block): ein verwaistes Credential ist kein schaler Datensatz, sondern ein lebendes Secret — und hier schärfer, weil die Zeile *die* Widerrufsinstanz ist. Bliebe sie, authentisierte der Token draußen weiter als ein Benutzer, den es nicht mehr gibt. Die frühe Position ist Sicherheitsmarge, keine Kaskade: ein halb gescheiterter Lauf soll nicht der sein, der ein funktionierendes Credential zurückließ.
-- **Projekt-Handler**, Order 100: Löschen **ist** Widerrufen (unbekannte `jti` = tot). Bliebe die Zeile, käme das nächste Projekt gleichen Namens mit dem lebenden Credential eines Fremden zur Welt. Der **Rename widerruft**: der Pin lebt in den signierten Claims und kann einem Rename nicht folgen, die Zeile beschreibt den Token danach also nicht mehr — der Gegenabgleich in §5 schließt das Loch, der `revokedAt`-Stempel macht es in der Liste sichtbar.
+- **User handler**, `OWNED`, order **400** (before the ordinary block): an orphaned credential is not a stale record but a living secret — and here sharper, because the row is *the* revocation authority. If it stayed, the token would keep authenticating outside as a user who no longer exists. The early position is a safety margin, not a cascade: a half-failed run should not be the one that left behind a working credential.
+- **Project handler**, order 100: deleting **is** revoking (unknown `jti` = dead). If the row stayed, the next project of the same name would come into the world with the living credential of a stranger. The **rename revokes**: the pin lives in the signed claims and cannot follow a rename, so the row no longer describes the token afterwards — the cross-check in §5 closes the hole, the `revokedAt` stamp makes it visible in the list.
 
-## 10. Referenz
+## 10. Reference
 
 - `TokenType.INTEGRATION`, `VanceJwtClaims.integration(…)` (`vance-shared/jwt`)
 - `IntegrationTokenDocument` / `-Repository` / `-Service` (`vance-shared/integration`)

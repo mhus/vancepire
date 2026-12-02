@@ -1,146 +1,145 @@
-# Schema Migration — MongoDB-Datenmigrationen
+# Schema Migration — MongoDB Data Migrations
 
-> Datenmigrationen in MongoDB laufen als **benannte Java-Klassen**, die beim
-> Brain-Boot **zwischen der Mongo-Infrastruktur und der Repository-Schicht**
-> ausgeführt werden. Ein Marker-Dokument pro Migration, ein Lease gegen
-> Parallelläufe, Fail-fast wenn die DB nicht auf den geforderten Stand kommt.
+> Data migrations in MongoDB run as **named Java classes** that are executed at
+> brain boot **between the Mongo infrastructure and the repository layer**.
+> One marker document per migration, a lease against parallel runs, fail-fast if the DB
+> does not reach the required state.
 >
-> Das ist **kein** Flyway/Liquibase-Port: MongoDB hat kein Schema zum Umschalten,
-> gemischte Dokument-Shapes sind der Normalfall. Deshalb sind es zwei getrennte
-> Zuständigkeiten — der **Migrator im Code** (hier) und die
-> **Deploy-Choreografie außerhalb** (§7).
+> This is **not** a Flyway/Liquibase port: MongoDB has no schema to switch,
+> mixed document shapes are the normal case. That is why there are two separate
+> responsibilities — the **migrator in code** (here) and the
+> **deploy choreography outside** (§7).
 >
-> Status: **Framework v1 produktiv** (2026-08-11). Registry ist noch leer; die
-> drei hand-geschriebenen Boot-Backfills in `vance-brain/.../bootstrap/` sind
-> noch nicht umgezogen (§10).
+> Status: **framework v1 productive** (2026-08-11). The registry is still empty; the
+> three hand-written boot backfills in `vance-brain/.../bootstrap/` have not
+> been moved over yet (§10).
 >
 > Code: `vance-shared/src/main/java/de/mhus/vance/shared/schema/`.
-> Design-Rationale und verworfene Alternativen:
+> Design rationale and rejected alternatives:
 > `planning/archive/schema-migration.md`.
 
-## 1. Wann das hier zuständig ist
+## 1. When this is responsible
 
-**Immer, wenn persistierte Daten umgeschrieben werden müssen**, weil der Code
-eine andere Form erwartet als die DB enthält: ein neuer Enum-Wert, ein
-umbenanntes Feld, ein verschobener Pfad-Prefix, ein Default, der nachgezogen
-werden muss.
+**Whenever persisted data has to be rewritten** because the
+code expects a different form than the DB contains: a new enum value, a
+renamed field, a moved path prefix, a default that has to be
+caught up.
 
-**Anti-Pattern, ab jetzt nicht mehr machen:** ein neuer `@Service` mit
-`@PostConstruct`, der beim Boot jedes Pods über eine Collection läuft und sich
-auf Idempotenz verlässt. Genau das sind die drei Altlasten in
+**Anti-pattern, not to be done any more:** a new `@Service` with
+`@PostConstruct` that runs over a collection at the boot of every pod and relies on
+idempotence. That is exactly the three legacy items in
 `vance-brain/.../bootstrap/` (`TrashPathMigration`,
-`DocumentVersionBackfillMigration`, `ToolHealthVersionBackfillMigration`) — sie
-haben keinen Marker, keine Reihenfolge-Garantie gegenüber ihren Lesern und keine
-Nebenläufigkeits-Sicherung. Neue Migrationen gehen in die Registry (§3).
+`DocumentVersionBackfillMigration`, `ToolHealthVersionBackfillMigration`) — they
+have no marker, no ordering guarantee relative to their readers and no
+concurrency protection. New migrations go into the registry (§3).
 
-Nicht zuständig: Änderungen, die **nur** Konfiguration betreffen (Documents unter
-`_vance/...`, Settings, Recipes). Die haben ihre eigenen Mechanismen
-(Bundled-Defaults-Cascade, Kits, `init-settings.yaml`).
+Not responsible: changes that concern **only** configuration (documents under
+`_vance/...`, settings, recipes). They have their own mechanisms
+(bundled-defaults cascade, kits, `init-settings.yaml`).
 
-## 2. Versions-Modell — linear und abgeleitet
+## 2. Version model — linear and derived
 
-Es gibt **keine** handgepflegte Versionsnummer. Alles fällt aus zwei Quellen:
+There is **no** hand-maintained version number. Everything falls out of two sources:
 
-| Begriff | Woraus |
+| Term | From what |
 |---|---|
-| **Gefordert** | die **letzte** ID, die die registrierten `SchemaMigrationSource`s dieser Anwendung nennen (siehe §3a) |
-| **Aktuell** | die **höchste** Migration-ID mit `APPLIED`- oder `BASELINED`-Marker in `schema_migrations` |
-| **Pending** | alle Registry-IDs **oberhalb** der aktuellen Version, in Registry-Reihenfolge |
+| **Required** | the **last** ID named by the registered `SchemaMigrationSource`s of this application (see §3a) |
+| **Current** | the **highest** migration ID with an `APPLIED` or `BASELINED` marker in `schema_migrations` |
+| **Pending** | all registry IDs **above** the current version, in registry order |
 
-Migration-IDs haben die Form **`YYYY-MM-DD_NNN`** — ISO-Datum des Releases plus
-dreistelliger Counter, innerhalb des Tages ab `_001` gezählt (`2026-08-01_001`,
-`2026-08-01_002`). Dadurch ist lexikographische Ordnung gleich chronologische
-Ordnung, und „aktuelle Version" ist ein direkt lesbarer Wert.
+Migration IDs have the form **`YYYY-MM-DD_NNN`** — ISO date of the release plus a
+three-digit counter, counted within the day from `_001` (`2026-08-01_001`,
+`2026-08-01_002`). This makes lexicographic order equal to chronological
+order, and "current version" is a directly readable value.
 
-Der **Counter ist Pflicht**, auch beim einzigen Skript des Tages — nicht „nur
-wenn es zwei werden". Zwei Gründe: eine einzige ID-Form heißt eine einzige
-Vergleichsregel (kein Sonderfall „bar gegen suffigiert"), und die feste Breite
-hält lexikographisch gleich numerisch (`_002` vor `_010`, was bei `_2`/`_10`
-kippen würde).
+The **counter is mandatory**, even for the only script of the day — not "only
+when there are two". Two reasons: a single ID form means a single
+comparison rule (no special case "bare versus suffixed"), and the fixed width
+keeps lexicographic equal to numeric (`_002` before `_010`, which would
+flip with `_2`/`_10`).
 
-Eine ID ist nach dem Release **unveränderlich** — sie *ist* der `_id` des
-Markers. Umbenennen heißt: die Migration läuft nochmal.
+An ID is **immutable** after the release — it *is* the `_id` of the
+marker. Renaming means: the migration runs again.
 
-### 2.1 Zwei Sonderfälle, beide WARN statt Boot-Fail
+### 2.1 Two special cases, both WARN instead of boot fail
 
-| Situation | Verhalten |
+| Situation | Behavior |
 |---|---|
-| DB hat einen `APPLIED`-Marker, den dieser Build **nicht kennt** (Rollback: neuerer Build hat migriert) | WARN. Der Marker zählt trotzdem in die aktuelle Version, damit nichts doppelt läuft. Die Daten sind schon transformiert — nicht starten macht das nicht rückgängig. |
-| Registry enthält eine Migration **unterhalb** der aktuellen Version ohne Marker (Merge zweier Branches) | WARN mit Nennung der IDs. Sie läuft **nicht** — das Modell ist linear. Wer sie braucht, hängt sie mit einer ID oberhalb der aktuellen Version neu ein. |
+| The DB has an `APPLIED` marker that this build **does not know** (rollback: a newer build migrated) | WARN. The marker still counts into the current version so that nothing runs twice. The data is already transformed — not starting does not undo that. |
+| The registry contains a migration **below** the current version without a marker (merge of two branches) | WARN naming the IDs. It does **not** run — the model is linear. Whoever needs it re-attaches it with an ID above the current version. |
 
-Ein `FAILED`-Marker hebt die Version **nicht** — die Migration ist beim nächsten
-Boot wieder pending und wird erneut versucht.
+A `FAILED` marker does **not** raise the version — the migration is pending again at the next
+boot and is tried again.
 
-### 2.2 Baseline: eine Datenbank ohne jeden Marker
+### 2.2 Baseline: a database without any marker
 
-Findet der Migrator **gar keinen** Marker, läuft **nichts**. Stattdessen wird
-jede Registry-Zeile als `BASELINED` gestempelt und die DB damit auf die aktuelle
-Version gesetzt.
+If the migrator finds **no** marker at all, **nothing** runs. Instead
+every registry row is stamped `BASELINED` and the DB is thereby set to the current
+version.
 
-Begründung: eine Datenbank, die dieses Framework noch nie gesehen hat, ist eine
-**neue** Datenbank — ihre Collections sind vom aktuellen Code geschrieben, also
-haben historische Transformationen dort nichts zu tun. Ohne diese Regel würde
-jeder Erstboot die komplette Registry als No-op durchlaufen, und das wächst mit
-jedem Release.
+Rationale: a database that has never seen this framework is a
+**new** database — its collections were written by the current code, so
+historical transformations have nothing to do there. Without this rule
+every first boot would run through the complete registry as a no-op, and that grows with
+every release.
 
-`BASELINED` ist ein eigener Zustand neben `APPLIED`, kein Synonym: beide zählen
-als erledigt und heben die Version, aber die Historie soll keine Arbeit
-behaupten, die nie stattgefunden hat.
+`BASELINED` is a state of its own next to `APPLIED`, not a synonym: both count
+as done and raise the version, but the history should not claim work that
+never took place.
 
-**Der Preis** ist eine Mehrdeutigkeit: „kein Marker" heißt entweder *neue DB*
-(nichts zu tun) oder *DB von vor dem Framework* (alles zu tun) — von hier aus
-sind die beiden nicht unterscheidbar, und die Regel entscheidet sich für „neu".
-Deshalb steht in der Registry ein **Anker**
-(`BaselineAnchorMigration`, im Brain unter `2026-08-12_001`, im Store unter
-`2026-08-18_001`), der nichts tut und **vor** der ersten
-echten Migration ausgeliefert wurde: sein Erstboot stempelt jede existierende
-Datenbank, danach ist sie „bekannt", und alles Spätere hat eine höhere ID und
-läuft. Ohne den Anker — also mit leerer Registry — bliebe die Version leer, und
-das nächste Release würde erneut baselinen und seine eigene erste Migration
-überspringen.
+**The price** is an ambiguity: "no marker" means either *new DB*
+(nothing to do) or *DB from before the framework* (everything to do) — from here
+the two are indistinguishable, and the rule decides for "new".
+That is why the registry contains an **anchor**
+(`BaselineAnchorMigration`, in the brain under `2026-08-12_001`, in the store under
+`2026-08-18_001`) that does nothing and was shipped **before** the first
+real migration: its first boot stamps every existing
+database, after that it is "known", and everything later has a higher ID and
+runs. Without the anchor — that is, with an empty registry — the version would stay empty, and
+the next release would baseline again and skip its own first migration.
 
-Der Anker ist der Grund, warum eine leere Registry **kein** gültiger Zustand ist,
-sobald das Framework einmal ausgerollt ist.
+The anchor is the reason why an empty registry is **not** a valid state
+once the framework has been rolled out.
 
-Ein `FAILED`-Marker zählt als „schon gesehen": eine DB mit ausschließlich
-fehlgeschlagenen Markern wird **nicht** baselined, sondern migriert.
+A `FAILED` marker counts as "already seen": a DB with only
+failed markers is **not** baselined but migrated.
 
-**`runOnBaseline` — die Ausnahme für einen Fehlgriff, den nichts mehr
-korrigiert.** Eine Registry-Zeile darf markiert werden
-(`new Registered(id, Klasse.class, /*runOnBaseline*/ true)`), womit sie
-beim Baseline-Lauf **ausgeführt** statt nur gestempelt wird — unter der
-gewöhnlichen Lease und **vor** dem Stempeln der übrigen Zeilen (danach lägen
-alle IDs auf oder unter der aktuellen Version, und `applyAll` überspränge sie).
-Der Default bleibt `false`.
+**`runOnBaseline` — the exception for a mistake that nothing
+corrects any more.** A registry row may be marked
+(`new Registered(id, Class.class, /*runOnBaseline*/ true)`), whereupon it is
+**executed** during the baseline run instead of merely stamped — under the
+ordinary lease and **before** stamping the remaining rows (afterwards all
+IDs would lie at or below the current version, and `applyAll` would skip them).
+The default stays `false`.
 
-Wann es gerechtfertigt ist: wenn das Raten „neue DB" **nicht rückholbar** ist.
-Der Fall, der dahintersteht, ist eine Datenbank, die den Anker nie gesehen hat —
-ein wiederhergestelltes Backup, ein Staging-Dump, eine pausierte Installation.
-Ist die Migration dort der einzige Schreiber eines Werts, den der laufende Code
-inzwischen anders liest, bringt das nichts später wieder in Ordnung: kein
-zweiter Boot versucht es erneut, und keine Bedienhandlung im Produkt fasst den
-Wert an. Genau das ist passiert — eine pre-Framework-DB wurde gebaselined und
-behielt `lifecycleType = EPHEMERAL`, wodurch Scheduler und Hooks nie wieder
-platziert wurden, ohne jede Selbstheilung.
+When it is justified: when guessing "new DB" is **not retrievable**.
+The case behind it is a database that never saw the anchor —
+a restored backup, a staging dump, a paused installation.
+If the migration there is the only writer of a value that the running code
+now reads differently, nothing puts it right later: no
+second boot tries again, and no operating action in the product touches the
+value. Exactly that happened — a pre-framework DB was baselined and
+kept `lifecycleType = EPHEMERAL`, so the scheduler and hooks were never placed
+again, without any self-healing.
 
-Die beiden Fehler sind **nicht symmetrisch**: `true` zu sagen kostet eine
-No-op-Query auf einer wirklich neuen Datenbank; `false` fälschlich stehen zu
-lassen kostet eine still fehlkonfigurierte Installation. Ein Default wird daraus
-trotzdem nicht — die Zeile muss auf einer leeren Datenbank billig **und**
-idempotent sein, und die meisten sind weder kritisch noch gratis.
+The two errors are **not symmetric**: saying `true` costs a
+no-op query on a truly new database; wrongly leaving `false` in place
+costs a silently misconfigured installation. It does not become a default anyway
+— the row must be cheap **and** idempotent on an empty database, and
+most are neither critical nor free.
 
-Der Boot sagt es deutlich: eine WARN-Zeile nennt die Migrationen, die trotz
-Baseline liefen, und die abschließende Zeile zählt gestempelte gegen
-ausgeführte.
+The boot says it clearly: a WARN line names the migrations that ran despite
+baseline, and the final line counts stamped against
+executed.
 
-## 3. Eine Migration schreiben
+## 3. Writing a migration
 
-Zwei Schritte, nichts zu registrieren außer einer Zeile.
+Two steps, nothing to register except one line.
 
-**1. Die Klasse** — `de.mhus.vance.shared.schema.migrations`, Namensschema
-`Migrator_<ID_mit_Underscores>_<WasSieTut>` (die ID gespiegelt, damit man vom
-`migrationClass`-Feld des Markers direkt zur Datei greppt), `public` mit `public`
-No-Arg-Konstruktor (neues Package braucht ein `package-info.java` mit
+**1. The class** — `de.mhus.vance.shared.schema.migrations`, naming scheme
+`Migrator_<ID_with_underscores>_<WhatItDoes>` (the ID mirrored so that one can grep from the
+`migrationClass` field of the marker straight to the file), `public` with a `public`
+no-arg constructor (a new package needs a `package-info.java` with
 `@NullMarked`):
 
 ```java
@@ -158,263 +157,262 @@ public final class Migrator_2026_08_01_001_NewSecretSettingsType implements Sche
 }
 ```
 
-**2. Die Registry-Zeile** in `SchemaMigrationService`, unten angehängt:
+**2. The registry line** in `SchemaMigrationService`, appended at the bottom:
 
 ```java
-// in BrainSchemaMigrations bzw. StoreSchemaMigrations — nicht mehr im Service
+// in BrainSchemaMigrations or StoreSchemaMigrations — no longer in the service
 private static final List<Registered> MIGRATIONS = List.of(
         new Registered("2026-08-01_001", Migrator_2026_08_01_001_NewSecretSettingsType.class));
 ```
 
-Migratoren sind **bewusst keine Spring-Beans**: eine Migration wird einmal im
-Leben einer Installation gebraucht, als Bean läge sie danach für immer im
-Bean-Graph. Sie werden über die `Class`-Referenz instanziiert, **erst wenn sie
-pending sind**.
+Migrators are **deliberately not Spring beans**: a migration is needed once in the
+life of an installation, as a bean it would lie in the bean graph forever after. They are
+instantiated via the `Class` reference, **only once they are
+pending**.
 
-### 3.1 Die zwei harten Regeln für den Migrations-Body
+### 3.1 The two hard rules for the migration body
 
-1. **Idempotent.** `up()` muss zweimal laufen können. Der Marker macht einen
-   zweiten Lauf unwahrscheinlich, nicht unmöglich (gestohlenes Lease eines
-   abgestürzten Pods, Retry nach Teilfehler). Deshalb **selbst-leernde Filter**
-   (`type: OLD`, `field exists: false`) statt „alle zählen, dann alle
-   umschreiben".
-2. **Keine Spring-Beans.** Zur Laufzeit der Migration existiert die Schicht über
-   `MongoTemplate` noch nicht (§4). Es gibt `MongoTemplate` im Context und damit
-   Collection-Ebene — **kein** `DocumentService`, `TenantService`,
-   `SettingService`. Das ist die bewusste Gegenleistung für die
-   Reihenfolge-Garantie. Wer Cascade-Logik eines Services braucht, schreibt sie
-   als rohe Query nach oder gehört nicht in eine Migration.
+1. **Idempotent.** `up()` must be able to run twice. The marker makes a
+   second run unlikely, not impossible (stolen lease of a
+   crashed pod, retry after a partial failure). Therefore **self-emptying filters**
+   (`type: OLD`, `field exists: false`) instead of "count all, then rewrite
+   all".
+2. **No Spring beans.** At the runtime of the migration the layer above
+   `MongoTemplate` does not exist yet (§4). There is `MongoTemplate` in the context and thus
+   collection level — **no** `DocumentService`, `TenantService`,
+   `SettingService`. That is the deliberate price for the
+   ordering guarantee. Whoever needs the cascade logic of a service writes it
+   as a raw query or does not belong in a migration.
 
-Der Kontrakt ist klein:
+The contract is small:
 
 ```java
 record SchemaMigrationContext(MongoTemplate mongoTemplate, String migrationId, String ownerId)
 ```
 
-Werfen bricht den ganzen Lauf ab und lässt den Boot scheitern — das ist das
-gewünschte Verhalten für eine Migration, die nicht durchlaufen kann.
+Throwing aborts the whole run and makes the boot fail — that is the
+desired behavior for a migration that cannot run through.
 
-## 3a. Wer welche Migrationen mitbringt
+## 3a. Who brings which migrations
 
-Die **Maschinerie** ist geteilt, die **Liste** nicht. Lease, Marker, Baseline
-und die Einordnung vor der Repository-Schicht sind Eigenschaften von „Spring
-auf Mongo" — der Kit-Store benutzt dieselbe Klasse. Die Migrationen selbst
-aber schreiben *bestimmte* Collections um: die des Brains reichen an
-`documents` und `settings`, die des Stores an `store_*`.
+The **machinery** is shared, the **list** is not. Lease, marker, baseline
+and the placement before the repository layer are properties of "Spring
+on Mongo" — the kit store uses the same class. The migrations themselves
+however rewrite *specific* collections: those of the brain reach
+`documents` and `settings`, those of the store `store_*`.
 
-Deshalb liefert jede Anwendung ihre eigene Liste über die SPI
+Therefore each application supplies its own list via the SPI
 `SchemaMigrationSource`:
 
-| Quelle | Modul | Datenbank |
+| Source | Module | Database |
 |---|---|---|
-| `BrainSchemaMigrations` | `vance-shared`, Paket `braindb` | Brain (Brain + Addons) |
+| `BrainSchemaMigrations` | `vance-shared`, package `braindb` | brain (brain + addons) |
 
-**Die Quelle gehört zur Datenbank, nicht zum Prozess.** Die Brain-Liste liegt
-in `vance-shared`, weil anus dieselbe Datenbank fährt und `vance-brain` nicht
-kennt — und weil die umgeschriebenen Collections dort definiert sind. Ein
-Addon mit eigenen Collections darf eine zweite Quelle beisteuern; gemischt
-wird nach ID.
+**The source belongs to the database, not to the process.** The brain list lies
+in `vance-shared` because anus runs the same database and does not know `vance-brain` —
+and because the rewritten collections are defined there. An
+addon with collections of its own may contribute a second source; mixed
+by ID.
 
-**Nicht** in einem Unterpaket der Maschinerie. Wer `de.mhus.vance.shared.schema`
-scannt, um den Mechanismus zu leihen, würde eine dort liegende Deklaration
-mitnehmen — beim ersten Versuch geschah genau das, und der Store hätte die
-Brain-Registry gegen seine eigene Datenbank gefahren.
+**Not** in a subpackage of the machinery. Whoever scans `de.mhus.vance.shared.schema`
+to borrow the mechanism would take along a declaration lying there —
+on the first attempt exactly that happened, and the store would have run
+the brain registry against its own database.
 
-Drei Dinge scheitern beim Boot statt später:
+Three things fail at boot instead of later:
 
 | | |
 |---|---|
-| Keine Quelle registriert | „nichts zu tun" und „niemand gefragt" sehen gleich aus, und nur eines ist harmlos |
-| Eine Quelle ohne Einträge | dasselbe, benannt |
-| Zwei Quellen mit derselben ID | IDs *sind* die Versionsskala; eine der beiden liefe nie |
+| No source registered | "nothing to do" and "nobody asked" look the same, and only one of them is harmless |
+| A source without entries | the same, named |
+| Two sources with the same ID | IDs *are* the version scale; one of the two would never run |
 
-Das ist die **Umkehrung** der Regel bei `StorageReferenceSource`: dort löscht
-Schweigen, hier überspringt es. Beides zeigt in dieselbe Richtung — der
-Ausgang eines Fehlers muss laut sein.
+That is the **reversal** of the rule at `StorageReferenceSource`: there silence
+deletes, here it skips. Both point in the same direction — the outcome of an error
+must be loud.
 
-## 3b. Wem die Datenbank gehört
+## 3b. Who owns the database
 
-Seit Brain und Store dieselbe Blob-Ablage und dieselbe Migrations-Maschinerie
-benutzen, scheitert ein falscher Connection-String **nicht mehr von selbst**:
-Beide fänden Collections, die sie kennen. Der Brain-Orphan-Sweep liefe über
-die Release-Blobs des Stores, der Store-Migrator stempelte seine IDs auf die
-Zeitachse des Brains.
+Since brain and store use the same blob storage and the same migration machinery,
+a wrong connection string **no longer fails by itself**:
+both would find collections they know. The brain orphan sweep would run over
+the store's release blobs, the store migrator would stamp its IDs onto the
+brain's timeline.
 
-`DatabaseIdentityGuard` schreibt deshalb beim ersten Kontakt eine Zeile
-`database_identity` (`owner: brain | store`) und vergleicht sie bei jedem
-weiteren Start. Passt sie nicht, endet der Boot mit FATAL, bevor ein einziges
-Dokument geschrieben wird.
+`DatabaseIdentityGuard` therefore writes a row `database_identity` (`owner: brain | store`)
+on first contact and compares it at every
+further start. If it does not match, the boot ends with FATAL before a single
+document is written.
 
-Der Besitzer kommt aus einer Bean (`DatabaseOwner`), **nicht** aus einer
-Property: Der Fehler, um den es geht, ist eine kopierte Konfigurationsdatei —
-eine Kennung, die in derselben Datei steht, würde mitkopiert und dem Fehler
-zustimmen.
+The owner comes from a bean (`DatabaseOwner`), **not** from a
+property: the error at issue is a copied configuration file —
+an identifier standing in the same file would be copied along and would agree with the error.
 
-**Bestandsdatenbanken.** Eine Kennung kann man erst prüfen, wenn es sie gibt;
-jede Datenbank, die älter ist als diese Schranke, ist unbeansprucht, und ohne
-weiteres Zutun würde der erste startende Prozess sie für sich eintragen — auch
-der falsche. Genau das ist beim ersten Versuch passiert (der Store hat eine
-Brain-Datenbank beansprucht und dort leere `store_*`-Collections plus einen
-fremden Migrations-Marker hinterlassen). Deshalb nennt jeder Besitzer über
-`foreignCollections()` ein paar Collections, die *nur die anderen* anlegen;
-sind sie da, wird nicht beansprucht, sondern abgebrochen. Die Liste muss nicht
-vollständig sein — sie muss die Datenbanken erwischen, die es wirklich gibt.
+**Existing databases.** An identifier can be checked only once it exists;
+every database older than this barrier is unclaimed, and without
+further action the first process to start would register it for itself — the wrong one too. That is exactly what
+happened on the first attempt (the store claimed a
+brain database and left empty `store_*` collections plus a
+foreign migration marker there). Therefore every owner names via
+`foreignCollections()` a few collections that *only the others* create;
+if they are there, it does not claim but aborts. The list does not have to be
+complete — it has to catch the databases that really exist.
 
-## 4. Reihenfolge-Garantie
+## 4. Ordering guarantee
 
-`DatabaseGateOrderingPostProcessor` (ein `BeanFactoryPostProcessor`) hängt an
-**jede** Spring-Data-Mongo-Repository-Bean-Definition ein `depends-on` auf die
-Schranken, die der Kontext mitbringt: `databaseIdentityGuard` und
-`schemaMigrationService`. Beide sind einzeln optional — der Auslieferungsdienst
-trägt die Schranke ohne den Migrator. Der Migrator selbst hängt per
-`@DependsOn` an der Schranke: eine Datenbank umzuformen, bevor man weiß, wem
-sie gehört, wäre die schlechtestmögliche Reihenfolge dieser beiden Fragen.
+`DatabaseGateOrderingPostProcessor` (a `BeanFactoryPostProcessor`) attaches to
+**every** Spring Data Mongo repository bean definition a `depends-on` on the
+barriers that the context brings: `databaseIdentityGuard` and
+`schemaMigrationService`. Both are individually optional — the delivery service
+carries the barrier without the migrator. The migrator itself hangs via
+`@DependsOn` on the barrier: reshaping a database before knowing who owns
+it would be the worst possible order of these two questions.
 
 ```
 MongoTemplate / MongoDatabaseFactory
         ↓
-DatabaseIdentityGuard    ← @PostConstruct: ist das überhaupt unsere Datenbank?
+DatabaseIdentityGuard    ← @PostConstruct: is this our database at all?
         ↓
-SchemaMigrationService   ← @PostConstruct: hier laufen die Migrationen
+SchemaMigrationService   ← @PostConstruct: the migrations run here
         ↓
-alle Mongo-Repositories
+all Mongo repositories
         ↓
-alle Services, Controller, Caches, Boot-Loader
+all services, controllers, caches, boot loaders
 ```
 
-Damit gilt: **kein Service liest je eine Form, die noch nicht migriert ist** —
-und **niemand muss `@DependsOn` schreiben**. Die Anforderung kann in einem neuen
-Service nicht vergessen werden.
+Thus the following holds: **no service ever reads a shape that is not yet migrated** —
+and **nobody has to write `@DependsOn`**. The requirement cannot be forgotten in a new
+service.
 
-Gematcht wird über den Bean-Definition-Klassennamen
-(`MongoRepositoryFactoryBean`), nicht über Bean-*Typen*: Typauflösung in einem
-`BeanFactoryPostProcessor` würde Factory-Beans instanziieren. Sollte Spring Data
-die Klasse umbenennen, kommt eine WARN-Zeile statt stillschweigend verlorener
-Ordnung.
+Matching is done via the bean definition class name
+(`MongoRepositoryFactoryBean`), not via bean *types*: type resolution in a
+`BeanFactoryPostProcessor` would instantiate factory beans. Should Spring Data
+rename the class, a WARN line appears instead of silently lost
+ordering.
 
-## 5. Nebenläufigkeit
+## 5. Concurrency
 
-| Fall | Wer löst es |
+| Case | Who solves it |
 |---|---|
-| **neu gegen neu** — N Pods booten gleichzeitig | dieses Framework: Lease in `schema_migration_lock` + Marker pro Migration |
-| **alt gegen neu** — ein alter Pod schreibt noch die alte Form | **nicht** dieses Framework, sondern die externe Deploy-Choreografie (§7) |
+| **new against new** — N pods boot at the same time | this framework: lease in `schema_migration_lock` + marker per migration |
+| **old against new** — an old pod still writes the old shape | **not** this framework, but the external deploy choreography (§7) |
 
-Ablauf eines Laufs:
+Sequence of a run:
 
-1. Marker lesen, aktuelle Version bestimmen, Pending ableiten.
-2. Ist nichts pending → **fertig, ohne den Lock anzufassen**. (Deshalb ist der
-   Lauf auch als manueller Ops-Trigger auf einem laufenden System gefahrlos.)
-3. Lease per `findAndModify`-CAS nehmen. Hält ein anderer Pod ihn, wird
-   gewartet — er erledigt die Arbeit womöglich für uns (Normalfall beim
-   Scale-up). Kommt der Lease bis `lock-wait` nicht → **Boot-Fail**: dass die DB
-   den geforderten Stand erreicht hat, ist dann nicht belegt.
-4. Unter dem Lease **Marker erneut lesen** (ein Vorgänger-Pod kann Teile erledigt
-   haben), dann in Reihenfolge anwenden. Lease wird **zwischen** den Migrationen
-   erneuert; ist er weg, wird abgebrochen statt parallel migriert.
-5. Lease freigeben (auch im Fehlerfall).
+1. Read markers, determine current version, derive pending.
+2. If nothing is pending → **done, without touching the lock**. (That is why the
+   run is also harmless as a manual ops trigger on a running system.)
+3. Take the lease via `findAndModify` CAS. If another pod holds it, wait —
+   it may be doing the work for us (normal case on
+   scale-up). If the lease does not come within `lock-wait` → **boot fail**: that the DB
+   has reached the required state is then not proven.
+4. Under the lease **read markers again** (a predecessor pod may have done parts),
+   then apply in order. The lease is renewed **between** the migrations; if it is gone,
+   the run aborts instead of migrating in parallel.
+5. Release the lease (also in the failure case).
 
-Die Lease-TTL (Default 15 min) sichert gegen einen **abgestürzten** Pod, sie ist
-kein Zeitbudget für den Lauf. Eine *einzelne* Migration jenseits der TTL kann den
-Lease verlieren — genau darum ist Idempotenz Pflicht (§3.1).
+The lease TTL (default 15 min) protects against a **crashed** pod, it is
+not a time budget for the run. A *single* migration beyond the TTL can lose the
+lease — exactly why idempotence is mandatory (§3.1).
 
-## 6. Kompatibilitäts-Leiter (verbindliche Konvention)
+## 6. Compatibility ladder (binding convention)
 
-Jede Schema-Änderung fällt in genau eine Stufe. Das ist die eigentliche
-Versicherung — **nicht** der Migrator:
+Every schema change falls into exactly one stage. That is the actual
+insurance — **not** the migrator:
 
-| Stufe | Was zu tun ist |
+| Stage | What to do |
 |---|---|
-| **additiv** (neues Feld, neue Collection) | **frei**, keine Zeremonie. Nur tolerantes Lesen: Defaults, `@JsonAlias`, keine `FAIL_ON_UNKNOWN_PROPERTIES` |
-| **breaking, Downtime ok** | Deployment quiesced vorher (`replicas=0`), dann migrieren. Kein Live-Backfill → Lost-Update definitorisch ausgeschlossen |
-| **breaking, Zero-Downtime Pflicht** | 3-Release-Dual-Write-Tanz: alt bleibt Autorität, neu additiv mitschreiben, backfillen, erst im Folge-Release Lese-Autorität kippen, dann alt löschen. **Erst bauen, wenn ein Endpunkt wirklich nicht abschaltbar ist** |
+| **additive** (new field, new collection) | **free**, no ceremony. Only tolerant reading: defaults, `@JsonAlias`, no `FAIL_ON_UNKNOWN_PROPERTIES` |
+| **breaking, downtime ok** | Deployment quiesced beforehand (`replicas=0`), then migrate. No live backfill → lost update excluded by definition |
+| **breaking, zero downtime mandatory** | 3-release dual-write dance: old stays authority, write new additively alongside, backfill, only in the follow-up release flip the read authority, then delete old. **Build only when an endpoint really cannot be switched off** |
 
-**Regel für Renames:** nie „A → B in place", sondern B additiv anlegen, dual
-schreiben, backfillen, A im Folge-Release entfernen.
+**Rule for renames:** never "A → B in place", but create B additively, write
+dually, backfill, remove A in the follow-up release.
 
-Ein neuer Enum-**Wert** wird **angehängt, nie eingeschoben** — falls irgendwo
-nach Ordinal serialisiert wird, bleibt die Reihenfolge stabil.
+A new enum **value** is **appended, never inserted** — in case anything
+is serialized by ordinal somewhere, the order stays stable.
 
-## 7. Verhältnis zum Deployment
+## 7. Relation to deployment
 
-Der Migrator koordiniert seinen eigenen Rollout **nicht**. Er migriert immer und
-vertraut darauf, dass die Vorbedingung draußen hergestellt wurde:
+The migrator does **not** coordinate its own rollout. It always migrates and
+trusts that the precondition was established outside:
 
-- **Non-breaking:** stumpfes Rolling-Update, der Migrator läuft additiv auf den
-  neuen Pods. Deckt die große Mehrheit der Releases.
-- **Breaking:** das Deploy-Tooling quiesced die Alt-Schreiber **vorher**, dann
-  neue Pods hoch — der erste migriert gegen eine ruhende DB, der Rest überspringt
-  via Marker.
+- **Non-breaking:** a plain rolling update, the migrator runs additively on the
+  new pods. Covers the large majority of releases.
+- **Breaking:** the deploy tooling quiesces the old writers **beforehand**, then
+  new pods up — the first migrates against a resting DB, the rest skips
+  via marker.
 
-Der Migrationsstand wird dafür direkt aus `schema_migrations` gelesen; es gibt
-(noch) kein REST-/CLI-Surface (§10).
+The migration state is read for this directly from `schema_migrations`; there is
+(not yet) a REST/CLI surface (§10).
 
 ## 8. Collections
 
-`schema_migrations` — ein Dokument pro Migration, Marker **und** Historie:
+`schema_migrations` — one document per migration, marker **and** history:
 
 ```
-{ _id:            "2026-08-01_001",                // Migration-ID
-  status:         "APPLIED" | "BASELINED" | "FAILED",  // APPLIED/BASELINED = erledigt
+{ _id:            "2026-08-01_001",                // migration ID
+  status:         "APPLIED" | "BASELINED" | "FAILED",  // APPLIED/BASELINED = done
   migrationClass: "de.mhus…Migrator_2026_08_01_…",
   appliedAt:      ISODate,
   appliedByPod:   "<host>/<uuid8>",
   durationMs:     1234,
-  error:          "IllegalStateException: …" }     // nur bei FAILED
+  error:          "IllegalStateException: …" }     // only on FAILED
 ```
 
-`database_identity` — genau eine Zeile (`_id: "identity"`), siehe §3b:
+`database_identity` — exactly one row (`_id: "identity"`), see §3b:
 
 ```
 { _id: "identity", owner: "brain" | "store", claimedAt: ISODate, claimedBy: "<host>" }
 ```
 
-`schema_migration_lock` — genau eine Zeile (`_id: "global"`), Migrationen sind
-pro Datenbank:
+`schema_migration_lock` — exactly one row (`_id: "global"`), migrations are
+per database:
 
 ```
 { _id: "global", owner: "<host>/<uuid8>", acquiredAt: ISODate, expiresAt: ISODate }
 ```
 
-Bewusst **nicht** der `cluster_master`-Lease: die Master-Election ist
-Scheduler-Politik und liest selbst fachliche Daten — eine Migration darf nicht
-davon abhängen, wer Master werden *will*.
+Deliberately **not** the `cluster_master` lease: the master election is
+scheduler policy and itself reads domain data — a migration must not depend
+on who *wants* to become master.
 
-## 9. Konfiguration & Boot-Verhalten
+## 9. Configuration & boot behavior
 
 `vance.schema.*`:
 
-| Property | Default | Wirkung |
+| Property | Default | Effect |
 |---|---|---|
-| `migrate-on-boot` | `true` | Lauf beim Context-Start. `false` übergibt den Lauf der externen Choreografie — der Prozess bootet dann gegen eine möglicherweise nicht migrierte DB. |
-| `lock-ttl` | `15m` | Lease-Dauer; Sicherung gegen abgestürzte Pods |
-| `lock-wait` | `5m` | Wartezeit auf einen fremden Lease, dann Boot-Fail |
-| `lock-poll-interval` | `2s` | Poll-Intervall beim Warten |
+| `migrate-on-boot` | `true` | Run at context start. `false` hands the run to the external choreography — the process then boots against a possibly unmigrated DB. |
+| `lock-ttl` | `15m` | Lease duration; protection against crashed pods |
+| `lock-wait` | `5m` | Wait time for a foreign lease, then boot fail |
+| `lock-poll-interval` | `2s` | Poll interval while waiting |
 
-Boot-Ausgänge:
+Boot outcomes:
 
-| Ergebnis | Verhalten |
+| Result | Behavior |
 |---|---|
-| nichts pending | Millisekunden-No-op, DEBUG-Log, kein Lock-Zugriff |
-| Migrationen angewandt | INFO mit IDs und neuer Version |
-| ein anderer Pod war schneller | INFO, kein eigener Lauf |
-| Migration wirft | `FAILED`-Marker (best effort) + `SchemaMigrationException` → **Context-Fail, Brain wird nicht ready** |
-| Lease verloren / Wartezeit abgelaufen | `SchemaMigrationException` → Context-Fail |
+| nothing pending | millisecond no-op, DEBUG log, no lock access |
+| migrations applied | INFO with IDs and new version |
+| another pod was faster | INFO, no run of its own |
+| migration throws | `FAILED` marker (best effort) + `SchemaMigrationException` → **context fail, brain does not become ready** |
+| lease lost / wait time expired | `SchemaMigrationException` → context fail |
 
-Fail-fast ist gleichzeitig das **Kompatibilitäts-Gate**: ein separates
-Read-only-Gate braucht es nicht.
+Fail-fast is at the same time the **compatibility gate**: a separate
+read-only gate is not needed.
 
-## 10. Bewusst draußen
+## 10. Deliberately outside
 
-- **Kein `down()` / kein Rollback.** Eine Rückwärts-Migration ist bei gemischten
-  Shapes kaum korrekt formulierbar; der Weg zurück ist ein Restore oder eine neue
-  Vorwärts-Migration.
-- **Kein Lese-API** (REST/CLI) für den Migrationsstand — das Deploy-Tooling liest
-  `schema_migrations` direkt. Kommt, wenn ein Aufrufer da ist.
-- **Keine Config-File-Migrationen** (Liquibase-Stil). Klassen sind mächtiger und
-  brauchen kein zweites Format.
-- **Registry-Integrität wird im Test geprüft**, nicht auf jedem Boot:
-  `SchemaMigrationRegistryTest` sichert eindeutige, aufsteigende,
-  ISO-datierte und instanziierbare Einträge. Verstoß = roter Build.
-- **Umzug der drei Bestands-Backfills** (§1) ist ein eigener Track. Achtung: die
-  nutzen heute Services und müssen dafür auf rohe Collection-Arbeit umgeschrieben
-  werden (§3.1).
+- **No `down()` / no rollback.** A backward migration can hardly be formulated correctly with mixed
+  shapes; the way back is a restore or a new
+  forward migration.
+- **No read API** (REST/CLI) for the migration state — the deploy tooling reads
+  `schema_migrations` directly. Comes when there is a caller.
+- **No config-file migrations** (Liquibase style). Classes are more powerful and
+  need no second format.
+- **Registry integrity is checked in the test**, not at every boot:
+  `SchemaMigrationRegistryTest` ensures unique, ascending,
+  ISO-dated and instantiable entries. Violation = red build.
+- **Moving the three existing backfills** (§1) is a track of its own. Note: they
+  use services today and must be rewritten to raw collection work for that
+  (§3.1).
