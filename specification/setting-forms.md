@@ -480,7 +480,7 @@ The Vue component `FormFields.vue` from the wizard system is reused **unchanged*
 
 ### Style
 
-As [web-ui §7](web-ui.md#7-ui-consistency): only `VButton`, `VInput`, `VTextarea`, `VSelect`, `VCheckbox`, `VPassword`, `VAlert`, `VCard` from the component library. No DaisyUI classes outside `src/components/`.
+As [web-ui §7](web-ui.md#7-ui-style-guide): only `VButton`, `VInput`, `VTextarea`, `VSelect`, `VCheckbox`, `VPassword`, `VAlert`, `VCard` from the component library. No DaisyUI classes outside `src/components/`.
 
 ---
 

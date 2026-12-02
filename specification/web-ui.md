@@ -1,422 +1,421 @@
-# Vancetope Web-UI — Spezifikation
+# Vancetope Web UI — Specification
 
-> Status: v1 Initial Draft. Diese Spec ist verbindlich für die Entwicklung der Web-UI unter `repos/vance/client/` (Symlink `client_web/`).
+> Status: v1 initial draft. This spec is binding for the development of the web UI under `repos/vance/client/` (symlink `client_web/`).
 
-## 1. Ziele und Abgrenzung
+## 1. Goals and scope
 
-Vancetope bekommt eine Browser-basierte UI als Ergänzung zu den bestehenden CLI-Clients (`vance-cli` v1, `vance-foot` v2). Die Web-UI ist ein separater Client, der **nicht** Feature-Parität mit den CLIs anstrebt. Sie nutzt das bestehende Backend (`vance-brain`) über REST und WebSocket.
+Vancetope gets a browser-based UI as a complement to the existing CLI clients (`vance-cli` v1, `vance-foot` v2). The web UI is a separate client that does **not** aim for feature parity with the CLIs. It uses the existing backend (`vance-brain`) via REST and WebSocket.
 
-**Was die Web-UI ist:**
-- **Ein Arbeitsbereich plus eine Reihe eigenständiger Seiten.** Der Arbeitsbereich (Landing, Cortex, Chat, Inbox, Documents) ist *eine* Anwendung mit Routen; alles Seltenere — Profil, Scopes, Nutzer, Werkzeuge, Insights, Runs — bleibt ein eigener HTML-Entry. Der Schnitt folgt der Nutzungshäufigkeit, nicht einer Architektur-Idee: §3.
-- Fokus auf visuelle Übersichten (Inbox, Process-Tree, Document-Liste) und auf Chat als Live-Erlebnis.
-- Eingangstor für nicht-technische Mit-User in einem Tenant.
+**What the web UI is:**
+- **One workspace plus a series of standalone pages.** The workspace (landing, Cortex, chat, inbox, documents) is *one* application with routes; everything rarer — profile, scopes, users, tools, insights, runs — stays a separate HTML entry. The cut follows frequency of use, not an architecture idea: §3.
+- Focus on visual overviews (inbox, process tree, document list) and on chat as a live experience.
+- Entry gate for non-technical co-users in a tenant.
 
-**Was die Web-UI explizit nicht ist (v1):**
-- Kein Echtzeit-Status-Mirror der gesamten Backend-Welt — Live-Updates gibt es **ausschließlich im Chat**. Andere Editoren zeigen den Stand zum Zeitpunkt des Page-Loads und werden manuell refresht.
-- Kein Cross-Tab-State-Sharing. Jeder Browser-Tab ist isoliert.
-- Keine Offline-Fähigkeiten, kein Service-Worker, kein PWA-Manifest.
-- Kein eigenes Auth-System. Ausschließlich JWT vom `/brain/{tenant}/access/{username}`-Endpoint.
+**What the web UI explicitly is not (v1):**
+- No real-time status mirror of the whole backend world — live updates exist **exclusively in the chat**. Other editors show the state at the time of page load and are refreshed manually.
+- No cross-tab state sharing. Every browser tab is isolated.
+- No offline capabilities, no service worker, no PWA manifest.
+- No auth system of its own. Exclusively JWT from the `/brain/{tenant}/access/{username}` endpoint.
 
-Die bewusste Asymmetrie zur CLI: `vance-foot` hat Live-Updates für alles über WebSocket. Die Web-UI hat das nur für Chat. Das ist v1-Scope und wird in Folge-Versionen ggf. erweitert.
+The deliberate asymmetry to the CLI: `vance-foot` has live updates for everything via WebSocket. The web UI has that only for chat. That is v1 scope and may be extended in follow-up versions.
 
-## 2. Architektur
+## 2. Architecture
 
-### 2.1 Repository-Layout
+### 2.1 Repository layout
 
 ```
-repos/vance/client/                          (Workbench-Symlink: vance-wb/client_web)
+repos/vance/client/                          (workbench symlink: vance-wb/client_web)
 ├── pnpm-workspace.yaml
-├── package.json                             (Root, devDeps + Workspace-Scripts)
-├── tsconfig.base.json                       (gemeinsame Compiler-Optionen)
-├── tsconfig.json                            (Project References)
+├── package.json                             (root, devDeps + workspace scripts)
+├── tsconfig.base.json                       (common compiler options)
+├── tsconfig.json                            (project references)
 └── packages/
     ├── generated/        @vance/generated
     ├── shared/           @vance/shared
     └── vance-face/       @vance/vance-face
 ```
 
-**Workspace-Tool:** pnpm. Kein Turbo, kein Nx, keine Build-Orchestrierung außerhalb der pnpm-eigenen Filter (`pnpm --filter @vance/shared build`). Build-Reihenfolge ergibt sich aus den `dependencies`-Einträgen.
+**Workspace tool:** pnpm. No Turbo, no Nx, no build orchestration outside pnpm's own filters (`pnpm --filter @vance/shared build`). The build order results from the `dependencies` entries.
 
-**Referenz:** `nimbus-wb/client_world` setzt dasselbe Pattern um (ohne den Engine-Teil) und dient als praktische Vorlage.
+**Reference:** `nimbus-wb/client_world` implements the same pattern (without the engine part) and serves as a practical template.
 
-### 2.2 Package-Verantwortlichkeiten
+### 2.2 Package responsibilities
 
-| Package | Scope | Inhalt |
+| Package | Scope | Content |
 |---|---|---|
-| `@vance/generated` | DTOs aus Java | TypeScript-Interfaces, generiert vom Maven-Plugin aus `vance-api`. Manuell gepflegter `index.ts`. Keine Logik. |
-| `@vance/shared` | Client-Logik (UI-frei) | JWT-Storage, Refresh-Flow, REST-Client, WS-Connection-Manager, Persistence-Helpers. **Kein Vue, kein Tailwind.** Wiederverwendbar für späteren Electron-/Mobile-Client. |
-| `@vance/vance-face` | Web-UI | Vue 3 + Vite + Tailwind + DaisyUI. Ein Arbeitsbereich-Entry mit Routen (vue-router) plus ein HTML-Entry je Einzelseite — siehe §3. Komponenten und Composables intern wiederverwendet. |
+| `@vance/generated` | DTOs from Java | TypeScript interfaces, generated by the Maven plugin from `vance-api`. Manually maintained `index.ts`. No logic. |
+| `@vance/shared` | Client logic (UI-free) | JWT storage, refresh flow, REST client, WS connection manager, persistence helpers. **No Vue, no Tailwind.** Reusable for a later Electron/mobile client. |
+| `@vance/vance-face` | Web UI | Vue 3 + Vite + Tailwind + DaisyUI. One workspace entry with routes (vue-router) plus one HTML entry per standalone page — see §3. Components and composables reused internally. |
 
-### 2.3 Dependency-Regeln (hart)
+### 2.3 Dependency rules (hard)
 
-| Package | Darf abhängen von |
+| Package | May depend on |
 |---|---|
-| `@vance/generated` | nichts (keine Runtime-Deps) |
+| `@vance/generated` | nothing (no runtime deps) |
 | `@vance/shared` | `@vance/generated` |
-| `@vance/vance-face` | `@vance/shared` (transitiv `@vance/generated`) |
+| `@vance/vance-face` | `@vance/shared` (transitively `@vance/generated`) |
 
-**`@vance/vance-face` darf keinen direkten REST- oder WebSocket-Code enthalten.** Alle Netzwerk-Aufrufe gehen durch `@vance/shared`. Damit bleibt `@vance/shared` der einzige Ort für Auth-Header-Setzung, Reconnect-Logik und URL-Konstanten.
+**`@vance/vance-face` must contain no direct REST or WebSocket code.** All network calls go through `@vance/shared`. Thereby `@vance/shared` stays the only place for auth header setting, reconnect logic and URL constants.
 
-## 3. Editor-Inventar und Kanal-Mapping
+## 3. Editor inventory and channel mapping
 
-Die Oberfläche zerfällt in **zwei Klassen**, und die Grenze ist die Häufigkeit, mit der ein Mensch
-dorthin wechselt.
+The surface falls into **two classes**, and the boundary is the frequency with which a human switches
+there.
 
-**Der Arbeitsbereich** — Landing, Cortex, Chat, Inbox, Documents — ist *eine* Anwendung
-(`index.html`) mit Routen. Zwischen diesen fünf springt man den ganzen Tag; jeder Sprung war früher
-ein voller Seitenaufbau, inklusive abgerissenem WebSocket, was die Anwesenheit dieses Nutzers **bei
-allen anderen** flackern ließ. Als Routen kostet ein Wechsel nichts.
+**The workspace** — landing, Cortex, chat, inbox, documents — is *one* application
+(`index.html`) with routes. Between these five one jumps all day; every jump was formerly
+a full page build, including a torn-down WebSocket, which made the presence of this user flicker **for
+all others**. As routes a switch costs nothing.
 
-**Die Einzelseiten** — Profil, Settings, Nutzer, Insights,
-Runs, Connected Accounts, OAuth-Provider, die OAuth-Consent-Seite, die Addon-Area — bleiben je ein eigenes Top-Level-HTML.
-Dorthin wechselt man wenige Male am Tag, und der vollständige Abbau beim Verlassen ist dort ein
-Vorteil.
+**The standalone pages** — profile, settings, users, insights,
+runs, connected accounts, OAuth providers, the OAuth consent page, the add-on area — each remain a top-level HTML of their own.
+One switches there a few times a day, and the complete teardown on leaving is an
+advantage there.
 
-**Der Login** (`login.html`) ist bewusst weder das eine noch das andere: er ist die einzige
-Oberfläche, die booten muss, *wenn die andere es nicht kann*. Er trägt kein Addon-Manifest, keine
-Kind-Registry, keinen WebSocket und keinen Tenant — ein Fehler im Arbeitsbereich-Bundle sperrt damit
-niemanden aus.
+**The login** (`login.html`) is deliberately neither the one nor the other: it is the only
+surface that has to boot *when the other cannot*. It carries no add-on manifest, no
+kind registry, no WebSocket and no tenant — an error in the workspace bundle thereby locks out
+nobody.
 
-**Namensregel:** was an `/` hängt, heißt `index.html`. Der Arbeitsbereich bedient `/`, trägt also
-diesen Namen; der Login, der `/` verliert, heißt nach dem, was er tut. Das ist keine Kosmetik — die
-nginx-Direktiven `index` und `try_files` zeigen ohnehin dorthin, sodass der Umbau die
-Server-Konfiguration **nicht** angefasst hat.
+**Naming rule:** what hangs on `/` is called `index.html`. The workspace serves `/`, so carries
+this name; the login, which loses `/`, is named after what it does. That is no cosmetics — the
+nginx directives `index` and `try_files` point there anyway, so the rework did **not** touch the
+server configuration.
 
-Die verbindliche Liste:
+The binding list:
 
-| Editor | Adresse | Kanal | Live | Zweck |
+| Editor | Address | Channel | Live | Purpose |
 |---|---|---|---|---|
-| Login | `/login.html` | REST | – | Tenant-/User-Eingabe, Token-Mint, Weiterleitung auf `?next=`. Eigenes Bundle — siehe oben. |
-| Landing | `/` | REST | – | Startseite des Arbeitsbereichs: gemerkte Dokumente, Editor-Liste, Addon-Kacheln (gefiltert nach Mandanten-Rolle via `minRole`; Insights/Users ab Rolle ADMIN, Settings/Runs nach UI-Level). Route, kein eigener Entry — sie ist der Knotenpunkt, über den man zwischen den Editoren wechselt. |
-| Chat | `/chat` | **WS** + REST (History) | ✅ | Session-Chat mit dem Brain. Picker- und Live-Mode (siehe §6). Eine WS-Connection pro Tab. Streaming-Response. History-Snapshot beim Mount via REST. |
-| Inbox | `/inbox` | REST | – | Drei-Spalten-Layout (Sidebar: Inbox / Tags / Archive / Team-Inbox je Team · Item-Liste · Item-Detail mit type-spezifischer Action-Bar — APPROVAL: Yes/No · DECISION: option-buttons · FEEDBACK: textarea+Send · plus Insufficient-Info / Undecidable / Delegate-Modal / Archive / Dismiss). Team-Inbox zeigt items anderer Team-Mitglieder (eigene Items leben in „Inbox"). |
-| Documents | `/documents` | REST | – | Multi-Projekt-**Explorer**: Projekt-Sidebar + Ordner-Navigation (virtuelle Pfade) + Datei-Metadaten-Liste. Rendert **keine** Bodies — Zeilen-Klick öffnet das Dokument in Cortex. Multi-Select (Dateien **und** Ordner) mit Bulk-Aktionen (ZIP-Export gestreamt, Verschieben, Papierkorb — Ordner-Ops server-seitig chunked/cursor-basiert mit Fortschritt/Abbruch), Per-Zeilen-„⋯"-Menü (Auspacken bei ZIP, Umbenennen, Löschen), Finder-Drag&Drop-Upload und „+ Ordner" (virtuell). |
-| Cortex | `/cortex` | **WS** + REST | ✅ (Chat) | Vereinte Chat + Document + Execute-Arbeitsumgebung pro Projekt. Eintritt aus dem Chat via *"In Cortex öffnen"* sowie direkt aus dem Datei-Explorer. File-Tree + Tabs mit dynamischem Doc-Type-Dispatch (kind-registry + hand-rolled Bindings) + persistentes Chat-Panel mit Help-Sub-Tab. **`kind: application`-Manifests öffnen direkt als immersiver App-View** (Calendar / Kanban / Slideshow Federation-Bundles via `application:<type>`-Kind-Registry-Eintrag) — kein separater Entry mehr, siehe doc-kind-application §7. Run-Button für `.js`/`.py` mit Live-Log; Validate + Hactar als JS-only-Aktionen. Spec: [cortex.md](cortex.md). **Ersetzt das frühere `scripts.html`**, das ersatzlos gestrichen wurde. |
-| Profil | `/profile.html` | REST | – | Self-service Profil des eingeloggten Users: Identität, per-user Präferenzen (`webui.*` + `chat.language` + `display.timezone`), Speech-Settings, Team-Mitgliedschaften (read-only) sowie admin-getriggerte Aktionen (Model-Catalog Refresh/Discover). Details in §3.1. |
+| Login | `/login.html` | REST | – | Tenant/user input, token mint, redirect to `?next=`. Bundle of its own — see above. |
+| Landing | `/` | REST | – | Start page of the workspace: remembered documents, editor list, add-on tiles (filtered by tenant role via `minRole`; insights/users from role ADMIN, settings/runs by UI level). A route, no entry of its own — it is the junction via which one switches between the editors. |
+| Chat | `/chat` | **WS** + REST (history) | ✅ | Session chat with the brain. Picker and live mode (see §6). One WS connection per tab. Streaming response. History snapshot on mount via REST. |
+| Inbox | `/inbox` | REST | – | Three-column layout (sidebar: inbox / tags / archive / team inbox per team · item list · item detail with type-specific action bar — APPROVAL: yes/no · DECISION: option buttons · FEEDBACK: textarea+send · plus insufficient-info / undecidable / delegate modal / archive / dismiss). The team inbox shows items of other team members (own items live in "Inbox"). |
+| Documents | `/documents` | REST | – | Multi-project **explorer**: project sidebar + folder navigation (virtual paths) + file metadata list. Renders **no** bodies — a row click opens the document in Cortex. Multi-select (files **and** folders) with bulk actions (ZIP export streamed, move, trash — folder ops server-side chunked/cursor-based with progress/abort), per-row "⋯" menu (unpack for ZIP, rename, delete), Finder drag&drop upload and "+ Folder" (virtual). |
+| Cortex | `/cortex` | **WS** + REST | ✅ (chat) | Unified chat + document + execute working environment per project. Entry from the chat via *"Open in Cortex"* as well as directly from the file explorer. File tree + tabs with dynamic doc type dispatch (kind registry + hand-rolled bindings) + persistent chat panel with help sub-tab. **`kind: application` manifests open directly as an immersive app view** (calendar / kanban / slideshow federation bundles via `application:<type>` kind registry entry) — no separate entry any more, see doc-kind-application §7. Run button for `.js`/`.py` with live log; validate + Hactar as JS-only actions. Spec: [cortex.md](cortex.md). **Replaces the former `scripts.html`**, which was deleted without replacement. |
+| Profile | `/profile.html` | REST | – | Self-service profile of the logged-in user: identity, per-user preferences (`webui.*` + `chat.language` + `display.timezone`), speech settings, team memberships (read-only) as well as admin-triggered actions (model catalog refresh/discover). Details in §3.1. |
 
-**Regel:** Neue Editoren folgen demselben Pattern. Wenn ein neuer Editor Live-Updates braucht, wird er WS-fähig — und es muss begründet werden, warum REST nicht reicht. Ohne Begründung bleibt es REST.
+**Rule:** new editors follow the same pattern. If a new editor needs live updates, it becomes WS-capable — and it must be justified why REST does not suffice. Without justification it stays REST.
 
-**Wo ein neuer Editor hingehört:** in den Arbeitsbereich, wenn man aus ihm heraus regelmäßig in einen
-anderen der fünf wechselt; sonst eine eigene Seite. Die Frage ist nicht „ist er wichtig", sondern
-„wird er *im Wechsel* benutzt".
+**Where a new editor belongs:** in the workspace, if one regularly switches from it into
+another of the five; otherwise a page of its own. The question is not "is it important", but
+"is it used *in alternation*".
 
-### 3.0a Was der Arbeitsbereich verlangt
+### 3.0a What the workspace demands
 
-Fünf Regeln, jede aus einem Fehler entstanden, der ohne sie wieder entsteht.
+Five rules, each arisen from an error that arises again without it.
 
-**1. Der Router besitzt den Pfad, der Editor besitzt seine Query — aber geschrieben wird durch den
-Router.** Jeder Editor verwaltet seinen URL-Zustand selbst (Cortex seine offenen Tabs, Chat seine
-Session, Inbox den gewählten Thread). *Was* in der Query steht, entscheidet er; *wie* sie in die
-Adresse kommt, nicht: `pushUrl`/`replaceUrl` aus `platform/navigate.ts`. Ein rohes
-`history.pushState(null, …)` überschreibt den Zustandsblock, den vue-router auf jedem History-Eintrag
-führt — danach zeigt die Adresszeile das eine und der Router erinnert sich an das andere, und der
-Zurück-Knopf stellt seine Erinnerung wieder her. Gemessen: Chat mit Session verlassen und
-zurückkommen ergab `/chat` ohne Session, der Chat kam leer hoch.
+**1. The router owns the path, the editor owns its query — but writing goes through the
+router.** Every editor manages its URL state itself (Cortex its open tabs, chat its
+session, inbox the selected thread). *What* stands in the query it decides; *how* it gets into the
+address it does not: `pushUrl`/`replaceUrl` from `platform/navigate.ts`. A raw
+`history.pushState(null, …)` overwrites the state block that vue-router keeps on every history entry — afterwards the address bar shows the one and the router remembers the other, and the
+back button restores its memory. Measured: leaving the chat with a session and
+coming back yielded `/chat` without session, the chat came up empty.
 
-**2. Der Router filtert die Query nicht.** Wer navigiert, baut die Ziel-URL und ist die Autorität
-darüber, was drin steht. Ein Filter „editor-eigene Parameter beim Sprung verwerfen" war einmal
-eingebaut und hat drei Wege gebrochen, weil er genau die Parameter wegwarf, die ein Editor dem
-anderen *absichtlich* schickt (`doc=`, `create=1`, `createDraft=1`, `sessionId=`). Ein veralteter
-Parameter ist ein Fehler an der Aufrufstelle.
+**2. The router does not filter the query.** Whoever navigates builds the target URL and is the authority
+over what is in it. A filter "discard editor-own parameters on the jump" was once
+built in and broke three ways, because it threw away exactly the parameters that one editor *deliberately* sends to the
+other (`doc=`, `create=1`, `createDraft=1`, `sessionId=`). A stale
+parameter is an error at the call site.
 
-**3. Nichts, was im Arbeitsbereich bleibt, benutzt `window.location`.** Sprünge zwischen den fünf
-Editoren gehen über `navigateTo`, Links bleiben echte `<a href>` und fangen den einfachen Linksklick
-mit `handleShellLinkClick` ab — modifizierte Klicks nie, cmd-Klick heißt „neuer Tab". Beides fällt
-ohne Router auf eine echte Navigation zurück, was auf den Einzelseiten das richtige Verhalten ist.
+**3. Nothing that stays in the workspace uses `window.location`.** Jumps between the five
+editors go via `navigateTo`, links stay real `<a href>` and intercept the plain left click
+with `handleShellLinkClick` — modified clicks never, cmd-click means "new tab". Both
+fall back to a real navigation without a router, which is the right behavior on the standalone pages.
 
-**4. Addons gehen über die Bridge.** Ein federiertes Addon kann das Navigate-Modul des Hosts nicht
-importieren; `vanceNavigate()` aus `@vance/shared` ist der Weg (Muster wie `configureVanceWs`).
-Anders als die WS-Bridge hat sie einen **Fallback** auf `location.href`, also auf das alte Verhalten
-— ein Addon außerhalb des Arbeitsbereichs funktioniert weiter.
+**4. Add-ons go via the bridge.** A federated add-on cannot import the navigate module of the host;
+`vanceNavigate()` from `@vance/shared` is the way (pattern like `configureVanceWs`).
+Unlike the WS bridge it has a **fallback** to `location.href`, i.e. to the old behavior
+— an add-on outside the workspace continues to work.
 
-**5. Was einmal registriert wird, wird abgemeldet.** Eine Sitzung dauert jetzt einen Arbeitstag statt
-einer Navigation; ein vergessenes `unsubscribe` lebt so lange mit. Der WS-Singleton endet mit dem
-**Tab** (`pagehide` im `wsConnectionStore`), nicht mit einer Komponente — eine Komponente, die ihn
-schließt, reißt ihn bei jedem Routenwechsel ab.
+**5. What is registered once is unregistered.** A session now lasts a working day instead of
+one navigation; a forgotten `unsubscribe` lives that long. The WS singleton ends with the
+**tab** (`pagehide` in the `wsConnectionStore`), not with a component — a component that
+closes it tears it down on every route change.
 
-**Und ein Reset muss gebaut sein**, weil keiner mehr nebenbei passiert: ein fehlgeschlagener
-Route-Chunk lädt neu (nach einem Deploy zeigt die alte Sitzung auf Dateinamen, die es nicht mehr
-gibt), ein Versionswechsel wird angeboten statt erzwungen, und `login.html` bleibt der garantierte
-harte Reset.
+**And a reset must be built**, because none happens incidentally any more: a failed
+route chunk reloads (after a deploy the old session points to file names that do not exist
+any more), a version change is offered instead of enforced, and `login.html` remains the guaranteed
+hard reset.
 
-**Konsequenz:** `@vance/shared/ws` wird **nur** vom Chat-Editor importiert. Andere Editoren ziehen die WS-Lib gar nicht ins Bundle (Vite/Rollup macht Tree-Shaking pro Entry).
+**Consequence:** `@vance/shared/ws` is imported **only** by the chat editor. Other editors do not pull the WS lib into the bundle at all (Vite/Rollup does tree-shaking per entry).
 
-### 3.1 Profil-Editor (`profile.html`)
+### 3.1 Profile editor (`profile.html`)
 
-Die Self-Service-Profilseite (`ProfileApp.vue`). Autorisierungsmodell: **ausschließlich das eigene Profil** — jeder Endpunkt löst das Subjekt aus dem JWT-Claim auf, es gibt **keinen** `username`-Pfadparameter. Cross-User-Verwaltung läuft getrennt über `/brain/{tenant}/admin/users` (braucht `ADMIN`). Die Seite nutzt ausschließlich die Pflicht-Shell + Pflicht-Komponenten aus §7 (`EditorShell`, `VCard`, `VInput`, `VSelect`, `VCheckbox`, `VButton`, `VAlert`).
+The self-service profile page (`ProfileApp.vue`). Authorization model: **exclusively the own profile** — every endpoint resolves the subject from the JWT claim, there is **no** `username` path parameter. Cross-user management runs separately via `/brain/{tenant}/admin/users` (needs `ADMIN`). The page uses exclusively the mandatory shell + mandatory components from §7 (`EditorShell`, `VCard`, `VInput`, `VSelect`, `VCheckbox`, `VButton`, `VAlert`).
 
-**Abschnitte (VCards):**
+**Sections (VCards):**
 
-| Abschnitt | Controls | Persistenz |
+| Section | Controls | Persistence |
 |---|---|---|
-| **Identität** | `tenantId` + `name` (read-only), Display-Name (`title`), E-Mail (`email`) | `PUT /profile` (Batch mit Save-Button; Status/Rollen sind hier nicht änderbar — keine Selbst-Eskalation) |
-| **Präferenzen** | UI-Sprache (`webui.language`), Assistenten-Sprache (`chat.language`), **Zeitzone (`display.timezone`)**, Theme (`webui.theme`), Surface/UI-Level (`webui.uiLevel`, `standard|expert` — reine Aufräum-Präferenz; Befugnis bestimmt die Rolle), Dokumente in neuem Tab öffnen (`webui.document.openInNewTab`) | pro Control sofort via `PUT`/`DELETE /profile/settings/{key}` |
-| **Speech & Audio** | Stimme (`webui.speech.voiceUri`), Rate (`webui.speech.rate`), Lautstärke (`webui.speech.volume`) — nur sichtbar wenn der Browser `SpeechSynthesis` unterstützt; Stimmen sind nach der aufgelösten `chat.language` gefiltert | pro Control sofort via `PUT`/`DELETE` |
-| **Aktionen** (admin) | „Refresh AI Model Catalog" (`POST admin/ai-models/refresh`), „Discover AI Models" (`POST admin/ai-models/discover`) | direkter Trigger; der Server erzwingt `Action.ADMIN`, Client-Gating ist bewusst permissiv (ein 403 wird als Fehler angezeigt). Siehe [recipes](recipes.md) / Model-Catalog. |
-| **Teams** | Liste der Team-Mitgliedschaften | read-only |
+| **Identity** | `tenantId` + `name` (read-only), display name (`title`), email (`email`) | `PUT /profile` (batch with save button; status/roles are not changeable here — no self-escalation) |
+| **Preferences** | UI language (`webui.language`), assistant language (`chat.language`), **timezone (`display.timezone`)**, theme (`webui.theme`), surface/UI level (`webui.uiLevel`, `standard|expert` — a pure tidying preference; authority is determined by the role), open documents in new tab (`webui.document.openInNewTab`) | per control immediately via `PUT`/`DELETE /profile/settings/{key}` |
+| **Speech & audio** | Voice (`webui.speech.voiceUri`), rate (`webui.speech.rate`), volume (`webui.speech.volume`) — visible only if the browser supports `SpeechSynthesis`; voices are filtered by the resolved `chat.language` | per control immediately via `PUT`/`DELETE` |
+| **Actions** (admin) | "Refresh AI model catalog" (`POST admin/ai-models/refresh`), "Discover AI models" (`POST admin/ai-models/discover`) | direct trigger; the server enforces `Action.ADMIN`, client gating is deliberately permissive (a 403 is displayed as an error). See [recipes](recipes.md) / model catalog. |
+| **Teams** | List of team memberships | read-only |
 
-**REST-Contract** (alle unter `/brain/{tenant}/profile`, Subjekt = JWT-User):
+**REST contract** (all under `/brain/{tenant}/profile`, subject = JWT user):
 
-- `GET /profile` → `ProfileDto` (`tenantId`, `name`, `title`, `email`, `teams`, `webUiSettings`). `webUiSettings` enthält alle `webui.*`-Keys **plus** die Allowlist-Extra-Keys (`chat.language`, `display.timezone`).
-- `PUT /profile` — Identität patchen (`title`, `email`), Body `ProfileUpdateRequest`.
-- `PUT /profile/settings/{key}` — ein einzelnes Setting schreiben, Body `ProfileSettingWriteRequest{value}`.
-- `DELETE /profile/settings/{key}` — Setting löschen.
+- `GET /profile` → `ProfileDto` (`tenantId`, `name`, `title`, `email`, `teams`, `webUiSettings`). `webUiSettings` contains all `webui.*` keys **plus** the allowlist extra keys (`chat.language`, `display.timezone`).
+- `PUT /profile` — patch identity (`title`, `email`), body `ProfileUpdateRequest`.
+- `PUT /profile/settings/{key}` — write a single setting, body `ProfileSettingWriteRequest{value}`.
+- `DELETE /profile/settings/{key}` — delete setting.
 
-**Self-Service-Allowlist:** `PUT`/`DELETE settings/{key}` akzeptiert nur Keys mit `webui.`-Präfix **oder** aus der Extra-Allowlist (`chat.language`, `display.timezone`). Alles andere → `400`. So wird die Profilseite kein Backdoor in beliebige user-scope Settings (die `AdminSettingsController` mit Admin-Permission absichert).
+**Self-service allowlist:** `PUT`/`DELETE settings/{key}` accepts only keys with the `webui.` prefix **or** from the extra allowlist (`chat.language`, `display.timezone`). Everything else → `400`. This way the profile page does not become a backdoor into arbitrary user-scope settings (which the `AdminSettingsController` secures with admin permission).
 
-**Konventionen:**
+**Conventions:**
 
-- **Default = Löschen.** Der Default-Wert eines Settings wird als *Abwesenheit* gespeichert: `theme=auto`, `uiLevel=standard`, UI-Sprache „Browser-Default" (`""`), `openInNewTab=true` → `DELETE`. Ein konkreter Nicht-Default → `PUT`. Hält die DB schlank.
-- **Nach jeder Mutation `/me` neu laden.** `getActiveTheme`/`getActiveLanguage`/`getActiveUiLevel` und die Sprachausgabe-Werte lesen aus der `/me`-Antwort (unten); Theme/Locale werden zusätzlich sofort im DOM angewandt, ohne Reload.
+- **Default = delete.** The default value of a setting is stored as *absence*: `theme=auto`, `uiLevel=standard`, UI language "browser default" (`""`), `openInNewTab=true` → `DELETE`. A concrete non-default → `PUT`. Keeps the DB lean.
+- **Reload `/me` after every mutation.** `getActiveTheme`/`getActiveLanguage`/`getActiveUiLevel` and the speech output values read from the `/me` response (below); theme/locale are additionally applied immediately in the DOM, without reload.
 
-**Der angemeldete User — `GET /brain/{tenant}/me[?project=]`.** Eine Antwort (`MeDto`) mit allem, was die Oberfläche über den User wissen muss: Identität (`username`, `tenantId`, `displayName`), Rollen (`tenantRole`; mit `?project=` die eigene `projectRole`), UI-Einstellungen (`settings`: `webui.*` plus die Allowlist-Extras) und die Status-Hinweise (`status`: LLM-Hauptschalter, Budget — mit `?project=` auf Projektebene, falls lesbar —, Speicher-Quota). Ersetzt den früheren Einstellungs-Schnappschuss im Cookie, `/home/status` und `/me/roles`.
+**The logged-in user — `GET /brain/{tenant}/me[?project=]`.** One response (`MeDto`) with everything the surface needs to know about the user: identity (`username`, `tenantId`, `displayName`), roles (`tenantRole`; with `?project=` the own `projectRole`), UI settings (`settings`: `webui.*` plus the allowlist extras) and the status hints (`status`: LLM master switch, budget — with `?project=` at project level, if readable —, storage quota). Replaces the former settings snapshot in the cookie, `/home/status` and `/me/roles`.
 
-- **Das `vance_data`-Cookie trägt nur Authentifizierungs-Fakten** — `username`, `tenantId`, die beiden Ablaufzeiten. Es wird nur bei Login und Refresh neu ausgestellt; alles, was sich anders ändern kann (Rolle durch einen Admin, Setting durch einen Agenten, Quota), wäre darin veraltet.
-- **Stale-while-revalidate** (`platform/me.ts`): Die letzte Antwort liegt im `prefsStore` (Schlüssel `vance.me.snapshot`, an die Identität aus dem Cookie gebunden), damit eine Seite im ersten Frame Theme, Sprache und rollenabhängige Kacheln richtig hat. Der Boot (`bootWeb.ts`) lädt `/me` frisch; Theme und Locale folgen einer geänderten Antwort über `onMeChanged`. Der Login lädt `/me` vor der Weiterleitung, damit die erste Seite einen warmen Schnappschuss hat; Logout löscht ihn. Gleichzeitige Aufrufe teilen sich einen Request.
-- **Nur Anzeige.** Der Server prüft jeden Zugriff selbst; `/me` gewährt nichts.
-- **Zeitzone — Browser-Default-Seed.** Ist `display.timezone` beim ersten Laden nicht gesetzt, persistiert die Seite einmalig die Browser-Zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), damit auch headless-Turns (Scheduler, Auto-Wakeup) und der Current-Date-Block die echte Zone bekommen — analog zum Foot-`/timezone`-Seed. Der Selektor listet die volle IANA-Liste (`Intl.supportedValuesOf('timeZone')`). Semantik + Konsumenten: [settings-system](settings-system.md) (`display.timezone`), [prompt-caching](prompt-caching.md) §5b, [scheduler](scheduler.md) §10c.
+- **The `vance_data` cookie carries only authentication facts** — `username`, `tenantId`, the two expiry times. It is reissued only on login and refresh; everything that can change otherwise (role by an admin, setting by an agent, quota) would be stale in it.
+- **Stale-while-revalidate** (`platform/me.ts`): the last response lies in the `prefsStore` (key `vance.me.snapshot`, bound to the identity from the cookie), so that a page has theme, language and role-dependent tiles right in the first frame. The boot (`bootWeb.ts`) loads `/me` fresh; theme and locale follow a changed response via `onMeChanged`. The login loads `/me` before the redirect, so that the first page has a warm snapshot; logout deletes it. Concurrent calls share one request.
+- **Display only.** The server checks every access itself; `/me` grants nothing.
+- **Timezone — browser default seed.** If `display.timezone` is not set on first load, the page persists once the browser zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), so that headless turns (scheduler, auto-wakeup) and the current-date block also get the real zone — analogous to the Foot `/timezone` seed. The selector lists the full IANA list (`Intl.supportedValuesOf('timeZone')`). Semantics + consumers: [settings-system](settings-system.md) (`display.timezone`), [prompt-caching](prompt-caching.md) §5b, [scheduler](scheduler.md) §10c.
 
-## 4. REST/WS-Aufteilung
+## 4. REST/WS split
 
-> **WS-Architektur:** Client-WS auf `/brain/{tenant}/ws` mit Multi-Channel-Envelope (`LiveEnvelope`, v1 nur `session`-Channel aktiv). Wire-Format und Cross-Pod-Routing sind separat in [live-ws.md](live-ws.md) spezifiziert; die WS-Abschnitte in diesem Web-UI-Dokument hier konzentrieren sich auf den Browser-Lifecycle und das Editor-Shell-Integration.
+> **WS architecture:** client WS on `/brain/{tenant}/ws` with multi-channel envelope (`LiveEnvelope`, in v1 only the `session` channel active). Wire format and cross-pod routing are specified separately in [live-ws.md](live-ws.md); the WS sections in this web UI document concentrate on the browser lifecycle and the editor shell integration.
 
-### 4.1 Allgemeine Regel
+### 4.1 General rule
 
-WebSocket ist der Leitkanal des Backends — `vance-foot` (CLI v2) ist WS-only und der gesamte CLI-Funktionsumfang ist über WS erreichbar. REST-Endpunkte sind ein **additiver Convenience-Layer für die Web-UI**:
+WebSocket is the lead channel of the backend — `vance-foot` (CLI v2) is WS-only and the whole CLI function range is reachable via WS. REST endpoints are an **additive convenience layer for the web UI**:
 
-- REST darf Funktionalität duplizieren, die parallel auch via WS verfügbar ist.
-- REST ist der bevorzugte Kanal für statische Listen, große Payloads, Bestandsabfragen ohne Live-Aspekt.
-- WebSocket bleibt der einzige Kanal für Streaming, Live-Status, Push-Events und alles, was der CLI-Client braucht.
-- Bei Konflikten gewinnt WS — neue Backend-Features werden WS-first entworfen, REST wird optional nachgezogen.
+- REST may duplicate functionality that is also available via WS in parallel.
+- REST is the preferred channel for static lists, large payloads, inventory queries without a live aspect.
+- WebSocket remains the only channel for streaming, live status, push events and everything the CLI client needs.
+- On conflicts WS wins — new backend features are designed WS-first, REST is optionally added later.
 
-### 4.2 Konkrete Endpunkte (v1)
+### 4.2 Concrete endpoints (v1)
 
-**REST (Brain → Web-UI):**
-- `POST /brain/{tenant}/access/{username}` — JWT-Mint (existiert)
-- `POST /brain/{tenant}/refresh` — JWT-Refresh (neu, siehe §5)
-- `GET /brain/{tenant}/admin/settings/...` — Settings-CRUD (existiert)
-- `GET|PUT /brain/{tenant}/profile` + `PUT|DELETE /brain/{tenant}/profile/settings/{key}` — Self-Service-Profil (Identität + per-user Settings), siehe §3.1
-- `GET /brain/{tenant}/sessions/{sessionId}/messages` — Chat-History-Pull für den Chat-Editor (neu, siehe §6.5). Auch vom Picker für Last-Message-Preview genutzt.
-- `GET /brain/{tenant}/sessions/{sessionId}/processes` + `.../processes/{name}/messages` — read-only Think-Process-Vorschau einer **beliebigen** Session des Tenants (`Resource.Session` + `READ`). Pfad hinter dem 🧵-Button je Session-Karte im Picker: „was läuft dort?“ ohne die Session zu binden. Steuern (Steer/Pause/Stop) bleibt WS-only auf der gebundenen Session.
-- *Weitere REST-Endpunkte für Editoren werden bei Bedarf nachgezogen, jeweils mit DTOs in `vance-api`.*
+**REST (brain → web UI):**
+- `POST /brain/{tenant}/access/{username}` — JWT mint (exists)
+- `POST /brain/{tenant}/refresh` — JWT refresh (new, see §5)
+- `GET /brain/{tenant}/admin/settings/...` — settings CRUD (exists)
+- `GET|PUT /brain/{tenant}/profile` + `PUT|DELETE /brain/{tenant}/profile/settings/{key}` — self-service profile (identity + per-user settings), see §3.1
+- `GET /brain/{tenant}/sessions/{sessionId}/messages` — chat history pull for the chat editor (new, see §6.5). Also used by the picker for last message preview.
+- `GET /brain/{tenant}/sessions/{sessionId}/processes` + `.../processes/{name}/messages` — read-only think process preview of **any** session of the tenant (`Resource.Session` + `READ`). Path behind the 🧵 button per session card in the picker: "what is running there?" without binding the session. Steering (steer/pause/stop) stays WS-only on the bound session.
+- *Further REST endpoints for editors are added as needed, each with DTOs in `vance-api`.*
 
-**WebSocket (Brain ↔ Chat-Editor):**
-Vollständige Frame-Liste in `specification/websocket-protocol.md` §6. Der Chat-Editor verwendet eine bewusst eingeschränkte Untermenge — siehe §10.
+**WebSocket (brain ↔ chat editor):**
+Complete frame list in `specification/websocket-protocol.md` §6. The chat editor uses a deliberately restricted subset — see §10.
 
-## 5. Authentifizierung
+## 5. Authentication
 
-### 5.1 JWT-Lifecycle
+### 5.1 JWT lifecycle
 
-- **Mint:** `POST /brain/{tenant}/access/{username}` mit Passwort liefert Token (`AccessTokenResponse`: `token`, `expiresAtTimestamp`). Existiert.
-- **Lebensdauer:** 24 Stunden (Hardcoded im `AccessController`).
-- **Refresh:** Neuer Endpoint `POST /brain/{tenant}/refresh` — siehe §5.4. Akzeptiert ein gültiges, nicht-abgelaufenes Token im `Authorization: Bearer`-Header und gibt ein frisches Token zurück.
-- **Speicherung im Browser:** `localStorage` unter den Keys
-  - `vance.jwt` — der Token-String
-  - `vance.tenantId` — für `/brain/{tenant}/...`-Pfade
-  - `vance.username` — für UI-Anzeige
-  - `vance.activeSessionId` — die letzte aktive Chat-Session (siehe §6)
+- **Mint:** `POST /brain/{tenant}/access/{username}` with password delivers a token (`AccessTokenResponse`: `token`, `expiresAtTimestamp`). Exists.
+- **Lifetime:** 24 hours (hard-coded in the `AccessController`).
+- **Refresh:** new endpoint `POST /brain/{tenant}/refresh` — see §5.4. Accepts a valid, non-expired token in the `Authorization: Bearer` header and returns a fresh token.
+- **Storage in the browser:** `localStorage` under the keys
+  - `vance.jwt` — the token string
+  - `vance.tenantId` — for `/brain/{tenant}/...` paths
+  - `vance.username` — for UI display
+  - `vance.activeSessionId` — the last active chat session (see §6)
 
-`localStorage` ist für v1 akzeptiert. XSS-Härtung über strikte CSP-Header und keine `dangerouslySetInnerHTML`-Verwendung. `HttpOnly-Cookie`-Migration ist eine spätere Option und wird hier nicht vorbereitet.
+`localStorage` is accepted for v1. XSS hardening via strict CSP headers and no `dangerouslySetInnerHTML` use. `HttpOnly cookie` migration is a later option and is not prepared here.
 
-### 5.2 Verwendung in REST-Calls
+### 5.2 Use in REST calls
 
-`@vance/shared/rest` setzt automatisch `Authorization: Bearer <jwt>` aus `localStorage`. Bei `401` versucht der Wrapper einmalig einen Refresh; gelingt der Refresh nicht, wird `localStorage` geleert und auf `index.html?next=<currentUrl>` redirectet.
+`@vance/shared/rest` automatically sets `Authorization: Bearer <jwt>` from `localStorage`. On `401` the wrapper tries a refresh once; if the refresh does not succeed, `localStorage` is cleared and redirected to `index.html?next=<currentUrl>`.
 
-### 5.3 Verwendung in WebSocket
+### 5.3 Use in WebSocket
 
-JWT geht im HTTP-Upgrade-Request mit (Header oder Query-Parameter — ist im `BrainAccessFilter` schon implementiert). Der WS-Handshake validiert das Token; Ablauf während laufender Connection führt nicht zu Disconnect, aber neue Frames können vom Server abgelehnt werden. **Der Chat-Editor pollt das Token-Ablaufdatum lokal** und triggert vor Ablauf einen Refresh und einen Reconnect.
+The JWT goes with the HTTP upgrade request (header or query parameter — already implemented in the `BrainAccessFilter`). The WS handshake validates the token; expiry during a running connection does not lead to a disconnect, but new frames can be rejected by the server. **The chat editor polls the token expiry date locally** and triggers a refresh and a reconnect before expiry.
 
-### 5.4 Refresh-Endpoint (neu)
+### 5.4 Refresh endpoint (new)
 
-**Request:** `POST /brain/{tenant}/refresh`, `Authorization: Bearer <currentJwt>`, leerer Body.
-**Response:** `RefreshTokenResponse { token, expiresAtTimestamp }` (gleiche Form wie `AccessTokenResponse`).
-**Errors:** `401` wenn Token abgelaufen oder Tenant-Mismatch, `403` wenn Tenant im Pfad ≠ `tid`-Claim.
+**Request:** `POST /brain/{tenant}/refresh`, `Authorization: Bearer <currentJwt>`, empty body.
+**Response:** `RefreshTokenResponse { token, expiresAtTimestamp }` (same shape as `AccessTokenResponse`).
+**Errors:** `401` if token expired or tenant mismatch, `403` if tenant in the path ≠ `tid` claim.
 
-Zugehöriges DTO in `de.mhus.vance.api.access`:
-- `RefreshTokenResponse` — strukturell wie `AccessTokenResponse`, eigene Klasse für Endpoint-Symmetrie und sauberere TS-Generierung. Mit `@GenerateTypeScript("access")` annotiert.
+Associated DTO in `de.mhus.vance.api.access`:
+- `RefreshTokenResponse` — structurally like `AccessTokenResponse`, a class of its own for endpoint symmetry and cleaner TS generation. Annotated with `@GenerateTypeScript("access")`.
 
-Kein Request-Body und damit kein `RefreshTokenRequest` — der Endpoint identifiziert den Aufrufer ausschließlich über das `Authorization`-Header-Token.
+No request body and thereby no `RefreshTokenRequest` — the endpoint identifies the caller exclusively via the `Authorization` header token.
 
-## 6. Session-Handling im Chat-Editor
+## 6. Session handling in the chat editor
 
-Der Chat-Editor lebt in zwei klar getrennten Modi. **Picker-Mode** (URL ohne `sessionId`) zeigt eine Auswahl aus eigenen und Projekt-Sessions, ohne dass eine WS-Connection an eine Session gebunden ist. **Live-Mode** (URL mit `sessionId`) bindet die WS-Connection an genau eine Session und streamt Chat. Der Wechsel passiert per Routing innerhalb desselben HTML-Entries.
+The chat editor lives in two clearly separated modes. **Picker mode** (URL without `sessionId`) shows a selection of own and project sessions, without a WS connection being bound to a session. **Live mode** (URL with `sessionId`) binds the WS connection to exactly one session and streams chat. The switch happens via routing within the same HTML entry.
 
-Begründung für die Sub-Page-Trennung: vor dem Bind muss die Picker-Liste mit `bound`-Flags (siehe `websocket-protocol.md` §5.1) sichtbar sein, damit der User eine besetzte Session erkennt, ohne erst einen Resume-Versuch mit 409 zu kassieren. Außerdem ist die Picker-URL bookmarkbar als Einstieg, und Deep-Links auf eine konkrete Session als zweite Form.
+Rationale for the sub-page separation: before the bind, the picker list with `bound` flags (see `websocket-protocol.md` §5.1) must be visible, so that the user recognizes an occupied session without first collecting a 409 from a resume attempt. In addition the picker URL is bookmarkable as an entry, and deep links to a concrete session as a second form.
 
-### 6.1 Persistenz im Browser
+### 6.1 Persistence in the browser
 
-`localStorage`-Keys, die der Chat-Editor liest und schreibt:
+`localStorage` keys that the chat editor reads and writes:
 
-- `vance.activeSessionId` — die zuletzt aktiv aufgerufene Session-ID (für Auto-Redirect aus dem Picker)
-- `vance.lastPickerProject` — letzte im Picker ausgewählte Projekt-Card (für Reorder/Highlight)
+- `vance.activeSessionId` — the most recently actively called session id (for auto-redirect from the picker)
+- `vance.lastPickerProject` — last project card selected in the picker (for reorder/highlight)
 
-Eine Session-ID in `localStorage` ist **kein autoritativer State**, sondern nur ein UX-Hint für die Picker-Vorauswahl. Die Source of Truth ist immer die `session-list`-Antwort vom Server.
+A session id in `localStorage` is **no authoritative state**, only a UX hint for the picker preselection. The source of truth is always the `session-list` answer from the server.
 
-### 6.2 Picker-Mode (`/chat`, ohne `sessionId`)
+### 6.2 Picker mode (`/chat`, without `sessionId`)
 
-Beim Mount:
+On mount:
 
-1. JWT prüfen. Bei abgelaufen / fehlend: Redirect auf `login.html?next=...`.
-2. WS connecten — die Verbindung bleibt im **unbound**-Zustand.
-3. Parallel: `project-list` und `session-list` (ohne Filter) abfragen.
-4. `<EditorShell>` mit Picker-View rendern. Layout:
-   - **Sidebar:** Projekt-Liste (DataList). Erstes Element ist die Pseudo-Gruppe **„Persönlich"** mit der eigenen User-Session `_user_<username>` (Auto-erstellt beim ersten Klick falls noch nicht vorhanden). Darunter alle sichtbaren Projekte.
-   - **Main:** Sessions des selektierten Projekts (Card-Liste). Pro Session sichtbar: `displayName` oder `sessionId`-Suffix als Titel, `lastActivityAt` relativ („3h ago"), `bound`-Status als `<VStatusDot variant="rot">` mit Tooltip „occupied by another client", sonst grau (= verfügbar). Letzte gebundene Session steht oben.
-   - **Footer der Main-Spalte:** Button **„New session"** (Primary) und optional Recipe-Dropdown — wird beim Klick als `recipeName`-Param an `session-bootstrap` mitgegeben.
-5. Auswahl einer verfügbaren Session → Routing auf `/chat?sessionId=<id>` (innerhalb derselben Vue-App, kein Vollbild-Reload). Auswahl einer **occupied** Session ist deaktiviert; ein zusätzlicher „Force resume"-Pfad ist v1 nicht vorgesehen.
-6. „New session"-Klick → `session-bootstrap` mit dem aktiven Projekt + ausgewähltem Recipe → Server vergibt `sessionId` → URL-Update.
+1. Check JWT. If expired / missing: redirect to `login.html?next=...`.
+2. Connect WS — the connection stays in the **unbound** state.
+3. In parallel: query `project-list` and `session-list` (without filter).
+4. Render `<EditorShell>` with picker view. Layout:
+   - **Sidebar:** project list (DataList). The first element is the pseudo group **"Personal"** with the own user session `_user_<username>` (auto-created on first click if not yet present). Below all visible projects.
+   - **Main:** sessions of the selected project (card list). Per session visible: `displayName` or `sessionId` suffix as title, `lastActivityAt` relative ("3h ago"), `bound` status as `<VStatusDot variant="red">` with tooltip "occupied by another client", otherwise gray (= available). The last bound session stands on top.
+   - **Footer of the main column:** button **"New session"** (primary) and optionally recipe dropdown — passed along on click as `recipeName` param to `session-bootstrap`.
+5. Selecting an available session → routing to `/chat?sessionId=<id>` (within the same Vue app, no full reload). Selecting an **occupied** session is disabled; an additional "force resume" path is not planned in v1.
+6. "New session" click → `session-bootstrap` with the active project + selected recipe → the server assigns `sessionId` → URL update.
 
-Die Picker-View ist ein eigenes Vue-Sub-View innerhalb des Chat-Editor-Bundles, kein zweiter HTML-Entry — Vue-Router (oder ein einfacher Watch auf `URLSearchParams`) reicht.
+The picker view is a Vue sub-view of its own within the chat editor bundle, no second HTML entry — vue-router (or a simple watch on `URLSearchParams`) suffices.
 
-### 6.3 Live-Mode (`/chat?sessionId=<id>`)
+### 6.3 Live mode (`/chat?sessionId=<id>`)
 
-Beim Mount:
+On mount:
 
-1. JWT prüfen wie in 6.2.
-2. WS connecten.
-3. `session-resume` mit der URL-`sessionId` senden.
-4. Server-Antworten:
-   - **Erfolg:** WS ist gebunden, Connection-Dot wird **grün**. Parallel REST-Aufruf für Chat-History (siehe §6.5), dann sind `process-progress` und `chat-message-*` Live-Frames willkommen.
-   - **404 / 403:** Session existiert nicht mehr / fremd → User-facing Fehler-Toast und Redirect auf den Picker (`?sessionId` aus URL entfernen).
-   - **409 (already bound):** Connection-Dot wird **rot**. UI zeigt im Right-Panel-Slot eine Banner-Aktion „Session occupied — pick another / wait" mit Live-Re-Try-Button (alle ~10s neuer `session-resume`-Versuch optional). Der grundsätzliche Pfad bleibt: User geht zurück zum Picker.
-5. `vance.activeSessionId` mit der erfolgreich gebundenen ID aktualisieren.
+1. Check JWT as in 6.2.
+2. Connect WS.
+3. Send `session-resume` with the URL `sessionId`.
+4. Server answers:
+   - **Success:** WS is bound, connection dot turns **green**. In parallel REST call for chat history (see §6.5), then `process-progress` and `chat-message-*` live frames are welcome.
+   - **404 / 403:** session no longer exists / foreign → user-facing error toast and redirect to the picker (remove `?sessionId` from the URL).
+   - **409 (already bound):** connection dot turns **red**. The UI shows in the right panel slot a banner action "Session occupied — pick another / wait" with a live retry button (optionally a new `session-resume` attempt every ~10s). The fundamental path remains: the user goes back to the picker.
+5. Update `vance.activeSessionId` with the successfully bound id.
 
-**WS-Disconnect zur Laufzeit** (Netzwerk weg, Server-Restart): Connection-Dot wird **grau**, Re-Connect-Versuche im Hintergrund mit Backoff. Beim erfolgreichen Re-Connect erneutes `session-resume` — landet die Session in der Zwischenzeit auf 409 (z.B. anderer Tab hat sie übernommen), springt der Dot auf rot mit derselben Banner-Aktion wie oben.
+**WS disconnect at runtime** (network gone, server restart): connection dot turns **gray**, reconnect attempts in the background with backoff. On successful reconnect `session-resume` again — if the session lands on 409 in the meantime (e.g. another tab took it over), the dot jumps to red with the same banner action as above.
 
-**Mehrere Tabs auf derselben Session**: Sind über das `bound`-Flag verhindert — der zweite Tab läuft auf 409. Mehrere Tabs auf **unterschiedlichen** Sessions sind explizit erlaubt; jeder Tab hält seine eigene WS-Connection.
+**Several tabs on the same session**: prevented via the `bound` flag — the second tab runs into 409. Several tabs on **different** sessions are explicitly allowed; every tab holds its own WS connection.
 
-### 6.4 Connection-Dot — Drei States
+### 6.4 Connection dot — three states
 
-Die `<VStatusDot>`-Komponente in der `<EditorShell>`-Topbar (rechts neben dem User-Menü) ist die einzige Anzeige des Verbindungszustands. Drei States, einheitlich für alle WS-Editoren (v1 nur Chat):
+The `<VStatusDot>` component in the `<EditorShell>` topbar (right next to the user menu) is the only display of the connection state. Three states, uniform for all WS editors (in v1 only chat):
 
-| Farbe | Bedeutung | Tooltip |
+| Color | Meaning | Tooltip |
 |---|---|---|
-| 🟢 grün | WS connected, Session bound, Live-Stream aktiv | „Connected — live" |
-| ⚪ grau | Picker-Mode (unbound) ODER Disconnect mit Re-Connect-Versuch | „Reconnecting…" / „Pick a session to start" |
-| 🔴 rot | Letzter Bind-Versuch hat 409 ergeben (occupied by another connection) | „Session is occupied" |
+| 🟢 green | WS connected, session bound, live stream active | "Connected — live" |
+| ⚪ gray | Picker mode (unbound) OR disconnect with reconnect attempt | "Reconnecting…" / "Pick a session to start" |
+| 🔴 red | Last bind attempt yielded 409 (occupied by another connection) | "Session is occupied" |
 
-Kein gelber State und keine Bewegung in der Punkt-Komponente — Animation lenkt ab. Reine Farbänderung ist genug.
+No yellow state and no movement in the dot component — animation distracts. Pure color change is enough.
 
-### 6.4a Inbox-Badge in der Topbar
+### 6.4a Inbox badge in the topbar
 
-`<InboxBadge>` steht in der `<EditorShell>`-Topbar links neben dem Process-Badge und zeigt die Anzahl **pendender** Inbox-Einträge des angemeldeten Users — damit eine wartende Frage auf jeder Editor-Seite sichtbar ist, nicht erst nach dem Öffnen der Inbox.
+`<InboxBadge>` stands in the `<EditorShell>` topbar left of the process badge and shows the number of **pending** inbox entries of the logged-in user — so that a waiting question is visible on every editor page, not only after opening the inbox.
 
-- **Datenquelle:** `GET /brain/{tenant}/inbox/count` → `InboxCountResponse { pending, requiresAction }`. Der Server zählt in Mongo; der Badge zieht nie die Item-Liste (Bodies/Payloads) nur um `.length` zu lesen. Der `assignedTo`-Parameter hat dieselbe Grammatik wie `GET /inbox` (fehlend = persönliche Inbox).
-- **Farbe:** neutral-outline solange nur reine Outputs (Shares, Notizen) pending sind, `warning` sobald `requiresAction > 0` — also ein Prozess tatsächlich auf eine Antwort wartet.
-- **Bei 0 unsichtbar** — anders als der Process-Badge, der als einziger Einstieg in die Prozessliste auch bei Null bleibt; die Inbox hat ihre eigene Landing-Kachel.
-- **Refresh-Punkte:** Mount der Seite, Tab-Refocus (`visibilitychange`) und jede Inbox-Mutation im Inbox-Editor. Bewusst **kein** Live-Push: v1 hält Live-Updates im Chat-Editor (§3–§4), und `inbox-item-added` erreicht nur einen Socket mit gebundener Chat-Session. Ein Live-Badge außerhalb des Chats wäre eine Spec-Erweiterung, kein Nachziehen.
+- **Data source:** `GET /brain/{tenant}/inbox/count` → `InboxCountResponse { pending, requiresAction }`. The server counts in Mongo; the badge never pulls the item list (bodies/payloads) just to read `.length`. The `assignedTo` parameter has the same grammar as `GET /inbox` (missing = personal inbox).
+- **Color:** neutral outline as long as only pure outputs (shares, notes) are pending, `warning` as soon as `requiresAction > 0` — i.e. a process is actually waiting for an answer.
+- **Invisible at 0** — unlike the process badge, which as the only entry into the process list stays even at zero; the inbox has its own landing tile.
+- **Refresh points:** mount of the page, tab refocus (`visibilitychange`) and every inbox mutation in the inbox editor. Deliberately **no** live push: v1 keeps live updates in the chat editor (§3–§4), and `inbox-item-added` reaches only a socket with a bound chat session. A live badge outside the chat would be a spec extension, no catching up.
 
-### 6.5 Chat-History vs. Live-Stream
+### 6.5 Chat history vs. live stream
 
-Die Web-UI rendert **zwei voneinander getrennte Datenquellen** im Chat-Editor:
+The web UI renders **two separate data sources** in the chat editor:
 
-| Quelle | Kanal | Frame / Endpoint | Inhalt | Rendering |
+| Source | Channel | Frame / endpoint | Content | Rendering |
 |---|---|---|---|---|
-| **History** | REST | `GET /brain/{tenant}/sessions/{id}/messages?limit=N` (neu, siehe unten) | persistierte `ChatMessageDocument`s, einmal beim Mount geladen | Statisch im Main-Scroll, von oben nach unten |
-| **Live-Stream** | WS | `chat-message-stream-chunk` + `chat-message-appended` | Streaming-Tokens und neue persistierte Messages | Ans Ende des Main-Scrolls angehängt; Chunks optimistisch, Append-Frame ersetzt sie |
-| **Live-Progress** | WS | `process-progress` (`metrics`/`plan`/`status`) | flüchtige Status-Pings, kein Conversation-Inhalt | **Right-Panel-Slot**, NICHT im Chat-Stream — siehe `user-progress-channel.md` |
+| **History** | REST | `GET /brain/{tenant}/sessions/{id}/messages?limit=N` (new, see below) | persisted `ChatMessageDocument`s, loaded once on mount | Static in the main scroll, top to bottom |
+| **Live stream** | WS | `chat-message-stream-chunk` + `chat-message-appended` | Streaming tokens and new persisted messages | Appended to the end of the main scroll; chunks optimistic, append frame replaces them |
+| **Live progress** | WS | `process-progress` (`metrics`/`plan`/`status`) | transient status pings, no conversation content | **Right panel slot**, NOT in the chat stream — see `user-progress-channel.md` |
 
-History und Live-Stream dürfen sich beim Übergang nicht überlappen: `chat-message-appended`-Frames, deren Message-ID schon in der geladenen History steht, werden vom Client deduped (ID-Match). Optimistische Stream-Chunks, die zu einer noch nicht vorhandenen Message gehören, werden gepuffert und beim ersten `chat-message-appended` ersetzt.
+History and live stream must not overlap at the transition: `chat-message-appended` frames whose message id is already in the loaded history are deduped by the client (ID match). Optimistic stream chunks that belong to a not yet existing message are buffered and replaced on the first `chat-message-appended`.
 
-**Rohe Gedanken ("Gedanken").** Bei Reasoning-Modellen (Qwen3, DeepSeek-R1, GPT-OSS) streamt der Live-Kanal während des Turns die rohe Denk-Narration mit; beim `chat-message-appended` wird der Chunk durch den finalen `content` (aus dem Action-`message`) ersetzt und die Narration verschwände sonst. Damit die Gedanken nachlesbar bleiben, kapselt das Backend die **rohe Narration verbatim** (ungefiltert, inkl. `<think>`-Markup) und persistiert sie separat als `thinking`-Feld (siehe [llm-resource-management](llm-resource-management.md) §4.1 und [websocket-protocol](websocket-protocol.md) §6) — verfügbar sowohl auf dem History-`ChatMessageDto` als auch auf `ChatMessageAppendedData`. `<MessageBubble>` rendert `thinking` (wenn nicht leer) als aufklappbaren, per Default eingeklappten "Gedanken"-Bereich unter dem Antworttext (natives `<details>`), **verbatim** (kein Markdown-Render, damit `<think>`-Markup nicht vom Sanitizer geschluckt wird). Antworten ohne gestreamten Freitext (z.B. reiner Action-Call) liefern kein `thinking` → kein Bereich.
+**Raw thoughts ("thoughts").** With reasoning models (Qwen3, DeepSeek-R1, GPT-OSS) the live channel streams the raw thinking narration along during the turn; on `chat-message-appended` the chunk is replaced by the final `content` (from the action `message`) and the narration would otherwise vanish. So that the thoughts remain readable, the backend encapsulates the **raw narration verbatim** (unfiltered, incl. `<think>` markup) and persists it separately as a `thinking` field (see [llm-resource-management](llm-resource-management.md) §4.1 and [websocket-protocol](websocket-protocol.md) §6) — available both on the history `ChatMessageDto` and on `ChatMessageAppendedData`. `<MessageBubble>` renders `thinking` (if not empty) as a collapsible, by default collapsed "thoughts" section below the answer text (native `<details>`), **verbatim** (no markdown render, so that `<think>` markup is not swallowed by the sanitizer). Answers without streamed free text (e.g. a pure action call) deliver no `thinking` → no section.
 
-**Neuer REST-Endpoint** (in `vance-brain` zu implementieren, Spec wandert dann in `websocket-protocol.md` §0 oder eine eigene `rest-protokoll.md`):
+**New REST endpoint** (to be implemented in `vance-brain`, the spec then moves into `websocket-protocol.md` §0 or a `rest-protokoll.md` of its own):
 
-- `GET /brain/{tenant}/sessions/{sessionId}/messages?limit=200&before=<messageId>` — Page durch Chat-History rückwärts, neueste zuerst. Auth: JWT Bearer wie alle REST-Endpoints. Antwort: `List<ChatMessageDto>` (neues DTO in `vance-api` mit `@GenerateTypeScript("chat")`). Felder: `messageId`, `processId`, `role` (`user`/`assistant`/`system`/`tool`), `content`, `createdAt`, optional `thinking` (rohe Gedanken-Narration, verbatim — siehe oben), optional `toolCallId`/`toolName` für Tool-Bubbles.
+- `GET /brain/{tenant}/sessions/{sessionId}/messages?limit=200&before=<messageId>` — page backwards through chat history, newest first. Auth: JWT bearer like all REST endpoints. Answer: `List<ChatMessageDto>` (new DTO in `vance-api` with `@GenerateTypeScript("chat")`). Fields: `messageId`, `processId`, `role` (`user`/`assistant`/`system`/`tool`), `content`, `createdAt`, optional `thinking` (raw thought narration, verbatim — see above), optional `toolCallId`/`toolName` for tool bubbles.
 
-Begründung gegen einen WS-basierten History-Pull: REST ist für statische Listen mit Paging (§4.1), und der Picker-Vorschau kann denselben Endpoint nutzen — ein Snippet der letzten Message pro Session wird im Picker als Sub-Title gezeigt. WS-Pull würde die Connection ohne Live-Aspekt belasten.
+Rationale against a WS-based history pull: REST is for static lists with paging (§4.1), and the picker preview can use the same endpoint — a snippet of the last message per session is shown in the picker as subtitle. A WS pull would burden the connection without a live aspect.
 
-### 6.6 Slash-Command-Subset für die Web-UI
+### 6.6 Slash command subset for the web UI
 
-In `vance-foot` werden Slash-Commands lokal interpretiert und als WS-Frames an den Server geschickt. Im Web ist das **Server-seitig** identisch (Frames sind dieselben) — die Frage ist nur, welche Commands die Web-UI dem User in der Eingabezeile **anbietet**.
+In `vance-foot` slash commands are interpreted locally and sent as WS frames to the server. In the web this is **server-side** identical (the frames are the same) — the question is only which commands the web UI **offers** the user in the input line.
 
-**Erlaubt im Web v1:**
+**Allowed in web v1:**
 
-| Command | Wirkt auf |
+| Command | Acts on |
 |---|---|
-| `/help` | rein client-seitig, listet die folgenden Commands |
-| `/clear` | scrollt UI; löscht keine Server-State |
-| `/skill <on\|off> <name>` | mappt auf `process-skill` |
-| `/compact` | mappt auf `process-compact` |
+| `/help` | purely client-side, lists the following commands |
+| `/clear` | scrolls UI; deletes no server state |
+| `/skill <on\|off> <name>` | maps to `process-skill` |
+| `/compact` | maps to `process-compact` |
 
-**Nicht erlaubt im Web v1** (wären Lifecycle-Befehle, die der Picker bzw. das EditorShell-Menü managen):
+**Not allowed in web v1** (would be lifecycle commands that the picker or the EditorShell menu manage):
 
 - `/session-create`, `/session-resume`, `/session-list`, `/logout`
-- `/process-create`, `/process-list`, `/process-steer` (steering ist die normale Eingabe ohne `/`)
-- `/connect`, `/disconnect` (WS-Connection ist Editor-implizit)
+- `/process-create`, `/process-list`, `/process-steer` (steering is the normal input without `/`)
+- `/connect`, `/disconnect` (the WS connection is editor-implicit)
 
-User-Eingabe ohne `/` geht direkt als `process-steer` an den aktiven Think-Process der Session. Der Bootstrap (Recipe / Engine) ist beim Picker einmalig parametrisiert und wird vom Client als `session-bootstrap` gesendet — er ist kein User-Command.
+User input without `/` goes directly as `process-steer` to the active think process of the session. The bootstrap (recipe / engine) is parameterized once at the picker and sent by the client as `session-bootstrap` — it is no user command.
 
-### 6.7 Composer — Senden, Stop und Queue-Anzeige
+### 6.7 Composer — sending, stop and queue display
 
-Zwei feste Buttons: **▶ Senden** und **⏸ Pause/Stop**. Der Send-Button ist nur
-bei leerer Eingabe, laufendem lokalem Send/Upload oder fehlender Session
-gesperrt — **ein laufender Engine-Turn sperrt ihn nicht** (der
-`process-steer`-Ack ist persist-gebunden, siehe [websocket-protocol §6](websocket-protocol.md)).
+Two fixed buttons: **▶ Send** and **⏸ Pause/Stop**. The send button is locked only
+with empty input, running local send/upload or missing
+session — **a running engine turn does not lock it** (the
+`process-steer` ack is persist-bound, see [websocket-protocol §6](websocket-protocol.md)).
 
-Der Stop-Button ist **jederzeit sichtbar und feuerbar**, zusätzlich über `Esc`
-(im Composer-Fokus; das Input-History-Overlay beansprucht Esc zuerst, solange
-es offen ist), und **nie über den Busy-Zustand gesperrt**: die Busy-Rekonstruktion
-ist client-seitig (Turn-Pings) und wird bei einem Reconnect mid-turn stale — der
-User-Interrupt darf daran nicht hängen. Die Engine entscheidet, was
-unterbrechbar ist (`SessionLifecycleService.isInterruptible`). Derselbe Vertrag
-wie Fußs ESC (`ChatInputService#requestPauseFromInterrupt`). Ohne gebundene
-Session ist der Stop ein stiller No-op.
+The stop button is **visible and fireable at any time**, additionally via `Esc`
+(in composer focus; the input history overlay claims Esc first as long as
+it is open), and **never locked by the busy state**: the busy reconstruction
+is client-side (turn pings) and becomes stale on a reconnect mid-turn — the
+user interrupt must not hang on it. The engine decides what is
+interruptible (`SessionLifecycleService.isInterruptible`). The same contract
+as Foot's ESC (`ChatInputService#requestPauseFromInterrupt`). Without a bound
+session the stop is a silent no-op.
 
-Zustände (`ChatComposer`): `sendBlocked` (eigener Send + Upload) ist das
-einzige, was das Abschicken sperrt; `sending` (`sendBlocked` + `turnActive`)
-steuert Busy-Anzeigen, Talk-Modus und Auto-Send.
+States (`ChatComposer`): `sendBlocked` (own send + upload) is the
+only thing that blocks sending; `sending` (`sendBlocked` + `turnActive`)
+controls busy displays, talk mode and auto-send.
 
-Queue-Anzeige: eine User-Bubble, die während eines laufenden Turns abgeschickt
-wurde, trägt ein „queued"-Badge bis zum `process-queue`-Drain (`drainedIds`).
-Die autoritative Queue-Sicht kommt aus dem `process-inbox`-Read — die
-Client-Queue bildet ab, sie führt nicht. Plan: `planning/archive/active-message-queue.md` §4 P3.
+Queue display: a user bubble that was sent during a running turn
+carries a "queued" badge until the `process-queue` drain (`drainedIds`).
+The authoritative queue view comes from the `process-inbox` read — the
+client queue mirrors, it does not lead. Plan: `planning/archive/active-message-queue.md` §4 P3.
 
-### 6.8 URL-Schema — Übersicht
+### 6.8 URL scheme — overview
 
-| URL | Mode | Verhalten |
+| URL | Mode | Behavior |
 |---|---|---|
 | `/chat` | Picker | §6.2 |
-| `/chat?sessionId=<id>` | Live | §6.3, mit Bookmark- und Deep-Link-Eignung |
-| `/chat?projectId=<id>` | Picker mit vorausgewähltem Projekt | optional, Sidebar-Selection wird gesetzt |
+| `/chat?sessionId=<id>` | Live | §6.3, suitable for bookmark and deep link |
+| `/chat?projectId=<id>` | Picker with preselected project | optional, sidebar selection is set |
 
-## 7. UI-Style-Guide
+## 7. UI style guide
 
-> **Grund-Annahme:** Ein Style-Guide als reiner Markdown-Text reicht nicht — sobald drei Editoren parallel entwickelt werden, driftet das Aussehen. Die Konsistenz wird hier durch eine **Pflicht-Shell** und eine **Pflicht-Komponentenbibliothek** erzwungen, nicht durch Disziplin allein. Direkte Verwendung von DaisyUI-Klassen außerhalb der Komponentenbibliothek ist ein Code-Review-Block.
+> **Basic assumption:** a style guide as pure markdown text is not enough — as soon as three editors are developed in parallel, the look drifts. Consistency is enforced here by a **mandatory shell** and a **mandatory component library**, not by discipline alone. Direct use of DaisyUI classes outside the component library is a code review block.
 
 ### 7.1 Theme
 
-- **Aussehen ist in corporate-design festgelegt** — Farben
-  (Navy als einziger Akzent, neutrale Rollen-Tokens), Typografie, Icon-Satz
-  (Lucide), Button-Rollen, Flächen und Abstände. Dieser Abschnitt regelt nur die
-  technische Einbindung.
-- **Tailwind 4 + DaisyUI 5**; die eingebauten Themes `light` / `dark` sind in
-  `@vance/components/theme.css` auf die Tokens aus
-  `@vance/components/tokens.css` umgebogen; `src/style/app.css` importiert
-  beide (corporate-design §10.1).
-- **Themes:** hell und dunkel. Default: System-Preference (`prefers-color-scheme`). Toggle in der Topbar.
-- **Globales CSS:** `packages/vance-face/src/style/app.css` — von **jedem** `main.ts` importiert. Tailwind-Direktiven, DaisyUI-Theme-Wahl.
+- **The appearance is fixed in corporate-design** — colors
+  (navy as the only accent, neutral role tokens), typography, icon set
+  (Lucide), button roles, surfaces and spacings. This section regulates only the
+  technical integration.
+- **Tailwind 4 + DaisyUI 5**; the built-in themes `light` / `dark` are in
+  `@vance/components/theme.css` bent onto the tokens from
+  `@vance/components/tokens.css`; `src/style/app.css` imports
+  both (corporate-design §10.1).
+- **Themes:** light and dark. Default: system preference (`prefers-color-scheme`). Toggle in the topbar.
+- **Global CSS:** `packages/vance-face/src/style/app.css` — imported by **every** `main.ts`. Tailwind directives, DaisyUI theme choice.
 
-### 7.2 Pflicht-Shell — `<EditorShell>`
+### 7.2 Mandatory shell — `<EditorShell>`
 
-Jeder Editor (außer `login.html`, das vor dem Login keinen Tenant kennt) **muss** sein Top-Level-Layout über `<EditorShell>` rendern. Niemand baut sein eigenes `<header>` oder `<main>`.
+Every editor (except `login.html`, which does not know a tenant before login) **must** render its top-level layout via `<EditorShell>`. Nobody builds their own `<header>` or `<main>`.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ Topbar: [Logo][Crumbs Projekt › Session › ...] [WS] [User] │
+│ Topbar: [Logo][Crumbs Project › Session › ...] [WS] [User] │
 ├─────────┬───────────────────────────────────────────┬───────┤
 │         │                                           │       │
-│ Sidebar │            Main Content                   │ Right │
-│ (opt.)  │            (Editor-spezifisch)            │ Panel │
+│ Sidebar │            Main content                   │ Right │
+│ (opt.)  │            (editor-specific)              │ Panel │
 │         │                                           │ (opt.)│
 ├─────────┴───────────────────────────────────────────┴───────┤
 │ Footer (opt., spans full width — e.g. chat composer)        │
 └─────────────────────────────────────────────────────────────┘
 ```
 
-**Instanz-Titel in der Topbar.** Der Titel neben der Wortmarke gehört dem Mandanten: Setting **`ui.title`** im `_tenant`-Projekt (Schreibrecht wie jede Mandanten-Konfiguration, `TENANT_ADMIN`). Ohne Wert gilt der Titel aus der pod-geschriebenen `/config.json` (`title`, pro Deployment gleich). Gelesen wird über `GET /settings/cascade?key=ui.title` ohne Projekt — deshalb steht der Key in der `PUBLIC_CASCADE_KEYS`-Allowlist des Endpunkts. Fail-open: kein Wert, leerer Wert oder ein Fehler lassen den Instanz-Titel stehen. Der `backlink` aus `/config.json` bleibt unberührt; `login.html` kennt vor dem Login keinen Mandanten und zeigt weiter den Instanz-Titel.
+**Instance title in the topbar.** The title next to the wordmark belongs to the tenant: setting **`ui.title`** in the `_tenant` project (write right like any tenant configuration, `TENANT_ADMIN`). Without a value the title from the pod-written `/config.json` applies (`title`, the same per deployment). It is read via `GET /settings/cascade?key=ui.title` without project — that is why the key stands in the `PUBLIC_CASCADE_KEYS` allowlist of the endpoint. Fail-open: no value, empty value or an error leave the instance title standing. The `backlink` from `/config.json` stays untouched; `login.html` knows no tenant before login and continues to show the instance title.
 
-Verwendung:
+Usage:
 
 ```vue
 <template>
@@ -429,179 +428,179 @@ Verwendung:
 </template>
 ```
 
-`<EditorShell>` rendert die Topbar mit fester Geometrie (Logo links, Breadcrumbs daneben, optionaler Connection-State-Dot, User-Menu mit Tenant/Logout/Theme-Toggle rechts) und einen CSS-Grid-Body mit bis zu vier Zellen — Sidebar (Slot `#sidebar`), Main (Default), Right-Panel (Slot `#right-panel`), Footer (Slot `#footer`, spannt die volle Breite). Eine Zelle existiert nur dann im Grid, wenn ihr Slot belegt ist. Geometrie, Spacing und Transitions sind in der Komponente zentralisiert — kein Editor passt sie an.
+`<EditorShell>` renders the topbar with fixed geometry (logo left, breadcrumbs next to it, optional connection state dot, user menu with tenant/logout/theme toggle right) and a CSS grid body with up to four cells — sidebar (slot `#sidebar`), main (default), right panel (slot `#right-panel`), footer (slot `#footer`, spans the full width). A cell exists in the grid only if its slot is occupied. Geometry, spacing and transitions are centralized in the component — no editor adjusts them.
 
-#### 7.2.1 Focus-Modell — Single-Focus-Zone
+#### 7.2.1 Focus model — single-focus zone
 
-> Konzeptionelle Spec, Designer-API und Vergleich mit verwandten Layout-Patterns: `specification/responsive-focus-layout.md`. Dieser Abschnitt hier beschreibt nur die `<EditorShell>`-API.
+> Conceptual spec, designer API and comparison with related layout patterns: `specification/responsive-focus-layout.md`. This section here describes only the `<EditorShell>` API.
 
-EditorShell betreibt ein **Single-Focus-Modell**: genau eine Zone (Sidebar, Main, Right, Footer) ist „im Focus", die anderen sind „nicht im Focus". Die fokussierte Zone bekommt mehr Platz und einen hellen Background; die nicht-fokussierten schrumpfen auf eine Kompakt-Breite und nehmen den Editor-Background (DaisyUI `base-200`) an. Damit ist immer klar, wo der User gerade arbeitet, ohne dass Zonen ausgeklappt/eingeklappt werden müssen.
+EditorShell runs a **single-focus model**: exactly one zone (sidebar, main, right, footer) is "in focus", the others are "not in focus". The focused zone gets more space and a light background; the non-focused ones shrink to a compact width and take on the editor background (DaisyUI `base-200`). Thereby it is always clear where the user is currently working, without zones having to be expanded/collapsed.
 
-**Props an `<EditorShell>`:**
+**Props on `<EditorShell>`:**
 
-| Prop | Typ | Default | Bedeutung |
+| Prop | Type | Default | Meaning |
 |---|---|---|---|
-| `focusModel` | `'off' \| 'auto'` | `'off'` | `off` = Spalten haben feste Breite, kein Background-Highlight, keine Reclaim-Handles. `auto` = Focus-Mechanik aktiv. |
-| `focusZone` | `'main' \| 'sidebar' \| 'right' \| 'footer'` | `'main'` | Aktuell fokussierte Zone. Nur wirksam wenn `focusModel='auto'`. |
+| `focusModel` | `'off' \| 'auto'` | `'off'` | `off` = columns have a fixed width, no background highlight, no reclaim handles. `auto` = focus mechanics active. |
+| `focusZone` | `'main' \| 'sidebar' \| 'right' \| 'footer'` | `'main'` | Currently focused zone. Effective only if `focusModel='auto'`. |
 
-**Trigger** (gehört zu `focusModel='auto'`):
+**Triggers** (belong to `focusModel='auto'`):
 
-- `pointerdown` auf eine Zone → diese Zone wird fokussiert.
-- `focusin` auf den Footer (oder ein fokussierbares Element darin, z.B. die Composer-Textarea) → Footer wird fokussiert. `focusin` statt `pointerdown`, weil ein Tab-in von außen über die Tastatur ebenfalls den Footer adressieren soll.
-- `Escape` global → Focus zurück auf `main` (sofern aktuell nicht schon dort).
-- `pointerdown` außerhalb des Editor-Body-Grids (Topbar, alles drumherum) → Focus zurück auf `main`. Die Main-Zone ist die implizite „Home".
+- `pointerdown` on a zone → this zone becomes focused.
+- `focusin` on the footer (or a focusable element in it, e.g. the composer textarea) → footer becomes focused. `focusin` instead of `pointerdown`, because a tab-in from outside via keyboard should also address the footer.
+- `Escape` globally → focus back to `main` (if not already there).
+- `pointerdown` outside the editor body grid (topbar, everything around) → focus back to `main`. The main zone is the implicit "home".
 
-**Reclaim-Handles** — kleine Chips am Rand jeder nicht-fokussierten optionalen Zone. Sie bleiben klickbar auch wenn die Zone auf Breite 0 kollabiert ist (z.B. auf Phone-Viewports), und sind damit der einzige Weg zurück in eine versteckte Zone. Bei Focus auf eine Zone ist *ihr eigener* Handle ausgeblendet (`opacity: 0`).
+**Reclaim handles** — small chips at the edge of every non-focused optional zone. They stay clickable even if the zone collapses to width 0 (e.g. on phone viewports), and are thereby the only way back into a hidden zone. When a zone is focused, *its own* handle is hidden (`opacity: 0`).
 
-| Zone | Handle-Glyph | Position |
+| Zone | Handle glyph | Position |
 |---|---|---|
-| Sidebar | `›` | rechter Rand der Sidebar (zwischen Sidebar und Main) |
-| Right | `‹` | linker Rand der Right-Zone (zwischen Main und Right) |
-| Footer | `▴` | oberer Rand des Footers (zwischen Main-Row und Footer-Row) |
-| Main | — | kein Handle (Main ist immer reclaimable via Escape oder Topbar-Click) |
+| Sidebar | `›` | right edge of the sidebar (between sidebar and main) |
+| Right | `‹` | left edge of the right zone (between main and right) |
+| Footer | `▴` | upper edge of the footer (between main row and footer row) |
+| Main | — | no handle (main is always reclaimable via Escape or topbar click) |
 
-Reclaim-Handles sind die einzige Form „manueller Focus-Bedienung" — sie ersetzen Toggle-Icons im Header oder Keyboard-Shortcuts in v1.
+Reclaim handles are the only form of "manual focus operation" — they replace toggle icons in the header or keyboard shortcuts in v1.
 
-**Zone-Sizing** — als CSS-Variablen im scoped Style-Block der `<EditorShell>` definiert, damit Tuning ohne Code-Edit möglich ist. Pro Zone existieren drei Werte: `--sidebar-base` (default, wenn Zone nicht fokussiert), `--sidebar-expanded` (wenn fokussiert), `--sidebar-collapsed` (wenn ein Sibling-Zone fokussiert ist, der die Sidebar wegdrückt — z.B. wenn Right voll auf ist und Sidebar Platz machen muss). Analog für `--right-*` und `--footer-*`. Für Viewport-Responsivität dürfen die Werte `clamp(min, vw-fraktion, max)` verwenden.
+**Zone sizing** — defined as CSS variables in the scoped style block of the `<EditorShell>`, so that tuning is possible without a code edit. Per zone there are three values: `--sidebar-base` (default, when zone not focused), `--sidebar-expanded` (when focused), `--sidebar-collapsed` (when a sibling zone is focused that pushes the sidebar away — e.g. when right is fully open and the sidebar has to make room). Analogous for `--right-*` and `--footer-*`. For viewport responsiveness the values may use `clamp(min, vw-fraction, max)`.
 
-**Responsive Collapse auf schmalen Viewports** — über Media-Queries lassen sich `--right-base` / `--sidebar-base` / `--footer-base` auf `0` setzen, sodass die Zone bei Focus≠ihr-name komplett verschwindet. Reclaim-Handles bleiben sichtbar und sind dann die einzige Möglichkeit, die Zone wieder zu öffnen.
+**Responsive collapse on narrow viewports** — via media queries `--right-base` / `--sidebar-base` / `--footer-base` can be set to `0`, so that the zone disappears completely when focus≠its name. Reclaim handles stay visible and are then the only possibility to open the zone again.
 
-**Background-Highlight** — alle Zonen zeigen per Default DaisyUI `base-200` (= Editor-BG, „grau"). Die fokussierte Zone wechselt auf `base-100` („weiß"), mit einer 200ms `transition-colors`. Transitions auf Background-Color und Grid-Track-Width laufen synchron (gemeinsame `--focus-duration`-CSS-Variable).
+**Background highlight** — all zones by default show DaisyUI `base-200` (= editor BG, "gray"). The focused zone changes to `base-100` ("white"), with a 200ms `transition-colors`. Transitions on background color and grid track width run synchronously (common `--focus-duration` CSS variable).
 
-**Übergangs-Status (2026-06-01):** Pilot in `/chat` läuft *innerhalb* von `ChatView.vue` (eigener CSS-Grid, eigene CSS-Variablen, nur Right-Reclaim-Handle), nicht über die EditorShell-Props. Der Shell-Lift überträgt das Modell in die EditorShell und ergänzt Sidebar- und Footer-Handles. Bis dahin haben `focusModel`/`focusZone` an EditorShell zwar Code-seitig Wirkung (Spaltenbreite), aber keine Listener/Handles/Background-Highlights — Editoren außer Chat sollten `focusModel='off'` (Default) lassen.
+**Transition status (2026-06-01):** the pilot in `/chat` runs *within* `ChatView.vue` (own CSS grid, own CSS variables, only right reclaim handle), not via the EditorShell props. The shell lift transfers the model into the EditorShell and adds sidebar and footer handles. Until then `focusModel`/`focusZone` on EditorShell do have an effect code-side (column width), but no listeners/handles/background highlights — editors other than chat should leave `focusModel='off'` (default).
 
-### 7.3 Pflicht-Komponenten
+### 7.3 Mandatory components
 
-Alle UI-Elemente werden über die folgenden Primitives gebaut. **Kein Editor verwendet DaisyUI-Klassen wie `btn`, `input`, `alert`, `card`, `dialog`, `select`, `textarea`, `file-input` direkt.** Erlaubt sind nur Tailwind-Layout-Klassen (`flex`, `grid`, `gap-*`, `p-*`, `space-*`, `min-h-*`) — die sind Layout, nicht Style.
+All UI elements are built via the following primitives. **No editor uses DaisyUI classes like `btn`, `input`, `alert`, `card`, `dialog`, `select`, `textarea`, `file-input` directly.** Allowed are only Tailwind layout classes (`flex`, `grid`, `gap-*`, `p-*`, `space-*`, `min-h-*`) — those are layout, not style.
 
-**Zwei Orte, und die Trennung ist die Adressierbarkeit für Addons:** die `V*`-Primitives plus `CodeEditor` und `FormFields` liegen im eigenen Workspace-Package `@vance/components` (`packages/components/src/`) — sie dürfen deshalb **nichts** aus `vance-face` kennen (keine Stores, keine Composables), sonst sind sie in einer föderierten Addon-Fläche nicht ladbar. Alles, was Anwendungs-Interna braucht, liegt in `packages/vance-face/src/components/` (`EditorShell`, `MarkdownView`, `KindBox`, `SessionHeader`, …). Der `index.ts` dort re-exportiert `@vance/components` mit, damit bestehende `@components`-Importe in `vance-face` weiter auflösen; **eine Addon-Fläche importiert die Primitives direkt aus `@vance/components`**, nie über den Barrel einer Anwendung (Grund — Bundle-Größe: §9).
+**Two places, and the separation is addressability for add-ons:** the `V*` primitives plus `CodeEditor` and `FormFields` lie in the workspace package `@vance/components` of its own (`packages/components/src/`) — they therefore must know **nothing** from `vance-face` (no stores, no composables), otherwise they are not loadable in a federated add-on surface. Everything that needs application internals lies in `packages/vance-face/src/components/` (`EditorShell`, `MarkdownView`, `KindBox`, `SessionHeader`, …). The `index.ts` there re-exports `@vance/components` along, so that existing `@components` imports in `vance-face` continue to resolve; **an add-on surface imports the primitives directly from `@vance/components`**, never via the barrel of an application (reason — bundle size: §9).
 
-Status: ✅ = implementiert und exportiert. – = geplant, wird angelegt sobald der erste Editor sie braucht. Die Spalte **Ort** sagt, aus welchem der beiden Verzeichnisse die Komponente kommt (`components` = `@vance/components`, `face` = `packages/vance-face/src/components/`).
+Status: ✅ = implemented and exported. – = planned, created as soon as the first editor needs it. The column **Location** says from which of the two directories the component comes (`components` = `@vance/components`, `face` = `packages/vance-face/src/components/`).
 
-**Layout & Navigation**
+**Layout & navigation**
 
-| Komponente | Status | Ort | Wrappt | Zweck |
+| Component | Status | Location | Wraps | Purpose |
 |---|---|---|---|---|
-| `<EditorShell>` | ✅ | face | – | Top-Level-Layout: Topbar (Logo, Title, Breadcrumbs, optionaler Connection-Dot, User-Menu mit Logout) + optionale Sidebar (`#sidebar`) + Main (default) + optionaler Right-Panel (`#right-panel`) + optionaler Footer (`#footer`, full-width) + optionaler Topbar-Slot (`#topbar-extra`). Focus-Modell via `focusModel`/`focusZone`-Props — siehe §7.2.1. |
-| `<VBackButton>` | ✅ | components | – | Konsistenter Zurück-Button für Sub-Pages, mit Pfeil-Icon. Erwartet ein `@click`-Listener; nutzt selbst keine Routing-Logik. |
-| `<VSideTabs tabs sync-hash>` | ✅ | components | DaisyUI `tabs` | Vertikale Tab-Leiste. `modelValue` ist die aktive Tab-Id; `syncHash` spiegelt sie in `location.hash`, womit Tabs deep-linkbar werden und Back/Forward zwischen ihnen läuft. |
+| `<EditorShell>` | ✅ | face | – | Top-level layout: topbar (logo, title, breadcrumbs, optional connection dot, user menu with logout) + optional sidebar (`#sidebar`) + main (default) + optional right panel (`#right-panel`) + optional footer (`#footer`, full-width) + optional topbar slot (`#topbar-extra`). Focus model via `focusModel`/`focusZone` props — see §7.2.1. |
+| `<VBackButton>` | ✅ | components | – | Consistent back button for sub-pages, with arrow icon. Expects a `@click` listener; uses no routing logic itself. |
+| `<VSideTabs tabs sync-hash>` | ✅ | components | DaisyUI `tabs` | Vertical tab bar. `modelValue` is the active tab id; `syncHash` mirrors it into `location.hash`, whereby tabs become deep-linkable and back/forward runs between them. |
 
-**Form-Inputs**
+**Form inputs**
 
-| Komponente | Status | Ort | Wrappt | Zweck |
+| Component | Status | Location | Wraps | Purpose |
 |---|---|---|---|---|
-| `<VButton variant size href loading>` | ✅ | components | DaisyUI `btn` | Einziger erlaubter Knopf. Varianten: `primary` \| `secondary` \| `ghost` \| `danger` \| `link`. Render als `<a>` wenn `href` gesetzt (anchor-as-button für Editor-Navigation). Eigene `loading`-Prop mit Spinner. |
-| `<VInput>` | ✅ | components | DaisyUI `input` | Text-Input mit Label, Help-Text, Error-State. Pflicht für alle Single-Line-Inputs. |
-| `<VTextarea>` | ✅ | components | DaisyUI `textarea` | Mehrzeiliger Plain-Text-Input. `font-mono` per Default. **Für strukturierte Inhalte (Markdown / JSON / YAML) `<CodeEditor>` verwenden.** |
-| `<CodeEditor mime-type>` | ✅ | components | CodeMirror 6 | Mehrzeiliger Editor mit Syntax-Highlighting. Sprache wird via `mime-type` gewählt: `text/markdown`, `application/json`, `application/yaml` (plus üblichere Aliase). Andere Mime-Types fallen auf Plain-Text zurück. Line-Numbers, Folding, Bracket-Matching, Undo/Redo aktiv. Pflicht für alle Editoren die Code-/Konfig-/Markdown-Inhalte editieren — VTextarea bleibt für reinen Plaintext. |
-| `<VSelect>` | ✅ | components | DaisyUI `select` | Dropdown mit Optgroup-Support: `options: { value, label, group?, disabled? }[]`. Aufeinanderfolgende Options mit gleichem `group` landen unter einem `<optgroup>`. Generic über den value-Type (`string \| number`). |
-| `<VCheckbox>` | ✅ | components | DaisyUI `checkbox` | Checkbox mit Label. |
-| `<VToggle v-model label title>` | ✅ | components | DaisyUI `toggle` | Schalter für einen booleschen Zustand. `label` ist optional — ein Toggle direkt neben der Aktion, die er verändert, braucht oft keine Worte; ohne `label` ist `title` Pflicht (sonst ist der Hebel nur für seinen Autor lesbar). |
-| `<VRange v-model min max step size>` | ✅ | components | DaisyUI `range` | Schieberegler für einen numerischen Wert. |
-| `<VFileInput multiple accept>` | ✅ | components | DaisyUI `file-input` | Drag-and-Drop-Zone mit File-Picker als Fallback. v-model ist immer `File[]` (auch bei `multiple={false}`: 1-elementig). Multi-Mode appended (Dedup nach `name+size+lastModified`), Picker-Reset nach Auswahl. Per-File-`✕`-Remove + "clear all". |
-| `<VTagEditor v-model max-tags max-tag-chars>` | ✅ | components | – | Tag-Eingabe als Pillen mit `✕`. Caps spiegeln die Backend-Konstanten in `SessionService` (Default 20 Tags / 50 Zeichen) — die Grenze steht an beiden Enden, damit die UI nicht anbietet, was der Server ablehnt. |
-| `<VColorPicker v-model allow-clear>` | ✅ | components | – | Chip-Reihe für einen Akzent-Farbwert aus dem `AccentColor`-Vokabular. `allowClear` ergänzt einen „keine Farbe"-Chip. |
-| `<VEmojiPicker v-model>` | ✅ | components | emoji-picker-element | Ein Emoji als Icon-Wert (Workpage-Icon, App-Kachel). |
-| `<VLinkPicker>` | ✅ | components | – | Link-Auswahl in zwei Reitern: **Projekt-Dokument** (serverseitige Suche über alle Kinds, emittiert `vance:/<pfad>` mit dem Kind als Hinweis) und **direkte URL**. Fünf Reiter in der App-Variante — siehe inter-links. |
-| `<FormFields fields v-model>` | ✅ | components | – | Rendert eine `FormFieldDto`-Liste als Formular — die geteilte Engine hinter Wizards, Setting-Forms und Document-Templates. Die `vance-face`-Fassung ist ein dünner Wrapper, der die Labels der Host-Sprache beisteuert. `@vance/components` importiert **nie** `vue-i18n` — wo eine Komponente dort selbst eine Übersetzung braucht, geht sie über `useT()`, das das `$t` des Hosts vom App-Kontext liest (Mechanik: `agent/face.md`, „i18n über die Federation-Grenze“). |
-| `<MarkdownView source inline>` | ✅ | face | marked + DOMPurify | Read-only Markdown-Renderer. GFM-aktiviert (Tables, Task-Lists, Fenced Code). **Math-Rendering via KaTeX** — erkennt `$...$`, `$$...$$`, `\(...\)`, `\[...\]` und rendert sie als gesetzte Formeln (siehe [inline-and-embedded-content](inline-and-embedded-content.md) §11.7.1). DOMPurify sanitisiert die HTML-Ausgabe — Pflicht für jeden User-/LLM-Inhalt der via `v-html` ins DOM kommt. `inline`-Prop für one-line-Vorschauen (Chat-Bubble, List-Row-Preview). Im Block-Modus läuft ein Token-Walker, der Vancetope-spezifische Fenced-Blocks und `vance:`-Markdown-Links auf `<InlineKindBox>`/`<EmbeddedKindBox>` dispatcht — siehe [inline-and-embedded-content](inline-and-embedded-content.md) §11. |
-| `<KindBox>` / `<InlineKindBox>` / `<EmbeddedKindBox>` | ✅ | face | — | Frame für Rich-Content-Artefakte. Inline = Fenced-Body mit Kind-Tag (` ```mindmap`, ` ```tree`, ` ```list`, ` ```records`). Embedded = Markdown-Link mit `vance:`-URI auf ein Document. Beide Channels nutzen dieselbe Registry kind→View. Action-Buttons: Inline = Download + Raw (Toggle); Embedded = Copy + Open. Vollspec: [inline-and-embedded-content](inline-and-embedded-content.md). |
-| `<QuestionsView>` | ✅ | face (`src/kindViews/`) | — | Renderer des `questions`-Fence: Wizard für mehrere Fragen, Kompaktform für eine (ASK_USER von Arthur/Eddie). Ersetzt `<QuestionCanvas>` (2026-10-14, ASK_USER hat keine `meta.askUserOptions` mehr) — siehe [doc-kind-questions](doc-kind-questions.md) §4. |
+| `<VButton variant size href loading>` | ✅ | components | DaisyUI `btn` | The only allowed button. Variants: `primary` \| `secondary` \| `ghost` \| `danger` \| `link`. Renders as `<a>` if `href` is set (anchor-as-button for editor navigation). Own `loading` prop with spinner. |
+| `<VInput>` | ✅ | components | DaisyUI `input` | Text input with label, help text, error state. Mandatory for all single-line inputs. |
+| `<VTextarea>` | ✅ | components | DaisyUI `textarea` | Multi-line plain text input. `font-mono` by default. **For structured content (markdown / JSON / YAML) use `<CodeEditor>`.** |
+| `<CodeEditor mime-type>` | ✅ | components | CodeMirror 6 | Multi-line editor with syntax highlighting. Language chosen via `mime-type`: `text/markdown`, `application/json`, `application/yaml` (plus more common aliases). Other mime types fall back to plain text. Line numbers, folding, bracket matching, undo/redo active. Mandatory for all editors that edit code/config/markdown content — VTextarea stays for pure plain text. |
+| `<VSelect>` | ✅ | components | DaisyUI `select` | Dropdown with optgroup support: `options: { value, label, group?, disabled? }[]`. Consecutive options with the same `group` land under one `<optgroup>`. Generic over the value type (`string \| number`). |
+| `<VCheckbox>` | ✅ | components | DaisyUI `checkbox` | Checkbox with label. |
+| `<VToggle v-model label title>` | ✅ | components | DaisyUI `toggle` | Switch for a boolean state. `label` is optional — a toggle directly next to the action it changes often needs no words; without `label`, `title` is mandatory (otherwise the lever is readable only for its author). |
+| `<VRange v-model min max step size>` | ✅ | components | DaisyUI `range` | Slider for a numeric value. |
+| `<VFileInput multiple accept>` | ✅ | components | DaisyUI `file-input` | Drag-and-drop zone with file picker as fallback. v-model is always `File[]` (also with `multiple={false}`: 1-element). Multi mode appends (dedup by `name+size+lastModified`), picker reset after selection. Per-file `✕` remove + "clear all". |
+| `<VTagEditor v-model max-tags max-tag-chars>` | ✅ | components | – | Tag input as pills with `✕`. Caps mirror the backend constants in `SessionService` (default 20 tags / 50 characters) — the limit stands at both ends, so that the UI does not offer what the server rejects. |
+| `<VColorPicker v-model allow-clear>` | ✅ | components | – | Chip row for an accent color value from the `AccentColor` vocabulary. `allowClear` adds a "no color" chip. |
+| `<VEmojiPicker v-model>` | ✅ | components | emoji-picker-element | One emoji as icon value (workpage icon, app tile). |
+| `<VLinkPicker>` | ✅ | components | – | Link selection in two tabs: **project document** (server-side search across all kinds, emits `vance:/<path>` with the kind as a hint) and **direct URL**. Five tabs in the app variant — see inter-links. |
+| `<FormFields fields v-model>` | ✅ | components | – | Renders a `FormFieldDto` list as a form — the shared engine behind wizards, setting forms and document templates. The `vance-face` version is a thin wrapper that contributes the labels of the host language. `@vance/components` **never** imports `vue-i18n` — where a component there needs a translation itself, it goes via `useT()`, which reads the `$t` of the host from the app context (mechanics: `agent/face.md`, "i18n across the federation boundary"). |
+| `<MarkdownView source inline>` | ✅ | face | marked + DOMPurify | Read-only markdown renderer. GFM-enabled (tables, task lists, fenced code). **Math rendering via KaTeX** — recognizes `$...$`, `$$...$$`, `\(...\)`, `\[...\]` and renders them as typeset formulas (see [inline-and-embedded-content](inline-and-embedded-content.md) §11.7.1). DOMPurify sanitizes the HTML output — mandatory for every user/LLM content that gets into the DOM via `v-html`. `inline` prop for one-line previews (chat bubble, list row preview). In block mode a token walker runs that dispatches Vancetope-specific fenced blocks and `vance:` markdown links to `<InlineKindBox>`/`<EmbeddedKindBox>` — see [inline-and-embedded-content](inline-and-embedded-content.md) §11. |
+| `<KindBox>` / `<InlineKindBox>` / `<EmbeddedKindBox>` | ✅ | face | — | Frame for rich content artifacts. Inline = fenced body with kind tag (` ```mindmap`, ` ```tree`, ` ```list`, ` ```records`). Embedded = markdown link with `vance:` URI to a document. Both channels use the same registry kind→view. Action buttons: inline = download + raw (toggle); embedded = copy + open. Full spec: [inline-and-embedded-content](inline-and-embedded-content.md). |
+| `<QuestionsView>` | ✅ | face (`src/kindViews/`) | — | Renderer of the `questions` fence: wizard for several questions, compact form for one (ASK_USER from Arthur/Eddie). Replaces `<QuestionCanvas>` (2026-10-14, ASK_USER no longer has `meta.askUserOptions`) — see [doc-kind-questions](doc-kind-questions.md) §4. |
 
-**Container & Dialoge**
+**Containers & dialogs**
 
-| Komponente | Status | Ort | Wrappt | Zweck |
+| Component | Status | Location | Wraps | Purpose |
 |---|---|---|---|---|
-| `<VCard title>` | ✅ | components | DaisyUI `card` | Uniformes Padding/Shadow/Rounding. `#header`/default/`#actions`-Slots. |
-| `<VModal v-model close-on-backdrop>` | ✅ | components | DaisyUI `<dialog>` | Two-way bound Sichtbarkeit. ESC + Backdrop-Click (optional via Prop) + X-Button schließen. `#header`/default/`#actions`-Slots. Primary-Action rechts, Cancel links. |
-| `<VDropdown position trigger-variant menu-class>` | ✅ | components | DaisyUI `dropdown` | Kontextmenü an einem Trigger-Slot. Öffnungsrichtung `bottom` \| `top` \| `end`. |
+| `<VCard title>` | ✅ | components | DaisyUI `card` | Uniform padding/shadow/rounding. `#header`/default/`#actions` slots. |
+| `<VModal v-model close-on-backdrop>` | ✅ | components | DaisyUI `<dialog>` | Two-way bound visibility. ESC + backdrop click (optional via prop) + X button close. `#header`/default/`#actions` slots. Primary action right, cancel left. |
+| `<VDropdown position trigger-variant menu-class>` | ✅ | components | DaisyUI `dropdown` | Context menu on a trigger slot. Opening direction `bottom` \| `top` \| `end`. |
 
 **Feedback**
 
-| Komponente | Status | Ort | Wrappt | Zweck |
+| Component | Status | Location | Wraps | Purpose |
 |---|---|---|---|---|
-| `<VAlert variant>` | ✅ | components | DaisyUI `alert` | Banner. Varianten: `info` \| `warning` \| `error` \| `success`. |
-| `<VEmptyState headline body>` | ✅ | components | – | Zentriert, `#icon` + Headline + Body + `#action`-Slot. |
-| `<VToast>` | – | – | – | Auto-dismiss-Notification (oben rechts). 3s success, 5s error. Globaler Stack via `useToast()`-Composable. |
-| `<VLoading>` | – | – | DaisyUI `skeleton` / `loading` | Skeleton für Listen, Spinner für Inline-Actions. |
+| `<VAlert variant>` | ✅ | components | DaisyUI `alert` | Banner. Variants: `info` \| `warning` \| `error` \| `success`. |
+| `<VEmptyState headline body>` | ✅ | components | – | Centered, `#icon` + headline + body + `#action` slot. |
+| `<VToast>` | – | – | – | Auto-dismiss notification (top right). 3s success, 5s error. Global stack via `useToast()` composable. |
+| `<VLoading>` | – | – | DaisyUI `skeleton` / `loading` | Skeleton for lists, spinner for inline actions. |
 
 **Display**
 
-| Komponente | Status | Ort | Wrappt | Zweck |
+| Component | Status | Location | Wraps | Purpose |
 |---|---|---|---|---|
-| `<VBadge variant size outline soft>` | ✅ | components | DaisyUI `badge` | Status-Marker. `soft` mischt die Variantenfarbe nur einige Prozent in den Seitenhintergrund — bleibt damit in beiden Themes lesbar. |
-| `<VShareButton>` | ✅ | components | – | Icon-Knopf, der einen Eintrag an Milliways übergibt („zeig das jemandem"). Liegt hier statt in jeder App, weil drei Apps dasselbe wollen (Suchtreffer, Feed-Eintrag, Link-Eintrag). Der Vertrag ist das `ShareSubject`; alles nach dem Klick ist Milliways-Logik — siehe milliways-system. |
-| `<VStatusDot variant>` | – | – | – | Farbiger Dot für Connection-/Process-Status. Varianten: `green` \| `grey` \| `red` (kein Gelb, keine Animation — siehe §6.4). Tooltip-Slot für Hover-Text. Pflicht im Topbar-Slot der `<EditorShell>` für jeden WS-Editor. |
+| `<VBadge variant size outline soft>` | ✅ | components | DaisyUI `badge` | Status marker. `soft` mixes the variant color only a few percent into the side background — thereby stays readable in both themes. |
+| `<VShareButton>` | ✅ | components | – | Icon button that hands an entry to Milliways ("show that to someone"). Lies here instead of in every app, because three apps want the same (search hit, feed entry, link entry). The contract is the `ShareSubject`; everything after the click is Milliways logic — see milliways-system. |
+| `<VStatusDot variant>` | – | – | – | Colored dot for connection/process status. Variants: `green` \| `grey` \| `red` (no yellow, no animation — see §6.4). Tooltip slot for hover text. Mandatory in the topbar slot of the `<EditorShell>` for every WS editor. |
 
-**Listen & Paging**
+**Lists & paging**
 
-| Komponente | Status | Ort | Wrappt | Zweck |
+| Component | Status | Location | Wraps | Purpose |
 |---|---|---|---|---|
-| `<VDataList items selectable selectedId @select>` | ✅ | components | – | Card-Liste mit Default-Slot per Item. Optional `selectable` (Cursor + Hover + emit `select`). Für Sessions, Processes, Documents — überall, wo Metadaten sichtbar sein sollen. |
-| `<VPagination v-model:page page-size total-count>` | ✅ | components | – | Zero-based Page-Indikator mit `« ‹ N/M › »`-Buttons und "X–Y of Z"-Anzeige. v-model emittiert `update:page` mit der neuen Page-Nummer. |
-| `<VDataTable rows columns>` | – | – | – | Tabelle für Settings, Recipes, Audit-Logs (Spaltenstruktur dominant). |
-| `<VTree node>` | – | – | – | Hierarchische Anzeige — nur für Marvin-Task-Tree. |
+| `<VDataList items selectable selectedId @select>` | ✅ | components | – | Card list with default slot per item. Optional `selectable` (cursor + hover + emit `select`). For sessions, processes, documents — everywhere metadata should be visible. |
+| `<VPagination v-model:page page-size total-count>` | ✅ | components | – | Zero-based page indicator with `« ‹ N/M › »` buttons and "X–Y of Z" display. v-model emits `update:page` with the new page number. |
+| `<VDataTable rows columns>` | – | – | – | Table for settings, recipes, audit logs (column structure dominant). |
+| `<VTree node>` | – | – | – | Hierarchical display — only for the Marvin task tree. |
 
-Neue Primitives werden hier ergänzt **bevor** sie in einem Editor verwendet werden. Wer ein Element baut, das nur er selbst braucht, baut es nicht als Primitive — er baut es in seinem Editor-Verzeichnis. Wenn ein zweiter Editor dasselbe braucht, wird daraus ein Primitive.
+New primitives are added here **before** they are used in an editor. Whoever builds an element that only they themselves need does not build it as a primitive — they build it in their editor directory. If a second editor needs the same, it becomes a primitive.
 
-**Geteilte Domain-Bausteine** (kein Primitive, aber auch kein Editor-Eigentum — genau der Fall aus dem Satz oben, eingetreten):
+**Shared domain building blocks** (no primitive, but no editor property either — exactly the case from the sentence above, occurred):
 
-| Komponente | Ort | Zweck |
+| Component | Location | Purpose |
 |---|---|---|
-| `<ChatSidePanel>` | face (`src/chat/`) | Eine Agenten-Konversation in einer Seitenspalte. Besitzt den Session-Bind, die Takeover-/Occupied-Zustände, das optionale Client-Tool-Attach und das `ChatView`/`ChatComposer`-Paar. Alles Host-Spezifische kommt als Prop (`boundDocumentId`, `boundDocSelection`, `activeApp`, `activeInbox`, `currentFileSource`, `draftKey`); die Komponente liest **keinen** Store. |
-| `<SessionPickerPanel>` | face (`src/components/`) | Session-Liste eines Projekts für einen Right-Panel-Slot, mit Inline-Recipe-Modal für „neue Session". Emittiert `open-session`; was Öffnen bedeutet, entscheidet der Host. |
+| `<ChatSidePanel>` | face (`src/chat/`) | One agent conversation in a side column. Owns the session bind, the takeover/occupied states, the optional client tool attach and the `ChatView`/`ChatComposer` pair. Everything host-specific comes as a prop (`boundDocumentId`, `boundDocSelection`, `activeApp`, `activeInbox`, `currentFileSource`, `draftKey`); the component reads **no** store. |
+| `<SessionPickerPanel>` | face (`src/components/`) | Session list of a project for a right panel slot, with inline recipe modal for "new session". Emits `open-session`; what opening means is decided by the host. |
 
-Der Grund für `<ChatSidePanel>` ist nicht Wiederverwendung von Chat-Markup, sondern dass fast nichts daran *Chat* ist: es ist der WebSocket-Lebenszyklus — das Tool-Attach, das auf den server-bestätigten Bind warten muss, der Reconnect, der den Socket unter einem tauscht, die „woanders offen"-Gabel. Eine zweite Fassung davon wäre eine zweite Fassung derselben Bugs. Konsumenten heute: Cortex (mit Help-Tab, Dokument-Kontext) und die Inbox (ohne Help-Tab, mit `activeInbox` statt Dokument-Kontext — siehe [`maximegalon-system.md`](maximegalon-system.md) §8).
+The reason for `<ChatSidePanel>` is not reuse of chat markup, but that almost nothing about it is *chat*: it is the WebSocket lifecycle — the tool attach that has to wait for the server-confirmed bind, the reconnect that swaps the socket under it, the "open elsewhere" fork. A second version of it would be a second version of the same bugs. Consumers today: Cortex (with help tab, document context) and the inbox (without help tab, with `activeInbox` instead of document context — see [`maximegalon-system.md`](maximegalon-system.md) §8).
 
-### 7.4 Erzwingung
+### 7.4 Enforcement
 
-- **Code-Review:** PRs werden gegen Style-Drift geprüft. Direkte DaisyUI-Klassen (`btn`, `input`, `alert`, `card`, `dialog`, `modal`, `select`, `checkbox`, `textarea`, `file-input`, `badge`, `tabs`, `navbar`, `toggle`, `range`, `dropdown`) außerhalb von `packages/components/src/` **und** `packages/vance-face/src/components/` sind ein Block. Das gilt auch für Addon-Flächen (`vance-addon-*/client/`) — die haben keinen dritten erlaubten Ort, sie importieren aus `@vance/components`.
-- **Editor-Template:** `packages/vance-face/src/_template/` enthält ein Skelett (`_TemplateApp.vue` + `main.ts`), das `<EditorShell>` korrekt einbindet. Neue Editoren werden daraus kopiert. (Anlegen sobald der zweite Editor entsteht — vorher überdimensioniert.)
-- **`/preview.html`:** Eigener Editor-HTML als visuelle Referenz, der jedes Primitive in jedem State zeigt (loading/empty/error/normal). Wird beim Hinzufügen eines neuen Primitives gepflegt. Dient als Smoke-Test bei Theme- und DaisyUI-Updates. Umgesetzt (`src/preview/`), ohne Anmeldung erreichbar; hell/dunkel umschaltbar.
-- **ESLint-Regel** (Eskalationsstufe, nicht v1): `no-restricted-syntax` blockt DaisyUI-Direktverwendungen außerhalb der zwei erlaubten Verzeichnisse. Wird aktiviert, wenn die Review-Disziplin nicht reicht.
+- **Code review:** PRs are checked against style drift. Direct DaisyUI classes (`btn`, `input`, `alert`, `card`, `dialog`, `modal`, `select`, `checkbox`, `textarea`, `file-input`, `badge`, `tabs`, `navbar`, `toggle`, `range`, `dropdown`) outside `packages/components/src/` **and** `packages/vance-face/src/components/` are a block. That also applies to add-on surfaces (`vance-addon-*/client/`) — they have no third allowed place, they import from `@vance/components`.
+- **Editor template:** `packages/vance-face/src/_template/` contains a skeleton (`_TemplateApp.vue` + `main.ts`) that integrates `<EditorShell>` correctly. New editors are copied from it. (Create as soon as the second editor arises — oversized before.)
+- **`/preview.html`:** an own editor HTML as visual reference that shows every primitive in every state (loading/empty/error/normal). Maintained when adding a new primitive. Serves as a smoke test on theme and DaisyUI updates. Implemented (`src/preview/`), reachable without login; switchable light/dark.
+- **ESLint rule** (escalation level, not v1): `no-restricted-syntax` blocks direct DaisyUI usage outside the two allowed directories. Activated if review discipline does not suffice.
 
-### 7.5 Dialoge — Modal vs. Sub-Page vs. Side-Panel
+### 7.5 Dialogs — modal vs. sub-page vs. side panel
 
-| Variante | Komponente | Wann | Beispiele |
+| Variant | Component | When | Examples |
 |---|---|---|---|
-| **Modal** | `<VModal>` | Bestätigungen, Quick-Edits ≤ 5 Felder, Tool-Approvals. Nicht bookmarkbar. | "Session löschen?", "Setting setzen", "Tool-Call freigeben" |
-| **Sub-Page** | eigene Route, gleiche `<EditorShell>` | Längere Editoren, Wizards, alles wo der User die URL teilen können soll. | Document-Editor mit mehreren Tabs |
-| **Side-Panel** | `#right-panel`-Slot der `<EditorShell>` | Kontextuelle Details, Hauptansicht bleibt nutzbar. | Process-Inspector, Inbox-Item-Details |
+| **Modal** | `<VModal>` | Confirmations, quick edits ≤ 5 fields, tool approvals. Not bookmarkable. | "Delete session?", "Set setting", "Approve tool call" |
+| **Sub-page** | own route, same `<EditorShell>` | Longer editors, wizards, everything where the user should be able to share the URL. | Document editor with several tabs |
+| **Side panel** | `#right-panel` slot of the `<EditorShell>` | Contextual details, main view stays usable. | Process inspector, inbox item details |
 
-**Zurück-Button bei Sub-Pages:** `<VBackButton>` oben links in der Content-Area, nicht in der Topbar (die bleibt statisch). Browser-Back muss genauso funktionieren.
+**Back button on sub-pages:** `<VBackButton>` top left in the content area, not in the topbar (which stays static). Browser back must work just the same.
 
 ### 7.6 States
 
-| State | Komponente | Verhalten |
+| State | Component | Behavior |
 |---|---|---|
-| Loading | `<VLoading variant="skeleton\|spinner">` | Skeleton in Listen, Spinner inline |
-| Empty | `<VEmptyState>` | Zentriert, Icon + Headline + Action |
+| Loading | `<VLoading variant="skeleton\|spinner">` | Skeleton in lists, spinner inline |
+| Empty | `<VEmptyState>` | Centered, icon + headline + action |
 | Error transient | `<VToast variant="error">` | Auto-dismiss 5s |
-| Error permanent | `<VAlert variant="error">` | Bleibt, schließbar (z.B. WS disconnected) |
+| Error permanent | `<VAlert variant="error">` | Stays, closable (e.g. WS disconnected) |
 | Success | `<VToast variant="success">` | Auto-dismiss 3s |
 
 ### 7.7 Forms
 
-- Labels über dem Feld via `<VInput label="...">`. Help-Text und Errors gehen in Props der Komponente, nicht ins Template.
-- Inline-Validation (Feld-Level). Submit-Button (`<VButton variant="primary">`) ist disabled bis alle Pflichtfelder valid sind.
-- Form-Footer (Modal oder Form-Card): Cancel links (`<VButton variant="ghost">`), Primary rechts.
+- Labels above the field via `<VInput label="...">`. Help text and errors go into props of the component, not into the template.
+- Inline validation (field level). The submit button (`<VButton variant="primary">`) is disabled until all mandatory fields are valid.
+- Form footer (modal or form card): cancel left (`<VButton variant="ghost">`), primary right.
 
-#### 7.7.1 Cancel / Apply / Save — Pflicht-Pattern für Edit-Dialoge
+#### 7.7.1 Cancel / Apply / Save — mandatory pattern for edit dialogs
 
-Edit-Dialoge (Modal **und** Sub-Page wenn die Seite eine konkrete Detail-Editor-Card ist) nutzen drei Footer-Buttons mit klar getrennten Semantiken:
+Edit dialogs (modal **and** sub-page if the page is a concrete detail editor card) use three footer buttons with clearly separated semantics:
 
-| Button | Variant | Wirkung |
+| Button | Variant | Effect |
 |---|---|---|
-| **Cancel** | `ghost`, links | Verwirft Änderungen seit dem letzten Apply / Open. Verlässt den Dialog. |
-| **Apply** | `secondary`, mitte | Persistiert die Änderungen, **bleibt im Dialog**. Bei Server-Fehler bleibt der Dialog auch — der Fehler wird im Dialog angezeigt. |
-| **Save** | `primary`, rechts | Persistiert + verlässt den Dialog (== Apply ▶ Cancel-on-success). Bei Server-Fehler bleibt der Dialog stehen, die Fehlermeldung erscheint genauso wie bei Apply — der User kann korrigieren und nochmal Save oder Apply drücken. |
+| **Cancel** | `ghost`, left | Discards changes since the last apply / open. Leaves the dialog. |
+| **Apply** | `secondary`, middle | Persists the changes, **stays in the dialog**. On a server error the dialog stays too — the error is displayed in the dialog. |
+| **Save** | `primary`, right | Persists + leaves the dialog (== apply ▶ cancel-on-success). On a server error the dialog stays standing, the error message appears just as with apply — the user can correct and press save or apply again. |
 
-**Implementierungs-Konvention:**
+**Implementation convention:**
 
 ```ts
 async function apply(): Promise<boolean> {
-  // … persistiere; setze editError bei Server-Fehler;
-  // gibt true zurück wenn erfolgreich.
+  // … persist; set editError on server error;
+  // returns true if successful.
 }
 
 async function save(): Promise<void> {
@@ -609,66 +608,66 @@ async function save(): Promise<void> {
 }
 ```
 
-Das hält die Logik DRY: `save = apply + close-on-success`. Der Dialog-Komponent / Editor entscheidet was "close" konkret heißt (Back-To-List, Modal-Close, Side-Panel-Collapse).
+That keeps the logic DRY: `save = apply + close-on-success`. The dialog component / editor decides what "close" concretely means (back-to-list, modal close, side panel collapse).
 
-**Warum die Trennung:** Wer iterativ editiert ("Title ändern, schauen ob's gut aussieht, Path ändern, schauen ob die Liste ihn richtig zeigt") will Apply. Wer fertig ist und zurück zur Übersicht will, drückt Save. Vor dieser Konvention war es ein Save-Button mit unscharfem Verhalten — manche Editoren schlossen, manche nicht; das verwirrt User.
+**Why the separation:** whoever edits iteratively ("change title, see if it looks good, change path, see whether the list shows it correctly") wants apply. Whoever is done and wants back to the overview presses save. Before this convention it was a save button with fuzzy behavior — some editors closed, some did not; that confuses users.
 
-**Gilt nicht für:**
-- Reine Bestätigungs-Modals (z.B. "Delete?" → Cancel + Confirm). Da reicht ein einzelner Action-Button.
-- Tool-Approval-Modals (z.B. "Tool X ausführen lassen?" → Cancel + Run). Single-Shot.
-- Wizards mit Next/Back-Navigation. Eigene Konvention.
+**Does not apply to:**
+- Pure confirmation modals (e.g. "Delete?" → cancel + confirm). A single action button suffices there.
+- Tool approval modals (e.g. "Let tool X run?" → cancel + run). Single-shot.
+- Wizards with next/back navigation. Convention of their own.
 
-### 7.8 Refresh-Konvention für REST-Editoren
+### 7.8 Refresh convention for REST editors
 
-Jeder REST-only Editor hat einen Refresh-Trigger — entweder als Icon-Button oben in der Content-Area oder als `<VButton variant="ghost">` mit Refresh-Icon. F5 ist immer eine valide Alternative, da Editoren ihren State on-mount laden.
+Every REST-only editor has a refresh trigger — either as an icon button at the top of the content area or as a `<VButton variant="ghost">` with refresh icon. F5 is always a valid alternative, since editors load their state on mount.
 
-### 7.8a Projekt-Gedächtnis pro Browser-Tab
+### 7.8a Project memory per browser tab
 
-Jeder Editor hat eine eigene Projektauswahl, und jeder hatte eine eigene Vorstellung von „nichts gewählt": der Dokumenten-Explorer nahm das alphabetisch erste Projekt, Server-Tools und Setting-Forms öffneten auf `_tenant`, Run-Sicht und Chat-Picker auf gar nichts. Ein Editor-Wechsel hieß damit jedes Mal: dasselbe Projekt erneut anklicken.
+Every editor has its own project selection, and each had its own idea of "nothing selected": the document explorer took the alphabetically first project, server tools and setting forms opened on `_tenant`, run view and chat picker on nothing at all. An editor switch thereby meant every time: click the same project again.
 
-`platform/lastProject.ts` hält deshalb das zuletzt bearbeitete Projekt — **in `sessionStorage`, also pro Browser-Tab**. Das ist die Gegenentscheidung zum Sidebar-Collapse-State, der auf dem Server liegt (`me/ui-state/sidebar`): der ist eine dauerhafte Vorliebe, dies ist der Ort, an dem der Leser *gerade* ist. Zwei Tabs stehen routinemäßig in zwei Projekten — dafür sind Tabs da —, ein geteilter Speicher würde also genau die Störung erzeugen, die das Feature beseitigen soll. `sessionStorage` überlebt zugleich die vollen Seitenladungen zwischen den Einzelseiten-Editoren, und das ist die ganze Spanne, die abzudecken ist. Der Schlüssel trägt Mandant und Login, damit ein Kontowechsel im selben Tab nichts erbt.
+`platform/lastProject.ts` therefore holds the most recently edited project — **in `sessionStorage`, so per browser tab**. That is the counter-decision to the sidebar collapse state, which lies on the server (`me/ui-state/sidebar`): that is a lasting preference, this is the place where the reader is *currently*. Two tabs routinely stand in two projects — that is what tabs are for —, a shared store would thus create exactly the disturbance the feature is meant to remove. `sessionStorage` at the same time survives the full page loads between the standalone page editors, and that is the whole span to be covered. The key carries tenant and login, so that an account switch in the same tab inherits nothing.
 
-Drei Regeln:
+Three rules:
 
-1. **Explizit schlägt erinnert.** Ein `?project=` in der URL, eine Session, die ihr Projekt mitbringt, ein Deep-Link — alles davon hat „anders angegeben" gesagt. Der Recall beantwortet nur die Frage, was gelten soll, wenn *niemand* etwas gesagt hat.
-2. **Gemerkt wird die wirksame Auswahl**, egal wie sie zustande kam — auch die aus der URL hydrierte. Wer einem Deep-Link in ein Projekt folgt, arbeitet dort; der nächste Editor soll dort öffnen.
-3. **Geprüft wird gegen die Liste, die der Host wirklich anbietet** (`recallProject(namen)`), nicht gegen die Mandantenliste: der Setting-Forms-Picker blendet die `_user_*`-Hub-Projekte aus, und ein Wert, den das Dropdown nicht führt, ließe das Feld leer. Ein erinnertes Projekt kann außerdem gelöscht oder umbenannt worden sein.
+1. **Explicit beats remembered.** A `?project=` in the URL, a session that brings its project along, a deep link — all of that has said "specified otherwise". The recall answers only the question of what should apply if *nobody* has said anything.
+2. **What is remembered is the effective selection**, however it came about — also the one hydrated from the URL. Whoever follows a deep link into a project works there; the next editor should open there.
+3. **It is checked against the list that the host really offers** (`recallProject(names)`), not against the tenant list: the setting forms picker hides the `_user_*` hub projects, and a value that the dropdown does not carry would leave the field empty. A remembered project can moreover have been deleted or renamed.
 
-**Wann ein erinnertes Projekt einen eingebauten Default ersetzen darf:** wenn dieser Default in derselben Auswahl weiter erreichbar ist. Setting-Forms führt „mandantenweit" dauerhaft im Dropdown, Insights „alle Projekte", Scopes den Mandanten-Knoten — dort ist der Default einen Klick entfernt und der Recall gewinnt. **Server-Tools ist die Ausnahme**: sein `_tenant` ist nur der Startwert, die Sidebar hat keine Zeile dafür, ein erinnertes Projekt würde die mandantenweiten Tool-Defaults also unerreichbar machen. Diese Seite merkt sich das gewählte Projekt, öffnet aber weiter auf `_tenant`. Aus demselben Grund wird der `_tenant`-Sentinel **nie** gemerkt: er ist die Defaults-Schicht, kein Projekt, in dem jemand arbeitet — ihn zu speichern verdrängte das echte.
+**When a remembered project may replace a built-in default:** if this default remains reachable in the same selection. Setting forms permanently carries "tenant-wide" in the dropdown, insights "all projects", scopes the tenant node — there the default is one click away and the recall wins. **Server tools is the exception**: its `_tenant` is only the start value, the sidebar has no row for it, a remembered project would therefore make the tenant-wide tool defaults unreachable. This page remembers the chosen project, but continues to open on `_tenant`. For the same reason the `_tenant` sentinel is **never** remembered: it is the defaults layer, no project in which someone works — storing it would displace the real one.
 
-Leer ist kein Löschen: `rememberProject(null)` ist ein No-op. Editoren führen „kein Projekt" ständig als Zwischenzustand (der Chat-Picker gibt seine Auswahl ab, sobald eine Session bindet), und keiner davon heißt, dass der Leser das Projekt verlassen hat.
+Empty is not deleting: `rememberProject(null)` is a no-op. Editors constantly carry "no project" as an intermediate state (the chat picker gives up its selection as soon as a session binds), and none of them means that the reader has left the project.
 
-Konsumenten: Cortex, Dokumente, Chat, Run-Sicht, Insights, Scopes, Setting-Forms (Recall + Remember) und Server-Tools (nur Remember).
+Consumers: Cortex, documents, chat, run view, insights, scopes, setting forms (recall + remember) and server tools (remember only).
 
-### 7.9 Drucken — `data-print-root`
+### 7.9 Printing — `data-print-root`
 
-Ein Editor, der druckbar sein soll, markiert **einen** Teilbaum mit dem Attribut `data-print-root`. Alles Weitere macht die globale Print-Schicht `style/print.css` (aus `app.css` importiert, also auf jedem Entry aktiv):
+An editor that should be printable marks **one** subtree with the attribute `data-print-root`. Everything else is done by the global print layer `style/print.css` (imported from `app.css`, so active on every entry):
 
-- Jeder Vorfahre des Druckbereichs blendet die Zweige aus, die weder der Bereich sind noch ihn enthalten (`:has([data-print-root])`) — Topbar, Sidebar, Right-Panel, Composer verschwinden, ohne dass ein Editor sie einzeln benennt.
-- Die Shell-Geometrie wird aufgelöst: `EditorShell` ist ein `h-screen overflow-hidden`-Grid mit Scroll-Regionen darin, und ein Browser druckt aus einem Scroll-Container nur den **sichtbaren** Ausschnitt. Ohne das Auflösen bekäme man genau einen Bildschirm statt des ganzen Inhalts.
-- `.no-print` an Bildschirm-Bedienelementen, die *innerhalb* des Bereichs liegen (Hover-Buttons, Vorschlags-Ghosts, transiente Meldungen). `.print-only` ist die Gegenrichtung: ein Körper, den es nur fürs Papier gibt.
-- Für die Dauer des Druckjobs wird das **Light-Theme** erzwungen (`ensurePrintLightTheme` in `platform/themeWeb.ts`, gehängt an `beforeprint`/`afterprint` plus die `print`-Media-Query für Safari). Der Dark-Mode erreicht den Drucker sonst als helle Schrift auf einer Füllung, die die Druckpipeline verwirft — also weiß auf weiß.
+- Every ancestor of the print area hides the branches that are neither the area nor contain it (`:has([data-print-root])`) — topbar, sidebar, right panel, composer disappear without an editor having to name them individually.
+- The shell geometry is dissolved: `EditorShell` is an `h-screen overflow-hidden` grid with scroll regions in it, and a browser prints from a scroll container only the **visible** excerpt. Without dissolving it one would get exactly one screen instead of the whole content.
+- `.no-print` on screen controls that lie *within* the area (hover buttons, suggestion ghosts, transient messages). `.print-only` is the opposite direction: a body that exists only for paper.
+- For the duration of the print job the **light theme** is enforced (`ensurePrintLightTheme` in `platform/themeWeb.ts`, hooked to `beforeprint`/`afterprint` plus the `print` media query for Safari). Dark mode would otherwise reach the printer as light text on a fill that the print pipeline discards — so white on white.
 
-Eine Seite **ohne** `data-print-root` druckt unverändert: die `:has()`-Selektoren treffen nichts.
+A page **without** `data-print-root` prints unchanged: the `:has()` selectors hit nothing.
 
-**Den Druckbereich beansprucht nur, wer die Seite ist.** Eine Komponente, die sowohl als Seite als auch als Seitenpanel läuft, darf das Attribut nicht fest setzen — sie würde sonst dort, wo sie nur Beiwerk ist, Cmd+P kapern und das eigentliche Ziel ausblenden. `ChatView` ist genau dieser Fall (Chat-Editor, Cortex-Panel, Inbox-Panel) und bekommt deshalb ein Prop `printable`, das allein `ChatApp` setzt. In Cortex und Inbox bleibt die Print-Schicht damit inert und die Seite druckt wie vorher.
+**The print area is claimed only by whoever is the page.** A component that runs both as a page and as a side panel must not set the attribute firmly — it would otherwise hijack Cmd+P where it is only an accessory, and hide the actual target. `ChatView` is exactly this case (chat editor, Cortex panel, inbox panel) and therefore gets a prop `printable`, which only `ChatApp` sets. In Cortex and inbox the print layer thereby stays inert and the page prints as before.
 
-**Konsumenten (v1):**
+**Consumers (v1):**
 
-- **Chat-Verlauf** (`/chat`) — die vollständige Konversation inklusive aller Kind-Darstellungen, ohne Shell drumherum.
-- **Cortex** (`DocumentTabShell`) — das **Dokument**, nie das Chat-Panel, auch wenn es offen ist. Jeder sichtbare Körper markiert sich selbst, gedruckt wird also, worauf der Leser gerade schaut: die gerenderte Ansicht, das Bild, die Code-Vorschau. Nur ein Tab ist gleichzeitig gemountet, es kann also nie zwei Druckbereiche geben.
+- **Chat history** (`/chat`) — the complete conversation including all kind representations, without a shell around it.
+- **Cortex** (`DocumentTabShell`) — the **document**, never the chat panel, even if it is open. Every visible body marks itself, so what is printed is what the reader is currently looking at: the rendered view, the image, the code preview. Only one tab is mounted at a time, so there can never be two print areas.
 
-**Der Edit-Modus ist der Sonderfall, und zwar ein stiller.** CodeMirror hält nur die Zeilen um den Viewport im DOM — den Editor zu drucken hieße, zwei Drittel einer langen Datei zu verlieren, ohne dass man dem Ausdruck etwas ansieht. Cortex rendert deshalb im Quelltext-Fall den vollen Text aus dem Modell in ein `.print-only`-`<pre>`, das den Druckbereich trägt (`printsSource`). Das ist die Ausnahme von „kein zweiter Renderpfad" — sie existiert, weil die Alternative ein unvollständiger Ausdruck wäre, der wie ein vollständiger aussieht.
+**Edit mode is the special case, and a silent one.** CodeMirror holds only the lines around the viewport in the DOM — printing the editor would mean losing two thirds of a long file, without one seeing anything about the printout. Cortex therefore renders in the source text case the full text from the model into a `.print-only` `<pre>` that carries the print area (`printsSource`). That is the exception from "no second render path" — it exists because the alternative would be an incomplete printout that looks like a complete one.
 
-**Lazy geladene Inhalte müssen sich am Druckbereich orientieren.** Gemessen gegen Chromes Print-Pipeline: was ein `beforeprint`-Handler **synchron** (oder in einem Microtask) ändert, landet noch im Ausdruck — ein `setTimeout(…, 0)` bereits nicht. Ein Fetch, der beim Druckstart losläuft, erreicht den laufenden Job also nie; ein `beforeprint`-Hook repariert bestenfalls den *zweiten* Ausdruck. Die Entscheidung muss vorher fallen, und das Signal steht im DOM: **innerhalb eines `[data-print-root]` zu sitzen ist die Erklärung „das hier ist fürs Papier bestimmt"**. `LinkCard` löst deshalb dort seine Vorschau beim ersten Leerlauf auf, auch ungesehen; außerhalb eines Druckbereichs (Cortex- und Inbox-Chat-Panel) bleibt es beim `IntersectionObserver`. Der Preis ist ein Vorschau-Request pro Link statt nur für die gescrollten — der Brain cached sie 7 Tage. Neue lazy Renderer folgen derselben Regel.
+**Lazily loaded content must orient itself on the print area.** Measured against Chrome's print pipeline: what a `beforeprint` handler changes **synchronously** (or in a microtask) still lands in the printout — a `setTimeout(…, 0)` already does not. A fetch that starts at print start thus never reaches the running job; a `beforeprint` hook repairs at best the *second* printout. The decision must fall earlier, and the signal stands in the DOM: **sitting within a `[data-print-root]` is the declaration "this is meant for paper"**. `LinkCard` therefore resolves its preview there on the first idle moment, even unseen; outside a print area (Cortex and inbox chat panel) it stays with the `IntersectionObserver`. The price is one preview request per link instead of only for the scrolled ones — the brain caches them for 7 days. New lazy renderers follow the same rule.
 
-Kein eigener Print-Button, keine Print-Route.
+No print button of its own, no print route.
 
-## 8. Build und Dev-Workflow
+## 8. Build and dev workflow
 
-### 8.1 DTO-Generierung
+### 8.1 DTO generation
 
-Das `generate-java-to-ts-maven-plugin` (siehe `vance/plugins/generate-java-to-ts-maven-plugin/`) wird in `vance-api/pom.xml` konfiguriert. Output-Verzeichnis ist relativ vom Modul aus:
+The `generate-java-to-ts-maven-plugin` (see `vance/plugins/generate-java-to-ts-maven-plugin/`) is configured in `vance-api/pom.xml`. Output directory is relative from the module:
 
 ```xml
 <plugin>
@@ -685,107 +684,107 @@ Das `generate-java-to-ts-maven-plugin` (siehe `vance/plugins/generate-java-to-ts
 </plugin>
 ```
 
-Pfad-Begründung: `vance-api/` liegt unter `repos/vance/server/vance-api/`, Ziel ist `repos/vance/client/packages/generated/src/` — daher `../../client/...` (server → vance → client).
+Path rationale: `vance-api/` lies under `repos/vance/server/vance-api/`, the target is `repos/vance/client/packages/generated/src/` — hence `../../client/...` (server → vance → client).
 
-**Konvention:**
-- Plugin überschreibt `.ts`-Dateien pro annotierter Java-Klasse mit Auto-Generated-Header.
-- Plugin **löscht keine** veralteten Dateien. Wenn ein Java-DTO umbenannt oder gelöscht wird, muss die alte `.ts`-Datei manuell entfernt werden.
-- Plugin generiert **Cross-File-Imports automatisch**: für jeden referenzierten Typ, der ebenfalls im Modell vorhanden ist (z.B. `MaximegalonType` referenziert von `MaximegalonDto`), wird ein `import { ... } from './…'` gesetzt. Der Scanner liest die *resolvierten* TS-Typen (nicht die rohen Java-Typen), damit Mappings wie `Map<K, V>` → `Record<string, V>` keine Phantom-Imports auf den Key-Typ erzeugen. TS-Builtins (`string`, `number`, `Date`, `Record`, `Promise`, …) sind ausgeschlossen.
-- Der `index.ts` in `packages/generated/src/index.ts` ist **manuell gepflegt** und re-exportiert die DTOs, die ein Konsument tatsächlich braucht. Wird beim Hinzufügen neuer Editoren erweitert.
-- Nimbus-Beispiel: `nimbus-wb/server/world-shared/pom.xml` und `nimbus-wb/client_world/packages/shared/src/generated/`.
+**Convention:**
+- The plugin overwrites `.ts` files per annotated Java class with an auto-generated header.
+- The plugin **deletes no** outdated files. If a Java DTO is renamed or deleted, the old `.ts` file has to be removed manually.
+- The plugin generates **cross-file imports automatically**: for every referenced type that is also present in the model (e.g. `MaximegalonType` referenced by `MaximegalonDto`) an `import { ... } from './…'` is set. The scanner reads the *resolved* TS types (not the raw Java types), so that mappings like `Map<K, V>` → `Record<string, V>` create no phantom imports on the key type. TS builtins (`string`, `number`, `Date`, `Record`, `Promise`, …) are excluded.
+- The `index.ts` in `packages/generated/src/index.ts` is **maintained manually** and re-exports the DTOs that a consumer actually needs. Extended when adding new editors.
+- Nimbus example: `nimbus-wb/server/world-shared/pom.xml` and `nimbus-wb/client_world/packages/shared/src/generated/`.
 
-### 8.2 Build-Befehle
+### 8.2 Build commands
 
-**Java-Seite (Maven):**
+**Java side (Maven):**
 ```bash
-cd vance/vance-api && mvn install        # Generiert DTOs als Seiteneffekt
+cd vance/vance-api && mvn install        # Generates DTOs as a side effect
 ```
 
-**Frontend-Seite (pnpm):**
+**Frontend side (pnpm):**
 ```bash
 cd repos/vance/client
 pnpm install
 pnpm --filter @vance/generated build     # tsc → dist/
 pnpm --filter @vance/shared build        # tsc → dist/
 pnpm --filter @vance/vance-face build    # vite build → dist/
-# oder kürzer:
+# or shorter:
 pnpm -r build
 ```
 
-**`wb`-Wrapper:** `mvn install` macht vier Schritte:
+**`wb` wrapper:** `mvn install` does four steps:
 
-1. `mvn -pl vance-api,<alle vance-addon-brain-*> -am install -DskipTests` — existiert **nur**, um die TypeScript-DTOs neu zu generieren. Die Addon-Liste kommt aus einem Glob, ein neues Addon wird also automatisch mitgenommen; die Tests der per `-am` mitgezogenen Module (`vance-shared`, `vance-brain`) sind für das face-Bundle irrelevant und laufen deshalb nicht.
+1. `mvn -pl vance-api,<all vance-addon-brain-*> -am install -DskipTests` — exists **only** to regenerate the TypeScript DTOs. The add-on list comes from a glob, so a new add-on is taken along automatically; the tests of the modules pulled along via `-am` (`vance-shared`, `vance-brain`) are irrelevant for the face bundle and therefore do not run.
 2. `cd repos/vance && pnpm install && pnpm -r build`
-4. `pnpm -r test` — die vitest-Suiten laufen im face-Build **mit**.
+4. `pnpm -r test` — the vitest suites run **along** in the face build.
 
-Java-Devs müssen Node nicht installiert haben — der Frontend-Build wird nur bei `mvn install` getriggert. `mvn install` baut weiterhin nur Java.
+Java devs need not have Node installed — the frontend build is triggered only on `mvn install`. `mvn install` continues to build only Java.
 
-### 8.3 Dev-Server
+### 8.3 Dev server
 
 ```bash
 cd repos/vance/client
-pnpm --filter @vance/vance-face dev      # vite dev mit HMR
+pnpm --filter @vance/vance-face dev      # vite dev with HMR
 ```
 
-Vite proxyt API-Aufrufe an den lokalen Brain (`http://localhost:9990` oder konfigurierbar via `VITE_BRAIN_URL`). Konfiguration analog `nimbus-wb/client_world/packages/controls/vite.config.ts`.
+Vite proxies API calls to the local brain (`http://localhost:9990` or configurable via `VITE_BRAIN_URL`). Configuration analogous to `nimbus-wb/client_world/packages/controls/vite.config.ts`.
 
-### 8.4 Vite-Konfiguration (Entries)
+### 8.4 Vite configuration (entries)
 
-`packages/vance-face/vite.config.ts` deklariert **einen Rollup-Input je HTML-Datei**. Die Liste steht
-dort und wird hier bewusst **nicht** abgeschrieben — eine Spec, die eine Konfiguration kopiert,
-driftet von ihr weg, und genau das war bei dieser Passage jahrelang der Fall.
+`packages/vance-face/vite.config.ts` declares **one Rollup input per HTML file**. The list stands
+there and is deliberately **not** copied out here — a spec that copies a configuration
+drifts away from it, and that is exactly what had been the case with this passage for years.
 
-Was verbindlich ist, sind die drei Eigenschaften der Datei:
+What is binding are the three properties of the file:
 
-- **`index` ist der Arbeitsbereich**, nicht eine von vielen Seiten. Die vier Editor-Routen tauchen
-  dort *nicht* als Inputs auf; sie sind lazy `import()`s in `src/shell/router.ts`, damit der
-  Shell-Entry klein bleibt und ein Editor erst beim Betreten geladen wird.
-- **Kein History-Fallback nötig.** Vites `appType` steht per Default auf `'spa'` und liefert für
-  jeden extensionslosen Pfad die `index.html` — `/cortex` beantwortet der Dev-Server also von selbst.
-  Wird `appType: 'mpa'` gesetzt, ändert sich das und die Routen brauchen eine eigene Rewrite-Regel.
-- **Addons kommen zur Laufzeit**, nicht über die Config: `remotes` ist leer, die Registrierung macht
-  `registerRemotes()` aus dem Manifest (§ Addon-System). Ein neues Addon erfordert keinen
-  Config-Eintrag.
+- **`index` is the workspace**, not one of many pages. The four editor routes do *not* appear
+  there as inputs; they are lazy `import()`s in `src/shell/router.ts`, so that the
+  shell entry stays small and an editor is loaded only on entering.
+- **No history fallback needed.** Vite's `appType` stands by default at `'spa'` and delivers for
+  every extensionless path the `index.html` — `/cortex` is thus answered by the dev server by itself.
+  If `appType: 'mpa'` is set, that changes and the routes need a rewrite rule of their own.
+- **Add-ons come at runtime**, not via the config: `remotes` is empty, the registration is done by
+  `registerRemotes()` from the manifest (§ add-on system). A new add-on requires no
+  config entry.
 
-## 9. Editor-Konvention
+## 9. Editor convention
 
-**Eine Route im Arbeitsbereich** ist eine Komponente, kein Entry:
+**A route in the workspace** is a component, no entry:
 
 ```
 packages/vance-face/
-├── index.html                               der Arbeitsbereich (ein Entry für alle Routen)
+├── index.html                               the workspace (one entry for all routes)
 └── src/
     ├── shell/
-    │   ├── main.ts                          Boot: Auth, Kind-Registry, Addon-Manifest, Router
-    │   ├── router.ts                        Pfad → Komponente; die Regeln aus §3.0a
-    │   └── ShellApp.vue                     <RouterView> plus session-weite Chrome
-    └── <name>/<Name>App.vue                 die Route selbst — lazy geladen aus router.ts
+    │   ├── main.ts                          Boot: auth, kind registry, add-on manifest, router
+    │   ├── router.ts                        path → component; the rules from §3.0a
+    │   └── ShellApp.vue                     <RouterView> plus session-wide chrome
+    └── <name>/<Name>App.vue                 the route itself — lazily loaded from router.ts
 ```
 
-**Eine Einzelseite** behält den alten Aufbau, weil sie ihn braucht:
+**A standalone page** keeps the old structure, because it needs it:
 
 ```
 packages/vance-face/
-├── <name>.html                              Top-Level HTML mit <script type="module" src="/src/<name>/main.ts">
+├── <name>.html                              Top-level HTML with <script type="module" src="/src/<name>/main.ts">
 └── src/<name>/
-    ├── main.ts                              Auth-Check → Vue-App mounten
-    └── <Name>App.vue                        Root-Komponente
+    ├── main.ts                              Auth check → mount Vue app
+    └── <Name>App.vue                        Root component
 ```
 
-Sub-Komponenten und Sub-Views leben in `src/<name>/components/` und `src/<name>/views/`. Geteilte
-Komponenten (Topbar, Sidebar, Modal-Wrapper) liegen in `src/components/`, geteilte Logik in
+Sub-components and sub-views live in `src/<name>/components/` and `src/<name>/views/`. Shared
+components (topbar, sidebar, modal wrapper) lie in `src/components/`, shared logic in
 `src/composables/`.
 
-**Ein Entry, der nur eine Handvoll Primitives braucht, importiert sie direkt** aus
-`@vance/components` statt über den `@/components`-Barrel der Anwendung. Der Barrel re-exportiert
-unter anderem `MarkdownView`, und eine Anwendung kann sich nicht seitenwirkungsfrei erklären
-(`@/platform/bootWeb` wird genau *wegen* seiner Nebenwirkung importiert) — er ist damit strukturell
-nicht tree-shakebar. Gemessen: `login.html` fiel dadurch von 609 auf 399 KB. Für Route-Chunks ist es
-gleichgültig, die teilen sich den Chunk ohnehin.
+**An entry that needs only a handful of primitives imports them directly** from
+`@vance/components` instead of via the `@/components` barrel of the application. The barrel re-exports
+among others `MarkdownView`, and an application cannot declare itself free of side effects
+(`@/platform/bootWeb` is imported precisely *because of* its side effect) — it is thereby structurally
+not tree-shakeable. Measured: `login.html` dropped from 609 to 399 KB because of this. For route chunks it is
+irrelevant, they share the chunk anyway.
 
-**Vue-Router:** im Arbeitsbereich einer für alle Routen (`src/shell/router.ts`). Innerhalb einer
-Einzelseite erlaubt, aber nicht verpflichtend — Seiten mit internen Tabs/Sub-Views können einen
-eigenen mitbringen, Single-View-Seiten verzichten darauf.
+**Vue router:** in the workspace one for all routes (`src/shell/router.ts`). Within a
+standalone page allowed, but not mandatory — pages with internal tabs/sub-views may bring their
+own, single-view pages dispense with it.
 
 ### 9.1 Boilerplate `main.ts`
 
@@ -796,13 +795,13 @@ import { ensureAuthenticated } from '@vance/shared/auth';
 import App from './<Name>App.vue';
 import '@/style/app.css';
 
-await ensureAuthenticated();   // Redirect auf login.html falls kein gültiges JWT
+await ensureAuthenticated();   // Redirect to login.html if no valid JWT
 const app = createApp(App);
 app.use(createPinia());
 app.mount('#app');
 ```
 
-### 9.2 Auth-Check in `@vance/shared/auth`
+### 9.2 Auth check in `@vance/shared/auth`
 
 ```typescript
 export async function ensureAuthenticated(): Promise<void> {
@@ -811,48 +810,48 @@ export async function ensureAuthenticated(): Promise<void> {
   if (!jwt || exp < Date.now()) {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
     window.location.href = `/login.html?next=${next}`;
-    return new Promise(() => {}); // Block weitere Ausführung
+    return new Promise(() => {}); // Block further execution
   }
 }
 ```
 
-## 10. WebSocket-Frames im Chat-Editor
+## 10. WebSocket frames in the chat editor
 
-`specification/websocket-protocol.md` §6 ist die Quellspec; die Web-UI verwendet die folgenden bereits existierenden Frames, ohne neue Top-Level-Typen einzuführen:
+`specification/websocket-protocol.md` §6 is the source spec; the web UI uses the following already existing frames, without introducing new top-level types:
 
-| Wer | Frame | Zweck im Chat-Editor |
+| Who | Frame | Purpose in the chat editor |
 |---|---|---|
-| Client → Server | `session-bootstrap` | Picker → Live-Übergang: Session create-or-resume + initiale Recipe / Engine |
-| Client → Server | `session-resume` | Direkt-Resume bei Deep-Link (URL `?sessionId=...`) |
-| Client → Server | `session-unbind` | Tab schließt sauber, ohne die Session zu beenden |
-| Client → Server | `process-steer` | User-Eingabe ans Think-Process — Chat-Send-Pfad |
-| Client → Server | `process-skill`, `process-compact` | Wenige erlaubte Slash-Commands (siehe §6.6) |
-| Server → Client | `chat-message-stream-chunk` | Streaming-Tokens; optimistisches Rendering |
-| Server → Client | `chat-message-appended` | Persist-Commit; ersetzt optimistische Chunks |
-| Server → Client | `process-progress` | Side-Channel-Updates (`metrics` / `plan` / `status`) — Right-Panel, nicht Chat-Stream |
-| Server → Client | `inbox-item-added`, `inbox-item-updated` | Optional, falls Chat-Editor einen Inbox-Badge in der Topbar zeigt |
-| Server → Client | `error` | Bind-Fehler (siehe `websocket-protocol.md` §5.1) und Frame-spezifische Errors |
+| Client → server | `session-bootstrap` | Picker → live transition: session create-or-resume + initial recipe / engine |
+| Client → server | `session-resume` | Direct resume on deep link (URL `?sessionId=...`) |
+| Client → server | `session-unbind` | Tab closes cleanly, without ending the session |
+| Client → server | `process-steer` | User input to the think process — chat send path |
+| Client → server | `process-skill`, `process-compact` | Few allowed slash commands (see §6.6) |
+| Server → client | `chat-message-stream-chunk` | Streaming tokens; optimistic rendering |
+| Server → client | `chat-message-appended` | Persist commit; replaces optimistic chunks |
+| Server → client | `process-progress` | Side channel updates (`metrics` / `plan` / `status`) — right panel, not chat stream |
+| Server → client | `inbox-item-added`, `inbox-item-updated` | Optional, if the chat editor shows an inbox badge in the topbar |
+| Server → client | `error` | Bind errors (see `websocket-protocol.md` §5.1) and frame-specific errors |
 
-**Web-Clients verwenden `client-tool-register` / `client-tool-invoke` / `client-tool-result` nicht** — Workspace-Tools sind CLI-/Desktop-Konzern.
+**Web clients do not use `client-tool-register` / `client-tool-invoke` / `client-tool-result`** — workspace tools are a CLI/desktop concern.
 
-Neuer Bedarf entsteht aus §6.5 nicht im WS-Protokoll, sondern im REST-Layer (`GET /brain/{tenant}/sessions/{id}/messages`).
+New need from §6.5 arises not in the WS protocol, but in the REST layer (`GET /brain/{tenant}/sessions/{id}/messages`).
 
-## 11. Was später kommt (explizit nicht v1)
+## 11. What comes later (explicitly not v1)
 
-- Cross-Tab-Sync via BroadcastChannel oder SharedWorker.
-- Live-Updates in Inbox/Process/Session-Editoren.
-- API-Versionierung im WS-Welcome-Frame.
-- HttpOnly-Cookie-Auth.
-- Service-Worker, Offline, PWA.
-- Eigenes Branding/Custom-Theme.
+- Cross-tab sync via BroadcastChannel or SharedWorker.
+- Live updates in inbox/process/session editors.
+- API versioning in the WS welcome frame.
+- HttpOnly cookie auth.
+- Service worker, offline, PWA.
+- Own branding/custom theme.
 
-Diese Punkte sind bewusst aus v1 entfernt. Wenn ein Bedarf entsteht, wird hier eine v2-Sektion ergänzt.
+These points are deliberately removed from v1. If a need arises, a v2 section will be added here.
 
-## 12. Referenzen
+## 12. References
 
-- `nimbus-wb/client_world/` — pnpm-Workspace, Multi-Entry-Pattern, `tailwind.config.js`, `vite.config.ts`
-- `nimbus-wb/server/world-shared/pom.xml` — Plugin-Konfiguration als Vorlage
-- `vance/plugins/generate-java-to-ts-maven-plugin/` — der Generator selbst
-- `specification/websocket-protocol.md` — bestehende WS-Frames
-- `specification/architecture-scopes-clients.md` — Scope-Hierarchie und Client-Modell
-- `CLAUDE.md` — wird ergänzt um Web-UI-Modul-Struktur und Dependency-Regeln
+- `nimbus-wb/client_world/` — pnpm workspace, multi-entry pattern, `tailwind.config.js`, `vite.config.ts`
+- `nimbus-wb/server/world-shared/pom.xml` — plugin configuration as a template
+- `vance/plugins/generate-java-to-ts-maven-plugin/` — the generator itself
+- `specification/websocket-protocol.md` — existing WS frames
+- `specification/architecture-scopes-clients.md` — scope hierarchy and client model
+- `CLAUDE.md` — will be extended by web UI module structure and dependency rules
