@@ -1,84 +1,84 @@
-# Vancetope — Client-Protokoll & Erweiterbarkeit
+# Vancetope — Client Protocol & Extensibility
 
-> Definiert das WebSocket-Protokoll, wie externe Systeme sich als Client verbinden, und wie Vancetope dadurch zu einer offenen Plattform wird.
-> Siehe auch: [execution-modes-trigger](execution-modes-trigger.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md)
-
----
-
-## 1. Kernidee
-
-Alles was sich zum Brain verbindet ist ein Client. Das Protokoll ist dasselbe — egal ob ein Mensch im Terminal sitzt, ein Cron-Job feuert, oder ein externer Roboter anklopft.
-
-Das macht Vancetope zu einer **offenen Plattform**: jedes System das WebSocket + JSON spricht kann Vancetope als Denk-Backend nutzen.
+> Defines the WebSocket protocol, how external systems connect as a client, and how Vancetope thereby becomes an open platform.
+> See also: [execution-modes-trigger](execution-modes-trigger.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md)
 
 ---
 
-## 2. Client-Protokoll (WebSocket + JSON)
+## 1. Core idea
 
-### 2.1 Verbindungsaufbau
+Everything that connects to the brain is a client. The protocol is the same — no matter whether a human sits at the terminal, a cron job fires, or an external robot knocks.
+
+This makes Vancetope an **open platform**: any system that speaks WebSocket + JSON can use Vancetope as a thinking backend.
+
+---
+
+## 2. Client protocol (WebSocket + JSON)
+
+### 2.1 Connection setup
 
 ```
-1. Client öffnet WebSocket zu wss://brain.example.com/api/ws?profile=<profile>[&name=<name>]
-2. Client sendet: handshake (incl. JWT)
-3. Brain antwortet: session_created oder session_resumed
-4. Client und Brain tauschen Messages aus
-5. Client sendet: disconnect (oder Verbindung bricht ab)
+1. The client opens a WebSocket to wss://brain.example.com/api/ws?profile=<profile>[&name=<name>]
+2. The client sends: handshake (incl. JWT)
+3. The brain answers: session_created or session_resumed
+4. Client and brain exchange messages
+5. The client sends: disconnect (or the connection breaks)
 ```
 
-### 2.1a URL Query-Parameter
+### 2.1a URL query parameters
 
-Vor dem Handshake setzt der Client zwei Verbindungs-Eigenschaften über die WebSocket-URL. Sie sind für den Server **vor** der ersten Message bekannt und steuern Verhalten/Routing:
+Before the handshake the client sets two connection properties via the WebSocket URL. They are known to the server **before** the first message and control behavior/routing:
 
-| Param | Pflicht | Werte | Zweck |
+| Param | Required | Values | Purpose |
 |---|---|---|---|
-| `profile` | nein (default `web`) | offener String, Shape `^[a-z][a-z0-9_-]{0,31}$` | Connection-Profile. Wählt den Recipe-Profile-Block bei Spawns (siehe [recipes](recipes.md) §6a) |
-| `name` | nein | String, Shape `^[a-zA-Z0-9_-]{1,64}$` | Client-Identifier für Logs/UI |
-| `clientContext` | nein | urlencodiertes JSON, `de.mhus.vance.api.ws.ClientContext` | Plattform-Info (os/arch/shell/cwd/sandboxEnabled/timezone) — Query-Fallback für Clients, die keine Custom-Header setzen können ([websocket-protocol](websocket-protocol.md) Handshake; [desktop-agent-tools](desktop-agent-tools.md) §7) |
+| `profile` | no (default `web`) | open string, shape `^[a-z][a-z0-9_-]{0,31}$` | Connection profile. Selects the recipe profile block on spawns (see [recipes](recipes.md) §6a) |
+| `name` | no | string, shape `^[a-zA-Z0-9_-]{1,64}$` | Client identifier for logs/UI |
+| `clientContext` | no | URL-encoded JSON, `de.mhus.vance.api.ws.ClientContext` | Platform info (os/arch/shell/cwd/sandboxEnabled/timezone) — query fallback for clients that cannot set custom headers ([websocket-protocol](websocket-protocol.md) handshake; [desktop-agent-tools](desktop-agent-tools.md) §7) |
 
-**Profile ist ein offener String, kein Enum.** Der Server prüft nur die Form (Lowercase, Alphanumerisch + `_-`, ≤ 32 Zeichen). Identität wird *nicht* validiert — Tenants können eigene Profilnamen einführen (`ci-bot`, `kiosk`, `slack-relay`, …) und entsprechende Recipe-Profile-Blocks anlegen, ohne dass das Brain im Code geändert werden muss. Was bei einem unbekannten Profilnamen passiert, entscheidet ausschließlich der Recipe-Resolver (Cascade: exact-match-Block → `profiles.default`-Block → Recipe-Base).
+**Profile is an open string, not an enum.** The server checks only the form (lowercase, alphanumeric + `_-`, ≤ 32 characters). Identity is *not* validated — tenants can introduce their own profile names (`ci-bot`, `kiosk`, `slack-relay`, …) and create corresponding recipe profile blocks without the brain having to be changed in code. What happens with an unknown profile name is decided exclusively by the recipe resolver (cascade: exact-match block → `profiles.default` block → recipe base).
 
-**Kanonische Werte** (in `de.mhus.vance.api.ws.Profiles` als String-Konstanten gepflegt; Recipes können sie als Profile-Block-Keys nutzen):
+**Canonical values** (maintained as string constants in `de.mhus.vance.api.ws.Profiles`; recipes can use them as profile block keys):
 
-| Wert | Bedeutung |
+| Value | Meaning |
 |---|---|
-| `foot` | Terminal-Client (`vance-foot`) — bringt Shell- + Filesystem-Tools + client-seitiges `agent.md` mit |
-| `desktop` | Facelift-Desktop-App (Electron) — Web-UI-Oberfläche mit lokalen Capabilities: `client_file_*`/`client_exec_*` nur mit Electron-Bridge + lokaler Freigabe ([desktop-agent-tools](desktop-agent-tools.md)) |
-| `web` | Browser-UI (`@vance/vance-face`) — keine lokalen Tools, kein Client-Manual. **Wire-Default** wenn `?profile=` fehlt |
-| `mobile` | Mobile-App (geplant) — eingeschränkter Tool-Satz, kürzere Sessions |
-| `daemon` | Reservierter Name für `vance-foot -d` Headless-Mode (geplant). Aktuell *kein* Sonderverhalten — Connect läuft durch wie jeder andere String, fällt mangels Recipe-Block auf Default zurück |
-| `default` | Pseudo-Profil — wird vom Recipe-Resolver als Catch-all-Key in `profiles.default` verwendet, niemals vom Client gesendet |
+| `foot` | Terminal client (`vance-foot`) — brings shell + filesystem tools + client-side `agent.md` |
+| `desktop` | Facelift desktop app (Electron) — web UI surface with local capabilities: `client_file_*`/`client_exec_*` only with the Electron bridge + local approval ([desktop-agent-tools](desktop-agent-tools.md)) |
+| `web` | Browser UI (`@vance/vance-face`) — no local tools, no client manual. **Wire default** if `?profile=` is missing |
+| `mobile` | Mobile app (planned) — restricted tool set, shorter sessions |
+| `daemon` | Reserved name for `vance-foot -d` headless mode (planned). Currently *no* special behavior — connect runs through like any other string, falls back to the default for lack of a recipe block |
+| `default` | Pseudo profile — used by the recipe resolver as the catch-all key in `profiles.default`, never sent by the client |
 
-**Daemon — geplant, nicht implementiert:** Wenn Daemon-Mode kommt, übernimmt `vance-foot -d` (Spring-Boot ohne JLine/REPL) den Login wie jeder andere Foot-Connect, hängt aber nach dem Connect als reiner Tool-Provider in einer `DaemonRegistry`. Brain-Tools mit `tool_type: daemon` und passendem `daemon_name` routen Calls dorthin. Bis dahin hat der Token `daemon` keinen Sondereffekt im Server — er ist im Spec-Text reserviert, nicht im Code.
+**Daemon — planned, not implemented:** when daemon mode comes, `vance-foot -d` (Spring Boot without JLine/REPL) takes over the login like any other foot connect, but after the connect hangs as a pure tool provider in a `DaemonRegistry`. Brain tools with `tool_type: daemon` and a matching `daemon_name` route calls there. Until then the token `daemon` has no special effect in the server — it is reserved in the spec text, not in the code.
 
-Offene Spec-Punkte für die Daemon-Iteration: Konfliktauflösung bei doppeltem `name`, Tool-Manifest dynamisch beim Connect vs. statisch im Brain-Tool-Eintrag, Lifecycle bei JWT-Refresh-Failure, `chat-process`-Spawn-Suppression bei Daemon-Connects.
+Open spec points for the daemon iteration: conflict resolution on a duplicate `name`, tool manifest dynamically at connect vs. statically in the brain tool entry, lifecycle on JWT refresh failure, `chat-process` spawn suppression on daemon connects.
 
-**Profile-Bindung der Session:** Beim Anlegen einer Session schreibt der Brain das Profile der Connection in `SessionDocument.profile` fest und in jeden gespawnten Process als `connectionProfile`. Die Session ist damit **bindend an dieses Profile gebunden** — ein späterer Resume-Versuch mit einem anderen Profile wird mit `409 Profile Mismatch` abgewiesen (siehe `websocket-protocol.md` §5.1). Grund: Tools/Manuals/Prompt-Defaults wurden beim Spawn per Recipe-Profile-Block aufgelöst; ein Cross-Profile-Resume würde dem neuen Client inkompatible Tools anbieten. `session-list` liefert das Profile in `SessionSummary.profile` mit, damit Picker mismatched Sessions ausblenden oder als unselectable markieren können. Auto-Resume in `session-bootstrap` (ohne explizite `sessionId`) filtert serverseitig automatisch auf das aktuelle Profile.
+**Profile binding of the session:** when creating a session the brain writes the profile of the connection firmly into `SessionDocument.profile` and into every spawned process as `connectionProfile`. The session is thereby **bindingly bound to this profile** — a later resume attempt with a different profile is rejected with `409 Profile Mismatch` (see `websocket-protocol.md` §5.1). Reason: tools/manuals/prompt defaults were resolved at spawn via the recipe profile block; a cross-profile resume would offer the new client incompatible tools. `session-list` delivers the profile in `SessionSummary.profile`, so that pickers can hide mismatched sessions or mark them as unselectable. Auto-resume in `session-bootstrap` (without an explicit `sessionId`) filters automatically on the server side to the current profile.
 
-**Verhältnis zu `client.type` im Handshake** (§2.2): die zwei Felder sind **orthogonal**.
-- `profile` (URL-Param) → Verhaltens-Routing: welche Tools/Manuals/Recipe-Defaults gelten
-- `client.type` (Handshake-JSON) → Identitäts-Tag: was *ist* dieser Client (`cli`, `slack-bot`, `cron-job`, `external` …) — für Logs, Service-Account-Selection, Audit
+**Relation to `client.type` in the handshake** (§2.2): the two fields are **orthogonal**.
+- `profile` (URL param) → behavior routing: which tools/manuals/recipe defaults apply
+- `client.type` (handshake JSON) → identity tag: what *is* this client (`cli`, `slack-bot`, `cron-job`, `external` …) — for logs, service account selection, audit
 
-Beispiele: ein `external` Robot-Client kann `profile=web` wählen (keine Client-Tools mitbringen). Ein `cli` kann theoretisch `profile=web` setzen, wenn er bewusst auf seine lokalen Tools verzichten will. Konsistenz zwischen den beiden ist Client-Verantwortung, nicht erzwungen.
+Examples: an `external` robot client can choose `profile=web` (not bring client tools). A `cli` can theoretically set `profile=web` if it deliberately wants to forgo its local tools. Consistency between the two is the client's responsibility, not enforced.
 
 ### 2.2 Handshake
 
 ```json
-// Client → Brain
+// Client → brain
 {
   "type": "handshake",
   "client": {
     "type": "cli",                    // cli | desktop | mobile | web | cron | webhook
                                       // | brain_linker | external | robot
-    "name": "Wiles CLI",              // Human-readable Name
+    "name": "Wile's CLI",             // human-readable name
     "version": "1.2.0",
     "is_human": true,
     "capabilities": {
-      "chat": true,                   // Kann Chat-Nachrichten anzeigen
-      "approval": true,               // Kann Approval-Requests beantworten
-      "streaming": true,              // Kann gestreamte Ergebnisse anzeigen
-      "notifications": true           // Kann Notifications empfangen
+      "chat": true,                   // can display chat messages
+      "approval": true,               // can answer approval requests
+      "streaming": true,              // can display streamed results
+      "notifications": true           // can receive notifications
     },
-    "tools": [                        // Leere Liste = keine lokalen Tools
+    "tools": [                        // empty list = no local tools
       {
         "name": "shell_execute",
         "type": "native",
@@ -93,19 +93,19 @@ Beispiele: ein `external` Robot-Client kann `profile=web` wählen (keine Client-
     ]
   },
   "auth": {
-    "token": "jwt_abc123..."         // Auth-Token
+    "token": "jwt_abc123..."         // auth token
   },
   "session": {
-    "resume": "sess_abc123"          // Optional: bestehende Session fortsetzen
-    // oder: "project_id": "proj_5"  // Neue Session in diesem Projekt
+    "resume": "sess_abc123"          // optional: resume an existing session
+    // or: "project_id": "proj_5"    // new session in this project
   }
 }
 ```
 
 ```json
-// Brain → Client
+// Brain → client
 {
-  "type": "session_created",          // oder "session_resumed"
+  "type": "session_created",          // or "session_resumed"
   "session_id": "sess_abc123",
   "project": {
     "id": "proj_5",
@@ -114,7 +114,7 @@ Beispiele: ein `external` Robot-Client kann `profile=web` wählen (keine Client-
   "active_think_processes": [
     {
       "id": "tp_12",
-      "title": "Flash Attention Analyse",
+      "title": "Flash Attention analysis",
       "status": "paused",
       "pending_tasks": 3
     }
@@ -123,64 +123,64 @@ Beispiele: ein `external` Robot-Client kann `profile=web` wählen (keine Client-
 }
 ```
 
-### 2.3 Message-Typen
+### 2.3 Message types
 
-#### Client → Brain
+#### Client → brain
 
-| Type | Zweck | Payload |
+| Type | Purpose | Payload |
 |------|-------|---------|
-| `process-start` | Neue Think-Process starten | `{ goal, workflow_id?, input? }` |
-| `process-continue` | Nächsten Task ausführen | `{ thinkProcessId }` |
-| `process-pause` | Think-Process pausieren | `{ thinkProcessId }` |
-| `process-stop` | Think-Process beenden | `{ thinkProcessId }` |
-| `process-steer` | Laufender Think-Process neue Info geben | `{ thinkProcessId, message }` |
-| `task-list` | Projizierte Taskliste abfragen | `{ thinkProcessId }` |
-| `task-move` | Task umpriorisieren | `{ task_id, before_task_id }` |
-| `task-cancel` | Task abbrechen | `{ task_id }` |
-| `task-rerun` | Task erneut ausführen | `{ task_id }` |
-| `task-approve` | Task-Ergebnis freigeben | `{ task_id, approved: true/false }` |
-| `memory-add` | Entity hinzufügen | `{ type, title, content, tags }` |
-| `memory-search` | RAG-Suche | `{ query, scope?, tags? }` |
-| `memory-link` | Relation erstellen | `{ source_id, target_id, type }` |
-| `tool-result` | Ergebnis eines Client-Tool-Calls | `{ request_id, result }` |
-| `chat` | Chat-Nachricht an den Brain | `{ message }` |
-| `disconnect` | Sauber trennen | `{}` |
+| `process-start` | Start a new think process | `{ goal, workflow_id?, input? }` |
+| `process-continue` | Execute the next task | `{ thinkProcessId }` |
+| `process-pause` | Pause the think process | `{ thinkProcessId }` |
+| `process-stop` | End the think process | `{ thinkProcessId }` |
+| `process-steer` | Give a running think process new info | `{ thinkProcessId, message }` |
+| `task-list` | Query the projected task list | `{ thinkProcessId }` |
+| `task-move` | Reprioritize a task | `{ task_id, before_task_id }` |
+| `task-cancel` | Cancel a task | `{ task_id }` |
+| `task-rerun` | Run a task again | `{ task_id }` |
+| `task-approve` | Approve a task result | `{ task_id, approved: true/false }` |
+| `memory-add` | Add an entity | `{ type, title, content, tags }` |
+| `memory-search` | RAG search | `{ query, scope?, tags? }` |
+| `memory-link` | Create a relation | `{ source_id, target_id, type }` |
+| `tool-result` | Result of a client tool call | `{ request_id, result }` |
+| `chat` | Chat message to the brain | `{ message }` |
+| `disconnect` | Disconnect cleanly | `{}` |
 
-#### Brain → Client
+#### Brain → client
 
-| Type | Zweck | Payload |
+| Type | Purpose | Payload |
 |------|-------|---------|
-| `process-status` | Think-Process-Status geändert | `{ thinkProcessId, status, current_task? }` |
-| `task-update` | Task-Status geändert | `{ task_id, status, result? }` |
-| `task-list` | Antwort auf task-list | `{ thinkProcessId, tasks: [...] }` |
-| `tool-request` | Brain braucht Client-Tool | `{ request_id, tool_name, args }` |
-| `approval-request` | Brain braucht Freigabe | `{ task_id, result_preview }` |
-| `stream-chunk` | LLM-Output Streaming | `{ thinkProcessId, task_id, chunk }` |
-| `stream-end` | Streaming fertig | `{ thinkProcessId, task_id }` |
-| `notification` | Benachrichtigung | `{ level, message, context? }` |
-| `chat` | Brain antwortet auf Chat | `{ message }` |
-| `memory-result` | Antwort auf memory-search | `{ results: [...] }` |
-| `error` | Fehler | `{ code, message, context? }` |
+| `process-status` | Think-process status changed | `{ thinkProcessId, status, current_task? }` |
+| `task-update` | Task status changed | `{ task_id, status, result? }` |
+| `task-list` | Answer to task-list | `{ thinkProcessId, tasks: [...] }` |
+| `tool-request` | The brain needs a client tool | `{ request_id, tool_name, args }` |
+| `approval-request` | The brain needs approval | `{ task_id, result_preview }` |
+| `stream-chunk` | LLM output streaming | `{ thinkProcessId, task_id, chunk }` |
+| `stream-end` | Streaming done | `{ thinkProcessId, task_id }` |
+| `notification` | Notification | `{ level, message, context? }` |
+| `chat` | The brain answers in chat | `{ message }` |
+| `memory-result` | Answer to memory-search | `{ results: [...] }` |
+| `error` | Error | `{ code, message, context? }` |
 
 ---
 
-## 3. Externe / Robot-Clients
+## 3. External / robot clients
 
-### 3.1 Was ist ein Robot-Client?
+### 3.1 What is a robot client?
 
-Jedes externe System das sich als Client verbindet und automatisiert mit dem Brain interagiert:
+Any external system that connects as a client and interacts with the brain automatically:
 
-| Robot-Typ | Beispiel | Was er tut |
+| Robot type | Example | What it does |
 |----------|---------|-----------|
-| **CI/CD Step** | GitHub Actions, Jenkins | Nach Deploy: startet Architektur-Review Think-Process |
-| **n8n / Zapier Node** | n8n Workflow | Bei Event: triggert Vancetope-Workflow, wartet auf Ergebnis |
-| **Externer Coding-Agent** | IDE- oder CLI-Coding-Assistent mit Vancetope-Tool | Nutzt Vancetope als Deep-Think-Backend für komplexe Fragen |
-| **Anderes Vancetope-System** | Vancetope Instanz B | Cross-System Knowledge-Austausch |
-| **Custom Script** | Python/Node.js Script | Batch-Import von Dokumenten, Ergebnis-Export |
-| **Monitoring-Bot** | Alerting-System | Bei Anomalie: startet Analyse-Think-Process |
-| **Slack-Bot** | Slack App | User schreibt im Slack, Bot delegiert an Vancetope |
+| **CI/CD step** | GitHub Actions, Jenkins | After deploy: starts an architecture review think process |
+| **n8n / Zapier node** | n8n workflow | On event: triggers a Vancetope workflow, waits for the result |
+| **External coding agent** | IDE or CLI coding assistant with a Vancetope tool | Uses Vancetope as a deep-think backend for complex questions |
+| **Another Vancetope system** | Vancetope instance B | Cross-system knowledge exchange |
+| **Custom script** | Python/Node.js script | Batch import of documents, result export |
+| **Monitoring bot** | Alerting system | On anomaly: starts an analysis think process |
+| **Slack bot** | Slack app | User writes in Slack, the bot delegates to Vancetope |
 
-### 3.2 Handshake eines Robot-Clients
+### 3.2 Handshake of a robot client
 
 ```json
 {
@@ -192,7 +192,7 @@ Jedes externe System das sich als Client verbindet und automatisiert mit dem Bra
     "is_human": false,
     "capabilities": {
       "chat": false,
-      "approval": false,              // Robot kann nicht approven
+      "approval": false,              // the robot cannot approve
       "streaming": false,
       "notifications": false
     },
@@ -205,7 +205,7 @@ Jedes externe System das sich als Client verbindet und automatisiert mit dem Bra
     ]
   },
   "auth": {
-    "token": "service_token_xyz..."   // Service-Account Token
+    "token": "service_token_xyz..."   // service account token
   },
   "session": {
     "project_id": "proj_vance_dev"
@@ -213,120 +213,120 @@ Jedes externe System das sich als Client verbindet und automatisiert mit dem Bra
 }
 ```
 
-### 3.3 Typischer Robot-Flow
+### 3.3 Typical robot flow
 
 ```
-Robot verbindet sich
+The robot connects
   → Handshake: type=external, is_human=false, tools=[...]
-  → Session wird erstellt
+  → A session is created
 
-Robot startet Workflow:
+The robot starts a workflow:
   → { type: "process-start", goal: "Review Architecture after deploy v2.3.1",
       workflow_id: "wf_architecture_review",
       input: { commit_sha: "abc123", changed_files: [...] } }
 
-Brain arbeitet:
-  → Brain plant Baum, führt Tasks aus
-  → Braucht Tool? → Falls Robot-Tool: tool-request an Robot
-  → Braucht Approval? → Task wird blocked (Robot kann nicht approven)
-     → Notification an menschlichen User
+The brain works:
+  → The brain plans the tree, executes tasks
+  → Needs a tool? → If a robot tool: tool-request to the robot
+  → Needs approval? → The task is blocked (the robot cannot approve)
+     → Notification to the human user
 
-Robot wartet auf Ergebnis:
-  → Empfängt: process-status, task-update, stream-chunk
-  → Wenn Think-Process fertig: liest Ergebnis
+The robot waits for the result:
+  → Receives: process-status, task-update, stream-chunk
+  → When the think process is done: reads the result
 
-Robot disconnected:
-  → Session schließt
-  → Falls Think-Process noch läuft: Brain macht autonom weiter
+The robot disconnects:
+  → The session closes
+  → If the think process is still running: the brain continues autonomously
 ```
 
-### 3.4 Robot-Client der Tools mitbringt
+### 3.4 A robot client that brings tools
 
-Das Besondere: ein Robot-Client kann **eigene Tools** anmelden. Beispiel: ein CI/CD-Bot bringt `github_api`, `docker_inspect`, `kubectl_get` mit. Der Brain kann diese Tools in seinen Tasks nutzen — solange der Robot verbunden ist.
+The special thing: a robot client can announce **tools of its own**. Example: a CI/CD bot brings `github_api`, `docker_inspect`, `kubectl_get`. The brain can use these tools in its tasks — as long as the robot is connected.
 
 ```
-CI-Bot verbindet sich mit Tools: [github_api, docker_inspect]
-  → Brain: "Ah, ich kann jetzt GitHub und Docker abfragen"
-  → Think-Process-Task: "Prüfe ob der neue Container gesund startet"
-  → Brain sendet: tool-request { tool: "docker_inspect", args: { container: "app-v2.3.1" } }
-  → CI-Bot führt lokal aus, sendet Ergebnis zurück
-  → Brain nutzt Ergebnis für nächsten Denk-Schritt
+The CI bot connects with tools: [github_api, docker_inspect]
+  → Brain: "Ah, I can now query GitHub and Docker"
+  → Think-process task: "Check whether the new container starts healthy"
+  → The brain sends: tool-request { tool: "docker_inspect", args: { container: "app-v2.3.1" } }
+  → The CI bot executes locally, sends the result back
+  → The brain uses the result for the next thinking step
 ```
 
 ---
 
-## 4. Vancetope als Backend für andere AI-Systeme
+## 4. Vancetope as a backend for other AI systems
 
-### 4.1 Externer Coding-Agent als Client
+### 4.1 External coding agent as a client
 
-Ein IDE- oder CLI-Coding-Agent kann Vancetope als Deep-Think-Tool einbinden:
-
-```
-User im Coding-Agent: "Analysiere die Architektur dieses Repos gründlich"
-Agent:
-  → Verbindet sich als Client zum Vancetope Brain
-  → Startet Think-Process: "Architektur-Review für repo X"
-  → Bringt Tools mit: [shell_execute, read_file, git_log]
-  → Brain plant Baum, nutzt die lokalen Tools des Agents
-  → Ergebnis fließt zurück in die Agent-Conversation
-```
-
-### 4.2 MCP Server Mode
-
-Alternativ: Vancetope exponiert sich als **MCP Server**. Dann kann jedes MCP-fähige System (Desktop-Chats, IDE-Erweiterungen, Coding-Agents) Vancetope als Tool nutzen ohne das Client-Protokoll zu implementieren.
+An IDE or CLI coding agent can embed Vancetope as a deep-think tool:
 
 ```
-MCP Tool: vance_start_engine
+User in the coding agent: "Analyze the architecture of this repo thoroughly"
+The agent:
+  → Connects as a client to the Vancetope brain
+  → Starts a think process: "Architecture review for repo X"
+  → Brings tools: [shell_execute, read_file, git_log]
+  → The brain plans the tree, uses the agent's local tools
+  → The result flows back into the agent conversation
+```
+
+### 4.2 MCP server mode
+
+Alternatively: Vancetope exposes itself as an **MCP server**. Then any MCP-capable system (desktop chats, IDE extensions, coding agents) can use Vancetope as a tool without implementing the client protocol.
+
+```
+MCP tool: vance_start_engine
   Input: { goal: "...", project_id: "..." }
   Output: { thinkProcessId: "tp_42", status: "running" }
 
-MCP Tool: vance_get_result
+MCP tool: vance_get_result
   Input: { thinkProcessId: "tp_42" }
   Output: { status: "done", result: "..." }
 
-MCP Tool: vance_search_knowledge
+MCP tool: vance_search_knowledge
   Input: { query: "...", project_id: "..." }
   Output: { results: [...] }
 ```
 
-Das ist einfacher als ein voller Client — aber ohne Session, ohne Tools, ohne Streaming. Gut für schnelle Abfragen, nicht für interaktive Arbeit.
+This is simpler than a full client — but without session, without tools, without streaming. Good for quick queries, not for interactive work.
 
-### 4.3 Dual-Mode
+### 4.3 Dual mode
 
-Vancetope kann beides gleichzeitig anbieten:
+Vancetope can offer both at the same time:
 
 ```
 Vancetope Brain
-  ├── WebSocket API (volle Client-Protokoll, Sessions, Tools, Streaming)
-  │     ├── CLI Client
-  │     ├── Desktop Client
-  │     ├── Mobile Client
+  ├── WebSocket API (full client protocol, sessions, tools, streaming)
+  │     ├── CLI client
+  │     ├── Desktop client
+  │     ├── Mobile client
   │     ├── Web UI (optional)
-  │     ├── Cron / Webhook / Linker
-  │     └── Externe Robot-Clients
+  │     ├── Cron / webhook / linker
+  │     └── External robot clients
   │
-  └── MCP Server (einfache Tool-Calls, stateless)
-        ├── Desktop-Chat-Apps
-        ├── IDE-Erweiterungen
-        ├── Coding-Agents
-        └── Andere MCP-fähige Systeme
+  └── MCP server (simple tool calls, stateless)
+        ├── Desktop chat apps
+        ├── IDE extensions
+        ├── Coding agents
+        └── Other MCP-capable systems
 ```
 
 ---
 
-## 5. Authentifizierung für externe Clients
+## 5. Authentication for external clients
 
-| Client-Typ | Auth-Methode |
+| Client type | Auth method |
 |-----------|-------------|
-| Menschliche Clients | OAuth2 / JWT (User-Login) |
-| Cron / Linker | Interner Service-Token (kein externer Auth) |
-| Webhook | Shared Secret im Header |
-| Externe Robot-Clients | Service-Account + API Key oder OAuth2 Client Credentials |
-| MCP Server | API Key im MCP-Config |
+| Human clients | OAuth2 / JWT (user login) |
+| Cron / linker | Internal service token (no external auth) |
+| Webhook | Shared secret in the header |
+| External robot clients | Service account + API key or OAuth2 client credentials |
+| MCP server | API key in the MCP config |
 
-### Service-Accounts
+### Service accounts
 
-Für Robot-Clients gibt es Service-Accounts:
+For robot clients there are service accounts:
 
 ```yaml
 service_account:
@@ -335,38 +335,38 @@ service_account:
   name: "GitHub CI Bot"
   permissions:
     - project: proj_vance_dev
-      role: editor                 # kann Think-Processes starten und bearbeiten
+      role: editor                 # can start and edit think processes
     - project: proj_research
-      role: viewer                 # kann nur lesen
-  api_key: "vance_sk_..."         # verschlüsselt
+      role: viewer                 # can only read
+  api_key: "vance_sk_..."         # encrypted
   created_by: user_mike
   created_at: 2026-04-23
 ```
 
 ---
 
-## 6. Client SDK Varianten
+## 6. Client SDK variants
 
-Das TypeScript Client SDK ist für menschliche Clients (CLI, Desktop, Mobile). Für Robot-Clients gibt es leichtgewichtige Varianten:
+The TypeScript client SDK is for human clients (CLI, desktop, mobile). For robot clients there are lightweight variants:
 
-| Variante | Sprache | Für |
+| Variant | Language | For |
 |----------|---------|-----|
-| `@vance/sdk` | TypeScript | CLI, Desktop, Mobile, Web |
-| `@vance/sdk-lite` | TypeScript | Node.js Bots, n8n Custom Nodes |
-| `vance-sdk-python` | Python | Python Scripts, Jupyter Notebooks, ML Pipelines |
-| `vance-sdk-java` | Java | JVM-basierte Systeme, Spring-Integrationen |
-| REST-Dokumentation | Jede Sprache | Für alles andere — raw WebSocket + JSON |
+| `@vance/sdk` | TypeScript | CLI, desktop, mobile, web |
+| `@vance/sdk-lite` | TypeScript | Node.js bots, n8n custom nodes |
+| `vance-sdk-python` | Python | Python scripts, Jupyter notebooks, ML pipelines |
+| `vance-sdk-java` | Java | JVM-based systems, Spring integrations |
+| REST documentation | Any language | For everything else — raw WebSocket + JSON |
 
-Die Lite-SDKs wrappen nur das WebSocket-Protokoll und die Message-Typen. Keine UI-Komponenten, keine lokale Tool-Registry.
+The lite SDKs wrap only the WebSocket protocol and the message types. No UI components, no local tool registry.
 
 ---
 
-## 7. Beispiele
+## 7. Examples
 
-### n8n Node
+### n8n node
 
 ```javascript
-// n8n Custom Node: Vancetope Deep Think
+// n8n custom node: Vancetope deep think
 const ws = new VanceLiteClient({
   url: 'wss://brain.example.com/api/ws',
   apiKey: 'vance_sk_...',
@@ -377,22 +377,22 @@ const ws = new VanceLiteClient({
 await ws.connect({ projectId: 'proj_5' });
 
 const process = await ws.startThinkProcess({
-  goal: 'Erstelle Weekly Report aus den Daten der letzten Woche',
+  goal: 'Create a weekly report from the data of the last week',
   workflowId: 'wf_weekly_report',
   input: { data: inputData }
 });
 
-// Warte auf Ergebnis (polling oder event)
+// wait for the result (polling or event)
 const result = await ws.waitForThinkProcess(process.id, { timeout: 300000 });
 
 await ws.disconnect();
 return result;
 ```
 
-### Python Script (Wissenschaftler)
+### Python script (scientist)
 
 ```python
-# Batch-Import von Papers in ein Vancetope-Projekt
+# Batch import of papers into a Vancetope project
 from vance_sdk import VanceClient
 
 client = VanceClient(
@@ -413,9 +413,9 @@ for pdf_path in glob('papers/*.pdf'):
         tags=['imported', 'unread', '2026']
     )
 
-# Starte Analyse-Think-Process für die neuen Papers
+# Start an analysis think process for the new papers
 client.start_engine(
-    goal='Analysiere die neu importierten Papers',
+    goal='Analyze the newly imported papers',
     workflow_id='wf_paper_analysis'
 )
 
@@ -454,30 +454,30 @@ jobs:
 
 ---
 
-## 8. Umsetzungs-Phasen
+## 8. Implementation phases
 
-| Phase | Was |
+| Phase | What |
 |-------|-----|
-| **v1 (Phase 4)** | WebSocket-Protokoll definieren, menschliche Clients |
-| **v1 (Phase 5)** | TypeScript Client SDK |
-| **v2 (Phase 10)** | Lite SDK, Service-Accounts, externe Client-Auth |
-| **v2** | MCP Server Mode |
-| **v3** | Python SDK, GitHub Action, n8n Node |
-| **v3** | Robot-Client Dokumentation + Beispiele |
+| **v1 (phase 4)** | Define the WebSocket protocol, human clients |
+| **v1 (phase 5)** | TypeScript client SDK |
+| **v2 (phase 10)** | Lite SDK, service accounts, external client auth |
+| **v2** | MCP server mode |
+| **v3** | Python SDK, GitHub Action, n8n node |
+| **v3** | Robot client documentation + examples |
 
 ---
 
-## 9. Zusammenfassung
+## 9. Summary
 
-> **Vancetope ist eine offene Plattform.**
+> **Vancetope is an open platform.**
 >
-> Alles was WebSocket + JSON spricht ist ein gültiger Client.
-> Menschliche Clients bringen UIs und lokale Tools.
-> Robot-Clients bringen Automatisierung und externe Tools.
-> MCP Server Mode gibt leichtgewichtigen Zugang ohne WebSocket.
+> Everything that speaks WebSocket + JSON is a valid client.
+> Human clients bring UIs and local tools.
+> Robot clients bring automation and external tools.
+> MCP server mode gives lightweight access without WebSocket.
 >
-> Das macht Vancetope zum Denk-Backend für beliebige Systeme.
+> That makes Vancetope the thinking backend for arbitrary systems.
 
 ---
 
-*Siehe auch: [execution-modes-trigger](execution-modes-trigger.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [integrations-external-systems](integrations-external-systems.md)*
+*See also: [execution-modes-trigger](execution-modes-trigger.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [integrations-external-systems](integrations-external-systems.md)*

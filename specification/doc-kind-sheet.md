@@ -1,80 +1,80 @@
 # Vancetope — Document Kind `sheet`
 
-> Specifies the **`sheet` payload** for documents that carry a 2D-Tabelle mit A1-Zelladressen — Tabelle mit benannten Spalten und nummerierten Zeilen, Sparse-Zellspeicher, optional Pro-Zell-Formatierung. Excel-kompatible Adressierung. Formel-Strings round-trip-stabil; Auswertung server-seitig (Apache POI) über einen `$computed`-Overlay. Markdown ist intentional **nicht** unterstützt; nur JSON und YAML.
-> Siehe auch: [doc-kind-records](doc-kind-records.md) | [doc-kind-graph](doc-kind-graph.md) | [web-ui](web-ui.md)
+> Specifies the **`sheet` payload** for documents that carry a 2D table with A1 cell addresses — a table with named columns and numbered rows, sparse cell storage, optionally per-cell formatting. Excel-compatible addressing. Formula strings are round-trip stable; evaluation is server-side (Apache POI) via a `$computed` overlay. Markdown is intentionally **not** supported; only JSON and YAML.
+> See also: [doc-kind-records](doc-kind-records.md) | [doc-kind-graph](doc-kind-graph.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Use-Cases: kleine Datentabellen mit Zell-Referenzen, einfache Berechnungs-Sheets, importierte Spreadsheet-Inhalte aus externen Tools, Recipes oder Tools, die strukturierte numerische Daten produzieren.
+Use cases: small data tables with cell references, simple calculation sheets, imported spreadsheet content from external tools, recipes or tools that produce structured numeric data.
 
-Trennungen:
-- **records**: tabellarisch mit benanntem Schema, ohne Zell-Adressen, ohne Formeln.
-- **graph**: erstklassige Knoten + Kanten, kein 2D-Grid.
-- **sheet**: 2D-Grid mit A1-Adressen (`A1`, `B5`, `Z99`), Sparse-Cells, Excel-kompatibel.
+Distinctions:
+- **records**: tabular with a named schema, without cell addresses, without formulas.
+- **graph**: first-class nodes + edges, no 2D grid.
+- **sheet**: 2D grid with A1 addresses (`A1`, `B5`, `Z99`), sparse cells, Excel-compatible.
 
-**Designprinzip:** Sparse-Speicherung — nur Zellen mit Inhalt oder Formatierung tauchen im Body auf. Pflicht pro Cell sind nur `field` (Adresse) und `data` (Inhalt). Alle Formatierungs-Felder sind optional; resilientes Lesen droppt unbekannte/ungültige Cells mit Warning statt Throw.
+**Design principle:** sparse storage — only cells with content or formatting appear in the body. Mandatory per cell are only `field` (address) and `data` (content). All formatting fields are optional; resilient reading drops unknown/invalid cells with a warning instead of throwing.
 
-**Was diese Spec festlegt:**
-- Cell-Modell mit `field: A1`-Adresse + `data` als String.
-- Schema-Liste der Spalten (`['A', 'B', 'C', ...]`) und optional Zeilenanzahl.
-- Optional Pro-Cell-Formatierung (`color`, `background`, `bold`, `italic`, `align`, `numberFormat`, `borders`).
-- Format-Mapping JSON und YAML.
-- Web-UI-Aktivierung mit HTML-Grid-Editor.
-- Formel-String-Konvention (Excel-Subset) + server-seitige Auswertung in einen `$computed`-Overlay (siehe §4, §6).
+**What this spec determines:**
+- Cell model with `field: A1` address + `data` as a string.
+- Schema list of the columns (`['A', 'B', 'C', ...]`) and optionally the row count.
+- Optional per-cell formatting (`color`, `background`, `bold`, `italic`, `align`, `numberFormat`, `borders`).
+- Format mapping JSON and YAML.
+- Web UI activation with an HTML grid editor.
+- Formula string convention (Excel subset) + server-side evaluation into a `$computed` overlay (see §4, §6).
 
-**Was sie nicht festlegt:**
-- Markdown-Form (CSV-Light wäre für sparse Cells unleserlich; Raw-Editor reicht).
-- Client-seitige Formel-Engine (bewusst verworfen — Auswertung ist server-autoritativ, siehe §4).
-- Mehrfach-Worksheets pro Document (ein Sheet pro Document; mehrere Sheets = mehrere Documents).
+**What it does not determine:**
+- Markdown form (CSV-light would be unreadable for sparse cells; the raw editor suffices).
+- A client-side formula engine (deliberately rejected — evaluation is server-authoritative, see §4).
+- Multiple worksheets per document (one sheet per document; several sheets = several documents).
 
 ---
 
-## 2. Datenmodell
+## 2. Data model
 
 ### 2.1 Cell
 
-| Feld         | Typ                            | Pflicht | Bedeutung                                                            |
+| Field        | Type                           | Required | Meaning                                                              |
 |--------------|--------------------------------|---------|----------------------------------------------------------------------|
-| `field`        | `string` (A1-Adresse)          | **ja**  | Excel-Standard: Spaltenbuchstaben + Zeilennummer (`A1`, `B5`, `AB99`). |
-| `data`         | `string`                       | **ja**  | Inhalt der Zelle. Kann Wert (`"10"`, `"hello"`) oder Formel (`"=A1+B1"`) sein. |
-| `color`        | `string` (HTML-Hex)            | nein    | Schriftfarbe, Format wie bei mindmap/graph (`#rrggbb`/`#rgb`).        |
-| `background`   | `string` (HTML-Hex)            | nein    | Zellhintergrund.                                                     |
-| `bold`         | `boolean`                      | nein    | Fettschrift (nur `true` wird geschrieben).                          |
-| `italic`       | `boolean`                      | nein    | Kursivschrift (nur `true` wird geschrieben).                        |
-| `align`        | `string`                       | nein    | Horizontale Ausrichtung: `left` \| `center` \| `right`.             |
-| `numberFormat` | `string`                       | nein    | Excel-Zahlenformat-Code, z.B. `#,##0.00`, `0%`, `@` (Text).         |
-| `borders`      | `string`                       | nein    | Zell-Rahmenkanten als Subset von `trbl` (top/right/bottom/left), z.B. `tb`. |
+| `field`        | `string` (A1 address)          | **yes** | Excel standard: column letters + row number (`A1`, `B5`, `AB99`).    |
+| `data`         | `string`                       | **yes** | Content of the cell. Can be a value (`"10"`, `"hello"`) or a formula (`"=A1+B1"`). |
+| `color`        | `string` (HTML hex)            | no      | Font color, format as with mindmap/graph (`#rrggbb`/`#rgb`).         |
+| `background`   | `string` (HTML hex)            | no      | Cell background.                                                     |
+| `bold`         | `boolean`                      | no      | Bold (only `true` is written).                                       |
+| `italic`       | `boolean`                      | no      | Italic (only `true` is written).                                     |
+| `align`        | `string`                       | no      | Horizontal alignment: `left` \| `center` \| `right`.                 |
+| `numberFormat` | `string`                       | no      | Excel number format code, e.g. `#,##0.00`, `0%`, `@` (text).         |
+| `borders`      | `string`                       | no      | Cell border edges as a subset of `trbl` (top/right/bottom/left), e.g. `tb`. |
 
-**A1-Adress-Regeln:**
-- Pattern: `^[A-Z]+[1-9][0-9]*$` (mindestens ein Buchstabe, gefolgt von einer Zeilennummer ≥ 1).
-- Spaltenbereich: `A` bis `ZZ` (`A`-`Z`, dann `AA`-`AZ`, ..., `ZZ`) — 702 Spalten max v1, ausreichend.
-- Zeilen-Range: 1 bis ungebunden (durch UI auf einen Default begrenzt, siehe §5.5).
-- Adressen werden case-insensitive gelesen, aber kanonisch in **uppercase** geschrieben (`a1` → `A1`).
-- Mehrfach-Vorkommen derselben Adresse: Codec wirft `SheetCodecError("Duplicate cell: <addr>")`.
+**A1 address rules:**
+- Pattern: `^[A-Z]+[1-9][0-9]*$` (at least one letter, followed by a row number ≥ 1).
+- Column range: `A` to `ZZ` (`A`-`Z`, then `AA`-`AZ`, ..., `ZZ`) — 702 columns max v1, sufficient.
+- Row range: 1 to unbounded (limited by the UI to a default, see §5.5).
+- Addresses are read case-insensitively, but written canonically in **uppercase** (`a1` → `A1`).
+- Multiple occurrences of the same address: the codec throws `SheetCodecError("Duplicate cell: <addr>")`.
 
-**Resilienz beim Lesen:**
-- Cells mit ungültiger Adresse (falsches Pattern, leerer String) werden gedroppt mit Codec-Warning, **nicht** Throw.
-- Cells mit fehlender `data`-Zeile gelten als leer (`""`) — Cell bleibt erhalten, falls sie Formatierung trägt.
-- `data` wird als String coerced (Number/Boolean → `String(v)`, `null` → `""`).
-- Unbekannte Pro-Cell-Felder: in `cell.extra`, Round-trip-stabil.
+**Resilience on reading:**
+- Cells with an invalid address (wrong pattern, empty string) are dropped with a codec warning, **not** thrown.
+- Cells with a missing `data` line count as empty (`""`) — the cell is kept if it carries formatting.
+- `data` is coerced to a string (number/boolean → `String(v)`, `null` → `""`).
+- Unknown per-cell fields: in `cell.extra`, round-trip stable.
 
-### 2.2 Top-Level
+### 2.2 Top level
 
-| Feld     | Typ                  | Pflicht | Bedeutung                                                        |
+| Field    | Type                 | Required | Meaning                                                          |
 |----------|----------------------|---------|------------------------------------------------------------------|
-| `kind`   | `string` = `"sheet"` | ja      | Für die Dispatcher-Erkennung (in `$meta`).                       |
-| `schema` | `string[]`           | nein    | Geordnete Liste der sichtbaren Spalten (`['A','B','C']`). Fehlt → Editor leitet aus den vorhandenen Cells ab + ein Buffer von einer leeren Spalte. |
-| `rows`   | `number`             | nein    | Anzahl der sichtbaren Zeilen. Fehlt → Editor leitet aus der höchsten referenzierten Zeile ab + ein Buffer von einer leeren Zeile. |
-| `cells`  | `Cell[]`             | ja      | Sparse-Liste der inhalts- oder formatierungstragenden Zellen. Reihenfolge ohne semantische Bedeutung, Round-trip-stabil. |
-| `$computed` | `object`          | nein    | **Abgeleiteter** Overlay der server-ausgewerteten Formel-Ergebnisse (`computedAt` + `values[]`). Wird beim Parsen **gedroppt** (nie Teil des Eingabe-Modells) und ausschließlich von `/sheet/calc` bzw. `sheet_calc` geschrieben — siehe §4.1. |
+| `kind`   | `string` = `"sheet"` | yes     | For dispatcher detection (in `$meta`).                           |
+| `schema` | `string[]`           | no      | Ordered list of the visible columns (`['A','B','C']`). If missing → the editor derives from the existing cells + a buffer of one empty column. |
+| `rows`   | `number`             | no      | Number of visible rows. If missing → the editor derives from the highest referenced row + a buffer of one empty row. |
+| `cells`  | `Cell[]`             | yes     | Sparse list of the cells carrying content or formatting. Order without semantic meaning, round-trip stable. |
+| `$computed` | `object`          | no      | **Derived** overlay of the server-evaluated formula results (`computedAt` + `values[]`). **Dropped** on parsing (never part of the input model) and written exclusively by `/sheet/calc` or `sheet_calc` — see §4.1. |
 
-**Schema-Regeln:**
-- Reihenfolge ist signifikant — bestimmt die Spalten-Anzeige links→rechts. Lücken (`['A', 'C']` ohne B) sind erlaubt, der Editor zeigt sie genauso an.
-- Beim Schreiben kanonisch sortiert nach Spalten-Index? Nein — kanonisch wie auf der Disk (User-Reihenfolge erhalten). Editor bietet einen Sort-Button, der explizit Spalten alphabetisch ordnet.
+**Schema rules:**
+- The order is significant — it determines the column display left→right. Gaps (`['A', 'C']` without B) are allowed, the editor shows them the same way.
+- On writing sorted canonically by column index? No — canonical as on disk (the user's order is preserved). The editor offers a sort button that explicitly orders columns alphabetically.
 
-**Kanonische Form** (JSON):
+**Canonical form** (JSON):
 
 ```json
 {
@@ -95,26 +95,26 @@ Trennungen:
 }
 ```
 
-Ein leeres Sheet (`cells: []`) ist gültig — Editor zeigt ein Default-Grid (z.B. 5×3).
+An empty sheet (`cells: []`) is valid — the editor shows a default grid (e.g. 5×3).
 
 ---
 
-## 3. On-Disk-Formate
+## 3. On-disk formats
 
 ### 3.1 JSON
 
-Wie das §2.2-Beispiel. **Reading-Regeln:**
-- `kind` aus `$meta.kind` (mit Top-Level-Fallback für legacy Documents).
-- Top-Level: `schema?`, `rows?`, `cells`. Andere Top-Level-Keys → `doc.extra`.
-- `cells` muss ein Array sein. Nicht-Object-Einträge werden gedroppt.
-- Pro Cell: `field` und `data` validiert wie in §2.1.
+As the §2.2 example. **Reading rules:**
+- `kind` from `$meta.kind` (with top-level fallback for legacy documents).
+- Top level: `schema?`, `rows?`, `cells`. Other top-level keys → `doc.extra`.
+- `cells` must be an array. Non-object entries are dropped.
+- Per cell: `field` and `data` validated as in §2.1.
 
-**Writing-Regeln:**
-- 2-Space-Indent.
-- Top-Level-Reihenfolge: `$meta`, `schema?`, `rows?`, `cells`, dann Pass-through; ein abgeleiteter `$computed`-Overlay (nur via `/sheet/calc`) wird zuletzt angehängt.
-- Cell-Key-Reihenfolge: `field`, `data`, `color?`, `background?`, `bold?`, `italic?`, `align?`, `numberFormat?`, `borders?`, dann Pass-through.
-- Cells mit nur `field` und leerem `data` und ohne Formatierung **werden nicht geschrieben** — sie sind die UI-Default-Form, nicht persistierungswürdig.
-- Cells werden nicht implizit sortiert; Round-trip erhält die Disk-Reihenfolge.
+**Writing rules:**
+- 2-space indent.
+- Top-level order: `$meta`, `schema?`, `rows?`, `cells`, then pass-through; a derived `$computed` overlay (only via `/sheet/calc`) is appended last.
+- Cell key order: `field`, `data`, `color?`, `background?`, `bold?`, `italic?`, `align?`, `numberFormat?`, `borders?`, then pass-through.
+- Cells with only `field` and empty `data` and without formatting **are not written** — they are the UI default form, not worth persisting.
+- Cells are not sorted implicitly; the round trip preserves the disk order.
 
 ### 3.2 YAML
 
@@ -139,133 +139,133 @@ cells:
     background: "#fef3c7"
 ```
 
-Single-Document: Top-Level-Mapping mit `$meta: { kind: sheet }` als erstem Key, gefolgt von `schema`, `rows`, `cells` auf derselben Ebene. Block-Style-Mapping pro Cell, Schema kanonisch als Flow-Sequence.
+Single document: a top-level mapping with `$meta: { kind: sheet }` as the first key, followed by `schema`, `rows`, `cells` on the same level. Block-style mapping per cell, schema canonically as a flow sequence.
 
-**YAML-Quoting-Hinweis:** Formel-Strings müssen quoted sein, sonst interpretiert YAML sie als Map oder reservierten Token (`=A1` ist okay, aber `=YES` würde sonst als YAML-Boolean fehlinterpretiert). Codec quoted automatisch beim Schreiben.
+**YAML quoting note:** formula strings must be quoted, otherwise YAML interprets them as a map or reserved token (`=A1` is fine, but `=YES` would otherwise be misinterpreted as a YAML boolean). The codec quotes automatically on writing.
 
 ### 3.3 Markdown
 
-**Bewusst nicht unterstützt** — Sparse-Cells in CSV-Light wären unleserlich, und ein voller Markdown-Pipe-Tabellen-Roundtrip mit Formatierung ist mehr Code als Wert. Markdown-Bodies mit `kind: sheet` fallen auf den Raw-Editor zurück.
+**Deliberately not supported** — sparse cells in CSV-light would be unreadable, and a full markdown pipe table round trip with formatting is more code than value. Markdown bodies with `kind: sheet` fall back to the raw editor.
 
 ---
 
-## 4. Server-Pfad
+## 4. Server path
 
-Für das reine Persistieren gilt wie bei list/tree/records/graph: `HeaderStrategy` mirrort `kind: sheet` automatisch, Sparse-Cells und Schema sind für den Storage transparent (durchgelesen wie alle Top-Level-Keys). **Für die Formel-Auswertung** gibt es aber sehr wohl einen dedizierten Server-Pfad.
+For pure persistence the same applies as for list/tree/records/graph: `HeaderStrategy` mirrors `kind: sheet` automatically, sparse cells and schema are transparent to storage (read through like all top-level keys). **For formula evaluation** however there is indeed a dedicated server path.
 
-### 4.1 Formel-Auswertung (`$computed`-Overlay)
+### 4.1 Formula evaluation (`$computed` overlay)
 
-Formeln werden **server-seitig** mit Apache POI ausgewertet, nicht im Client. Das Ergebnis liegt in einem separaten `$computed`-Overlay — die finance-style Trennung von Quelle (`cell.data`) und berechnetem Wert. `cell.data` bleibt die einzige Wahrheit und wird nie überschrieben; `$computed` ist rein abgeleitet.
+Formulas are evaluated **server-side** with Apache POI, not in the client. The result lies in a separate `$computed` overlay — the finance-style separation of source (`cell.data`) and computed value. `cell.data` stays the only truth and is never overwritten; `$computed` is purely derived.
 
-**`SheetEvalService`** (`vance-brain/.../sheet/`) ist die Kern-Engine: baut aus den Sparse-Cells ein In-Memory-`XSSFWorkbook`, setzt Literale bzw. `setCellFormula` (führendes `=` abgeschnitten), evaluiert und liefert ein `SheetComputed`. Nur Formel-Cells (`data` beginnt mit `=`) tauchen im Overlay auf; Literale liest der Client direkt aus `data`. Jede Formel wird isoliert ausgewertet — eine kaputte Formel degradiert zu einem `error`-Value (`#DIV/0!`, `#ERROR!`, …) statt den ganzen Recalc zu werfen.
+**`SheetEvalService`** (`vance-brain/.../sheet/`) is the core engine: builds an in-memory `XSSFWorkbook` from the sparse cells, sets literals or `setCellFormula` (leading `=` cut off), evaluates and delivers a `SheetComputed`. Only formula cells (`data` begins with `=`) appear in the overlay; literals are read by the client directly from `data`. Every formula is evaluated in isolation — a broken formula degrades to an `error` value (`#DIV/0!`, `#ERROR!`, …) instead of throwing the whole recalc.
 
-`SheetComputed`-Modell: `computedAt` (ISO-Timestamp) + `values[]` mit je `field`, `value` (als String), `type` (`number`/`text`/`boolean`/`error`/`empty`), optional `error` (Fehlermeldung).
+`SheetComputed` model: `computedAt` (ISO timestamp) + `values[]` each with `field`, `value` (as a string), `type` (`number`/`text`/`boolean`/`error`/`empty`), optionally `error` (error message).
 
-### 4.2 REST-Routen (`/brain/{tenant}/sheet/...`)
+### 4.2 REST routes (`/brain/{tenant}/sheet/...`)
 
 `SheetController`:
 
-| Route | Effekt |
+| Route | Effect |
 |-------|--------|
-| `POST /brain/{tenant}/sheet/calc` | Recompute **und persistiert** den `$computed`-Overlay ins Dokument (server-autoritativ, `Action.WRITE`). |
-| `GET /brain/{tenant}/sheet/snapshot` | Recompute **ohne** zu persistieren (für Embed-Reads, `Action.READ`). |
-| `GET /brain/{tenant}/sheet/export` | Export als `xlsx` (Default) oder `csv`. |
-| `POST /brain/{tenant}/sheet/import` | Import einer hochgeladenen `xlsx`/`csv`-Datei in das Sheet (`SheetXlsxService`). |
+| `POST /brain/{tenant}/sheet/calc` | Recompute **and persist** the `$computed` overlay into the document (server-authoritative, `Action.WRITE`). |
+| `GET /brain/{tenant}/sheet/snapshot` | Recompute **without** persisting (for embed reads, `Action.READ`). |
+| `GET /brain/{tenant}/sheet/export` | Export as `xlsx` (default) or `csv`. |
+| `POST /brain/{tenant}/sheet/import` | Import of an uploaded `xlsx`/`csv` file into the sheet (`SheetXlsxService`). |
 
-### 4.3 LLM-/Agent-Tools
+### 4.3 LLM/agent tools
 
-Acht `kind-sheet`-Tools stehen dem Agenten zur Verfügung (`vance-brain/.../tools/kinds/`):
+Eight `kind-sheet` tools are available to the agent (`vance-brain/.../tools/kinds/`):
 
-| Tool | Zweck |
+| Tool | Purpose |
 |------|-------|
-| `sheet_set_cell` | Zelle setzen (Inhalt + Formatierung); Formel = Daten mit führendem `=`, verbatim gespeichert. |
-| `sheet_get_cell` | Einzelzelle lesen; Formel-Cells tragen den server-berechneten `computedValue`. |
-| `sheet_get_range` | Alle befüllten Zellen eines A1-Bereichs (`A1:C3`) lesen; Formel-Cells mit `computedValue`. |
-| `sheet_clear_cell` | Zelle entfernen (Daten + Format). |
-| `sheet_add_row` | Eine Zeile ans sichtbare Row-Count anhängen. |
-| `sheet_add_column` | Nächsten freien Spaltenbuchstaben anhängen (A→…→Z→AA). |
-| `sheet_find` | Zellen finden, deren Inhalt einen Substring enthält (case-insensitive). |
-| `sheet_calc` | **Alle Formeln neu rechnen (POI) und die computed Values persistieren** — das Agenten-Gegenstück zu `POST /sheet/calc`. |
+| `sheet_set_cell` | Set a cell (content + formatting); formula = data with a leading `=`, stored verbatim. |
+| `sheet_get_cell` | Read a single cell; formula cells carry the server-computed `computedValue`. |
+| `sheet_get_range` | Read all filled cells of an A1 range (`A1:C3`); formula cells with `computedValue`. |
+| `sheet_clear_cell` | Remove a cell (data + format). |
+| `sheet_add_row` | Append a row to the visible row count. |
+| `sheet_add_column` | Append the next free column letter (A→…→Z→AA). |
+| `sheet_find` | Find cells whose content contains a substring (case-insensitive). |
+| `sheet_calc` | **Recompute all formulas (POI) and persist the computed values** — the agent counterpart to `POST /sheet/calc`. |
 
-`sheet_get_cell`/`sheet_get_range` rechnen den Overlay transient beim Lesen (kein Persist); nur `sheet_calc` schreibt ihn zurück.
+`sheet_get_cell`/`sheet_get_range` compute the overlay transiently on reading (no persist); only `sheet_calc` writes it back.
 
 ---
 
-## 5. Web-UI
+## 5. Web UI
 
-### 5.1 Editor-Aktivierung
+### 5.1 Editor activation
 
-- **`kind === 'sheet'`** + Format ∈ {json, yaml} → Tabs `Sheet` (Default) / `Raw`.
-- **`kind === 'sheet'`** + Markdown → nur `Raw`-Editor, kein Sheet-Tab.
-- Sonst: nur `Raw`-Editor.
+- **`kind === 'sheet'`** + format ∈ {json, yaml} → tabs `Sheet` (default) / `Raw`.
+- **`kind === 'sheet'`** + markdown → `Raw` editor only, no sheet tab.
+- Otherwise: `Raw` editor only.
 
-### 5.2 Funktionsumfang v1
+### 5.2 Scope of functions v1
 
-| Feature                                  | v1 | Notiz |
+| Feature                                  | v1 | Note |
 |------------------------------------------|----|-------|
-| Render Grid mit Spalten-Headern + Zeilennummern | ✓ | HTML-Tabelle, kein externes Grid-Lib |
-| Cell-Edit (inline, click → input)        | ✓  | Gleiche UX wie Records-Editor |
-| Cell-Navigation per Tastatur             | ✓  | Tab/Shift+Tab horizontal, Enter/Shift+Enter vertikal |
-| Add row / add column                     | ✓  | Toolbar-Buttons; neue Spalte ist nächster freier Buchstabe |
-| Delete row / delete column               | ✓  | Per Right-Click-Header oder Toolbar |
-| Cell-Color + -Background                 | ✓  | Side-Panel oder Toolbar bei Selektion |
-| Formel-Strings persistieren              | ✓  | `=…`-Werte werden round-trip-stabil gespeichert |
-| **Formel-Auswertung**                    | ✓  | Server-seitig (Apache POI) via `/sheet/calc`; Editor recalced debounced und rendert den `$computed`-Overlay — siehe §4 |
-| Cell-Bereiche selektieren                | ✓  | Rechteck-Selektion (`selectionRect`) für Bulk-Format |
-| Bold/Italic/Align/NumberFormat/Borders   | ✓  | Pro-Cell über Toolbar/Side-Panel + `sheet_set_cell` |
-| CSV/XLSX-Import/Export                   | ✓  | `/sheet/export` + `/sheet/import` (`SheetXlsxService`) |
-| Mehrfach-Worksheets                      | ✗  | nicht geplant — ein Document = ein Sheet |
+| Render grid with column headers + row numbers | ✓ | HTML table, no external grid lib |
+| Cell edit (inline, click → input)        | ✓  | Same UX as the records editor |
+| Cell navigation via keyboard             | ✓  | Tab/Shift+Tab horizontal, Enter/Shift+Enter vertical |
+| Add row / add column                     | ✓  | Toolbar buttons; the new column is the next free letter |
+| Delete row / delete column               | ✓  | Via right-click header or toolbar |
+| Cell color + background                  | ✓  | Side panel or toolbar on selection |
+| Persist formula strings                  | ✓  | `=…` values are stored round-trip stable |
+| **Formula evaluation**                   | ✓  | Server-side (Apache POI) via `/sheet/calc`; the editor recalcs debounced and renders the `$computed` overlay — see §4 |
+| Select cell ranges                       | ✓  | Rectangle selection (`selectionRect`) for bulk format |
+| Bold/italic/align/numberFormat/borders   | ✓  | Per cell via toolbar/side panel + `sheet_set_cell` |
+| CSV/XLSX import/export                   | ✓  | `/sheet/export` + `/sheet/import` (`SheetXlsxService`) |
+| Multiple worksheets                      | ✗  | not planned — one document = one sheet |
 
-### 5.3 Tastenkürzel
+### 5.3 Keyboard shortcuts
 
-| Taste            | Aktion |
+| Key              | Action |
 |------------------|--------|
-| `Enter`          | Commit der Zelle, springe in dieselbe Spalte der nächsten Zeile (oder erzeuge Zeile am Ende) |
-| `Tab` / `Shift+Tab` | Nächste / vorherige Zelle (links→rechts→nächste Zeile, mit Wrap am Ende) |
-| `Esc`            | Cancel des aktuellen Edits |
-| `Backspace` (leer) | Wenn die Zelle leer ist, droppt der Codec sie — kein „delete row"-Effekt |
+| `Enter`          | Commit the cell, jump to the same column of the next row (or create a row at the end) |
+| `Tab` / `Shift+Tab` | Next / previous cell (left→right→next row, with wrap at the end) |
+| `Esc`            | Cancel the current edit |
+| `Backspace` (empty) | If the cell is empty, the codec drops it — no "delete row" effect |
 
-### 5.4 Komponenten
+### 5.4 Components
 
-- `<SheetView>` — Top-Level-Container. Bekommt `:doc: SheetDocument`, emittiert `update:doc`.
-  - Hält lokale, mutable Kopien von `cells`, `schema`, `rows`.
-  - Berechnet das angezeigte Grid: `schema.length` Spalten × `rows` Zeilen. Cells werden über ein Map-Lookup `cellsByAddress: Map<string, SheetCell>` resolved.
-  - Inline-Edit via `<input type="text">` pro selektierter Zelle.
-  - Add-Row hängt eine Zeile ans Ende (`rows++`); Add-Column appendet den nächsten freien Buchstaben (`A`, `B`, … `Z`, `AA`, `AB`, …).
-  - Delete-Row löscht alle Cells dieser Zeile + dekrementiert `rows`. Delete-Column dito mit Spaltenbuchstabe.
-  - Side-Panel (oder Toolbar-Menu) für Cell-Format: Color- und Background-Picker.
+- `<SheetView>` — top-level container. Gets `:doc: SheetDocument`, emits `update:doc`.
+  - Holds local, mutable copies of `cells`, `schema`, `rows`.
+  - Computes the displayed grid: `schema.length` columns × `rows` rows. Cells are resolved via a map lookup `cellsByAddress: Map<string, SheetCell>`.
+  - Inline edit via `<input type="text">` per selected cell.
+  - Add row appends a row at the end (`rows++`); add column appends the next free letter (`A`, `B`, … `Z`, `AA`, `AB`, …).
+  - Delete row deletes all cells of this row + decrements `rows`. Delete column likewise with the column letter.
+  - Side panel (or toolbar menu) for cell format: color and background picker.
 
-### 5.5 Visuelle Konventionen
+### 5.5 Visual conventions
 
-- **Grid-Layout:** CSS-Grid `grid-template-columns: 2.5rem repeat(<n>, minmax(6rem, 1fr));` — Zeilennummern-Spalte links, dann N Spalten. Header-Zeile mit Spaltenbuchstaben oben.
-- **Default-Größe:** 5 Zeilen × 3 Spalten beim leeren Sheet.
-- **Sticky-Header:** Spalten-Header (`A`, `B`, `C`) und Zeilennummern-Spalte sticky beim Scrollen.
-- **Aktive Zelle:** Border-Highlight in primary, Shadow.
-- **Cell mit Formel:** subtiler Indikator (z.B. linker Strich in primary `box-shadow: inset 2px 0 0 hsl(var(--p))`) damit der User Formel-Cells erkennt; beim Edit erscheint der Formel-String.
-- **Formel-Render:** Formel-Cells zeigen den ausgewerteten Wert aus dem `$computed`-Overlay; beim Edit erscheint der Formel-String (`=B2*1.5`). Ohne persistierten Overlay (z.B. Embed ohne Doc-Identity → kein `/sheet/calc`) fällt die Zelle auf den letzten bekannten computed Value bzw. den Formel-Text zurück.
-
----
-
-## 6. Formel-Auswertung — Modell & Stand
-
-Die Auswertung läuft **server-seitig** (Apache POI, `SheetEvalService`), nicht im Client — ein früher erwogener HyperFormula-Client-Ansatz wurde zugunsten der server-autoritativen Variante verworfen (eine Wahrheit, kein Doppel-Engine-Drift). Der Wire-Pfad steht in §4.
-
-Es wird **kein** künstlicher Funktions-Subset erzwungen — POIs Formula-Evaluator deckt den vollen Excel-Funktionspool ab (Arithmetik `+ - * / ^ %`, Cell-/Range-Refs `A1`, `A1:B5`, `A:A`, `1:1`, `SUM`/`AVERAGE`/`MIN`/`MAX`/`COUNT`/`IF`/`AND`/`OR`/`NOT`/`CONCAT`/`LEN`/`UPPER`/`LOWER`/`ROUND`/`INT`/`MOD` und weit darüber hinaus). Nicht unterstützt bleiben Array-Formeln, externe Refs und eigene Funktionen — was POI nicht evaluieren kann, degradiert zu einem `error`-Value.
-
-**Use-Cases:** Recipes oder Tools, die ein Sheet als strukturierte Berechnungs-Vorlage nehmen — der Server setzt User-Inputs in Quell-Cells, ruft `sheet_calc` und liest die Result-Cells aus dem `$computed`-Overlay.
-
-Ebenfalls implementiert (waren früher als Future markiert): **Cell-Range-Selektion** mit Bulk-Format (§5.2), **erweiterte Pro-Cell-Formatierung** (`bold`/`italic`/`align`/`numberFormat`/`borders`, §2.1) und **XLSX/CSV-Import/-Export** (§4.2).
-
-### 6.1 Noch offen: Mehr Spalten
-
-ZZ → 702 Spalten reicht aktuell. Falls realistische Use-Cases das überschreiten, kann der Codec auf `AAA`-Form erweitert werden (`AAA`-`ZZZ` = 18.278 Spalten max). Reine Adressparser-Erweiterung.
+- **Grid layout:** CSS grid `grid-template-columns: 2.5rem repeat(<n>, minmax(6rem, 1fr));` — row number column on the left, then N columns. Header row with column letters at the top.
+- **Default size:** 5 rows × 3 columns for an empty sheet.
+- **Sticky header:** column headers (`A`, `B`, `C`) and row number column sticky on scrolling.
+- **Active cell:** border highlight in primary, shadow.
+- **Cell with formula:** a subtle indicator (e.g. a left stroke in primary `box-shadow: inset 2px 0 0 hsl(var(--p))`) so that the user recognizes formula cells; on edit the formula string appears.
+- **Formula render:** formula cells show the evaluated value from the `$computed` overlay; on edit the formula string (`=B2*1.5`) appears. Without a persisted overlay (e.g. an embed without doc identity → no `/sheet/calc`) the cell falls back to the last known computed value or the formula text.
 
 ---
 
-## 7. Offene Punkte
+## 6. Formula evaluation — model & state
 
-- **Default-Grid-Größe** beim leeren Sheet: 5×3 vs. 10×5? Hängt vom Aspect-Ratio des Editors ab. v1: 5×3, kann angepasst werden.
-- **Cell-Wert-Datentyp:** v1 speichert alles als String. Das macht JSON unhandlich (`"data": "10"` statt `"data": 10`). Trade-off: bei Number-Storage müsste der Codec Number/String-Coercion bei jedem Edit machen, und Formeln (`"=A1*2"`) sind sowieso Strings — Mischtyp wird hässlich. v1 String-only ist pragmatisch; v2 mit echtem Type-System (siehe §6.4) kann Datentypen formal einführen.
-- **Formel-Quoting in YAML**: Codec quoted automatisch beim Schreiben (`data: "=A1*2"`). Beim Lesen wird der Wert als String coerced auch wenn er ohne Quotes geschrieben war (`data: =A1*2` würde von YAML als String geparsed, vorausgesetzt das `=` ist kein reserved indicator-Token an der Stelle).
-- **Konsistenz von schema/rows mit den Cells:** Was passiert, wenn `schema: ['A', 'B']` gesetzt ist, aber `cells` einen Eintrag mit `field: C5` enthält? v1: Cell wird im Body erhalten (Round-trip-stabil), aber im Editor nicht angezeigt — der User sieht nur Spalten A und B. Sobald er Spalte C über „Add column" hinzufügt, taucht die Cell auf. Die Codec-Warnung ist optional.
-- **Performance bei großen Sheets:** custom HTML-Table ist okay bis ~1000 Cells. Über 1000 wird Virtualisierung nötig — dann ist Wechsel zu `revogrid` o.ä. fällig. Bis dahin reicht v1.
+The evaluation runs **server-side** (Apache POI, `SheetEvalService`), not in the client — an early considered HyperFormula client approach was rejected in favor of the server-authoritative variant (one truth, no dual-engine drift). The wire path is in §4.
+
+**No** artificial function subset is enforced — POI's formula evaluator covers the full Excel function pool (arithmetic `+ - * / ^ %`, cell/range refs `A1`, `A1:B5`, `A:A`, `1:1`, `SUM`/`AVERAGE`/`MIN`/`MAX`/`COUNT`/`IF`/`AND`/`OR`/`NOT`/`CONCAT`/`LEN`/`UPPER`/`LOWER`/`ROUND`/`INT`/`MOD` and far beyond). Array formulas, external refs and custom functions remain unsupported — what POI cannot evaluate degrades to an `error` value.
+
+**Use cases:** recipes or tools that take a sheet as a structured calculation template — the server puts user inputs into source cells, calls `sheet_calc` and reads the result cells from the `$computed` overlay.
+
+Also implemented (formerly marked as future): **cell range selection** with bulk format (§5.2), **extended per-cell formatting** (`bold`/`italic`/`align`/`numberFormat`/`borders`, §2.1) and **XLSX/CSV import/export** (§4.2).
+
+### 6.1 Still open: more columns
+
+ZZ → 702 columns suffices currently. If realistic use cases exceed that, the codec can be extended to the `AAA` form (`AAA`-`ZZZ` = 18,278 columns max). A pure address parser extension.
+
+---
+
+## 7. Open points
+
+- **Default grid size** for an empty sheet: 5×3 vs. 10×5? Depends on the aspect ratio of the editor. v1: 5×3, can be adjusted.
+- **Cell value data type:** v1 stores everything as a string. That makes JSON unwieldy (`"data": "10"` instead of `"data": 10`). Trade-off: with number storage the codec would have to do number/string coercion on every edit, and formulas (`"=A1*2"`) are strings anyway — a mixed type gets ugly. v1 string-only is pragmatic; v2 with a real type system (see §6.4) can introduce data types formally.
+- **Formula quoting in YAML**: the codec quotes automatically on writing (`data: "=A1*2"`). On reading the value is coerced to a string even if it was written without quotes (`data: =A1*2` would be parsed by YAML as a string, provided the `=` is not a reserved indicator token at that place).
+- **Consistency of schema/rows with the cells:** what happens if `schema: ['A', 'B']` is set, but `cells` contains an entry with `field: C5`? v1: the cell is kept in the body (round-trip stable), but not displayed in the editor — the user sees only columns A and B. As soon as they add column C via "Add column", the cell appears. The codec warning is optional.
+- **Performance on large sheets:** a custom HTML table is fine up to ~1000 cells. Beyond 1000 virtualization becomes necessary — then a switch to `revogrid` or similar is due. Until then v1 suffices.

@@ -1,93 +1,93 @@
 # Vancetope — Document Kind `slides`
 
-> Specifies the **`slides` payload** for documents that carry a sequence of presentation slides, written as Markdown sections separated by CommonMark thematic breaks (`---`). Renderer is **Marpit** (`@marp-team/marpit`) — a pure markdown→HTML+CSS library, no runtime framework.
-> Siehe auch: [doc-kind-mindmap](doc-kind-mindmap.md) | [doc-kind-items](doc-kind-items.md) | [web-ui](web-ui.md)
+> Specifies the **`slides` payload** for documents that carry a sequence of presentation slides, written as markdown sections separated by CommonMark thematic breaks (`---`). The renderer is **Marpit** (`@marp-team/marpit`) — a pure markdown→HTML+CSS library, no runtime framework.
+> See also: [doc-kind-mindmap](doc-kind-mindmap.md) | [doc-kind-items](doc-kind-items.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Use-Cases: Strategie-Decks, Brainstorming-Zusammenfassungen, Workshop-Material, Think-Process-Output das "präsentierbar" abgelegt werden soll, Onboarding-Dokumente für neue Projektmitglieder. Eingebettet in Reports, geliefert als Worker-Output, manuell gepflegt im Document-Pool eines Projekts.
+Use cases: strategy decks, brainstorming summaries, workshop material, think-process output that should be stored "presentable", onboarding documents for new project members. Embedded in reports, delivered as worker output, maintained manually in a project's document pool.
 
-Abgrenzungen:
+Distinctions:
 
-- **data / records / tree**: keine Präsentationsdimension; wenn ein Foliendeck draus werden soll, dann als eigenes `kind: slides`-Document.
-- **mindmap**: visuelle Hierarchie, kein lineares Foliendeck.
-- **chart**: ein Diagramm pro Document; ein Deck kann mehrere Charts referenzieren (siehe §6.3).
+- **data / records / tree**: no presentation dimension; if a slide deck is to come out of it, then as a `kind: slides` document of its own.
+- **mindmap**: visual hierarchy, no linear slide deck.
+- **chart**: one diagram per document; a deck can reference several charts (see §6.3).
 
-**Designprinzip — Markdown ist die Wahrheit.** Slides sind primär Markdown-Sections, getrennt durch CommonMark Thematic Breaks (`---`). Genau das, was reveal.js, Marp, Slidev und Obsidian Advanced Slides als gemeinsamen Nenner haben. Kein Vancetope-spezifischer Dialekt. Damit ist das Quellformat trivial human-editable, LLM-friendly und round-trip-stabil.
+**Design principle — markdown is the truth.** Slides are primarily markdown sections, separated by CommonMark thematic breaks (`---`). Exactly what reveal.js, Marp, Slidev and Obsidian Advanced Slides have as a common denominator. No Vancetope-specific dialect. This makes the source format trivially human-editable, LLM-friendly and round-trip stable.
 
-**Designprinzip — Marpit als Renderer, kein Slide-Runtime.** Wir benutzen `@marp-team/marpit` (MIT, TypeScript-nativ, ~15 KB minified ohne Themes). Marpit ist eine reine Funktion `markdown → { html, css }`. Begründung:
+**Design principle — Marpit as the renderer, no slide runtime.** We use `@marp-team/marpit` (MIT, TypeScript-native, ~15 KB minified without themes). Marpit is a pure function `markdown → { html, css }`. Rationale:
 
-- Lib-Charakter (kein Global-State, keine Keyboard-Bindings, keine eigene App-Shell) passt zum Vancetope-Editor-Embedding analog zu `marked` für `kind: doc`.
-- Microsoft-getragener Standard (offizielle VS-Code-Extension "Marp for VS Code"), aktiv gepflegt, kein Vendor-Lock.
-- Der Slide-Separator ist plain CommonMark — kein proprietärer Syntax, der irgendwann weh tut.
-- CSS-Scope ist trivial: Marpit emittiert das Theme-CSS als String, wir wrappen es in einen Container mit Klassen-Prefix oder einem Shadow-Root.
+- The library character (no global state, no keyboard bindings, no app shell of its own) fits Vancetope editor embedding analogous to `marked` for `kind: doc`.
+- A Microsoft-backed standard (official VS Code extension "Marp for VS Code"), actively maintained, no vendor lock-in.
+- The slide separator is plain CommonMark — no proprietary syntax that will hurt at some point.
+- CSS scope is trivial: Marpit emits the theme CSS as a string, we wrap it in a container with a class prefix or a shadow root.
 
-**reveal.js bewusst nicht**: bringt eigenes Theme-System, eigene Runtime, eigene Tastatur-Bindings, eigene Plugins — mehr "App" als "Lib". Wenn wir später keynote-artige Live-Präsentation brauchen, lebt die als separater Export-Pfad (siehe §6.5), nicht als Render-Layer im Editor.
+**reveal.js deliberately not**: it brings its own theme system, its own runtime, its own keyboard bindings, its own plugins — more "app" than "lib". If we later need keynote-like live presentation, that lives as a separate export path (see §6.5), not as a render layer in the editor.
 
-**Was diese Spec festlegt:**
+**What this spec determines:**
 
-- Markdown als kanonisches Format, `---` als Slide-Separator.
-- Optionaler Top-Level-Block `slides` (Theme, Aspect-Ratio, Paginate, Default-Class).
-- Per-Slide-Directives via Marpit's HTML-Kommentar-Syntax (`<!-- _class: ... -->`, `<!-- _backgroundColor: ... -->`).
-- Speaker-Notes per Marpit-Konvention (`<!-- Speaker note text -->` ohne Underscore-Prefix).
-- JSON/YAML-Form als Alternative für maschinelle Erzeugung (Slides als String-Array).
-- Web-UI-Aktivierung mit zwei Tabs (`Slides` / `Raw`).
+- Markdown as the canonical format, `---` as the slide separator.
+- An optional top-level block `slides` (theme, aspect ratio, paginate, default class).
+- Per-slide directives via Marpit's HTML comment syntax (`<!-- _class: ... -->`, `<!-- _backgroundColor: ... -->`).
+- Speaker notes per Marpit convention (`<!-- Speaker note text -->` without an underscore prefix).
+- JSON/YAML form as an alternative for machine generation (slides as a string array).
+- Web UI activation with two tabs (`Slides` / `Raw`).
 
-**Was sie nicht festlegt:**
+**What it does not determine:**
 
-- Live-Präsentationsmodus (Vollbild, Remote-Control, Speaker-Display). v1 ist Slide-Preview im Editor — pfeil-/keyboard-navigierbar, aber kein Fullscreen-Runtime. Siehe §6.5.
-- In-Place-WYSIWYG-Editing pro Slide. Edit läuft in v1 ausschließlich über den Raw-Tab (Markdown direkt).
-- PDF-Export, PPTX-Export. Marpit kann das nicht direkt; `@marp-team/marp-cli` schon, ist aber CLI-only und v1-überdimensioniert. Siehe §6.4.
-- Eigene Theme-Definition pro Document. Themes sind global registriert (DaisyUI-orientiert), nicht inline.
-- Interaktive Elemente in Slides (Animationen, Click-to-reveal, Fragments). Bewusst draußen — sobald wir Fragments hätten, drifte wir Richtung reveal.js-Spezial. Statische Slides sind die 95%-Lösung.
-- Slide-Composition aus mehreren Documents (Include-Direktiven). Ein Document = ein Deck.
+- Live presentation mode (fullscreen, remote control, speaker display). v1 is slide preview in the editor — arrow/keyboard navigable, but no fullscreen runtime. See §6.5.
+- In-place WYSIWYG editing per slide. Editing runs exclusively via the raw tab (markdown directly) in v1.
+- PDF export, PPTX export. Marpit cannot do that directly; `@marp-team/marp-cli` can, but is CLI-only and oversized for v1. See §6.4.
+- Own theme definition per document. Themes are registered globally (DaisyUI-oriented), not inline.
+- Interactive elements in slides (animations, click-to-reveal, fragments). Deliberately out — as soon as we had fragments, we would drift toward reveal.js special cases. Static slides are the 95% solution.
+- Slide composition from several documents (include directives). One document = one deck.
 
 ---
 
-## 2. Daten-Modell
+## 2. Data model
 
-### 2.1 Top-Level (kanonisch)
+### 2.1 Top level (canonical)
 
-| Feld     | Typ                | Pflicht | Bedeutung                                                                 |
+| Field    | Type               | Required | Meaning                                                                   |
 |----------|--------------------|---------|---------------------------------------------------------------------------|
-| `kind`   | `string` = `"slides"` | ja  | Für die Dispatcher-Erkennung.                                             |
-| `slides` | `SlidesHeader`     | nein    | Deck-Metadaten (Theme, Aspect, Paginate, Default-Class). Default `{}`.    |
-| `items`  | `string[]`         | ja      | Slide-Markdown-Strings in Reihenfolge. Mindestens ein Eintrag.            |
+| `kind`   | `string` = `"slides"` | yes  | For dispatcher detection.                                                 |
+| `slides` | `SlidesHeader`     | no      | Deck metadata (theme, aspect, paginate, default class). Default `{}`.     |
+| `items`  | `string[]`         | yes     | Slide markdown strings in order. At least one entry.                      |
 
-Unbekannte Top-Level-Keys bleiben in `doc.extra` und werden beim Schreiben verbatim re-emittiert (Pass-through wie bei allen anderen Kinds).
+Unknown top-level keys stay in `doc.extra` and are re-emitted verbatim on writing (pass-through as with all other kinds).
 
 ### 2.2 SlidesHeader
 
-| Feld                | Typ        | Default       | Bedeutung                                                          |
+| Field               | Type       | Default       | Meaning                                                            |
 |---------------------|------------|---------------|--------------------------------------------------------------------|
-| `theme`             | `string`   | `"default"`   | Theme-Name aus dem registrierten Set. v1: `default`, `dark`, `vance`. |
-| `aspect`            | `string`   | `"16:9"`      | `"16:9"` oder `"4:3"`. Andere Werte werden auf `"16:9"` geclampt.   |
-| `paginate`          | `boolean`  | `false`       | Folien-Seitennummerierung unten rechts.                            |
-| `defaultClass`      | `string`   | `null`        | Wird auf jede Slide angewendet, sofern sie keine eigene `_class`-Direktive trägt. |
-| `header`            | `string`   | `null`        | Optionaler Markdown-Header (oben auf jeder Folie).                  |
-| `footer`            | `string`   | `null`        | Optionaler Markdown-Footer (unten auf jeder Folie).                 |
+| `theme`             | `string`   | `"default"`   | Theme name from the registered set. v1: `default`, `dark`, `vance`. |
+| `aspect`            | `string`   | `"16:9"`      | `"16:9"` or `"4:3"`. Other values are clamped to `"16:9"`.         |
+| `paginate`          | `boolean`  | `false`       | Slide page numbering at the bottom right.                          |
+| `defaultClass`      | `string`   | `null`        | Applied to every slide that carries no `_class` directive of its own. |
+| `header`            | `string`   | `null`        | Optional markdown header (at the top of every slide).              |
+| `footer`            | `string`   | `null`        | Optional markdown footer (at the bottom of every slide).           |
 
-Pass-through für unbekannte Header-Keys: ja, in `slides.extra` (analog zu `chart.extra`).
+Pass-through for unknown header keys: yes, in `slides.extra` (analogous to `chart.extra`).
 
-### 2.3 Slide-Inhalt
+### 2.3 Slide content
 
-Jedes `items[i]` ist ein **Markdown-String**, der den Inhalt **einer** Folie beschreibt. Was Marpit pro Folie versteht, entspricht 1:1 dem, was die Marpit-Doku als "directives" und "spot directives" beschreibt:
+Every `items[i]` is a **markdown string** that describes the content of **one** slide. What Marpit understands per slide corresponds 1:1 to what the Marpit docs describe as "directives" and "spot directives":
 
-| Konstrukt                                          | Bedeutung                                              |
+| Construct                                          | Meaning                                                |
 |----------------------------------------------------|--------------------------------------------------------|
-| `# Title`                                           | Folien-Titel (h1, Markdown wie sonst).                 |
-| Normale Markdown-Inhalte                            | Listen, Code-Blocks, Tabellen, Bilder, Links, Emphasis. |
-| `<!-- _class: lead -->`                             | Spot-Direktive: setzt Klasse nur für diese Folie.       |
-| `<!-- _backgroundColor: #1a1a1a -->`                | Spot-Direktive: Hintergrundfarbe nur für diese Folie.   |
-| `<!-- _color: white -->`                            | Spot-Direktive: Textfarbe.                              |
-| `<!-- _paginate: false -->`                         | Spot-Direktive: Seitennummerierung auf dieser Folie aus. |
-| `<!-- Speaker note in plain comment -->`            | Speaker-Note (Marpit-Konvention: HTML-Kommentar ohne `_`-Prefix-Direktive). |
+| `# Title`                                           | Slide title (h1, markdown as usual).                   |
+| Normal markdown content                             | Lists, code blocks, tables, images, links, emphasis.   |
+| `<!-- _class: lead -->`                             | Spot directive: sets the class for this slide only.     |
+| `<!-- _backgroundColor: #1a1a1a -->`                | Spot directive: background color for this slide only.   |
+| `<!-- _color: white -->`                            | Spot directive: text color.                             |
+| `<!-- _paginate: false -->`                         | Spot directive: switch page numbering off on this slide. |
+| `<!-- Speaker note in plain comment -->`            | Speaker note (Marpit convention: an HTML comment without an `_` prefix directive). |
 
-Das ist der **Marpit-Standard**, kein Vancetope-Dialekt. Was Marpit nicht unterstützt (z.B. `<!-- .slide: data-transition="zoom" -->` aus reveal.js), unterstützen wir auch nicht.
+That is the **Marpit standard**, no Vancetope dialect. What Marpit does not support (e.g. `<!-- .slide: data-transition="zoom" -->` from reveal.js), we do not support either.
 
-**Kanonische JSON-Form:**
+**Canonical JSON form:**
 
 ```json
 {
@@ -107,9 +107,9 @@ Das ist der **Marpit-Standard**, kein Vancetope-Dialekt. Was Marpit nicht unters
 
 ---
 
-## 3. On-Disk-Formate
+## 3. On-disk formats
 
-### 3.1 Markdown (kanonisch)
+### 3.1 Markdown (canonical)
 
 ```markdown
 ---
@@ -145,23 +145,23 @@ A Think Tool, not a productivity app.
 <!-- Each layer has its own deployment cadence. -->
 ```
 
-**Reading-Regeln:**
+**Reading rules:**
 
-- Front-Matter wie bei allen anderen Kinds (`---`-Fences am File-Anfang, **bevor** der erste Folien-Content). Front-Matter ist optional — ohne Front-Matter ist der Kind aus dem Document-Header-Mapping (`HeaderStrategy`) bekannt.
-- Slide-Separator: **CommonMark Thematic Break** (`---`, `***`, oder `___` auf einer Zeile, umgeben von Leerzeilen). Kanonisch geschrieben wird `---`.
-- Erste Section nach Front-Matter ist `items[0]`. Jeder weitere Thematic Break startet die nächste Section.
-- Leerzeilen direkt nach dem Separator werden beim Parsen getrimmt (führende Leerzeilen pro Slide entfernt). Trailing-Whitespace bleibt erhalten.
-- HTML-Kommentare innerhalb einer Slide-Section bleiben Teil von `items[i]` — Marpit interpretiert sie zur Render-Zeit.
+- Front matter as with all other kinds (`---` fences at the file start, **before** the first slide content). Front matter is optional — without front matter the kind is known from the document header mapping (`HeaderStrategy`).
+- Slide separator: **CommonMark thematic break** (`---`, `***`, or `___` on a line, surrounded by blank lines). Canonically `---` is written.
+- The first section after front matter is `items[0]`. Every further thematic break starts the next section.
+- Blank lines directly after the separator are trimmed on parsing (leading blank lines per slide removed). Trailing whitespace is preserved.
+- HTML comments within a slide section stay part of `items[i]` — Marpit interprets them at render time.
 
-**Writing-Regeln:**
+**Writing rules:**
 
-- Front-Matter mit `kind: slides` und `slides:`-Block (sofern Defaults überschritten).
-- Slides werden mit `\n\n---\n\n` joint (Leerzeile + `---` + Leerzeile).
-- Trailing-Newline am File-Ende: ja, eine.
+- Front matter with `kind: slides` and the `slides:` block (if defaults are exceeded).
+- Slides are joined with `\n\n---\n\n` (blank line + `---` + blank line).
+- Trailing newline at the file end: yes, one.
 
 ### 3.2 JSON
 
-Identisch zur kanonischen Form aus §2:
+Identical to the canonical form from §2:
 
 ```json
 {
@@ -174,9 +174,9 @@ Identisch zur kanonischen Form aus §2:
 }
 ```
 
-- 2-Space-Indent.
-- Reihenfolge der Top-Level-Keys: `$meta`, `slides`, `items`, dann unbekannte Pass-through-Keys in Insertion-Reihenfolge.
-- `items[i]` sind **Strings** (multi-line, mit `\n`). Wer eine Slide programmatisch baut, fügt vollständig formatierten Markdown-Text ein.
+- 2-space indent.
+- Order of the top-level keys: `$meta`, `slides`, `items`, then unknown pass-through keys in insertion order.
+- `items[i]` are **strings** (multi-line, with `\n`). Whoever builds a slide programmatically inserts fully formatted markdown text.
 
 ### 3.3 YAML
 
@@ -207,130 +207,130 @@ items:
     - Face
 ```
 
-Block-Style-Sequenzen mit `|`-Literal-Scalars für die Slides (preserve Newlines, kein Escape-Theater). 2-Space-Indent. `$meta:` als erster Top-Level-Key.
+Block-style sequences with `|` literal scalars for the slides (preserve newlines, no escape theater). 2-space indent. `$meta:` as the first top-level key.
 
-### 3.4 Codec-Auswirkung
+### 3.4 Codec impact
 
-Eigener leichter Codec `slidesCodec.ts` in `@vance/shared`:
+A light codec of its own `slidesCodec.ts` in `@vance/shared`:
 
-- Markdown → Parse: Front-Matter ablösen, Body an Thematic Breaks splitten, trim-führende Leerzeilen pro Slide.
-- Markdown → Write: Front-Matter + Join mit `\n\n---\n\n`.
-- JSON/YAML: identisch zur Items-Codec-Konvention — `$meta`-Wrapper, `slides`-Block, `items`-Array.
+- Markdown → parse: detach front matter, split the body at thematic breaks, trim leading blank lines per slide.
+- Markdown → write: front matter + join with `\n\n---\n\n`.
+- JSON/YAML: identical to the items codec convention — `$meta` wrapper, `slides` block, `items` array.
 
-Server-Seite: **kein eigener Endpoint, kein Slide-Parser**. Der `HeaderStrategy`-Pfad mirrort `kind: slides` automatisch auf `DocumentDocument.kind`. Der `slides:`-Block ist für den Server transparent — wie alle anderen Top-Level-Keys.
-
----
-
-## 4. Server-Pfad
-
-Wie tree, mindmap, items: **kein eigener Endpoint**, kein server-seitiger Slide-Renderer. Slides sind Display-Inhalt; das Backend transportiert sie als Body.
-
-`DocumentDocument.kind = "slides"` über `HeaderStrategy`. Suche/RAG indiziert den `inlineText`-Body wie gewohnt — Slides sind Volltext-durchsuchbar (LLM kann nach "die Slide mit der Architektur" greifen).
+Server side: **no endpoint of its own, no slide parser**. The `HeaderStrategy` path automatically mirrors `kind: slides` onto `DocumentDocument.kind`. The `slides:` block is transparent to the server — like all other top-level keys.
 
 ---
 
-## 5. Web-UI
+## 4. Server path
 
-### 5.1 Editor-Aktivierung
+Like tree, mindmap, items: **no endpoint of its own**, no server-side slide renderer. Slides are display content; the backend transports them as the body.
 
-- **`kind === 'slides'`** + Format ∈ {md, json, yaml} → zwei Tabs: `Slides` (Default) / `Raw`.
-- Sonst (kein Slides-Document): unverändert.
+`DocumentDocument.kind = "slides"` via `HeaderStrategy`. Search/RAG indexes the `inlineText` body as usual — slides are full-text searchable (the LLM can reach for "the slide with the architecture").
 
-### 5.2 `Slides`-Tab
+---
 
-Read-only-Render auf Basis von `@marp-team/marpit`:
+## 5. Web UI
 
-- Adapter `slidesDocumentToMarpitInput(doc: SlidesDocument): { markdown: string, options: MarpitOptions }` baut aus `slides`-Block + `items[]` einen einzigen Markdown-String, den Marpit kennt (mit `---` joint).
+### 5.1 Editor activation
+
+- **`kind === 'slides'`** + format ∈ {md, json, yaml} → two tabs: `Slides` (default) / `Raw`.
+- Otherwise (no slides document): unchanged.
+
+### 5.2 `Slides` tab
+
+A read-only render based on `@marp-team/marpit`:
+
+- The adapter `slidesDocumentToMarpitInput(doc: SlidesDocument): { markdown: string, options: MarpitOptions }` builds from the `slides` block + `items[]` a single markdown string that Marpit knows (joined with `---`).
 - `new Marpit(options).render(markdown) → { html, css }`.
-- HTML wird in ein gescoptes Container-Element gemountet, CSS als `<style scoped>` direkt davor injiziert. Wir prefixen den CSS-Selector-Scope per Marpit's `container`-Option, damit DaisyUI/Tailwind-Styles nicht durchschlagen und umgekehrt.
-- Layout: vertikaler Slide-Stream **oder** Single-Slide-View mit Pfeiltasten/Buttons. v1: **Single-Slide-View** ist Default; Schalter unten links toggelt auf "alle Slides untereinander" (Stream-Modus für Druckvorschau/Long-Scroll-Reading).
-- Navigation: `←` / `→`, `PgUp` / `PgDown`, optional `Home` / `End`. Slide-Index unten mittig (`3 / 12`).
-- Thumbnails-Strip (links, schmal, scrollbar) ist **v2**. v1 reicht der Index.
+- The HTML is mounted into a scoped container element, the CSS is injected as `<style scoped>` directly before it. We prefix the CSS selector scope via Marpit's `container` option, so that DaisyUI/Tailwind styles do not bleed through and vice versa.
+- Layout: a vertical slide stream **or** a single-slide view with arrow keys/buttons. v1: the **single-slide view** is the default; a switch at the bottom left toggles to "all slides below each other" (stream mode for print preview/long-scroll reading).
+- Navigation: `←` / `→`, `PgUp` / `PgDown`, optionally `Home` / `End`. Slide index at the bottom center (`3 / 12`).
+- A thumbnails strip (left, narrow, scrollable) is **v2**. For v1 the index suffices.
 
-### 5.3 `Raw`-Tab
+### 5.3 `Raw` tab
 
-CodeMirror 6 mit Markdown-Mode (für md) bzw. JSON/YAML-Mode entsprechend. Edit am Quelltext, Live-Preview ist v1 nicht synchronisiert — User wechselt auf `Slides`-Tab, um das Ergebnis zu sehen.
+CodeMirror 6 with markdown mode (for md) or JSON/YAML mode accordingly. Editing on the source text, live preview is not synchronized in v1 — the user switches to the `Slides` tab to see the result.
 
-Side-by-Side-Live-Preview (CodeMirror links, Marpit-Render rechts) ist **v2**. Begründung: in v1 wollen wir nicht in den Editor-Layout-Apparat eingreifen; das Pattern lebt erst, wenn mindestens zwei Kinds davon profitieren.
+Side-by-side live preview (CodeMirror left, Marpit render right) is **v2**. Rationale: in v1 we do not want to intervene in the editor layout apparatus; the pattern lives only once at least two kinds benefit from it.
 
-### 5.4 Funktionsumfang v1
+### 5.4 Scope of functions v1
 
-| Feature                                | v1 | Notiz |
+| Feature                                | v1 | Note |
 |----------------------------------------|----|-------|
-| Slide-Render (Marpit)                  | ✓  | per-slide HTML + scoped CSS |
-| Single-Slide-View + Nav                | ✓  | Tastatur + Buttons |
-| Stream-View (alle Slides untereinander) | ✓  | Toggle |
-| Theme-Auswahl per Document             | ✓  | `slides.theme`, registrierte Themes |
-| Paginate-Toggle                        | ✓  | `slides.paginate` |
-| Per-Slide-Direktiven (`_class`, `_backgroundColor`, …) | ✓ | Marpit-Pass-through |
-| Speaker-Notes                          | (◯)| **persistiert** im Markdown-Kommentar, **nicht angezeigt** in v1 |
-| Thumbnails-Strip                       | ✗  | v2 |
-| Side-by-Side Live-Preview              | ✗  | v2 |
-| In-Place WYSIWYG-Edit                  | ✗  | v3+ |
-| Fullscreen-Präsentationsmodus          | ✗  | siehe §6.5 |
-| PDF/PPTX-Export                        | ✗  | siehe §6.4 |
-| Bild-Embedding (Document-Attachments)  | (◯)| externe URLs ja, Document-interne Attachments ist eigener Spec-Punkt |
+| Slide render (Marpit)                  | ✓  | per-slide HTML + scoped CSS |
+| Single-slide view + nav                | ✓  | keyboard + buttons |
+| Stream view (all slides below each other) | ✓ | toggle |
+| Theme selection per document           | ✓  | `slides.theme`, registered themes |
+| Paginate toggle                        | ✓  | `slides.paginate` |
+| Per-slide directives (`_class`, `_backgroundColor`, …) | ✓ | Marpit pass-through |
+| Speaker notes                          | (◯)| **persisted** in the markdown comment, **not displayed** in v1 |
+| Thumbnails strip                       | ✗  | v2 |
+| Side-by-side live preview              | ✗  | v2 |
+| In-place WYSIWYG edit                  | ✗  | v3+ |
+| Fullscreen presentation mode           | ✗  | see §6.5 |
+| PDF/PPTX export                        | ✗  | see §6.4 |
+| Image embedding (document attachments) | (◯)| external URLs yes, document-internal attachments are a spec point of their own |
 
-(◯) = Daten gehen Round-trip-stabil durch, aber UI bedient sie noch nicht.
+(◯) = data passes through round-trip stable, but the UI does not yet serve it.
 
-### 5.5 Komponenten
+### 5.5 Components
 
-- `<SlidesView>` — top-level Slides-Tab. Bekommt `:doc: SlidesDocument`, ruft Adapter + Marpit, mountet HTML+CSS in Shadow-Root oder gescopten Container.
-- `<SlidesNav>` — Index-Anzeige unten, Pfeil-Buttons, Stream/Single-Toggle.
-- Tab-Bar wie bei mindmap (`content-tab`-Klasse aus `DocumentApp.vue`).
+- `<SlidesView>` — top-level slides tab. Gets `:doc: SlidesDocument`, calls adapter + Marpit, mounts HTML+CSS in a shadow root or scoped container.
+- `<SlidesNav>` — index display at the bottom, arrow buttons, stream/single toggle.
+- Tab bar as with mindmap (`content-tab` class from `DocumentApp.vue`).
 
 ### 5.6 Themes
 
-v1-Set:
+v1 set:
 
-- `default` — heller Hintergrund, dunkler Text, neutrale Serifenlose. Marpit's eingebautes Default reicht.
-- `dark` — dunkler Hintergrund, heller Text.
-- `vance` — abgestimmt auf DaisyUI-Tokens (CSS-Variablen-basierter Theme, light/dark folgt dem aktiven DaisyUI-Theme).
+- `default` — light background, dark text, neutral sans-serif. Marpit's built-in default suffices.
+- `dark` — dark background, light text.
+- `vance` — tuned to DaisyUI tokens (a CSS-variable-based theme, light/dark follows the active DaisyUI theme).
 
-Themes leben unter `packages/vance-face/src/components/slides/themes/*.css`, sind Marpit-Theme-CSS (registriert via `marpit.themeSet.add(css)`). Selber-Theme-bauen per Document ist v2 — bis dahin reicht das Set.
+Themes live under `packages/vance-face/src/components/slides/themes/*.css`, are Marpit theme CSS (registered via `marpit.themeSet.add(css)`). Building your own theme per document is v2 — until then the set suffices.
 
 ---
 
-## 6. Future (nicht v1)
+## 6. Future (not v1)
 
-### 6.1 Thumbnails-Strip
+### 6.1 Thumbnails strip
 
-Links neben der Slide-View ein vertikales Strip mit Mini-Previews. Click springt zur Folie. Marpit kann pro Slide das HTML einzeln liefern (`render(markdown).html` hat Slide-Boundaries), damit lassen sich kleine Previews iframen oder mit CSS-`transform: scale()` einfach realisieren.
+To the left of the slide view a vertical strip with mini previews. A click jumps to the slide. Marpit can deliver the HTML per slide individually (`render(markdown).html` has slide boundaries), so small previews can be iframed or simply realized with CSS `transform: scale()`.
 
-### 6.2 Side-by-Side Live-Preview
+### 6.2 Side-by-side live preview
 
-CodeMirror links, Marpit-Render rechts, scroll-synchronisiert pro Slide. Sobald wir das Pattern haben, gilt es auch für `kind: doc` mit Markdown — also Kind-übergreifender Layout-Component-Spec, kein Slides-Solo.
+CodeMirror left, Marpit render right, scroll-synchronized per slide. As soon as we have the pattern, it also applies to `kind: doc` with markdown — so a cross-kind layout component spec, no slides solo.
 
-### 6.3 Embed-Direktiven (Chart, Mindmap, …)
+### 6.3 Embed directives (chart, mindmap, …)
 
-Eine Slide referenziert ein anderes Document im selben Project per Vancetope-URI: `![](vance:document/<id>)` rendert das verlinkte Document inline (Chart wird zu SVG, Mindmap zu markmap-Render, etc.). Konvention für `vance:`-URLs gehört in eine eigene Spec, dann hängt diese hier dran.
+A slide references another document in the same project via a Vancetope URI: `![](vance:document/<id>)` renders the linked document inline (chart becomes SVG, mindmap becomes a markmap render, etc.). The convention for `vance:` URLs belongs in a spec of its own, then this one hangs on it.
 
 ### 6.4 Export — PDF, PPTX, HTML
 
-`@marp-team/marp-cli` kann das (Chromium-headless für PDF, OOXML-Generator für PPTX, statisches HTML mit `bespoke`-Player). Server-seitig als Export-Action eines Document-Operators — gehört in den `export`-Pfad (analog zu Records → CSV), nicht in den Editor.
+`@marp-team/marp-cli` can do this (headless Chromium for PDF, an OOXML generator for PPTX, static HTML with the `bespoke` player). Server-side as an export action of a document operator — belongs in the `export` path (analogous to records → CSV), not in the editor.
 
-### 6.5 Fullscreen-Präsentationsmodus
+### 6.5 Fullscreen presentation mode
 
-Wenn wir keynote-artig zeigen wollen: separater Viewer-Route (`/present/:documentId`), Browser-Fullscreen-API, Pfeil-/Klick-Navigation, optional Speaker-Notes auf einem zweiten Fenster. Render-Engine bleibt Marpit; der Viewer ist additiv. Erst sinnvoll, wenn echte Nutzer das Deck "live halten".
+If we want to present keynote-like: a separate viewer route (`/present/:documentId`), browser fullscreen API, arrow/click navigation, optionally speaker notes in a second window. The render engine stays Marpit; the viewer is additive. Only sensible once real users "hold the deck live".
 
-### 6.6 In-Place WYSIWYG-Edit pro Slide
+### 6.6 In-place WYSIWYG edit per slide
 
-Statt Raw-Markdown-Edit ein Click-into-Slide-Edit (Doppelklick auf Titel ändert h1, Doppelklick auf Bullet-Liste editiert Bullets). Würde Marpit's Output mit `contenteditable`-Patches überschreiben und auf den Markdown-Source zurückprojizieren. Erfordert robusten Markdown-Roundtrip — nicht-trivial, frühestens nachdem die Markdown-Edit-Erfahrung im `kind: doc`-Editor saturiert ist.
+Instead of raw markdown editing a click-into-slide edit (double-click on the title changes h1, double-click on a bullet list edits bullets). Would overwrite Marpit's output with `contenteditable` patches and project back onto the markdown source. Requires a robust markdown round trip — non-trivial, at the earliest after the markdown edit experience in the `kind: doc` editor is saturated.
 
-### 6.7 Speaker-Notes-Anzeige
+### 6.7 Speaker notes display
 
-Marpit liefert Speaker-Notes pro Slide via `comments`-Array auf jeder rendered Slide. UI-Variante: kleines Panel unter der Single-Slide-View, das die Notes der aktiven Folie anzeigt. Triviale Ergänzung — wartet auf den ersten Use-Case, in dem jemand wirklich Speaker-Notes pflegt.
+Marpit delivers speaker notes per slide via the `comments` array on every rendered slide. UI variant: a small panel below the single-slide view that shows the notes of the active slide. A trivial addition — waits for the first use case in which someone really maintains speaker notes.
 
-### 6.8 Theme-Authoring im Editor
+### 6.8 Theme authoring in the editor
 
-User registriert ein neues Theme inline im Document (`slides.themeCss: |\n  ...`). Marpit kann's, aber wir gewinnen Sicherheits-Probleme (User-CSS, das aus dem Container ausbricht) — also v3+ und nur in Verbindung mit Shadow-DOM-Mount.
+The user registers a new theme inline in the document (`slides.themeCss: |\n  ...`). Marpit can do it, but we gain security problems (user CSS that breaks out of the container) — so v3+ and only in connection with a shadow DOM mount.
 
 ---
 
-## 7. Offene Punkte
+## 7. Open points
 
-- **Slide-Identität bei Edit:** wenn der User im Raw-Tab Folien umsortiert oder einfügt, gibt es keine stabile Slide-ID. Speaker-Notes, Edit-Cursor-Position etc. werden positional referenziert. Für v1 OK (Raw-Edit, keine UI-State-Mapping pro Slide), aber sobald Thumbnails-Strip + per-Slide-Komponenten ins Spiel kommen, brauchen wir ggf. unsichtbare Slide-IDs (`<!-- _slide-id: ulid-... -->`). Entscheidung schiebt sich auf v2.
-- **Default-Aspect:** `16:9` ist Industrie-Default, aber für In-Editor-Preview (Editor-Höhe meist begrenzt) ist `4:3` lesbarer. Ggf. trennen wir "On-Screen-Aspect" (Render-Box) von "Logical-Aspect" (Theme-Layout). v1: nur `16:9`/`4:3` als Theme-Layout, Render-Box passt sich proportional an.
-- **Image-Hosting:** externe URLs (`https://…`) funktionieren sofort. Document-interne Bilder (`vance:document/<id>` für ein `kind: image`-Document) brauchen erst den `vance:`-URI-Spec-Punkt aus §6.3. Bis dahin lebt jeder, der Bilder will, mit externen URLs.
-- **CSS-Scoping-Strategie:** Marpit's `container`-Option (Klassen-Prefix) **oder** Shadow-DOM-Mount. Klassen-Prefix ist einfacher zu debuggen; Shadow-DOM ist isolationssicherer. Entscheidung beim ersten echten Theme-Konflikt mit DaisyUI — wahrscheinlich Klassen-Prefix reicht, weil Marpit selbst kein utility-CSS (Tailwind-artig) emittiert.
-- **Single-Source vs. Slides-Array im Storage:** Markdown speichert linear (Slides als Sections im File), JSON/YAML speichert als Array. Beim Markdown→JSON-Roundtrip via Codec ist das transparent; beim externen Tooling, das nur JSON sieht, muss klar sein, dass `items[i]` ein Markdown-String ist und nicht etwa eine vorab-strukturierte Slide-Repräsentation. Doku-Hinweis reicht.
+- **Slide identity on edit:** if the user reorders or inserts slides in the raw tab, there is no stable slide ID. Speaker notes, edit cursor position etc. are referenced positionally. For v1 OK (raw edit, no UI state mapping per slide), but as soon as thumbnails strip + per-slide components come into play, we may need invisible slide IDs (`<!-- _slide-id: ulid-... -->`). The decision shifts to v2.
+- **Default aspect:** `16:9` is the industry default, but for in-editor preview (editor height usually limited) `4:3` is more readable. We may separate "on-screen aspect" (render box) from "logical aspect" (theme layout). v1: only `16:9`/`4:3` as theme layout, the render box adapts proportionally.
+- **Image hosting:** external URLs (`https://…`) work immediately. Document-internal images (`vance:document/<id>` for a `kind: image` document) first need the `vance:` URI spec point from §6.3. Until then everyone who wants images lives with external URLs.
+- **CSS scoping strategy:** Marpit's `container` option (class prefix) **or** shadow DOM mount. A class prefix is easier to debug; shadow DOM is more isolation-safe. The decision comes at the first real theme conflict with DaisyUI — probably a class prefix suffices, because Marpit itself emits no utility CSS (Tailwind-like).
+- **Single source vs. slides array in storage:** markdown stores linearly (slides as sections in the file), JSON/YAML stores as an array. On the markdown→JSON round trip via the codec this is transparent; for external tooling that sees only JSON it must be clear that `items[i]` is a markdown string and not a pre-structured slide representation. A documentation note suffices.

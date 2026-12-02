@@ -1,226 +1,226 @@
 # Vancetope — Memory Compaction
 
-> Lange Sessions akkumulieren mehr Chat-History als jedes Modell-Kontext-Fenster fasst. Memory-Compaction faltet ältere Turns in eine **`ARCHIVED_CHAT`-Summary** und spielt diese in jedem nachfolgenden Prompt zurück — die LLM sieht weiterhin den roten Faden, ohne dass der Prompt explodiert. Diese Spec beschreibt **Trigger, Selektion, Persistenz, Replay und die Pinned-Konvention**, die garantiert dass kritische Messages keine Compaction überleben müssen weil sie sie nie betrifft.
+> Long sessions accumulate more chat history than any model context window holds. Memory compaction folds older turns into an **`ARCHIVED_CHAT` summary** and plays it back in every subsequent prompt — the LLM keeps seeing the common thread without the prompt exploding. This spec describes **trigger, selection, persistence, replay and the pinned convention**, which guarantees that critical messages do not have to survive a compaction because it never concerns them.
 >
-> Siehe auch: [memory-knowledge-management](memory-knowledge-management.md) | [arthur-engine](arthur-engine.md) | [frankie-engine](frankie-engine.md) | [trillian-engine](trillian-engine.md) | [plan-mode](plan-mode.md) | `planning/archive/memory-compaction.md` | `planning/archive/topic-recompaction.md`
+> See also: [memory-knowledge-management](memory-knowledge-management.md) | [arthur-engine](arthur-engine.md) | [frankie-engine](frankie-engine.md) | [trillian-engine](trillian-engine.md) | [plan-mode](plan-mode.md) | `planning/archive/memory-compaction.md` | `planning/archive/topic-recompaction.md`
 
 ---
 
-## 1. Zweck und Abgrenzung
+## 1. Purpose and distinction
 
-**Problem.** Eine LLM-Engine, die im Chat-Modus lange läuft (Frankie-Coding-Session, Arthur-Plan-Session, Trillian-`void`-Loop), sammelt pro Turn USER- und ASSISTANT-Messages an. Ohne Eingriff überschreitet das Replay-Volume irgendwann das Context-Window des Modells — `tokensIn` rast Richtung 100 %, der nächste Call schlägt fehl oder die Kosten explodieren.
+**Problem.** An LLM engine that runs for a long time in chat mode (Frankie coding session, Arthur plan session, Trillian `void` loop) accumulates USER and ASSISTANT messages per turn. Without intervention the replay volume eventually exceeds the context window of the model — `tokensIn` races toward 100 %, the next call fails or the costs explode.
 
-**Lösung.** Vor jedem LLM-Call prüft die Engine das Token-Volumen gegen Schwellwerte. Bei Überschreiten verdichtet `MemoryCompactionService` ältere Messages zu einer Summary und markiert die Originale als archiviert. `MemoryContextLoader` spielt die aktive Summary in den nächsten Prompt zurück. Die LLM verliert den Faden nicht.
+**Solution.** Before every LLM call the engine checks the token volume against thresholds. When exceeded, `MemoryCompactionService` condenses older messages into a summary and marks the originals as archived. `MemoryContextLoader` plays the active summary back into the next prompt. The LLM does not lose the thread.
 
-**Was Compaction nicht ist:**
+**What compaction is not:**
 
-- **Kein User-sichtbares Vergessen.** Originale bleiben in `chat_messages` mit `archivedInMemoryId`-Pointer; sie sind über `history(...)` weiterhin lesbar (Audit, `history_search`-Tool).
-- **Kein Persona-Memory.** Compaction summarisiert die Conversation, nicht "was der User mag". Persistente Profil-Facts gehören in den `_user_<login>`-Hub (siehe [memory-knowledge-management](memory-knowledge-management.md)).
-- **Keine Topic-Sortierung.** Sliding-Window arbeitet rein chronologisch / strength-basiert. Der **Range-Recompaction-Pfad** (§3.2) ist die topic-bewusste Alternative bei Plan-Completion.
+- **No user-visible forgetting.** Originals stay in `chat_messages` with an `archivedInMemoryId` pointer; they remain readable via `history(...)` (audit, `history_search` tool).
+- **No persona memory.** Compaction summarizes the conversation, not "what the user likes". Persistent profile facts belong in the `_user_<login>` hub (see [memory-knowledge-management](memory-knowledge-management.md)).
+- **No topic sorting.** The sliding window works purely chronologically / strength-based. The **range recompaction path** (§3.2) is the topic-aware alternative on plan completion.
 
 ---
 
-## 2. Datenmodell
+## 2. Data model
 
-Eine Compaction lebt als spezielles Memory-Dokument:
+A compaction lives as a special memory document:
 
-| Feld | Wert |
+| Field | Value |
 |---|---|
-| `kind` | `ARCHIVED_CHAT` (Enum in `MemoryKind`) |
-| `tenantId` / `projectId` / `sessionId` / `thinkProcessId` | Scope der zusammengefassten Conversation |
-| `content` | LLM-erzeugte Summary über den verdichteten Bereich |
-| `sourceRefs` | IDs der archivierten `ChatMessageDocument`-Rows |
-| `metadata.compactedMessages` | Anzahl verdichteter Messages |
-| `metadata.provider` / `metadata.model` | Welcher LLM die Summary erzeugt hat |
-| `metadata.supersededMemoryId` | Bei hierarchischer Compaction: ID der älteren `ARCHIVED_CHAT`-Row, die jetzt retired ist |
-| `metadata.recompaction` | `true` für den Range-Pfad (sonst absent) |
-| `metadata.topicLabel` | Range-Pfad: vom Plan vergebener Topic-Name |
-| `metadata.rangeFromAt` / `metadata.rangeToAt` | Range-Pfad: Zeitfenster der Kompaktion |
-| `supersededAt` | Auf den Zeitpunkt der nächsten Compaction gesetzt — danach ist die Row nicht mehr aktiv |
+| `kind` | `ARCHIVED_CHAT` (enum in `MemoryKind`) |
+| `tenantId` / `projectId` / `sessionId` / `thinkProcessId` | Scope of the summarized conversation |
+| `content` | LLM-generated summary over the condensed range |
+| `sourceRefs` | IDs of the archived `ChatMessageDocument` rows |
+| `metadata.compactedMessages` | Number of condensed messages |
+| `metadata.provider` / `metadata.model` | Which LLM generated the summary |
+| `metadata.supersededMemoryId` | On hierarchical compaction: ID of the older `ARCHIVED_CHAT` row that is now retired |
+| `metadata.recompaction` | `true` for the range path (otherwise absent) |
+| `metadata.topicLabel` | Range path: topic name assigned by the plan |
+| `metadata.rangeFromAt` / `metadata.rangeToAt` | Range path: time window of the compaction |
+| `supersededAt` | Set to the time of the next compaction — after that the row is no longer active |
 
-Die Original-`ChatMessageDocument`-Rows bekommen `archivedInMemoryId` auf die ID des neuen `ARCHIVED_CHAT`-Memory gesetzt:
+The original `ChatMessageDocument` rows get `archivedInMemoryId` set to the ID of the new `ARCHIVED_CHAT` memory:
 
-- `ChatMessageService.history(...)` liefert sie weiter (Audit / Debug / Trace).
-- `ChatMessageService.activeHistory(...)` filtert sie raus — das ist der LLM-Replay-Pfad. Die LLM sieht nur die Summary plus die jüngsten unarchivierten Messages.
-- `history_search` / `history_recall`-Tools (siehe process-history-search) finden sie über Tags und Volltext.
+- `ChatMessageService.history(...)` continues to deliver them (audit / debug / trace).
+- `ChatMessageService.activeHistory(...)` filters them out — that is the LLM replay path. The LLM sees only the summary plus the most recent unarchived messages.
+- The `history_search` / `history_recall` tools (see process-history-search) find them via tags and full text.
 
-`markArchived(messageIds, memoryId)` ist idempotent — eine Message, die bereits einen `archivedInMemoryId` trägt, wird vom zweiten Pfad übersprungen.
+`markArchived(messageIds, memoryId)` is idempotent — a message that already carries an `archivedInMemoryId` is skipped by the second path.
 
 ---
 
-## 3. Compaction-Pfade
+## 3. Compaction paths
 
-Zwei orthogonale Pfade, beide schreiben dasselbe Datenmodell:
+Two orthogonal paths, both writing the same data model:
 
-### 3.1 Sliding-Window-Pfad (automatisch, größenbasiert)
+### 3.1 Sliding-window path (automatic, size-based)
 
-`MemoryCompactionService.compactIfNeeded(process, config, outgoingPrompt, modelInfo)` läuft am Anfang eines Turns. Sie schätzt das Token-Volumen des outgoing Prompts (`compactionTriggerService.estimateTokens`, cheap chars/4-heuristik) und vergleicht gegen drei Schwellwerte aus `PrakProperties`:
+`MemoryCompactionService.compactIfNeeded(process, config, outgoingPrompt, modelInfo)` runs at the start of a turn. It estimates the token volume of the outgoing prompt (`compactionTriggerService.estimateTokens`, a cheap chars/4 heuristic) and compares against three thresholds from `PrakProperties`:
 
-| Schwelle | Default | Verhalten | Anchor (verbatim) |
+| Threshold | Default | Behavior | Anchor (verbatim) |
 |---|---|---|---|
-| `compactionSoftThreshold` | 0.40 | SOFT — nur Hinweis / Inbox-Offer; Selector spart NORMAL+STRONG+PINNED | `softAnchor` (10) |
-| `compactionHardThreshold` | 0.85 | HARD — erzwungene Compaction; Selector spart STRONG+PINNED | `hardAnchor` (5) |
-| `compactionEmergencyThreshold` | 0.95 | EMERGENCY — letzter Ausweg; Selector spart **nur** PINNED | `emergencyAnchor` (3) |
+| `compactionSoftThreshold` | 0.40 | SOFT — only a hint / inbox offer; the selector spares NORMAL+STRONG+PINNED | `softAnchor` (10) |
+| `compactionHardThreshold` | 0.85 | HARD — forced compaction; the selector spares STRONG+PINNED | `hardAnchor` (5) |
+| `compactionEmergencyThreshold` | 0.95 | EMERGENCY — last resort; the selector spares **only** PINNED | `emergencyAnchor` (3) |
 
-Unterhalb von 0.40 → `CompactionMode.NONE`, no-op. Im NONE-Fall macht die Engine den LLM-Call direkt mit der ungekürzten History.
+Below 0.40 → `CompactionMode.NONE`, no-op. In the NONE case the engine makes the LLM call directly with the untruncated history.
 
-Die **Anchor** ist die Menge der letzten K Messages, die *immer* verbatim bleiben — unabhängig von Strength-Tag. Sie ist der "frische Kontext" eines Turns. `keepRecent` (Default 10) wird beim Selektions-Start zusätzlich als Mindest-Schranke geprüft: wenn `active.size() ≤ keepRecent`, ist die Compaction von vornherein ein No-Op (es gibt nichts vor der Anchor zu falten).
+The **anchor** is the set of the last K messages that *always* stay verbatim — independent of the strength tag. It is the "fresh context" of a turn. `keepRecent` (default 10) is additionally checked as a minimum barrier at selection start: if `active.size() ≤ keepRecent`, the compaction is a no-op from the outset (there is nothing before the anchor to fold).
 
-**Selektion via [StrengthAwareSelector](#52-selector-schutz):**
+**Selection via [StrengthAwareSelector](#52-selector-protection):**
 
 | Strength | SOFT | HARD | EMERGENCY |
 |---|---|---|---|
 | `STRENGTH:pinned` | stay | stay | stay |
 | `STRENGTH:strong` | stay | stay | compact |
-| `STRENGTH:normal` (oder absent + substantive) | stay | compact | compact |
-| `STRENGTH:weak` (oder absent + trivial) | compact | compact | compact |
+| `STRENGTH:normal` (or absent + substantive) | stay | compact | compact |
+| `STRENGTH:weak` (or absent + trivial) | compact | compact | compact |
 
-"trivial" = die Message matcht `TrivialPatterns.isAck` oder `isSelfNarration` — der Optimistic-Fallback wenn kein expliziter Tag gesetzt ist und Prak nicht aktiv war.
+"trivial" = the message matches `TrivialPatterns.isAck` or `isSelfNarration` — the optimistic fallback if no explicit tag is set and Prak was not active.
 
-**Summarizer.** `callSummarizer(process, config, priorSummary, older)` ruft den konfigurierten ChatModel (gleiche Recipe-Modellwahl wie die Engine selbst nutzt) mit zwei Inputs: (a) die bisherige aktive `ARCHIVED_CHAT`-Summary falls vorhanden (Hierarchie-Kette), und (b) die zu archivierenden Messages. Output: eine neue Summary, die beide kombiniert. Damit wächst die Summary über mehrere Compaction-Runs **kontrolliert** weil der Summarizer-Prompt selbst zur Kürzung auffordert; sie wächst aber nicht unbegrenzt — `compactionMaxSourceChars` deckelt den Input.
+**Summarizer.** `callSummarizer(process, config, priorSummary, older)` calls the configured ChatModel (the same recipe model choice that the engine itself uses) with two inputs: (a) the previous active `ARCHIVED_CHAT` summary if present (hierarchy chain), and (b) the messages to be archived. Output: a new summary that combines both. Thus the summary grows over several compaction runs in a **controlled** way because the summarizer prompt itself asks for shortening; but it does not grow without bound — `compactionMaxSourceChars` caps the input.
 
-**Persistenz-Reihenfolge:**
+**Persistence order:**
 
-1. Neues `ARCHIVED_CHAT`-Memory speichern.
-2. `markArchived(olderIds, savedMemoryId)` auf den selektierten Chat-Rows.
-3. Falls eine prior aktive Summary existierte: `memoryService.supersede(priorId, newId)` — alt wird inaktiv, Audit-Kette über `supersededByMemoryId` bleibt navigierbar.
+1. Store the new `ARCHIVED_CHAT` memory.
+2. `markArchived(olderIds, savedMemoryId)` on the selected chat rows.
+3. If a prior active summary existed: `memoryService.supersede(priorId, newId)` — the old one becomes inactive, the audit chain via `supersededByMemoryId` stays navigable.
 
-Wenn Schritt 2 fehlschlägt, bleiben die Chat-Rows un-archiviert; der nächste Turn versucht es neu. Wenn Schritt 3 fehlschlägt, gibt es kurz zwei aktive Summaries — `MemoryContextLoader.appendArchivedChatSummary` nimmt in dem Fall die neueste via `getLast()`.
+If step 2 fails, the chat rows stay unarchived; the next turn tries again. If step 3 fails, there are briefly two active summaries — `MemoryContextLoader.appendArchivedChatSummary` takes the newest via `getLast()` in that case.
 
-**Client-sichtbares Signal.** `ChatMessageStatus.COMPACTION` wird über den Progress-Channel emittiert — die Web-UI rendert einen `[compaction]` Status-Stitch im Chat-Verlauf, damit der User sieht "hier hat Vancetope den Faden zusammengefasst".
+**Client-visible signal.** `ChatMessageStatus.COMPACTION` is emitted via the progress channel — the web UI renders a `[compaction]` status stitch in the chat history, so that the user sees "here Vancetope summarized the thread".
 
-### 3.2 Range-Recompaction-Pfad (Plan-Mode-Hook, opt-in)
+### 3.2 Range recompaction path (plan mode hook, opt-in)
 
-`MemoryCompactionService.compactRange(process, fromCreatedAt, toCreatedAt, topicLabel)` verdichtet einen **expliziten Zeitbereich** statt der ältesten N Turns — ein Sub-Topic-Block, den der User aktiv abgeschlossen hat.
+`MemoryCompactionService.compactRange(process, fromCreatedAt, toCreatedAt, topicLabel)` condenses an **explicit time range** instead of the oldest N turns — a sub-topic block that the user has actively completed.
 
-**Trigger:** das letzte Todo eines Plans flippt auf `COMPLETED`, vor dem `MODE:plan`-Marker liegen ≥ 2 USER-Turns über andere Themen → `PlanModeService.maybeOfferRecompaction` postet ein Inbox-Item (`type=APPROVAL`, Tag `RECOMPACTION_OFFER`). Akzeptiert der User, ruft `RecompactionOfferAnsweredListener` `compactRange` mit den im Payload gespeicherten Range-Koordinaten auf.
+**Trigger:** the last todo of a plan flips to `COMPLETED`, before the `MODE:plan` marker there are ≥ 2 USER turns on other topics → `PlanModeService.maybeOfferRecompaction` posts an inbox item (`type=APPROVAL`, tag `RECOMPACTION_OFFER`). If the user accepts, `RecompactionOfferAnsweredListener` calls `compactRange` with the range coordinates stored in the payload.
 
-**Zusätzlich zum normalen Compaction-Schreiben** fügt der Range-Pfad einen `SYSTEM`-Marker mit Tag `RECOMPACTION:<topicLabel>` am Range-Ende in `chat_messages` ein — er steht im Chat sichtbar als Topic-Stitch, anders als die Sliding-Window-Compaction die nur die Originale archiviert und auf den Replay-Block (§4.1) angewiesen ist.
+**In addition to normal compaction writing** the range path inserts a `SYSTEM` marker with tag `RECOMPACTION:<topicLabel>` at the range end in `chat_messages` — it stands visibly in the chat as a topic stitch, unlike sliding-window compaction, which only archives the originals and relies on the replay block (§4.1).
 
-Trigger ist semantisch (Topic-Abschluss), zielt auf **Fokus** statt Größe. Funktioniert engine-agnostisch dank shared `PlanModeService`.
+The trigger is semantic (topic completion), it aims at **focus** instead of size. It works engine-agnostically thanks to the shared `PlanModeService`.
 
 Details: [plan-mode](plan-mode.md) §15, `planning/archive/topic-recompaction.md`.
 
-### 3.3 Verhältnis der zwei Pfade
+### 3.3 Relation of the two paths
 
-Beide sind **orthogonal und nicht-konkurrierend:**
+Both are **orthogonal and non-competing:**
 
-- Sliding-Window läuft auch wenn kein Plan im Spiel ist (reine Lang-Session-Hygiene).
-- Range läuft nur bei Plan-Completion mit Vorgeschichte — User-bestätigt.
-- Beide nutzen dieselbe Persistenz (`ARCHIVED_CHAT`-Memory + `archivedInMemoryId`). Ein Turn kann theoretisch von beiden Pfaden archiviert werden; `markArchived` ist idempotent.
+- Sliding window runs even if no plan is in play (pure long-session hygiene).
+- Range runs only on plan completion with a history — user-confirmed.
+- Both use the same persistence (`ARCHIVED_CHAT` memory + `archivedInMemoryId`). A turn can theoretically be archived by both paths; `markArchived` is idempotent.
 
 ---
 
-## 4. Prompt-Integration
+## 4. Prompt integration
 
-Compaction ohne Replay wäre *de-facto-Vergessen*: die Summary läge in Mongo, aber die LLM würde sie nie sehen. `MemoryContextLoader` injiziert sie deshalb in jedem Turn.
+Compaction without replay would be *de-facto forgetting*: the summary would lie in Mongo, but the LLM would never see it. `MemoryContextLoader` therefore injects it in every turn.
 
-### 4.1 Summary-Replay
+### 4.1 Summary replay
 
-`MemoryContextLoader.appendArchivedChatSummary(sb, process)` läuft als Teil von `composeBlock(process, userQuery)` zwischen Client-Agent-Doc und RAG-Auto-Inject. Implementierung:
+`MemoryContextLoader.appendArchivedChatSummary(sb, process)` runs as part of `composeBlock(process, userQuery)` between the client agent doc and the RAG auto-inject. Implementation:
 
-1. `memoryService.activeByProcessAndKind(tenantId, processId, ARCHIVED_CHAT)` — Sortierung ASC by `createdAt`.
-2. Wenn leer → no-op.
-3. Sonst: nimm `list.getLast()` (neueste aktive Summary).
-4. Hänge unter `## Earlier Conversation (compacted)` an den Memory-Block.
+1. `memoryService.activeByProcessAndKind(tenantId, processId, ARCHIVED_CHAT)` — sorted ASC by `createdAt`.
+2. If empty → no-op.
+3. Otherwise: take `list.getLast()` (the newest active summary).
+4. Append under `## Earlier Conversation (compacted)` to the memory block.
 
-| Regel | Verhalten |
+| Rule | Behavior |
 |---|---|
-| Pro Process höchstens eine aktive Summary | `supersede()` retiriert ältere Rows beim nächsten `compact()`. In stabilem Zustand liefert `activeByProcessAndKind` maximal eine Row. Bei Race auf zwei: `getLast()` nimmt die neuere. |
-| Sichtbar in jedem Turn | Lebt im statischen System-Prompt-Block — wird in der Anthropic-Prompt-Cache-Strategie *vor* dem `cache_control`-Cut platziert. Ein Compaction-Update bricht den Cache einmal; pro Compaction ein Cache-Reset ist akzeptabel. |
-| Audit-Pfad unangetastet | Keine `chat_messages`-Mutationen — der Replay-Block existiert nur im in-memory Prompt-Bau. `history(...)` / `activeHistory(...)` bleiben unverändert. |
-| Hierarchie ist transparent | Bei mehreren Compactions in einer Session sieht die LLM immer die *aktuelle* (hierarchisch verdichtete) Summary, nicht eine Kette alter Summaries — `supersede()` retiriert die Vorgänger. |
+| At most one active summary per process | `supersede()` retires older rows on the next `compact()`. In a stable state `activeByProcessAndKind` delivers at most one row. On a race on two: `getLast()` takes the newer one. |
+| Visible in every turn | Lives in the static system prompt block — placed *before* the `cache_control` cut in the Anthropic prompt cache strategy. A compaction update breaks the cache once; one cache reset per compaction is acceptable. |
+| Audit path untouched | No `chat_messages` mutations — the replay block exists only in the in-memory prompt build. `history(...)` / `activeHistory(...)` stay unchanged. |
+| Hierarchy is transparent | With several compactions in a session the LLM always sees the *current* (hierarchically condensed) summary, not a chain of old summaries — `supersede()` retires the predecessors. |
 
-### 4.2 Worker-Spawn-Kontext-Vererbung
+### 4.2 Worker spawn context inheritance
 
-`MemoryContextLoader.appendParentContext(sb, process)` ergänzt einen `## Parent Context`-Block wenn `process.parentProcessId != null`. Ein neu gespawnter Worker ist sonst komplett blind für die Mission seines Parents (eigener `processId` → eigene leere `chat_messages`-Sicht).
+`MemoryContextLoader.appendParentContext(sb, process)` adds a `## Parent Context` block if `process.parentProcessId != null`. A newly spawned worker is otherwise completely blind to the mission of its parent (its own `processId` → its own empty `chat_messages` view).
 
-Implementierung:
+Implementation:
 
-1. `thinkProcessService.findById(parentProcessId)`. Bei Exception oder Empty → graceful skip.
-2. Identity-Block immer: Parent-Name, Recipe, Engine, Title.
-3. **Confidentiality-Cut** auf `process.projectId == parent.projectId`:
-   - **Same-project Worker** bekommen zusätzlich die aktive `ARCHIVED_CHAT`-Summary des Parents unter `### Parent Conversation Summary`. Damit kann der Worker mit Kontext arbeiten, ohne den Parent nach Goals fragen zu müssen.
-   - **Cross-project Worker** (`allowsCrossProjectSpawn=true`-Engines wie [Trillian-Control](trillian-engine.md)) sehen **ausschließlich** die Identity. Die Parent-Summary bleibt im Parent-Projekt — `activeByProcessAndKind` wird gar nicht erst gefeuert. Workers die mehr Kontext brauchen, kriegen ihn explizit als `goal`-Parameter beim Spawn.
+1. `thinkProcessService.findById(parentProcessId)`. On an exception or empty → graceful skip.
+2. Identity block always: parent name, recipe, engine, title.
+3. **Confidentiality cut** on `process.projectId == parent.projectId`:
+   - **Same-project workers** additionally get the active `ARCHIVED_CHAT` summary of the parent under `### Parent Conversation Summary`. This lets the worker work with context, without having to ask the parent for goals.
+   - **Cross-project workers** (engines with `allowsCrossProjectSpawn=true` such as [Trillian control](trillian-engine.md)) see **exclusively** the identity. The parent summary stays in the parent project — `activeByProcessAndKind` is not even fired. Workers that need more context get it explicitly as a `goal` parameter at spawn.
 
-| Szenario | Identity-Block | Parent-Summary |
+| Scenario | Identity block | Parent summary |
 |---|---|---|
-| Same-project Frankie-Worker mit aktiver Parent-Summary | ✓ | ✓ |
-| Same-project Frankie-Worker ohne Parent-Summary | ✓ | (keine vorhanden) |
-| Cross-project Trillian-Worker | ✓ | ✗ (Confidential) |
-| Parent verwaist (`findById` empty) | ✗ | ✗ (graceful skip) |
-| Mongo-Down beim Lookup | ✗ | ✗ (Exception geschluckt) |
+| Same-project Frankie worker with an active parent summary | ✓ | ✓ |
+| Same-project Frankie worker without a parent summary | ✓ | (none present) |
+| Cross-project Trillian worker | ✓ | ✗ (confidential) |
+| Parent orphaned (`findById` empty) | ✗ | ✗ (graceful skip) |
+| Mongo down on lookup | ✗ | ✗ (exception swallowed) |
 
-Defensive Rendering: fehlende Felder (`name`, `recipeName`, `thinkEngine`) werden als `?` gerendert — niemals `null` im Prompt.
+Defensive rendering: missing fields (`name`, `recipeName`, `thinkEngine`) are rendered as `?` — never `null` in the prompt.
 
 ---
 
-## 5. Pinned-Konvention
+## 5. Pinned convention
 
-PINNED-Messages überleben **jede** Compaction-Stufe inkl. EMERGENCY. Die Konvention für das Tag und die Auto-Pin-Regel:
+PINNED messages survive **every** compaction level including EMERGENCY. The convention for the tag and the auto-pin rule:
 
-### 5.1 Tag-Format
+### 5.1 Tag format
 
-Strength-Tags folgen dem Format `STRENGTH:<lowercase-enum>` aus `SpanStrength.tag()`:
+Strength tags follow the format `STRENGTH:<lowercase-enum>` from `SpanStrength.tag()`:
 
-- `STRENGTH:weak` — Compaction first, 5-Turn-TTL im Working-Buffer
-- `STRENGTH:normal` — Default für substantive Messages, 20-Turn-TTL
-- `STRENGTH:strong` — Wichtige Items / Hot-Path, 50-Turn-TTL
-- `STRENGTH:pinned` — Compaction-immun, **never derived** — nur explizit gesetzt
+- `STRENGTH:weak` — compaction first, 5-turn TTL in the working buffer
+- `STRENGTH:normal` — default for substantive messages, 20-turn TTL
+- `STRENGTH:strong` — important items / hot path, 50-turn TTL
+- `STRENGTH:pinned` — compaction-immune, **never derived** — only set explicitly
 
-Quellen für das `STRENGTH:pinned`-Tag:
+Sources for the `STRENGTH:pinned` tag:
 
-| Quelle | Mechanismus |
+| Source | Mechanism |
 |---|---|
-| Auto-Pin der ersten USER-Message | Server-Default (§5.3) |
-| Recipe / Engine-Policy beim Spawn | Vor `chatMessageService.append(...)` direkt im `tags`-Set |
-| Prak-Side-Channel-Output | Wenn `sideChannelEnabled=true` — derzeit **off by default** |
-| User-explizites `/pin` | Folge-Strecke, noch nicht implementiert |
+| Auto-pin of the first USER message | Server default (§5.3) |
+| Recipe / engine policy at spawn | Directly in the `tags` set before `chatMessageService.append(...)` |
+| Prak side-channel output | If `sideChannelEnabled=true` — currently **off by default** |
+| User-explicit `/pin` | Follow-up item, not yet implemented |
 
-### 5.2 Selector-Schutz
+### 5.2 Selector protection
 
-`StrengthAwareSelector.shouldCompact()` Z.81: `if (s == SpanStrength.PINNED) return false;` — als erste Bedingung, vor jeder Mode-Logik. PINNED gilt in SOFT, HARD und EMERGENCY gleichermaßen sakrosankt.
+`StrengthAwareSelector.shouldCompact()` line 81: `if (s == SpanStrength.PINNED) return false;` — as the first condition, before any mode logic. PINNED is equally sacrosanct in SOFT, HARD and EMERGENCY.
 
-### 5.3 Auto-Pin der ersten USER-Message
+### 5.3 Auto-pin of the first USER message
 
-`ChatMessageService.maybeAutoPinOriginalTask(message)` wird aus `append(...)` direkt vor `repository.save` gerufen und setzt `STRENGTH:pinned` iff alle Bedingungen gelten:
+`ChatMessageService.maybeAutoPinOriginalTask(message)` is called from `append(...)` directly before `repository.save` and sets `STRENGTH:pinned` iff all conditions hold:
 
 1. `message.role == ChatRole.USER`
-2. `tenantId` und `thinkProcessId` sind gesetzt
-3. **Kein** `STRENGTH:*`-Tag bereits auf der Message — Caller-Override gewinnt (eine bewusste `STRENGTH:weak`-Wertung wird nie überschrieben)
-4. `mongoTemplate.exists(...)` zeigt: noch **keine** Row für diesen `thinkProcessId` — die User-Message ist die erste, also per Definition der Original-Auftrag
+2. `tenantId` and `thinkProcessId` are set
+3. **No** `STRENGTH:*` tag already on the message — caller override wins (a deliberate `STRENGTH:weak` rating is never overwritten)
+4. `mongoTemplate.exists(...)` shows: there is **no** row for this `thinkProcessId` yet — the user message is the first, hence by definition the original task
 
-Ein Mongo-`exists`-Round-Trip pro USER-Message-Append (cheap). Race-tolerant: zwei parallele USER-Appends, die beide eine leere History sehen, pinnen beide — harmlos, beide bleiben in der Compaction unverbrannt.
+One Mongo `exists` round trip per USER message append (cheap). Race-tolerant: two parallel USER appends that both see an empty history both pin — harmless, both remain unburned in compaction.
 
-Short-Circuit-Reihenfolge: Role-Check → Tag-Check → erst dann der Mongo-Query. ASSISTANT/SYSTEM-Messages oder Messages mit explizitem STRENGTH-Tag kosten nichts extra.
+Short-circuit order: role check → tag check → only then the Mongo query. ASSISTANT/SYSTEM messages or messages with an explicit STRENGTH tag cost nothing extra.
 
-### 5.4 Prak-Side-Channel (informativ, derzeit off)
+### 5.4 Prak side channel (informative, currently off)
 
-Wenn `PrakProperties.sideChannelEnabled=true` aktiviert wird (heute Default `false` mit Begründung "burns tokens ohne aktiven Memory-Consumer"), läuft die `PrakService`-Analyse über jede Message und schreibt `STRENGTH:*`-Tags basierend auf Item-Importance und Hot-Path-Markern.
+If `PrakProperties.sideChannelEnabled=true` is activated (today default `false` with the rationale "burns tokens without an active memory consumer"), the `PrakService` analysis runs over every message and writes `STRENGTH:*` tags based on item importance and hot-path markers.
 
-Mit `PrakProperties.inlineOnCompaction=true` (heute Default `false`) feuert Prak zusätzlich **direkt vor** einer HARD-Compaction, damit der Selektor frische Tags sieht statt sich auf den Optimistic-Fallback (`TrivialPatterns`) zu verlassen.
+With `PrakProperties.inlineOnCompaction=true` (today default `false`) Prak additionally fires **directly before** a HARD compaction, so that the selector sees fresh tags instead of relying on the optimistic fallback (`TrivialPatterns`).
 
-Diese Beschreibung ist informativ — die Standard-Compaction in Vancetope läuft ohne Prak, gestützt auf Auto-Pin (§5.3) plus `StrengthAwareSelector`'s Optimistic-Fallback für unrated Messages.
+This description is informative — standard compaction in Vancetope runs without Prak, supported by auto-pin (§5.3) plus `StrengthAwareSelector`'s optimistic fallback for unrated messages.
 
 ---
 
-## 6. Engine-Teilnahme
+## 6. Engine participation
 
-Welche Engines am Sliding-Window-Pfad teilnehmen (`composeBlock` + `compactIfNeeded` aufrufen) und welche nicht:
+Which engines take part in the sliding-window path (call `composeBlock` + `compactIfNeeded`) and which do not:
 
-| Engine | Teilnahme | Begründung |
+| Engine | Participation | Rationale |
 |---|---|---|
-| [Arthur](arthur-engine.md) | ✓ | Chat-Host, lange Sessions |
-| [Eddie](eddie-engine.md) | ✓ | Chat-Host, lange Sessions |
-| Ford | ✓ | Eigene Sessions mit Memory-Block |
-| [Frankie](frankie-engine.md) | ✓ | Pi-style endless-by-design |
-| [Trillian-Control](trillian-engine.md) | ✓ | Agentic Control-Loop, akkumuliert Chat-History |
-| [Trillian-User](trillian-engine.md) | ✓ | Nature `void` User-Loop, läuft autonom über viele Turns |
-| Marvin | ✗ | Tree-of-Nodes-Architektur, per-Node-Prompts ohne Chat-History |
-| Zaphod | ✗ | Single-shot Synthesizer, eigener `LanguageContextResolver` |
-| Vogon / Slartibartfast / Hactar / Jeltz / Agrajag | n/a | Kein dauerhafter LLM-Loop — Helper / Script-Executor / LightLlmService |
+| [Arthur](arthur-engine.md) | ✓ | Chat host, long sessions |
+| [Eddie](eddie-engine.md) | ✓ | Chat host, long sessions |
+| Ford | ✓ | Own sessions with a memory block |
+| [Frankie](frankie-engine.md) | ✓ | Pi-style endless by design |
+| [Trillian control](trillian-engine.md) | ✓ | Agentic control loop, accumulates chat history |
+| [Trillian user](trillian-engine.md) | ✓ | Nature `void` user loop, runs autonomously over many turns |
+| Marvin | ✗ | Tree-of-nodes architecture, per-node prompts without chat history |
+| Zaphod | ✗ | Single-shot synthesizer, own `LanguageContextResolver` |
+| Vogon / Slartibartfast / Hactar / Jeltz / Agrajag | n/a | No permanent LLM loop — helper / script executor / LightLlmService |
 
-**Wer am Pfad teilnimmt**, ruft in `runTurn` (oder Äquivalent) am Turn-Start:
+**Whoever takes part in the path** calls at turn start in `runTurn` (or equivalent):
 
 ```java
 List<ChatMessage> messages = buildPromptMessages(process, chatLog, …);
@@ -231,59 +231,59 @@ if (cr.compacted()) {
 }
 ```
 
-Und in `buildPromptMessages` hängt der System-Prompt einen Memory-Block aus `MemoryContextLoader.composeBlock(process)` an — dort sitzen Languages, Agent-Doc, ARCHIVED_CHAT-Replay, Parent-Context und RAG-Auto-Inject in einer Kette.
+And in `buildPromptMessages` the system prompt appends a memory block from `MemoryContextLoader.composeBlock(process)` — there languages, agent doc, ARCHIVED_CHAT replay, parent context and RAG auto-inject sit in a chain.
 
 ---
 
 ## 7. Tunables
 
-Alle Werte in `PrakProperties` (`vance.prak.*`):
+All values in `PrakProperties` (`vance.prak.*`):
 
-| Property | Default | Wirkung |
+| Property | Default | Effect |
 |---|---|---|
-| `compactionSoftThreshold` | 0.40 | SOFT-Trigger-Quote `tokensIn / contextWindow` |
-| `compactionHardThreshold` | 0.85 | HARD-Trigger-Quote |
-| `compactionEmergencyThreshold` | 0.95 | EMERGENCY-Trigger-Quote |
-| `compactionKeepRecent` | 10 | Mindest-Schranke unter dem `active.size()` keine Compaction läuft |
-| `softAnchor` / `hardAnchor` / `emergencyAnchor` | 10 / 5 / 3 | Anzahl Messages am Ende, die in jedem Modus verbatim bleiben |
-| `compactionMaxSourceChars` | (siehe Code) | Cap auf Summarizer-Input-Größe, schützt vor Modell-Window-Overflow im Summarizer-Call selbst |
-| `sideChannelEnabled` | false | Master-Switch für Prak (Strength-Tagging-Analyzer). Off by default — "burns tokens ohne aktiven Memory-Consumer" |
-| `inlineOnCompaction` | false | Wenn Prak an ist: zusätzlich vor jeder HARD-Compaction inline laufen lassen für frische STRENGTH-Tags |
+| `compactionSoftThreshold` | 0.40 | SOFT trigger ratio `tokensIn / contextWindow` |
+| `compactionHardThreshold` | 0.85 | HARD trigger ratio |
+| `compactionEmergencyThreshold` | 0.95 | EMERGENCY trigger ratio |
+| `compactionKeepRecent` | 10 | Minimum barrier under which `active.size()` no compaction runs |
+| `softAnchor` / `hardAnchor` / `emergencyAnchor` | 10 / 5 / 3 | Number of messages at the end that stay verbatim in every mode |
+| `compactionMaxSourceChars` | (see code) | Cap on the summarizer input size, protects against model window overflow in the summarizer call itself |
+| `sideChannelEnabled` | false | Master switch for Prak (strength tagging analyzer). Off by default — "burns tokens without an active memory consumer" |
+| `inlineOnCompaction` | false | If Prak is on: additionally run inline before every HARD compaction for fresh STRENGTH tags |
 
-Override per `application.yml`:
+Override via `application.yml`:
 
 ```yaml
 vance:
   prak:
-    compactionHardThreshold: 0.75   # früher kompakten
-    compactionKeepRecent: 6         # tieferes Schneiden zulassen
+    compactionHardThreshold: 0.75   # compact earlier
+    compactionKeepRecent: 6         # allow deeper cutting
 ```
 
-Cascade-Override (Tenant-/Project-spezifisch) ist über das Standard-Settings-System möglich; siehe [settings-system](settings-system.md).
+A cascade override (tenant/project-specific) is possible via the standard settings system; see [settings-system](settings-system.md).
 
 ---
 
-## 8. Verhältnis zu anderen Strecken
+## 8. Relation to other tracks
 
-- **[RAG / Knowledge-Graph](memory-knowledge-management.md) §5.** RAG indiziert kuratierte Memory-Documents für Themen-Suche; Compaction faltet Chat-History. Beide schreiben in `MemoryDocument`, aber unter unterschiedlichen `kind`-Werten — RAG-Index nutzt `KNOWLEDGE` / `FACT`, Compaction `ARCHIVED_CHAT`. Sie konkurrieren nicht.
-- **[Plan-Mode](plan-mode.md) §15.** Der Range-Recompaction-Pfad (§3.2) hängt am Plan-Completion-Hook. Sliding-Window läuft unabhängig davon — wer keinen Plan-Mode nutzt, profitiert nur vom automatischen Pfad.
-- **[Inbox](user-interaction.md).** SOFT-Trigger postet kein Inbox-Offer im Standard-Pfad; HARD und EMERGENCY laufen still. Die einzige Inbox-Schnittstelle ist `RECOMPACTION_OFFER` aus dem Range-Pfad (§3.2).
-- **Process-History-Search.** Erlaubt der LLM, archivierte Originale on-demand wieder zu lesen — der Replay-Block (§4.1) reicht für Faden-Wahrung; wenn die LLM ein konkretes Detail braucht, geht sie über `history_search`.
-
----
-
-## 9. Beobachtbarkeit
-
-Micrometer-Counter (alle low-cardinality):
-
-- `vance.memory.compaction{mode}` — pro Compaction inkrementiert, Tag-Wert `soft` / `hard` / `emergency` / `range`.
-- `vance.memory.compaction.messages{mode}` — DistributionSummary über die Anzahl archivierter Messages pro Run.
-- Log-Lines auf `INFO` mit Pattern `Frankie.turn id='…' compaction (turn-start) ok: N msgs → C chars (memory='…')` (Engine-präfixiert für Grep).
-
-Web-UI: pro Compaction ein `[compaction]`-Status-Stitch im Chat-Verlauf (`ChatMessageStatus.COMPACTION` Side-Channel-Event).
-
-Mongo-Audit: `db.memories.find({kind: "ARCHIVED_CHAT", thinkProcessId: …}).sort({createdAt: -1})` liefert die ganze Compaction-Kette eines Prozesses; aktive Rows haben `supersededAt == null`.
+- **[RAG / knowledge graph](memory-knowledge-management.md) §5.** RAG indexes curated memory documents for topic search; compaction folds chat history. Both write into `MemoryDocument`, but under different `kind` values — the RAG index uses `KNOWLEDGE` / `FACT`, compaction `ARCHIVED_CHAT`. They do not compete.
+- **[Plan mode](plan-mode.md) §15.** The range recompaction path (§3.2) hangs on the plan completion hook. Sliding window runs independently of that — whoever does not use plan mode profits only from the automatic path.
+- **[Inbox](user-interaction.md).** The SOFT trigger posts no inbox offer in the standard path; HARD and EMERGENCY run silently. The only inbox interface is `RECOMPACTION_OFFER` from the range path (§3.2).
+- **Process history search.** Lets the LLM read archived originals on demand again — the replay block (§4.1) suffices to keep the thread; if the LLM needs a concrete detail, it goes via `history_search`.
 
 ---
 
-*Siehe auch: [memory-knowledge-management](memory-knowledge-management.md) | [arthur-engine](arthur-engine.md) | [frankie-engine](frankie-engine.md) | [trillian-engine](trillian-engine.md) | [plan-mode](plan-mode.md) | [recipes](recipes.md)*
+## 9. Observability
+
+Micrometer counters (all low-cardinality):
+
+- `vance.memory.compaction{mode}` — incremented per compaction, tag value `soft` / `hard` / `emergency` / `range`.
+- `vance.memory.compaction.messages{mode}` — DistributionSummary over the number of archived messages per run.
+- Log lines at `INFO` with the pattern `Frankie.turn id='…' compaction (turn-start) ok: N msgs → C chars (memory='…')` (engine-prefixed for grep).
+
+Web UI: per compaction a `[compaction]` status stitch in the chat history (`ChatMessageStatus.COMPACTION` side-channel event).
+
+Mongo audit: `db.memories.find({kind: "ARCHIVED_CHAT", thinkProcessId: …}).sort({createdAt: -1})` delivers the whole compaction chain of a process; active rows have `supersededAt == null`.
+
+---
+
+*See also: [memory-knowledge-management](memory-knowledge-management.md) | [arthur-engine](arthur-engine.md) | [frankie-engine](frankie-engine.md) | [trillian-engine](trillian-engine.md) | [plan-mode](plan-mode.md) | [recipes](recipes.md)*

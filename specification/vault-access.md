@@ -1,234 +1,234 @@
-# Vault Access — Secret-Manager (extern oder Settings)
+# Vault Access — secret manager (external or settings)
 
-> Ein Secret-Kanal mit **einer** Referenzform, integriert in die bestehende
-> `{{secret:…}}`-Schicht. Dahinter hängt entweder ein externer Manager
-> (Infisical) oder — ohne jede Konfiguration, als Default — Vancetopes eigene
-> `hidden`-Settings. Secrets werden **nie** in Vancetope im Klartext gehalten,
-> sondern zur Laufzeit **server-seitig** aufgelöst und überall dort nutzbar, wo
-> Vancetope schon Secrets kennt — Tool-Templates, SMTP, REST-Tools, **und** der
-> `secrets:`-Block in Compose. Zusätzlich lassen sich Secrets über zwei LLM-Tools
-> **provisionieren** (server-seitig generiert, ohne dass das Modell den Wert sieht)
-> bzw. schreiben.
+> A secret channel with **one** reference form, integrated into the existing
+> `{{secret:…}}` layer. Behind it hangs either an external manager
+> (Infisical) or — without any configuration, as the default — Vancetope's own
+> `hidden` settings. Secrets are **never** held in plaintext in Vancetope,
+> but resolved at runtime **server-side** and usable wherever
+> Vancetope already knows secrets — tool templates, SMTP, REST tools, **and** the
+> `secrets:` block in compose. In addition secrets can be **provisioned** via two LLM tools
+> (generated server-side, without the model seeing the value)
+> or written.
 >
-> Status: v1 produktiv. Provider: **`settings`** (Default, kein Setup) und
-> **Infisical** (self-hostbar); weitere Manager (HashiCorp/OpenBao, Bitwarden
-> Secrets Manager) docken über dieselbe SPI an.
+> Status: v1 in production. Providers: **`settings`** (default, no setup) and
+> **Infisical** (self-hostable); further managers (HashiCorp/OpenBao, Bitwarden
+> Secrets Manager) dock on via the same SPI.
 >
-> Settings sind über dieselbe Schicht referenzierbar. `PASSWORD` bleibt dabei für
-> Agenten und Skripte weder lesbar noch schreibbar, ist aber von Konnektoren
-> **benutzbar**; `HIDDEN` ist für Secrets, die ein Skript oder Compose-Task selbst
-> auflösen muss (§4.1/§4.2).
+> Settings are referenceable via the same layer. `PASSWORD` remains neither
+> readable nor writable for agents and scripts, but is **usable** by connectors;
+> `HIDDEN` is for secrets that a script or compose task has to
+> resolve itself (§4.1/§4.2).
 >
-> Siehe auch [`settings-system.md`](settings-system.md) (Setting-Typen §2,
-> Scope-Cascade §3), `damogran-system.md` (Compose).
-> Herleitung der Typ-Schranke: `planning/setting-type-hidden.md`.
+> See also [`settings-system.md`](settings-system.md) (setting types §2,
+> scope cascade §3), `damogran-system.md` (compose).
+> Derivation of the type barrier: `planning/setting-type-hidden.md`.
 
-## 1. Modell
+## 1. Model
 
-Ein Secret hat eine **Referenz** (`vault:<key>`), nie einen Wert im Dokument. Die
-Auflösung passiert server-seitig zum Zugriffszeitpunkt; der Wert verlässt den
-Server nur in den ausgehenden Call (HTTP-Header, exec-Environment). Ein Agent
-schreibt Referenzen, nie Werte.
+A secret has a **reference** (`vault:<key>`), never a value in the document. The
+resolution happens server-side at access time; the value leaves the
+server only into the outgoing call (HTTP header, exec environment). An agent
+writes references, never values.
 
-## 2. Bindung — ein Vault pro Scope, kaskadiert
+## 2. Binding — one vault per scope, cascaded
 
-Die Vault-Verbindung ist eine Gruppe cascading Settings unter `vault.*`:
+The vault connection is a group of cascading settings under `vault.*`:
 
-| Key | Bedeutung |
+| Key | Meaning |
 |-----|-----------|
-| `vault.type` | Provider-Diskriminator (`settings` \| `infisical`) — **leer = `settings`** |
-| `vault.baseUrl` | Endpoint (Infisical-Cloud oder self-hosted) |
-| `vault.project` | Infisical Project-/Workspace-ID |
-| `vault.environment` | Environment-Slug (`prod`, …) |
-| `vault.path` | Default-Folder (`/`) |
-| `vault.clientId` | Machine-Identity Client-ID (Universal Auth) |
-| `vault.clientSecret` | Machine-Identity Client-Secret (`PASSWORD`, verschlüsselt) |
+| `vault.type` | Provider discriminator (`settings` \| `infisical`) — **empty = `settings`** |
+| `vault.baseUrl` | Endpoint (Infisical cloud or self-hosted) |
+| `vault.project` | Infisical project/workspace ID |
+| `vault.environment` | Environment slug (`prod`, …) |
+| `vault.path` | Default folder (`/`) |
+| `vault.clientId` | Machine identity client ID (universal auth) |
+| `vault.clientSecret` | Machine identity client secret (`PASSWORD`, encrypted) |
 
-**Pro Scope genau eine Bindung.** `VaultService` bestimmt den **innersten**
-Cascade-Layer (user → project → tenant), der `vault.type` trägt, und liest **alle**
-Keys aus genau diesem Layer — atomar, damit eine teil-konfigurierte User-Ebene
-nicht eine gemischte clientId/clientSecret-Bindung zusammensetzt. Eine auf
-User-Ebene gesetzte Bindung gewinnt so als Ganzes über die Projekt-Bindung, diese
-über die tenant-weite `_tenant`-Bindung. Headless-/Service-Runs (kein User) fallen
-sauber auf Projekt/Tenant. Konfiguriert wird über das Setting-Form *Vault*
-(Profile für User-Scope, Workspace für Projekt-Scope). Ein **tenant-weiter**
-Default-Vault lässt sich alternativ beim Boot seeden — die `vault.*`-Keys im
-Init-Settings-Template (`qa/init-settings.yaml.dist`) landen über
-`InitSettingsLoader` genau im `_tenant`-Layer, den die Kaskade als Fallback liest.
+**Exactly one binding per scope.** `VaultService` determines the **innermost**
+cascade layer (user → project → tenant) that carries `vault.type`, and reads **all**
+keys from exactly this layer — atomically, so that a partially configured user level
+does not assemble a mixed clientId/clientSecret binding. A binding set at
+user level thus wins as a whole over the project binding, that over
+the tenant-wide `_tenant` binding. Headless/service runs (no user) fall back
+cleanly to project/tenant. Configuration is via the setting form *Vault*
+(profile for user scope, workspace for project scope). A **tenant-wide**
+default vault can alternatively be seeded at boot — the `vault.*` keys in the
+init settings template (`qa/init-settings.yaml.dist`) land via
+`InitSettingsLoader` exactly in the `_tenant` layer that the cascade reads as a fallback.
 
-### 2.1 Default ohne Konfiguration: der Settings-Vault
+### 2.1 Default without configuration: the settings vault
 
-Ist auf **keinem** Layer ein `vault.type` gesetzt, ist das **kein Fehler** — der
-Zugriff fällt auf den `settings`-Provider zurück (§3.1). `{{secret:vault:<key>}}`
-funktioniert damit ohne jede Konfiguration, und ein Dokument, das gegen
-`vault:my-token` geschrieben wurde, bleibt gültig, wenn später Infisical gebunden
-wird: der **Wert** zieht um, die **Referenz** nicht. Genau dafür ist das
-provider-agnostische Prefix da.
+If on **no** layer a `vault.type` is set, that is **no error** — access
+falls back to the `settings` provider (§3.1). `{{secret:vault:<key>}}`
+thus works without any configuration, and a document written against
+`vault:my-token` stays valid if Infisical is bound later:
+the **value** moves, the **reference** does not. That is exactly what the
+provider-agnostic prefix is for.
 
-Praktische Folge: `vault:` ist von Tag 1 die eine agenten-taugliche Referenzform.
-Wer nichts extern betreiben will, benutzt sie trotzdem — und wächst später ohne
-Dokument-Änderung in einen externen Manager hinein.
+Practical consequence: `vault:` is from day 1 the one agent-suitable reference form.
+Whoever does not want to operate anything externally uses it anyway — and later grows
+into an external manager without a document change.
 
-`VaultService.isConfigured(scope)` sagt weiterhin „**externer** Manager gebunden"
-und ist **keine** Vorbedingung für einen Read — nur für Status-Anzeigen gedacht,
-nie um den Vault-Pfad zu überspringen. Welcher Vault einen Call bedient hat,
-steht auf einer **eigenen** Serie — `vance.vault.bindings{outcome=settings|external}`
-—, damit sichtbar bleibt, wie viele Installationen ohne externen Manager laufen.
-Bewusst nicht in die Ergebnis-Metrik gefaltet: deren `outcome`-Werte sind
-*terminale* Ausgänge, und `success / sum(outcomes)` soll eine Erfolgsquote sein.
-Ein zusätzlicher Binding-Wert in derselben Serie zählte jeden Call der
-Default-Installation doppelt und drückte die Quote auf 50 %.
+`VaultService.isConfigured(scope)` continues to say "**external** manager bound"
+and is **no** precondition for a read — intended only for status displays,
+never to skip the vault path. Which vault served a call
+is on a **separate** series — `vance.vault.bindings{outcome=settings|external}`
+—, so that it stays visible how many installations run without an external manager.
+Deliberately not folded into the result metric: its `outcome` values are
+*terminal* outcomes, and `success / sum(outcomes)` is supposed to be a success rate.
+An additional binding value in the same series would count every call of the
+default installation twice and push the rate to 50 %.
 
-## 3. Provider
+## 3. Providers
 
 `VaultProvider` (SPI, `vance-shared`): `type()` + `readSecret(binding, scope, key)` +
-`writeSecret(binding, scope, key, value)` (Default `UnsupportedOperationException`)
-+ `requiresEndpoint()` (Default `true`).
-`VaultService` selektiert den Provider per `vault.type`. Provider sind stateless —
-sie bekommen die aufgelöste `VaultBinding` pro Call.
+`writeSecret(binding, scope, key, value)` (default `UnsupportedOperationException`)
++ `requiresEndpoint()` (default `true`).
+`VaultService` selects the provider via `vault.type`. Providers are stateless —
+they get the resolved `VaultBinding` per call.
 
-`InfisicalVaultProvider` (`vance-brain`) delegiert an `InfisicalClient`: Universal-
-Auth-Login (`POST /api/v1/auth/universal-auth/login`) mit Access-Token-Cache pro
-`(baseUrl, clientId)` + einmaligem 401-Refresh-Retry; Secrets über die v4-API
-(`/api/v4/secrets/{name}` mit `projectId`/`environment`/`secretPath`, Wert unter
-`secret.secretValue`). Ältere self-hosted Instanzen brauchen ggf. eine andere
-API-Version.
+`InfisicalVaultProvider` (`vance-brain`) delegates to `InfisicalClient`: universal
+auth login (`POST /api/v1/auth/universal-auth/login`) with an access token cache per
+`(baseUrl, clientId)` + a one-time 401 refresh retry; secrets via the v4 API
+(`/api/v4/secrets/{name}` with `projectId`/`environment`/`secretPath`, value under
+`secret.secretValue`). Older self-hosted instances may need a different
+API version.
 
-## 4. Referenz-Grammatik
+## 4. Reference grammar
 
-Festes, provider-agnostisches Prefix `vault:` (welcher Manager dahinter hängt,
-sagt allein `vault.type` — ein Provider-Wechsel invalidiert keine Referenzen):
+A fixed, provider-agnostic prefix `vault:` (which manager hangs behind it
+is stated by `vault.type` alone — a provider switch invalidates no references):
 
 ```
 {{secret:vault:<key>}}
 ```
 
-hängt in `SettingsSecretResolver` neben den bestehenden Scopes
-(`project:`/`tenant:`/`user:`/Cascade-Default). Ein Fehler (Provider nicht
-erreichbar, Auth abgelehnt) fällt **fail-closed** auf leer + WARN — der abhängige
-Call scheitert dann mit 401, statt zu propagieren. Eine **fehlende Bindung** ist
-kein Fehler mehr: sie wählt den Settings-Vault (§2.1).
+hangs in `SettingsSecretResolver` next to the existing scopes
+(`project:`/`tenant:`/`user:`/cascade default). An error (provider not
+reachable, auth rejected) falls **fail-closed** to empty + WARN — the dependent
+call then fails with 401 instead of propagating. A **missing binding** is
+no longer an error: it chooses the settings vault (§2.1).
 
-### 4.0a Das Gegenstück: `{noop}` für ein erklärtes Literal
+### 4.0a The counterpart: `{noop}` for a declared literal
 
 ```
 {noop}sk-abc123
 ```
 
-Ein Wert, der mit `{noop}` beginnt, wird **wörtlich** genommen: Prefix ab, keine
-Auflösung. Die Schreibweise ist die von Spring Securitys
-`DelegatingPasswordEncoder`. Gültig überall, wo `{{secret:…}}` gültig ist.
+A value that begins with `{noop}` is taken **literally**: prefix off, no
+resolution. The notation is that of Spring Security's
+`DelegatingPasswordEncoder`. Valid everywhere `{{secret:…}}` is valid.
 
-**Ob ein Credential als Referenz oder im Klartext steht, entscheidet der
-Einsteller** — diese Schicht trifft die Wahl nicht. Was sie liefert, ist eine
-Notation, in der die Wahl *sichtbar* ist: ein nackter Literalwert geht ohnehin
-unverändert durch, `{noop}` ist also zuerst eine **Erklärung** und erst danach
-ein Mechanismus. Zwingend nötig wird es für einen Literalwert, der selbst `{{`
-enthält. Ein Literal, das mit `{noop}` beginnen soll, schreibt sich
+**Whether a credential stands as a reference or in plaintext is decided by the
+person setting it up** — this layer does not make the choice. What it provides is a
+notation in which the choice is *visible*: a bare literal value passes through
+unchanged anyway, so `{noop}` is first a **declaration** and only then
+a mechanism. It becomes mandatory for a literal value that itself contains `{{`.
+A literal that is supposed to begin with `{noop}` is written
 `{noop}{noop}…`.
 
-Umgesetzt ist es in `SecretResolver` selbst, nicht in den Implementierungen: eine
-Implementierung liefert nur noch `substitute`/`substituteForConnector`, das
-Literal fängt die Default-Methode `resolve` ab. Der Unterschied ist nicht
-akademisch — der Passthrough-Resolver, den `McpConnection`, `RestHttpInvoker` und
-`McpHttpTransport` ohne injizierten Resolver benutzen, hätte das Prefix sonst in
-einen `Authorization`-Header durchgereicht. (Aus demselben Grund heißt die
-Konstante `SecretResolver.PASSTHROUGH` und nicht mehr `NOOP`: sie bedeutet das
-Gegenteil von `{noop}`.)
+It is implemented in `SecretResolver` itself, not in the implementations: an
+implementation delivers only `substitute`/`substituteForConnector`, the
+literal is caught by the default method `resolve`. The difference is not
+academic — the passthrough resolver that `McpConnection`, `RestHttpInvoker` and
+`McpHttpTransport` use without an injected resolver would otherwise have passed the prefix on
+into an `Authorization` header. (For the same reason the constant is called
+`SecretResolver.PASSTHROUGH` and no longer `NOOP`: it means the
+opposite of `{noop}`.)
 
-Erster großer Konsument sind die Quellen-Konfigurations-Dokumente von Zarniwoop —
-dort steht das Credential in einer Datei, und ob es eine Referenz oder ein
-erklärter Klartext ist, muss man der Datei ansehen können.
+The first big consumer are the source configuration documents of Zarniwoop —
+there the credential stands in a file, and whether it is a reference or a
+declared plaintext must be recognizable from the file.
 
-### 4.1 Wer auflösen darf: Konnektor vs. dynamisches Element
+### 4.1 Who may resolve: connector vs. dynamic element
 
-Das Kriterium ist **nicht**, ob eine Referenz im Spiel ist — sondern **wer den
-Wert liest**:
+The criterion is **not** whether a reference is involved — but **who reads the
+value**:
 
-| Aufrufer | Beispiele | darf auflösen |
+| Caller | Examples | may resolve |
 |---|---|---|
-| **Konnektor** (Operator-Config) | SMTP-/IMAP-Tool-Dokument, REST- und MCP-Tool-Pack | `PASSWORD` **und** `HIDDEN` |
-| **Dynamisches Element** | Skript-`vance.secret(…)` (JS/Python), Compose-`secrets:` | nur `HIDDEN` |
+| **Connector** (operator config) | SMTP/IMAP tool document, REST and MCP tool pack | `PASSWORD` **and** `HIDDEN` |
+| **Dynamic element** | script `vance.secret(…)` (JS/Python), compose `secrets:` | only `HIDDEN` |
 
-Ein Konnektor ist Konfiguration, kein dynamisches Element — auch wenn seine
-Config eine `{{secret:…}}`-Referenz enthält. Deshalb bleibt ein Credential, das
-nur er benutzt, `PASSWORD`: **verwendbar, aber für Agenten und Skripte weder
-lesbar noch schreibbar.** Genau das ist der Sinn der beiden Typen. Ohne diese
-Trennung würde jede vom Operator eingerichtete Tool-Credential `HIDDEN` werden
-und `PASSWORD` bliebe nur für das, was kompilierter Code mit festem Key liest —
-die Unterscheidung wäre praktisch wertlos.
+A connector is configuration, not a dynamic element — even if its
+config contains a `{{secret:…}}` reference. That is why a credential that
+only it uses stays `PASSWORD`: **usable, but neither readable
+nor writable for agents and scripts.** That is exactly the point of the two types. Without this
+separation every tool credential set up by the operator would become `HIDDEN`
+and `PASSWORD` would remain only for what compiled code reads with a fixed key —
+the distinction would be practically worthless.
 
-Technisch: `SecretResolver` hat zwei Wege. `resolve(…)` ist der **restriktive**
-Default (nur HIDDEN), `resolveForConnector(…)` liest beide Typen. Der Default ist
-absichtlich der engere — eine Implementierung, die die Trennung nicht kennt, wird
-dadurch nur **schmaler**, nie breiter. Die drei dynamischen Surfaces rufen
-unverändert `resolve`; die acht Konnektor-Stellen (REST-Invoker, MCP-Transport +
--Connection, SMTP-, IMAP-Factory) rufen `resolveForConnector`.
+Technically: `SecretResolver` has two ways. `resolve(…)` is the **restrictive**
+default (HIDDEN only), `resolveForConnector(…)` reads both types. The default is
+deliberately the narrower — an implementation that does not know the separation
+thus becomes only **narrower**, never wider. The three dynamic surfaces call
+`resolve` unchanged; the eight connector places (REST invoker, MCP transport +
+connection, SMTP, IMAP factory) call `resolveForConnector`.
 
-Trifft ein dynamisches Element auf ein `PASSWORD`-Setting, substituiert es
-**nicht** leer, sondern wirft eine `SecretAccessDeniedException` mit Key und
-Lösung. Grund: ein verweigertes Secret wäre sonst von einem fehlenden nicht
-unterscheidbar und käme unten als opaker 401 an — dieselbe Logik wie bei
-`OAuthExpiredException`. Pro Kanal kommt das als JS-`Error`, HTTP 403
-(Python-Endpunkt) bzw. sichtbare Compose-Task-Failure an.
+If a dynamic element hits a `PASSWORD` setting, it does **not** substitute
+empty, but throws a `SecretAccessDeniedException` with key and
+solution. Reason: a denied secret would otherwise be indistinguishable from a missing one
+and would arrive below as an opaque 401 — the same logic as with
+`OAuthExpiredException`. Per channel this arrives as a JS `Error`, HTTP 403
+(Python endpoint) or a visible compose task failure.
 
-**`vault:` folgt dem Provider.** Bei einem externen Manager ist kein Setting-Typ
-im Spiel. Beim **Settings-Vault** (Default, §2.1) sind es Settings — und dort
-gilt HIDDEN-only, weil der Aufrufer in diesem Fall ein dynamisches Element ist.
+**`vault:` follows the provider.** With an external manager no setting type
+is involved. With the **settings vault** (default, §2.1) it is settings — and there
+HIDDEN-only applies, because the caller in this case is a dynamic element.
 
-**Reservierte Keys — R3, unabhängig vom Typ.** Da Konnektoren `PASSWORD` lesen,
-trennt der Typ allein den Provider-Key nicht mehr von einer Referenz. Ein
-Tool-Dokument benennt Ziel-URL und Header nebeneinander; ein
-`{{secret:project:ai.provider.openai.apiKey}}` im Header ginge also dorthin, wohin
-dasselbe Dokument zeigt. `SecretReferenceKeyPolicy` lehnt Keys aus
-`vance.settings.secret-reference-deny-keys` deshalb **vor jedem Lookup** ab — auf
-beiden Wegen (`resolve` und `resolveForConnector`) und unabhängig davon, ob das
-Setting überhaupt existiert (sonst wäre es ein Probier-Kanal). Bewusst eine
-eigene Liste neben `agentWriteDenyKeys`: gleiche Grammatik, aber Schreiben und
-Auflösen sind verschiedene Fragen — und deshalb auch verschieden lange Listen
-(z.B. `kit.token.*` steht nur auf der Schreib-Liste, weil ein
-Provisioning-Dokument den Key legitim *referenziert*).
+**Reserved keys — R3, independent of the type.** Since connectors read `PASSWORD`,
+the type alone no longer separates the provider key from a reference. A
+tool document names target URL and header next to each other; a
+`{{secret:project:ai.provider.openai.apiKey}}` in the header would thus go to wherever
+the same document points. `SecretReferenceKeyPolicy` therefore rejects keys from
+`vance.settings.secret-reference-deny-keys` **before any lookup** — on
+both paths (`resolve` and `resolveForConnector`) and independent of whether the
+setting exists at all (otherwise it would be a probing channel). Deliberately
+a list of its own next to `agentWriteDenyKeys`: the same grammar, but writing and
+resolving are different questions — and therefore also lists of different length
+(e.g. `kit.token.*` stands only on the write list, because a
+provisioning document legitimately *references* the key).
 
-**Die `vault:`-Ausnahme ist eine Ausnahme der Resolver-Ebene, keine Lücke.**
-`SettingsSecretResolver` nimmt den `vault:`-Scope von der Prüfung aus, weil ein
-Vault-Key in der Regel einen Eintrag in einem *fremden* Namensraum benennt: ein
-Infisical-Secret namens `ai.provider.openai.apiKey` ist nicht das gleichnamige
-Setting, und es abzulehnen wäre eine Ablehnung wegen einer zufälligen
-Schreibgleichheit. Seit der **Settings-Vault** der Default ist, gilt diese
-Begründung für ihn aber nicht mehr — der Key, den er bekommt, **ist** ein
-Setting-Key und geht wörtlich an `getReferenceSecretCascade`. Also wendet
-`SettingsVaultProvider.readSecret` die Liste **selbst** an, vor jedem Lookup. Ein
-externer Manager tut das nicht. Damit bleibt die zweite Schranke („ein
-reservierter Key ist über seinen Namen unerreichbar, egal welchen Typ er hat")
-für die Default-Installation intakt, ohne über fremde Vaults etwas zu behaupten.
+**The `vault:` exception is an exception of the resolver level, no gap.**
+`SettingsSecretResolver` exempts the `vault:` scope from the check, because a
+vault key usually names an entry in a *foreign* namespace: an
+Infisical secret named `ai.provider.openai.apiKey` is not the setting of the same name,
+and rejecting it would be a rejection because of a coincidental
+spelling match. Since the **settings vault** is the default, however, this
+rationale no longer holds for it — the key it gets **is** a
+setting key and goes literally to `getReferenceSecretCascade`. So
+`SettingsVaultProvider.readSecret` applies the list **itself**, before any lookup. An
+external manager does not do that. This keeps the second barrier ("a
+reserved key is unreachable via its name, whatever type it has")
+intact for the default installation, without claiming anything about foreign vaults.
 
-### 4.2 Schreibseite: `PASSWORD` ist für Agenten unberührbar
+### 4.2 Write side: `PASSWORD` is untouchable for agents
 
-Symmetrisch zum Lesen. Es gibt genau zwei agenten-erreichbare
-Setting-Schreibpfade — `tool_template_apply` und der Kit-Install — und für beide
-gilt (`SettingWriteOrigin.AGENT`):
+Symmetric to reading. There are exactly two agent-reachable
+setting write paths — `tool_template_apply` and the kit install — and for both
+the following applies (`SettingWriteOrigin.AGENT`):
 
-| Regel | Wirkung |
+| Rule | Effect |
 |---|---|
-| **W1** | ein bestehendes `PASSWORD`-Setting wird nie überschrieben |
-| **W3** | Keys aus `vance.settings.agent-write-deny-keys` (Default `ai.provider.*,vault.*,store.*,kit.*,ai.llm.budget.*`) darf ein Agent überhaupt nicht schreiben — unabhängig vom Typ und davon, ob das Setting existiert. Lese-Gegenstück ist `secretReferenceDenyKeys` (§4.1) |
+| **W1** | an existing `PASSWORD` setting is never overwritten |
+| **W3** | keys from `vance.settings.agent-write-deny-keys` (default `ai.provider.*,vault.*,store.*,kit.*,ai.llm.budget.*`) may not be written by an agent at all — independent of the type and of whether the setting exists. The read counterpart is `secretReferenceDenyKeys` (§4.1) |
 
-**Der Typ folgt der Nutzung, nicht der Herkunft.** Ein Kit-Template, das eine
-SMTP- oder REST-Credential installiert, schreibt `PASSWORD` — auch wenn ein Agent
-den Apply ausgelöst hat und der Wert einmal durch den Modell-Kontext lief. Eine
-einmalige Exposition beim Schreiben rechtfertigt keine dauerhafte Schwächung des
-Credentials, das danach nur ein Konnektor benutzt. `HIDDEN` schreibt nur, wer
-weiß, dass ein Skript oder ein Compose-Task den Wert selbst auflösen muss — etwa
+**The type follows the usage, not the origin.** A kit template that installs an
+SMTP or REST credential writes `PASSWORD` — even if an agent
+triggered the apply and the value ran through the model context once. A
+one-time exposure on writing does not justify a permanent weakening of the
+credential that is afterwards used only by a connector. `HIDDEN` is written only by whoever
+knows that a script or a compose task has to resolve the value itself — for example
 `vault_secret_generate`.
 
-W3 ist ein Property und **kein** Setting — als Setting könnte ein Agent mit
-Settings-Schreibrecht seine eigenen Rechte erweitern.
+W3 is a property and **not** a setting — as a setting an agent with
+settings write permission could extend its own rights.
 
-## 5. Compose-Injektion (`secrets:`)
+## 5. Compose injection (`secrets:`)
 
-Ein `exec`-Task deklariert eine `secrets:`-Map (env-Name → Referenz). Die Werte
-werden zur Run-Zeit aufgelöst und als **sealed environment** in genau diesen
-Befehl injiziert (**RUNNER-Target only**; der Runner nimmt sie im `env`-Argument von `exec.start`):
+An `exec` task declares a `secrets:` map (env name → reference). The values
+are resolved at run time and injected as a **sealed environment** into exactly this
+command (**RUNNER target only**; the runner takes them in the `env` argument of `exec.start`):
 
 ```yaml
 tasks:
@@ -238,107 +238,105 @@ tasks:
     command: 'curl -H "Authorization: Bearer $DEPLOY_TOKEN" …'
 ```
 
-Env-Namen sind parse-validiert (Identifier). Zwei Leak-Kontrollen:
+Env names are parse-validated (identifier). Two leak controls:
 
-- **State-Deny-List:** der exec-State-Wrapper überspringt injizierte Secret-Namen
-  in der env-Delta-Serialisierung, damit ein Script, das denselben Namen neu setzt,
-  ihn nicht in den State-Store persistiert (die Prozess-env-Form ist ohnehin über
-  den Baseline-Snapshot ausgeschlossen).
-- **Output-Masking:** ein `SecretMasker` ersetzt bekannte injizierte Werte im
-  LLM-/Dokument-facing Ergebnis-log durch `***` (best-effort, exakter Substring).
+- **State deny list:** the exec state wrapper skips injected secret names
+  in the env delta serialization, so that a script that sets the same name anew
+  does not persist it into the state store (the process env form is excluded anyway via
+  the baseline snapshot).
+- **Output masking:** a `SecretMasker` replaces known injected values in the
+  LLM/document-facing result log with `***` (best-effort, exact substring).
 
-## 6. Script-Zugriff (`vance.secret`)
+## 6. Script access (`vance.secret`)
 
-Scripts pullen Secrets über `vance.secret('<ref>')` (volle Grammatik) — der
-leak-freie Pull, Gegenstück zur Compose-env-Injektion. Der Wert lebt nur in einer
-Script-Variable, nie in env oder State.
+Scripts pull secrets via `vance.secret('<ref>')` (full grammar) — the
+leak-free pull, counterpart to the compose env injection. The value lives only in a
+script variable, never in env or state.
 
-- **JS (in-JVM)**: `ScriptSecretApi` auf `vance.secret`, resolved direkt über den
-  `SecretResolver` mit dem gebundenen Run-Scope (nie script-supplied). Gepullte
-  Werte gehen in einen Per-Run-Tee; ein String-Return wird maskiert.
+- **JS (in-JVM)**: `ScriptSecretApi` on `vance.secret`, resolves directly via the
+  `SecretResolver` with the bound run scope (never script-supplied). Pulled
+  values go into a per-run tee; a string return is masked.
 - **Python (subprocess)**: `vance.py` `secret(ref)` → `GET /brain/{tenant}/script/secret`
-  (nur mit SCRIPT_RUN-Token). Server-seitig recordet ein runId-gekeyter
-  `ScriptSecretAccumulator` die gepullten Werte; `ExecJobRenderer` maskiert damit
-  stdout/stderr des Runs.
+  (only with a SCRIPT_RUN token). Server-side a runId-keyed
+  `ScriptSecretAccumulator` records the pulled values; `ExecJobRenderer` uses them to mask
+  stdout/stderr of the run.
 
-Grenze: die Capability hängt an der Standard-Script-API — verfügbar dort, wo auch
-`vance.documents` verfügbar ist (Cortex-Spawn). Python-Läufe auf dem Runner (Cortex-Python, `exec_run`) bekommen keinen SCRIPT_RUN-Token und haben den Vertrag
-nicht.
+Boundary: the capability hangs on the standard script API — available where
+`vance.documents` is also available (Cortex spawn). Python runs on the runner (Cortex Python, `exec_run`) get no SCRIPT_RUN token and do not have the contract.
 
-## 7. Write-Tools
+## 7. Write tools
 
-Beide `deferred` + non-primary (opt-in, sensibel), gated auf Projekt-Scope
+Both `deferred` + non-primary (opt-in, sensitive), gated on project-scope
 `Action.WRITE`:
 
-- **`vault_secret_generate(key, [format], [length])`** — erzeugt den Wert
-  server-seitig (`SecureRandom`; `alphanumeric`/`hex`/`uuid`), schreibt ihn und
-  gibt **nur** die Referenz zurück, nie den Wert. Der leak-freie Weg,
-  Credentials zu provisionieren.
-- **`vault_secret_set(key, value)`** — schreibt einen mitgegebenen Wert (der per
-  Definition schon durch den Modell-Kontext lief); echot ihn nicht zurück.
+- **`vault_secret_generate(key, [format], [length])`** — generates the value
+  server-side (`SecureRandom`; `alphanumeric`/`hex`/`uuid`), writes it and
+  returns **only** the reference, never the value. The leak-free way to
+  provision credentials.
+- **`vault_secret_set(key, value)`** — writes a supplied value (which by
+  definition already ran through the model context); does not echo it back.
 
-Provider-seitig ist Write ein Create-or-Update (PATCH→POST); der harte Backstop
-bleibt der Scope der Machine-Identity — ein read-only Token lässt den Write
-fehlschlagen, egal was das Vancetope-Gate sagt.
+Provider-side write is a create-or-update (PATCH→POST); the hard backstop
+remains the scope of the machine identity — a read-only token makes the write
+fail, no matter what the Vancetope gate says.
 
-### 7.1 Git-Credentials — der Namensraum `credential.*`
+### 7.1 Git credentials — the namespace `credential.*`
 
-Ein Git-Token ist ein verschlüsseltes Setting (PASSWORD oder HIDDEN) unter dem festen Schlüssel
-`credential.git.<user>@<host>` (`GitCredentialKey`; Projekt gewinnt gegen `_tenant`, je Konto). Das Modell
-wählt kein Credential: der Host der `repoUrl` (bei mehreren Konten der User in der URL, `https://user@host/…`)
-wählt den Eintrag, ohne Eintrag ist das Repository öffentlich, `public: true` erzwingt das. Gelesen wird nur von
-Servercode (`GitCredentialStore.token` → `getDecryptedPassword`, mit Audit); `credential.*` steht deshalb im Default von
-`vance.settings.secret-reference-deny-keys`, damit weder Skript noch Compose-Task noch Modell es per
-`{{secret:…}}` auflösen kann. Geschrieben wird es wie jedes Secret (Settings-Panel, anus, `vault_secret_set`);
-ein neuer Wert unter demselben Schlüssel ist die Re-Authentifizierung — es gibt keinen Cache.
+A git token is an encrypted setting (PASSWORD or HIDDEN) under the fixed key
+`credential.git.<user>@<host>` (`GitCredentialKey`; project wins against `_tenant`, per account). The model
+chooses no credential: the host of the `repoUrl` (with several accounts the user in the URL, `https://user@host/…`)
+chooses the entry, without an entry the repository is public, `public: true` forces that. It is read only by
+server code (`GitCredentialStore.token` → `getDecryptedPassword`, with audit); `credential.*` is therefore in the default of
+`vance.settings.secret-reference-deny-keys`, so that neither script nor compose task nor model can resolve it via
+`{{secret:…}}`. It is written like any secret (settings panel, anus, `vault_secret_set`);
+a new value under the same key is the re-authentication — there is no cache.
 
-- **`git_login(host, user)`** — prüft, dass der Schlüssel da und lesbar ist, und meldet Schlüssel, Scope
-  (`project`/`tenant`) und `ready`; den Token nie. Fehlt er: *„Key credential.git.<user>@<host> not found. Store the
-  token under exactly that key first … then call git_login again“*, damit das Modell reagieren kann. Gate: Projekt-`READ`.
-- **`git_logout(host, user)`** — widerruft das Credential des Projekts (Projekt-`WRITE`); das mandantenweite
-  löscht nur ein Administrator in den Settings.
+- **`git_login(host, user)`** — checks that the key is there and readable, and reports key, scope
+  (`project`/`tenant`) and `ready`; never the token. If it is missing: *"Key credential.git.<user>@<host> not found. Store the
+  token under exactly that key first … then call git_login again"*, so that the model can react. Gate: project `READ`.
+- **`git_logout(host, user)`** — revokes the credential of the project (project `WRITE`); the tenant-wide one
+  is deleted only by an administrator in the settings.
 
-Beide `deferred` + non-primary. Der Schlüssel ist nie ein Tool-Argument — die Quelle ist fest, nicht frei wählbar.
+Both `deferred` + non-primary. The key is never a tool argument — the source is fixed, not freely selectable.
 
-## 8. Sicherheit & v1-Grenzen
+## 8. Security & v1 limits
 
-- **Settings sind nur als `HIDDEN` referenzierbar** (§4.1/§4.2). Bis zur
-  Einführung des Typs gab die `{{secret:…}}`-Schicht **jedes** verschlüsselte
-  Setting an Modelle und Skripte heraus — inklusive `vault.clientSecret`, also
-  des Vault-Credentials selbst, womit ein Skript den Vault komplett auslesen
-  konnte. Das ist geschlossen; `PASSWORD` ist für Agenten weder lesbar noch
-  schreibbar.
-- **Leak-Umkehr beim Schreiben:** Lesen exponiert den Wert nie ans Modell; ein
-  über `vault_secret_set` geschriebener Wert lief dagegen schon durch den Kontext.
-  Für echte Geheimhaltung `vault_secret_generate` nutzen.
-- **Masking ist best-effort:** nur exakte Roh-Werte im Ergebnis-log; transformierte
-  Formen (base64, url-encoded, in eine andere Variable kopiert) rutschen durch.
-  Live-Exec-Tail und server-lokale Exec-Logfiles sind in v1 **nicht** maskiert.
-  Bei `vance.secret` (Script-Pull) wird ein JS-String-Return bzw. Python-stdout
-  maskiert — ein Objekt-Graph-Return bzw. console/log-Ausgaben nicht.
-- **RUNNER-only:** `secrets:`-Injektion auf CLIENT/DAEMON-Targets wird mit Warnung
-  ignoriert (kein sealed-env-Kanal dorthin).
-- **Kein Value-Cache** in v1 (Token-Cache im Client ja); ein Remote-GET pro
-  Resolve, konsistent mit der bestehenden `{{secret:project:}}`-Auflösung.
+- **Settings are referenceable only as `HIDDEN`** (§4.1/§4.2). Until the
+  introduction of the type the `{{secret:…}}` layer handed **every** encrypted
+  setting out to models and scripts — including `vault.clientSecret`, i.e.
+  the vault credential itself, with which a script could read out the vault completely.
+  This is closed; `PASSWORD` is neither readable nor writable for agents.
+- **Leak reversal on writing:** reading never exposes the value to the model; a
+  value written via `vault_secret_set`, by contrast, has already run through the context.
+  For real secrecy use `vault_secret_generate`.
+- **Masking is best-effort:** only exact raw values in the result log; transformed
+  forms (base64, URL-encoded, copied into another variable) slip through.
+  Live exec tail and server-local exec log files are **not** masked in v1.
+  For `vance.secret` (script pull) a JS string return or Python stdout
+  is masked — an object graph return or console/log output is not.
+- **RUNNER-only:** `secrets:` injection on CLIENT/DAEMON targets is
+  ignored with a warning (no sealed env channel there).
+- **No value cache** in v1 (token cache in the client yes); one remote GET per
+  resolve, consistent with the existing `{{secret:project:}}` resolution.
 
-## 9. Implementierung
+## 9. Implementation
 
 `vance-shared`: `de.mhus.vance.shared.vault.{VaultProvider, VaultService,
 VaultBinding, VaultScope, VaultException, SettingsVaultProvider}`. `vance-brain`:
 `de.mhus.vance.brain.vault.{InfisicalVaultProvider, InfisicalClient,
 ComposeSecretResolver, SecretMasker, ScriptSecretAccumulator, VaultToolSupport,
-VaultSecretGenerateTool, VaultSecretSetTool}`, plus `secrets:`-Verarbeitung in
+VaultSecretGenerateTool, VaultSecretSetTool}`, plus `secrets:` processing in
 `damogran.{DamogranManifest, DamogranManifestParser, ComposeExec,
-WorkspaceComposeExec, ExecDamogranTask, DamogranTaskSupport}`, der `vault:`-Scope in
-`tools.rest.SettingsSecretResolver`, und der Script-Pull über
+WorkspaceComposeExec, ExecDamogranTask, DamogranTaskSupport}`, the `vault:` scope in
+`tools.rest.SettingsSecretResolver`, and the script pull via
 `script.{VanceScriptApi.ScriptSecretApi, ScriptSecretController}` +
-`tools.exec.ExecJobRenderer`-Masking + `python-helpers/vance.py`. Setting-Form
-`_vance/setting_forms/vault.yaml`, Manual `_vance/manuals/vault-secrets.md`.
+`tools.exec.ExecJobRenderer` masking + `python-helpers/vance.py`. Setting form
+`_vance/setting_forms/vault.yaml`, manual `_vance/manuals/vault-secrets.md`.
 
-Die Typ-Schranke aus §4.1/§4.2 liegt in `vance-shared`:
-`settings.{SettingType (Prädikate encrypted/referenceReadable),
+The type barrier from §4.1/§4.2 lies in `vance-shared`:
+`settings.{SettingType (predicates encrypted/referenceReadable),
 SecretAccessDeniedException, SettingWriteOrigin, AgentSettingKeyPolicy}` plus
 `SettingService.{getReferenceSecret, getReferenceSecretCascade,
-getReferenceUserSecret, setAgentSecret, setEncryptedSecret}`. Origin-Threading in
-`brain.kit.{KitService, KitInstaller, TemplateApplier}`. Bestandsdaten:
+getReferenceUserSecret, setAgentSecret, setEncryptedSecret}`. Origin threading in
+`brain.kit.{KitService, KitInstaller, TemplateApplier}`. Legacy data:
 `shared.schema.migrations.Migrator_2026_08_11_001_HiddenSettingType`.
