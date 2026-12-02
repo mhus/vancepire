@@ -1,37 +1,37 @@
 # Vancetope — LLM Resource Management
 
-> Definiert wie LLM-Zugang verwaltet wird: Provider, Keys, Kontingente, Routing.
-> Kernprinzip: Jeder LLM-Call läuft unter einem Account. Credentials und Kontingente können auf jeder Scope-Ebene definiert werden.
-> Siehe auch: identity-credentials | [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md)
+> Defines how LLM access is managed: providers, keys, quotas, routing.
+> Core principle: every LLM call runs under an account. Credentials and quotas can be defined at every scope level.
+> See also: identity-credentials | [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md)
 
 ---
 
-## 1. Das Problem
+## 1. The Problem
 
-Der Brain macht LLM-Calls. Aber:
-- Verschiedene Accounts haben verschiedene Provider-Zugänge
-- Verschiedene Projekte können eigene Budgets haben (z.B. Forschungs-Grant)
-- Manche Accounts haben gar keinen eigenen Key (nutzen Projekt-, Team- oder Tenant-Key)
-- Der Brain muss pro Call den richtigen Provider mit dem richtigen Key instanziieren
-- Token-Verbrauch muss pro Account UND pro Projekt trackbar sein
+The Brain makes LLM calls. But:
+- Different accounts have different provider access
+- Different projects can have budgets of their own (e.g. a research grant)
+- Some accounts have no key of their own at all (they use a project, team or tenant key)
+- For every call the Brain has to instantiate the right provider with the right key
+- Token consumption must be trackable per account AND per project
 
 ---
 
-## 2. LLM-Konfiguration auf jeder Scope-Ebene
+## 2. LLM Configuration at Every Scope Level
 
-LLM-Provider, Keys und Kontingente können auf **jeder Ebene** definiert werden:
+LLM providers, keys and quotas can be defined at **every level**:
 
-> **Kontingente sind als Kostenbudgets umgesetzt — §5a.** Die `quota:`-Blöcke dieser frühen Skizze (Tokens, Account-/Team-Ebene) gibt es so nicht: begrenzt wird Geld, auf Tenant und Projekt, über Settings `ai.llm.budget.*`. Die YAML-Beispiele unten zeigen nur noch Provider und Preferences.
+> **Quotas are implemented as cost budgets — §5a.** The `quota:` blocks of this early sketch (tokens, account/team level) do not exist in that form: what is limited is money, on tenant and project, via the settings `ai.llm.budget.*`. The YAML examples below show only providers and preferences.
 
-| Ebene | Beispiel | Use Case |
+| Level | Example | Use case |
 |-------|---------|----------|
-| **Account** | Wiles persönlicher Claude-Key | Persönliche Nutzung |
-| **Projekt** | Forschungsprojekt hat 5M Tokens/Monat aus Grant | Budget pro Projekt |
-| **Team** | NLP-Team hat gemeinsamen Anthropic-Key | Geteilter Zugang |
-| **Tenant** | Firmen-weiter Google AI Key | Default für alle |
-| **Lokal** | Ollama auf dem Server | Kostenloser Fallback |
+| **Account** | Wile's personal Claude key | Personal use |
+| **Project** | A research project has 5M tokens/month from a grant | Budget per project |
+| **Team** | The NLP team has a shared Anthropic key | Shared access |
+| **Tenant** | Company-wide Google AI key | Default for everyone |
+| **Local** | Ollama on the server | Free fallback |
 
-### LLM-Config am Account
+### LLM config on the account
 
 ```yaml
 account:
@@ -53,7 +53,7 @@ account:
       light_model: gemini-2.5-flash
 ```
 
-### LLM-Config am Projekt
+### LLM config on the project
 
 ```yaml
 project:
@@ -62,15 +62,15 @@ project:
     providers:
       - provider: anthropic
         model: claude-sonnet-4
-        api_key_ref: cred_proj_grant_anthropic   # Key aus dem Forschungs-Grant
+        api_key_ref: cred_proj_grant_anthropic   # key from the research grant
         priority: 1
     preferences:
       planning_model: claude-sonnet-4
       execution_model: claude-sonnet-4
-      light_model: gemini-2.5-flash               # fällt auf Account/Team/Tenant zurück
+      light_model: gemini-2.5-flash               # falls back to account/team/tenant
 ```
 
-### LLM-Config am Team
+### LLM config on the team
 
 ```yaml
 team:
@@ -78,10 +78,10 @@ team:
   llm_config:
     providers:
       - provider: anthropic
-        api_key_ref: cred_team_anthropic           # Team-Key
+        api_key_ref: cred_team_anthropic           # team key
 ```
 
-### LLM-Config am Tenant
+### LLM config on the tenant
 
 ```yaml
 tenant:
@@ -90,76 +90,76 @@ tenant:
     providers:
       - provider: google
         model: gemini-2.5-pro
-        api_key_ref: cred_tenant_google            # Firmen-Key
+        api_key_ref: cred_tenant_google            # company key
         priority: 10
       - provider: local_ollama
         model: llama-3.3-70b
         endpoint: http://localhost:11434
         api_key: null
-        priority: 99                                # letzter Fallback
+        priority: 99                                # last fallback
 ```
 
 ---
 
-## 3. Provider-Resolution Kaskade
+## 3. Provider Resolution Cascade
 
 ```
-Account → Projekt → Team → Tenant → Lokales LLM → Fehler
+Account → Project → Team → Tenant → Local LLM → Error
 ```
 
-Wenn der Brain einen LLM-Call machen will:
+When the Brain wants to make an LLM call:
 
 ```
-1. Session hat Account (acc_mike) + Projekt (proj_transformer_review)
+1. The session has an account (acc_mike) + a project (proj_transformer_review)
 
-2. Welches Modell brauchen wir?
-   → Zweck (planning/execution/light) → Modell bestimmen
+2. Which model do we need?
+   → purpose (planning/execution/light) → determine the model
 
-3. Provider + Key finden (Kaskade):
-   a. Account hat Provider für dieses Modell?      → nutze Account-Key
-   b. Projekt hat Provider für dieses Modell?       → nutze Projekt-Key
-   c. Team hat Provider für dieses Modell?          → nutze Team-Key
-   d. Tenant hat Provider für dieses Modell?        → nutze Tenant-Key
-   e. Lokales LLM kann dieses Modell (oder Äquivalent)? → nutze lokal
-   f. Nichts? → Task failed
+3. Find provider + key (cascade):
+   a. Does the account have a provider for this model?      → use the account key
+   b. Does the project have a provider for this model?      → use the project key
+   c. Does the team have a provider for this model?         → use the team key
+   d. Does the tenant have a provider for this model?       → use the tenant key
+   e. Can the local LLM serve this model (or an equivalent)? → use local
+   f. Nothing? → task failed
 
-4. Kostenbudget prüfen (§5a) — vor jedem Versuch auf dem Draht:
-   → Projekt-Budget hat noch Luft?   (Verbrauch dieses Projekts)
-   → Tenant-Budget hat noch Luft?    (Verbrauch des ganzen Tenants)
-   → ALLE gesetzten müssen Luft haben. Eines erschöpft = Call abgelehnt.
-   → Ausgenommen: Nullsatz-/unbepreiste Modelle, _compaction, _triage.
+4. Check the cost budget (§5a) — before every attempt on the wire:
+   → Does the project budget have headroom?   (consumption of this project)
+   → Does the tenant budget have headroom?    (consumption of the whole tenant)
+   → ALL that are set must have headroom. One exhausted = call rejected.
+   → Exempt: zero-rate/unpriced models, _compaction, _triage.
 
-5. Call ausführen, Kosten in den Ledger buchen (§9)
+5. Execute the call, book the cost into the ledger (§9)
 ```
 
-### Model-Alias-Resolution
+### Model alias resolution
 
-Bevor die Provider-Kaskade greift, muss klar sein, *welches* konkrete Modell überhaupt gemeint ist. Recipes (siehe `recipes.md`) und Engine-Defaults referenzieren typischerweise **Aliase** statt direkter Provider-Modell-Strings — damit dieselbe Konfiguration auf jedem Tenant funktioniert, egal welche Provider-Keys er hat.
+Before the provider cascade applies, it has to be clear *which* concrete model is meant at all. Recipes (see `recipes.md`) and engine defaults typically reference **aliases** instead of direct provider model strings — so that the same configuration works on every tenant, regardless of which provider keys it has.
 
-Implementiert in `AiModelResolver` (vance-brain). Format: `<prefix>:<rest>`.
+Implemented in `AiModelResolver` (vance-brain). Format: `<prefix>:<rest>`.
 
 ```
 input := <prefix>:<rest>
 
-  prefix ist ein bekanntes Protokoll (ProviderType: gemini, anthropic, local, …)
-    → DIREKT verwenden: (prefix, rest) als (provider, model)
+  prefix is a known protocol (ProviderType: gemini, anthropic, local, …)
+    → use DIRECTLY: (prefix, rest) as (provider, model)
 
-  Setting `ai.alias.<prefix>.<rest>` gesetzt
-    → REKURSIV mit dem aufgelösten Wert auflösen
-       (Cycle-Detection + Tiefenlimit 8)
+  setting `ai.alias.<prefix>.<rest>` is set
+    → resolve RECURSIVELY with the resolved value
+       (cycle detection + depth limit 8)
 
-  prefix == "default" und kein Alias konfiguriert
-    → Fallback: (ai.default.provider, ai.default.model)
+  prefix == "default" and no alias configured
+    → fallback: (ai.default.provider, ai.default.model)
 
-  sonst
+  otherwise
     → UnknownModelException
 ```
 
-Der Resolver ist **modalitätsneutral**: er bindet Namen an Protokolle und fragt nicht, ob es einen Adapter gibt. Chat, Audio und Bild führen je eine eigene Adapter-Registry und lehnen beim Dispatch ab, was sie nicht bedienen können (`AiModelService.createChat` nennt den fehlenden Adapter). Verlangte der Resolver einen *Chat*-Adapter, wären `local:` (Offline-Whisper) und `systemone:` für jede Modalität unauflösbar — `default:stt → local:faster-whisper-small` scheiterte genau daran.
+The resolver is **modality-neutral**: it binds names to protocols and does not ask whether an adapter exists. Chat, audio and image each keep an adapter registry of their own and reject at dispatch whatever they cannot serve (`AiModelService.createChat` names the missing adapter). If the resolver demanded a *chat* adapter, `local:` (offline Whisper) and `systemone:` would be unresolvable for every modality — `default:stt → local:faster-whisper-small` failed for exactly that reason.
 
-Der `default:`-Namespace hat den Sicherheitsnetz-Fallback: solange ein Tenant `ai.default.provider` + `ai.default.model` konfiguriert hat, funktionieren bundled Recipes wie `default:fast`, `default:analyze` ohne weitere Setup-Schritte.
+The `default:` namespace has the safety-net fallback: as long as a tenant has configured `ai.default.provider` + `ai.default.model`, bundled recipes such as `default:fast` and `default:analyze` work without further setup steps.
 
-**Beispiel-Settings für einen Tenant mit Multi-Provider-Setup:**
+**Example settings for a tenant with a multi-provider setup:**
 
 ```yaml
 acme:
@@ -167,60 +167,60 @@ acme:
   ai.default.model:           { type: STRING, value: gemini-2.5-flash }
 
   ai.alias.default.fast:      { type: STRING, value: gemini:gemini-2.5-flash }
-  # chat = interaktive Chat-Oberflächen (Arthur/Eddie/Discuss-Recipes):
-  # das höchste Turn-Volumen im System — bewusst unabhängig vom analyze-Tier
-  # steuerbar. Ungesetzt = die Recipes fallen auf analyze zurück.
+  # chat = interactive chat surfaces (Arthur/Eddie/Discuss recipes):
+  # the highest turn volume in the system — deliberately controllable
+  # independently of the analyze tier. Unset = the recipes fall back to analyze.
   ai.alias.default.chat:      { type: STRING, value: anthropic:claude-haiku-4-5 }
   ai.alias.default.analyze:   { type: STRING, value: anthropic:claude-sonnet-4-5 }
   ai.alias.default.deep:      { type: STRING, value: anthropic:claude-opus-4 }
   ai.alias.default.web:       { type: STRING, value: gemini:gemini-2.5-pro }
   ai.alias.default.code:      { type: STRING, value: anthropic:claude-sonnet-4-5 }
 
-  # Optional: Fill-In-the-Middle-Completion für Follow-Up (Edit-Modus).
-  # Ungesetzt = Chat-Pfad; gesetzt muss das Modell ein `fimTemplate`
-  # haben (model-quirks.yaml / Per-Modell-YAML), sonst Fail-Closed.
-  # Siehe follow-up.md §5.
+  # Optional: fill-in-the-middle completion for follow-up (edit mode).
+  # Unset = chat path; if set, the model must have a `fimTemplate`
+  # (model-quirks.yaml / per-model YAML), otherwise fail-closed.
+  # See follow-up.md §5.
   ai.alias.default.fim:       { type: STRING, value: lmstudio:qwen3-coder-30b }
 ```
 
-**Wann lebt der Mechanismus relativ zur §3-Kaskade:** der Alias-Resolver läuft *vor* der Provider-Resolution. Erst wird das logische Modell-Label (z.B. `default:analyze`) zu einem konkreten `(provider, model)` aufgelöst, dann sucht §3 den passenden Key in der Account/Projekt/Team/Tenant-Cascade. Aliase und Quota-Cascade sind orthogonale Konzepte: Alias entscheidet *welches Modell*, Cascade entscheidet *wessen Key*.
+**How the mechanism sits relative to the §3 cascade:** the alias resolver runs *before* provider resolution. First the logical model label (e.g. `default:analyze`) is resolved to a concrete `(provider, model)`, then §3 looks for the matching key in the account/project/team/tenant cascade. Aliases and the quota cascade are orthogonal concepts: the alias decides *which model*, the cascade decides *whose key*.
 
-**Modell-Größe als Tier-Hint:** `ai-models.yaml` deklariert zusätzlich `size: SMALL|LARGE` pro Modell. Das wird für Recipe-Prompt-Variant-Auswahl genutzt (siehe `recipes.md` §5.1). Aliase ändern die Klassifikation nicht — die Tier-Information stammt immer vom *aufgelösten* Modell.
+**Model size as a tier hint:** `ai-models.yaml` additionally declares `size: SMALL|LARGE` per model. This is used for recipe prompt variant selection (see `recipes.md` §5.1). Aliases do not change the classification — the tier information always comes from the *resolved* model.
 
-#### Komma-Cascade über mehrere Specs
+#### Comma cascade over several specs
 
-Der Input eines Modell-Specs kann eine **Liste** sein, getrennt durch Komma. Erstes Element, das *konfiguriert* ist, gewinnt. Beispiel im Recipe:
+The input of a model spec can be a **list**, separated by commas. The first element that is *configured* wins. Example in a recipe:
 
 ```yaml
 params:
   model: default:arthur,default:chat,default:analyze
 ```
 
-Liest sich als **Degradationsleiter**, erstes *konfiguriertes* Element gewinnt: „nimm das engine-spezifische `default:arthur`, falls der Tenant das definiert hat — sonst das Oberflächen-Tier `default:chat` — sonst das starke `default:analyze` — sonst (letztes Element) das Tenant-Sicherheitsnetz `ai.default.*`
+Reads as a **degradation ladder**, first *configured* element wins: "take the engine-specific `default:arthur` if the tenant defined it — otherwise the surface tier `default:chat` — otherwise the strong `default:analyze` — otherwise (last element) the tenant safety net `ai.default.*`".
 
-**Die `chat`-Runge:** `ai.alias.default.chat` ist das kanonische Tier für **interaktive Chat-Oberflächen** — die Recipes `arthur`, `eddie` und `discuss` tragen die Leiter `default:<engine>,default:chat,default:analyze`. Grund: der Haupt-Chat ist die Oberfläche mit dem höchsten Turn-Volumen im System, und viele Turns sind Mini-Turns; welches Modell sie verdienen, ist eine andere Frage als „stärkstes Reasoning". Worker- und interne Recipes (ford, LightLlm, Judges, Trillian-Loops) bleiben auf `analyze` — das sind Work-Turns, keine Konversation. Die `analyze`-Runge **vor** dem Sicherheitsnetz hält die Migration neutral: Tenants, die `chat` nicht setzen, verhalten sich exakt wie vorher.
+**The `chat` rung:** `ai.alias.default.chat` is the canonical tier for **interactive chat surfaces** — the recipes `arthur`, `eddie` and `discuss` carry the ladder `default:<engine>,default:chat,default:analyze`. Reason: the main chat is the surface with the highest turn volume in the system, and many turns are mini-turns; which model they deserve is a different question from "strongest reasoning". Worker and internal recipes (ford, LightLlm, judges, Trillian loops) stay on `analyze` — those are work turns, not conversation. The `analyze` rung **before** the safety net keeps the migration neutral: tenants that do not set `chat` behave exactly as before.
 
-**Backward-Compat:** Single-Element (kein Komma) verhält sich identisch wie heute — `default:chat` ist syntaktisch eine 1-Element-Cascade.
+**Backward compatibility:** a single element (no comma) behaves identically to today — `default:chat` is syntactically a 1-element cascade.
 
-**Resolution pro Element** (gleicher Regelsatz wie oben, aber mit anderer Miss-Semantik):
+**Resolution per element** (same rule set as above, but with different miss semantics):
 
-- Element ist direkter `<provider>:<model>` → gewinnt sofort.
-- Element ist benannte Provider-Instance (`ai.provider.<prefix>.type` gesetzt **oder** `_vance/model/<prefix>/_provider.yaml` deklariert `wireType`) → gewinnt sofort.
-- Element ist Alias und `ai.alias.<prefix>.<rest>` konfiguriert → rekursiv mit dem aufgelösten Wert (der selbst eine Cascade sein darf).
-- Element ist **nicht** konfiguriert → *nicht* der `default:`-Safety-Net-Fallback wie sonst, sondern Sprung zum nächsten Cascade-Element.
+- Element is a direct `<provider>:<model>` → wins immediately.
+- Element is a named provider instance (`ai.provider.<prefix>.type` set **or** `_vance/model/<prefix>/_provider.yaml` declares `wireType`) → wins immediately.
+- Element is an alias and `ai.alias.<prefix>.<rest>` is configured → recursively with the resolved value (which may itself be a cascade).
+- Element is **not** configured → *not* the `default:` safety-net fallback as elsewhere, but a jump to the next cascade element.
 
-**Last-resort-Fallback nur am Ende:** Das **letzte** Element der Cascade greift weiterhin auf die `default:`-Sicherheitsnetz-Regel zurück (`ai.default.provider` / `ai.default.model`). Damit landet `default:arthur,default:chat,default:analyze` im worst case (kein Alias der Leiter konfiguriert) am Tenant-Default — wirft nicht.
+**Last-resort fallback only at the end:** the **last** element of the cascade still falls back to the `default:` safety-net rule (`ai.default.provider` / `ai.default.model`). So `default:arthur,default:chat,default:analyze` lands at the tenant default in the worst case (no alias of the ladder configured) — it does not throw.
 
-**Cascade auch in Alias-Werten:** Die Komma-Cascade gilt überall, wo ein Spec-String aufgelöst wird — also auch im *Target* eines Aliases. `ai.alias.default.chat = anthropic:claude-haiku-4-5,openai:gpt-4o-mini` ist gültig und wirkt als zweistufige Cascade ab dem Alias-Target. Cycle-Detection arbeitet pro Cascade-Element mit eigenem `seen`-Set; das Tiefen-Limit (`MAX_DEPTH=8`) gilt unverändert.
+**Cascade also in alias values:** the comma cascade applies wherever a spec string is resolved — including the *target* of an alias. `ai.alias.default.chat = anthropic:claude-haiku-4-5,openai:gpt-4o-mini` is valid and acts as a two-step cascade from the alias target on. Cycle detection works per cascade element with its own `seen` set; the depth limit (`MAX_DEPTH=8`) applies unchanged.
 
-**Wann fällt die Cascade weiter:** Heute **ausschließlich bei fehlender Definition** (kein direkter Provider-Match, kein Instance-Type, kein Alias-Setting). **Runtime-Fehler** (Provider down, Quota erschöpft, Modell deaktiviert) brechen die Cascade *nicht* ab und schlagen wie bisher hart durch. Disable-Logik wandert später in **dieselbe** Resolver-Methode, sodass alle Cascade-Konsumenten automatisch profitieren — ohne API-Änderung.
+**When the cascade moves on:** today **exclusively on a missing definition** (no direct provider match, no instance type, no alias setting). **Runtime errors** (provider down, quota exhausted, model disabled) do *not* abort the cascade and fail hard as before. Disable logic will later move into **the same** resolver method, so that all cascade consumers benefit automatically — without an API change.
 
-**Abgrenzung zu `params.fallbackModels`:** `fallbackModels` (`ChatBehaviorBuilder`) ist eine **Runtime-Fallback-Chain** auf Provider-Ebene — das Primary-Modell wird tatsächlich angesprochen, nur bei Quota-/Provider-Failure schaltet die Chain weiter. Die Komma-Cascade ist eine **Setup-Time-Cascade** auf Alias-Definitions-Ebene — sie wählt *vor* dem ersten API-Call das erstbest *konfigurierte* Modell aus. Beide Mechanismen sind orthogonal und kombinierbar: ein Eintrag in `fallbackModels` darf selbst eine Komma-Cascade sein.
+**Delimitation from `params.fallbackModels`:** `fallbackModels` (`ChatBehaviorBuilder`) is a **runtime fallback chain** on provider level — the primary model is actually called, and only on quota/provider failure does the chain move on. The comma cascade is a **setup-time cascade** on alias-definition level — it picks the first *configured* model *before* the first API call. Both mechanisms are orthogonal and combinable: an entry in `fallbackModels` may itself be a comma cascade.
 
-**Beispiel-Settings + Recipe:**
+**Example settings + recipe:**
 
 ```yaml
-# Tenant-Settings (acme)
+# Tenant settings (acme)
 ai.alias.default.arthur:  { type: STRING, value: anthropic:claude-opus-4 }
 ai.alias.default.chat:    { type: STRING, value: gemini:gemini-2.5-flash }
 ```
@@ -233,35 +233,35 @@ arthur:
     model: default:arthur,default:chat,default:analyze
 ```
 
-Tenant `acme` hat `default:arthur` konfiguriert → arthur-Recipe nutzt `claude-opus-4`. Ein anderer Tenant ohne `default:arthur`, aber mit `default:chat` → `gemini-2.5-flash`; ohne beides, aber mit `default:analyze` → `claude-sonnet-4-5`; ohne alle drei → `ai.default.*`. Niemand muss leere Alias-Einträge nur für die Engine-Defaulting-Mechanik anlegen, und die Degradationsleiter entscheidet nur über *konfigurierte* Rungen — die Reihenfolge im Recipe ist die bewertete Präferenz.
+Tenant `acme` has configured `default:arthur` → the arthur recipe uses `claude-opus-4`. Another tenant without `default:arthur` but with `default:chat` → `gemini-2.5-flash`; with neither but with `default:analyze` → `claude-sonnet-4-5`; with none of the three → `ai.default.*`. Nobody has to create empty alias entries just for the engine defaulting mechanism, and the degradation ladder decides only over *configured* rungs — the order in the recipe is the weighted preference.
 
-**Whitespace und leere Elemente:** Whitespace um Komma-Trennzeichen wird getrimmt (`a , b` ≡ `a,b`). Leere Elemente (`a,,b`) werden übersprungen.
+**Whitespace and empty elements:** whitespace around comma separators is trimmed (`a , b` ≡ `a,b`). Empty elements (`a,,b`) are skipped.
 
-**Modell-Metadaten — Catalog-Storage:** Modell-Metadaten (Context-Window, Default-Max-Output, `size`, `capabilities`, `stripThinkTags`, Pricing) sind nicht in einer monolithischen Datei abgelegt, sondern leben als **eigenes Document pro Modell** unter zwei parallelen Pfaden: `_vance/model/<provider>/<slug>.yaml` (Operator-managed) und `_vance/model-auto/<provider>/<slug>.yaml` (Discovery-Service-managed). Storage, Cascade, Cache-Strategie und Discovery-Service sind in §3a beschrieben.
+**Model metadata — catalog storage:** model metadata (context window, default max output, `size`, `capabilities`, `stripThinkTags`, pricing) is not kept in a monolithic file but lives as **a document of its own per model** under two parallel paths: `_vance/model/<provider>/<slug>.yaml` (operator-managed) and `_vance/model-auto/<provider>/<slug>.yaml` (discovery-service-managed). Storage, cascade, cache strategy and discovery service are described in §3a.
 
 ---
 
-### Named Provider Instances
+### Named provider instances
 
-Der linke Teil eines Modell-Specs (`<prefix>:<model>`) ist semantisch eine **Provider-Instance**, nicht zwingend der Protokoll-Typ. Default: instance-Name == `ProviderType.wireName()` (`openai`, `anthropic`, …) — damit bleiben alle existierenden Specs und Settings unverändert gültig.
+The left part of a model spec (`<prefix>:<model>`) is semantically a **provider instance**, not necessarily the protocol type. Default: instance name == `ProviderType.wireName()` (`openai`, `anthropic`, …) — so all existing specs and settings stay valid unchanged.
 
-Tenants können zusätzliche **benannte Instances** definieren, um z.B. mehrere OpenAI-kompatible Endpoints (echtes OpenAI, DeepSeek-Direkt, OpenRouter, lokales vLLM) parallel zu nutzen — jede mit eigenem `apiKey` und `baseUrl`, aber demselben Wire-Protokoll:
+Tenants can define additional **named instances**, e.g. to use several OpenAI-compatible endpoints (real OpenAI, DeepSeek direct, OpenRouter, local vLLM) in parallel — each with its own `apiKey` and `baseUrl`, but the same wire protocol:
 
 ```yaml
 acme:
-  # Standard-Instance "openai" → echtes OpenAI
+  # Standard instance "openai" → real OpenAI
   ai.provider.openai.apiKey:           { type: PASSWORD, value: sk-... }
 
-  # Zusätzliche Instance "deepseek-direct" → OpenAI-Wire, aber DeepSeek-Endpoint
+  # Additional instance "deepseek-direct" → OpenAI wire, but DeepSeek endpoint
   ai.provider.deepseek-direct.type:    { type: STRING,   value: openai }
   ai.provider.deepseek-direct.baseUrl: { type: STRING,   value: https://api.deepseek.com/v1 }
   ai.provider.deepseek-direct.apiKey:  { type: PASSWORD, value: sk-... }
 
-  # Alias referenziert die Instance direkt
+  # Alias references the instance directly
   ai.alias.default.analyze:            { type: STRING,   value: deepseek-direct:deepseek-v4-flash }
 ```
 
-**Resolution-Reihenfolge** in `AiModelResolver` (erweitert):
+**Resolution order** in `AiModelResolver` (extended):
 
 ```
 input := <prefix>:<rest>
@@ -269,221 +269,221 @@ input := <prefix>:<rest>
   prefix ∈ ProviderType.wireName() (openai, anthropic, …)
     → (protocolType=prefix, instance=prefix, model=rest)
 
-  Setting `ai.provider.<prefix>.type` gesetzt
-    → instance erkannt; (protocolType=<wert>, instance=prefix, model=rest)
-       Unbekannter type-wireName → UnknownModelException
+  setting `ai.provider.<prefix>.type` is set
+    → instance recognized; (protocolType=<value>, instance=prefix, model=rest)
+       unknown type wireName → UnknownModelException
 
-  Document `_vance/model/<prefix>/_provider.yaml` deklariert `wireType`
-    → instance erkannt; (protocolType=<wireType>, instance=prefix, model=rest)
-       Unbekannter wireType → UnknownModelException (nennt das Document)
+  document `_vance/model/<prefix>/_provider.yaml` declares `wireType`
+    → instance recognized; (protocolType=<wireType>, instance=prefix, model=rest)
+       unknown wireType → UnknownModelException (names the document)
 
-  Setting `ai.alias.<prefix>.<rest>` gesetzt
-    → rekursiv mit aufgelöstem Wert auflösen
+  setting `ai.alias.<prefix>.<rest>` is set
+    → resolve recursively with the resolved value
 
-  prefix == "default" und kein Alias
-    → Fallback (ai.default.provider, ai.default.model)
+  prefix == "default" and no alias
+    → fallback (ai.default.provider, ai.default.model)
 
-  sonst
+  otherwise
     → UnknownModelException
 ```
 
-**Was die Instance auswählt:**
-- **`AiChatConfig.providerInstance`** entscheidet, unter welchem Pfad `ai.provider.<instance>.{apiKey,baseUrl}` gelesen wird.
-- **`ModelCatalog`** indiziert seine YAML-Sektionen per Instance-Name. Eine benannte Instance trägt ihre eigene Metadata-Sektion:
+**What the instance selects:**
+- **`AiChatConfig.providerInstance`** decides under which path `ai.provider.<instance>.{apiKey,baseUrl}` is read.
+- **`ModelCatalog`** indexes its YAML sections by instance name. A named instance carries its own metadata section:
   ```yaml
   deepseek-direct:
     deepseek-v4-flash:
       contextWindowTokens: 1048576
       size: SMALL
   ```
-- **`AiChatConfig.providerType`** liefert weiterhin das Protokoll für den Adapter-Dispatch in `AiModelService` (welcher `AiModelProvider`-Bean baut den Chat).
+- **`AiChatConfig.providerType`** continues to supply the protocol for adapter dispatch in `AiModelService` (which `AiModelProvider` bean builds the chat).
 
-**Was die Instance nicht ändert:** der Wire-Modellname, der an die API geht (`rest`-Teil). Wer dieselbe Modell-Bezeichnung mit unterschiedlichen Metadata-Configs nutzen will, legt zwei Instances mit demselben `type` an, die sich pro Instance unter `_vance/model/<instance>/<modelName>.yaml` unterscheiden (siehe §3a).
+**What the instance does not change:** the wire model name that goes to the API (the `rest` part). Whoever wants to use the same model designation with different metadata configs creates two instances with the same `type`, which differ per instance under `_vance/model/<instance>/<modelName>.yaml` (see §3a).
 
-#### Protokoll aus dem Katalog: `_provider.yaml` → `wireType`
+#### Protocol from the catalog: `_provider.yaml` → `wireType`
 
-Das Protokoll darf statt per Setting auch vom **Provider-Sidecar** deklariert werden: `_vance/model/<instance>/_provider.yaml` mit `wireType: openai`. Beide Wege binden dieselbe Sache; das **Setting gewinnt**, wo es gesetzt ist (per-Tenant-Override), das Document ist der mitgelieferte Default.
+The protocol may also be declared by the **provider sidecar** instead of by a setting: `_vance/model/<instance>/_provider.yaml` with `wireType: openai`. Both ways bind the same thing; the **setting wins** where it is set (per-tenant override), the document is the shipped default.
 
-Der Grund ist eine gemessene Fehlerform, keine Bequemlichkeit: wer ein Modell-Verzeichnis anlegt, hat damit bereits gesagt, welches Protokoll der Endpunkt spricht. Musste dieselbe Aussage ein zweites Mal als Setting stehen, war genau das der Schritt, der ausblieb — und der Fehlschlag war weder erklärend noch am richtigen Ort: die Auflösung fiel durch auf den Alias-Zweig und meldete „alias not configured", also weder den fehlenden Key noch das Verzeichnis, um das es ging.
+The reason is a measured failure shape, not convenience: whoever creates a model directory has thereby already said which protocol the endpoint speaks. If the same statement had to be made a second time as a setting, that was exactly the step that was left out — and the failure was neither explanatory nor in the right place: resolution fell through to the alias branch and reported "alias not configured", i.e. neither the missing key nor the directory in question.
 
-Zwei Konsequenzen, die dazugehören:
+Two consequences that belong with it:
 
-- **Sichtbarkeit folgt dem Katalog-Snapshot.** Ein zur Laufzeit geschriebenes Sidecar wirkt erst nach dem nächsten Refresh (30 min oder `POST /brain/{tenant}/admin/ai-models/refresh`) — dieselbe Latenz wie bei einem neu angelegten Modell-Document. Ein Setting wirkt sofort.
-- **Discovery liest dieselbe Reihenfolge.** `ModelDiscoveryService` leitet das Protokoll sonst aus dem Instanznamen ab; eine so deklarierte Instanz fiele durch `ProviderType.fromWireName` und würde still übersprungen. Eine Instanz, mit der der Resolver chatten kann, deren „Discover AI Models"-Knopf aber nichts tut, ist ein Zustand, den niemand von außen erklären kann.
+- **Visibility follows the catalog snapshot.** A sidecar written at runtime takes effect only after the next refresh (30 min or `POST /brain/{tenant}/admin/ai-models/refresh`) — the same latency as a newly created model document. A setting takes effect immediately.
+- **Discovery reads the same order.** `ModelDiscoveryService` would otherwise derive the protocol from the instance name; an instance declared this way would fall through `ProviderType.fromWireName` and be silently skipped. An instance the resolver can chat with but whose "Discover AI Models" button does nothing is a state nobody can explain from the outside.
 
-Mitgeliefert ist genau eine Instanz dieser Bauform: **`cortecs`** (`wireType: openai`; kuratierte Modell-Documents der QA-Workhorses — umgezogen aus `model/openai/`, als die `openai`-Instanz noch auf Cortecs zeigte — der Rest des Katalogs kommt aus Discovery). Sie ist zugleich das Beispiel für „eigenes Gateway hinzufügen“: Sidecar anlegen, Credential-Form kopieren (siehe unten), fertig.
+Exactly one instance of this shape is shipped: **`cortecs`** (`wireType: openai`; curated model documents of the QA workhorses — moved from `model/openai/` when the `openai` instance still pointed at Cortecs — the rest of the catalog comes from discovery). It is at the same time the example for "add your own gateway": create the sidecar, copy the credential form (see below), done.
 
-#### Credentials: ein Setting-Form pro Instanz
+#### Credentials: one setting form per instance
 
-Zugangsdaten liegen in **einem Formular je Provider-Instanz** (`_vance/setting_forms/llm-provider-<instance>.yaml`), nicht in einem gemeinsamen LLM-Formular. Das ist keine Geschmacksfrage: `bindsTo.key` ist ein fester String, ein Formular kann also genau eine Instanz adressieren. Solange die Credentials in einem geteilten Formular standen, war eine zweite OpenAI-Wire-Instanz über die Oberfläche schlicht nicht konfigurierbar — der einzige angebotene Weg war, `ai.provider.openai.baseUrl` umzubiegen, was Key und Endpunkt der echten OpenAI-Instanz mit übernimmt.
+Credentials live in **one form per provider instance** (`_vance/setting_forms/llm-provider-<instance>.yaml`), not in a shared LLM form. That is not a matter of taste: `bindsTo.key` is a fixed string, so a form can address exactly one instance. As long as the credentials stood in a shared form, a second OpenAI-wire instance was simply not configurable via the UI — the only offered way was to bend `ai.provider.openai.baseUrl`, which takes key and endpoint of the real OpenAI instance along with it.
 
-Mitgeliefert: `anthropic`, `openai`, `openai-experimental`, `gemini`, `ollama`, `lmstudio`, `cortecs`. Keyless-Provider (Ollama, LM Studio) haben kein Key-Feld — `ProviderType.requiresApiKey()` ist dort `false`, das Feld läse niemand. Anthropic und Gemini haben kein `baseUrl`-Feld: ihre Adapter lesen eine Base-URL nur für den Modell-**Listing**-Call, nicht für Chat.
+Shipped: `anthropic`, `openai`, `openai-experimental`, `gemini`, `ollama`, `lmstudio`, `cortecs`. Keyless providers (Ollama, LM Studio) have no key field — `ProviderType.requiresApiKey()` is `false` there, nobody would read the field. Anthropic and Gemini have no `baseUrl` field: their adapters read a base URL only for the model **listing** call, not for chat.
 
-`llm-setup.yaml` behält, was tatsächlich global ist: Aliase, Default-Paar, Embeddings, Tracing.
+`llm-setup.yaml` keeps what is actually global: aliases, default pair, embeddings, tracing.
 
-### Scope-Pinning: `params.aiScope`
+### Scope pinning: `params.aiScope`
 
-Alias, `ai.default.*`, `ai.provider.<instance>.apiKey`, `.baseUrl` und die `ModelCatalog`-Sicht sind **separate** Cascade-Lookups (`think-process → project → _tenant`). Ein Projekt, das nur einen Teil davon überschreibt, mischt damit Layer: setzt es `ai.provider.openai.baseUrl` auf einen anderen Endpoint, erbt aber den Modellnamen aus `_tenant`, geht das Tenant-Modell an den Projekt-Endpoint (Symptom: 404 „model does not exist" trotz gültiger Config auf beiden Ebenen).
+Alias, `ai.default.*`, `ai.provider.<instance>.apiKey`, `.baseUrl` and the `ModelCatalog` view are **separate** cascade lookups (`think-process → project → _tenant`). A project that overrides only part of them thereby mixes layers: if it sets `ai.provider.openai.baseUrl` to a different endpoint but inherits the model name from `_tenant`, the tenant model goes to the project endpoint (symptom: 404 "model does not exist" despite valid config on both levels).
 
-Ein Recipe kann seine AI-Config deshalb per Param auf den äußersten Layer festnageln:
+A recipe can therefore pin its AI config to the outermost layer via a param:
 
 ```yaml
 params:
-  aiScope: tenant     # Default: cascade
+  aiScope: tenant     # default: cascade
 ```
 
-`tenant` heißt: **alle** genannten Lookups laufen mit `projectId=null`/`processId=null`, die Cascade kollabiert also auf `_tenant`. Modell und Endpoint kommen dadurch per Konstruktion aus derselben Ebene. Es gibt bewusst **keinen** Rückfall auf die Projekt-Ebene, wenn der Tenant nichts konfiguriert hat — „mal Tenant, mal Projekt, je nachdem welcher Key gesetzt ist" wäre genau die Nicht-Determiniertheit, die das Pinning beseitigt. Der pinned Engine schlägt dann fehl (für Best-Effort-Services heißt das: keine Ausführung).
+`tenant` means: **all** the named lookups run with `projectId=null`/`processId=null`, so the cascade collapses to `_tenant`. Model and endpoint thereby come from the same level by construction. There is deliberately **no** fallback to the project level if the tenant has configured nothing — "sometimes tenant, sometimes project, depending on which key is set" would be exactly the non-determinism that pinning removes. The pinned engine then fails (for best-effort services that means: no execution).
 
-**Kriterium für das Pinning** ist nicht „Service-Engine", sondern *ist der Output Control-Data für andere*: [Agrajag](agrajag-engine.md) markiert Tools UNAVAILABLE und setzt Cooldowns, die fremde Prozesse ausbremsen — diese Entscheidung darf nicht am Experimentiermodell eines Projekts hängen. User-facing Helfer (`how_do_i`, `follow-up`) bleiben absichtlich auf `cascade` und folgen dem Projektmodell. Der Prozess selbst bleibt in seinem Projekt; gepinnt wird ausschließlich die AI-Config (`AiConfigScope`, gelesen in `ChatBehaviorBuilder`/`EngineChatFactory`).
+**Criterion for pinning** is not "service engine" but *is the output control data for others*: [Agrajag](agrajag-engine.md) marks tools UNAVAILABLE and sets cooldowns that slow down foreign processes — this decision must not hang on a project's experimental model. User-facing helpers (`how_do_i`, `follow-up`) deliberately stay on `cascade` and follow the project model. The process itself stays in its project; only the AI config is pinned (`AiConfigScope`, read in `ChatBehaviorBuilder`/`EngineChatFactory`).
 
-### Model-Picker: Modell und Reasoning im laufenden Chat wählen
+### Model picker: choosing model and reasoning in a running chat
 
-Der User wechselt im laufenden Chat Modell und Reasoning-Level — Web-UI über einen Dialog an der Prompt-Eingabe, foot über `/model`, `/models [filter]` und `/ui-models`. Wählbar ist, was **drei** Bedingungen zugleich erfüllt (`ChatModelService`, die eine Stelle für „wählbar"):
+The user switches model and reasoning level in a running chat — web UI via a dialog at the prompt input, foot via `/model`, `/models [filter]` and `/ui-models`. What is selectable is whatever meets **three** conditions at once (`ChatModelService`, the one place for "selectable"):
 
-1. Chat-Modell in der `ModelCatalog`-Sicht des Projekts,
-2. Provider-Instanz dort konfiguriert — API-Key in der Cascade, bei key-losen Protokollen (Ollama, LM Studio) eine ausdrückliche `ai.provider.<instance>.baseUrl`, sonst sähe eine key-lose Instanz immer verfügbar aus,
-3. Treffer im Setting **`chat.allowed-models`** (Komma-Muster mit `*`, wie `wowbagger.allowed-models`/`trillian.allowed-models`, Matcher `ModelAllowlist`).
+1. Chat model in the project's `ModelCatalog` view,
+2. Provider instance configured there — API key in the cascade; for keyless protocols (Ollama, LM Studio) an explicit `ai.provider.<instance>.baseUrl`, otherwise a keyless instance would always look available,
+3. Hit in the setting **`chat.allowed-models`** (comma pattern with `*`, like `wowbagger.allowed-models`/`trillian.allowed-models`, matcher `ModelAllowlist`).
 
-`chat.allowed-models` ist **relaxt** wie bei Trillian: auf keiner Ebene gesetzt heißt `*`. Gelesen über **Projekt → `_tenant`, ohne** den Think-Process-Layer — ein prozess-skopierter `setting_set` darf seine eigene Schranke nicht weiten. Ein leerer Wert auf einer Ebene wird übersprungen; eine Tenant-Einschränkung für ein Projekt aufzuheben braucht dort ausdrücklich `*`. Die Allowlist beschränkt **nur die Wahl des Users** — ein Recipe, das ein Modell außerhalb vorgibt, läuft weiter. Formular: `agent-model-allowlists` (Feld „Chat").
+`chat.allowed-models` is **relaxed** as with Trillian: set on no level means `*`. Read via **project → `_tenant`, without** the think-process layer — a process-scoped `setting_set` must not widen its own barrier. An empty value on a level is skipped; lifting a tenant restriction for a project explicitly needs `*` there. The allowlist restricts **only the user's choice** — a recipe that prescribes a model outside it keeps running. Form: `agent-model-allowlists` (field "Chat").
 
-Die Liste kommt über `GET /brain/{tenant}/projects/{project}/chat-models` (`ChatModelListDto`: Modelle mit Größe, Kontextfenster, Reasoning-Fähigkeit, Katalog-Preis input/output pro 1M Tokens; dazu das `//thinking`-Vokabular), Recht `READ` auf das Projekt. Die Liste ist Komfort, **nicht** Durchsetzung: gesetzt wird über das Engine-Command `//model` ([engine-commands](engine-commands.md) §9), das dieselben drei Bedingungen erneut prüft.
+The list comes via `GET /brain/{tenant}/projects/{project}/chat-models` (`ChatModelListDto`: models with size, context window, reasoning capability, catalog price input/output per 1M tokens; plus the `//thinking` vocabulary), right `READ` on the project. The list is convenience, **not** enforcement: setting happens via the engine command `//model` ([engine-commands](engine-commands.md) §9), which checks the same three conditions again.
 
-**Reichweite und Lebensdauer.** Der Override lebt im Prozess-Dokument (`engineParamOverrides.model`) und endet mit dem Prozess. Neue Sessions starten wieder mit dem Recipe-Modell — es gibt keine gemerkte Vorgabe pro User. Gespawnte Worker erben den Override **nicht**: wer wegen einer Fähigkeit wechselt („XY kann Japanisch besser"), meint den Gesprächspartner, nicht den Coding-Worker mit bewusst kleinem Recipe-Modell. Ein Ausfall („XY ist kaputt") ist eine andere Frage — „statt XY nimm ZZ", eine Ersetzung für alle, die XY nutzen, kein Override eines Prozesses — und gehört nicht in diesen Mechanismus. Während der Override gesetzt ist, verfallen die `fallbackModels` des Recipes. Ein `aiScope: tenant`-Prozess validiert und löst in der Tenant-Sicht auf, die Allowlist bleibt projektbezogen.
+**Reach and lifetime.** The override lives in the process document (`engineParamOverrides.model`) and ends with the process. New sessions start again with the recipe model — there is no remembered default per user. Spawned workers do **not** inherit the override: whoever switches because of a capability ("XY is better at Japanese") means the conversation partner, not the coding worker with a deliberately small recipe model. An outage ("XY is broken") is a different question — "instead of XY take ZZ", a replacement for everyone who uses XY, not an override of one process — and does not belong in this mechanism. While the override is set, the recipe's `fallbackModels` lapse. An `aiScope: tenant` process validates and resolves in the tenant view, the allowlist stays project-related.
 
 ---
 
-## 3a. Model Catalog Storage — Per-Modell-Documents
+## 3a. Model Catalog Storage — Per-Model Documents
 
-Modell-Metadaten werden **nicht** in einer monolithischen `ai-models.yaml` gehalten. Jedes Modell ist ein eigenes Document — getrennt in zwei Pfad-Prefixe pro Scope: `_vance/model/**` (Operator-managed, "manual") und `_vance/model-auto/**` (`ModelDiscoveryService`-managed, "auto"). Das macht Single-Modell-Overrides trivial, vermeidet Merge-Konflikte in einer Sammeldatei und macht den Discovery-Service (§3a.6) sicher gegen Operator-Edits. Die ausgelieferte (Bundled-)Schicht dieses Katalogs kann ein Cloud-Betreiber zentral durch einen Datenbank-Stand ersetzen; Tenant- und Projekt-Documents liegen unverändert darüber.
+Model metadata is **not** kept in a monolithic `ai-models.yaml`. Every model is a document of its own — separated into two path prefixes per scope: `_vance/model/**` (operator-managed, "manual") and `_vance/model-auto/**` (`ModelDiscoveryService`-managed, "auto"). That makes single-model overrides trivial, avoids merge conflicts in a collective file and makes the discovery service (§3a.6) safe against operator edits. A cloud operator can replace the shipped (bundled) layer of this catalog centrally with a database state; tenant and project documents lie above it unchanged.
 
-### 3a.1 Pfad-Konvention
+### 3a.1 Path convention
 
-Der Katalog kennt **zwei parallele Pfad-Prefixe** pro Scope — bewusst durch Pfad und nicht durch Flag getrennt, damit Auto-Writes nie Manual-Daten überschreiben können und umgekehrt:
+The catalog knows **two parallel path prefixes** per scope — deliberately separated by path and not by flag, so that auto writes can never overwrite manual data and vice versa:
 
 ```
-_vance/model/<providerInstance>/<filenameSlug>.yaml          ← MANUAL  (Operator/Maintainer)
-_vance/model-auto/<providerInstance>/<filenameSlug>.yaml     ← AUTO    (Discovery-Job, §3a.6)
-_vance/model/<providerInstance>/<sub>/<filenameSlug>.yaml    ← geschachtelt für '/' im Wire-Modellnamen
+_vance/model/<providerInstance>/<filenameSlug>.yaml          ← MANUAL  (operator/maintainer)
+_vance/model-auto/<providerInstance>/<filenameSlug>.yaml     ← AUTO    (discovery job, §3a.6)
+_vance/model/<providerInstance>/<sub>/<filenameSlug>.yaml    ← nested for '/' in the wire model name
 ```
 
-| Pfad-Prefix | Owner | Provenienz | Wer schreibt |
+| Path prefix | Owner | Provenance | Who writes |
 |---|---|---|---|
-| `_vance/model/**` | Operator / Maintainer | Hand-gepflegt; trägt Pricing, Capabilities, Custom-Overrides | UI/Setting-Forms, Eddie via `manual_read('ai-model-catalog')`, direkte Doc-Edits |
-| `_vance/model-auto/**` | Automation | Provider-Listing-Output; nur was die Vendor-API liefert | `ModelDiscoveryService` (§3a.6); **niemals Hand** |
+| `_vance/model/**` | Operator / maintainer | Hand-maintained; carries pricing, capabilities, custom overrides | UI/setting forms, Eddie via `manual_read('ai-model-catalog')`, direct doc edits |
+| `_vance/model-auto/**` | Automation | Provider listing output; only what the vendor API delivers | `ModelDiscoveryService` (§3a.6); **never by hand** |
 
-Beide Pfade leben in jedem Scope (Project, `_tenant`, `_vance`). Innerhalb eines Scopes wird **manual nach auto angewendet** — manual gewinnt also feld-weise (siehe §3a.4). Discovery darf in seiner eigenen Subbaum-Hälfte frei überschreiben.
+Both paths live in every scope (project, `_tenant`, `_vance`). Within a scope **manual is applied after auto** — so manual wins field by field (see §3a.4). Discovery may freely overwrite in its own half of the subtree.
 
-**Naming-Konvention** (gilt für beide Prefixe identisch):
+**Naming convention** (applies identically to both prefixes):
 
-- **`providerInstance`** — Instance-Name aus §3 (Default: `ProviderType.wireName()` wie `anthropic`, `openai`, `gemini`, `ollama`, `lmstudio`, `ollama-cloud`; oder benannt wie `deepseek-direct`). Verzeichnisname muss `[a-z0-9._-]+` matchen.
-- **`filenameSlug`** — Dateiname ohne `.yaml`. Muss `[A-Za-z0-9._-]+` matchen. Unterverzeichnisse unter dem Provider-Dir tragen den `/`-Anteil eines Wire-Modellnamens (siehe nächster Punkt).
-- **Wire-Modellname** (was an die Provider-API geht):
-  - Default: relativer Pfad unter dem Provider-Verzeichnis, ohne `.yaml`-Endung. Beispiel: `_vance/model/lmstudio/mlx-community/Qwen3.6-35B-A3B-4bit.yaml` → Wire-Name `mlx-community/Qwen3.6-35B-A3B-4bit`.
-  - Override per YAML-Feld `wireName: ...` — für Modellnamen mit `:` (Ollama-Tags wie `qwen3:30b`) oder anderen filename-unsicheren Zeichen. Beispiel: `_vance/model/ollama/qwen3-30b.yaml` mit `wireName: "qwen3:30b"`.
-- **Provider-Sidecar für Endpunkt-Fakten, nicht für Credentials.** Pro Verzeichnis darf ein `_provider.yaml` liegen. Es trägt, was für **alle** Modelle hinter demselben Endpunkt gilt und nicht pro Modell wiederholt gehört: `wireType` (das Protokoll — bindend, siehe §3 „Protokoll aus dem Katalog"), `maxTools` (die Tool-Array-Grenze des Endpunkts) und Anzeige-Metadaten (`displayName`, `authType`). **Credentials bleiben Settings** (`ai.provider.<instance>.{apiKey,baseUrl}`) — ein Secret in einem Katalog-Document wäre in jedem Kit-Export und jedem `doc_read` mit dabei.
-- **Kinds:** Der MANUAL-Baum trägt die Kinds `vance-model` (Modell-Dokument) und `vance-model-provider` (`_provider.yaml`-Sidecar) — der Ordner ist der Marker (`ModelDocKindHandler.detectsPath`, derselbe Pfad-Claim-Kontrakt wie die Source-Config-Kinds; `_vance/model-auto/` bleibt ausdrücklich draußen). Die Validierung ist bewusst leicht: Partielle Dokumente sind legal (Deep-Merge), Findings melden nur, was der Katalog sonst still defaulten würde (Typfehler), plus `wireType` als harten Fehler im Sidecar. **Verwaltet** wird der MANUAL-Baum als Bereich „KI-Modelle“ auf der Settings-Page ([settings-panel.md](settings-panel.md) §3) — Inventar ist pfad-basiert wie der Katalog selbst, Create kennt beide Formen (`provider` → Sidecar, `provider/modell` → Modell-Dokument mit Wire-Name-Encodierung).
-- Validierung passiert beim Catalog-Build. Ungültige Provider-Namen oder Datei-Slugs → Skip + WARN-Log, sodass ein einzelner Tippfehler nicht den ganzen Katalog blockiert.
+- **`providerInstance`** — instance name from §3 (default: `ProviderType.wireName()` such as `anthropic`, `openai`, `gemini`, `ollama`, `lmstudio`, `ollama-cloud`; or named such as `deepseek-direct`). The directory name must match `[a-z0-9._-]+`.
+- **`filenameSlug`** — file name without `.yaml`. Must match `[A-Za-z0-9._-]+`. Subdirectories under the provider dir carry the `/` part of a wire model name (see next point).
+- **Wire model name** (what goes to the provider API):
+  - Default: relative path under the provider directory, without the `.yaml` ending. Example: `_vance/model/lmstudio/mlx-community/Qwen3.6-35B-A3B-4bit.yaml` → wire name `mlx-community/Qwen3.6-35B-A3B-4bit`.
+  - Override via the YAML field `wireName: ...` — for model names with `:` (Ollama tags such as `qwen3:30b`) or other filename-unsafe characters. Example: `_vance/model/ollama/qwen3-30b.yaml` with `wireName: "qwen3:30b"`.
+- **Provider sidecar for endpoint facts, not for credentials.** A `_provider.yaml` may lie per directory. It carries what holds for **all** models behind the same endpoint and does not belong repeated per model: `wireType` (the protocol — binding, see §3 "Protocol from the catalog"), `maxTools` (the endpoint's tool-array limit) and display metadata (`displayName`, `authType`). **Credentials stay settings** (`ai.provider.<instance>.{apiKey,baseUrl}`) — a secret in a catalog document would be included in every kit export and every `doc_read`.
+- **Kinds:** the MANUAL tree carries the kinds `vance-model` (model document) and `vance-model-provider` (`_provider.yaml` sidecar) — the folder is the marker (`ModelDocKindHandler.detectsPath`, the same path-claim contract as the source-config kinds; `_vance/model-auto/` stays explicitly outside). Validation is deliberately light: partial documents are legal (deep merge), findings report only what the catalog would otherwise silently default (type errors), plus `wireType` as a hard error in the sidecar. The MANUAL tree is **managed** as the area "AI Models" on the settings page ([settings-panel.md](settings-panel.md) §3) — the inventory is path-based like the catalog itself, create knows both forms (`provider` → sidecar, `provider/model` → model document with wire-name encoding).
+- Validation happens at catalog build. Invalid provider names or file slugs → skip + WARN log, so that a single typo does not block the whole catalog.
 
-### 3a.2 Modell-Document — YAML-Schema
+### 3a.2 Model document — YAML schema
 
-Identisches Schema für MANUAL und AUTO Pfad — was sich unterscheidet ist nur, *welche* Felder typischerweise gesetzt werden.
+Identical schema for the MANUAL and AUTO path — the only difference is *which* fields are typically set.
 
 ```yaml
-# _vance/model/anthropic/claude-sonnet-4-6.yaml         (Beispiel manual)
-wireName: "claude-sonnet-4-6"    # nur wenn vom Pfad abweichend (z.B. Ollama-Tags)
+# _vance/model/anthropic/claude-sonnet-4-6.yaml         (example manual)
+wireName: "claude-sonnet-4-6"    # only if different from the path (e.g. Ollama tags)
 contextWindowTokens: 200000
 defaultMaxOutputTokens: 8192
-size: LARGE                      # SMALL | LARGE — Recipe-Tier-Hint
+size: LARGE                      # SMALL | LARGE — recipe tier hint
 kind: chat                       # chat | image (default chat)
-capabilities:                    # Liste, wird als Ganzes ersetzt
+capabilities:                    # list, replaced as a whole
   - vision
   - pdf
   - thinking
-stripThinkTags: false            # default false — siehe §4.1
-messageParser: null              # optional — Name eines registrierten MessageParser-Beans
-                                 # (gemma4, deepseek-v4, …). Fällt auf model-quirks.yaml
-                                 # Pattern-Match zurück, siehe §4.1.1.
-outputTokenParam: max_tokens     # optional — OpenAI-Wire-Feld für das Output-Cap
-                                 # (max_tokens | max_completion_tokens), siehe §4.1.2
-fimTemplate: null               # optional — Fill-In-the-Middle-Prompt-Shape eines
-                                 # Completion-trainierten Modells, z.B.
+stripThinkTags: false            # default false — see §4.1
+messageParser: null              # optional — name of a registered MessageParser bean
+                                 # (gemma4, deepseek-v4, …). Falls back to the model-quirks.yaml
+                                 # pattern match, see §4.1.1.
+outputTokenParam: max_tokens     # optional — OpenAI-wire field for the output cap
+                                 # (max_tokens | max_completion_tokens), see §4.1.2
+fimTemplate: null               # optional — fill-in-the-middle prompt shape of a
+                                 # completion-trained model, e.g.
                                  # "<fim_prefix>{prefix}<fim_suffix>{suffix}<fim_middle>".
-                                 # Familien-spezifisch (Qwen/StarCoder, DeepSeek, Codestral
-                                 # unterscheiden sich); fällt auf model-quirks.yaml
-                                 # Pattern-Match zurück. Konsument: FimCompletionService
-                                 # (follow-up §5), Gate: ai.alias.default.fim
-pricing:                         # Operator-Wert — gewinnt per Feld; discovery schreibt nur auto:true-Dateien
+                                 # Family-specific (Qwen/StarCoder, DeepSeek, Codestral
+                                 # differ); falls back to the model-quirks.yaml
+                                 # pattern match. Consumer: FimCompletionService
+                                 # (follow-up §5), gate: ai.alias.default.fim
+pricing:                         # operator value — wins per field; discovery writes only auto:true files
   currency: USD
   inputPerMTok: 3.00
   outputPerMTok: 15.00
   cacheReadPerMTok: 0.30
   cacheWritePerMTok: 3.75
-discoveredBy: manual             # "manual" im manual-Pfad, "discovery-job" im auto-Pfad
+discoveredBy: manual             # "manual" in the manual path, "discovery-job" in the auto path
 discoveredAt: "2026-06-27T10:00:00Z"
 ```
 
-**Felder typischerweise pro Layer:**
+**Fields typically per layer:**
 
-| Feld | Bundled (manual) | _tenant manual | _tenant auto | project manual | project auto |
+| Field | Bundled (manual) | _tenant manual | _tenant auto | project manual | project auto |
 |---|---|---|---|---|---|
-| `contextWindowTokens` | ja | bei Override | bei Override (Gemini liefert es) | bei Override | bei Override |
-| `pricing` | ja (Vendor-Standard) | ja (Enterprise-Deals) | **nie** | ja | **nie** |
-| `capabilities` | ja | bei Override | **nie** (API-Listing kennt das nicht) | bei Override | **nie** |
-| `kind` | ja | bei Override | wenn Listing es liefert | bei Override | wenn Listing es liefert |
-| `stripThinkTags` | ja (Reasoning-Modelle) | bei Override | **nie** | bei Override | **nie** |
-| `messageParser` | selten (nur wenn Pattern in `model-quirks.yaml` nicht reicht) | bei Override | **nie** | bei Override | **nie** |
-| `fimTemplate` | selten (nur wenn Pattern in `model-quirks.yaml` nicht reicht) | bei Override | **nie** | bei Override | **nie** |
-| `timeoutSeconds` | ja (bei langsamen Modellen) | bei Override | **nie** | bei Override | **nie** |
+| `contextWindowTokens` | yes | on override | on override (Gemini delivers it) | on override | on override |
+| `pricing` | yes (vendor standard) | yes (enterprise deals) | **never** | yes | **never** |
+| `capabilities` | yes | on override | **never** (API listing does not know it) | on override | **never** |
+| `kind` | yes | on override | if the listing delivers it | on override | if the listing delivers it |
+| `stripThinkTags` | yes (reasoning models) | on override | **never** | on override | **never** |
+| `messageParser` | rarely (only if the pattern in `model-quirks.yaml` does not suffice) | on override | **never** | on override | **never** |
+| `fimTemplate` | rarely (only if the pattern in `model-quirks.yaml` does not suffice) | on override | **never** | on override | **never** |
+| `timeoutSeconds` | yes (for slow models) | on override | **never** | on override | **never** |
 
-**Pflichtfelder**: `contextWindowTokens`, `size` (effektiv per Cascade-Resolve — ein Auto-Doc allein muss sie nicht haben, solange Bundled/Manual sie liefert). Alles andere optional. `pricing` null bedeutet „unpriced" für Cost-Tracking: der Call landet **trotzdem** im Ledger (Tokens, Calls, Modell, Caller), nur die Kosten-Spalten bleiben 0 und `currency` null. Ein unpreisiges Modell darf in der Usage-Statistik nie aussehen wie ein nie benutztes.
+**Required fields**: `contextWindowTokens`, `size` (effectively per cascade resolve — an auto doc alone need not have them as long as bundled/manual supplies them). Everything else optional. `pricing` null means "unpriced" for cost tracking: the call **still** lands in the ledger (tokens, calls, model, caller), only the cost columns stay 0 and `currency` null. An unpriced model must never look like a never-used one in the usage statistics.
 
-`timeoutSeconds` (Default 60) ist die Call-Budget-Achse pro Modell — sie muss den **Thinking-Pass** decken, nicht nur die sichtbare Antwort. Ein Modell, dessen schwere Turns (Synthese, langes Fazit) über 60 s laufen, muss den Wert in seiner Spec tragen: beobachtet 2026-09-28 lief eine Zaphod-Synthese in 55,6 s und wurde viermal bei exakt 60 s getimeoutet, bevor der fünfte Versuch unter dem Limit durchkam (die deepseek-v4-Familie trägt seitdem `timeoutSeconds: 180`). Wer ein neues träges Modell aufnimmt, setzt den Wert beim Aufnehmen — nicht erst beim ersten Timeout.
+`timeoutSeconds` (default 60) is the per-model call budget axis — it has to cover the **thinking pass**, not only the visible answer. A model whose heavy turns (synthesis, long conclusion) run beyond 60 s must carry the value in its spec: observed on 2026-09-28, a Zaphod synthesis ran in 55.6 s and timed out four times at exactly 60 s before the fifth attempt came through under the limit (the deepseek-v4 family has carried `timeoutSeconds: 180` since). Whoever onboards a new sluggish model sets the value on onboarding — not only at the first timeout.
 
-Fehlendes `pricing` heißt **„Preis unbekannt", nicht „kostenlos"** — der Tages-Bucket zählt solche Calls in `unpricedCalls` und der Report weist seine Abdeckung aus, statt eine Null still in die Summe zu addieren. Damit das eindeutig bleibt, tragen lokal laufende Modelle (ollama/lmstudio) einen **expliziten Nullsatz** (`inputPerMTok: 0.0`) statt gar keinen Block.
+Missing `pricing` means **"price unknown", not "free"** — the day bucket counts such calls in `unpricedCalls` and the report states its coverage, instead of silently adding a zero to the sum. To keep this unambiguous, locally running models (ollama/lmstudio) carry an **explicit zero rate** (`inputPerMTok: 0.0`) instead of no block at all.
 
-**`defaultMaxOutputTokens` bei Reasoning-Modellen.** Auf der OpenAI-Wire zählen `reasoning_content`-Tokens **gegen** `max_tokens`. Ein Cap, das nur für die sichtbare Antwort bemessen ist, wird deshalb vom Thinking-Pass aufgefressen: der Provider antwortet mit HTTP 200, `finish_reason: "length"` und **komplett leerem** Content — kein Text, kein Tool-Call. Für jedes reasoning-fähige Modell muss das Cap also Thinking **plus** Antwort abdecken (Bundled-Wert für GLM-/DeepSeek-Familien: 32768). Die Resilienz-Schicht behandelt genau diese Kombination (leer + `finish=LENGTH`) als **nicht retry-fähig** — ein identischer Re-Request läuft in dieselbe Wand — und reicht den `finishReason` an die Engine durch, damit die User-Meldung „Output-Limit erreicht" statt „transienter Provider-Glitch" sagt (siehe §8).
+**`defaultMaxOutputTokens` for reasoning models.** On the OpenAI wire, `reasoning_content` tokens count **against** `max_tokens`. A cap sized only for the visible answer is therefore eaten by the thinking pass: the provider answers with HTTP 200, `finish_reason: "length"` and **completely empty** content — no text, no tool call. For every reasoning-capable model the cap must therefore cover thinking **plus** answer (bundled value for GLM/DeepSeek families: 32768). The resilience layer treats exactly this combination (empty + `finish=LENGTH`) as **not retryable** — an identical re-request runs into the same wall — and passes the `finishReason` on to the engine, so that the user message says "output limit reached" instead of "transient provider glitch" (see §8).
 
-**Provider-Document — `_provider.yaml`.** Pro Provider-Verzeichnis optional, ein Dokument neben den Modell-Dateien, nach denselben Cascade-Regeln gemergt:
+**Provider document — `_provider.yaml`.** Optional per provider directory, a document next to the model files, merged by the same cascade rules:
 
 ```yaml
 displayName: Cortecs (OpenAI-wire gateway)
-wireType: openai        # Protokoll der Instanz — siehe §3
+wireType: openai        # protocol of the instance — see §3
 authType: api-key
-maxTools: 128           # Grenze des Endpunkts, nicht des Modells
-tlsInsecure: true       # optional: Endpunkt hinter interner CA — Trust-all-TLS für Chat + Listing
+maxTools: 128           # limit of the endpoint, not of the model
+tlsInsecure: true       # optional: endpoint behind an internal CA — trust-all TLS for chat + listing
 ```
 
-**`tlsInsecure` — Entschärfung für Endpunkte hinter einer internen CA.**
-Ein Gateway mit Zertifikat auf einer Firmen-Root-CA scheitert an jedem Chat-
-und Listing-Call mit `PKIX path building failed` — der JVM-Truststore kennt
-die CA nicht. Das operator-seitige Fix ist der CA-Import in den JVM-
-Truststore (global, restart-gebunden); das per-Instance-Fix ist
-`tlsInsecure: true` im Sidecar: Chat-Calls (`AiChatConfig.insecureTls`, über
-den Resolver aus demselben Sidecar-Lookup wie `wireType`) und Discovery-
-Listing (`ProviderListingRequest.insecureTls`) dieser Instanz laufen dann über
-einen Trust-all-`SSLContext` (`TlsInsecure`). Fail-closed: fehlt das Feld oder
-ist es kein explizites `true`, bleibt Validierung an. Bewusst ein Opt-in pro
-Instanz mit ADMIN-Schreibgate auf das `_vance/`-Dokument — Zertifikats-
-Prüfung (inkl. Hostname und Chain) wird für genau eine benannte Endpunkt-
-Familie abgeschaltet; Embedding-Endpoints sind nicht abgedeckt.
+**`tlsInsecure` — mitigation for endpoints behind an internal CA.**
+A gateway with a certificate on a company root CA fails every chat
+and listing call with `PKIX path building failed` — the JVM truststore does not know
+the CA. The operator-side fix is importing the CA into the JVM
+truststore (global, restart-bound); the per-instance fix is
+`tlsInsecure: true` in the sidecar: chat calls (`AiChatConfig.insecureTls`, via
+the resolver from the same sidecar lookup as `wireType`) and discovery
+listing (`ProviderListingRequest.insecureTls`) of this instance then run over
+a trust-all `SSLContext` (`TlsInsecure`). Fail-closed: if the field is missing or
+is not an explicit `true`, validation stays on. Deliberately an opt-in per
+instance with an ADMIN write gate on the `_vance/` document — certificate
+checking (incl. hostname and chain) is switched off for exactly one named endpoint
+family; embedding endpoints are not covered.
 
-Die Trennlinie zu den Settings ist **nicht** „Metadaten hier, Config dort", sondern **wer die Aussage besitzt**: `wireType`/`maxTools` sind Eigenschaften des Endpunkts, die für jeden Tenant gleich sind und darum mitgeliefert werden können; `apiKey`/`baseUrl` gehören dem Tenant und bleiben Settings. Deshalb überschreibt das `type`-Setting den `wireType` des Documents — ein Tenant darf eine mitgelieferte Zuordnung umbiegen, nur eben nicht umgekehrt.
+The dividing line to the settings is **not** "metadata here, config there", but **who owns the statement**: `wireType`/`maxTools` are properties of the endpoint that are the same for every tenant and can therefore be shipped; `apiKey`/`baseUrl` belong to the tenant and stay settings. That is why the `type` setting overrides the document's `wireType` — a tenant may bend a shipped mapping, but not the other way around.
 
-### 3a.3 Override-Cascade
+### 3a.3 Override cascade
 
-`ModelCatalog` mergt **sieben Layer** pro `(providerInstance, modelName)` — drei Scope-Ebenen × {auto, manual} plus Bundled als Boden. Innen gewinnt, manual gewinnt innerhalb eines Scopes über auto:
+`ModelCatalog` merges **seven layers** per `(providerInstance, modelName)` — three scope levels × {auto, manual} plus bundled as the floor. Inner wins, manual wins over auto within a scope:
 
 ```
 project-manual  ← innermost, beats everything
 project-auto
 _tenant-manual
 _tenant-auto
-_vance-manual   (system tenant, global Maintainer-Layer)
-_vance-auto     (typischerweise leer — Discovery läuft per-Tenant)
+_vance-manual   (system tenant, global maintainer layer)
+_vance-auto     (typically empty — discovery runs per tenant)
 bundled         ← outermost (classpath)
 ```
 
-Pseudo-Code der Anwendungs-Reihenfolge (outer → inner; jedes Layer überschreibt Felder, die es setzt):
+Pseudo-code of the application order (outer → inner; every layer overrides the fields it sets):
 
 ```
 apply bundled
@@ -494,115 +494,115 @@ if tenant given:
     apply (tenant, project) auto  then manual
 ```
 
-- **Merge ist deep, per Feld.** Ein Override liefert nur die Felder, die er ändert; nicht-gesetzte Felder erben.
-- **Listen werden als Ganzes ersetzt** (insb. `capabilities`, `supportedAspectRatios`) — damit Owner einzelne Werte sowohl hinzufügen als auch entfernen können. Konkatenations-Semantik wäre mehrdeutig.
-- **Manual über Auto pro Scope.** Innerhalb eines `(tenant, project)`-Scopes wird der manual-Layer *nach* dem auto-Layer angewendet — manuelle Hand-Edits gewinnen also feld-weise gegen frische Discovery-Daten am selben Scope. Discovery darf in seinem Subbaum (`_vance/model-auto/**`) frei überschreiben, ohne dass manuelle Overrides verloren gehen.
-- **Inner-Scope-Auto schlägt Outer-Scope-Manual.** Beispiel: `(tenant, project)` auto setzt `contextWindowTokens = 50000`; `(tenant, _tenant)` manual hat `100000`. Lookup an `(tenant, project)` liefert `50000` — Project ist innerer Scope. Das ist gewollt: Project-spezifische Realität schlägt Tenant-Default, egal von wem geschrieben.
-- **Bundled-Layer** liegt unter `vance-brain/src/main/resources/vance-defaults/_vance/model/<providerInstance>/<filenameSlug>.yaml` (Pfad-Spiegel im Classpath, gleiche Konvention wie `DocumentService.RESOURCE_PREFIX = "vance-defaults/"`). Es gibt **keinen** Bundled-Layer für `model-auto/**` — Bundled ist immer manual-shaped. Bei einer neuen Brain-Version werden Bundled-Updates **nicht** automatisch in Tenant-Docs gespiegelt.
+- **The merge is deep, per field.** An override supplies only the fields it changes; unset fields inherit.
+- **Lists are replaced as a whole** (esp. `capabilities`, `supportedAspectRatios`) — so that owners can both add and remove individual values. Concatenation semantics would be ambiguous.
+- **Manual over auto per scope.** Within a `(tenant, project)` scope the manual layer is applied *after* the auto layer — so manual hand edits win field by field against fresh discovery data at the same scope. Discovery may freely overwrite in its subtree (`_vance/model-auto/**`) without manual overrides being lost.
+- **Inner-scope auto beats outer-scope manual.** Example: `(tenant, project)` auto sets `contextWindowTokens = 50000`; `(tenant, _tenant)` manual has `100000`. A lookup at `(tenant, project)` yields `50000` — project is the inner scope. This is intended: project-specific reality beats the tenant default, no matter who wrote it.
+- **The bundled layer** lies under `vance-brain/src/main/resources/vance-defaults/_vance/model/<providerInstance>/<filenameSlug>.yaml` (path mirror in the classpath, same convention as `DocumentService.RESOURCE_PREFIX = "vance-defaults/"`). There is **no** bundled layer for `model-auto/**` — bundled is always manual-shaped. On a new Brain version, bundled updates are **not** automatically mirrored into tenant docs.
 
-Engines geben `tenantId`/`projectId` vom Process automatisch über `AiChatOptions` an die Per-Call-Provider weiter, sodass auch deren Capability-Lookups (Vision/PDF-Packaging) die scope-spezifische Sicht sehen.
+Engines pass `tenantId`/`projectId` of the process on automatically via `AiChatOptions` to the per-call providers, so that their capability lookups (vision/PDF packaging) also see the scope-specific view.
 
-**Einsicht: Insights-Tab „Models".** Weil Katalog, Aliase und Credentials pro Projekt verschieden sein können, zeigt die Web-UI unter Insights → Models die Sicht des in der Sidebar gewählten Projekts — **ungefiltert**, alle Modalitäten (chat, image, tts, stt, music, au, decision). Wo der Model-Picker nur Wählbares listet, sagt dieser Tab, *warum* etwas fehlt: pro Chat-Modell die Urteile „Provider-Instanz konfiguriert" und „von `chat.allowed-models` erlaubt" — dieselben Prüfungen wie `ChatModelService`, keine zweite Implementierung. Dazu das aufgelöste Default-Modell, die effektive Chat-Allowlist und jedes in der Cascade sichtbare `ai.alias.*` mit Herkunft (Projekt/Tenant), Auflösungskette (`AiModelResolver.resolveTraced`) und Ziel — oder dem Fehler, an dem die Auflösung scheitert. Ein Klick auf ein Modell zeigt jedes Feld des gemergten Dokuments und des `_provider.yaml` mit dem Layer, aus dem es kommt (die sieben Layer oben, `ModelCatalogLayer`); der Katalog rechnet das aus denselben Layern nach, aus denen er die Sicht baut. Weil der Merge auf oberster Feldebene ersetzt, kommt ein verschachtelter Wert (`pricing`) immer ganz aus einem Layer.
+**Inspection: Insights tab "Models".** Because catalog, aliases and credentials can differ per project, the web UI shows under Insights → Models the view of the project selected in the sidebar — **unfiltered**, all modalities (chat, image, tts, stt, music, au, decision). Where the model picker lists only what is selectable, this tab says *why* something is missing: per chat model the verdicts "provider instance configured" and "allowed by `chat.allowed-models`" — the same checks as `ChatModelService`, no second implementation. Plus the resolved default model, the effective chat allowlist and every `ai.alias.*` visible in the cascade with origin (project/tenant), resolution chain (`AiModelResolver.resolveTraced`) and target — or the error at which resolution fails. A click on a model shows every field of the merged document and of the `_provider.yaml` with the layer it comes from (the seven layers above, `ModelCatalogLayer`); the catalog recomputes this from the same layers from which it builds the view. Because the merge replaces at top-field level, a nested value (`pricing`) always comes entirely from one layer.
 
-REST: `GET /brain/{tenant}/admin/projects/{project}/insights/models` (`ModelInsightsDto`) und `…/insights/models/detail?spec=<instance>:<model>` (`ModelDetailInsightsDto`; Query-Parameter, weil Modellnamen `/` und `:` enthalten). Recht wie die übrigen Projekt-Tabs von Insights: `READ` auf das Projekt. Lesend, nichts zu konfigurieren — Änderungen laufen über die Modell-Documents und die Settings.
+REST: `GET /brain/{tenant}/admin/projects/{project}/insights/models` (`ModelInsightsDto`) and `…/insights/models/detail?spec=<instance>:<model>` (`ModelDetailInsightsDto`; query parameter, because model names contain `/` and `:`). Right like the other project tabs of Insights: `READ` on the project. Read-only, nothing to configure — changes go via the model documents and the settings.
 
-### 3a.4 Cache — Atomic-Swap-Refresh
+### 3a.4 Cache — atomic-swap refresh
 
-`ModelCatalog` hält Bundled + Per-Scope-Layer (manual und auto getrennt) im Speicher als immutable `Snapshot`. Lookup ist O(1) und im Hot-Path jedes LLM-Calls; eine memoisierte Merged-View pro `(tenantId, projectId)` wird lazy beim ersten Zugriff gebaut und im Snapshot gecached.
+`ModelCatalog` holds bundled + per-scope layers (manual and auto separate) in memory as an immutable `Snapshot`. Lookup is O(1) and on the hot path of every LLM call; a memoized merged view per `(tenantId, projectId)` is built lazily on first access and cached in the snapshot.
 
-**Initial-Load** beim Boot:
-1. Classpath-Scan über `vance-defaults/_vance/model/**/*.yaml` → Bundled-Layer (manual-shaped).
-2. `findAllByPathPrefix("_vance/model/")` → eine Map `(tenantId, projectId) → Manual-Layer`.
-3. `findAllByPathPrefix("_vance/model-auto/")` → eine Map `(tenantId, projectId) → Auto-Layer`.
-4. Vollständigen neuen `Snapshot` in einer lokalen Variable aufbauen, dann mit **einem atomaren Volatile-Write** dem aktiven Cache-Pointer zuweisen.
+**Initial load** at boot:
+1. Classpath scan over `vance-defaults/_vance/model/**/*.yaml` → bundled layer (manual-shaped).
+2. `findAllByPathPrefix("_vance/model/")` → a map `(tenantId, projectId) → manual layer`.
+3. `findAllByPathPrefix("_vance/model-auto/")` → a map `(tenantId, projectId) → auto layer`.
+4. Build the complete new `Snapshot` in a local variable, then assign it to the active cache pointer with **one atomic volatile write**.
 
-**Refresh (alle 30 Minuten, scheduled):** identischer Loader — neuer Snapshot vollständig aufgebaut, dann atomic swap. **Keine partiellen Updates am laufenden Cache**, damit Reader nie eine inkonsistente Zwischenstufe sehen.
+**Refresh (every 30 minutes, scheduled):** identical loader — new snapshot fully built, then atomic swap. **No partial updates on the running cache**, so that readers never see an inconsistent intermediate state.
 
-**Refresh on Demand:**
-- REST: `POST /brain/{tenant}/admin/ai-models/refresh` (Admin-Recht via `RequestAuthority.enforce(Tenant, ADMIN)`). Body leer. Response: `{ refreshedAt, bundledModelsLoaded, bundledProvidersLoaded, overrideScopes, durationMs }`. Synchron — Antwort kommt erst nach Swap.
-- UI: Button im Profile-Editor (`Aktionen`-Abschnitt) ruft denselben Endpoint und zeigt die Counter als Toast.
+**Refresh on demand:**
+- REST: `POST /brain/{tenant}/admin/ai-models/refresh` (admin right via `RequestAuthority.enforce(Tenant, ADMIN)`). Body empty. Response: `{ refreshedAt, bundledModelsLoaded, bundledProvidersLoaded, overrideScopes, durationMs }`. Synchronous — the answer comes only after the swap.
+- UI: button in the profile editor (`Actions` section) calls the same endpoint and shows the counters as a toast.
 
-**Bewusst keine `DocumentChangedEvent`-Invalidierung.** Catalog-Inhalte ändern sich selten (Modelle pro Tenant in der Größenordnung Dutzende, Update-Frequenz Tage bis Wochen). Eine 30-Min-Sliding-Frische plus expliziter Trigger ist genug — und vermeidet einen Listener-Pfad, der bei jedem Settings/Wizard-Write reagieren müsste.
+**Deliberately no `DocumentChangedEvent` invalidation.** Catalog contents change rarely (models per tenant in the order of dozens, update frequency days to weeks). A 30-minute sliding freshness plus an explicit trigger is enough — and avoids a listener path that would have to react to every settings/wizard write.
 
-**Lokalität:** Der Brain hält seinen Cache im Speicher. Refresh ist bewusst nicht verteilt koordiniert, da es nur einen Serverprozess gibt.
+**Locality:** the Brain holds its cache in memory. Refresh is deliberately not coordinated across nodes, as there is only one server process.
 
-### 3a.5 Bootstrap & Migration
+### 3a.5 Bootstrap & migration
 
-**First-Boot-Bootstrap:** Ein `ModelCatalogBootstrapper` läuft beim Brain-Start einmal. Wenn der `_vance`-Tenant **keine** Dokumente unter `_vance/model/**` enthält, kopiert er alle Bundled-Files dorthin. Damit ist der initiale Tenant produktiv ohne dass jemand vorher per Hand YAML schreiben muss. Spätere Brain-Versionen führen den Bootstrap erneut aus, fügen aber **nur fehlende** Modelle hinzu — bestehende Tenant-Edits werden nicht überschrieben. **`_vance/model-auto/`** wird vom Bootstrapper nie befüllt — das ist Discovery-Domäne.
+**First-boot bootstrap:** a `ModelCatalogBootstrapper` runs once at Brain start. If the `_vance` tenant contains **no** documents under `_vance/model/**`, it copies all bundled files there. Thereby the initial tenant is productive without anybody having to write YAML by hand first. Later Brain versions run the bootstrap again, but add **only missing** models — existing tenant edits are not overwritten. **`_vance/model-auto/`** is never populated by the bootstrapper — that is discovery's domain.
 
-**Kein Migrations-Pfad von alter monolithischer `ai-models.yaml`.** Das alte Format wird mit dieser Spec ersetzt — Brain liest weder `_vance/ai-models.yaml`, `_tenant/ai-models.yaml` noch Project-`ai-models.yaml`. Vorhandene Bundled-`ai-models.yaml` wurde beim Build in die neue Verzeichnis-Struktur überführt (einmaliger Code-Change, kein Runtime-Fallback).
+**No migration path from the old monolithic `ai-models.yaml`.** The old format is replaced by this spec — the Brain reads neither `_vance/ai-models.yaml`, `_tenant/ai-models.yaml` nor a project `ai-models.yaml`. The existing bundled `ai-models.yaml` was converted into the new directory structure at build time (one-off code change, no runtime fallback).
 
-### 3a.6 Discovery-Service
+### 3a.6 Discovery service
 
-`ModelDiscoveryService` befüllt den Auto-Layer (`_vance/model-auto/**`) deterministisch aus den Vendor-Listing-APIs. Operator-Edits unter `_vance/model/**` werden nie angefasst — die beiden Layer sind physisch durch den Pfad-Prefix getrennt.
+`ModelDiscoveryService` fills the auto layer (`_vance/model-auto/**`) deterministically from the vendor listing APIs. Operator edits under `_vance/model/**` are never touched — the two layers are physically separated by the path prefix.
 
-**Trigger:**
-- REST `POST /brain/{tenant}/admin/ai-models/discover` (Admin-Recht). Synchron, gibt Counter zurück.
-- UI: Button "Discover AI Models" im Profile-Editor neben "Refresh".
-- (Optional) UrsaScheduler-Recipe für gescheduled Runs (Default off).
+**Triggers:**
+- REST `POST /brain/{tenant}/admin/ai-models/discover` (admin right). Synchronous, returns counters.
+- UI: button "Discover AI Models" in the profile editor next to "Refresh".
+- (Optional) UrsaScheduler recipe for scheduled runs (default off).
 
-**Scope-Symmetrie:** Discovery liest Provider-Credentials non-cascaded pro `(tenant, project)` und schreibt die Auto-Docs in *denselben* Scope. Heißt: Settings in Projekt `_tenant` produzieren Auto-Docs in Projekt `_tenant`; Settings in Projekt `acme-research` produzieren Auto-Docs in Projekt `acme-research`. Kein Cross-Scope-Bleeding.
+**Scope symmetry:** discovery reads provider credentials non-cascaded per `(tenant, project)` and writes the auto docs into the *same* scope. That is: settings in project `_tenant` produce auto docs in project `_tenant`; settings in project `acme-research` produce auto docs in project `acme-research`. No cross-scope bleeding.
 
-**Pro Scope:**
-1. `SettingService.findAll(tenant, "project", projectId)` liefert alle Settings im Scope. Schlüssel `ai.provider.<instance>.{type,apiKey,baseUrl}` werden pro `<instance>` gruppiert.
-2. Protokoll-Typ bestimmen — **dieselbe Reihenfolge wie im Resolver**: `ai.provider.<instance>.type`, sonst `wireType` aus `_vance/model/<instance>/_provider.yaml`, sonst `instance == ProviderType.wireName()`. Unbekannter Typ → skip + WARN. Die Reihenfolge muss mit §3 übereinstimmen: eine Instanz, mit der der Resolver chattet, die Discovery aber überspringt, hat einen Knopf, der ohne Fehlermeldung nichts tut.
-3. API-Key dekrypten via `SettingService.getDecryptedPassword(...)`. Bei Providern mit `requiresApiKey()` und leerem Key → skip + DEBUG.
-4. `AiModelService.findProvider(type).listAvailableModels(ProviderListingRequest)` aufrufen. Jeder Provider-Bean implementiert dieselbe SPI; intern wird die jeweilige Listing-API gecallt:
+**Per scope:**
+1. `SettingService.findAll(tenant, "project", projectId)` delivers all settings in the scope. Keys `ai.provider.<instance>.{type,apiKey,baseUrl}` are grouped per `<instance>`.
+2. Determine the protocol type — **the same order as in the resolver**: `ai.provider.<instance>.type`, otherwise `wireType` from `_vance/model/<instance>/_provider.yaml`, otherwise `instance == ProviderType.wireName()`. Unknown type → skip + WARN. The order must match §3: an instance the resolver chats with but discovery skips has a button that does nothing without an error message.
+3. Decrypt the API key via `SettingService.getDecryptedPassword(...)`. For providers with `requiresApiKey()` and an empty key → skip + DEBUG.
+4. Call `AiModelService.findProvider(type).listAvailableModels(ProviderListingRequest)`. Every provider bean implements the same SPI; internally the respective listing API is called:
 
-   | Provider | Endpoint | Datenfelder |
+   | Provider | Endpoint | Data fields |
    |---|---|---|
    | Anthropic | `GET /v1/models` (`x-api-key`) | id only |
-   | OpenAI / OpenAI-wire Gateways | `GET /v1/models` (`Bearer`) | id only |
+   | OpenAI / OpenAI-wire gateways | `GET /v1/models` (`Bearer`) | id only |
    | Gemini | `GET /v1beta/models?key=...` | id + `inputTokenLimit` |
-   | Ollama | `GET /api/tags` (no auth) | id (mit `:`-Tag-Konvention) |
-   | OllamaCloud | `GET /api/tags` (`Bearer`) | id (mit `:`-Tag) |
-   | LM Studio | `GET /v1/models` (kein Auth nötig) | id only |
+   | Ollama | `GET /api/tags` (no auth) | id (with `:` tag convention) |
+   | OllamaCloud | `GET /api/tags` (`Bearer`) | id (with `:` tag) |
+   | LM Studio | `GET /v1/models` (no auth needed) | id only |
 
-5. Pro gefundenem Modell zwei Dokumente schreiben. **a) Auto-Doc** nach `_vance/model-auto/<instance>/<slug>.yaml` (Slug-Encoding: `:` → `-` plus `wireName:`-Feld; `/` → genestete Subverzeichnisse): `wireName` (wenn nötig) plus die Limit-<em>Beobachtungen</em> (`contextWindowTokens`, `maxOutputTokens`, `ownedBy`, jeweils nur wenn vorhanden) sowie `discoveredBy: discovery-job`, `discoveredAt: <ISO-8601>`. Klassifikationen (`kind`, capabilities) und **Pricing** stehen nie im Auto-Doc — der Auto-Layer outrankt bundled pro Feld und wird bei jedem Lauf komplett überschrieben (s.u.). OpenAI-eigen liefert nur `id`/`owned_by`; der Parser normalisiert die Limit-Dialekte: `context_window`/`context_length`/`context_size`/`max_context_length`/`max_input`/`max_input_tokens`/`max_tokens` → `contextWindowTokens`; `max_output`/`max_output_tokens`/`max_completion_tokens` → `maxOutputTokens`. **b) Preis-Doc** (Pricing-Absatz s.u.): meldet der Endpoint Preise (cortecs EUR/MTok, OpenRouter per-Token-USD → konvertiert), landen sie im manual-Layer als `auto: true`-Datei.
+5. Write two documents per found model. **a) Auto doc** to `_vance/model-auto/<instance>/<slug>.yaml` (slug encoding: `:` → `-` plus a `wireName:` field; `/` → nested subdirectories): `wireName` (if needed) plus the limit *observations* (`contextWindowTokens`, `maxOutputTokens`, `ownedBy`, each only if present) as well as `discoveredBy: discovery-job`, `discoveredAt: <ISO-8601>`. Classifications (`kind`, capabilities) and **pricing** never stand in the auto doc — the auto layer outranks bundled per field and is completely overwritten on every run (see below). OpenAI itself delivers only `id`/`owned_by`; the parser normalizes the limit dialects: `context_window`/`context_length`/`context_size`/`max_context_length`/`max_input`/`max_input_tokens`/`max_tokens` → `contextWindowTokens`; `max_output`/`max_output_tokens`/`max_completion_tokens` → `maxOutputTokens`. **b) Price doc** (pricing paragraph below): if the endpoint reports prices (cortecs EUR/MTok, OpenRouter per-token USD → converted), they land in the manual layer as an `auto: true` file.
 
-**Failure-Isolation:** Pro-Instance-`try/catch` — eine 401 oder ein hängender Provider blockiert nicht die anderen. Fehlgeschlagene Instances landen in `DiscoveryResult.skippedInstances` mit der Fehlermeldung und werden vom UI als WARN-Liste angezeigt; das ganze Pass-Resultat ist trotzdem `200 OK`.
+**Failure isolation:** per-instance `try/catch` — a 401 or a hanging provider does not block the others. Failed instances land in `DiscoveryResult.skippedInstances` with the error message and are shown by the UI as a WARN list; the whole pass result is still `200 OK`.
 
-**Pricing — automatisiert im manual-Layer über `auto: true`, niemals im Auto-Doc.** Meldet der Listing-Endpoint selbst Preise (cortecs EUR/MTok, OpenRouter per-Token-USD → konvertiert), verwertet Discovery sie — aber an der Stelle, wo Preise hingehören: dem **manual-Layer** (`_vance/model/<instance>/<slug>.yaml`), als maschinen-eigene Datei mit `auto: true`-Marker. Der Vertrag (Ownership am Marker, Bistromath-Muster):
+**Pricing — automated in the manual layer via `auto: true`, never in the auto doc.** If the listing endpoint itself reports prices (cortecs EUR/MTok, OpenRouter per-token USD → converted), discovery uses them — but at the place where prices belong: the **manual layer** (`_vance/model/<instance>/<slug>.yaml`), as a machine-owned file with an `auto: true` marker. The contract (ownership by marker, Bistromath pattern):
 
-- **Keine Datei da** → Discovery legt sie an: `auto: true` + `wireName` (falls nötig) + `pricing:`-Block. Keine Hand-Arbeit.
-- **Datei mit Marker** → weiter maschinen-eigen: jeder Discovery-Lauf aktualisiert die Preise (Preise ändern sich — niemand will sie neu eintippen).
-- **Datei ohne Marker** → operator-eigen: Discovery fasst sie nie wieder an, was drinsteht, gewinnt über die Cascade.
-- Operator übernimmt eine maschinelle Datei, indem er den Marker entfernt (und korrigiert dann beliebig); zurück an die Automation durch Neu-Anlegen des Markers.
+- **No file there** → discovery creates it: `auto: true` + `wireName` (if needed) + `pricing:` block. No manual work.
+- **File with marker** → stays machine-owned: every discovery run updates the prices (prices change — nobody wants to retype them).
+- **File without marker** → operator-owned: discovery never touches it again, what is in it wins over the cascade.
+- The operator takes over a machine file by removing the marker (and then corrects freely); back to the automation by re-creating the marker.
 
-Warum dieser Umweg statt Preise direkt ins Auto-Doc (§3a.6 Schritt 5a): der Auto-Layer outrankt bundled pro Feld und wird pro Lauf komplett überschrieben — ein Gateway-Preis als Auto-Wert würde kuratierte Bundled-Preise shadowen (inkl. Währungsmix Bundled-USD vs. Gateway-EUR im Usage-Report), sobald Instance-Namen zusammenfallen (historisches Beispiel: cortecs lief über die Instance `openai`, bevor es eine eigene Instanz bekam). Der manual-Layer ist dagegen die richtige Stelle: er ist die Preis-Heimat, und die Marker-Regel garantiert, dass eine bestehende Operator-/Bundled-Angabe nicht verdrängt wird — es wird nur eine *fehlende* Datei ergänzt bzw. eine maschinen-eigene aktualisiert. Was nach wie vor nicht passiert: Preise aus anderen Quellen herleiten (LightLlm/Web-Search gegen Preisseiten — Halluzinations-Risiko, v1 bewusst nicht enthalten). Modelle, deren Endpoint keine Preise meldet, bleiben unpriced, bis ein Operator ein Manual-Doc schreibt (siehe Eddie-Manual `manuals/ai-model-catalog` für den Workflow).
+Why this detour instead of prices directly in the auto doc (§3a.6 step 5a): the auto layer outranks bundled per field and is completely overwritten per run — a gateway price as an auto value would shadow curated bundled prices (incl. the currency mix bundled-USD vs. gateway-EUR in the usage report) as soon as instance names coincide (historical example: cortecs ran over the instance `openai` before it got an instance of its own). The manual layer on the other hand is the right place: it is the price home, and the marker rule guarantees that an existing operator/bundled statement is not displaced — only a *missing* file is added or a machine-owned one updated. What still does not happen: deriving prices from other sources (LightLlm/web search against price pages — hallucination risk, deliberately not included in v1). Models whose endpoint reports no prices stay unpriced until an operator writes a manual doc (see Eddie manual `manuals/ai-model-catalog` for the workflow).
 
-**`kind` — ebenfalls bewusst nicht auto-discovered.** Discovery schreibt ausschließlich **Beobachtungen** (Wire-Name, Limits, Owned-By), niemals **Klassifikationen** (`kind`, `capabilities`) — und niemals Preise (s.o.). Grund ist die Cascade-Richtung: der Auto-Layer liegt *über* dem Bundled-Layer, ein behauptetes `kind: chat` überschreibt also ein korrektes gebundeltes `kind: image`. Konkret: Gemini listet `gemini-2.5-flash-image` mit `generateContent` — es passt jeden „chat-capable"-Filter, ist aber ein Bildmodell. Vor diesem Fix hat ein Discovery-Run es zum Chat-Modell umdeklariert, wodurch es aus `listAllImages` und damit aus den Fenchurch-Alias-Pickern verschwand, während `ai.alias.default.image` weiter darauf zeigte → `invalid_choice` beim Speichern des LLM-Formulars. Provider melden `kind` deshalb gar nicht mehr (`DiscoveredModelInfo` hat kein solches Feld).
+**`kind` — likewise deliberately not auto-discovered.** Discovery writes exclusively **observations** (wire name, limits, owned-by), never **classifications** (`kind`, `capabilities`) — and never prices (see above). The reason is the cascade direction: the auto layer lies *above* the bundled layer, so an asserted `kind: chat` overrides a correct bundled `kind: image`. Concretely: Gemini lists `gemini-2.5-flash-image` with `generateContent` — it passes every "chat-capable" filter but is an image model. Before this fix a discovery run redeclared it as a chat model, whereupon it vanished from `listAllImages` and thereby from the Fenchurch alias pickers while `ai.alias.default.image` still pointed at it → `invalid_choice` when saving the LLM form. Providers therefore no longer report `kind` at all (`DiscoveredModelInfo` has no such field).
 
-**Idempotenz:** Auto-Docs sind immer überschreibbar; jeder Discovery-Run schreibt sie neu. Operator-Edits leben im disjunkten `_vance/model/**`-Pfad und sind dadurch automatisch sicher — kein `discoveredBy`-Check nötig.
+**Idempotence:** auto docs are always overwritable; every discovery run rewrites them. Operator edits live in the disjoint `_vance/model/**` path and are thereby automatically safe — no `discoveredBy` check needed.
 
-**Refresh nach Job-Ende:** `ModelCatalog.refresh()` wird intern direkt aufgerufen, sodass die neuen Auto-Docs ohne zweiten REST-Call sichtbar werden.
+**Refresh after job end:** `ModelCatalog.refresh()` is called directly internally, so that the new auto docs become visible without a second REST call.
 
-**Scheduled Discovery (`ModelDiscoveryTick`) — opt-in, default aus:** Ein Spring-Tick kann Discovery regelmäßig für alle Tenants laufen lassen, **2 Minuten nach Boot und dann alle 6 Stunden** (`vance.ai-models.discovery.interval` / `vance.ai-models.discovery.initial-delay`, ISO-8601-Durations). Aktiviert per `vance.ai-models.discovery.enabled: true` — **Default false**: ein lokaler Dev-Brain soll nicht alle paar Stunden Listing-Calls gegen jeden konfigurierten Endpoint machen; Produktion setzt den Flag. Failure-Isolation pro Tenant wie im Service selbst (ein toter Endpoint stoppt die anderen Tenants nicht). Wenn aktiv, erscheinen neue Modelle automatisch und die `auto: true`-Preise bleiben ohne menschliches Zutun aktuell; die manuellen Trigger bleiben der *Sofort*-Weg.
+**Scheduled discovery (`ModelDiscoveryTick`) — opt-in, default off:** a Spring tick can run discovery regularly for all tenants, **2 minutes after boot and then every 6 hours** (`vance.ai-models.discovery.interval` / `vance.ai-models.discovery.initial-delay`, ISO-8601 durations). Activated via `vance.ai-models.discovery.enabled: true` — **default false**: a local dev Brain should not make listing calls against every configured endpoint every few hours; production sets the flag. Failure isolation per tenant as in the service itself (a dead endpoint does not stop the other tenants). When active, new models appear automatically and the `auto: true` prices stay current without human intervention; the manual triggers remain the *immediate* way.
 
 ---
 
-### Kontingent-Prüfung: alle Ebenen gleichzeitig
+### Quota check: all levels at once
 
-Ein Call belastet **jede Ebene**, auf der ein Budget gesetzt ist (Tenant, Projekt, User), und muss an jeder vorbei. Jede Ebene misst dabei ihren **eigenen** Verbrauch (Details §5a). Wenn ein Call in Projekt `research` läuft:
+A call charges **every level** on which a budget is set (tenant, project, user) and must pass each one. Every level measures its **own** consumption (details §5a). When a call runs in project `research`:
 
 ```
-Projekt research:  monthly  31.20 / 50.00 USD   ✓
+Project research:  monthly  31.20 / 50.00 USD   ✓
 Tenant:            daily     4.10 /  5.00 USD   ✓
-→ Call erlaubt
+→ call allowed
 ```
 
-Ist eine Ebene erschöpft, hilft die andere nicht:
+If one level is exhausted, the other does not help:
 ```
-Projekt research:  monthly  31.20 / 50.00 USD   ✓
+Project research:  monthly  31.20 / 50.00 USD   ✓
 Tenant:            daily     5.02 /  5.00 USD   ✗
-→ abgelehnt: "Tenant LLM budget exhausted: 5.02 of 5.00 USD today. …"
+→ rejected: "Tenant LLM budget exhausted: 5.02 of 5.00 USD today. …"
 ```
 
 ---
 
-## 4. Pro Call ein neues LLM-Objekt
+## 4. A New LLM Object Per Call
 
-Der Brain hält **keinen globalen ChatClient**. Für jeden LLM-Call wird ein frischer Client mit den richtigen Credentials erstellt:
+The Brain holds **no global ChatClient**. For every LLM call a fresh client with the right credentials is created:
 
 ```java
 public class LlmFactory {
@@ -611,16 +611,16 @@ public class LlmFactory {
         Account account = session.getAccount();
         Project project = session.getProject();
         
-        // Modell basierend auf Zweck — Preferences Kaskade
+        // Model based on purpose — preferences cascade
         String model = resolveModel(purpose, account, project);
         
-        // Provider und Key finden — Kaskade
+        // Find provider and key — cascade
         ProviderCredential cred = resolveProvider(model, account, project);
         
-        // Kostenbudget: kein Aufruf hier — der Budget-Gate-Decorator
-        // prüft vor jedem Versuch (§4.1, §5a), auch bei Retries/Fallbacks.
+        // Cost budget: no call here — the budget gate decorator
+        // checks before every attempt (§4.1, §5a), including retries/fallbacks.
         
-        // Frischen ChatClient bauen
+        // Build a fresh ChatClient
         return ChatClient.builder()
             .model(cred.getProvider(), model)
             .apiKey(cred.decryptApiKey())
@@ -629,9 +629,9 @@ public class LlmFactory {
 }
 ```
 
-### 4.1 Provider-Decorator-Chain
+### 4.1 Provider decorator chain
 
-Jeder Per-Call `AiChat` (über `StandardAiChat` gebaut) stackt eine optionale Decorator-Schicht um den langchain4j `ChatModel` des Providers. Dieselbe Schicht erledigt zwei Aufgaben gegen den raw Response — Think-Tag-Strip und Model-spezifisches Message-Parsing — und ist genau dann eingehängt, wenn mindestens eine der beiden aktiv ist:
+Every per-call `AiChat` (built via `StandardAiChat`) stacks an optional decorator layer around the provider's langchain4j `ChatModel`. The same layer does two jobs against the raw response — think-tag strip and model-specific message parsing — and is hooked in exactly when at least one of the two is active:
 
 ```
 engine / Light-LLM / StandardAiChat.ask
@@ -651,54 +651,54 @@ provider ChatModel        ←  AnthropicDirectChatModel / GoogleAiGeminiChatMode
                           ←  OpenAiChatModel / OllamaChatModel / …
 ```
 
-Streaming hat dieselbe Topologie mit `SanitizingStreamingChatModel` als äußerstem Layer — wird nur eingehängt, wenn ein `MessageParser` gebunden ist; der Parser greift im `onCompleteResponse`-Callback, partielle Tokens laufen unverändert durch.
+Streaming has the same topology with `SanitizingStreamingChatModel` as the outermost layer — hooked in only if a `MessageParser` is bound; the parser acts in the `onCompleteResponse` callback, partial tokens pass through unchanged.
 
-**Kontrakt der Schichten:**
+**Contract of the layers:**
 
-- **`LoggingChatModel`** ist immer aktiv. Schreibt jeden Request/Response in `de.mhus.vance.brain.ai.trace`-Logger plus optional über `LlmTraceWriter` in die `LlmTraceDocument`-Collection. Sieht IMMER die rohe Modell-Antwort inkl. eventuell vorhandenem Reasoning-Markup oder inline emittierten Tool-Calls.
-- **`SanitizingChatModel`** verarbeitet den Response in zwei Stufen:
-  1. **Message-Parser-Stage** (wenn ein `MessageParser` gebunden ist, siehe §4.1.1): rewriting des `AiMessage` — typisch synthesisiert es `ToolExecutionRequest`s aus inline emittiertem Tool-Call-Text (Gemma-4) oder repariert malformed `function.arguments` (DeepSeek-V4).
-  2. **Think-Tag-Strip-Stage** (wenn `modelInfo.stripThinkTags() == true`): klont die `ChatResponse` mit gesäuberter `AiMessage` (Tool-Execution-Requests bleiben unangetastet), so dass alle Konsumenten oberhalb (Engines, chat_messages-Persistierung, History-Replay, Judges) nur den finalen User-Text sehen. Entfernt werden `<think>…</think>`-Blöcke, Harmony-Kanäle und — seit 2026-10-14 — ein **verwaistes `</think>`** samt allem davor (DeepSeek V4: das Reasoning ging nach `reasoning_content`, nur das schließende Tag rutschte in den Text). Was nach außen geht, säubert sein Absender zusätzlich unbedingt (`LlmResponseSanitizer.stripUnconditional`), unabhängig vom Flag — so der Trillian-Gesprächskopf beim Posten in den Thread.
+- **`LoggingChatModel`** is always active. Writes every request/response into the `de.mhus.vance.brain.ai.trace` logger plus optionally via `LlmTraceWriter` into the `LlmTraceDocument` collection. ALWAYS sees the raw model answer including any reasoning markup or inline-emitted tool calls.
+- **`SanitizingChatModel`** processes the response in two stages:
+  1. **Message-parser stage** (if a `MessageParser` is bound, see §4.1.1): rewriting of the `AiMessage` — typically it synthesizes `ToolExecutionRequest`s from inline-emitted tool-call text (Gemma-4) or repairs malformed `function.arguments` (DeepSeek-V4).
+  2. **Think-tag strip stage** (if `modelInfo.stripThinkTags() == true`): clones the `ChatResponse` with a cleaned `AiMessage` (tool execution requests stay untouched), so that all consumers above (engines, chat_messages persistence, history replay, judges) see only the final user text. Removed are `<think>…</think>` blocks, Harmony channels and — since 2026-10-14 — an **orphaned `</think>`** together with everything before it (DeepSeek V4: the reasoning went to `reasoning_content`, only the closing tag slipped into the text). What goes outward is additionally cleaned unconditionally by its sender (`LlmResponseSanitizer.stripUnconditional`), independent of the flag — so e.g. the Trillian conversation head when posting into the thread.
 
-  Default-Verhalten (beide Flags inaktiv, kein Parser gebunden): kein Wrap, kein Overhead.
+  Default behavior (both flags inactive, no parser bound): no wrap, no overhead.
 
-**Warum nicht im Engine:** Engines (Arthur, Eddie, Ford, Marvin, …) konsumieren `response.aiMessage().text()` und `aiMessage().toolExecutionRequests()` und sollen NICHT pro Provider/Modell wissen müssen, welches Markup zu erwarten ist oder welches Modell statt strukturierter Tool-Calls Text emittiert. Sanitizer und MessageParser sind *cross-cutting* und gehören auf die Provider-Seite — analog zum Trace-Logger.
+**Why not in the engine:** engines (Arthur, Eddie, Ford, Marvin, …) consume `response.aiMessage().text()` and `aiMessage().toolExecutionRequests()` and must NOT have to know per provider/model which markup to expect or which model emits text instead of structured tool calls. Sanitizer and MessageParser are *cross-cutting* and belong on the provider side — analogous to the trace logger.
 
-**Raw-Thoughts-Capture (statt reines Verwerfen).** Die rohe Narration, die das Modell während des Turns streamt (bei Reasoning-Modellen die `<think>…</think>`-Monologe von Qwen3/DeepSeek-R1/Granite bzw. Harmony-`analysis`-Channels bei GPT-OSS), ist für den Nutzer wertvoll — er will seine live gesehenen Gedanken später nachlesen können. Statt sie zu verwerfen, akkumulieren die Engines der Structured-Action-Familie (Arthur, Eddie) den **rohen Antwort-Text jeder Loop-Iteration verbatim** pro Turn (analog zum `historyTagSink`-Muster, im `TurnReasoningBuffer`) und schreiben ihn beim Persistieren als eigenes Feld `thinking` auf die `ChatMessageDocument` — getrennt vom finalen `content` (das aus dem strukturierten Action-`message`-Feld kommt). Es wird **nichts gefiltert**: der `thinking`-Wert ist exakt der Text, den der Client hat streamen sehen. Modelle die nur den Action-Tool-Call ohne Freitext emittieren (typisch Non-Reasoning-Modelle wie Claude) liefern leeren Text → `null`, kein Feld. Der `thinking`-Inhalt geht über `ChatMessageDto`/`ChatMessageAppendedData` an die Clients; die Web-UI zeigt ihn als aufklappbaren, verbatim gerenderten "Gedanken"-Bereich unter der Antwort (siehe [web-ui.md](web-ui.md) §6.5). Wichtig: auf dem **Streaming-Pfad** greift die Strip-Stage nicht (partielle Tokens laufen roh durch), daher steht die rohe Narration für den Chat-Turn im aggregierten `aiMessage().text()` und wird dort gekapselt.
+**Raw-thoughts capture (instead of mere discarding).** The raw narration that the model streams during the turn (for reasoning models the `<think>…</think>` monologues of Qwen3/DeepSeek-R1/Granite or Harmony `analysis` channels for GPT-OSS) is valuable to the user — they want to be able to reread their live-seen thoughts later. Instead of discarding them, the engines of the structured-action family (Arthur, Eddie) accumulate the **raw answer text of every loop iteration verbatim** per turn (analogous to the `historyTagSink` pattern, in the `TurnReasoningBuffer`) and write it on persisting as a field of its own `thinking` onto the `ChatMessageDocument` — separate from the final `content` (which comes from the structured action `message` field). **Nothing is filtered**: the `thinking` value is exactly the text the client saw streamed. Models that emit only the action tool call without free text (typically non-reasoning models such as Claude) deliver empty text → `null`, no field. The `thinking` content goes via `ChatMessageDto`/`ChatMessageAppendedData` to the clients; the web UI shows it as a collapsible, verbatim-rendered "Thoughts" area under the answer (see [web-ui.md](web-ui.md) §6.5). Important: on the **streaming path** the strip stage does not apply (partial tokens pass through raw), so the raw narration for the chat turn stands in the aggregated `aiMessage().text()` and is encapsulated there.
 
-### 4.1.1 MessageParser-SPI
+### 4.1.1 MessageParser SPI
 
-Manche LLMs liefern strukturierte Tool-Calls nicht zuverlässig (Gemma-4-Familie via LM Studio/llama.cpp serialisiert sie als Text mit Gemma-internem `<|"|>`-Quote-Token; DeepSeek-V4-Pro hängt Trailing-Garbage an valide `function.arguments` an). Anstatt jeden Engine-Pfad mit Fallback-Logik zu belasten, gibt es eine kleine SPI:
+Some LLMs do not deliver structured tool calls reliably (the Gemma-4 family via LM Studio/llama.cpp serializes them as text with the Gemma-internal `<|"|>` quote token; DeepSeek-V4-Pro appends trailing garbage to valid `function.arguments`). Instead of burdening every engine path with fallback logic, there is a small SPI:
 
 ```java
 package de.mhus.vance.brain.ai.parser;
 
 public interface MessageParser {
-    String name();                          // z.B. "gemma4", "deepseek-v4"
+    String name();                          // e.g. "gemma4", "deepseek-v4"
     ChatResponse parse(ChatResponse raw);   // pure transform, no I/O
 }
 ```
 
-Konkrete `@Component`-Implementierungen (`Gemma4MessageParser`, `DeepSeekV4MessageParser`) leben unter `de.mhus.vance.brain.ai.parser`. Die `MessageParserRegistry` (auch Spring-Bean) sammelt sie by `name()`. `AbstractChatProvider.createChat` löst den Parser aus `modelInfo.messageParser()` auf und reicht ihn an `StandardAiChat` durch.
+Concrete `@Component` implementations (`Gemma4MessageParser`, `DeepSeekV4MessageParser`) live under `de.mhus.vance.brain.ai.parser`. The `MessageParserRegistry` (also a Spring bean) collects them by `name()`. `AbstractChatProvider.createChat` resolves the parser from `modelInfo.messageParser()` and passes it on to `StandardAiChat`.
 
-**Kontrakt jeder Implementierung:**
+**Contract of every implementation:**
 
-- **Pure** — keine I/O, keine Mongo-Zugriffe, keine Engine-State-Reads.
-- **Defensive** — wenn der Response bereits gut aussieht (z.B. `aiMessage().hasToolExecutionRequests() == true`), MUSS der Parser den Input verbatim zurückgeben. Die Cascade kann den Parser für ein Modell anschalten, das *meistens* den Quirk hat; gelegentliche saubere Turns müssen unverändert durchlaufen.
-- **Stateless** — Spring instanziiert eine Bean pro Parser; viele Chat-Calls laufen concurrent durch.
+- **Pure** — no I/O, no Mongo access, no engine-state reads.
+- **Defensive** — if the response already looks good (e.g. `aiMessage().hasToolExecutionRequests() == true`), the parser MUST return the input verbatim. The cascade can switch the parser on for a model that *mostly* has the quirk; occasional clean turns must pass through unchanged.
+- **Stateless** — Spring instantiates one bean per parser; many chat calls run through concurrently.
 
-**Resolution-Cascade für `messageParser`** (outermost → innermost; innermost gewinnt):
+**Resolution cascade for `messageParser`** (outermost → innermost; innermost wins):
 
 ```
-1. Project-Layer YAML    _vance/model/<provider>/<model>.yaml    (explizit)
-2. _tenant-Layer YAML    _vance/model/<provider>/<model>.yaml    (explizit)
-3. _vance-Layer YAML     _vance/model/<provider>/<model>.yaml    (explizit)
-4. Bundled per-Modell    vance-defaults/_vance/model/<...>.yaml  (explizit)
-5. Bundled Quirks-File   vance-defaults/model-quirks.yaml        (Pattern-Match by Name)
+1. Project-layer YAML     _vance/model/<provider>/<model>.yaml    (explicit)
+2. _tenant-layer YAML     _vance/model/<provider>/<model>.yaml    (explicit)
+3. _vance-layer YAML      _vance/model/<provider>/<model>.yaml    (explicit)
+4. Bundled per-model      vance-defaults/_vance/model/<...>.yaml  (explicit)
+5. Bundled quirks file    vance-defaults/model-quirks.yaml        (pattern match by name)
 6. null  (no parser — pass-through)
 ```
 
-Layer 1–4 sind die normale [§3a.3](#3a3-override-cascade)-Cascade über das `messageParser`-Feld. Layer 5 ist die **Quirks-Default-Schicht** — eine einzige Bundled-YAML mit Glob-Pattern, die provider-übergreifend gilt:
+Layers 1–4 are the normal [§3a.3](#3a3-override-cascade) cascade over the `messageParser` field. Layer 5 is the **quirks default layer** — a single bundled YAML with glob patterns that applies across providers:
 
 ```yaml
 # vance-brain/src/main/resources/vance-defaults/model-quirks.yaml
@@ -709,32 +709,32 @@ rules:
     messageParser: "gemma4"
 ```
 
-`match` ist ein case-insensitive Glob (`*` = 0+ Zeichen, `?` = 1 Zeichen) gegen den Wire-Modellnamen. Erstes Match gewinnt. Provider-agnostisch — derselbe `deepseek-v4-pro` über echtes DeepSeek, OpenRouter, lokales vLLM bekommt denselben Parser.
+`match` is a case-insensitive glob (`*` = 0+ characters, `?` = 1 character) against the wire model name. First match wins. Provider-agnostic — the same `deepseek-v4-pro` via real DeepSeek, OpenRouter, local vLLM gets the same parser.
 
-**Warum so:**
+**Why this way:**
 
-- **Zero-Config für den Default-Fall.** Neue Modelle der Gemma-4- oder DeepSeek-V4-Familie werden automatisch erkannt, ohne dass irgendwo per-Modell-YAMLs gepflegt werden müssen.
-- **Eine Stelle für „bekannte Quirks".** `model-quirks.yaml` ist mit dem Brain-Code versioniert und im Code-Review sichtbar — keine verstreuten Settings.
-- **Spezifisch schlägt allgemein.** Ein Override im per-Modell-YAML (`messageParser: null` oder ein anderer Parser-Name) gewinnt gegen das Pattern.
-- **Kein Auto-Detection im Hot-Path.** Selektion ist data-driven und einmal beim Modell-Resolve aufgelöst — kein Per-Turn-Regex-Wettlauf. Defensive `canParse`-Checks leben *innerhalb* der konkreten Parser-Implementierung, nicht im Routing.
+- **Zero config for the default case.** New models of the Gemma-4 or DeepSeek-V4 family are recognized automatically, without per-model YAMLs having to be maintained anywhere.
+- **One place for "known quirks".** `model-quirks.yaml` is versioned with the Brain code and visible in code review — no scattered settings.
+- **Specific beats general.** An override in the per-model YAML (`messageParser: null` or another parser name) wins against the pattern.
+- **No auto-detection in the hot path.** Selection is data-driven and resolved once at model resolve — no per-turn regex race. Defensive `canParse` checks live *inside* the concrete parser implementation, not in the routing.
 
-**Neuen Parser hinzufügen:**
+**Adding a new parser:**
 
-1. `@Component` unter `de.mhus.vance.brain.ai.parser` mit `MessageParser`-Implementierung.
-2. Eine Zeile in `model-quirks.yaml` mit `match`-Pattern + `messageParser`-Name (falls cross-provider).
-3. Unit-Test mit dem konkreten LLM-Output-Snippet (gerne verbatim aus Brain-Log).
+1. `@Component` under `de.mhus.vance.brain.ai.parser` with a `MessageParser` implementation.
+2. One line in `model-quirks.yaml` with a `match` pattern + `messageParser` name (if cross-provider).
+3. Unit test with the concrete LLM output snippet (gladly verbatim from the Brain log).
 
-Der `name()` wird beim Boot durch `MessageParserRegistry` validiert; unbekannte Namen in `messageParser`-Feldern produzieren eine WARN-Logzeile, aber keinen Boot-Fehler — der Response läuft dann einfach unverändert durch.
+The `name()` is validated at boot by `MessageParserRegistry`; unknown names in `messageParser` fields produce a WARN log line but no boot error — the response then simply passes through unchanged.
 
-#### 4.1.2 Request-Quirks — `outputTokenParam`, `unsupportedParams`, `reasoningEffortWhenOff`
+#### 4.1.2 Request quirks — `outputTokenParam`, `unsupportedParams`, `reasoningEffortWhenOff`
 
-Dieselbe Quirks-Datei trägt neben Response-Rewrites auch **Request**-Quirks: drei `ModelInfo`-Felder, die beschreiben, welchen Dialekt ein Modell auf dem Draht verlangt. Alle drei sind am 2026-08-10 gegen `openai:gpt-5.6-sol` verifiziert (`ModelWireProbeAiTest`, siehe unten) — jedes einzelne war ein harter HTTP 400, der den Turn killte.
+The same quirks file carries, besides response rewrites, also **request** quirks: three `ModelInfo` fields that describe which dialect a model demands on the wire. All three were verified on 2026-08-10 against `openai:gpt-5.6-sol` (`ModelWireProbeAiTest`, see below) — each single one was a hard HTTP 400 that killed the turn.
 
-**`outputTokenParam`** (`max_tokens` | `max_completion_tokens`, Default `max_tokens`) — welches Feld das Output-Cap trägt; der `OpenAiProvider` liest es beim Bau des Request-Builders. OpenAIs Reasoning-Modelle (o-Serie, gpt-5 aufwärts) lehnen `max_tokens` mit HTTP 400 ab und verlangen `max_completion_tokens`; alle anderen OpenAI-wire-Endpunkte (cortecs, LM Studio, Ollama, GLM, DeepSeek) kennen nur das historische Feld. Damit ist das eine **per-Modell-Tatsache**, kein Provider-Schalter.
+**`outputTokenParam`** (`max_tokens` | `max_completion_tokens`, default `max_tokens`) — which field carries the output cap; the `OpenAiProvider` reads it when building the request builder. OpenAI's reasoning models (o-series, gpt-5 onward) reject `max_tokens` with HTTP 400 and demand `max_completion_tokens`; all other OpenAI-wire endpoints (cortecs, LM Studio, Ollama, GLM, DeepSeek) know only the historical field. So this is a **per-model fact**, not a provider switch.
 
-**`unsupportedParams`** (Liste aus `temperature`/`top_p`/`top_k`/`frequency_penalty`/`presence_penalty`/`seed`/`stop`, Default leer) — Sampling-Knöpfe, die das Modell ablehnt. `AbstractChatProvider` nullt sie **zentral** vor `buildModels`, also für jeden Provider gleich; das Modell läuft dann auf seinen eigenen Defaults, statt die Anfrage zu verweigern. Das ist keine Kosmetik: `AiChatOptions` setzt `temperature` per Builder-Default, ein Reasoning-Modell ohne diesen Eintrag ist also in **jedem** Turn tot. Eine **leere Liste im YAML ist eine Aussage** („akzeptiert alles") und schlägt das Pattern; ein fehlendes Feld erbt es.
+**`unsupportedParams`** (list of `temperature`/`top_p`/`top_k`/`frequency_penalty`/`presence_penalty`/`seed`/`stop`, default empty) — sampling knobs that the model rejects. `AbstractChatProvider` nulls them **centrally** before `buildModels`, so the same for every provider; the model then runs on its own defaults instead of refusing the request. This is not cosmetic: `AiChatOptions` sets `temperature` by builder default, so a reasoning model without this entry is dead in **every** turn. An **empty list in the YAML is a statement** ("accepts everything") and beats the pattern; a missing field inherits it.
 
-**`reasoningEffortWhenOff`** (String, Default unset) — was gesendet wird, wenn Vance *kein* Reasoning will. Normalfall: gar nichts senden. Reasoning-native Modelle (gpt-5.x) denken aber per Default und verweigern das dann in Kombination mit Function-Tools (`"Function tools with reasoning_effort are not supported … set reasoning_effort to 'none'"`) — da jeder Engine-Turn ein Tool-Manifest trägt, muss das Aus explizit gesagt werden. Konsequenz im Katalog: die `gpt-5.6-*`-Modelle führen **bewusst keine** `thinking`-Capability, sonst könnte ein `thinking: medium`-Recipe den Pin wieder überschreiben.
+**`reasoningEffortWhenOff`** (string, default unset) — what is sent when Vance wants *no* reasoning. Normal case: send nothing at all. Reasoning-native models (gpt-5.x) however think by default and then refuse this in combination with function tools (`"Function tools with reasoning_effort are not supported … set reasoning_effort to 'none'"`) — since every engine turn carries a tool manifest, the off must be stated explicitly. Consequence in the catalog: the `gpt-5.6-*` models **deliberately carry no** `thinking` capability, otherwise a `thinking: medium` recipe could override the pin again.
 
 ```yaml
 rules:
@@ -744,24 +744,24 @@ rules:
     reasoningEffortWhenOff: "none"
 ```
 
-Cascade identisch zu `messageParser` (per-Modell-YAML schlägt Pattern schlägt Default), mit zwei Zusätzen:
+Cascade identical to `messageParser` (per-model YAML beats pattern beats default), with two additions:
 
-- **Auflösung pro Feld.** Eine Regel darf `messageParser`, `outputTokenParam` oder beides tragen; gesucht wird jeweils die erste Regel, die das *angefragte* Feld setzt. So verdeckt eine Parser-Regel keine spätere Token-Regel für dasselbe Modell.
-- **Patterns gelten auch ohne Katalog-Eintrag.** Der synthetische `ModelInfo`-Fallback für ein unbekanntes Modell durchläuft die Quirks ebenfalls — ein noch nicht katalogisiertes gpt-5-Derivat würde sonst am 400er sterben, nur weil niemand seine YAML geschrieben hat.
+- **Resolution per field.** A rule may carry `messageParser`, `outputTokenParam` or both; each time the first rule that sets the *requested* field is searched. So a parser rule does not hide a later token rule for the same model.
+- **Patterns also apply without a catalog entry.** The synthetic `ModelInfo` fallback for an unknown model also runs through the quirks — a not-yet-cataloged gpt-5 derivative would otherwise die on the 400 just because nobody wrote its YAML.
 
-**Neues Modell onboarden — `ModelWireProbeAiTest`.** Die Dialekt-Fakten oben wurden nicht geraten, sondern gemessen. `qa/ai-test/.../ModelWireProbeAiTest` (opt-in via `VANCE_MODEL_PROBE=1`) bootet ein Brain, löst das per Settings konfigurierte Default-Modell auf und feuert pro Request-Parameter **einen** Ein-Satz-Call — ohne Engine, ohne Session, ohne Tool-Manifest. Jeder Parameter ist eine eigene Testmethode, der Surefire-Report ist damit die Kompatibilitätsmatrix; die Provider-Fehlermeldung im Assert ist die Formulierung, die ins Modell-YAML gehört.
+**Onboarding a new model — `ModelWireProbeAiTest`.** The dialect facts above were not guessed but measured. `qa/ai-test/.../ModelWireProbeAiTest` (opt-in via `VANCE_MODEL_PROBE=1`) boots a Brain, resolves the default model configured via settings and fires **one** one-sentence call per request parameter — without engine, without session, without tool manifest. Every parameter is a test method of its own, so the surefire report is the compatibility matrix; the provider error message in the assert is the wording that belongs in the model YAML.
 
 ```bash
 VANCE_MODEL_PROBE=1 \
-VANCE_INIT_SETTINGS_FILE=$PWD/confidential/init-settings-<modell>.yaml \
+VANCE_INIT_SETTINGS_FILE=$PWD/confidential/init-settings-<model>.yaml \
     scripts/qa.sh ModelWireProbeAiTest
 ```
 
-Der Probe deckt die Parameter-Ebene ab; die Tool-Ebene (z.B. der `reasoning_effort`-mit-Tools-Konflikt) zeigt sich erst in einem echten Engine-Turn — dafür genügt ein kleiner E2E wie `EddieLearnAiTest` mit derselben init-settings-Datei.
+The probe covers the parameter level; the tool level (e.g. the `reasoning_effort`-with-tools conflict) shows up only in a real engine turn — a small E2E such as `EddieLearnAiTest` with the same init-settings file suffices for that.
 
-### 4.2 Provider-Implementierungs-Konvention — `AbstractChatProvider`
+### 4.2 Provider implementation convention — `AbstractChatProvider`
 
-Jeder konkrete Provider (`AnthropicProvider`, `GeminiProvider`, `OpenAiProvider`, `OllamaProvider`, `OllamaCloudProvider`, `LmStudioProvider`) erbt von `AbstractChatProvider`. Die Basisklasse hält die wiederkehrende Orchestrierung:
+Every concrete provider (`AnthropicProvider`, `GeminiProvider`, `OpenAiProvider`, `OllamaProvider`, `OllamaCloudProvider`, `LmStudioProvider`) inherits from `AbstractChatProvider`. The base class holds the recurring orchestration:
 
 ```
 final AiChat createChat(config, options):
@@ -774,24 +774,24 @@ final AiChat createChat(config, options):
   7. catch RuntimeException → AiChatException wrap
 ```
 
-Subklassen implementieren nur `buildModels(...)` (langchain4j `ChatModel`/`StreamingChatModel`-Konstruktion) und überschreiben optional `applyOptionGates(...)` für provider-spezifische Option-Transformationen (z.B. Anthropic's Capability/Cache-Kill). Provider-spezifische `@Value`-Configs (BaseURL, cacheEnabled) bleiben in der konkreten Klasse.
+Subclasses implement only `buildModels(...)` (langchain4j `ChatModel`/`StreamingChatModel` construction) and optionally override `applyOptionGates(...)` for provider-specific option transformations (e.g. Anthropic's capability/cache kill). Provider-specific `@Value` configs (base URL, cacheEnabled) stay in the concrete class.
 
-**Was das Pattern erkauft:** neue Cross-Cutting-Schichten (z.B. eine zukünftige Rate-Limiter-Decorator, ein neuer Trace-Layer) landen in **einer** Stelle (`AbstractChatProvider.createChat` oder `StandardAiChat`) statt sechsfach in jedem Provider. Konkrete Beispiele:
+**What the pattern buys:** new cross-cutting layers (e.g. a future rate-limiter decorator, a new trace layer) land in **one** place (`AbstractChatProvider.createChat` or `StandardAiChat`) instead of six times in every provider. Concrete examples:
 
-- `stripThinkTags`-Feld + `SanitizingChatModel`-Layer wurde nachgerüstet, ohne dass einer der sechs Provider eigene Logik dafür bekam.
-- `messageParser`-Feld + `MessageParserRegistry`-Lookup + Gemma-4-/DeepSeek-V4-Parser (siehe §4.1.1) wurden später ebenfalls ausschließlich in der Template-Method ergänzt — Provider-Konstruktoren bekamen nur die Registry als zusätzlichen Parameter durchgereicht.
+- The `stripThinkTags` field + `SanitizingChatModel` layer was retrofitted without any of the six providers getting logic of its own for it.
+- The `messageParser` field + `MessageParserRegistry` lookup + Gemma-4/DeepSeek-V4 parsers (see §4.1.1) were likewise added later exclusively in the template method — provider constructors only got the registry passed through as an additional parameter.
 
 ---
 
-## 5. Token-Tracking
+## 5. Token Tracking
 
-Jeder LLM-Call wird getrackt — mit Referenz auf alle Scope-Ebenen:
+Every LLM call is tracked — with a reference to all scope levels:
 
 ```yaml
 usage_record:
   id: usage_001
-  project_id: proj_5               # für Projekt-Budget-Tracking
-  team_id: team_nlp                # für Team-Budget-Tracking
+  project_id: proj_5               # for project budget tracking
+  team_id: team_nlp                # for team budget tracking
   tenant_id: tenant_acme
   session_id: sess_abc123
   thinkProcessId: tp_12
@@ -803,200 +803,200 @@ usage_record:
   tokens_output: 890
   tokens_total: 3340
   cost_usd: 0.012
-  credential_source: project       # woher kam der Key: account | project | team | tenant | local
+  credential_source: project       # where the key came from: account | project | team | tenant | local
   duration_ms: 2340
   timestamp: 2026-04-23T14:30:00
 ```
 
-> Das `usage_record`-Beispiel oben ist die frühe Skizze. Gebaut ist der zweistufige Ledger aus §9 (Tagesbilanz + Detailzeilen), ohne Account-/Team-Dimension.
+> The `usage_record` example above is the early sketch. What is built is the two-level ledger from §9 (daily balance + detail rows), without an account/team dimension.
 
-## 5a. Kostenbudgets
+## 5a. Cost Budgets
 
-**Gebaut (2026-10-16).** Ein Admin setzt für den **Tenant** und/oder ein **Projekt** ein Kostenbudget für Chat-Aufrufe: pro Tag, pro Monat und/oder absolut ab einem Startdatum. Ohne Einstellung ist alles **unbegrenzt**. Plan und Entscheidungsweg: `../../planning/archive/llm-quota.md`.
+**Built (2026-10-16).** An admin sets for the **tenant** and/or a **project** a cost budget for chat calls: per day, per month and/or absolute from a start date. Without a setting everything is **unlimited**. Plan and decision path: `../../planning/archive/llm-quota.md`.
 
-### Einheit: Geld
+### Unit: money
 
-Begrenzt wird Geld, nicht Tokens — eine Million Opus-Tokens kostet ein Vielfaches von einer Million Flash-Tokens, ein modellübergreifendes Token-Limit sagt nichts. Gezählt wird `costTotalMicros` der Tagesbilanz (§9), nur `kind: chat|embedding`; Bilder, Audio und Zem-Entscheidungen haben eigene Call-Quotas und zählen nicht ins Chat-Budget. Fehlversuche zählen nicht (der Ledger nimmt sie aus dem Betrag heraus, das Budget folgt dem Betrag).
+What is limited is money, not tokens — a million Opus tokens cost a multiple of a million Flash tokens, a cross-model token limit says nothing. What is counted is `costTotalMicros` of the daily balance (§9), only `kind: chat|embedding`; images, audio and Zem decisions have call quotas of their own and do not count into the chat budget. Failed attempts do not count (the ledger takes them out of the amount, the budget follows the amount).
 
-### Ebenen: alle müssen bestehen
+### Levels: all must pass
 
-| Ebene | Settings-Scope | gezählter Verbrauch |
+| Level | Settings scope | Counted consumption |
 |---|---|---|
-| Tenant | `_tenant` | ganzer Tenant |
-| Projekt | das Projekt (auch `_user_*`-Hubs, wenn dort gesetzt) | nur dieses Projekt |
-| User | `_tenant` (Default für alle, Override pro Login — siehe „User-Budget") | alles, was für diesen User lief, in jedem Projekt |
+| Tenant | `_tenant` | whole tenant |
+| Project | the project (also `_user_*` hubs, if set there) | only this project |
+| User | `_tenant` (default for all, override per login — see "User budget") | everything that ran for this user, in every project |
 
-Ein Call geht nur raus, solange **jede** gesetzte Grenze auf **jeder** zutreffenden Ebene noch Luft hat. Bewusst **nicht** die Cascade-Semantik „innerste gewinnt" (wie bei Fenchurch): ein Projekt kann sich nur enger fassen, das Tenant-Budget hält immer. Deshalb darf der Projekt-Admin das Projekt-Budget setzen, und `LlmBudgetService` liest die Settings **pro Scope einzeln**, nicht über die Cascade. Calls ohne Projekt zählen nur gegen das Tenant-Budget. Team- und Modell-Budgets gibt es nicht (Teams sind keine Abrechnungsebene). Die User-Ebene ist die dritte, siehe unten.
+A call goes out only as long as **every** set limit on **every** applicable level still has headroom. Deliberately **not** the cascade semantics "innermost wins" (as with Fenchurch): a project can only narrow itself, the tenant budget always holds. That is why the project admin may set the project budget, and `LlmBudgetService` reads the settings **per scope individually**, not via the cascade. Calls without a project count only against the tenant budget. There are no team and model budgets (teams are not a billing level). The user level is the third, see below.
 
 ### Settings
 
-Je Scope (`_tenant` oder Projekt), Setting-Form `_vance/setting_forms/llm-budget.yaml` (Kategorie `quotas`):
+Per scope (`_tenant` or project), setting form `_vance/setting_forms/llm-budget.yaml` (category `quotas`):
 
-| Key | Bedeutung |
+| Key | Meaning |
 |---|---|
-| `ai.llm.budget.daily` | Budget pro UTC-Tag |
-| `ai.llm.budget.monthly` | Budget pro UTC-Kalendermonat |
-| `ai.llm.budget.total` | Budget absolut … |
-| `ai.llm.budget.total-since` | … ab diesem Tag (`yyyy-MM-dd`, UTC); ohne Datum gilt `total` nicht |
-| `ai.llm.budget.currency` | Währung der Budgets, Default `USD` |
-| `ai.llm.budget.warn-percent` | Warnschwelle `1..99`, Default `80`, `0` = aus |
+| `ai.llm.budget.daily` | Budget per UTC day |
+| `ai.llm.budget.monthly` | Budget per UTC calendar month |
+| `ai.llm.budget.total` | Budget absolute … |
+| `ai.llm.budget.total-since` | … from this day on (`yyyy-MM-dd`, UTC); without a date `total` does not apply |
+| `ai.llm.budget.currency` | Currency of the budgets, default `USD` |
+| `ai.llm.budget.warn-percent` | Warning threshold `1..99`, default `80`, `0` = off |
 
-Ungesetzt, leer, `0`, negativ, außerhalb des Bereichs (mehr als 12 Vorkommastellen, z.B. `1e999999999`) oder nicht parsebar = unbegrenzt — ein Tippfehler kann ein Budget nur lockern, nie einen Tenant aussperren. Alles außer ungesetzt/leer/`0` schreibt dabei eine WARN-Zeile ins Log. Beträge werden exakt (BigDecimal) in Mikro-Einheiten gelesen, ohne die Zahl je auszuschreiben (ein Exponent wie `1e999999999` würde sonst eine Milliarde Ziffern allozieren); ein positiver Betrag unter einer Mikro-Einheit ist das kleinste Limit (1 Mikro-Einheit), nicht „unbegrenzt". Das Setting-Form lässt negative Beträge gar nicht erst durch (`integerMin: 0` auf den `number`-Feldern; der `FormValidator` wendet `integerMin`/`integerMax` auch auf `number` an und weist Zahlen mit mehr als 18 Vor- oder Nachkommastellen ab). `warn-percent` außerhalb `0..99` (also auch `100`) schaltet die Warnung **ab** statt zu kappen, mit WARN im Log: bei 100 % ist die Ablehnung selbst die Meldung, eine Schwelle dort kann nie feuern.
+Unset, empty, `0`, negative, out of range (more than 12 integer digits, e.g. `1e999999999`) or unparsable = unlimited — a typo can only loosen a budget, never lock a tenant out. Everything except unset/empty/`0` writes a WARN line into the log. Amounts are read exactly (BigDecimal) in micro-units, without ever spelling out the number (an exponent like `1e999999999` would otherwise allocate a billion digits); a positive amount below one micro-unit is the smallest limit (1 micro-unit), not "unlimited". The setting form does not let negative amounts through in the first place (`integerMin: 0` on the `number` fields; the `FormValidator` also applies `integerMin`/`integerMax` to `number` and rejects numbers with more than 18 integer or fractional digits). `warn-percent` outside `0..99` (so also `100`) switches the warning **off** instead of clamping, with a WARN in the log: at 100 % the rejection itself is the message, a threshold there can never fire.
 
-**Kein Agenten-Schreibrecht.** `ai.llm.budget.*` steht in der Default-Liste von `vance.settings.agent-write-deny-keys` (`AgentSettingKeyPolicy`) — ein Agent darf sein eigenes Budget nicht anheben; gesetzt wird es von Menschen über das Setting-Form. Zeiträume sind Kalenderfenster passend zu den `day`-Buckets; rollierende Fenster gibt es nicht. Ein `total-since` in der Zukunft gilt erst ab diesem Tag; liegt es vor dem Retention-Horizont der Tagesbilanz (`usage.retentionDays`, Default für immer), rechnet das Budget mit den vorhandenen Daten.
+**No agent write right.** `ai.llm.budget.*` is in the default list of `vance.settings.agent-write-deny-keys` (`AgentSettingKeyPolicy`) — an agent may not raise its own budget; it is set by humans via the setting form. Periods are calendar windows matching the `day` buckets; there are no rolling windows. A `total-since` in the future applies only from that day; if it lies before the retention horizon of the daily balance (`usage.retentionDays`, default forever), the budget computes with the data present.
 
-**Währung:** gezählt wird nur Verbrauch in `ai.llm.budget.currency`. Kosten in anderen Währungen werden **nie umgerechnet**; der Status weist sie als „nicht erfasst" aus. Ein Tenant auf Cortecs (EUR-Preise) setzt also `EUR`.
+**Currency:** only consumption in `ai.llm.budget.currency` is counted. Costs in other currencies are **never converted**; the status reports them as "not recorded". A tenant on Cortecs (EUR prices) therefore sets `EUR`.
 
-### User-Budget
+### User budget
 
-Ein Tenant kann den Verbrauch **pro User** begrenzen, über alle Projekte hinweg. Die Werte liegen **ausschließlich im `_tenant`-Projekt** und werden nur dort gelesen — nie aus dem eigenen `_user_<login>`-Hub, denn der User ist genau der, für den die Grenze gilt; er darf sie nicht selbst anheben (wie beim Power-Schalter, §5b). Anders als bei Tenant und Projekt gibt es hier eine Cascade: ein Default für alle, überschrieben pro Login.
+A tenant can limit consumption **per user**, across all projects. The values lie **exclusively in the `_tenant` project** and are read only there — never from the user's own `_user_<login>` hub, because the user is exactly the one the limit applies to; they must not raise it themselves (as with the power switch, §5b). Unlike tenant and project there is a cascade here: a default for all, overridden per login.
 
-| Key (in `_tenant`) | Bedeutung |
+| Key (in `_tenant`) | Meaning |
 |---|---|
-| `ai.llm.user-budget.daily` / `.monthly` / `.total` / `.total-since` / `.currency` / `.warn-percent` | Default für jeden User des Tenants; Bedeutung wie bei `ai.llm.budget.*` |
-| `ai.llm.user-budget.user.<login>.<feld>` | Override für einen Login, **feldweise**: ein genanntes Feld gewinnt, alle anderen kommen vom Default |
-| `ai.llm.user-budget.user.<login>.enabled` | `false` schaltet das User-Budget für diesen Login ab, egal was der Default sagt |
+| `ai.llm.user-budget.daily` / `.monthly` / `.total` / `.total-since` / `.currency` / `.warn-percent` | Default for every user of the tenant; meaning as for `ai.llm.budget.*` |
+| `ai.llm.user-budget.user.<login>.<field>` | Override for one login, **field by field**: a named field wins, all others come from the default |
+| `ai.llm.user-budget.user.<login>.enabled` | `false` switches the user budget off for this login, whatever the default says |
 
-Nur „aus" ist ein Ausnahmefall; es gibt keine zweite Ausnahme-Mechanik. Das gilt für Menschen und für **Trillian-Accounts** gleich: ein Trillian ist ein User (Service-Account, `user-quota.md` §5.2), das Tenant-Default trifft ihn automatisch, und wer ihn ausnehmen will, setzt `…user.<login>.enabled=false`. Ein User-Wert darf über dem Tenant-Default liegen (ein Admin hebt für einen Power-User an); eine Deckelung „nie über dem Tenant-Budget" gibt es nicht — das Tenant-Budget gilt ohnehin zusätzlich (alle Ebenen müssen bestehen).
+Only "off" is an exception case; there is no second exception mechanism. This applies to humans and to **Trillian accounts** alike: a Trillian is a user (service account, `user-quota.md` §5.2), the tenant default hits it automatically, and whoever wants to exempt it sets `…user.<login>.enabled=false`. A user value may lie above the tenant default (an admin raises it for a power user); a cap "never above the tenant budget" does not exist — the tenant budget applies additionally anyway (all levels must pass).
 
-**Wem ein Call gehört.** `CallOwnerResolver` (brain) beantwortet das an **einer** Stelle: die `userId` der Attribution, sonst der Besitzer der Session, sonst der Besitzer der Session des Prozesses. Power-Gate, Budget-Gate, Turn-Limit und Ledger fragen dort, keiner läuft Prozess → Session → User selbst. Ein Call, dessen User sich nicht bestimmen lässt, **zählt für keinen User** (für Tenant und Projekt zählt er weiter).
+**Whom a call belongs to.** `CallOwnerResolver` (brain) answers that in **one** place: the `userId` of the attribution, otherwise the owner of the session, otherwise the owner of the process's session. Power gate, budget gate, turn limit and ledger ask there, none walks process → session → user itself. A call whose user cannot be determined **counts for no user** (it continues to count for tenant and project).
 
-**Verbraucht wird einmal gebucht.** Die Tagesbilanz (`llm_usage_daily`) trägt `userId` als zusätzliche Schlüsseldimension (`_none`, wenn kein User). Es wird **nicht** zusätzlich auf den `_user_*`-Hub gebucht: dessen Projekt-Budget hätte sonst eine Doppelrolle (Eigenverbrauch des Hubs und Gesamtverbrauch des Users). Die Bucket-ID einer Zeile ohne User ist unverändert, ältere Zeilen bleiben gültig — sie gehören nur keinem User.
+**Consumption is booked once.** The daily balance (`llm_usage_daily`) carries `userId` as an additional key dimension (`_none` if no user). It is **not** additionally booked onto the `_user_*` hub: its project budget would otherwise have a double role (own consumption of the hub and total consumption of the user). The bucket ID of a row without user is unchanged, older rows stay valid — they simply belong to no user.
 
-### Zähler statt Aggregation
+### Counters instead of aggregation
 
-Das Gate liest **Zähler**, nicht die Bilanz. Je Ebene, Währung und Fenster (samt Fensterstart) gibt es einen Zähler in `VanceRedisMessagingService` — Redis in der Cloud-Edition, in-process im Single-Node-Betrieb (`LocalMessagingService`; dort ist die Zählung simuliert, es gibt ja nur einen Pod). Die Bilanz bleibt die **Wahrheit**; ein Zähler ist daraus abgeleitet:
+The gate reads **counters**, not the balance. Per level, currency and window (including window start) there is a counter in `VanceRedisMessagingService` — Redis in the cloud edition, in-process in single-node operation (`LocalMessagingService`; counting is simulated there, since there is only one pod). The balance remains the **truth**; a counter is derived from it:
 
-- **Buchen:** nachdem `LlmUsageService` den Tages-Bucket geschrieben hat, meldet er den Betrag an den `UsageBookingListener` (`LlmBudgetService`). Der addiert ihn **atomar auf jeden Zähler, der existiert** (`counterAddIfPresent`); ein fehlender Zähler bleibt fehlend.
-- **Prüfen:** fehlt ein Zähler (erste Nutzung, Redis neu gestartet, TTL abgelaufen), wird er **einmal** aus der Bilanz aufgebaut und per `counterSeedIfAbsent` gesetzt. Weil die Bilanz zuerst geschrieben wird, steckt eine Buchung, die den Aufbau überholte, schon in der Summe, und eine spätere findet den Zähler und addiert — nichts doppelt, nichts verloren.
-- **TTL: zehn Minuten, für jedes Fenster.** Ein Zähler ist eine schnelle Kopie, die Bilanz die Wahrheit; ein Zähler, der alle paar Minuten aus der Bilanz neu entsteht, kann nicht länger falsch bleiben. So heilt sich jede Abweichung selbst: eine Buchung, die einem Zähler entging (Redis-Hänger, ein Pod mit älterem Budget im Cache), ein Limit, das aus- und wieder eingeschaltet wurde, ein Aufbau, der mit einer Buchung zusammenfiel (doppelt oder verpasst — die weiche Grenze, sie hält höchstens bis zum nächsten Ablauf). Preis: eine Bilanz-Aggregation je Ebene und Fenster alle zehn Minuten statt eine je Call.
-- **Nur gesetzte Grenzen:** ein Scope ohne Limit wird gar nicht gezählt.
-- **Ausfall:** lässt sich der Zähler-Speicher nicht lesen, fällt `check` auf die Bilanz zurück (derselbe Pfad wie der Bericht), das Budget gilt also weiter; erst wenn auch die Bilanz nicht lesbar ist, wird durchgelassen (`check` wirft nie). Die Warnung im Log kommt höchstens einmal pro Minute.
-- **Ein Prozess.** Es läuft genau ein Brain; `LocalMessagingService` zählt in-process. Redis gibt es nicht und braucht es dafür nicht.
-- **Wartung (User/Projekt löschen oder umbenennen):** die Bilanzzeilen werden umgehängt (siehe User-Budget); die Zähler des alten Namens laufen von selbst ab (Geld: zehn Minuten, danach baut ein neuer Konto-Name sie aus der Bilanz ohne den Vorgänger auf; Turns: höchstens ein Fenster, bei einer Umbenennung beginnt das Fenster neu). 
+- **Booking:** after `LlmUsageService` has written the day bucket, it reports the amount to the `UsageBookingListener` (`LlmBudgetService`). That adds it **atomically to every counter that exists** (`counterAddIfPresent`); a missing counter stays missing.
+- **Checking:** if a counter is missing (first use, Redis restarted, TTL expired), it is built **once** from the balance and set via `counterSeedIfAbsent`. Because the balance is written first, a booking that overtook the build is already in the sum, and a later one finds the counter and adds — nothing doubled, nothing lost.
+- **TTL: ten minutes, for every window.** A counter is a fast copy, the balance is the truth; a counter that arises anew from the balance every few minutes cannot stay wrong for longer. So every deviation heals itself: a booking that escaped a counter (Redis hiccup, a pod with an older budget in its cache), a limit that was switched off and on again, a build that coincided with a booking (doubled or missed — the soft limit, it holds at most until the next expiry). Price: one balance aggregation per level and window every ten minutes instead of one per call.
+- **Only set limits:** a scope without a limit is not counted at all.
+- **Outage:** if the counter store cannot be read, `check` falls back to the balance (the same path as the report), so the budget continues to apply; only if the balance is not readable either is the call let through (`check` never throws). The warning in the log comes at most once per minute.
+- **One process.** Exactly one Brain runs; `LocalMessagingService` counts in-process. Redis does not exist and is not needed for it.
+- **Maintenance (deleting or renaming a user/project):** the balance rows are re-pointed (see user budget); the counters of the old name expire on their own (money: ten minutes, after which a new account name builds them from the balance without the predecessor; turns: at most one window, on a rename the window starts anew).
 
-Der **Bericht** (`status`, `GET /usage/budget`) liest weiter die Bilanz, denn er braucht, was ein Zähler nicht trägt: unbepreiste Calls und Kosten in Fremdwährungen.
+The **report** (`status`, `GET /usage/budget`) continues to read the balance, because it needs what a counter does not carry: unpriced calls and costs in foreign currencies.
 
-### Was nie gestoppt wird
+### What is never stopped
 
-- **Nullsatz-Modelle** (`pricing:` mit Rate 0, lokale Ollama/LM-Studio-Modelle) — kosten nichts. Eine Fallback-Chain, die auf so einem Modell endet, hält den Tenant arbeitsfähig, wenn das Geld weg ist.
-- **Unbepreiste Modelle** (kein `pricing:`-Block) — Kosten unbekannt, gebucht als 0, können ein Budget nicht erschöpfen. Bekanntes Schlupfloch; der Status zeigt ihre Call-Zahl, damit die Lücke sichtbar ist.
-- **Ungegatete Caller** (`LlmBudgetService.UNGATED_CALLERS`): `_compaction` und `_triage`. Sie laufen immer, ihre Kosten werden normal gebucht, die Grenze greift beim nächsten regulären Call. Eine Session, die nicht mehr verdichten kann, läuft sich am Kontextfenster tot; ein halb triagierter Report ist schlechter als ein ganzer. Eigenschaft des Callers, daher Konstante, kein Setting.
+- **Zero-rate models** (`pricing:` with rate 0, local Ollama/LM Studio models) — cost nothing. A fallback chain that ends on such a model keeps the tenant able to work when the money is gone.
+- **Unpriced models** (no `pricing:` block) — cost unknown, booked as 0, cannot exhaust a budget. A known loophole; the status shows their call count so the gap is visible.
+- **Ungated callers** (`LlmBudgetService.UNGATED_CALLERS`): `_compaction` and `_triage`. They always run, their costs are booked normally, the limit applies at the next regular call. A session that can no longer compact runs itself dead on the context window; a half-triaged report is worse than a whole one. A property of the caller, hence a constant, not a setting.
 
-### Durchsetzung
+### Enforcement
 
-`BudgetGatedChatModel` / `BudgetGatedStreamingChatModel` sitzen in der Decorator-Kette direkt **außerhalb** des Accounting-Decorators (§4.1), angehängt in `AbstractChatProvider.createChat` — derselben Stelle, an der jeder Chat vorbeikommt; kein Aufrufer kann das Gate umgehen. Vor jedem Versuch fragt der Decorator das `UsageGate` (`LlmBudgetGate` → `LlmBudgetService.check`). Eine Ablehnung erreicht den Provider nie und bucht nichts.
+`BudgetGatedChatModel` / `BudgetGatedStreamingChatModel` sit in the decorator chain directly **outside** the accounting decorator (§4.1), attached in `AbstractChatProvider.createChat` — the same place every chat passes through; no caller can bypass the gate. Before every attempt the decorator asks the `UsageGate` (`LlmBudgetGate` → `LlmBudgetService.check`). A rejection never reaches the provider and books nothing.
 
-**Embeddings** zählen ins Budget, also gehen sie durch dasselbe Gate: `EmbeddingModelService.createEmbeddingModel(config, attribution)` hängt `BudgetGatedEmbeddingModel` an, das vor jedem `embed`/`embedAll` `UsageGate.admit` fragt. Embedding-Modelle haben (noch) keinen Katalog-Eintrag und damit keine Rate — `RagService` bucht sie unbepreist, und das Gate urteilt mit demselben Snapshot, lässt sie also nach der Regel für unbepreiste Modelle durch. Sobald Embeddings eine Rate tragen, greift das Gate ohne Änderung am Aufrufer.
+**Embeddings** count into the budget, so they go through the same gate: `EmbeddingModelService.createEmbeddingModel(config, attribution)` attaches `BudgetGatedEmbeddingModel`, which asks `UsageGate.admit` before every `embed`/`embedAll`. Embedding models have (yet) no catalog entry and thereby no rate — `RagService` books them unpriced, and the gate judges with the same snapshot, so lets them pass by the rule for unpriced models. As soon as embeddings carry a rate, the gate applies without a change to the caller.
 
-**Weiche Grenze.** Chat-Kosten sind erst nach dem Call bekannt, eine Reservierung wie bei Fenchurch/Hotblack geht nicht. Geprüft wird der bisher gebuchte Verbrauch: der Call, der die Grenze überschreitet, läuft noch zu Ende, und parallel laufende Calls können sie gleichzeitig passieren.
+**Soft limit.** Chat costs are known only after the call, a reservation as with Fenchurch/Hotblack does not work. What is checked is the consumption booked so far: the call that exceeds the limit still runs to completion, and concurrently running calls can pass it at the same time.
 
-**Was gecacht ist, was nicht.** Die Grenzen (Settings) liegen 30 s im Cache — ein erhöhtes Budget wirkt also binnen 30 s, ohne Invalidierung über Pods. Der Verbrauch kommt aus den Zählern (siehe oben), nicht aus einem Cache: eine Buchung ist für den nächsten Check sofort sichtbar, auf jedem Pod — ein gecachter Verbrauch würde nach dem Erschöpfen eine ganze Salve von Calls durchlassen. Nur der **Bericht** liest die Bilanz, und dort liegen die abgeschlossenen Tage (`[Fensterstart, gestern]`) pro Ebene und Fensterstart 5 min im Cache, damit ein Monats- oder Absolut-Budget nicht bei jedem Aufruf seine ganze Historie neu summiert.
+**What is cached, what is not.** The limits (settings) lie 30 s in the cache — a raised budget therefore takes effect within 30 s, without invalidation across pods. Consumption comes from the counters (see above), not from a cache: a booking is immediately visible to the next check, on every pod — a cached consumption would let a whole salvo of calls through after exhaustion. Only the **report** reads the balance, and there the completed days (`[window start, yesterday]`) lie in the cache per level and window start for 5 min, so that a monthly or absolute budget does not re-sum its whole history on every call.
 
-**Fehlerfall.** `check` wirft nie: ein Budget, das sich nicht lesen lässt, blockiert nicht (WARN im Log) — ein kaputter Settings-Read darf den Chat nicht abschalten.
+**Failure case.** `check` never throws: a budget that cannot be read does not block (WARN in the log) — a broken settings read must not switch off the chat.
 
-### Ablehnung und Resilience-Schicht
+### Rejection and resilience layer
 
-Die Ablehnung ist `LlmBudgetExceededException extends NonRetriableException` (langchain4j). Der typisierte Marker schlägt die Textmuster der `RetryPolicy` (dort steht `quota`): **kein Retry** desselben Modells, aber **Weiterschalten** der Fallback-Chain — das nächste Modell kann ein Nullsatz-Modell sein und durchgehen. Ist die Chain erschöpft und war die letzte Ursache eine Ablehnung, reichen `ResilientChatModel`/`ResilientStreamingChatModel` sie **unverpackt** durch statt als „All N chain entries exhausted" — die Meldung ist die Antwort, nicht ein Provider-Fehler.
+The rejection is `LlmBudgetExceededException extends NonRetriableException` (langchain4j). The typed marker beats the text patterns of the `RetryPolicy` (where `quota` stands): **no retry** of the same model, but **advancing** the fallback chain — the next model may be a zero-rate model and go through. If the chain is exhausted and the last cause was a rejection, `ResilientChatModel`/`ResilientStreamingChatModel` pass it through **unwrapped** instead of as "All N chain entries exhausted" — the message is the answer, not a provider error.
 
-Die Meldung ist englisch und nennt Ebene, Fenster, Verbrauch, Limit und das Setting: `Project 'research' LLM budget exhausted: 50.12 of 50.00 USD this month. Ask a project admin to raise 'ai.llm.budget.monthly'.` Auf **Tenant-Ebene ohne Beträge** (`Tenant LLM budget exhausted this month. Ask a tenant admin to raise 'ai.llm.budget.monthly'.`): die Meldung erreicht jede Session des Tenants, der Verbrauch des ganzen Tenants ist aber nur für Tenant-Admins (dieselbe Linie wie `GET /usage/budget`). Die Tenant-Warnung nennt nur den Anteil in Prozent. Im Chat-Turn endet sie als Turn-Fehler beim Client (`Engine turn failed: …`); der Prozess bleibt nicht `RUNNING`.
+The message is English and names level, window, consumption, limit and the setting: `Project 'research' LLM budget exhausted: 50.12 of 50.00 USD this month. Ask a project admin to raise 'ai.llm.budget.monthly'.` On **tenant level without amounts** (`Tenant LLM budget exhausted this month. Ask a tenant admin to raise 'ai.llm.budget.monthly'.`): the message reaches every session of the tenant, but the consumption of the whole tenant is only for tenant admins (the same line as `GET /usage/budget`). The tenant warning names only the share in percent. In a chat turn it ends as a turn error at the client (`Engine turn failed: …`); the process does not stay `RUNNING`.
 
-### Warnung und Hinweis
+### Warning and notice
 
-Die erste Warnung (ab `warn-percent`) und die erste Ablehnung pro Ebene, Fenster und Zeitraum gehen als `NOTIFY` an die **Session, deren Call es bemerkt** (Severity `WARN` bzw. `ERROR`), plus eine WARN-Zeile im Log — einmal pro Pod. Die Admins einer Ebene werden **nicht** direkt angeschrieben: die Permission-SPI listet bewusst nicht, wer ein Recht hält. Kein automatischer Wechsel auf ein Light-Modell bei 95 % (frühere Skizze); wer weiterarbeiten will, hängt ein Nullsatz-Modell in die Fallback-Chain.
+The first warning (from `warn-percent`) and the first rejection per level, window and period go as `NOTIFY` to the **session whose call notices it** (severity `WARN` or `ERROR`), plus a WARN line in the log — once per pod. The admins of a level are **not** written to directly: the permission SPI deliberately does not list who holds a right. No automatic switch to a light model at 95 % (earlier sketch); whoever wants to keep working hangs a zero-rate model into the fallback chain.
 
-### Turn-Limit (5 h / 240 Nachrichten)
+### Turn limit (5 h / 240 messages)
 
-Eine **zweite, unabhängige** Grenze pro User: wie viele **Turns** (Nachrichten, die einen Agenten wecken) er in einem gleitenden Fenster starten darf — Default-Fenster fünf Stunden. Sie teilt mit dem Geld-Budget Identität (`CallOwnerResolver`) und Zähler-Speicher, sonst nichts; eine kann gesetzt sein ohne die andere, jede hat ihre eigene Meldung. Gezählt wird **einmal pro Turn**, nicht pro Modell-Call, und im Brain — nicht in Iris.
+A **second, independent** limit per user: how many **turns** (messages that wake an agent) they may start in a sliding window — default window five hours. It shares with the money budget identity (`CallOwnerResolver`) and counter store, nothing else; one can be set without the other, each has its own message. Counted **once per turn**, not per model call, and in the Brain — not in Iris.
 
-Settings, ebenfalls nur in `_tenant` gelesen, mit derselben Cascade wie das User-Budget:
+Settings, likewise read only in `_tenant`, with the same cascade as the user budget:
 
-| Key (in `_tenant`) | Bedeutung |
+| Key (in `_tenant`) | Meaning |
 |---|---|
-| `ai.llm.turn-limit.max-turns` | Turns pro Fenster; ungesetzt/`0`/ungültig = unbegrenzt |
-| `ai.llm.turn-limit.window-minutes` | Fensterlänge in Minuten, Default `300`, `1..44640` |
-| `ai.llm.turn-limit.user.<login>.max-turns` / `.window-minutes` | Override für einen Login, feldweise |
-| `ai.llm.turn-limit.user.<login>.enabled` | `false` schaltet das Limit für diesen Login ab (auch für einen Trillian) |
+| `ai.llm.turn-limit.max-turns` | Turns per window; unset/`0`/invalid = unlimited |
+| `ai.llm.turn-limit.window-minutes` | Window length in minutes, default `300`, `1..44640` |
+| `ai.llm.turn-limit.user.<login>.max-turns` / `.window-minutes` | Override for one login, field by field |
+| `ai.llm.turn-limit.user.<login>.enabled` | `false` switches the limit off for this login (also for a Trillian) |
 
-**Wo gezählt wird** (`TurnLimitService.admit`, vor dem Annehmen): der WebSocket-Steer (`ProcessSteerHandler`, nur eine an den Agenten adressierte Nachricht — eine Hintergrundnachricht im Mehrnutzer-Chat weckt ihn nicht), die erste Nachricht beim Session-Bootstrap (abgelehnt, **bevor** etwas angelegt wird), ein Trillian, der in seinen eigenen Sessions spricht (`TrillianOwnSessions.deliver`; eine Nachricht an einen Menschen zählt nicht), und die Tools `trillian_session_send` / `trillian_session_create` (die Nachricht ist ein Turn des Absenders; abgelehnt, bevor die Session entsteht). **Nicht gezählt** werden Nachrichten, die ein Agent an andere Agenten schickt (Eddie `project_chat_send`, `process_steer`, `process_spawn`, Skill- und Guard-Injektionen): das ist die interne Arbeit eines Turns, kein Turn des Users — sonst verbrauchte ein Auftrag mit Verteilung auf zehn Worker zehn Nachrichten. Das Geld-Budget bleibt dort die Grenze. Eine Ablehnung ist `429` bzw. ein Tool-Fehler mit Text: `Turn limit reached: 240 of 240 turns within 5 h. The next turn is possible from about 14:35 UTC. …`.
+**Where counted** (`TurnLimitService.admit`, before accepting): the WebSocket steer (`ProcessSteerHandler`, only a message addressed to the agent — a background message in a multi-user chat does not wake it), the first message at session bootstrap (rejected **before** anything is created), a Trillian speaking in its own sessions (`TrillianOwnSessions.deliver`; a message to a human does not count), and the tools `trillian_session_send` / `trillian_session_create` (the message is a turn of the sender; rejected before the session is created). **Not counted** are messages that an agent sends to other agents (Eddie `project_chat_send`, `process_steer`, `process_spawn`, skill and guard injections): that is the internal work of a turn, not a turn of the user — otherwise an order distributed across ten workers would consume ten messages. The money budget remains the limit there. A rejection is `429` or a tool error with text: `Turn limit reached: 240 of 240 turns within 5 h. The next turn is possible from about 14:35 UTC. …`.
 
-**Zählung.** Ein gleitendes Fenster aus höchstens 60 Bucket-Zählern pro User (`quota:turns:<login>:<bucket>`), jeder mit der Fensterlänge als TTL; ein Check liest sie in **einem** Roundtrip (`counterGetMany`, MGET) und zählt nur, wenn er durchlässt (eine abgelehnte Nachricht verbraucht nichts). Das Fenster ist auf einen Bucket genau (bei 5 h: 5 Minuten): der älteste Bucket fällt als Ganzes heraus, ein Turn verlässt die Zählung also bis zu einen Bucket **früher** als das Fenster sagt, nie später; die Länge wird auf ganze Buckets aufgerundet. Wer `window-minutes` ändert, ändert die Bucket-Größe — die Zähler der alten Größe werden nicht mehr gelesen, das Fenster beginnt neu. Weich: zwei gleichzeitige Turns können beide den letzten freien Platz bekommen. **Anzeige.** `GET /me` trägt den eigenen Stand als `status.turnQuota` (`used`, `limit`, `windowMinutes`, `resetsInSeconds`; fehlt, wenn kein Limit gilt, für den User abgeschaltet ist oder der Zähler nicht lesbar ist). Berechnet aus denselben Zählern wie die Zulassung, **ohne** einen Turn zu zählen (`TurnLimitService.usage`), und nur für den Aufrufer selbst. Das Web-UI zeigt ihn als Balken „Messages“ an der Chat-Kachel (`storage-quota.md`, Chat-Tile). Iris kennt weder das 5-Stunden-Fenster noch ein Request-Limit mehr; die frühere Anzeige daraus (`providerQuota.window*`/`requests*`) entfällt. Das 5-Stunden-**Geld**-Kontingent, das Iris früher hatte, ist das Session-Limit (nächster Abschnitt); das Turn-Limit ist der reine Spamschutz.
+**Counting.** A sliding window of at most 60 bucket counters per user (`quota:turns:<login>:<bucket>`), each with the window length as TTL; a check reads them in **one** round trip (`counterGetMany`, MGET) and counts only if it lets through (a rejected message consumes nothing). The window is accurate to one bucket (at 5 h: 5 minutes): the oldest bucket drops out as a whole, so a turn leaves the count up to one bucket **earlier** than the window says, never later; the length is rounded up to whole buckets. Whoever changes `window-minutes` changes the bucket size — the counters of the old size are no longer read, the window starts anew. Soft: two concurrent turns can both get the last free slot. **Display.** `GET /me` carries the own standing as `status.turnQuota` (`used`, `limit`, `windowMinutes`, `resetsInSeconds`; missing if no limit applies, it is switched off for the user, or the counter is not readable). Computed from the same counters as admission, **without** counting a turn (`TurnLimitService.usage`), and only for the caller themselves. The web UI shows it as a "Messages" bar on the chat tile (`storage-quota.md`, chat tile). Iris knows neither the 5-hour window nor a request limit any more; the earlier display from it (`providerQuota.window*`/`requests*`) is dropped. The 5-hour **money** quota that Iris used to have is the session limit (next section); the turn limit is the pure spam protection.
 
-Es gibt keine Bilanz dahinter — gehen die Zähler verloren (Redis-Neustart), beginnt das Fenster neu, was für ein Rate-Limit der richtige Fehlerfall ist. Ein nicht lesbarer Zähler blockiert nicht (fail-open, WARN).
+There is no balance behind it — if the counters are lost (Redis restart), the window starts anew, which is the right failure case for a rate limit. A counter that is not readable does not block (fail-open, WARN).
 
-### Session-Limit (5 h Kontingent)
+### Session limit (5 h quota)
 
-Eine **dritte, unabhängige** Grenze pro User, in Geld: wie viel er innerhalb **einer Sitzung** für bepreiste Chat-Calls ausgeben darf. Eine Sitzung beginnt mit dem **ersten bepreisten Call** des Users und endet **genau ein Fenster später** (Default fünf Stunden, `ai.llm.session-limit.window-minutes`); der nächste bepreiste Call danach beginnt die nächste. Das ist das Session-Limit eines Plans (Claude, Langdock), kein gleitendes Fenster: der User sieht es auslaufen und wiederkommen. Es verhindert, dass ein User — mit einem teuren Modell oder einem Agenten in der Schleife — das Monatskontingent in kurzer Zeit verbraucht, und dient damit auch als Bremse für Agenten (Trillian-Accounts sind User und fallen darunter). Das **Monatskontingent** bleibt Sache des Tenants und des Providers (Iris); Iris kennt weder ein Fenster noch den User.
+A **third, independent** limit per user, in money: how much they may spend on priced chat calls within **one session**. A session begins with the user's **first priced call** and ends **exactly one window later** (default five hours, `ai.llm.session-limit.window-minutes`); the next priced call after that begins the next one. This is the session limit of a plan (Claude, Langdock), not a sliding window: the user sees it expire and come back. It prevents a user — with an expensive model or an agent in a loop — from consuming the monthly quota in a short time, and thereby also serves as a brake for agents (Trillian accounts are users and fall under it). The **monthly quota** remains a matter of the tenant and the provider (Iris); Iris knows neither a window nor the user.
 
-Settings, nur in `_tenant` gelesen, mit derselben Cascade wie Turn-Limit und User-Budget:
+Settings, read only in `_tenant`, with the same cascade as turn limit and user budget:
 
-| Key (in `_tenant`) | Bedeutung |
+| Key (in `_tenant`) | Meaning |
 |---|---|
-| `ai.llm.session-limit.amount` | Betrag je Sitzung (`12.5`); ungesetzt/`0`/negativ/ungültig = unbegrenzt |
-| `ai.llm.session-limit.currency` | ISO-Code, in dem der Betrag steht, Default wie bei den Budgets; nur Kosten in dieser Währung zählen |
-| `ai.llm.session-limit.window-minutes` | Länge der Sitzung in Minuten, Default `300`, `1..44640` |
-| `ai.llm.session-limit.user.<login>.amount` / `.currency` / `.window-minutes` | Override für einen Login, feldweise |
-| `ai.llm.session-limit.user.<login>.enabled` | `false` schaltet das Limit für diesen Login ab |
+| `ai.llm.session-limit.amount` | Amount per session (`12.5`); unset/`0`/negative/invalid = unlimited |
+| `ai.llm.session-limit.currency` | ISO code in which the amount is stated, default as for the budgets; only costs in this currency count |
+| `ai.llm.session-limit.window-minutes` | Length of the session in minutes, default `300`, `1..44640` |
+| `ai.llm.session-limit.user.<login>.amount` / `.currency` / `.window-minutes` | Override for one login, field by field |
+| `ai.llm.session-limit.user.<login>.enabled` | `false` switches the limit off for this login |
 
-**Durchsetzung.** `LlmBudgetGate` fragt nach dem Budget `SessionLimitService.check`: ist die Sitzung verbraucht, ist die Ablehnung eine `LlmBudgetExceededException` (kein Retry, Weiterschalten der Fallback-Chain — wie beim Budget) mit dem Text `Session limit reached: 5.20 of 5.00 EUR within 5 h. A new session can start from about 14:35 UTC. Ask a tenant admin to raise 'ai.llm.session-limit.amount'.` Wie beim Budget gilt: Nullsatz- und unbepreiste Modelle und die ungegateten Caller (`_compaction`, `_triage`) laufen weiter. Die erste Ablehnung je Sitzung geht als `NOTIFY` an die Session, die sie bemerkt.
+**Enforcement.** After the budget, `LlmBudgetGate` asks `SessionLimitService.check`: if the session is used up, the rejection is a `LlmBudgetExceededException` (no retry, advancing the fallback chain — as with the budget) with the text `Session limit reached: 5.20 of 5.00 EUR within 5 h. A new session can start from about 14:35 UTC. Ask a tenant admin to raise 'ai.llm.session-limit.amount'.` As with the budget: zero-rate and unpriced models and the ungated callers (`_compaction`, `_triage`) keep running. The first rejection per session goes as `NOTIFY` to the session that notices it.
 
-**Zählung.** Zwei Zähler je User in `VanceRedisMessagingService` — `quota:session:<login>:used` (Mikro-Einheiten) und `quota:session:<login>:start` (Epoch-Sekunden) — beide mit der Fensterlänge als TTL. Der erste gebuchte Call legt sie an (`counterSeedIfAbsent`), jeder weitere addiert auf `used` (`counterAddIfPresent`), **ohne** die Laufzeit zu verlängern: die Sitzung endet genau ein Fenster nach ihrem Beginn, egal was dazwischen geschah. Gebucht wird aus `LlmBudgetService.onCostBooked`, also aus derselben Quelle wie das User-Budget. Anders als das Budget hat die Sitzung **kein Ledger dahinter** — sie ist keine Abrechnungsperiode —; gehen die Zähler verloren (Redis-Neustart), beginnt eine neue Sitzung. Weich: der Call, der das Limit überschreitet, läuft zu Ende, und zwei gleichzeitige Calls können beide durch.
+**Counting.** Two counters per user in `VanceRedisMessagingService` — `quota:session:<login>:used` (micro-units) and `quota:session:<login>:start` (epoch seconds) — both with the window length as TTL. The first booked call creates them (`counterSeedIfAbsent`), every further one adds to `used` (`counterAddIfPresent`), **without** extending the runtime: the session ends exactly one window after its start, whatever happened in between. Booking comes from `LlmBudgetService.onCostBooked`, i.e. from the same source as the user budget. Unlike the budget the session has **no ledger behind it** — it is not a billing period —; if the counters are lost (Redis restart), a new session begins. Soft: the call that exceeds the limit runs to completion, and two concurrent calls can both get through.
 
-**Anzeige.** `GET /me` trägt den eigenen Stand als `status.sessionQuota` (`usedMicros`, `limitMicros`, `currency`, `windowMinutes`, `resetsInSeconds`; fehlt, wenn kein Limit gilt, für den User abgeschaltet ist oder der Zähler nicht lesbar ist). Das Web-UI zeigt ihn als Balken „Session“ an der Chat-Kachel (`storage-quota.md`). Umbenennen und Löschen eines Users nehmen die Overrides mit (`LlmQuotaOverrideService`).
+**Display.** `GET /me` carries the own standing as `status.sessionQuota` (`usedMicros`, `limitMicros`, `currency`, `windowMinutes`, `resetsInSeconds`; missing if no limit applies, it is switched off for the user, or the counter is not readable). The web UI shows it as a "Session" bar on the chat tile (`storage-quota.md`). Renaming and deleting a user take the overrides along (`LlmQuotaOverrideService`).
 
 ### Status
 
-`GET /brain/{tenant}/usage/budget[?projectId=…]` → Liste von `LlmBudgetStatusDto` (Projekt-Ebene zuerst, dann Tenant), je Ebene die heute geltenden Fenster mit `limit`, `used`, `percent`, `exhausted`, `warning`, `unpricedCalls` und den nicht erfassten Fremdwährungsbeträgen. Ohne `projectId`: Tenant-`ADMIN`. Mit `projectId`: Projekt-`ADMIN` genügt; die Tenant-Ebene (sie trägt den Verbrauch des ganzen Tenants) kommt nur für Tenant-Admins mit. Eine Ebene ohne Limit erscheint mit leerer Fensterliste — „unbegrenzt" ist eine Antwort. Die User-Ebene (`LlmBudgetService.status(tenant, project, user)`) liefert der Service bereits; der REST-Endpunkt und die UI zeigen sie noch nicht. Die Web-UI zeigt die Tenant-Ebene als Karte „Cost budget" im Insights-Tab „Usage & Cost".
+`GET /brain/{tenant}/usage/budget[?projectId=…]` → list of `LlmBudgetStatusDto` (project level first, then tenant), per level the windows applying today with `limit`, `used`, `percent`, `exhausted`, `warning`, `unpricedCalls` and the unrecorded foreign-currency amounts. Without `projectId`: tenant `ADMIN`. With `projectId`: project `ADMIN` suffices; the tenant level (it carries the consumption of the whole tenant) comes along only for tenant admins. A level without a limit appears with an empty window list — "unlimited" is an answer. The user level (`LlmBudgetService.status(tenant, project, user)`) is already delivered by the service; the REST endpoint and the UI do not show it yet. The web UI shows the tenant level as a "Cost budget" card in the Insights tab "Usage & Cost".
 
-## 5b. Power-Schalter (Not-Aus)
+## 5b. Power Switch (Emergency Stop)
 
-Ein Tenant-Admin schaltet den LLM-Zugriff ab — für den **ganzen Tenant** oder für **einzelne User**. Kein Budget, sondern ein Not-Aus: aus heißt aus.
+A tenant admin switches off LLM access — for the **whole tenant** or for **individual users**. Not a budget, but an emergency stop: off means off.
 
-### Keine Ausnahmen
+### No exceptions
 
-Anders als das Budget (§5a „Was nie gestoppt wird") lässt ein ausgeschalteter Schalter **nichts** durch: weder Compaction noch Triage, weder Nullsatz- noch lokale Modelle. Erfasst sind Chat (sync + streaming), Embeddings, Bild (Fenchurch), Audio (Hotblack) und Entscheidungen (Zem). Ein Not-Aus mit Ausnahmeliste wäre eine Kostenbremse.
+Unlike the budget (§5a "What is never stopped"), a switched-off switch lets **nothing** through: neither compaction nor triage, neither zero-rate nor local models. Covered are chat (sync + streaming), embeddings, image (Fenchurch), audio (Hotblack) and decisions (Zem). An emergency stop with an exception list would be a cost brake.
 
-### Speicherung
+### Storage
 
-Im `_tenant`-Projekt des Tenants, als Settings — **nur der Aus-Zustand wird geschrieben**, „an" ist die Abwesenheit:
+In the tenant's `_tenant` project, as settings — **only the off state is written**, "on" is the absence:
 
-| Key | Bedeutung |
+| Key | Meaning |
 |---|---|
-| `llm.power.enabled` = `false` | Hauptschalter des Tenants aus |
-| `llm.power.user.<login>` = `false` | Schalter dieses Users aus |
+| `llm.power.enabled` = `false` | Main switch of the tenant off |
+| `llm.power.user.<login>` = `false` | Switch of this user off |
 
-Einschalten löscht den Key. Ein Key pro User statt einer Liste in einem Setting: zwei Admins, die gleichzeitig zwei User schalten, schreiben zwei Dokumente statt sich gegenseitig zu überschreiben. Gelesen wird **direkt** im `_tenant`, nie über die User-Kaskade — sonst könnte ein Wert im eigenen `_user_<login>` den Schalter überdecken, und genau der User darf ihn nicht wieder einschalten. Die Beschreibung des Settings hält fest, wer ausgeschaltet hat; die Zeit ist `updatedAt`. Speicher-Service: `LlmPowerService` (vance-shared).
+Switching on deletes the key. One key per user instead of a list in one setting: two admins who switch two users at the same time write two documents instead of overwriting each other. Reading happens **directly** in `_tenant`, never via the user cascade — otherwise a value in the own `_user_<login>` could cover the switch, and exactly that user must not switch it on again. The setting's description records who switched off; the time is `updatedAt`. Storage service: `LlmPowerService` (vance-shared).
 
-### Durchsetzung
+### Enforcement
 
-`LlmPowerGate` ist ein `UsageGate` und sitzt in `UsageGateChain` (`@Primary`) **vor** dem Budget-Gate: eine Ablehnung nennt den Schalter, nicht das Budget, und die Budget-Aggregation läuft für einen Call nicht, der ohnehin nicht rausgeht. Chat und Embeddings erreichen das Gate über die Decorator-Kette (§5a „Durchsetzung"); Fenchurch, Hotblack und Zem fragen `LlmPowerGate.refusal` am eigenen Eingang und melden die Ablehnung über ihren eigenen Fehlertyp (`DISABLED`).
+`LlmPowerGate` is a `UsageGate` and sits in `UsageGateChain` (`@Primary`) **before** the budget gate: a rejection names the switch, not the budget, and the budget aggregation does not run for a call that does not go out anyway. Chat and embeddings reach the gate via the decorator chain (§5a "Enforcement"); Fenchurch, Hotblack and Zem ask `LlmPowerGate.refusal` at their own entrance and report the rejection via their own error type (`DISABLED`).
 
-**Wer der User ist.** Der Tenant-Schalter braucht nur den Tenant. Für den User-Schalter trägt `CallAttribution` ein optionales `userId` (gesetzt von LightLlm; Fenchurch und Hotblack reichen den User ihres Requests direkt an `refusal`); fehlt es, löst das Gate den User über die Session bzw. den Prozess → Session auf (Session-Owner) und merkt sich die Antwort. Der Lookup passiert **nur**, solange im Tenant mindestens ein User aus ist. Ein Call ohne User, Session und Prozess (Scheduler, Hooks, Hintergrund-Dienste) unterliegt nur dem Hauptschalter. Die Auflösung Session/Prozess → Owner wird höchstens 5 min gemerkt (begrenzter Cache) — ein umbenannter Login fällt damit von selbst heraus.
+**Who the user is.** The tenant switch needs only the tenant. For the user switch `CallAttribution` carries an optional `userId` (set by LightLlm; Fenchurch and Hotblack pass the user of their request directly to `refusal`); if it is missing, the gate resolves the user via the session or the process → session (session owner) and remembers the answer. The lookup happens **only** as long as at least one user in the tenant is off. A call without user, session and process (scheduler, hooks, background services) is subject only to the main switch. The resolution session/process → owner is remembered for at most 5 min (bounded cache) — a renamed login thereby drops out on its own.
 
-**Bekannte Lücke: Multi-User-Sessions.** Weil der User über den Session-Owner aufgelöst wird, gilt in einer Session mit `allowMultipleClients` der Schalter des **Owners** für alle Teilnehmer: ein abgeschalteter Teilnehmer, der nicht Owner ist, löst in fremden Sessions weiter Calls aus. Schließen lässt sich das nur, wenn die Engines den Absender des Turns ([multi-user-sessions](multi-user-sessions.md), Sender-Identity) als `CallAttribution.userId` mitgeben — der Tenant-Hauptschalter ist davon nicht betroffen.
+**Known gap: multi-user sessions.** Because the user is resolved via the session owner, in a session with `allowMultipleClients` the switch of the **owner** applies to all participants: a switched-off participant who is not the owner continues to trigger calls in foreign sessions. This can be closed only if the engines pass the sender of the turn ([multi-user-sessions](multi-user-sessions.md), sender identity) as `CallAttribution.userId` — the tenant main switch is not affected.
 
-**Zem.** `ZemService` fragt den Schalter in `prepare` (mit dem User des Requests) **und** vor jedem Provider-Call in `decide` — ein einmal vorbereiteter Wowbagger-Bulk-Lauf stoppt also beim nächsten Record, nicht erst beim nächsten Lauf.
+**Zem.** `ZemService` asks the switch in `prepare` (with the user of the request) **and** before every provider call in `decide` — a once-prepared Wowbagger bulk run therefore stops at the next record, not only at the next run.
 
-**Ablehnung.** `LlmPowerOffException extends NonRetriableException`. Anders als die Budget-Ablehnung schaltet sie die Fallback-Chain **nicht** weiter — der Schalter gilt für jedes Modell, also bricht `ResilientChatModel`/`ResilientStreamingChatModel` sofort ab und reicht sie unverpackt durch. Die Meldung nennt den Schalter und dass ein Tenant-Admin ihn unter Insights > Power wieder einschaltet. Ein Call, der schon auf dem Draht ist, läuft zu Ende.
+**Rejection.** `LlmPowerOffException extends NonRetriableException`. Unlike the budget rejection it does **not** advance the fallback chain — the switch applies to every model, so `ResilientChatModel`/`ResilientStreamingChatModel` abort immediately and pass it through unwrapped. The message names the switch and that a tenant admin switches it on again under Insights > Power. A call that is already on the wire runs to completion.
 
-### Cache und Wirkzeit
+### Cache and effect time
 
-Der Zustand wird bei jedem Versuch gefragt, Retries eingeschlossen. `LlmPowerSwitch` hält ihn pro Tenant im RAM; nur der allererste Call eines Tenants auf einem Pod liest synchron. Ein Hintergrund-Tick lädt alle gehaltenen Tenants neu — per **Cron auf der Wanduhr** (`vance.llm.power.refresh-cron`, Default `0 * * * * *`, also Sekunde 00 jeder Minute), nicht als Delay seit dem Boot: so ticken alle Pods im selben Moment, und die UI weiß, wann eine Änderung überall angekommen ist. Ein Tenant, der 10 min nicht gefragt wurde, fällt aus dem Cache. Der Tick läuft auf einem **eigenen** Single-Thread-Scheduler mit Cron in **UTC** (nicht auf dem geteilten Spring-Scheduler, wo andere Jobs ihn über die Prüf-Toleranz hinaus verzögern könnten). Jeder Ladevorgang trägt eine fortlaufende Nummer; ein langsamer Refresh überschreibt nie einen neueren Stand aus dem Schreibpfad.
+The state is asked on every attempt, retries included. `LlmPowerSwitch` holds it per tenant in RAM; only the very first call of a tenant on a pod reads synchronously. A background tick reloads all held tenants — by **cron on the wall clock** (`vance.llm.power.refresh-cron`, default `0 * * * * *`, i.e. second 00 of every minute), not as a delay since boot: so all pods tick at the same moment, and the UI knows when a change has arrived everywhere. A tenant that has not been asked for 10 min drops out of the cache. The tick runs on a **separate** single-thread scheduler with cron in **UTC** (not on the shared Spring scheduler, where other jobs might delay it beyond the check tolerance). Every load carries a running number; a slow refresh never overwrites a newer state from the write path.
 
-- Auf dem Pod, der die Änderung schreibt: **sofort** (der Schreibpfad lädt neu).
-- Auf allen anderen Pods: mit dem nächsten Tick.
-- User-Wartung: der Handler `llm-power-user-switch` (user-maintenance) löscht `llm.power.user.<login>` beim `user delete` und trägt ihn beim `user rename` zum neuen Login — ein Rename schaltet einen abgeschalteten User nicht wieder ein.
-- Fehlschlagender Refresh: der letzte bekannte Zustand bleibt — ein Mongo-Schluckauf schaltet weder ab noch wieder ein. Fehlschlagender **erster** Load: der Call geht durch und nichts wird gecacht.
+- On the pod that writes the change: **immediately** (the write path reloads).
+- On all other pods: with the next tick.
+- User maintenance: the handler `llm-power-user-switch` (user-maintenance) deletes `llm.power.user.<login>` on `user delete` and carries it over to the new login on `user rename` — a rename does not switch a switched-off user back on.
+- Failing refresh: the last known state stays — a Mongo hiccup neither switches off nor on again. Failing **first** load: the call goes through and nothing is cached.
 
-### REST und UI
+### REST and UI
 
-`GET /brain/{tenant}/llm-power` → `LlmPowerStatusDto`; `PUT /brain/{tenant}/llm-power` und `PUT …/llm-power/users/{userId}` mit `{ "enabled": … }`. Alle drei verlangen Tenant-`ADMIN`. Die Antwort trägt **beide Sichten**: `enabled` (gespeichert, frisch gelesen ohne den Cache anzufassen) und `effectiveEnabled` (was der antwortende Pod gerade durchsetzt), pro User ebenso. Dazu `serverTime` und `verifyAt` = nächster Tick + 2 s Karenz (der Tick braucht einen Moment zum Lesen; bei Sekunde 00 zu prüfen wäre ein Race). Die Benutzerliste umfasst alle User des Tenants plus ausgeschaltete Logins, die es nicht mehr gibt — damit sie sich wieder einschalten lassen.
+`GET /brain/{tenant}/llm-power` → `LlmPowerStatusDto`; `PUT /brain/{tenant}/llm-power` and `PUT …/llm-power/users/{userId}` with `{ "enabled": … }`. All three require tenant `ADMIN`. The response carries **both views**: `enabled` (stored, freshly read without touching the cache) and `effectiveEnabled` (what the answering pod currently enforces), per user likewise. Plus `serverTime` and `verifyAt` = next tick + 2 s grace (the tick needs a moment to read; checking at second 00 would be a race). The user list comprises all users of the tenant plus switched-off logins that no longer exist — so that they can be switched on again.
 
-Insights-Tab **„Power"**: großer runder Hauptschalter (grün an, rot aus; Ausschalten mit Rückfrage), darunter die User mit je einem Schalter, Suche und Filter „nur ausgeschaltet", Refresh-Button. Nach einem Klick wechselt die Farbe sofort, ein Spinner läuft; die UI wartet `verifyAt − serverTime` (relativ zur Server-Uhr, eine abweichende Client-Uhr stört nicht), liest dann neu und nimmt den Spinner weg, sobald gespeicherter und durchgesetzter Zustand übereinstimmen — sonst alle 2 s erneut, höchstens fünfmal, danach der Hinweis „nicht bestätigt". Welcher Pod die Prüfung beantwortet, ist egal: alle ticken zur selben Sekunde.
+Insights tab **"Power"**: large round main switch (green on, red off; switching off asks for confirmation), below it the users with a switch each, search and filter "only switched off", refresh button. After a click the color changes immediately, a spinner runs; the UI waits `verifyAt − serverTime` (relative to the server clock, a deviating client clock does not matter), then reads again and removes the spinner as soon as stored and enforced state match — otherwise again every 2 s, at most five times, after that the hint "not confirmed". Which pod answers the check does not matter: all tick in the same second.
 
 ---
 
-## 6. Lokales LLM als Free-Tier
+## 6. Local LLM as Free Tier
 
 ```yaml
 tenant:
@@ -1012,22 +1012,22 @@ tenant:
         light: good
 ```
 
-Free-Accounts ohne eigenen Key nutzen nur das lokale LLM. Projekte mit Grant-Budget nutzen Cloud-LLMs. Der Fallback auf lokal funktioniert transparent. Ein lokales Modell trägt einen expliziten Nullsatz im `pricing:`-Block — damit bleibt es auch bei erschöpftem Kostenbudget erreichbar (§5a).
+Free accounts without a key of their own use only the local LLM. Projects with a grant budget use cloud LLMs. The fallback to local works transparently. A local model carries an explicit zero rate in the `pricing:` block — so it stays reachable even when the cost budget is exhausted (§5a).
 
 ---
 
-## 7. Modell-Routing pro Task-Typ
+## 7. Model Routing per Task Type
 
-| Task-Typ | Typisches Modell | Warum |
+| Task type | Typical model | Why |
 |----------|-----------------|-------|
-| **Tree Planning** | Stark (Claude Sonnet) | Baum-Struktur braucht Reasoning |
-| **Extract** | Mittel (Gemini Flash) | Einfacher |
-| **Analyze / Verify** | Stark | Braucht kritisches Denken |
-| **Synthesize** | Stark | Kreativ + analytisch |
-| **Tag / Classify** | Leicht (lokales LLM) | Einfache Kategorisierung |
-| **Brain Linker** | Mittel | Viele Calls, budgetfreundlich |
+| **Tree planning** | Strong (Claude Sonnet) | Tree structure needs reasoning |
+| **Extract** | Medium (Gemini Flash) | Simpler |
+| **Analyze / verify** | Strong | Needs critical thinking |
+| **Synthesize** | Strong | Creative + analytical |
+| **Tag / classify** | Light (local LLM) | Simple categorization |
+| **Brain linker** | Medium | Many calls, budget-friendly |
 
-Konfigurierbar pro Account, Projekt und Think-Process:
+Configurable per account, project and think process:
 
 ```yaml
 engine:
@@ -1037,66 +1037,66 @@ engine:
     synthesize: claude-sonnet-4
 ```
 
-Preferences-Kaskade für Modell-Wahl: Think-Process-Override → Projekt-Preferences → Account-Preferences → Tenant-Default.
+Preferences cascade for model choice: think-process override → project preferences → account preferences → tenant default.
 
 ---
 
-## 7a. Modell-Charakteristiken: Context-Discipline vs. Training-Trust
+## 7a. Model Characteristics: Context Discipline vs. Training Trust
 
-Modelle der gleichen Leistungsklasse verhalten sich **unterschiedlich diszipliniert**, wenn Tool-Outputs oder User-Korrekturen ihrem Trainings-Snapshot widersprechen. Für Vancetope ist das nicht akademisch — die Architektur ist darauf ausgelegt, dass Worker frische Daten beschaffen und das Modell daraus eine Antwort *synthetisiert*. Wenn das Modell die frischen Daten zugunsten seines Trainings ignoriert, ist die ganze Recherche-Pipeline wirkungslos.
+Models of the same performance class behave with **differing discipline** when tool outputs or user corrections contradict their training snapshot. For Vancetope this is not academic — the architecture is designed so that workers fetch fresh data and the model *synthesizes* an answer from it. If the model ignores the fresh data in favor of its training, the whole research pipeline is ineffective.
 
-### Zwei Dimensionen
+### Two dimensions
 
-| Dimension | Beschreibung | Failure-Mode |
+| Dimension | Description | Failure mode |
 |---|---|---|
-| **Context-Discipline** | Wie stark respektiert das Modell den Inhalt seines Context-Windows (Tool-Outputs, frühere Assistant-Replies mit Quellenangabe, User-Korrekturen) gegen sein Training? | Modell lehnt frische Fakten als „nicht offiziell" / „existiert nicht" ab, obwohl die eigene Web-Recherche sie eine Nachricht vorher belegt hat |
-| **Tool-Loop-Persistence** | Schafft es das Modell, einen mehrstufigen Tool-Loop bis zur Antwort durchzuhalten (Decompose → Call Recipe → Use Result)? | Modell läuft Dutzende LLM-Calls ohne einen einzigen Tool-Call, weil es „weiß" was die Antwort ist |
+| **Context discipline** | How strongly does the model respect the content of its context window (tool outputs, earlier assistant replies with source citations, user corrections) against its training? | The model rejects fresh facts as "not official" / "does not exist", although its own web research proved them one message earlier |
+| **Tool-loop persistence** | Does the model manage to sustain a multi-step tool loop through to the answer (decompose → call recipe → use result)? | The model runs dozens of LLM calls without a single tool call, because it "knows" what the answer is |
 
-### Beobachtete Profile (Stand 2026-06-15)
+### Observed profiles (as of 2026-06-15)
 
-Diese Tabelle ist **empirisch**, nicht abschließend. Sie basiert auf Vancetope-internen Recherche-Sessions (siehe `analysis/sess_*/COMPARISON.md` für die zugrundeliegenden Traces) und ist explizit erlaubt zu falsifizieren, sobald Vendor-Releases das Verhalten ändern. Modell-Charakter-Drift ist real — Anthropic / OpenAI / Google patchen das Tool-Use-Verhalten regelmäßig.
+This table is **empirical**, not exhaustive. It is based on Vancetope-internal research sessions (see `analysis/sess_*/COMPARISON.md` for the underlying traces) and is explicitly allowed to be falsified as soon as vendor releases change the behavior. Model character drift is real — Anthropic / OpenAI / Google patch tool-use behavior regularly.
 
-| Modell | Context-Discipline | Tool-Loop-Persistence | Vancetope-Empfehlung |
+| Model | Context discipline | Tool-loop persistence | Vancetope recommendation |
 |---|---|---|---|
-| `gemini:gemini-2.5-pro` | **Schwach** — bekannter Training-Override-Bias bei Faktenfragen | Mittel | Codegen / Boilerplate / Sprachübersetzung. **Nicht** für Recherche-Workflows als Default-`analyze`/`web`-Alias setzen. |
-| `gemini:gemini-2.5-flash` | Schwach (gleicher Bias-Mechanismus wie Pro) | Stark | Cheap-Tier für Klassifikation, Tag-Erkennung, Inbox-Triage — wo Training-Wissen die Antwort sowieso liefert |
-| `cortecs:gemma-4-26b-a4b-it` | **Stark** — dokumentiert eigene Konflikte zwischen Recherche und Training explizit, entscheidet sich für die Recherche | Stark | Recherche-Default, `analyze` / `web` / `code`-Alias geeignet |
-| `cortecs:deepseek-v4-pro` | Stark (in beobachteten Sessions) | Stark | Frontier-Recherche, Deep-Think (Marvin) |
-| `anthropic:claude-sonnet-4-6` | Stark | Stark | Frontier-Recherche, Deep-Think — bevorzugt wenn Budget vorhanden |
-| `anthropic:claude-opus-4-7` / `4-8` | Stark | Sehr stark | Premium-Recherche, agentische Tool-Loops |
-| Lokale Ollama-Modelle (qwen3:30b, gemma4:31b-mlx, …) | Variabel je Modell — testen | Variabel | Free-Tier; Eignung pro Modell verifizieren bevor sie auf einen Recherche-Alias gesetzt werden |
+| `gemini:gemini-2.5-pro` | **Weak** — known training-override bias on factual questions | Medium | Codegen / boilerplate / language translation. **Do not** set as the default `analyze`/`web` alias for research workflows. |
+| `gemini:gemini-2.5-flash` | Weak (same bias mechanism as Pro) | Strong | Cheap tier for classification, tag recognition, inbox triage — where training knowledge delivers the answer anyway |
+| `cortecs:gemma-4-26b-a4b-it` | **Strong** — explicitly documents its own conflicts between research and training, decides for the research | Strong | Research default, suitable for the `analyze` / `web` / `code` alias |
+| `cortecs:deepseek-v4-pro` | Strong (in observed sessions) | Strong | Frontier research, deep think (Marvin) |
+| `anthropic:claude-sonnet-4-6` | Strong | Strong | Frontier research, deep think — preferred when budget is available |
+| `anthropic:claude-opus-4-7` / `4-8` | Strong | Very strong | Premium research, agentic tool loops |
+| Local Ollama models (qwen3:30b, gemma4:31b-mlx, …) | Variable per model — test | Variable | Free tier; verify suitability per model before setting them on a research alias |
 
-### Konsequenz für Recipe-Defaults
+### Consequence for recipe defaults
 
-Vancetope-Recipes haben einen sinnvollen Default-Modell-Alias (`default:analyze`, `default:web`, `default:deep`). Tenant-Operatoren konfigurieren die *Bindung* dieser Aliase. Die Empfehlung an Operatoren:
+Vancetope recipes have a sensible default model alias (`default:analyze`, `default:web`, `default:deep`). Tenant operators configure the *binding* of these aliases. The recommendation to operators:
 
-- `default:fast` darf ein Modell mit schwacher Context-Discipline sein (Klassifikation / Triage profitiert von Training-Trust)
-- `default:analyze`, `default:web`, `default:deep` **sollten** auf Modelle mit starker Context-Discipline gebunden sein, sonst sind Ford-Worker und Marvin-Trees Selbstbeschäftigungs-Theater
+- `default:fast` may be a model with weak context discipline (classification / triage profit from training trust)
+- `default:analyze`, `default:web`, `default:deep` **should** be bound to models with strong context discipline, otherwise Ford workers and Marvin trees are self-occupation theater
 
-In Vancetope v1 wird das **nicht** über einen automatischen Selektor erzwungen — Mandanten haben ihre eigenen Provider-Verträge. Die Charakter-Information in dieser Tabelle ist Entscheidungs-Hilfe für `init-settings-*.yaml` und Web-UI-Setting-Forms, nicht Code.
+In Vancetope v1 this is **not** enforced by an automatic selector — tenants have their own provider contracts. The character information in this table is decision aid for `init-settings-*.yaml` and web UI setting forms, not code.
 
-### Symptome im Trace (Diagnose-Heuristik)
+### Symptoms in the trace (diagnosis heuristic)
 
-Wenn ein Tenant über schlechte Recherche-Ergebnisse klagt, prüfe in dieser Reihenfolge:
+If a tenant complains about poor research results, check in this order:
 
-1. **Tool-Loop-Persistence** — wieviele LLM-Calls pro Tool-Call? Wenn ratio > 20:1 in einer Marvin/Ford-Session: Modell macht Selbstbeschäftigung. Wechseln.
-2. **Context-Discipline** — Suche im Final-Reply nach Phrasen wie „existiert nicht", „nicht öffentlich verfügbar", „kein offizielles Modell", obwohl frühere Assistant-Replies oder Tool-Results das Gegenteil belegen. Wenn so eine Stelle gefunden wird: Modell überschreibt Context mit Training. Wechseln.
-3. **Quellenattribution** — Final-Reply ohne `[source: url]`-Anker bei Recherche-Tasks heißt: Modell hat seine eigenen Tool-Outputs nicht als Belege ernst genommen. Marginalfall — kann Symptom 2 voraussagen.
+1. **Tool-loop persistence** — how many LLM calls per tool call? If the ratio is > 20:1 in a Marvin/Ford session: the model is occupying itself. Switch.
+2. **Context discipline** — search the final reply for phrases like "does not exist", "not publicly available", "no official model", although earlier assistant replies or tool results prove the opposite. If such a passage is found: the model overrides context with training. Switch.
+3. **Source attribution** — a final reply without `[source: url]` anchors on research tasks means: the model did not take its own tool outputs seriously as evidence. Marginal case — can predict symptom 2.
 
-### Was diese Tabelle NICHT tut
+### What this table does NOT do
 
-- **Kein** allgemeines „Modell A ist besser als Modell B"-Ranking. Gemini 2.5 Pro ist für viele Aufgaben (Code-Generation, Sprache, Multi-Modal) hervorragend; nur nicht für Recherche-Workflows die frische Fakten gegen Training abgleichen müssen.
-- **Kein** Versprechen, dass die Profile stabil bleiben. Vendor-Updates können Verhalten innerhalb von Wochen umkehren.
-- **Kein** Maßnahmen-Default — Operations entscheidet pro Tenant, was bindet.
+- **No** general "model A is better than model B" ranking. Gemini 2.5 Pro is excellent for many tasks (code generation, language, multi-modal); just not for research workflows that have to reconcile fresh facts against training.
+- **No** promise that the profiles stay stable. Vendor updates can reverse behavior within weeks.
+- **No** default measure — operations decides per tenant what binds.
 
 ---
 
 ## 8. Multi-Provider Failover
 
 ```
-Provider A (Priorität 1) → Fehler → Retry → Fehler
-  → Provider B (Priorität 2) → Erfolg
-  → Log: "Failover von anthropic zu google"
+Provider A (priority 1) → error → retry → error
+  → Provider B (priority 2) → success
+  → Log: "Failover from anthropic to google"
 ```
 
 ```yaml
@@ -1108,70 +1108,70 @@ llm_config:
     fallback_to_local: true
 ```
 
-### 8.1 Leere Completions — retry-fähig vs. deterministisch
+### 8.1 Empty completions — retryable vs. deterministic
 
-`ResilientStreamingChatModel` retryt nicht nur Exceptions, sondern auch **erfolgreiche, aber leere** Completions (kein Text, kein Tool-Call) — die kommen über `onCompleteResponse` und würden den Exception-Pfad nie erreichen. Zwei Ursachen, zwei Behandlungen:
+`ResilientStreamingChatModel` retries not only exceptions but also **successful but empty** completions (no text, no tool call) — those arrive via `onCompleteResponse` and would never reach the exception path. Two causes, two treatments:
 
-| Fall | Symptom | Behandlung |
+| Case | Symptom | Treatment |
 |---|---|---|
-| Provider-Glitch / Modell-Kollaps | leer, `finish` ≠ `LENGTH` (z.B. Gemini mit `STOP`) | retry, max. 3 Versuche mit Backoff, danach Chain-Advance |
-| Output-Cap erschöpft | leer, `finish = LENGTH` | **kein** Retry — Chain-Advance direkt, sonst leere Response ausliefern |
+| Provider glitch / model collapse | empty, `finish` ≠ `LENGTH` (e.g. Gemini with `STOP`) | retry, max. 3 attempts with backoff, then chain advance |
+| Output cap exhausted | empty, `finish = LENGTH` | **no** retry — chain advance directly, otherwise deliver the empty response |
 
-Der `LENGTH`-Fall ist deterministisch: das Modell hat sein `max_tokens`-Budget verbraucht (bei Reasoning-Modellen typischerweise komplett im `reasoning_content`), ein identischer Re-Request läuft in dieselbe Wand. Retries kosten dort nur Tokens und Wall-Clock. Chain-Advance bleibt erlaubt — ein Fallback-Entry kann ein größeres Cap tragen und den Turn retten.
+The `LENGTH` case is deterministic: the model has used up its `max_tokens` budget (for reasoning models typically entirely in `reasoning_content`), an identical re-request runs into the same wall. Retries cost only tokens and wall-clock there. Chain advance remains allowed — a fallback entry can carry a larger cap and save the turn.
 
-In beiden Fällen wird die leere Response **unverändert** an den Caller ausgeliefert (inklusive `finishReason`), nicht in einen Fehler verwandelt. Die Engine entscheidet, was daraus wird.
+In both cases the empty response is delivered to the caller **unchanged** (including `finishReason`), not turned into an error. The engine decides what becomes of it.
 
-**Engine-Seite: `StreamedReply`.** Engines reduzieren eine Completion nicht mehr direkt auf ihr `AiMessage` — das warf den `finishReason` weg, genau die Information, mit der die beiden Fälle unterscheidbar sind. Stattdessen kapselt `StreamedReply` (`vance-brain/.../ai/`) `message` + `finishReason` + `maxOutputTokens` (letzteres vom Request gelesen, nicht von der Model-Config — der User soll den Wert sehen, der wirklich auf der Wire war) und bietet `isEmpty()`, `atOutputCap()` und `emptyReplyMessage(collapseMessage, stateNote)`. Der Truncation-Text ist dort **einmal** formuliert (Diagnose + Knöpfe sind überall dieselben); die Nicht-Truncation-Formulierung bleibt pro Engine, weil sich unterscheidet, wie geparkt wird und ob ein Rephrase überhaupt hilft.
+**Engine side: `StreamedReply`.** Engines no longer reduce a completion directly to its `AiMessage` — that threw away the `finishReason`, exactly the information with which the two cases can be told apart. Instead `StreamedReply` (`vance-brain/.../ai/`) encapsulates `message` + `finishReason` + `maxOutputTokens` (the latter read from the request, not from the model config — the user should see the value that was really on the wire) and offers `isEmpty()`, `atOutputCap()` and `emptyReplyMessage(collapseMessage, stateNote)`. The truncation text is worded **once** there (diagnosis + knobs are the same everywhere); the non-truncation wording stays per engine, because how it is parked and whether a rephrase helps at all differs.
 
-Konsumenten:
+Consumers:
 
-- **Frankie** — persistiert die Assistant-Message und parkt `BLOCKED`.
-- **Trillian-Control** — hat *zusätzlich* zur Resilienz-Schicht einen eigenen Einmal-Retry; der wird bei `LENGTH` übersprungen und die Meldung sagt „Output-Limit" statt „Rephrase die Frage". Exit bleibt `IDLE`.
-- **Trillian-User** — headless, ein stiller Turn ist normal und es gibt keinen User zu benachrichtigen. Statt einer Message gibt es bei `LENGTH` eine WARN-Zeile, damit die Config-Ursache nicht als „ruhiger Turn" im Log verschwindet.
+- **Frankie** — persists the assistant message and parks `BLOCKED`.
+- **Trillian control** — has, *in addition* to the resilience layer, a one-time retry of its own; it is skipped on `LENGTH` and the message says "output limit" instead of "rephrase the question". Exit stays `IDLE`.
+- **Trillian user** — headless, a silent turn is normal and there is no user to notify. Instead of a message there is a WARN line on `LENGTH`, so that the config cause does not vanish in the log as a "quiet turn".
 
-### 8.2 Retry-Budget für unbeaufsichtigte Läufe
+### 8.2 Retry budget for unattended runs
 
-Der **sync-Pfad** (`ResilientChatModel`: Jeltz, Marvin, Slartibartfast, Kompaktierung, `LightLlmService`) wartet zwischen den Versuchen mit `Thread.sleep` — die Standard-`RetryPolicy` (5 Versuche, 5/10/20/40 s) hält einen Thread also minutenlang, wenn das Backend ausfällt. Bei einem Chat wartet dabei ein Mensch, der die Wiederholungsmeldung sieht; bei einem **unbeaufsichtigten** Lauf (Scheduler, Event, Workflow, Hook) hält der Thread den geteilten Fire-Executor des Pods (siehe [scheduler.md](scheduler.md) §4) und nützt niemandem. Der Streaming-Pfad plant seine Pausen über einen gemeinsamen Scheduler und hält keinen Thread.
+The **sync path** (`ResilientChatModel`: Jeltz, Marvin, Slartibartfast, compaction, `LightLlmService`) waits between attempts with `Thread.sleep` — the standard `RetryPolicy` (5 attempts, 5/10/20/40 s) thus holds a thread for minutes if the backend fails. In a chat, a human waits, seeing the retry message; in an **unattended** run (scheduler, event, workflow, hook) the thread holds the pod's shared fire executor (see [scheduler.md](scheduler.md) §4) and is of use to nobody. The streaming path schedules its pauses via a shared scheduler and holds no thread.
 
-`EngineChatFactory` setzt deshalb für Prozesse mit `TriggerOrigin.kind` ∈ `SCHEDULER`, `EVENT`, `WORKFLOW`, `HOOK` das Gesamtbudget `AiChatOptions.syncCallDeadline`: `vance.llm.unattended-deadline`, Default `PT60S`, `PT0S` schaltet es ab. Ein Retry startet nur, wenn das Restbudget größer ist als seine Pause (5/10/20/40 s); 60 s heißt also vier Versuche und rund 35 s, jeder Wert über 75 s ändert bei einem schnell scheiternden Backend nichts. Prozesse von `USER`/`TOOL` und ohne Origin bleiben unbegrenzt; ein vom Aufrufer gesetzter Wert gewinnt.
+`EngineChatFactory` therefore sets for processes with `TriggerOrigin.kind` ∈ `SCHEDULER`, `EVENT`, `WORKFLOW`, `HOOK` the total budget `AiChatOptions.syncCallDeadline`: `vance.llm.unattended-deadline`, default `PT60S`, `PT0S` switches it off. A retry starts only if the remaining budget is larger than its pause (5/10/20/40 s); 60 s therefore means four attempts and about 35 s, any value above 75 s changes nothing for a quickly failing backend. Processes of `USER`/`TOOL` and without origin stay unlimited; a value set by the caller wins.
 
-- **Pro `chat()`-Aufruf**, nicht pro Prozess: ein Lauf mit mehreren Aufrufen kann ein Vielfaches brauchen.
-- **Begrenzt, wie lange weiter versucht wird.** Eine laufende Anfrage endet mit ihrem HTTP-Timeout.
-- **Kein Origin bei Kindern:** nur der vom Trigger gespawnte Prozess trägt ihn, seine Worker nicht.
+- **Per `chat()` call**, not per process: a run with several calls can take a multiple.
+- **Limits how long retrying continues.** A running request ends with its HTTP timeout.
+- **No origin on children:** only the process spawned by the trigger carries it, not its workers.
 
-Isolation zwischen Mandanten (Bulkhead) und Breaker pro Endpunkt sind geplant, nicht gebaut: `planning/archive/llm-unattended-resilience.md`.
+Isolation between tenants (bulkhead) and a breaker per endpoint are planned, not built: `planning/archive/llm-unattended-resilience.md`.
 
 ---
 
-## 9. LLM-Usage Dashboard
+## 9. LLM Usage Dashboard
 
-**Gebaut (v2):** zwei Ebenen, ein Schreibpfad.
+**Built (v2):** two levels, one write path.
 
-**Erfasst wird an der Naht, nicht an der Aufrufstelle.** Ein `UsageAccountingChatModel` sitzt als Decorator in der Modell-Kette, angehängt in `AbstractChatProvider.createChat` — der einzigen Stelle, durch die jeder Chat gebaut wird. Er liegt **innerhalb** von `ResilientChatModel` und **unterhalb** des Trace-Logs und sieht damit jeden Versuch: Retries, Chain-Fallbacks, abgebrochene Streams und Fehlversuche, die vorher alle unsichtbar waren. Vorher buchten die Aufrufer selbst, und wer nicht buchte, existierte nicht — Jeltz (und damit Magratheas `agent_task`), Agrajag, Eddies LLM-Triage und der Cortex-Deep-Validate liefen komplett unabgerechnet.
+**Recorded at the seam, not at the call site.** A `UsageAccountingChatModel` sits as a decorator in the model chain, attached in `AbstractChatProvider.createChat` — the only place through which every chat is built. It lies **inside** `ResilientChatModel` and **below** the trace log and thereby sees every attempt: retries, chain fallbacks, aborted streams and failed attempts, all of which were invisible before. Before, the callers booked themselves, and whoever did not book did not exist — Jeltz (and thereby Magrathea's `agent_task`), Agrajag, Eddie's LLM triage and the Cortex deep validate ran completely unaccounted.
 
-**Wer zahlt, ist Pflichtparameter.** `createChat(config, options, attribution)` nimmt eine `CallAttribution` (`vance-shared`, ein Objekt statt sechs loser Felder, unverpackt bis in den Ledger-Write). Ein Aufrufer, der sie nicht angibt, ist ein Compile-Fehler. **Nicht zu verwechseln mit `AiChatOptions.tenantId/projectId`** — die sagen, gegen welche Ebene der Modell-Katalog auflöst (ein tenant-gepinnter Process lässt `projectId` dort bewusst leer), während die Abrechnung trotzdem das Projekt nennen muss, das die Tokens verbraucht hat. Zwei Fragen, zwei Felder.
+**Who pays is a mandatory parameter.** `createChat(config, options, attribution)` takes a `CallAttribution` (`vance-shared`, one object instead of six loose fields, unwrapped down to the ledger write). A caller that does not supply it is a compile error. **Not to be confused with `AiChatOptions.tenantId/projectId`** — those say against which level the model catalog resolves (a tenant-pinned process deliberately leaves `projectId` empty there), while the billing must still name the project that consumed the tokens. Two questions, two fields.
 
-Statt `engineName` heißt die Dimension **`caller`**: Think-Engines unter ihrem Namen, alles andere benennt sich selbst — `_light` (Single-Shot-Helper: Discovery, Follow-Up, Title-Gen), `_triage`, `_compaction`, `_fenchurch` (Bilder), `_rag` (Embeddings), `_deep-validate`. „Engine" stimmte schon länger nicht. Nicht `source`: das Wort meint in diesem Baum die Gegenrichtung (Zarniwoop/Centauri/Jaglan — fremde Daten, die hereinkommen).
+Instead of `engineName` the dimension is called **`caller`**: think engines under their name, everything else names itself — `_light` (single-shot helpers: discovery, follow-up, title gen), `_triage`, `_compaction`, `_fenchurch` (images), `_rag` (embeddings), `_deep-validate`. "Engine" had not been accurate for a while. Not `source`: that word means the opposite direction in this tree (Zarniwoop/Centauri/Jaglan — foreign data coming in).
 
-**Zwei Ebenen, zwei Lebensdauern:**
+**Two levels, two lifetimes:**
 
-- **`llm_usage_daily`** ist die Abrechnung: ein Bucket pro `(tenant, UTC-Tag, projekt, caller, recipe, modell, währung, kind)`, live per atomarem `$inc`-Upsert hochgezählt (deterministische `bucketId` = der Schlüssel selbst, gehasht; Duplicate-Key-Race → ein Retry). Kein Nacht-Job, kein Lease, kein Watermark — und „heute" ist vollständig, statt eine dauerhafte Sonderbehandlung im Report zu brauchen. Default-Retention: für immer.
-  **Beträge sind ganzzahlige Mikro-Einheiten** (`cost*Micros`, 1e-6 der Währung), kein `double`. Diese Felder werden per `$inc` einmal pro Versuch addiert und nie neu berechnet — und wenn die Detailzeilen nach 60 Tagen weg sind, sind sie der einzige verbliebene Nachweis. IEEE-754-Akkumulation ist verlustbehaftet *und* reihenfolgeabhängig; für einen Diagnose-Zähler egal, für die Zahl auf der Rechnung nicht. `LlmUsageService.toMicros/fromMicros` sind die einzigen Umrechner, konvertiert wird erst beim Lesen. Die Detailzeilen behalten `double` — dort summiert nichts. Migration: `2026-08-24_001`.
-- **`llm_usage_records`** ist die Diagnose: eine Zeile pro Versuch mit Session/Process/Attempt/Rate-Snapshot. Kurzlebig (60 Tage Erfolg, 14 Tage Fehlversuche) und per Setting abschaltbar — was erst geht, seit die Tagesbilanz die Abrechnung ist.
+- **`llm_usage_daily`** is the billing: one bucket per `(tenant, UTC day, project, caller, recipe, model, currency, kind)`, counted up live by an atomic `$inc` upsert (deterministic `bucketId` = the key itself, hashed; duplicate-key race → one retry). No nightly job, no lease, no watermark — and "today" is complete, instead of needing a permanent special treatment in the report. Default retention: forever.
+  **Amounts are integer micro-units** (`cost*Micros`, 1e-6 of the currency), no `double`. These fields are added by `$inc` once per attempt and never recomputed — and when the detail rows are gone after 60 days, they are the only remaining evidence. IEEE-754 accumulation is lossy *and* order-dependent; irrelevant for a diagnostic counter, not for the number on the invoice. `LlmUsageService.toMicros/fromMicros` are the only converters, conversion happens only on read. The detail rows keep `double` — nothing sums there. Migration: `2026-08-24_001`.
+- **`llm_usage_records`** is the diagnosis: one row per attempt with session/process/attempt/rate snapshot. Short-lived (60 days success, 14 days failed attempts) and switchable off by setting — which has been possible only since the daily balance became the billing.
 
-Retention über die Kaskade (`usage.retentionDays`, `usage.detailRetentionDays`, `usage.detailRetentionDaysFailed`) plus TTL-Index, wie beim Megadodo-Feed. Detail ist tri-state (`>0` Tage / `0` für immer / `<0` gar nicht schreiben), die Tagesbilanz bi-state — Abrechnung dreht man nicht per Zahl ab.
+Retention via the cascade (`usage.retentionDays`, `usage.detailRetentionDays`, `usage.detailRetentionDaysFailed`) plus TTL index, as with the Megadodo feed. Detail is tri-state (`>0` days / `0` forever / `<0` do not write at all), the daily balance bi-state — billing is not switched off via a number.
 
-**Ein Ledger für alle drei Arten** (`kind: chat | embedding | image`). Bilder buchen zusätzlich zur Quota-Collection `image_call_records` eine Ledger-Zeile aus `costUsd`; die beiden dürfen **nie** addiert werden, weil die Quota bewusst auch `pending`-Reservierungen zählt — eine Reservierung ist keine Kosten. Embeddings werden pro `embedAll`-Batch gebucht, mit echten Token-Zahlen, aber **unbepreist**: der Katalog kennt nur `kind: chat|image`, und ein erfundener Satz wäre schlimmer als eine sichtbare Lücke.
+**One ledger for all three kinds** (`kind: chat | embedding | image`). Images book, in addition to the quota collection `image_call_records`, a ledger row from `costUsd`; the two must **never** be added, because the quota deliberately also counts `pending` reservations — a reservation is not cost. Embeddings are booked per `embedAll` batch, with real token counts, but **unpriced**: the catalog knows only `kind: chat|image`, and an invented rate would be worse than a visible gap.
 
-**Abdeckung wird ausgewiesen, nicht geglättet.** Ein Modell ohne `pricing:`-Block ist *unbekannt*, nicht *gratis*; die Zeile trägt echte Token und 0 Kosten, und der Bucket zählt `unpricedCalls`, damit der Report sagen kann „der Betrag deckt 94 % der Aufrufe". Damit „kein Block" eindeutig „Preis fehlt" heißt, deklarieren lokal laufende Modelle (ollama/lmstudio) einen **expliziten Nullsatz**. Fehlversuche zählen getrennt und gehen nie in den Betrag ein.
+**Coverage is reported, not smoothed.** A model without a `pricing:` block is *unknown*, not *free*; the row carries real tokens and 0 cost, and the bucket counts `unpricedCalls`, so that the report can say "the amount covers 94 % of the calls". To make "no block" unambiguously mean "price missing", locally running models (ollama/lmstudio) declare an **explicit zero rate**. Failed attempts count separately and never go into the amount.
 
-Eine Stufe darunter liegt `unmeasuredCalls`: ein erfolgreicher Aufruf, für den der Provider **gar keine** Token-Zahlen gemeldet hat (manche Ollama-/LM-Studio-Endpunkte). Solche Aufrufe wurden zunächst *verworfen* — „eine Nullzeile fügt keine Information hinzu". Die verworfene Information war, dass der Aufruf **stattgefunden hat**: der Endpunkt verschwand vollständig aus dem Report, und eine fehlende Zeile liest sich als „da lief nichts". Jetzt wird gebucht und markiert. Der Unterschied zu `unpricedCalls` ist die Frage, die offen ist: dort fehlt der *Satz*, hier fehlen die *Token*.
+One step below lies `unmeasuredCalls`: a successful call for which the provider reported **no** token counts at all (some Ollama/LM Studio endpoints). Such calls were at first *discarded* — "a zero row adds no information". The discarded information was that the call **took place**: the endpoint vanished completely from the report, and a missing row reads as "nothing ran there". Now it is booked and marked. The difference to `unpricedCalls` is the open question: there the *rate* is missing, here the *tokens*.
 
-Read-Seite: `GET /brain/{tenant}/usage/{summary,by-project,by-model,by-caller,by-recipe}` (Tenant-`ADMIN`, `by-engine` bleibt als Alias), gerendert im Insights-Tab „Usage & Cost". Alle fünf sind Projektionen desselben Bucket-Schlüssels, summiert über Buckets statt über Millionen Einzelzeilen — deshalb ist auch ein Mehrjahresfenster beantwortbar. `detailHorizon` im DTO sagt, ab wann es noch Drill-down gibt; er wird aus der ältesten vorhandenen Detailzeile gelesen, nicht aus dem Setting gerechnet (das würde nach jeder Änderung lügen).
+Read side: `GET /brain/{tenant}/usage/{summary,by-project,by-model,by-caller,by-recipe}` (tenant `ADMIN`, `by-engine` remains as an alias), rendered in the Insights tab "Usage & Cost". All five are projections of the same bucket key, summed over buckets instead of over millions of individual rows — which is why even a multi-year window is answerable. `detailHorizon` in the DTO says from when on there is still drill-down; it is read from the oldest existing detail row, not computed from the setting (that would lie after every change).
 
-`LlmCallTracker` behält den Live-HUD und die Prometheus-Zähler — die brauchen den Process und sind keine Abrechnung.
+`LlmCallTracker` keeps the live HUD and the Prometheus counters — those need the process and are not billing.
 
-Das folgende Mockup ist die **Zielskizze** — die Budget-Zeilen darin sind inzwischen als Kostenbudgets gebaut (§5a, Karte „Cost budget"), die Aufschlüsselung pro Account nicht:
+The following mockup is the **target sketch** — the budget rows in it are meanwhile built as cost budgets (§5a, card "Cost budget"), the breakdown per account is not:
 
 ```
 Token Usage — Today (Account: Wile)
@@ -1194,38 +1194,38 @@ Token Usage — This Month (Project: Transformer Review)
 
 ---
 
-## 10. Zusammenfassung
+## 10. Summary
 
 ```
-LLM Credentials + Kontingente auf jeder Ebene:
-  Account → Projekt → Team → Tenant → Lokal
+LLM credentials + quotas on every level:
+  Account → Project → Team → Tenant → Local
 
-Pro Call:
-  1. Modell bestimmen (Zweck → Preferences-Kaskade)
-  2. Provider + Key finden (Credential-Kaskade)
-  3. Kostenbudget prüfen (Tenant + Projekt, alle gesetzten müssen Luft haben — §5a)
-  4. Frischen ChatClient instanziieren
-  5. Call ausführen
-  6. Usage tracken auf allen Ebenen
+Per call:
+  1. Determine the model (purpose → preferences cascade)
+  2. Find provider + key (credential cascade)
+  3. Check the cost budget (tenant + project, all that are set must have headroom — §5a)
+  4. Instantiate a fresh ChatClient
+  5. Execute the call
+  6. Track usage on all levels
 ```
 
-> **Jeder LLM-Call ist ein frischer Client.**
-> Credentials und Budgets können auf Account, Projekt, Team oder Tenant liegen.
-> Alle zutreffenden Kostenbudgets werden gleichzeitig geprüft und belastet.
+> **Every LLM call is a fresh client.**
+> Credentials and budgets can lie on account, project, team or tenant.
+> All applicable cost budgets are checked and charged at the same time.
 
 ---
 
-## 11. Umsetzungs-Phasen
+## 11. Implementation Phases
 
-| Phase | Was |
+| Phase | What |
 |-------|-----|
-| **v1** | Ein Provider, ein Key (Environment), globales Tracking |
-| **v1.5** | Account-Level Keys, Provider-Resolution, Kontingent pro Account |
-| **v2** | Projekt-Level Keys + Kontingente, Multi-Provider, Failover |
-| **v2** | Lokales LLM als Free-Tier, Modell-Routing pro Task-Typ |
-| **v3** | Team/Tenant-Level Sharing, Usage-Dashboard, Warnungen |
-| **v3** *(gebaut 2026-10-16)* | Kostenbudgets Tenant + Projekt (Tag/Monat/absolut), Gate in der Decorator-Kette, Warnung/Ablehnung als NOTIFY, Status-REST + Insights-Karte (§5a) |
+| **v1** | One provider, one key (environment), global tracking |
+| **v1.5** | Account-level keys, provider resolution, quota per account |
+| **v2** | Project-level keys + quotas, multi-provider, failover |
+| **v2** | Local LLM as free tier, model routing per task type |
+| **v3** | Team/tenant-level sharing, usage dashboard, warnings |
+| **v3** *(built 2026-10-16)* | Cost budgets tenant + project (day/month/absolute), gate in the decorator chain, warning/rejection as NOTIFY, status REST + Insights card (§5a) |
 
 ---
 
-*Siehe auch: identity-credentials | [architecture-scopes-clients](architecture-scopes-clients.md) | [execution-modes-trigger](execution-modes-trigger.md)*
+*See also: identity-credentials | [architecture-scopes-clients](architecture-scopes-clients.md) | [execution-modes-trigger](execution-modes-trigger.md)*
