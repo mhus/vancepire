@@ -19,5 +19,4 @@ public record ThinkProcessStatusChangedEvent(
         String sessionId,
         @Nullable String parentProcessId,
         @Nullable ThinkProcessStatus priorStatus,
-        ThinkProcessStatus newStatus) {
-}
+        ThinkProcessStatus newStatus) {}

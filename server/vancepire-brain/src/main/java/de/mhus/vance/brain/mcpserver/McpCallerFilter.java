@@ -22,8 +22,7 @@ import org.jspecify.annotations.Nullable;
  * @param token integration-token id, or {@code null}
  * @param users account names; empty = any account
  */
-public record McpCallerFilter(
-        @Nullable String token, List<String> users) {
+public record McpCallerFilter(@Nullable String token, List<String> users) {
 
     public static final McpCallerFilter ANY = new McpCallerFilter(null, List.of());
 

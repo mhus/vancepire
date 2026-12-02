@@ -35,15 +35,13 @@ public final class SessionPickerView {
      * Opens the picker and blocks until the user selects a row or
      * cancels. Returns the picked session, or {@code null} on Esc.
      */
-    public static @Nullable SessionSummary show(WindowBasedTextGUI gui,
-                                                 String title,
-                                                 List<SessionSummary> candidates) {
+    public static @Nullable SessionSummary show(WindowBasedTextGUI gui, String title, List<SessionSummary> candidates) {
         if (candidates.isEmpty()) return null;
 
         // Holder we mutate from the action callbacks. Lanterna's
         // ActionListBox doesn't expose a "selected on enter" API
         // separate from the per-row Runnable.
-        SessionSummary[] picked = new SessionSummary[] { null };
+        SessionSummary[] picked = new SessionSummary[] {null};
         BasicWindow window = new BasicWindow(title);
         window.setHints(Set.of(Window.Hint.CENTERED, Window.Hint.FIT_TERMINAL_WINDOW));
 
@@ -70,7 +68,8 @@ public final class SessionPickerView {
         // Esc isn't tied to a specific component — let it be the cancel key.
         window.addWindowListener(new com.googlecode.lanterna.gui2.WindowListenerAdapter() {
             @Override
-            public void onInput(Window basePane, KeyStroke keyStroke, java.util.concurrent.atomic.AtomicBoolean deliverEvent) {
+            public void onInput(
+                    Window basePane, KeyStroke keyStroke, java.util.concurrent.atomic.AtomicBoolean deliverEvent) {
                 if (keyStroke.getKeyType() == KeyType.Escape) {
                     window.close();
                     deliverEvent.set(false);
@@ -83,8 +82,8 @@ public final class SessionPickerView {
     }
 
     private static String formatHeader() {
-        return String.format("%-22s %-7s %-12s %-10s   %s",
-                "TITLE / NAME", "PROFILE", "LAST SEEN", "PROJECT", "SESSION");
+        return String.format(
+                "%-22s %-7s %-12s %-10s   %s", "TITLE / NAME", "PROFILE", "LAST SEEN", "PROJECT", "SESSION");
     }
 
     private static String formatRow(SessionSummary s) {
@@ -97,7 +96,8 @@ public final class SessionPickerView {
         } else {
             label = icon + "(unnamed)";
         }
-        return String.format("%-22s %-7s %-12s %-10s   %s",
+        return String.format(
+                "%-22s %-7s %-12s %-10s   %s",
                 truncate(label, 22),
                 truncate(nullable(s.getProfile()), 7),
                 relativeTime(s.getLastActivityAt()),

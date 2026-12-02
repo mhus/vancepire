@@ -47,7 +47,9 @@ class LanternaSessionTest {
     void close_wrapsRuntimeFailureButStillClosesTerminal() throws Exception {
         Screen screen = mock(Screen.class);
         Terminal terminal = mock(Terminal.class);
-        org.mockito.Mockito.doThrow(new IllegalStateException("stop failed")).when(screen).stopScreen();
+        org.mockito.Mockito.doThrow(new IllegalStateException("stop failed"))
+                .when(screen)
+                .stopScreen();
         LanternaSession session = session(terminal, screen);
 
         assertThatThrownBy(session::close)
@@ -59,8 +61,8 @@ class LanternaSessionTest {
     }
 
     private static LanternaSession session(Terminal terminal, Screen screen) throws Exception {
-        Constructor<LanternaSession> constructor = LanternaSession.class.getDeclaredConstructor(
-                Terminal.class, Screen.class, WindowBasedTextGUI.class);
+        Constructor<LanternaSession> constructor =
+                LanternaSession.class.getDeclaredConstructor(Terminal.class, Screen.class, WindowBasedTextGUI.class);
         constructor.setAccessible(true);
         return constructor.newInstance(terminal, screen, mock(WindowBasedTextGUI.class));
     }

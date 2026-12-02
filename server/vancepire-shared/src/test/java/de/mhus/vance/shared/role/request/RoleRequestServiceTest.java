@@ -36,8 +36,7 @@ class RoleRequestServiceTest {
 
     @Test
     void request_firstTime_createsPendingRequest() {
-        when(repository.findByTenantIdAndStatusAndScopeTypeAndScopeIdAndSubjectId(
-                        any(), any(), any(), any(), any()))
+        when(repository.findByTenantIdAndStatusAndScopeTypeAndScopeIdAndSubjectId(any(), any(), any(), any(), any()))
                 .thenReturn(List.of());
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -51,8 +50,7 @@ class RoleRequestServiceTest {
     @Test
     void request_identicalPendingOne_isReusedNotDuplicated() {
         RoleRequestDocument existing = pending("req-1", "first wording");
-        when(repository.findByTenantIdAndStatusAndScopeTypeAndScopeIdAndSubjectId(
-                        any(), any(), any(), any(), any()))
+        when(repository.findByTenantIdAndStatusAndScopeTypeAndScopeIdAndSubjectId(any(), any(), any(), any(), any()))
                 .thenReturn(List.of(existing));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -70,8 +68,7 @@ class RoleRequestServiceTest {
     void request_differentRole_isNotTreatedAsDuplicate() {
         RoleRequestDocument existing = pending("req-1", "x");
         existing.setProjectRole(ProjectRole.READER);
-        when(repository.findByTenantIdAndStatusAndScopeTypeAndScopeIdAndSubjectId(
-                        any(), any(), any(), any(), any()))
+        when(repository.findByTenantIdAndStatusAndScopeTypeAndScopeIdAndSubjectId(any(), any(), any(), any(), any()))
                 .thenReturn(List.of(existing));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -87,8 +84,7 @@ class RoleRequestServiceTest {
         RoleRequestDocument existingRevoke = pending("req-1", "x");
         existingRevoke.setOperation(RoleRequestOperation.REVOKE);
         existingRevoke.setProjectRole(null);
-        when(repository.findByTenantIdAndStatusAndScopeTypeAndScopeIdAndSubjectId(
-                        any(), any(), any(), any(), any()))
+        when(repository.findByTenantIdAndStatusAndScopeTypeAndScopeIdAndSubjectId(any(), any(), any(), any(), any()))
                 .thenReturn(List.of(existingRevoke));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -139,8 +135,7 @@ class RoleRequestServiceTest {
 
     @Test
     void expireForSubject_expiresEveryPendingRequestOfThatSubject() {
-        when(repository.findByTenantIdAndSubjectIdAndStatus(
-                        TENANT, SUBJECT, RoleRequestStatus.PENDING))
+        when(repository.findByTenantIdAndSubjectIdAndStatus(TENANT, SUBJECT, RoleRequestStatus.PENDING))
                 .thenReturn(List.of(pending("req-1", "a"), pending("req-2", "b")));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 

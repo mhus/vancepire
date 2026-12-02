@@ -19,4 +19,4 @@ public record QuotaStatus(
         long remaining,
         @Nullable Long limit,
         @Nullable Instant resetsAt,
-        @Nullable Duration refreshInterval) { }
+        @Nullable Duration refreshInterval) {}

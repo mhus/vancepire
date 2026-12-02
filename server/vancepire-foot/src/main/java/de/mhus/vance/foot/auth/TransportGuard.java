@@ -16,8 +16,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class TransportGuard {
 
-    private TransportGuard() {
-    }
+    private TransportGuard() {}
 
     /**
      * @param httpBase       brain HTTP base (may be null/blank → skipped)
@@ -28,11 +27,12 @@ public final class TransportGuard {
      * @throws IllegalStateException when a non-loopback plaintext base is used
      *                               without {@code allowInsecure}
      */
-    public static void assertAllowed(@Nullable String httpBase,
-                                     @Nullable String wsBase,
-                                     boolean allowInsecure,
-                                     boolean hasPassword,
-                                     Consumer<String> warn) {
+    public static void assertAllowed(
+            @Nullable String httpBase,
+            @Nullable String wsBase,
+            boolean allowInsecure,
+            boolean hasPassword,
+            Consumer<String> warn) {
         for (String base : new String[] {httpBase, wsBase}) {
             if (base == null || base.isBlank()) {
                 continue;
@@ -49,15 +49,14 @@ public final class TransportGuard {
                 continue;
             }
             if (!isLoopbackHost(uri.getHost()) && !allowInsecure) {
-                throw new IllegalStateException(
-                        "Refusing plaintext transport to non-loopback brain '" + base
-                                + "' — credentials would go over the wire in cleartext. "
-                                + "Use wss://https://, or set vance.brain.allowInsecureTransport=true "
-                                + "for an insecure local/dev connection.");
+                throw new IllegalStateException("Refusing plaintext transport to non-loopback brain '" + base
+                        + "' — credentials would go over the wire in cleartext. "
+                        + "Use wss://https://, or set vance.brain.allowInsecureTransport=true "
+                        + "for an insecure local/dev connection.");
             }
             if (hasPassword) {
-                warn.accept("Insecure transport (" + base + ") with a password — "
-                        + "credentials are sent in cleartext.");
+                warn.accept(
+                        "Insecure transport (" + base + ") with a password — " + "credentials are sent in cleartext.");
             }
         }
     }

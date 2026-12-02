@@ -24,10 +24,11 @@ public class BootstrapSlashCommand implements SlashCommand {
     private final AutoBootstrapService autoBootstrap;
     private final ChatTerminal terminal;
 
-    public BootstrapSlashCommand(FootConfig config,
-                                 ConnectionService connection,
-                                 AutoBootstrapService autoBootstrap,
-                                 ChatTerminal terminal) {
+    public BootstrapSlashCommand(
+            FootConfig config,
+            ConnectionService connection,
+            AutoBootstrapService autoBootstrap,
+            ChatTerminal terminal) {
         this.config = config;
         this.connection = connection;
         this.autoBootstrap = autoBootstrap;

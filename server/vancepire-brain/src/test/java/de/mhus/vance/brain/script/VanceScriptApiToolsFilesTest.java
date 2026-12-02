@@ -29,8 +29,7 @@ class VanceScriptApiToolsFilesTest {
 
     @Test
     void files_isEnabled_true_whenFileReadAllowed() {
-        VanceScriptApi api = new VanceScriptApi(
-                toolsWith(Set.of("file_read", "file_write")), null, Set.of());
+        VanceScriptApi api = new VanceScriptApi(toolsWith(Set.of("file_read", "file_write")), null, Set.of());
 
         assertThat(api.files.isEnabled()).isTrue();
     }
@@ -54,8 +53,7 @@ class VanceScriptApiToolsFilesTest {
     @Test
     void files_read_unwraps_content_and_readRaw_returns_full_map() {
         ContextToolsApi tools = toolsWith(Set.of("file_read"));
-        when(tools.invoke(eq("file_read"), any()))
-                .thenReturn(Map.of("content", "hello", "path", "x.txt"));
+        when(tools.invoke(eq("file_read"), any())).thenReturn(Map.of("content", "hello", "path", "x.txt"));
         VanceScriptApi api = new VanceScriptApi(tools, null, Set.of());
 
         assertThat(api.files.read("x.txt")).isEqualTo("hello");
@@ -72,14 +70,13 @@ class VanceScriptApiToolsFilesTest {
 
         assertThat(result).containsEntry("ok", true);
         // The bound process's tool + WorkTarget routing does the actual write.
-        org.mockito.Mockito.verify(tools)
-                .invoke(eq("file_write"), eq(Map.of("path", "out.txt", "content", "hi")));
+        org.mockito.Mockito.verify(tools).invoke(eq("file_write"), eq(Map.of("path", "out.txt", "content", "hi")));
     }
 
     @Test
     void tools_has_respectsDeniedNames() {
-        VanceScriptApi api = new VanceScriptApi(
-                toolsWith(Set.of("file_read", "process_spawn")), null, Set.of("process_spawn"));
+        VanceScriptApi api =
+                new VanceScriptApi(toolsWith(Set.of("file_read", "process_spawn")), null, Set.of("process_spawn"));
 
         assertThat(api.tools.has("file_read")).isTrue();
         assertThat(api.tools.has("process_spawn")).isFalse();
@@ -88,8 +85,7 @@ class VanceScriptApiToolsFilesTest {
     @Test
     void tools_list_returnsAllowedMinusDenied_sorted() {
         VanceScriptApi api = new VanceScriptApi(
-                toolsWith(Set.of("web_search", "file_read", "process_spawn")),
-                null, Set.of("process_spawn"));
+                toolsWith(Set.of("web_search", "file_read", "process_spawn")), null, Set.of("process_spawn"));
 
         assertThat(api.tools.list()).containsExactly("file_read", "web_search");
     }

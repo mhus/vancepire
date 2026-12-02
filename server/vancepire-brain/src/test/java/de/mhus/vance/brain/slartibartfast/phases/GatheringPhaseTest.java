@@ -48,13 +48,11 @@ class GatheringPhaseTest {
 
         // Default: loadContent reads from a per-test in-memory body map keyed
         // by storageId. Tests populate the map via the {@link #manual} helper.
-        when(documentService.loadContent(org.mockito.ArgumentMatchers.any()))
-                .thenAnswer(inv -> {
-                    DocumentDocument d = inv.getArgument(0);
-                    String body = bodyByStorageId.getOrDefault(d.getStorageId(), "");
-                    return new ByteArrayInputStream(
-                            body.getBytes(StandardCharsets.UTF_8));
-                });
+        when(documentService.loadContent(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> {
+            DocumentDocument d = inv.getArgument(0);
+            String body = bodyByStorageId.getOrDefault(d.getStorageId(), "");
+            return new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8));
+        });
     }
 
     @Test
@@ -74,15 +72,13 @@ class GatheringPhaseTest {
         // the active schema (default VOGON_PLAN → vogon-architect/).
         assertThat(state.getEvidenceSources())
                 .extracting(EvidenceSource::getPath)
-                .containsSequence("_vance/manuals/essay/STRUCTURE.md",
-                        "_vance/manuals/essay/STYLE.md");
+                .containsSequence("_vance/manuals/essay/STRUCTURE.md", "_vance/manuals/essay/STYLE.md");
         assertThat(state.getEvidenceSources())
                 .extracting(EvidenceSource::getType)
                 .containsOnly(EvidenceType.MANUAL);
         assertThat(state.getEvidenceSources())
                 .as("bundled engine self-knowledge appended after project manuals")
-                .anySatisfy(s -> assertThat(s.getPath())
-                        .startsWith("vance-defaults/_vance/manuals/slartibartfast/"));
+                .anySatisfy(s -> assertThat(s.getPath()).startsWith("vance-defaults/_vance/manuals/slartibartfast/"));
     }
 
     @Test
@@ -95,13 +91,11 @@ class GatheringPhaseTest {
 
         EvidenceSource source = state.getEvidenceSources().get(0);
         assertThat(source.getGatheringRationaleId()).isNotNull();
-        assertThat(state.getRationales())
-                .anySatisfy(r -> {
-                    assertThat(r.getId()).isEqualTo(source.getGatheringRationaleId());
-                    assertThat(r.getInferredAt())
-                            .isEqualTo(ArchitectStatus.GATHERING);
-                    assertThat(r.getSourceRefs()).contains(source.getId());
-                });
+        assertThat(state.getRationales()).anySatisfy(r -> {
+            assertThat(r.getId()).isEqualTo(source.getGatheringRationaleId());
+            assertThat(r.getInferredAt()).isEqualTo(ArchitectStatus.GATHERING);
+            assertThat(r.getSourceRefs()).contains(source.getId());
+        });
     }
 
     @Test
@@ -131,13 +125,11 @@ class GatheringPhaseTest {
         assertThat(state.getEvidenceSources())
                 .as("bundled self-knowledge must be loaded even without project manuals")
                 .isNotEmpty()
-                .allSatisfy(s -> assertThat(s.getPath())
-                        .startsWith("vance-defaults/_vance/manuals/slartibartfast/"));
+                .allSatisfy(s -> assertThat(s.getPath()).startsWith("vance-defaults/_vance/manuals/slartibartfast/"));
         assertThat(state.getIterations())
                 .filteredOn(it -> it.getPhase() == ArchitectStatus.GATHERING)
                 .hasSize(1);
-        assertThat(state.getIterations().get(0).getOutcome())
-                .isEqualTo(PhaseIteration.IterationOutcome.PASSED);
+        assertThat(state.getIterations().get(0).getOutcome()).isEqualTo(PhaseIteration.IterationOutcome.PASSED);
     }
 
     @Test
@@ -153,9 +145,7 @@ class GatheringPhaseTest {
         // Second pass with a different manual set — the new gather
         // must replace the old one, not extend it.
         when(documentService.listByProject("acme", "test-project"))
-                .thenReturn(List.of(
-                        manual("_vance/manuals/b.md", "second"),
-                        manual("_vance/manuals/c.md", "third")));
+                .thenReturn(List.of(manual("_vance/manuals/b.md", "second"), manual("_vance/manuals/c.md", "third")));
         phase.execute(state, process, ctx);
 
         // Project manuals first (in alpha order), bundled appended.
@@ -183,12 +173,11 @@ class GatheringPhaseTest {
         // earlier FRAMING pass — GatheringPhase must not erase it.
         ArchitectState state = ArchitectState.builder()
                 .runId("run1")
-                .rationales(new java.util.ArrayList<>(List.of(
-                        Rationale.builder()
-                                .id("rt-pre")
-                                .text("from FRAMING")
-                                .inferredAt(ArchitectStatus.FRAMING)
-                                .build())))
+                .rationales(new java.util.ArrayList<>(List.of(Rationale.builder()
+                        .id("rt-pre")
+                        .text("from FRAMING")
+                        .inferredAt(ArchitectStatus.FRAMING)
+                        .build())))
                 .build();
         when(documentService.listByProject("acme", "test-project"))
                 .thenReturn(List.of(manual("_vance/manuals/x.md", "content")));

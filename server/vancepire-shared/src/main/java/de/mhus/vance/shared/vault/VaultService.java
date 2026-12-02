@@ -53,11 +53,11 @@ public class VaultService {
      * keyed by their {@code vault.<suffix>}. Currently Infisical-shaped; adding
      * a provider that needs another key extends this list.
      */
-    static final List<String> CONFIG_SUFFIXES =
-            List.of("project", "environment", "path", "clientId");
+    static final List<String> CONFIG_SUFFIXES = List.of("project", "environment", "path", "clientId");
 
     /** Outcome-tagged counters for the read / write paths. */
     static final String METRIC_READS = "vance.vault.reads";
+
     static final String METRIC_WRITES = "vance.vault.writes";
 
     /**
@@ -78,15 +78,14 @@ public class VaultService {
      * the settings-backed vault ({@link SettingsVaultProvider}). No endpoint and
      * no credential — it resolves inside Vancepire against HIDDEN settings.
      */
-    private static final VaultBinding SETTINGS_FALLBACK = new VaultBinding(
-            SettingsVaultProvider.TYPE, /*baseUrl*/ "", Map.of(), /*secret*/ null);
+    private static final VaultBinding SETTINGS_FALLBACK =
+            new VaultBinding(SettingsVaultProvider.TYPE, /*baseUrl*/ "", Map.of(), /*secret*/ null);
 
     private final SettingService settingService;
     private final List<VaultProvider> providers;
     private final MetricService metricService;
 
-    public VaultService(
-            SettingService settingService, List<VaultProvider> providers, MetricService metricService) {
+    public VaultService(SettingService settingService, List<VaultProvider> providers, MetricService metricService) {
         this.settingService = settingService;
         this.providers = providers;
         this.metricService = metricService;
@@ -111,8 +110,13 @@ public class VaultService {
     public @Nullable String readSecret(VaultScope scope, String key) {
         requireKey(key);
         Bound bound = bind(scope, METRIC_READS);
-        log.trace("Vault read: type='{}' key='{}' scope(tenant='{}',project='{}',user='{}')",
-                bound.binding().type(), key, scope.tenantId(), scope.projectId(), scope.userId());
+        log.trace(
+                "Vault read: type='{}' key='{}' scope(tenant='{}',project='{}',user='{}')",
+                bound.binding().type(),
+                key,
+                scope.tenantId(),
+                scope.projectId(),
+                scope.userId());
         String value;
         try {
             value = bound.provider().readSecret(bound.binding(), scope, key);
@@ -150,8 +154,13 @@ public class VaultService {
             throw new VaultException("Secret value must not be null");
         }
         Bound bound = bind(scope, METRIC_WRITES);
-        log.trace("Vault write: type='{}' key='{}' scope(tenant='{}',project='{}',user='{}')",
-                bound.binding().type(), key, scope.tenantId(), scope.projectId(), scope.userId());
+        log.trace(
+                "Vault write: type='{}' key='{}' scope(tenant='{}',project='{}',user='{}')",
+                bound.binding().type(),
+                key,
+                scope.tenantId(),
+                scope.projectId(),
+                scope.userId());
         try {
             bound.provider().writeSecret(bound.binding(), scope, key, value);
         } catch (VaultException e) {
@@ -213,8 +222,7 @@ public class VaultService {
         }
         // Which vault served the call, on its own series — see METRIC_BINDINGS.
         // Not folded into `metric`, whose outcomes are terminal results.
-        count(METRIC_BINDINGS, SettingsVaultProvider.TYPE.equals(binding.type())
-                ? "settings" : "external");
+        count(METRIC_BINDINGS, SettingsVaultProvider.TYPE.equals(binding.type()) ? "settings" : "external");
         VaultProvider provider;
         try {
             provider = selectProvider(binding.type());
@@ -235,12 +243,13 @@ public class VaultService {
 
     /** Format of a generated secret. {@code UUID} ignores the requested length. */
     public enum SecretFormat {
-        ALPHANUMERIC, HEX, UUID
+        ALPHANUMERIC,
+        HEX,
+        UUID
     }
 
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final char[] ALNUM =
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
+    private static final char[] ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
     static String generateValue(SecretFormat format, int length) {
@@ -289,31 +298,30 @@ public class VaultService {
      * client-id/client-secret pair that fails auth. A binding wins or loses as a
      * whole.
      */
-    @Nullable VaultBinding resolveBinding(VaultScope scope) {
+    @Nullable
+    VaultBinding resolveBinding(VaultScope scope) {
         String layer = findBindingLayer(scope);
         if (layer == null) {
             return null;
         }
         String tenant = scope.tenantId();
-        String type = trimToNull(
-                settingService.getStringValue(tenant, SettingService.SCOPE_PROJECT, layer, KEY_TYPE));
+        String type = trimToNull(settingService.getStringValue(tenant, SettingService.SCOPE_PROJECT, layer, KEY_TYPE));
         // findBindingLayer already confirmed vault.type is present on this layer.
-        String baseUrl = trimToNull(
-                settingService.getStringValue(tenant, SettingService.SCOPE_PROJECT, layer, KEY_BASE_URL));
+        String baseUrl =
+                trimToNull(settingService.getStringValue(tenant, SettingService.SCOPE_PROJECT, layer, KEY_BASE_URL));
         if (baseUrl == null) {
             // Only remote providers need an endpoint. The settings-backed vault
             // resolves locally, so demanding a URL there would be a made-up
             // requirement — ask the provider instead of assuming.
             if (type != null && selectProvider(type).requiresEndpoint()) {
-                throw new VaultException(
-                        "Vault '" + type + "' is missing required setting '" + KEY_BASE_URL + "'");
+                throw new VaultException("Vault '" + type + "' is missing required setting '" + KEY_BASE_URL + "'");
             }
             baseUrl = "";
         }
         Map<String, String> config = new LinkedHashMap<>();
         for (String suffix : CONFIG_SUFFIXES) {
-            String v = trimToNull(settingService.getStringValue(
-                    tenant, SettingService.SCOPE_PROJECT, layer, PREFIX + suffix));
+            String v = trimToNull(
+                    settingService.getStringValue(tenant, SettingService.SCOPE_PROJECT, layer, PREFIX + suffix));
             if (v != null) {
                 config.put(suffix, v);
             }
@@ -332,8 +340,7 @@ public class VaultService {
      */
     private @Nullable String findBindingLayer(VaultScope scope) {
         for (String ref : candidateLayers(scope)) {
-            String type = settingService.getStringValue(
-                    scope.tenantId(), SettingService.SCOPE_PROJECT, ref, KEY_TYPE);
+            String type = settingService.getStringValue(scope.tenantId(), SettingService.SCOPE_PROJECT, ref, KEY_TYPE);
             if (type != null && !type.isBlank()) {
                 return ref;
             }
@@ -346,7 +353,8 @@ public class VaultService {
         if (scope.userId() != null && !scope.userId().isBlank()) {
             refs.add(HomeBootstrapService.HUB_PROJECT_NAME_PREFIX + scope.userId());
         }
-        if (scope.projectId() != null && !scope.projectId().isBlank()
+        if (scope.projectId() != null
+                && !scope.projectId().isBlank()
                 && !HomeBootstrapService.TENANT_PROJECT_NAME.equals(scope.projectId())) {
             refs.add(scope.projectId());
         }
@@ -368,16 +376,14 @@ public class VaultService {
         for (VaultProvider p : providers) {
             if (type.equals(p.type())) {
                 if (match != null) {
-                    throw new VaultException(
-                            "Multiple vault providers registered for type '" + type + "'");
+                    throw new VaultException("Multiple vault providers registered for type '" + type + "'");
                 }
                 match = p;
             }
         }
         if (match == null) {
-            throw new VaultException(
-                    "No vault provider registered for type '" + type + "' (available: "
-                            + providers.stream().map(VaultProvider::type).sorted().toList() + ")");
+            throw new VaultException("No vault provider registered for type '" + type + "' (available: "
+                    + providers.stream().map(VaultProvider::type).sorted().toList() + ")");
         }
         return match;
     }

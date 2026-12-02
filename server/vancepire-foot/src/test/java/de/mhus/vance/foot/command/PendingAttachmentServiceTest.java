@@ -48,8 +48,7 @@ class PendingAttachmentServiceTest {
 
     @Test
     void directory_isRejected() {
-        assertThatThrownBy(() -> pending.stage(tempDir))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> pending.stage(tempDir)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -79,7 +78,8 @@ class PendingAttachmentServiceTest {
         pending.stage(second);
 
         assertThat(pending.staged())
-                .containsExactly(file.toAbsolutePath().normalize(),
+                .containsExactly(
+                        file.toAbsolutePath().normalize(),
                         second.toAbsolutePath().normalize());
     }
 }

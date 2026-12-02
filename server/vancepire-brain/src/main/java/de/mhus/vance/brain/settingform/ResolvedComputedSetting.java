@@ -22,5 +22,4 @@ public record ResolvedComputedSetting(
         SettingType settingType,
         String valueTemplate,
         @Nullable String writeIfExpression,
-        @Nullable Map<String, String> description) {
-}
+        @Nullable Map<String, String> description) {}

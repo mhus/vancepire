@@ -24,13 +24,15 @@ class McpConnectionCoercionTest {
     private static final ToolInvocationContext CTX =
             new ToolInvocationContext("acme", "p", "sess", "proc", "wile.coyote");
 
-    private static final List<Map<String, Object>> CATALOG = List.of(
-            Map.of(
-                    "name", "press_key",
-                    "description", "Press a key",
-                    "inputSchema", Map.of(
-                            "type", "object",
-                            "properties", Map.of(
+    private static final List<Map<String, Object>> CATALOG = List.of(Map.of(
+            "name", "press_key",
+            "description", "Press a key",
+            "inputSchema",
+                    Map.of(
+                            "type",
+                            "object",
+                            "properties",
+                            Map.of(
                                     "key", Map.of("type", "string"),
                                     "includeSnapshot", Map.of("type", "boolean")))));
 
@@ -38,7 +40,7 @@ class McpConnectionCoercionTest {
     void stringifiedBoolean_isCoercedBeforeSend() {
         RecordingTransport transport = new RecordingTransport();
         McpConnection conn = connection(transport, Map.of());
-        conn.listTools(CTX);  // production path always lists before calling
+        conn.listTools(CTX); // production path always lists before calling
 
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("key", "Enter");
@@ -75,16 +77,14 @@ class McpConnectionCoercionTest {
         assertThat(transport.lastArguments()).containsEntry("includeSnapshot", "true");
     }
 
-    private static McpConnection connection(
-            McpTransport transport, Map<String, String> defaultArgs) {
+    private static McpConnection connection(McpTransport transport, Map<String, String> defaultArgs) {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("transport", "http");
         params.put("url", "http://x/mcp");
         if (!defaultArgs.isEmpty()) {
             params.put("defaultArgs", defaultArgs);
         }
-        return new McpConnection(
-                McpConfig.fromParameters(params), transport, CTX, SecretResolver.PASSTHROUGH);
+        return new McpConnection(McpConfig.fromParameters(params), transport, CTX, SecretResolver.PASSTHROUGH);
     }
 
     /** Captures the last {@code tools/call} arguments map. */
@@ -96,16 +96,26 @@ class McpConnectionCoercionTest {
             return lastArguments == null ? Map.of() : lastArguments;
         }
 
-        @Override public void open() { open = true; }
-        @Override public void close() { open = false; }
-        @Override public boolean isOpen() { return open; }
+        @Override
+        public void open() {
+            open = true;
+        }
+
+        @Override
+        public void close() {
+            open = false;
+        }
+
+        @Override
+        public boolean isOpen() {
+            return open;
+        }
 
         @Override
         @SuppressWarnings("unchecked")
-        public Object sendRequest(String method, @Nullable Map<String, Object> params,
-                                  Duration timeout, ToolInvocationContext ctx) {
-            if ("tools/call".equals(method) && params != null
-                    && params.get("arguments") instanceof Map<?, ?> m) {
+        public Object sendRequest(
+                String method, @Nullable Map<String, Object> params, Duration timeout, ToolInvocationContext ctx) {
+            if ("tools/call".equals(method) && params != null && params.get("arguments") instanceof Map<?, ?> m) {
                 lastArguments = new LinkedHashMap<>((Map<String, Object>) m);
             }
             if ("initialize".equals(method)) {
@@ -118,14 +128,12 @@ class McpConnectionCoercionTest {
         }
 
         @Override
-        public void sendNotification(String method, @Nullable Map<String, Object> params,
-                                     ToolInvocationContext ctx) {
+        public void sendNotification(String method, @Nullable Map<String, Object> params, ToolInvocationContext ctx) {
             // no-op
         }
 
         @Override
-        public void setNotificationHandler(
-                @Nullable Consumer<McpJsonRpc.Frame.Notification> handler) {
+        public void setNotificationHandler(@Nullable Consumer<McpJsonRpc.Frame.Notification> handler) {
             // no-op
         }
     }

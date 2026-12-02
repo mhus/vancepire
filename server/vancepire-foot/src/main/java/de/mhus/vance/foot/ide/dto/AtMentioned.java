@@ -16,5 +16,4 @@ import org.jspecify.annotations.Nullable;
 public record AtMentioned(
         String filePath,
         @Nullable Integer lineStart,
-        @Nullable Integer lineEnd) {
-}
+        @Nullable Integer lineEnd) {}

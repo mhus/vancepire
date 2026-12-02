@@ -22,7 +22,4 @@ import org.jspecify.annotations.Nullable;
  * paraphrases across multiple sub-turns.
  */
 public record Evidence(
-        String turnId,
-        EvidenceRole role,
-        @Nullable String snippet) {
-}
+        String turnId, EvidenceRole role, @Nullable String snippet) {}

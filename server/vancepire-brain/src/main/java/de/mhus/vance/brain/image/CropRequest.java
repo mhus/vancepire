@@ -20,21 +20,25 @@ public class CropRequest {
 
     /** Optional. Username of the caller — passed through to the
      *  document write as {@code createdBy}. */
-    @Nullable String userId;
+    @Nullable
+    String userId;
 
     /** Optional. Project scope. {@code null} ⇒ tenant-system project. */
-    @Nullable String projectId;
+    @Nullable
+    String projectId;
 
     /** Optional. Process scope — used for the setting cascade and the
      *  progress side-channel. */
-    @Nullable String processId;
+    @Nullable
+    String processId;
 
     /** Required. Source document path. */
     String path;
 
     /** Optional. Destination path. {@code null} or equal to {@code path}
      *  ⇒ overwrite source. */
-    @Nullable String targetPath;
+    @Nullable
+    String targetPath;
 
     /** Left edge of the crop rectangle, 0-based. */
     int x;

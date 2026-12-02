@@ -20,9 +20,20 @@ import org.junit.jupiter.api.Test;
 class CodecKindHandlerTest {
 
     private static final DocRefs NO_REFS = new DocRefs() {
-        @Override public boolean exists(String path) { return false; }
-        @Override public @Nullable String kindOf(String path) { return null; }
-        @Override public @Nullable Map<String, Object> readYaml(String path) { return null; }
+        @Override
+        public boolean exists(String path) {
+            return false;
+        }
+
+        @Override
+        public @Nullable String kindOf(String path) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Map<String, Object> readYaml(String path) {
+            return null;
+        }
     };
 
     private static KindValidationContext ctx(@Nullable String mime) {
@@ -38,7 +49,11 @@ class CodecKindHandlerTest {
     @Test
     void parseThrows_isKindParseError() {
         CodecKindHandler h = new CodecKindHandler(
-                "demo", (c, m) -> { throw new KindCodecException("boom"); }, m -> true);
+                "demo",
+                (c, m) -> {
+                    throw new KindCodecException("boom");
+                },
+                m -> true);
         List<Finding> f = h.validate("bad", ctx("text/markdown"));
         assertThat(f).hasSize(1);
         assertThat(f.get(0).level()).isEqualTo(Finding.Level.ERROR);
@@ -52,7 +67,10 @@ class CodecKindHandlerTest {
         // codec accepts only yaml; the context mime is markdown → must resolve to yaml.
         CodecKindHandler h = new CodecKindHandler(
                 "demo",
-                (c, m) -> { mimesUsed.add(m); return "ok"; },
+                (c, m) -> {
+                    mimesUsed.add(m);
+                    return "ok";
+                },
                 m -> "application/yaml".equals(m));
         h.validate("some: yaml", ctx("text/markdown"));
         assertThat(mimesUsed).containsExactly("application/yaml");

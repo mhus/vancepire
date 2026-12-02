@@ -74,10 +74,7 @@ public interface AiChat {
      *
      * @throws AiChatException on any provider or transport failure
      */
-    String askStream(
-            String question,
-            Consumer<String> tokenConsumer,
-            List<ResolvedAttachment> attachments);
+    String askStream(String question, Consumer<String> tokenConsumer, List<ResolvedAttachment> attachments);
 
     /**
      * The underlying langchain4j sync model. Use when the caller needs

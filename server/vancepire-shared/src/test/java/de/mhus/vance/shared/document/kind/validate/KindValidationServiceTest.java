@@ -32,8 +32,7 @@ class KindValidationServiceTest {
         // No explicit kind and no header → nothing to validate.
         when(headerParser.parse(any(), any())).thenReturn(Optional.empty());
 
-        KindValidationResult result =
-                service.validateContent("t1", "p1", null, "just some plain text", null);
+        KindValidationResult result = service.validateContent("t1", "p1", null, "just some plain text", null);
 
         assertThat(result.ok()).isTrue();
         assertThat(result.findings()).isEmpty();
@@ -44,8 +43,7 @@ class KindValidationServiceTest {
     void validateContent_unknownKind_isOkWithSingleWarning() {
         when(kindRegistry.handlerFor("frobnicate")).thenReturn(null);
 
-        KindValidationResult result =
-                service.validateContent("t1", "p1", "frobnicate", "content", null);
+        KindValidationResult result = service.validateContent("t1", "p1", "frobnicate", "content", null);
 
         assertThat(result.ok()).isTrue();
         assertThat(result.findings()).hasSize(1);
@@ -62,8 +60,7 @@ class KindValidationServiceTest {
         when(handler.validate(any(), any())).thenReturn(List.of(handlerError));
         when(kindRegistry.handlerFor("records")).thenReturn(handler);
 
-        KindValidationResult result =
-                service.validateContent("t1", "p1", "records", "{}", null);
+        KindValidationResult result = service.validateContent("t1", "p1", "records", "{}", null);
 
         assertThat(result.findings()).containsExactly(handlerError);
         assertThat(result.ok()).isFalse();

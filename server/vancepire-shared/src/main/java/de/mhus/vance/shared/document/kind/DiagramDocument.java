@@ -25,11 +25,7 @@ import java.util.Map;
  * <p>Spec: {@code specification/public/doc-kind-diagram.md}.
  */
 public record DiagramDocument(
-        String kind,
-        String dialect,
-        DiagramHeader diagram,
-        String source,
-        Map<String, Object> extra) {
+        String kind, String dialect, DiagramHeader diagram, String source, Map<String, Object> extra) {
 
     public static final String DEFAULT_DIALECT = "mermaid";
 
@@ -44,11 +40,6 @@ public record DiagramDocument(
     /** Blank diagram skeleton — empty source, default header. Useful
      *  when the codec is asked for an empty body. */
     public static DiagramDocument empty() {
-        return new DiagramDocument(
-                "diagram",
-                DEFAULT_DIALECT,
-                DiagramHeader.defaults(),
-                "",
-                new LinkedHashMap<>());
+        return new DiagramDocument("diagram", DEFAULT_DIALECT, DiagramHeader.defaults(), "", new LinkedHashMap<>());
     }
 }

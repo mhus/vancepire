@@ -71,14 +71,14 @@ class ChatMessageServiceDistinctResourceKeysTest {
     @Test
     void findLatestCreatedAtForTag_returnsCreatedAtOfMatch_andSortsDescending() {
         Instant when = Instant.parse("2026-05-11T14:23:01Z");
-        ChatMessageDocument hit = ChatMessageDocument.builder()
-                .id("m-99").content("x").build();
+        ChatMessageDocument hit =
+                ChatMessageDocument.builder().id("m-99").content("x").build();
         hit.setCreatedAt(when);
         when(mongoTemplate.findOne(any(Query.class), eq(ChatMessageDocument.class)))
                 .thenReturn(hit);
 
-        Instant got = service.findLatestCreatedAtForTag(
-                "t", Set.of("p"), "PLAN_STEP_STARTED:cleanup").orElseThrow();
+        Instant got = service.findLatestCreatedAtForTag("t", Set.of("p"), "PLAN_STEP_STARTED:cleanup")
+                .orElseThrow();
 
         assertThat(got).isEqualTo(when);
 
@@ -106,16 +106,13 @@ class ChatMessageServiceDistinctResourceKeysTest {
         @SuppressWarnings("unchecked")
         AggregationResults<Document> aggResults = mock(AggregationResults.class);
         when(aggResults.getMappedResults()).thenReturn(List.of(a, b));
-        when(mongoTemplate.aggregate(any(Aggregation.class),
-                eq(ChatMessageDocument.class), eq(Document.class)))
+        when(mongoTemplate.aggregate(any(Aggregation.class), eq(ChatMessageDocument.class), eq(Document.class)))
                 .thenReturn(aggResults);
 
         List<String> keys = service.distinctResourceKeys("t", Set.of("p"), null);
 
         // RESOURCE: prefix is stripped — the LLM sees the typed key only.
-        assertThat(keys).containsExactly(
-                "CLIENT_FILE:/abs/Foo.java",
-                "DOCUMENT:65f-doc");
+        assertThat(keys).containsExactly("CLIENT_FILE:/abs/Foo.java", "DOCUMENT:65f-doc");
     }
 
     @Test
@@ -123,16 +120,13 @@ class ChatMessageServiceDistinctResourceKeysTest {
         @SuppressWarnings("unchecked")
         AggregationResults<Document> aggResults = mock(AggregationResults.class);
         when(aggResults.getMappedResults()).thenReturn(List.of());
-        when(mongoTemplate.aggregate(any(Aggregation.class),
-                eq(ChatMessageDocument.class), eq(Document.class)))
+        when(mongoTemplate.aggregate(any(Aggregation.class), eq(ChatMessageDocument.class), eq(Document.class)))
                 .thenReturn(aggResults);
 
-        service.distinctResourceKeys("t", Set.of("p"),
-                Instant.parse("2026-05-11T14:00:00Z"));
+        service.distinctResourceKeys("t", Set.of("p"), Instant.parse("2026-05-11T14:00:00Z"));
 
         ArgumentCaptor<Aggregation> cap = ArgumentCaptor.forClass(Aggregation.class);
-        verify(mongoTemplate).aggregate(cap.capture(),
-                eq(ChatMessageDocument.class), eq(Document.class));
+        verify(mongoTemplate).aggregate(cap.capture(), eq(ChatMessageDocument.class), eq(Document.class));
         String pipeline = cap.getValue().toString();
         // Stage shape is what the contract relies on — order matters.
         assertThat(pipeline).contains("$match", "$unwind", "$group", "$sort");

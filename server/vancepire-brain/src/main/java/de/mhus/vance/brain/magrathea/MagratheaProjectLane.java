@@ -46,11 +46,7 @@ public class MagratheaProjectLane {
         this.lastActivityAt = Instant.now();
         ThreadFactory tf = newThreadFactory(projectId);
         this.executor = new ThreadPoolExecutor(
-                /* core */ 1,
-                /* max  */ 1,
-                /* keepAlive */ 0L, TimeUnit.MILLISECONDS,
-                new LinkedBlockingQueue<>(),
-                tf);
+                /* core */ 1, /* max  */ 1, /* keepAlive */ 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(), tf);
     }
 
     public void submit(Runnable work) {
@@ -106,9 +102,7 @@ public class MagratheaProjectLane {
      * check and the shutdown (see {@code MagratheaProjectLaneManager}).
      */
     boolean isEvictable(Instant idleBefore) {
-        return executor.getQueue().isEmpty()
-                && executor.getActiveCount() == 0
-                && lastActivityAt.isBefore(idleBefore);
+        return executor.getQueue().isEmpty() && executor.getActiveCount() == 0 && lastActivityAt.isBefore(idleBefore);
     }
 
     void shutdown() {

@@ -29,12 +29,16 @@ class SessionServiceTest {
 
     @SuppressWarnings("unchecked")
     private final ObjectProvider<StatusBar> statusBar = mock(ObjectProvider.class);
+
     @SuppressWarnings("unchecked")
     private final ObjectProvider<ClientToolService> clientToolService = mock(ObjectProvider.class);
+
     @SuppressWarnings("unchecked")
     private final ObjectProvider<ClientAgentDocService> clientAgentDocService = mock(ObjectProvider.class);
+
     @SuppressWarnings("unchecked")
     private final ObjectProvider<SuggestionCache> suggestionCache = mock(ObjectProvider.class);
+
     @SuppressWarnings("unchecked")
     private final ObjectProvider<FootExecEventDispatcher> execDispatcher = mock(ObjectProvider.class);
 
@@ -65,8 +69,14 @@ class SessionServiceTest {
         @SuppressWarnings("unchecked")
         ObjectProvider<BusyIndicator> busyIndicatorProvider = mock(ObjectProvider.class);
         when(busyIndicatorProvider.getIfAvailable()).thenReturn(null);
-        session = new SessionService(statusBar, clientToolService, clientAgentDocService,
-                suggestionCache, execDispatcher, windowTitle, busyIndicatorProvider);
+        session = new SessionService(
+                statusBar,
+                clientToolService,
+                clientAgentDocService,
+                suggestionCache,
+                execDispatcher,
+                windowTitle,
+                busyIndicatorProvider);
     }
 
     @Test

@@ -16,13 +16,13 @@ import de.mhus.vance.brain.permission.SecurityContextFactory;
 import de.mhus.vance.brain.ws.ConnectionContext;
 import de.mhus.vance.brain.ws.signals.SignalBroadcaster;
 import de.mhus.vance.shared.livestate.LiveStateStore;
+import de.mhus.vance.shared.messaging.MessagingService;
 import de.mhus.vance.shared.permission.Action;
 import de.mhus.vance.shared.permission.PermissionService;
 import de.mhus.vance.shared.permission.Resource;
 import de.mhus.vance.shared.permission.SecurityContext;
 import de.mhus.vance.shared.project.ProjectActualState;
 import de.mhus.vance.shared.project.ProjectDocument;
-import de.mhus.vance.shared.messaging.MessagingService;
 import de.mhus.vance.shared.runner.RunnerBinding;
 import de.mhus.vance.shared.runner.RunnerBindingService;
 import de.mhus.vance.shared.runner.RunnerBindingService.Effective;
@@ -63,9 +63,7 @@ class ProjectLiveServiceTest {
         verify(signals).broadcast(eq("acme"), frame.capture());
         assertThat(frame.getValue().getPath()).isEqualTo("_status");
         assertThat(frame.getValue().getSignal()).isEqualTo("project-state");
-        assertThat(frame.getValue().getData())
-                .containsEntry("project", "p1")
-                .containsEntry("liveState", "RUNNING");
+        assertThat(frame.getValue().getData()).containsEntry("project", "p1").containsEntry("liveState", "RUNNING");
     }
 
     @Test

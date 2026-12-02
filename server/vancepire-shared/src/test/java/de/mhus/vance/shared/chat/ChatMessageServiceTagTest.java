@@ -54,16 +54,14 @@ class ChatMessageServiceTagTest {
     void tag_emptyTagSet_skipsMongoUpdate() {
         service.tag("m-1", Set.of());
 
-        verify(mongoTemplate, never()).updateFirst(
-                any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
     }
 
     @Test
     void tag_blankMessageId_skipsMongoUpdate() {
         service.tag("  ", Set.of("FILE_EDIT"));
 
-        verify(mongoTemplate, never()).updateFirst(
-                any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
     }
 
     @Test
@@ -73,10 +71,11 @@ class ChatMessageServiceTagTest {
         String json = captureUpdateJson();
         // Driver payload must use $addToSet + $each so concurrent adds
         // dedup automatically and never lose data.
-        assertThat(json).contains("\"$addToSet\"")
-                        .contains("\"tags\"")
-                        .contains("\"$each\"")
-                        .contains("\"FILE_EDIT\"");
+        assertThat(json)
+                .contains("\"$addToSet\"")
+                .contains("\"tags\"")
+                .contains("\"$each\"")
+                .contains("\"FILE_EDIT\"");
     }
 
     @Test
@@ -102,8 +101,7 @@ class ChatMessageServiceTagTest {
         service.tag("m-42", Set.of("ERROR"));
 
         ArgumentCaptor<Query> queryCap = ArgumentCaptor.forClass(Query.class);
-        verify(mongoTemplate).updateFirst(queryCap.capture(), any(Update.class),
-                eq(ChatMessageDocument.class));
+        verify(mongoTemplate).updateFirst(queryCap.capture(), any(Update.class), eq(ChatMessageDocument.class));
 
         Document queryDoc = queryCap.getValue().getQueryObject();
         assertThat(queryDoc.get("_id")).isEqualTo("m-42");
@@ -115,32 +113,29 @@ class ChatMessageServiceTagTest {
     void tagAll_emptyIds_skipsMongo() {
         long result = service.tagAll(List.of(), "STRENGTH:strong");
         assertThat(result).isZero();
-        verify(mongoTemplate, never()).updateMulti(
-                any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
+        verify(mongoTemplate, never()).updateMulti(any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
     }
 
     @Test
     void tagAll_blankTag_skipsMongo() {
         long result = service.tagAll(List.of("m-1"), "  ");
         assertThat(result).isZero();
-        verify(mongoTemplate, never()).updateMulti(
-                any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
+        verify(mongoTemplate, never()).updateMulti(any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
     }
 
     @Test
     void tagAll_issuesAddToSetWithSingleTag() {
         UpdateResult result = mock(UpdateResult.class);
         when(result.getModifiedCount()).thenReturn(2L);
-        when(mongoTemplate.updateMulti(any(Query.class), any(Update.class),
-                eq(ChatMessageDocument.class))).thenReturn(result);
+        when(mongoTemplate.updateMulti(any(Query.class), any(Update.class), eq(ChatMessageDocument.class)))
+                .thenReturn(result);
 
         long modified = service.tagAll(List.of("m-1", "m-2"), "STRENGTH:strong");
 
         assertThat(modified).isEqualTo(2L);
         ArgumentCaptor<Update> updCap = ArgumentCaptor.forClass(Update.class);
         ArgumentCaptor<Query> qCap = ArgumentCaptor.forClass(Query.class);
-        verify(mongoTemplate).updateMulti(qCap.capture(), updCap.capture(),
-                eq(ChatMessageDocument.class));
+        verify(mongoTemplate).updateMulti(qCap.capture(), updCap.capture(), eq(ChatMessageDocument.class));
         assertThat(updCap.getValue().toString())
                 .contains("$addToSet")
                 .contains("tags")
@@ -166,16 +161,14 @@ class ChatMessageServiceTagTest {
     void recordToolFailures_emptyList_skipsMongoUpdate() {
         service.recordToolFailures("m-1", List.of());
 
-        verify(mongoTemplate, never()).updateFirst(
-                any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
     }
 
     @Test
     void recordToolFailures_blankMessageId_skipsMongoUpdate() {
         service.recordToolFailures("  ", List.of("file_edit → boom"));
 
-        verify(mongoTemplate, never()).updateFirst(
-                any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
     }
 
     @Test
@@ -183,8 +176,7 @@ class ChatMessageServiceTagTest {
         service.recordToolFailures("m-42", List.of("file_edit → boom"));
 
         ArgumentCaptor<Query> queryCap = ArgumentCaptor.forClass(Query.class);
-        verify(mongoTemplate).updateFirst(queryCap.capture(), any(Update.class),
-                eq(ChatMessageDocument.class));
+        verify(mongoTemplate).updateFirst(queryCap.capture(), any(Update.class), eq(ChatMessageDocument.class));
 
         assertThat(queryCap.getValue().getQueryObject().get("_id")).isEqualTo("m-42");
     }
@@ -195,41 +187,33 @@ class ChatMessageServiceTagTest {
     void removeTagsWithPrefix_emptyIds_skipsMongo() {
         long result = service.removeTagsWithPrefix(List.of(), "STRENGTH:");
         assertThat(result).isZero();
-        verify(mongoTemplate, never()).updateMulti(
-                any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
+        verify(mongoTemplate, never()).updateMulti(any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
     }
 
     @Test
     void removeTagsWithPrefix_blankPrefix_skipsMongo() {
         long result = service.removeTagsWithPrefix(List.of("m-1"), "");
         assertThat(result).isZero();
-        verify(mongoTemplate, never()).updateMulti(
-                any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
+        verify(mongoTemplate, never()).updateMulti(any(Query.class), any(Update.class), eq(ChatMessageDocument.class));
     }
 
     @Test
     void removeTagsWithPrefix_issuesPullWithAnchoredRegex() {
         UpdateResult result = mock(UpdateResult.class);
         when(result.getModifiedCount()).thenReturn(3L);
-        when(mongoTemplate.updateMulti(any(Query.class), any(Update.class),
-                eq(ChatMessageDocument.class))).thenReturn(result);
+        when(mongoTemplate.updateMulti(any(Query.class), any(Update.class), eq(ChatMessageDocument.class)))
+                .thenReturn(result);
 
-        long modified = service.removeTagsWithPrefix(
-                List.of("m-1", "m-2", "m-3"), "STRENGTH:");
+        long modified = service.removeTagsWithPrefix(List.of("m-1", "m-2", "m-3"), "STRENGTH:");
 
         assertThat(modified).isEqualTo(3L);
         ArgumentCaptor<Update> updCap = ArgumentCaptor.forClass(Update.class);
-        verify(mongoTemplate).updateMulti(any(Query.class), updCap.capture(),
-                eq(ChatMessageDocument.class));
+        verify(mongoTemplate).updateMulti(any(Query.class), updCap.capture(), eq(ChatMessageDocument.class));
         // Spring Data renders a Pattern argument to $pull as a regex literal.
         // The exact toString form is "^\QSTRENGTH:\E" — verify the anchor
         // and the literal prefix are both there.
         String dbg = updCap.getValue().toString();
-        assertThat(dbg)
-                .contains("$pull")
-                .contains("tags")
-                .contains("STRENGTH:")
-                .contains("^");
+        assertThat(dbg).contains("$pull").contains("tags").contains("STRENGTH:").contains("^");
     }
 
     /**
@@ -241,8 +225,7 @@ class ChatMessageServiceTagTest {
      */
     private String captureUpdateJson() {
         ArgumentCaptor<Update> cap = ArgumentCaptor.forClass(Update.class);
-        verify(mongoTemplate).updateFirst(any(Query.class), cap.capture(),
-                eq(ChatMessageDocument.class));
+        verify(mongoTemplate).updateFirst(any(Query.class), cap.capture(), eq(ChatMessageDocument.class));
         return cap.getValue().toString();
     }
 }

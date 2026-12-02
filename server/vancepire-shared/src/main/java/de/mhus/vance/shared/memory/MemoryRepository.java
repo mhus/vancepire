@@ -10,8 +10,7 @@ import org.springframework.data.mongodb.repository.MongoRepository;
  */
 interface MemoryRepository extends MongoRepository<MemoryDocument, String> {
 
-    List<MemoryDocument> findByTenantIdAndThinkProcessId(
-            String tenantId, String thinkProcessId, Sort sort);
+    List<MemoryDocument> findByTenantIdAndThinkProcessId(String tenantId, String thinkProcessId, Sort sort);
 
     List<MemoryDocument> findByTenantIdAndThinkProcessIdAndKind(
             String tenantId, String thinkProcessId, MemoryKind kind, Sort sort);
@@ -29,8 +28,7 @@ interface MemoryRepository extends MongoRepository<MemoryDocument, String> {
     /** Every memory carrying {@code sessionId} — session-scoped and
      *  process-scoped alike (compaction memories set both). Used by the
      *  session-duplicate path. */
-    List<MemoryDocument> findByTenantIdAndSessionId(
-            String tenantId, String sessionId, Sort sort);
+    List<MemoryDocument> findByTenantIdAndSessionId(String tenantId, String sessionId, Sort sort);
 
     List<MemoryDocument> findByTenantIdAndProjectIdAndKind(
             String tenantId, String projectId, MemoryKind kind, Sort sort);
@@ -41,6 +39,5 @@ interface MemoryRepository extends MongoRepository<MemoryDocument, String> {
      *  kind is <em>not</em> {@code excludedKind} — used by the session
      *  move/delete cleanup, which preserves knowledge-graph INSIGHTs while
      *  dropping ephemeral working memory. */
-    long deleteByTenantIdAndSessionIdAndKindNot(
-            String tenantId, String sessionId, MemoryKind excludedKind);
+    long deleteByTenantIdAndSessionIdAndKindNot(String tenantId, String sessionId, MemoryKind excludedKind);
 }

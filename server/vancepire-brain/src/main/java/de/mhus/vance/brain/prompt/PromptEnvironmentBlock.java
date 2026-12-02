@@ -32,12 +32,13 @@ public final class PromptEnvironmentBlock {
             return "";
         }
         boolean windows = "windows".equalsIgnoreCase(os);
-        String osLabel = switch (os.toLowerCase()) {
-            case "windows" -> "Windows";
-            case "macos" -> "macOS";
-            case "linux" -> "Linux";
-            default -> os;
-        };
+        String osLabel =
+                switch (os.toLowerCase()) {
+                    case "windows" -> "Windows";
+                    case "macos" -> "macOS";
+                    case "linux" -> "Linux";
+                    default -> os;
+                };
 
         StringBuilder b = new StringBuilder("## Environment\n");
         b.append("The connected client runs on ").append(osLabel);

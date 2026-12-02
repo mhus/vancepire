@@ -29,8 +29,7 @@ public class PlanModeEventEmitter {
 
     private final ClientEventPublisher events;
 
-    public void emitModeChanged(
-            ThinkProcessDocument process, ProcessMode oldMode, ProcessMode newMode) {
+    public void emitModeChanged(ThinkProcessDocument process, ProcessMode oldMode, ProcessMode newMode) {
         if (process.getSessionId() == null || process.getSessionId().isBlank()) {
             return;
         }
@@ -57,8 +56,7 @@ public class PlanModeEventEmitter {
         events.publish(process.getSessionId(), MessageType.TODOS_UPDATED, msg);
     }
 
-    public void emitPlanProposed(
-            ThinkProcessDocument process, @Nullable String summary, int planVersion) {
+    public void emitPlanProposed(ThinkProcessDocument process, @Nullable String summary, int planVersion) {
         if (process.getSessionId() == null || process.getSessionId().isBlank()) {
             return;
         }

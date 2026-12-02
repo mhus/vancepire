@@ -39,10 +39,8 @@ class AuditServiceTest {
     void record_inSyncMode_dispatchesOnCallerThread() {
         service = buildService(AuditMode.SYNC);
 
-        AuditEventDto event = AuditEventDto.builder()
-                .action("auth.login")
-                .actor("alice")
-                .build();
+        AuditEventDto event =
+                AuditEventDto.builder().action("auth.login").actor("alice").build();
         service.record(event);
 
         assertThat(consumer.events).hasSize(1);
@@ -55,7 +53,7 @@ class AuditServiceTest {
     void record_fillsMissingTimestampAndSeverity() {
         service = buildService(AuditMode.SYNC);
 
-        service.record(new AuditEventDto());  // everything null
+        service.record(new AuditEventDto()); // everything null
 
         AuditEventDto seen = consumer.events.get(0);
         assertThat(seen.getTimestamp()).isNotNull();
@@ -78,8 +76,7 @@ class AuditServiceTest {
     void setMode_asyncToSync_losesNoQueuedEvent() throws Exception {
         // Use a blocking consumer so events pile up in the queue while async
         BlockingConsumer blocker = new BlockingConsumer();
-        service = new AuditService(propsWith(AuditMode.ASYNC, 100, 5_000),
-                metricService, List.of(blocker));
+        service = new AuditService(propsWith(AuditMode.ASYNC, 100, 5_000), metricService, List.of(blocker));
         service.init();
 
         for (int i = 0; i < 5; i++) {
@@ -110,13 +107,13 @@ class AuditServiceTest {
         // Pause the worker briefly to ensure events queue up
         SlowConsumer slow = new SlowConsumer(50);
         service.addConsumer(slow);
-        service.removeConsumer(consumer);  // isolate
+        service.removeConsumer(consumer); // isolate
 
         for (int i = 0; i < 10; i++) {
             service.record(AuditEventDto.builder().action("ev." + i).build());
         }
         service.shutdown();
-        service = null;  // already shut down — don't double-shutdown in @AfterEach
+        service = null; // already shut down — don't double-shutdown in @AfterEach
 
         assertThat(slow.count.get()).isEqualTo(10);
     }
@@ -125,17 +122,16 @@ class AuditServiceTest {
     void record_dropsEventsWhenQueueFull_andCountsThem() throws Exception {
         BlockingConsumer blocker = new BlockingConsumer();
         // capacity 2 — third event must drop
-        service = new AuditService(propsWith(AuditMode.ASYNC, 2, 5_000),
-                metricService, List.of(blocker));
+        service = new AuditService(propsWith(AuditMode.ASYNC, 2, 5_000), metricService, List.of(blocker));
         service.init();
         // Drain one slot into the worker, then 2 fill the queue, 2 more get dropped
         // Worker picks first event and blocks on the latch.
         service.record(AuditEventDto.builder().action("ev.0").build());
-        Thread.sleep(100);  // give worker time to take one
+        Thread.sleep(100); // give worker time to take one
         service.record(AuditEventDto.builder().action("ev.1").build());
         service.record(AuditEventDto.builder().action("ev.2").build());
-        service.record(AuditEventDto.builder().action("ev.3").build());  // dropped
-        service.record(AuditEventDto.builder().action("ev.4").build());  // dropped
+        service.record(AuditEventDto.builder().action("ev.3").build()); // dropped
+        service.record(AuditEventDto.builder().action("ev.4").build()); // dropped
 
         double dropped = registry.counter("vance.audit.dropped").count();
         assertThat(dropped).isGreaterThanOrEqualTo(2.0);
@@ -146,8 +142,7 @@ class AuditServiceTest {
     @Test
     void consumerThrowing_doesNotBreakPipeline() {
         ThrowingConsumer thrower = new ThrowingConsumer();
-        service = new AuditService(propsWith(AuditMode.SYNC, 100, 5_000),
-                metricService, List.of(thrower, consumer));
+        service = new AuditService(propsWith(AuditMode.SYNC, 100, 5_000), metricService, List.of(thrower, consumer));
         service.init();
 
         service.record(AuditEventDto.builder().action("ev.1").build());
@@ -157,7 +152,8 @@ class AuditServiceTest {
         assertThat(consumer.events).hasSize(2);
         // exception counter was bumped
         double exCount = registry.find("vance.exceptions").counters().stream()
-                .mapToDouble(c -> c.count()).sum();
+                .mapToDouble(c -> c.count())
+                .sum();
         assertThat(exCount).isGreaterThanOrEqualTo(2.0);
     }
 
@@ -172,13 +168,12 @@ class AuditServiceTest {
 
         service.removeConsumer(extra);
         service.record(AuditEventDto.builder().action("b").build());
-        assertThat(extra.events).hasSize(1);  // unchanged after removal
+        assertThat(extra.events).hasSize(1); // unchanged after removal
     }
 
     @Test
     void emptyConsumerList_actsAsNoop() {
-        service = new AuditService(propsWith(AuditMode.SYNC, 100, 5_000),
-                metricService, List.of());
+        service = new AuditService(propsWith(AuditMode.SYNC, 100, 5_000), metricService, List.of());
         service.init();
         // Just must not throw
         service.record(AuditEventDto.builder().action("noop").build());
@@ -230,8 +225,7 @@ class AuditServiceTest {
     void settingsUpdate_passwordType_isWarn() {
         service = buildService(AuditMode.SYNC);
 
-        service.settingsUpdate("acme", "PROJECT", "p-001",
-                "api.anthropic.key", SettingType.PASSWORD);
+        service.settingsUpdate("acme", "PROJECT", "p-001", "api.anthropic.key", SettingType.PASSWORD);
 
         AuditEventDto e = consumer.events.get(0);
         assertThat(e.getAction()).isEqualTo("settings.update");
@@ -244,8 +238,7 @@ class AuditServiceTest {
     void settingsUpdate_nonPasswordType_isInfo() {
         service = buildService(AuditMode.SYNC);
 
-        service.settingsUpdate("acme", "PROJECT", "p-001",
-                "ai.default.provider", SettingType.STRING);
+        service.settingsUpdate("acme", "PROJECT", "p-001", "ai.default.provider", SettingType.STRING);
 
         AuditEventDto e = consumer.events.get(0);
         assertThat(e.getSeverity()).isEqualTo(AuditSeverity.INFO);
@@ -261,9 +254,7 @@ class AuditServiceTest {
         assertThat(e.getAction()).isEqualTo("settings.password.read");
         assertThat(e.getSeverity()).isEqualTo(AuditSeverity.WARN);
         assertThat(e.getMessage()).isNull();
-        assertThat(e.getDetails())
-                .doesNotContainKey("value")
-                .doesNotContainKey("plaintext");
+        assertThat(e.getDetails()).doesNotContainKey("value").doesNotContainKey("plaintext");
     }
 
     @Test
@@ -295,8 +286,8 @@ class AuditServiceTest {
     void llmEngineCall_success_carriesTokensAndScope() {
         service = buildService(AuditMode.SYNC);
 
-        service.llmEngineCall("acme", "p-001", "sess-1", "proc-1",
-                "arthur", "default:fast", 1200, 800, 845L, true, null);
+        service.llmEngineCall(
+                "acme", "p-001", "sess-1", "proc-1", "arthur", "default:fast", 1200, 800, 845L, true, null);
 
         AuditEventDto e = consumer.events.get(0);
         assertThat(e.getAction()).isEqualTo("llm.engine.call");
@@ -316,14 +307,14 @@ class AuditServiceTest {
     void llmEngineCall_failure_carriesErrorMessage() {
         service = buildService(AuditMode.SYNC);
 
-        service.llmEngineCall("acme", "p-001", "sess-1", "proc-1",
-                "arthur", "default:fast", null, null, 200L, false, "timeout");
+        service.llmEngineCall(
+                "acme", "p-001", "sess-1", "proc-1", "arthur", "default:fast", null, null, 200L, false, "timeout");
 
         AuditEventDto e = consumer.events.get(0);
         assertThat(e.getOutcome()).isEqualTo("failure");
         assertThat(e.getMessage()).isEqualTo("timeout");
         assertThat(e.getDetails())
-                .doesNotContainKey("tokensIn")     // null values omitted
+                .doesNotContainKey("tokensIn") // null values omitted
                 .doesNotContainKey("tokensOut");
     }
 
@@ -331,9 +322,7 @@ class AuditServiceTest {
     void llmLightCall_targetsRecipe() {
         service = buildService(AuditMode.SYNC);
 
-        service.llmLightCall("acme", "p-001",
-                "how-do-i", "default:small",
-                300, 120, 410L, true, null);
+        service.llmLightCall("acme", "p-001", "how-do-i", "default:small", 300, 120, 410L, true, null);
 
         AuditEventDto e = consumer.events.get(0);
         assertThat(e.getAction()).isEqualTo("llm.light.call");
@@ -344,8 +333,7 @@ class AuditServiceTest {
     // ─── helpers ────────────────────────────────────────────────────────
 
     private AuditService buildService(AuditMode mode) {
-        AuditService s = new AuditService(propsWith(mode, 100, 5_000),
-                metricService, List.of(consumer));
+        AuditService s = new AuditService(propsWith(mode, 100, 5_000), metricService, List.of(consumer));
         s.init();
         return s;
     }
@@ -362,7 +350,12 @@ class AuditServiceTest {
         long deadline = System.currentTimeMillis() + timeoutMs;
         while (System.currentTimeMillis() < deadline) {
             if (predicate.getAsBoolean()) return;
-            try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
         throw new AssertionError("predicate not satisfied within " + timeoutMs + "ms");
     }
@@ -385,6 +378,7 @@ class AuditServiceTest {
          * "the worker has taken an event" instead of sleeping and hoping.
          */
         final CountDownLatch entered = new CountDownLatch(1);
+
         final AtomicInteger count = new AtomicInteger();
 
         @Override
@@ -403,7 +397,9 @@ class AuditServiceTest {
         final long delayMs;
         final AtomicInteger count = new AtomicInteger();
 
-        SlowConsumer(long delayMs) { this.delayMs = delayMs; }
+        SlowConsumer(long delayMs) {
+            this.delayMs = delayMs;
+        }
 
         @Override
         public void consume(AuditEventDto event) {

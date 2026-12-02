@@ -69,8 +69,7 @@ class RoleChangeSupportTest {
     void withinAuthority_isAppliedDirectly() {
         Map<String, Object> out = support.grant(CTX, "role_grant", projectGrant(), null);
 
-        verify(administration)
-                .assignProjectRole(ALICE, "acme", "research", "bob", ProjectRole.MEMBER);
+        verify(administration).assignProjectRole(ALICE, "acme", "research", "bob", ProjectRole.MEMBER);
         verify(requestSupport, never()).raise(any(), any(), any(), any());
         verify(admin).record(eq(CTX), eq(EddieActivityKind.ROLE_CHANGED), anyString(), any());
         assertThat(out).containsEntry("applied", true).containsEntry("role", "MEMBER");
@@ -120,8 +119,7 @@ class RoleChangeSupportTest {
 
     @Test
     void revokeTenantRole_fallsBackToUser() {
-        RoleRequestService.Target target =
-                RoleRequestService.Target.revoke(RoleScopeType.TENANT, "acme", "bob");
+        RoleRequestService.Target target = RoleRequestService.Target.revoke(RoleScopeType.TENANT, "acme", "bob");
 
         Map<String, Object> out = support.revoke(CTX, "role_revoke", target, null);
 
@@ -131,10 +129,8 @@ class RoleChangeSupportTest {
 
     @Test
     void revokeMissingMembership_saysNothingChanged() {
-        RoleRequestService.Target target =
-                RoleRequestService.Target.revoke(RoleScopeType.PROJECT, "research", "bob");
-        when(administration.removeProjectRole(ALICE, "acme", "research", "bob"))
-                .thenReturn(false);
+        RoleRequestService.Target target = RoleRequestService.Target.revoke(RoleScopeType.PROJECT, "research", "bob");
+        when(administration.removeProjectRole(ALICE, "acme", "research", "bob")).thenReturn(false);
 
         Map<String, Object> out = support.revoke(CTX, "role_revoke", target, null);
 

@@ -40,9 +40,7 @@ public class ModelCatalogAdminController {
     private final RequestAuthority authority;
 
     @PostMapping("/refresh")
-    public ModelCatalog.RefreshResult refresh(
-            @PathVariable("tenant") String tenant,
-            HttpServletRequest httpRequest) {
+    public ModelCatalog.RefreshResult refresh(@PathVariable("tenant") String tenant, HttpServletRequest httpRequest) {
         authority.enforce(httpRequest, new Resource.Tenant(tenant), Action.ADMIN);
         log.info("ModelCatalog: manual refresh requested by tenant '{}'", tenant);
         return modelCatalog.refresh();
@@ -59,8 +57,7 @@ public class ModelCatalogAdminController {
      */
     @PostMapping("/discover")
     public ModelDiscoveryService.DiscoveryResult discover(
-            @PathVariable("tenant") String tenant,
-            HttpServletRequest httpRequest) {
+            @PathVariable("tenant") String tenant, HttpServletRequest httpRequest) {
         authority.enforce(httpRequest, new Resource.Tenant(tenant), Action.ADMIN);
         log.info("ModelDiscovery: manual discovery requested by tenant '{}'", tenant);
         return discoveryService.discoverForTenant(tenant);
@@ -78,12 +75,10 @@ public class ModelCatalogAdminController {
      */
     @PostMapping("/forget-tool-limits")
     public ForgetToolLimitsResult forgetToolLimits(
-            @PathVariable("tenant") String tenant,
-            HttpServletRequest httpRequest) {
+            @PathVariable("tenant") String tenant, HttpServletRequest httpRequest) {
         authority.enforce(httpRequest, new Resource.Tenant(tenant), Action.ADMIN);
         int forgotten = observedToolLimits.clear();
-        log.info("ObservedToolLimitRegistry: cleared {} learned limit(s) on request of tenant '{}'",
-                forgotten, tenant);
+        log.info("ObservedToolLimitRegistry: cleared {} learned limit(s) on request of tenant '{}'", forgotten, tenant);
         return new ForgetToolLimitsResult(forgotten);
     }
 

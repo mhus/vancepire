@@ -74,13 +74,10 @@ public class EddieFrameRouter {
             return;
         }
         switch (type) {
-            case MessageType.TODOS_UPDATED,
-                 MessageType.PLAN_PROPOSED,
-                 MessageType.PROCESS_MODE_CHANGED -> {
+            case MessageType.TODOS_UPDATED, MessageType.PLAN_PROPOSED, MessageType.PROCESS_MODE_CHANGED -> {
                 if (planHandler != null) planHandler.onPlanFrame(envelope, link);
             }
-            case MessageType.CHAT_MESSAGE_APPENDED,
-                 MessageType.CHAT_MESSAGE_STREAM_CHUNK -> {
+            case MessageType.CHAT_MESSAGE_APPENDED, MessageType.CHAT_MESSAGE_STREAM_CHUNK -> {
                 if (chatHandler != null) chatHandler.onChatFrame(envelope, link);
             }
             // process-event arrives via Mongo inbox in v1; routing it on the

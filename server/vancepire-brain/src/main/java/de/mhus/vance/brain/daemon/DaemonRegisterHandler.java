@@ -72,15 +72,13 @@ public class DaemonRegisterHandler implements WsHandler {
     }
 
     @Override
-    public void handle(
-            ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
             throws IOException {
         DaemonRegisterRequest request;
         try {
             request = objectMapper.convertValue(envelope.getData(), DaemonRegisterRequest.class);
         } catch (RuntimeException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid daemon-register payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid daemon-register payload: " + e.getMessage());
             return;
         }
         if (request == null) {
@@ -96,46 +94,57 @@ public class DaemonRegisterHandler implements WsHandler {
             return;
         }
         if (projectId.startsWith("_user_")) {
-            sender.sendError(wsSession, envelope, 400,
+            sender.sendError(
+                    wsSession,
+                    envelope,
+                    400,
                     "project '" + projectId + "' is user-scoped and does not support daemons "
                             + "(a daemon belongs to a shared project)");
             return;
         }
         if (!HomeBootstrapService.TENANT_PROJECT_NAME.equals(projectId)
-                && projectService.findByTenantAndName(ctx.getTenantId(), projectId).isEmpty()) {
-            sender.sendError(wsSession, envelope, 404,
-                    "project '" + projectId + "' does not exist in tenant '"
-                            + ctx.getTenantId() + "'");
+                && projectService
+                        .findByTenantAndName(ctx.getTenantId(), projectId)
+                        .isEmpty()) {
+            sender.sendError(
+                    wsSession,
+                    envelope,
+                    404,
+                    "project '" + projectId + "' does not exist in tenant '" + ctx.getTenantId() + "'");
             return;
         }
         if (!NAME_PATTERN.matcher(daemonName).matches()) {
-            sender.sendError(wsSession, envelope, 400,
-                    "daemonName must match " + NAME_PATTERN.pattern());
+            sender.sendError(wsSession, envelope, 400, "daemonName must match " + NAME_PATTERN.pattern());
             return;
         }
 
-        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey(
-                ctx.getTenantId(), projectId, daemonName);
-        var registered = registry.register(
-                key, wsSession,
-                request.getTools() == null ? List.of() : request.getTools());
+        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey(ctx.getTenantId(), projectId, daemonName);
+        var registered = registry.register(key, wsSession, request.getTools() == null ? List.of() : request.getTools());
         if (registered.isEmpty()) {
-            sender.sendError(wsSession, envelope, 409,
+            sender.sendError(
+                    wsSession,
+                    envelope,
+                    409,
                     "daemon name '" + daemonName + "' is already registered in project '"
                             + projectId + "' by another connection — first-wins policy, "
                             + "your connection stays open but cannot expose tools under this name");
             return;
         }
-        log.info("DaemonRegisterHandler {} accepted {} tools",
-                key, registered.get().manifest().size());
+        log.info(
+                "DaemonRegisterHandler {} accepted {} tools",
+                key,
+                registered.get().manifest().size());
         // Refresh foot_daemon-typed configs in the affected project so the
         // new sub-tools become visible without waiting for a discovery
         // cycle. No-op when the project's scope isn't loaded yet.
         try {
             serverToolRegistry.refreshProject(ctx.getTenantId(), projectId);
         } catch (RuntimeException e) {
-            log.warn("daemon-register: failed to refresh server-tools for {} — sub-tools may "
-                    + "remain hidden until next discovery: {}", key, e.toString());
+            log.warn(
+                    "daemon-register: failed to refresh server-tools for {} — sub-tools may "
+                            + "remain hidden until next discovery: {}",
+                    key,
+                    e.toString());
         }
         sender.sendReply(wsSession, envelope, MessageType.DAEMON_REGISTER, null);
     }

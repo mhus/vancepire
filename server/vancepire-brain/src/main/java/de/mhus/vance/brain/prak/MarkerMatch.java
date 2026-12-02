@@ -8,8 +8,4 @@ package de.mhus.vance.brain.prak;
  * is the character offset into the source text — useful for ordering
  * multiple matches and for surfacing why a span was flagged.
  */
-public record MarkerMatch(
-        String marker,
-        MarkerCategory category,
-        int position) {
-}
+public record MarkerMatch(String marker, MarkerCategory category, int position) {}

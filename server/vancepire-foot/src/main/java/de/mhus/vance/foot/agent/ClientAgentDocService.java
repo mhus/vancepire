@@ -11,7 +11,6 @@ import java.nio.file.Paths;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -80,9 +79,10 @@ public class ClientAgentDocService {
     @Setter
     private volatile boolean suppressed = false;
 
-    public ClientAgentDocService(ObjectProvider<ConnectionService> connectionProvider,
-                                 ObjectProvider<ChatTerminal> terminalProvider,
-                                 ClientAgentDocProperties properties) {
+    public ClientAgentDocService(
+            ObjectProvider<ConnectionService> connectionProvider,
+            ObjectProvider<ChatTerminal> terminalProvider,
+            ClientAgentDocProperties properties) {
         this.connectionProvider = connectionProvider;
         this.terminalProvider = terminalProvider;
         this.properties = properties;
@@ -135,32 +135,24 @@ public class ClientAgentDocService {
         int warnBytes = properties.getWarnBytes();
         int truncateBytes = properties.getTruncateBytes();
         boolean truncated = truncateBytes > 0 && rawSize > truncateBytes;
-        String content = truncated
-                ? raw.substring(0, truncateBytes) + TRUNCATION_MARKER
-                : raw;
+        String content = truncated ? raw.substring(0, truncateBytes) + TRUNCATION_MARKER : raw;
         ClientAgentUploadRequest request = ClientAgentUploadRequest.builder()
                 .path("./" + path.getFileName())
                 .content(content)
                 .build();
         try {
-            connection.request(
-                    MessageType.CLIENT_AGENT_UPLOAD,
-                    request,
-                    Object.class,
-                    Duration.ofSeconds(10));
-            log.info("client-agent-upload: pushed {} ({} chars{}{}) to brain",
-                    path, content.length(),
+            connection.request(MessageType.CLIENT_AGENT_UPLOAD, request, Object.class, Duration.ofSeconds(10));
+            log.info(
+                    "client-agent-upload: pushed {} ({} chars{}{}) to brain",
+                    path,
+                    content.length(),
                     truncated ? ", truncated from " + rawSize : "",
-                    (!truncated && warnBytes > 0 && rawSize > warnBytes)
-                            ? ", over warn threshold" : "");
-            String infoLine = "agent doc: uploaded " + path.getFileName()
-                    + " (" + content.length() + " chars)";
+                    (!truncated && warnBytes > 0 && rawSize > warnBytes) ? ", over warn threshold" : "");
+            String infoLine = "agent doc: uploaded " + path.getFileName() + " (" + content.length() + " chars)";
             if (truncated) {
-                terminalWarn(infoLine + " — TRUNCATED from " + rawSize
-                        + " (limit " + truncateBytes + ")");
+                terminalWarn(infoLine + " — TRUNCATED from " + rawSize + " (limit " + truncateBytes + ")");
             } else if (warnBytes > 0 && rawSize > warnBytes) {
-                terminalWarn(infoLine + " — large file, over warn threshold "
-                        + warnBytes);
+                terminalWarn(infoLine + " — large file, over warn threshold " + warnBytes);
             } else {
                 terminalInfo(infoLine);
             }

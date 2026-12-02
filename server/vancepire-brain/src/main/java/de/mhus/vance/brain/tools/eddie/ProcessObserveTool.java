@@ -1,11 +1,11 @@
 package de.mhus.vance.brain.tools.eddie;
 
-import de.mhus.vance.shared.location.LocationService;
 import de.mhus.vance.api.eddie.ChannelMode;
 import de.mhus.vance.brain.eddie.connection.EddieFrameRouter;
 import de.mhus.vance.brain.eddie.connection.EddieWorkerConnection;
 import de.mhus.vance.brain.eddie.connection.EddieWorkerConnectionPool;
 import de.mhus.vance.shared.jwt.JwtService;
+import de.mhus.vance.shared.location.LocationService;
 import de.mhus.vance.shared.project.ProjectDocument;
 import de.mhus.vance.shared.project.ProjectService;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;

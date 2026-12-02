@@ -20,10 +20,7 @@ public class KitListCommand implements SlashCommand {
     private final ChatTerminal terminal;
     private final FootConfig config;
 
-    public KitListCommand(
-            BrainRestClientService rest,
-            ChatTerminal terminal,
-            FootConfig config) {
+    public KitListCommand(BrainRestClientService rest, ChatTerminal terminal, FootConfig config) {
         this.rest = rest;
         this.terminal = terminal;
         this.config = config;
@@ -54,7 +51,8 @@ public class KitListCommand implements SlashCommand {
         }
         terminal.info(String.format("%-28s %-32s %s", "NAME", "TITLE", "DESCRIPTION"));
         for (ProjectKitEntry e : catalog.getKits()) {
-            terminal.info(String.format("%-28s %-32s %s",
+            terminal.info(String.format(
+                    "%-28s %-32s %s",
                     truncate(e.getName(), 28),
                     truncate(Objects.toString(e.getTitle(), ""), 32),
                     truncate(Objects.toString(e.getDescription(), ""), 60)));

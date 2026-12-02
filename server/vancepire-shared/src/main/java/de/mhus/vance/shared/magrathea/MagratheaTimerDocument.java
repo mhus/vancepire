@@ -34,13 +34,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "magrathea_timers")
 @CompoundIndexes({
-        @CompoundIndex(
-                name = "fire_idx",
-                def = "{ 'firedAt': 1, 'fireAt': 1 }"),
-        @CompoundIndex(
-                name = "linked_task_idx",
-                def = "{ 'linkedTaskId': 1 }",
-                unique = true)
+    @CompoundIndex(name = "fire_idx", def = "{ 'firedAt': 1, 'fireAt': 1 }"),
+    @CompoundIndex(name = "linked_task_idx", def = "{ 'linkedTaskId': 1 }", unique = true)
 })
 @Data
 @Builder

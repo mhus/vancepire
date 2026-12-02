@@ -47,10 +47,10 @@ class DaemonRegistryTest {
         WebSocketSession ws2 = mock(WebSocketSession.class);
         DaemonKey key = new DaemonKey("acme", "ops", "server-prod-01");
 
-        Optional<DaemonRef> first = registry.register(key, ws1, List.of(
-                ToolSpec.builder().name("first").build()));
-        Optional<DaemonRef> second = registry.register(key, ws2, List.of(
-                ToolSpec.builder().name("second").build()));
+        Optional<DaemonRef> first = registry.register(
+                key, ws1, List.of(ToolSpec.builder().name("first").build()));
+        Optional<DaemonRef> second = registry.register(
+                key, ws2, List.of(ToolSpec.builder().name("second").build()));
 
         assertThat(first).isPresent();
         assertThat(second).as("second registration is rejected").isEmpty();
@@ -65,9 +65,12 @@ class DaemonRegistryTest {
         DaemonKey key = new DaemonKey("acme", "ops", "server-prod-01");
 
         registry.register(key, ws, List.of(ToolSpec.builder().name("a").build()));
-        Optional<DaemonRef> refreshed = registry.register(key, ws, List.of(
-                ToolSpec.builder().name("a").build(),
-                ToolSpec.builder().name("b").build()));
+        Optional<DaemonRef> refreshed = registry.register(
+                key,
+                ws,
+                List.of(
+                        ToolSpec.builder().name("a").build(),
+                        ToolSpec.builder().name("b").build()));
 
         assertThat(refreshed).isPresent();
         assertThat(refreshed.get().manifest()).containsKeys("a", "b");
@@ -91,7 +94,7 @@ class DaemonRegistryTest {
     @Test
     void unregister_ignoresUnknownSession() {
         WebSocketSession ws = mock(WebSocketSession.class);
-        registry.unregister(ws);  // no throw, no log spam
+        registry.unregister(ws); // no throw, no log spam
         assertThat(registry.size()).isZero();
     }
 
@@ -103,8 +106,8 @@ class DaemonRegistryTest {
         // intent: unregister(wsA) must not touch wsB's entry.
         WebSocketSession wsA = mock(WebSocketSession.class);
         WebSocketSession wsB = mock(WebSocketSession.class);
-        DaemonKey key1 = new DaemonKey("acme", "ops",  "x");
-        DaemonKey key2 = new DaemonKey("acme", "dev",  "x");
+        DaemonKey key1 = new DaemonKey("acme", "ops", "x");
+        DaemonKey key2 = new DaemonKey("acme", "dev", "x");
         registry.register(key1, wsA, List.of());
         registry.register(key2, wsB, List.of());
 
@@ -118,10 +121,10 @@ class DaemonRegistryTest {
     @Test
     void listInProject_filtersByTenantAndProject() {
         WebSocketSession ws = mock(WebSocketSession.class);
-        registry.register(new DaemonKey("acme", "ops",  "a"), ws, List.of());
-        registry.register(new DaemonKey("acme", "ops",  "b"), mock(WebSocketSession.class), List.of());
-        registry.register(new DaemonKey("acme", "dev",  "c"), mock(WebSocketSession.class), List.of());
-        registry.register(new DaemonKey("globex", "ops","d"), mock(WebSocketSession.class), List.of());
+        registry.register(new DaemonKey("acme", "ops", "a"), ws, List.of());
+        registry.register(new DaemonKey("acme", "ops", "b"), mock(WebSocketSession.class), List.of());
+        registry.register(new DaemonKey("acme", "dev", "c"), mock(WebSocketSession.class), List.of());
+        registry.register(new DaemonKey("globex", "ops", "d"), mock(WebSocketSession.class), List.of());
 
         assertThat(registry.listInProject("acme", "ops"))
                 .extracting(r -> r.key().daemonName())
@@ -145,12 +148,9 @@ class DaemonRegistryTest {
 
     @Test
     void daemonKey_rejectsBlankParts() {
-        assertThatThrownBy(() -> new DaemonKey("", "ops", "x"))
-                .hasMessageContaining("tenantId");
-        assertThatThrownBy(() -> new DaemonKey("acme", "", "x"))
-                .hasMessageContaining("projectId");
-        assertThatThrownBy(() -> new DaemonKey("acme", "ops", ""))
-                .hasMessageContaining("daemonName");
+        assertThatThrownBy(() -> new DaemonKey("", "ops", "x")).hasMessageContaining("tenantId");
+        assertThatThrownBy(() -> new DaemonKey("acme", "", "x")).hasMessageContaining("projectId");
+        assertThatThrownBy(() -> new DaemonKey("acme", "ops", "")).hasMessageContaining("daemonName");
     }
 
     // ─── Phase C — stale state on disconnect ────────────────────────────
@@ -177,16 +177,20 @@ class DaemonRegistryTest {
         WebSocketSession wsA = mock(WebSocketSession.class);
         WebSocketSession wsB = mock(WebSocketSession.class);
         DaemonKey key = new DaemonKey("acme", "ops", "server-prod-01");
-        registry.register(key, wsA, List.of(
-                de.mhus.vance.api.tools.ToolSpec.builder().name("v1").build()));
+        registry.register(
+                key,
+                wsA,
+                List.of(de.mhus.vance.api.tools.ToolSpec.builder().name("v1").build()));
         registry.unregister(wsA);
         // Stale entry sitting there.
         assertThat(registry.find(key).orElseThrow().stale()).isTrue();
 
         // New connection re-registers with same key but a different WS —
         // first-wins should NOT apply because the previous entry is stale.
-        Optional<DaemonRef> replaced = registry.register(key, wsB, List.of(
-                de.mhus.vance.api.tools.ToolSpec.builder().name("v2").build()));
+        Optional<DaemonRef> replaced = registry.register(
+                key,
+                wsB,
+                List.of(de.mhus.vance.api.tools.ToolSpec.builder().name("v2").build()));
 
         assertThat(replaced).isPresent();
         DaemonRef now = registry.find(key).orElseThrow();

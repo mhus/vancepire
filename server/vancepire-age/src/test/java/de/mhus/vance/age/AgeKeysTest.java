@@ -30,7 +30,8 @@ class AgeKeysTest {
         assertThat(AgeKeys.isIdentity(recipient)).isFalse();
         assertThat(AgeKeys.isRecipient(identity)).isFalse();
         // Post-quantum variants are deliberately out of v1 scope.
-        assertThat(AgeKeys.isIdentity("AGE-SECRET-KEY-PQ1" + identity.substring(16))).isFalse();
+        assertThat(AgeKeys.isIdentity("AGE-SECRET-KEY-PQ1" + identity.substring(16)))
+                .isFalse();
         assertThat(AgeKeys.isIdentity("AGE-SECRET-KEY-1NOT-A-REAL-KEY")).isFalse();
         assertThat(AgeKeys.isIdentity("")).isFalse();
         assertThat(AgeKeys.isRecipient("age1notarealkey")).isFalse();
@@ -75,8 +76,7 @@ class AgeKeysTest {
 
         // The pair actually works end to end.
         String armored = AgeCipher.encryptArmored("generated", List.of(pair.recipient()));
-        assertThat(AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(pair.identity()), List.of())))
+        assertThat(AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(pair.identity()), List.of())))
                 .isEqualTo("generated");
     }
 

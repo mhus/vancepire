@@ -213,10 +213,7 @@ class ModelCatalogTest {
     @Test
     void lockedTenant_seesOnlyTheBundledCatalog_andIsReadAtLookupTime() {
         java.util.Set<String> locked = new java.util.HashSet<>();
-        catalog = new ModelCatalog(
-                documentService,
-                new ModelQuirks(),
-                tenantId -> !locked.contains(tenantId));
+        catalog = new ModelCatalog(documentService, new ModelQuirks(), tenantId -> !locked.contains(tenantId));
         stubModelDoc(TENANT, VANCE_TENANT_PROJECT, "own/my-model.yaml", "size: SMALL\n");
         stubModelDoc(TENANT, PROJECT, "anthropic/claude-sonnet-4-5.yaml", "contextWindowTokens: 100000\n");
         catalog.refresh();

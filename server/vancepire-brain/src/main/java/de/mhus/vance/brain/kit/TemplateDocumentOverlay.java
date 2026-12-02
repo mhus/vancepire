@@ -27,9 +27,7 @@ import java.util.List;
  *                 input) that, if at least one is selected, cause the
  *                 document to be installed
  */
-public record TemplateDocumentOverlay(
-        String path,
-        List<String> requires) {
+public record TemplateDocumentOverlay(String path, List<String> requires) {
 
     public TemplateDocumentOverlay {
         if (path == null || path.isBlank()) {

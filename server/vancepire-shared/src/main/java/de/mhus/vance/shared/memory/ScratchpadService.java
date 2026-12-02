@@ -35,8 +35,7 @@ public class ScratchpadService {
      * title (if any) is superseded by the new one.
      */
     public MemoryDocument set(
-            String tenantId, String projectId, String sessionId,
-            String thinkProcessId, String title, String content) {
+            String tenantId, String projectId, String sessionId, String thinkProcessId, String title, String content) {
         requireSlot(title);
         Optional<MemoryDocument> previous = active(tenantId, thinkProcessId, title);
         MemoryDocument fresh = MemoryDocument.builder()
@@ -52,22 +51,24 @@ public class ScratchpadService {
         if (previous.isPresent() && previous.get().getId() != null && saved.getId() != null) {
             memoryService.supersede(previous.get().getId(), saved.getId());
         }
-        log.debug("Scratchpad set tenant='{}' process='{}' title='{}' chars={}",
-                tenantId, thinkProcessId, title, saved.getContent().length());
+        log.debug(
+                "Scratchpad set tenant='{}' process='{}' title='{}' chars={}",
+                tenantId,
+                thinkProcessId,
+                title,
+                saved.getContent().length());
         return saved;
     }
 
     /** Active entry for a slot, or empty if none. */
-    public Optional<MemoryDocument> get(
-            String tenantId, String thinkProcessId, String title) {
+    public Optional<MemoryDocument> get(String tenantId, String thinkProcessId, String title) {
         requireSlot(title);
         return active(tenantId, thinkProcessId, title);
     }
 
     /** All active scratchpad entries for the process. */
     public List<MemoryDocument> list(String tenantId, String thinkProcessId) {
-        return memoryService.activeByProcessAndKind(
-                tenantId, thinkProcessId, MemoryKind.SCRATCHPAD);
+        return memoryService.activeByProcessAndKind(tenantId, thinkProcessId, MemoryKind.SCRATCHPAD);
     }
 
     /**
@@ -82,15 +83,13 @@ public class ScratchpadService {
             return false;
         }
         memoryService.markDeleted(previous.get().getId());
-        log.debug("Scratchpad delete tenant='{}' process='{}' title='{}'",
-                tenantId, thinkProcessId, title);
+        log.debug("Scratchpad delete tenant='{}' process='{}' title='{}'", tenantId, thinkProcessId, title);
         return true;
     }
 
-    private Optional<MemoryDocument> active(
-            String tenantId, String thinkProcessId, String title) {
-        List<MemoryDocument> hits = memoryService.activeByProcessKindAndTitle(
-                tenantId, thinkProcessId, MemoryKind.SCRATCHPAD, title);
+    private Optional<MemoryDocument> active(String tenantId, String thinkProcessId, String title) {
+        List<MemoryDocument> hits =
+                memoryService.activeByProcessKindAndTitle(tenantId, thinkProcessId, MemoryKind.SCRATCHPAD, title);
         return hits.isEmpty() ? Optional.empty() : Optional.of(hits.get(0));
     }
 

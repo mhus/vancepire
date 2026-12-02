@@ -168,7 +168,7 @@ public class UserService {
             @Nullable String passwordHash,
             @Nullable String title,
             @Nullable String email) {
-                if (name.startsWith(SERVICE_ACCOUNT_PREFIX)) {
+        if (name.startsWith(SERVICE_ACCOUNT_PREFIX)) {
             throw new ReservedNameException("User name '" + name + "' starts with the reserved '"
                     + SERVICE_ACCOUNT_PREFIX + "' prefix — service accounts "
                     + "must be created via createServiceAccount(...)");
@@ -194,7 +194,7 @@ public class UserService {
             @Nullable String passwordHash,
             @Nullable String title,
             @Nullable String email) {
-                if (!name.startsWith(SERVICE_ACCOUNT_PREFIX)) {
+        if (!name.startsWith(SERVICE_ACCOUNT_PREFIX)) {
             throw new ReservedNameException(
                     "Service account name '" + name + "' must start with '" + SERVICE_ACCOUNT_PREFIX + "'");
         }
@@ -246,7 +246,9 @@ public class UserService {
             UserDocument concurrent =
                     repository.findByTenantIdAndName(tenantId, name).orElseThrow(() -> e);
             log.info(
-                    "Service account '{}' in tenant '{}' was created concurrently " + "by another server", name, tenantId);
+                    "Service account '{}' in tenant '{}' was created concurrently " + "by another server",
+                    name,
+                    tenantId);
             return concurrent;
         }
     }
@@ -326,7 +328,7 @@ public class UserService {
             @Nullable String email,
             @Nullable UserStatus status,
             @Nullable Boolean loginEnabled) {
-                UserDocument user = repository
+        UserDocument user = repository
                 .findByTenantIdAndName(tenantId, name)
                 .orElseThrow(
                         () -> new UserNotFoundException("User '" + name + "' not found in tenant '" + tenantId + "'"));

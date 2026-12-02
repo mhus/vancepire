@@ -37,7 +37,8 @@ public sealed interface Resource {
     record Session(String tenantId, String projectName, String sessionName) implements Resource {}
 
     /** A think-process inside a session. */
-    record ThinkProcess(String tenantId, String projectName, String sessionName, String processId) implements Resource {}
+    record ThinkProcess(String tenantId, String projectName, String sessionName, String processId)
+            implements Resource {}
 
     /** A team inside a tenant. */
     record Team(String tenantId, String teamName) implements Resource {}

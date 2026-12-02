@@ -7,5 +7,9 @@ package de.mhus.vance.brain.execution;
  * foot-side never produces it but the registry can carry it.
  */
 public enum ExecutionStatus {
-    RUNNING, COMPLETED, FAILED, KILLED, ORPHANED
+    RUNNING,
+    COMPLETED,
+    FAILED,
+    KILLED,
+    ORPHANED
 }

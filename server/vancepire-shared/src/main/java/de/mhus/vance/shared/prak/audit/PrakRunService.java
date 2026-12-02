@@ -28,10 +28,14 @@ public class PrakRunService {
      */
     public PrakRunRecord save(PrakRunRecord record) {
         PrakRunRecord saved = repository.save(record);
-        log.debug("PrakRun saved tenant='{}' project='{}' runId='{}' trigger='{}' promoted={} duration={}ms",
-                saved.getTenantId(), saved.getProjectId(),
-                saved.getRunId(), saved.getTrigger(),
-                saved.getPromoted(), saved.getDurationMs());
+        log.debug(
+                "PrakRun saved tenant='{}' project='{}' runId='{}' trigger='{}' promoted={} duration={}ms",
+                saved.getTenantId(),
+                saved.getProjectId(),
+                saved.getRunId(),
+                saved.getTrigger(),
+                saved.getPromoted(),
+                saved.getDurationMs());
         return saved;
     }
 

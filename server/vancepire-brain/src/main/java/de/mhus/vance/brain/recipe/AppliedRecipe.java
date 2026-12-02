@@ -64,5 +64,4 @@ public record AppliedRecipe(
          * recipes ignore this. {@code null} when the resolved profile-block
          * had no {@code session:} sub-block.
          */
-        @Nullable SessionLifecycleConfig sessionLifecycleConfig) {
-}
+        @Nullable SessionLifecycleConfig sessionLifecycleConfig) {}

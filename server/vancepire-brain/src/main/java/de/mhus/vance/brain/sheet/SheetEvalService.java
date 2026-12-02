@@ -1,9 +1,9 @@
 package de.mhus.vance.brain.sheet;
 
+import de.mhus.vance.shared.document.kind.SheetCell;
 import de.mhus.vance.shared.document.kind.SheetCodec;
 import de.mhus.vance.shared.document.kind.SheetComputed;
 import de.mhus.vance.shared.document.kind.SheetDocument;
-import de.mhus.vance.shared.document.kind.SheetCell;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -83,11 +83,9 @@ public class SheetEvalService {
         try {
             org.apache.poi.ss.usermodel.CellValue cv = ev.evaluate(cell);
             return switch (cv.getCellType()) {
-                case NUMERIC -> new SheetComputed.Value(
-                        field, formatNumber(cv.getNumberValue()), "number", null);
+                case NUMERIC -> new SheetComputed.Value(field, formatNumber(cv.getNumberValue()), "number", null);
                 case STRING -> new SheetComputed.Value(field, cv.getStringValue(), "text", null);
-                case BOOLEAN -> new SheetComputed.Value(
-                        field, String.valueOf(cv.getBooleanValue()), "boolean", null);
+                case BOOLEAN -> new SheetComputed.Value(field, String.valueOf(cv.getBooleanValue()), "boolean", null);
                 case ERROR -> {
                     String err = errorString(cv.getErrorValue());
                     yield new SheetComputed.Value(field, err, "error", err);
@@ -100,7 +98,7 @@ public class SheetEvalService {
     }
 
     private static Cell cellAt(Sheet sheet, SheetCodec.Address addr) {
-        int rowIdx = addr.row() - 1;                                   // A1 → 0-based
+        int rowIdx = addr.row() - 1; // A1 → 0-based
         int colIdx = SheetCodec.columnIndexFromLetter(addr.column()) - 1;
         Row row = sheet.getRow(rowIdx);
         if (row == null) row = sheet.createRow(rowIdx);
@@ -115,8 +113,14 @@ public class SheetEvalService {
             cell.setBlank();
             return;
         }
-        if ("TRUE".equalsIgnoreCase(t)) { cell.setCellValue(true); return; }
-        if ("FALSE".equalsIgnoreCase(t)) { cell.setCellValue(false); return; }
+        if ("TRUE".equalsIgnoreCase(t)) {
+            cell.setCellValue(true);
+            return;
+        }
+        if ("FALSE".equalsIgnoreCase(t)) {
+            cell.setCellValue(false);
+            return;
+        }
         try {
             cell.setCellValue(Double.parseDouble(t));
             return;

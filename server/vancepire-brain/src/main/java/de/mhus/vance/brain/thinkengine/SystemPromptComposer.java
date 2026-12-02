@@ -62,13 +62,9 @@ public class SystemPromptComposer {
      *       and the addon auto-append fallback.</li>
      * </ol>
      */
-    public String compose(
-            ThinkProcessDocument process,
-            String engineDefault,
-            PromptContextBuilder ctxBuilder) {
+    public String compose(ThinkProcessDocument process, String engineDefault, PromptContextBuilder ctxBuilder) {
         withAddons(engineNameFrom(ctxBuilder), ctxBuilder);
-        return SystemPrompts.compose(
-                process, engineDefault, renderer, ctxBuilder.build());
+        return SystemPrompts.compose(process, engineDefault, renderer, ctxBuilder.build());
     }
 
     /**
@@ -82,10 +78,8 @@ public class SystemPromptComposer {
      * final context (Zaphod synthesis, Marvin worker prompts, Slart
      * phase prompts).
      */
-    public PromptContextBuilder withAddons(
-            String engineName, PromptContextBuilder ctxBuilder) {
-        String rendered = addonRegistry.renderAndJoin(
-                engineName, ctxBuilder.build(), renderer);
+    public PromptContextBuilder withAddons(String engineName, PromptContextBuilder ctxBuilder) {
+        String rendered = addonRegistry.renderAndJoin(engineName, ctxBuilder.build(), renderer);
         return ctxBuilder.addonSections(rendered);
     }
 
@@ -134,9 +128,8 @@ public class SystemPromptComposer {
         if (raw instanceof String s && !s.isBlank()) {
             return s;
         }
-        throw new IllegalStateException(
-                "SystemPromptComposer requires .engine(NAME) on the builder "
-                        + "before compose/withAddons — addon-fragment lookup "
-                        + "is keyed by engine name");
+        throw new IllegalStateException("SystemPromptComposer requires .engine(NAME) on the builder "
+                + "before compose/withAddons — addon-fragment lookup "
+                + "is keyed by engine name");
     }
 }

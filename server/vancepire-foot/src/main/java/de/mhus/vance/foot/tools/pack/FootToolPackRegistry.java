@@ -83,15 +83,17 @@ public class FootToolPackRegistry {
      * project-pack consent prompt. A bean-init hook would race all three.
      */
     public void startBootLoad() {
-        Thread loader = new Thread(() -> {
-            try {
-                String status = doLoadAndRegister();
-                log.info("FootToolPackRegistry boot-load: {}", status);
-            } catch (RuntimeException e) {
-                log.warn("FootToolPackRegistry boot-load failed: {}", e.toString());
-                lastStatus.set("boot-load failed: " + e.getMessage());
-            }
-        }, "foot-tool-pack-loader");
+        Thread loader = new Thread(
+                () -> {
+                    try {
+                        String status = doLoadAndRegister();
+                        log.info("FootToolPackRegistry boot-load: {}", status);
+                    } catch (RuntimeException e) {
+                        log.warn("FootToolPackRegistry boot-load failed: {}", e.toString());
+                        lastStatus.set("boot-load failed: " + e.getMessage());
+                    }
+                },
+                "foot-tool-pack-loader");
         loader.setDaemon(true);
         loader.start();
     }
@@ -150,9 +152,11 @@ public class FootToolPackRegistry {
                 continue;
             }
             if (!isSelected(config.name())) {
-                log.info("FootToolPackRegistry: pack '{}' not selected by toolPacks: "
-                        + "packs={} disabledPacks={}", config.name(),
-                        selection().getPacks(), selection().getDisabledPacks());
+                log.info(
+                        "FootToolPackRegistry: pack '{}' not selected by toolPacks: " + "packs={} disabledPacks={}",
+                        config.name(),
+                        selection().getPacks(),
+                        selection().getDisabledPacks());
                 skipped++;
                 continue;
             }
@@ -164,12 +168,19 @@ public class FootToolPackRegistry {
                 Collection<Tool> tools = materialise(config);
                 nextTools.addAll(tools);
                 active++;
-                log.info("FootToolPackRegistry: pack '{}' (type={}, origin={}) → {} tool(s)",
-                        config.name(), config.type(), pack.origin(), tools.size());
+                log.info(
+                        "FootToolPackRegistry: pack '{}' (type={}, origin={}) → {} tool(s)",
+                        config.name(),
+                        config.type(),
+                        pack.origin(),
+                        tools.size());
             } catch (RuntimeException e) {
                 failed++;
-                log.warn("FootToolPackRegistry: pack '{}' (type={}) failed to materialise: {}",
-                        config.name(), config.type(), e.toString());
+                log.warn(
+                        "FootToolPackRegistry: pack '{}' (type={}) failed to materialise: {}",
+                        config.name(),
+                        config.type(),
+                        e.toString());
             }
         }
         // Drop life-cycle resources from the previous set first, then
@@ -181,9 +192,7 @@ public class FootToolPackRegistry {
 
         String status = String.format(
                 "loaded %d pack%s → %d tool%s; %d skipped, %d failed",
-                active, active == 1 ? "" : "s",
-                nextTools.size(), nextTools.size() == 1 ? "" : "s",
-                skipped, failed);
+                active, active == 1 ? "" : "s", nextTools.size(), nextTools.size() == 1 ? "" : "s", skipped, failed);
         lastStatus.set(status);
         return status;
     }
@@ -238,9 +247,9 @@ public class FootToolPackRegistry {
                 Collection<Tool> tools = McpPackBuilder.build(input, httpClient, secretResolver, bootstrap);
                 return filterDisabledSubTools(tools, config);
             }
-            default -> throw new IllegalArgumentException(
-                    "foot tool pack '" + config.name() + "': unsupported type '"
-                            + config.type() + "' — supported: rest_api, mcp_server");
+            default ->
+                throw new IllegalArgumentException("foot tool pack '" + config.name() + "': unsupported type '"
+                        + config.type() + "' — supported: rest_api, mcp_server");
         }
     }
 
@@ -248,15 +257,13 @@ public class FootToolPackRegistry {
      * Drops sub-tools listed in {@link FootToolPackConfig#disabledSubToolsAsSet()}
      * — match against the local sub-name (everything after {@code <pack>__}).
      */
-    private static Collection<Tool> filterDisabledSubTools(
-            Collection<Tool> tools, FootToolPackConfig config) {
+    private static Collection<Tool> filterDisabledSubTools(Collection<Tool> tools, FootToolPackConfig config) {
         java.util.Set<String> disabled = config.disabledSubToolsAsSet();
         if (disabled.isEmpty()) return tools;
         String prefix = config.name() + "__";
         List<Tool> kept = new ArrayList<>();
         for (Tool t : tools) {
-            String localName = t.name().startsWith(prefix)
-                    ? t.name().substring(prefix.length()) : t.name();
+            String localName = t.name().startsWith(prefix) ? t.name().substring(prefix.length()) : t.name();
             if (!disabled.contains(localName)) kept.add(t);
         }
         return kept;
@@ -273,10 +280,10 @@ public class FootToolPackRegistry {
             // refactor: track the connection list here directly so we
             // can close them. For v1 the GC + JVM shutdown handle it.
             if (t instanceof AutoCloseable closeable) {
-                try { closeable.close(); }
-                catch (Exception e) {
-                    log.debug("FootToolPackRegistry: close failed for tool '{}': {}",
-                            t.name(), e.toString());
+                try {
+                    closeable.close();
+                } catch (Exception e) {
+                    log.debug("FootToolPackRegistry: close failed for tool '{}': {}", t.name(), e.toString());
                 }
             }
         }

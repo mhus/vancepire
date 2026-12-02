@@ -22,10 +22,8 @@ import tools.jackson.databind.ObjectMapper;
 class OpenLibraryProtocolTest {
 
     private static final SearchScope SCOPE = SearchScope.of("acme", "alpha");
-    private static final ProviderInstanceConfig CFG = new ProviderInstanceConfig(
-            "openlib", "openlibrary",
-            "https://openlibrary.org",
-            "", Map.of());
+    private static final ProviderInstanceConfig CFG =
+            new ProviderInstanceConfig("openlib", "openlibrary", "https://openlibrary.org", "", Map.of());
 
     @Test
     void protocol_advertises_book_modality() {
@@ -36,8 +34,7 @@ class OpenLibraryProtocolTest {
     @Test
     void search_parses_docs() throws Exception {
         SimpleHttpClient http = mock(SimpleHttpClient.class);
-        when(http.get(any(URI.class), any(String.class), any(Duration.class)))
-                .thenReturn(new Response(200, """
+        when(http.get(any(URI.class), any(String.class), any(Duration.class))).thenReturn(new Response(200, """
                     {"docs":[
                        {"title":"The Lord of the Rings",
                         "subtitle":"the Fellowship of the Ring",
@@ -50,8 +47,7 @@ class OpenLibraryProtocolTest {
                         "edition_count":175}
                     ]}"""));
         OpenLibraryProtocol p = new OpenLibraryProtocol(new ObjectMapper(), http);
-        SearchResult r = p.instantiate(CFG)
-                .search(SearchRequest.normal("Tolkien", SearchModality.BOOK, 5), SCOPE);
+        SearchResult r = p.instantiate(CFG).search(SearchRequest.normal("Tolkien", SearchModality.BOOK, 5), SCOPE);
 
         assertThat(r.ok()).isTrue();
         assertThat(r.hits()).hasSize(1);
@@ -63,16 +59,14 @@ class OpenLibraryProtocolTest {
                 .containsEntry("author", "J.R.R. Tolkien")
                 .containsEntry("firstPublishYear", 1954)
                 .containsEntry("isbn", "0395489326")
-                .containsEntry("coverThumbnailUrl",
-                        "https://covers.openlibrary.org/b/id/7222252-M.jpg")
+                .containsEntry("coverThumbnailUrl", "https://covers.openlibrary.org/b/id/7222252-M.jpg")
                 .containsEntry("editionCount", 175);
     }
 
     @Test
     void search_rejects_wrong_modality() {
         OpenLibraryProtocol p = new OpenLibraryProtocol(new ObjectMapper(), mock(SimpleHttpClient.class));
-        SearchResult r = p.instantiate(CFG)
-                .search(SearchRequest.normal("q", SearchModality.WEB, 5), SCOPE);
+        SearchResult r = p.instantiate(CFG).search(SearchRequest.normal("q", SearchModality.WEB, 5), SCOPE);
         assertThat(r.ok()).isFalse();
         assertThat(r.errorMessage()).contains("not supported");
     }
@@ -85,10 +79,10 @@ class OpenLibraryProtocolTest {
         // `protocol:` was therefore skipped by the dispatcher although every
         // request it would have made was well-formed. Found on a live system
         // where five of six sources sat idle for exactly this reason.
-        ProviderInstanceConfig blank = new ProviderInstanceConfig(
-                "openlib-no-url", "openlibrary", "", "", Map.of());
+        ProviderInstanceConfig blank = new ProviderInstanceConfig("openlib-no-url", "openlibrary", "", "", Map.of());
 
-        assertThat(new OpenLibraryProtocol(new ObjectMapper(), mock(SimpleHttpClient.class)).instantiate(blank)
+        assertThat(new OpenLibraryProtocol(new ObjectMapper(), mock(SimpleHttpClient.class))
+                        .instantiate(blank)
                         .availability(SearchScope.of("acme", "proj")))
                 .isEqualTo(ProviderAvailability.READY);
     }

@@ -57,14 +57,13 @@ class StructuredActionEngineAttachmentTest {
 
     private static AttachedUserMessageComposer.Context attachmentContext() {
         return new AttachedUserMessageComposer.Context(
-                "acme", "proj", "proc-1", "openai:gpt-x", ProviderType.OPENAI,
-                Set.of(ModelCapability.VISION));
+                "acme", "proj", "proc-1", "openai:gpt-x", ProviderType.OPENAI, Set.of(ModelCapability.VISION));
     }
 
     private void resolverReturnsAnImage() {
         when(resolver.resolveAll(any(), anyString(), anyString()))
-                .thenReturn(List.of(new ResolvedAttachment(
-                        "doc-1", "image/png", new byte[] {1, 2, 3}, "screenshot.png")));
+                .thenReturn(
+                        List.of(new ResolvedAttachment("doc-1", "image/png", new byte[] {1, 2, 3}, "screenshot.png")));
     }
 
     @Test
@@ -75,8 +74,7 @@ class StructuredActionEngineAttachmentTest {
         engine.appendToolAttachments(ctx, messages, process, attachmentContext());
 
         assertThat(messages).singleElement().isInstanceOf(UserMessage.class);
-        assertThat(((UserMessage) messages.get(0)).contents().get(0).type())
-                .isEqualTo(ContentType.IMAGE);
+        assertThat(((UserMessage) messages.get(0)).contents().get(0).type()).isEqualTo(ContentType.IMAGE);
     }
 
     @Test
@@ -114,15 +112,13 @@ class StructuredActionEngineAttachmentTest {
         // AttachmentException is the composer's own failure mode: it
         // degrades to text so the model can say what went wrong.
         when(resolver.resolveAll(any(), anyString(), anyString()))
-                .thenThrow(new de.mhus.vance.brain.ai.attachment.AttachmentException(
-                        "document 'doc-1' not found"));
+                .thenThrow(new de.mhus.vance.brain.ai.attachment.AttachmentException("document 'doc-1' not found"));
         sink.emit(List.of(new AttachmentRef("doc-1")));
 
         engine.appendToolAttachments(ctx, messages, process, attachmentContext());
 
         assertThat(messages).hasSize(1);
-        assertThat(((UserMessage) messages.get(0)).contents().get(0).type())
-                .isEqualTo(ContentType.TEXT);
+        assertThat(((UserMessage) messages.get(0)).contents().get(0).type()).isEqualTo(ContentType.TEXT);
     }
 
     @Test
@@ -141,25 +137,66 @@ class StructuredActionEngineAttachmentTest {
     /** Minimal concrete engine — only the attachment helper is exercised. */
     private static final class TestEngine extends StructuredActionEngine {
         TestEngine(AttachedUserMessageComposer composer) {
-            super(null, null, null, null, null, null,
-                    mock(ThinkProcessService.class), null, composer);
+            super(null, null, null, null, null, null, mock(ThinkProcessService.class), null, composer);
         }
 
-        @Override public String name() { return "test-engine"; }
-        @Override public String title() { return "Test Engine"; }
-        @Override public String description() { return "test"; }
-        @Override public String version() { return "1.0.0"; }
-        @Override public void start(ThinkProcessDocument p, ThinkEngineContext c) { }
-        @Override public void resume(ThinkProcessDocument p, ThinkEngineContext c) { }
-        @Override public void suspend(ThinkProcessDocument p, ThinkEngineContext c) { }
-        @Override public void steer(ThinkProcessDocument p, ThinkEngineContext c, SteerMessage m) { }
-        @Override public void stop(ThinkProcessDocument p, ThinkEngineContext c) { }
+        @Override
+        public String name() {
+            return "test-engine";
+        }
 
-        @Override protected String actionToolName() { return "test_action"; }
-        @Override protected String actionToolDescription() { return "test"; }
-        @Override protected Map<String, Object> actionToolSchema() { return Map.of(); }
-        @Override protected Set<String> supportedActionTypes() { return Set.of(); }
-        @Override protected ActionTurnOutcome handleAction(
+        @Override
+        public String title() {
+            return "Test Engine";
+        }
+
+        @Override
+        public String description() {
+            return "test";
+        }
+
+        @Override
+        public String version() {
+            return "1.0.0";
+        }
+
+        @Override
+        public void start(ThinkProcessDocument p, ThinkEngineContext c) {}
+
+        @Override
+        public void resume(ThinkProcessDocument p, ThinkEngineContext c) {}
+
+        @Override
+        public void suspend(ThinkProcessDocument p, ThinkEngineContext c) {}
+
+        @Override
+        public void steer(ThinkProcessDocument p, ThinkEngineContext c, SteerMessage m) {}
+
+        @Override
+        public void stop(ThinkProcessDocument p, ThinkEngineContext c) {}
+
+        @Override
+        protected String actionToolName() {
+            return "test_action";
+        }
+
+        @Override
+        protected String actionToolDescription() {
+            return "test";
+        }
+
+        @Override
+        protected Map<String, Object> actionToolSchema() {
+            return Map.of();
+        }
+
+        @Override
+        protected Set<String> supportedActionTypes() {
+            return Set.of();
+        }
+
+        @Override
+        protected ActionTurnOutcome handleAction(
                 EngineAction action, ThinkProcessDocument process, ThinkEngineContext ctx) {
             return null;
         }

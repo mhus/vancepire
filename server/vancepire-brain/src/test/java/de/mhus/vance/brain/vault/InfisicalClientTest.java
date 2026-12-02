@@ -62,9 +62,7 @@ class InfisicalClientTest {
 
     @Test
     void readSecret_loginThenFetch_returnsValue() throws Exception {
-        httpReturns(
-                resp(200, LOGIN_OK),
-                resp(200, "{\"secret\":{\"secretValue\":\"s3cr3t\"}}"));
+        httpReturns(resp(200, LOGIN_OK), resp(200, "{\"secret\":{\"secretValue\":\"s3cr3t\"}}"));
 
         String value = client.readSecret(binding(), "jira-token");
 
@@ -95,10 +93,10 @@ class InfisicalClientTest {
     @Test
     void readSecret_staleCachedToken_refreshesAndRetriesOnce() throws Exception {
         httpReturns(
-                resp(200, LOGIN_OK),                                    // read#1 login
-                resp(200, "{\"secret\":{\"secretValue\":\"first\"}}"),  // read#1 GET ok -> caches token
-                resp(401, "{\"message\":\"token expired\"}"),           // read#2 GET with cached token: stale
-                resp(200, LOGIN_OK),                                    // read#2 forced re-login
+                resp(200, LOGIN_OK), // read#1 login
+                resp(200, "{\"secret\":{\"secretValue\":\"first\"}}"), // read#1 GET ok -> caches token
+                resp(401, "{\"message\":\"token expired\"}"), // read#2 GET with cached token: stale
+                resp(200, LOGIN_OK), // read#2 forced re-login
                 resp(200, "{\"secret\":{\"secretValue\":\"second\"}}")); // read#2 retry ok
 
         assertThat(client.readSecret(binding(), "k1")).isEqualTo("first");
@@ -111,8 +109,8 @@ class InfisicalClientTest {
         // A 401 on a token we just logged in for means the identity is rejected —
         // re-logging in would only repeat it, so no retry (fail fast).
         httpReturns(
-                resp(200, LOGIN_OK),  // fresh login (cache empty)
-                resp(401, "nope"));   // GET rejected on the fresh token
+                resp(200, LOGIN_OK), // fresh login (cache empty)
+                resp(401, "nope")); // GET rejected on the fresh token
 
         assertThatThrownBy(() -> client.readSecret(binding(), "k"))
                 .isInstanceOf(VaultException.class)
@@ -159,9 +157,9 @@ class InfisicalClientTest {
     @Test
     void writeSecret_updatesThenCreatesWhenAbsent() throws Exception {
         httpReturns(
-                resp(200, LOGIN_OK),  // login
-                resp(404, ""),        // PATCH: secret does not exist
-                resp(200, "{}"));     // POST: created
+                resp(200, LOGIN_OK), // login
+                resp(404, ""), // PATCH: secret does not exist
+                resp(200, "{}")); // POST: created
 
         client.writeSecret(binding(), "new-key", "value");
 

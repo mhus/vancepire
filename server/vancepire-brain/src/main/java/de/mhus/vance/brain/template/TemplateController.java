@@ -148,8 +148,7 @@ public class TemplateController {
 
     // ──────────────────── Auth helpers ────────────────────
 
-    private SecurityContext enforceRead(
-            HttpServletRequest request, String tenant, @Nullable String projectId) {
+    private SecurityContext enforceRead(HttpServletRequest request, String tenant, @Nullable String projectId) {
         Resource resource = (projectId == null || projectId.isBlank())
                 ? new Resource.Tenant(tenant)
                 : new Resource.Project(tenant, projectId);
@@ -157,8 +156,7 @@ public class TemplateController {
         return authority.contextOf(request);
     }
 
-    private SecurityContext enforceWrite(
-            HttpServletRequest request, String tenant, @Nullable String projectId) {
+    private SecurityContext enforceWrite(HttpServletRequest request, String tenant, @Nullable String projectId) {
         Resource resource = (projectId == null || projectId.isBlank())
                 ? new Resource.Tenant(tenant)
                 : new Resource.Project(tenant, projectId);
@@ -171,12 +169,12 @@ public class TemplateController {
         return id == null || id.isBlank() ? null : id;
     }
 
-    private ResolvedTemplate loadOrThrow(
-            String tenant, @Nullable String projectId, String name) {
+    private ResolvedTemplate loadOrThrow(String tenant, @Nullable String projectId, String name) {
         try {
-            return templateLoader.load(tenant, projectId, name)
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND, "Template not found: " + name));
+            return templateLoader
+                    .load(tenant, projectId, name)
+                    .orElseThrow(
+                            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Template not found: " + name));
         } catch (TemplateParseException e) {
             log.warn("Template '{}' parse error: {}", name, e.getMessage());
             throw new ResponseStatusException(

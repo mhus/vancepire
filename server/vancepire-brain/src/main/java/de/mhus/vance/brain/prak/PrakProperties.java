@@ -157,6 +157,7 @@ public class PrakProperties {
      * too), EMERGENCY at 95% (last resort, keep only pinned + last 3).
      */
     private double compactionSoftThreshold = 0.40;
+
     private double compactionHardThreshold = 0.85;
     private double compactionEmergencyThreshold = 0.95;
 
@@ -166,6 +167,7 @@ public class PrakProperties {
      * deeper the compaction reaches.
      */
     private int softAnchor = 10;
+
     private int hardAnchor = 5;
     private int emergencyAnchor = 3;
 

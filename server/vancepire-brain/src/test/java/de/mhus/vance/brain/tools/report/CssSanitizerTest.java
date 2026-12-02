@@ -33,17 +33,15 @@ class CssSanitizerTest {
     void sanitize_atImport_dropped() {
         String css = "@import 'https://evil/x.css';\nh1 { color: red; }";
         assertThat(CssSanitizer.sanitize(css))
-            .doesNotContain("@import")
-            .doesNotContain("evil")
-            .contains("h1 { color: red; }");
+                .doesNotContain("@import")
+                .doesNotContain("evil")
+                .contains("h1 { color: red; }");
     }
 
     @Test
     void sanitize_atImportWithoutQuotes_dropped() {
         String css = "@import url(https://evil/x.css);\nh1 { color: red; }";
-        assertThat(CssSanitizer.sanitize(css))
-            .doesNotContain("@import")
-            .doesNotContain("evil");
+        assertThat(CssSanitizer.sanitize(css)).doesNotContain("@import").doesNotContain("evil");
     }
 
     @Test
@@ -89,8 +87,8 @@ class CssSanitizerTest {
     void sanitize_dataUrl_preserved() {
         String css = "background: url(data:image/png;base64,iVBOR=) no-repeat;";
         assertThat(CssSanitizer.sanitize(css))
-            .contains("url(data:image/png;base64,iVBOR=)")
-            .contains("no-repeat");
+                .contains("url(data:image/png;base64,iVBOR=)")
+                .contains("no-repeat");
     }
 
     @Test
@@ -123,17 +121,13 @@ class CssSanitizerTest {
     @Test
     void sanitize_expressionIe_dropped() {
         String css = "width: expression(document.body.clientWidth);";
-        assertThat(CssSanitizer.sanitize(css))
-            .doesNotContain("expression")
-            .doesNotContain("document.body");
+        assertThat(CssSanitizer.sanitize(css)).doesNotContain("expression").doesNotContain("document.body");
     }
 
     @Test
     void sanitize_behaviorIe_dropped() {
         String css = "div { behavior: url(#default#evil); }";
-        assertThat(CssSanitizer.sanitize(css))
-            .doesNotContain("behavior")
-            .doesNotContain("evil");
+        assertThat(CssSanitizer.sanitize(css)).doesNotContain("behavior").doesNotContain("evil");
     }
 
     @Test
@@ -146,35 +140,30 @@ class CssSanitizerTest {
     @Test
     void sanitize_multipleOffenses_allRemoved() {
         String css = "@import 'https://a';\n"
-            + "background: url('https://b/x.png');\n"
-            + "width: expression(alert(1));\n"
-            + "behavior: url(#evil);\n"
-            + "h1 { color: red; }";
+                + "background: url('https://b/x.png');\n"
+                + "width: expression(alert(1));\n"
+                + "behavior: url(#evil);\n"
+                + "h1 { color: red; }";
         String result = CssSanitizer.sanitize(css);
         assertThat(result)
-            .doesNotContain("@import")
-            .doesNotContain("expression")
-            .doesNotContain("behavior")
-            .doesNotContain("https://b")
-            .contains("h1 { color: red; }");
+                .doesNotContain("@import")
+                .doesNotContain("expression")
+                .doesNotContain("behavior")
+                .doesNotContain("https://b")
+                .contains("h1 { color: red; }");
     }
 
     @Test
     void sanitize_fontFaceWithDataSrc_preserved() {
         String css = "@font-face { font-family: 'X'; src: url(data:font/woff2;base64,abc=); }";
-        assertThat(CssSanitizer.sanitize(css))
-            .contains("@font-face")
-            .contains("data:font/woff2;base64,abc=");
+        assertThat(CssSanitizer.sanitize(css)).contains("@font-face").contains("data:font/woff2;base64,abc=");
     }
 
     @Test
     void sanitize_fontFaceWithExternalSrc_srcNeutered() {
         String css = "@font-face { font-family: 'X'; src: url('https://evil/font.woff2'); }";
         String result = CssSanitizer.sanitize(css);
-        assertThat(result)
-            .contains("@font-face")
-            .doesNotContain("evil")
-            .contains("url()");
+        assertThat(result).contains("@font-face").doesNotContain("evil").contains("url()");
     }
 
     // ──── The three ways past a naive token scan ─────────────────────────
@@ -187,15 +176,15 @@ class CssSanitizerTest {
     void sanitize_imageSetWithBareUrlString_removed() {
         String css = "body { background-image: image-set(\"https://evil/x.png\" 1x); }";
         assertThat(CssSanitizer.sanitize(css))
-            .doesNotContain("evil")
-            .doesNotContain("image-set")
-            .contains("none");
+                .doesNotContain("evil")
+                .doesNotContain("image-set")
+                .contains("none");
     }
 
     @Test
     void sanitize_imageSetWrappingUrl_removedWhole_noStrayParenthesis() {
         String css = "body { background: -webkit-image-set(url(\"https://a/x.png\") 1x,"
-            + " url(\"https://b/y.png\") 2x); }";
+                + " url(\"https://b/y.png\") 2x); }";
         String result = CssSanitizer.sanitize(css);
         assertThat(result).doesNotContain("https://");
         assertThat(result).doesNotContain("image-set");
@@ -212,9 +201,9 @@ class CssSanitizerTest {
     void sanitize_importHiddenBehindAComment_stillRemoved() {
         String css = "@import/* hi */url(\"https://evil/x.css\");\nh1 { color: red; }";
         assertThat(CssSanitizer.sanitize(css))
-            .doesNotContain("@import")
-            .doesNotContain("evil")
-            .contains("h1 { color: red; }");
+                .doesNotContain("@import")
+                .doesNotContain("evil")
+                .contains("h1 { color: red; }");
     }
 
     /**
@@ -240,9 +229,7 @@ class CssSanitizerTest {
     @Test
     void sanitize_escapedImportAtRule_stillRemoved() {
         String css = "@\\69 mport url(\"https://evil/x.css\");\nh1 { color: red; }";
-        assertThat(CssSanitizer.sanitize(css))
-            .doesNotContain("evil")
-            .contains("h1 { color: red; }");
+        assertThat(CssSanitizer.sanitize(css)).doesNotContain("evil").contains("h1 { color: red; }");
     }
 
     /**

@@ -19,7 +19,6 @@ package de.mhus.vance.brain.ai;
  * opt in) is tracked as a follow-up — see prompt-caching.md §11.1.
  */
 public enum CacheTtl {
-
     DEFAULT_5MIN,
     LONG_1H
 }

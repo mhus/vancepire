@@ -19,6 +19,7 @@ class KitLicenseGateTest {
 
     /** The store account this installation is signed in to. */
     private static final String ACCOUNT = "acc_7f3k9m2p4q";
+
     private static final Instant NOW = Instant.parse("2026-08-17T10:00:00Z");
 
     private final KitLicenseGate gate = new KitLicenseGate();
@@ -26,8 +27,7 @@ class KitLicenseGateTest {
     @Test
     void kitLicensedToTheLinkedAccount_passes() {
         assertThatCode(() -> gate.enforce(
-                descriptor().licensedTo(ACCOUNT).build(),
-                KitSignatureStatus.VERIFIED, ACCOUNT, source(), NOW))
+                        descriptor().licensedTo(ACCOUNT).build(), KitSignatureStatus.VERIFIED, ACCOUNT, source(), NOW))
                 .doesNotThrowAnyException();
     }
 
@@ -37,8 +37,11 @@ class KitLicenseGateTest {
         // someone else is genuine and still not yours — the signature alone
         // would happily verify it here.
         assertThatThrownBy(() -> gate.enforce(
-                descriptor().licensedTo("acc_someoneelse").build(),
-                KitSignatureStatus.VERIFIED, ACCOUNT, source(), NOW))
+                        descriptor().licensedTo("acc_someoneelse").build(),
+                        KitSignatureStatus.VERIFIED,
+                        ACCOUNT,
+                        source(),
+                        NOW))
                 .isInstanceOf(KitException.class)
                 .hasMessageContaining("acc_someoneelse")
                 .hasMessageContaining("signed in as '" + ACCOUNT + "'");
@@ -51,8 +54,11 @@ class KitLicenseGateTest {
         // because "licensed to acc_x" alone reads as a defect rather than as
         // "sign in first".
         assertThatThrownBy(() -> gate.enforce(
-                descriptor().licensedTo("acc_owner0001").build(),
-                KitSignatureStatus.VERIFIED, null, source(), NOW))
+                        descriptor().licensedTo("acc_owner0001").build(),
+                        KitSignatureStatus.VERIFIED,
+                        null,
+                        source(),
+                        NOW))
                 .isInstanceOf(KitException.class)
                 .hasMessageContaining("not signed in to any store account");
     }
@@ -72,18 +78,28 @@ class KitLicenseGateTest {
         // Refusing here would overrule that with less information and make
         // an HTTP 200 download uninstallable.
         assertThatCode(() -> gate.enforce(
-                descriptor().licensedTo(ACCOUNT)
-                        .licenseExpiresAt(NOW.minusSeconds(1)).build(),
-                KitSignatureStatus.VERIFIED, ACCOUNT, source(), NOW))
+                        descriptor()
+                                .licensedTo(ACCOUNT)
+                                .licenseExpiresAt(NOW.minusSeconds(1))
+                                .build(),
+                        KitSignatureStatus.VERIFIED,
+                        ACCOUNT,
+                        source(),
+                        NOW))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void licenceExpiringLater_passes() {
         assertThatCode(() -> gate.enforce(
-                descriptor().licensedTo(ACCOUNT)
-                        .licenseExpiresAt(NOW.plusSeconds(86_400)).build(),
-                KitSignatureStatus.VERIFIED, ACCOUNT, source(), NOW))
+                        descriptor()
+                                .licensedTo(ACCOUNT)
+                                .licenseExpiresAt(NOW.plusSeconds(86_400))
+                                .build(),
+                        KitSignatureStatus.VERIFIED,
+                        ACCOUNT,
+                        source(),
+                        NOW))
                 .doesNotThrowAnyException();
     }
 
@@ -93,8 +109,11 @@ class KitLicenseGateTest {
         // would stop the honest and inconvenience nobody else, while implying
         // a guarantee that is not there.
         assertThatCode(() -> gate.enforce(
-                descriptor().licensedTo("acc_someoneelse").build(),
-                KitSignatureStatus.UNSIGNED, ACCOUNT, source(), NOW))
+                        descriptor().licensedTo("acc_someoneelse").build(),
+                        KitSignatureStatus.UNSIGNED,
+                        ACCOUNT,
+                        source(),
+                        NOW))
                 .doesNotThrowAnyException();
     }
 
@@ -103,8 +122,11 @@ class KitLicenseGateTest {
         // A signature that did not verify gives its payload no authority, so
         // the account field cannot be acted on either way.
         assertThatCode(() -> gate.enforce(
-                descriptor().licensedTo("acc_someoneelse").build(),
-                KitSignatureStatus.FAILED, ACCOUNT, source(), NOW))
+                        descriptor().licensedTo("acc_someoneelse").build(),
+                        KitSignatureStatus.FAILED,
+                        ACCOUNT,
+                        source(),
+                        NOW))
                 .doesNotThrowAnyException();
     }
 
@@ -112,8 +134,7 @@ class KitLicenseGateTest {
     void kitWithoutLicenceFields_passesRegardlessOfSignature() {
         // Everything from git. The gate must be invisible for them — including
         // on an installation that is signed in to no store at all.
-        assertThatCode(() -> gate.enforce(
-                descriptor().build(), KitSignatureStatus.UNSIGNED, null, source(), NOW))
+        assertThatCode(() -> gate.enforce(descriptor().build(), KitSignatureStatus.UNSIGNED, null, source(), NOW))
                 .doesNotThrowAnyException();
     }
 

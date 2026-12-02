@@ -7,9 +7,9 @@ import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.api.ws.WebSocketEnvelope;
 import de.mhus.vance.brain.eddie.plan.PlanFusionService;
 import de.mhus.vance.brain.events.ClientEventPublisher;
-import de.mhus.vance.shared.thinkprocess.WorkerLinkSnapshot;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
+import de.mhus.vance.shared.thinkprocess.WorkerLinkSnapshot;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -68,16 +68,19 @@ public class EddiePlanFrameHandler implements EddieFrameRouter.PlanFrameHandler 
             case MessageType.TODOS_UPDATED -> changed = applyTodosUpdated(envelope, link);
             case MessageType.PLAN_PROPOSED -> changed = applyPlanProposed(envelope, link);
             case MessageType.PROCESS_MODE_CHANGED -> changed = applyModeChanged(envelope, link);
-            default -> { /* ignore */ }
+            default -> {
+                /* ignore */
+            }
         }
         if (!changed) return;
 
         link.setLastSeen(Instant.now());
 
-        String eddieProcessId = pool.findEddieIdForWorker(link.getWorkerProcessId())
-                .orElse(null);
+        String eddieProcessId =
+                pool.findEddieIdForWorker(link.getWorkerProcessId()).orElse(null);
         if (eddieProcessId == null) {
-            log.debug("EddiePlanFrameHandler: no Eddie owner for worker={}, skipping persist+push",
+            log.debug(
+                    "EddiePlanFrameHandler: no Eddie owner for worker={}, skipping persist+push",
                     link.getWorkerProcessId());
             return;
         }
@@ -85,8 +88,11 @@ public class EddiePlanFrameHandler implements EddieFrameRouter.PlanFrameHandler 
         try {
             thinkProcessService.upsertWorkerLink(eddieProcessId, link);
         } catch (RuntimeException e) {
-            log.warn("EddiePlanFrameHandler: upsertWorkerLink failed eddie={} worker={}: {}",
-                    eddieProcessId, link.getWorkerProcessId(), e.toString());
+            log.warn(
+                    "EddiePlanFrameHandler: upsertWorkerLink failed eddie={} worker={}: {}",
+                    eddieProcessId,
+                    link.getWorkerProcessId(),
+                    e.toString());
             return;
         }
 
@@ -98,44 +104,40 @@ public class EddiePlanFrameHandler implements EddieFrameRouter.PlanFrameHandler 
 
     private boolean applyTodosUpdated(WebSocketEnvelope envelope, WorkerLinkSnapshot link) {
         try {
-            TodosUpdatedNotification msg = objectMapper.convertValue(
-                    envelope.getData(), TodosUpdatedNotification.class);
+            TodosUpdatedNotification msg =
+                    objectMapper.convertValue(envelope.getData(), TodosUpdatedNotification.class);
             if (msg == null) return false;
-            link.setWorkerTodos(msg.getTodos() == null
-                    ? new java.util.ArrayList<>()
-                    : new java.util.ArrayList<>(msg.getTodos()));
+            link.setWorkerTodos(
+                    msg.getTodos() == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(msg.getTodos()));
             return true;
         } catch (RuntimeException e) {
-            log.debug("malformed todos-updated for worker={}: {}",
-                    link.getWorkerProcessId(), e.toString());
+            log.debug("malformed todos-updated for worker={}: {}", link.getWorkerProcessId(), e.toString());
             return false;
         }
     }
 
     private boolean applyPlanProposed(WebSocketEnvelope envelope, WorkerLinkSnapshot link) {
         try {
-            PlanProposedNotification msg = objectMapper.convertValue(
-                    envelope.getData(), PlanProposedNotification.class);
+            PlanProposedNotification msg =
+                    objectMapper.convertValue(envelope.getData(), PlanProposedNotification.class);
             if (msg == null) return false;
             link.setPlanVersion(msg.getPlanVersion());
             return true;
         } catch (RuntimeException e) {
-            log.debug("malformed plan-proposed for worker={}: {}",
-                    link.getWorkerProcessId(), e.toString());
+            log.debug("malformed plan-proposed for worker={}: {}", link.getWorkerProcessId(), e.toString());
             return false;
         }
     }
 
     private boolean applyModeChanged(WebSocketEnvelope envelope, WorkerLinkSnapshot link) {
         try {
-            ProcessModeChangedNotification msg = objectMapper.convertValue(
-                    envelope.getData(), ProcessModeChangedNotification.class);
+            ProcessModeChangedNotification msg =
+                    objectMapper.convertValue(envelope.getData(), ProcessModeChangedNotification.class);
             if (msg == null) return false;
             link.setWorkerMode(msg.getNewMode());
             return true;
         } catch (RuntimeException e) {
-            log.debug("malformed process-mode-changed for worker={}: {}",
-                    link.getWorkerProcessId(), e.toString());
+            log.debug("malformed process-mode-changed for worker={}: {}", link.getWorkerProcessId(), e.toString());
             return false;
         }
     }
@@ -146,8 +148,7 @@ public class EddiePlanFrameHandler implements EddieFrameRouter.PlanFrameHandler 
         try {
             clientEventPublisher.publish(eddie.getSessionId(), MessageType.TODOS_UPDATED, fused);
         } catch (RuntimeException e) {
-            log.debug("publish fused todos-updated failed for session='{}': {}",
-                    eddie.getSessionId(), e.toString());
+            log.debug("publish fused todos-updated failed for session='{}': {}", eddie.getSessionId(), e.toString());
         }
     }
 }

@@ -9,5 +9,4 @@ package de.mhus.vance.brain.events;
  *
  * <p>See {@code planning/archive/multi-user-sessions.md} §7.
  */
-public record SessionRosterChangedEvent(String sessionId) {
-}
+public record SessionRosterChangedEvent(String sessionId) {}

@@ -77,8 +77,7 @@ public class RoleRequestRevokeTool implements Tool {
                         "string",
                         "description",
                         "Why the access should be removed. Shown to the approver as your stated reason."));
-        return Map.of(
-                "type", "object", "properties", props, "required", List.of("scopeType", "subjectId"));
+        return Map.of("type", "object", "properties", props, "required", List.of("scopeType", "subjectId"));
     }
 
     @Override

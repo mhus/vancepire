@@ -72,10 +72,12 @@ class InboxEffectRegistryTest {
         RecordingEffect effect = new RecordingEffect(TYPE);
         InboxEffectRegistry registry = new InboxEffectRegistry(List.of(effect));
 
-        for (AnswerOutcome outcome : List.of(
-                AnswerOutcome.INSUFFICIENT_INFO, AnswerOutcome.UNDECIDABLE)) {
+        for (AnswerOutcome outcome : List.of(AnswerOutcome.INSUFFICIENT_INFO, AnswerOutcome.UNDECIDABLE)) {
             AnswerPayload abstained = AnswerPayload.builder()
-                    .outcome(outcome).reason("no idea").answeredBy("alice").build();
+                    .outcome(outcome)
+                    .reason("no idea")
+                    .answeredBy("alice")
+                    .build();
 
             assertThat(registry.dispatch(approvalItem(TYPE), abstained)).isFalse();
         }
@@ -124,8 +126,7 @@ class InboxEffectRegistryTest {
             }
 
             @Override
-            public void onRejected(MaximegalonDocument item, AnswerPayload answer) {
-            }
+            public void onRejected(MaximegalonDocument item, AnswerPayload answer) {}
         }));
 
         assertThatThrownBy(() -> registry.dispatch(approvalItem(TYPE), approved(true)))
@@ -142,17 +143,15 @@ class InboxEffectRegistryTest {
             }
 
             @Override
-            public void onApproved(MaximegalonDocument item, AnswerPayload answer) {
-            }
+            public void onApproved(MaximegalonDocument item, AnswerPayload answer) {}
 
             @Override
-            public void onRejected(MaximegalonDocument item, AnswerPayload answer) {
-            }
+            public void onRejected(MaximegalonDocument item, AnswerPayload answer) {}
 
             @Override
             public java.util.Optional<EffectDescription> describe(MaximegalonDocument item) {
-                return java.util.Optional.of(new EffectDescription(
-                        "PENDING", null, List.of(new EffectFact("Scope", "PROJECT 'test1'"))));
+                return java.util.Optional.of(
+                        new EffectDescription("PENDING", null, List.of(new EffectFact("Scope", "PROJECT 'test1'"))));
             }
         }));
 
@@ -179,12 +178,10 @@ class InboxEffectRegistryTest {
             }
 
             @Override
-            public void onApproved(MaximegalonDocument item, AnswerPayload answer) {
-            }
+            public void onApproved(MaximegalonDocument item, AnswerPayload answer) {}
 
             @Override
-            public void onRejected(MaximegalonDocument item, AnswerPayload answer) {
-            }
+            public void onRejected(MaximegalonDocument item, AnswerPayload answer) {}
 
             @Override
             public java.util.Optional<EffectDescription> describe(MaximegalonDocument item) {
@@ -201,8 +198,7 @@ class InboxEffectRegistryTest {
     void duplicateEffectType_failsAtStartup() {
         // Two beans claiming the same key would make dispatch order decide
         // what a "yes" does — that must never boot.
-        assertThatThrownBy(() -> new InboxEffectRegistry(
-                List.of(new RecordingEffect(TYPE), new RecordingEffect(TYPE))))
+        assertThatThrownBy(() -> new InboxEffectRegistry(List.of(new RecordingEffect(TYPE), new RecordingEffect(TYPE))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(TYPE);
     }

@@ -20,7 +20,11 @@ public final class SessionImportModel {
     private SessionImportModel() {}
 
     /** Which on-disk format the input is. {@code AUTO} sniffs the first lines. */
-    public enum ImportFormat { AUTO, VANCE, CLAUDE }
+    public enum ImportFormat {
+        AUTO,
+        VANCE,
+        CLAUDE
+    }
 
     /**
      * Target coordinates + options for an import. {@code engine}/{@code recipe}

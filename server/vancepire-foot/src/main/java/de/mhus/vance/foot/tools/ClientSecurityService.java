@@ -47,8 +47,7 @@ public class ClientSecurityService {
     private final PermissionService permissions;
     private final InteractivePermissionResolver prompt;
 
-    public ClientSecurityService(PermissionService permissions,
-                                 InteractivePermissionResolver prompt) {
+    public ClientSecurityService(PermissionService permissions, InteractivePermissionResolver prompt) {
         this.permissions = permissions;
         this.prompt = prompt;
     }
@@ -72,16 +71,15 @@ public class ClientSecurityService {
             }
             case ASK -> {
                 Scope scope = scopeOf(toolName);
-                PermissionDomain domain = switch (scope) {
-                    case COMMAND -> PermissionDomain.COMMANDS;
-                    case DELETE -> PermissionDomain.DELETE;
-                    case PATH, NONE -> PermissionDomain.PATHS;
-                };
-                PermissionDecision resolved =
-                        prompt.resolve(toolName, domain, ruleSubject(scope, params));
+                PermissionDomain domain =
+                        switch (scope) {
+                            case COMMAND -> PermissionDomain.COMMANDS;
+                            case DELETE -> PermissionDomain.DELETE;
+                            case PATH, NONE -> PermissionDomain.PATHS;
+                        };
+                PermissionDecision resolved = prompt.resolve(toolName, domain, ruleSubject(scope, params));
                 boolean allowed = resolved == PermissionDecision.ALLOW;
-                log.info("client-tool '{}' {} by user prompt", toolName,
-                        allowed ? "allowed" : "denied");
+                log.info("client-tool '{}' {} by user prompt", toolName, allowed ? "allowed" : "denied");
                 return allowed;
             }
         }
@@ -144,20 +142,18 @@ public class ClientSecurityService {
     /** Human-readable reason for a denied invocation, for the brain reply. */
     public String denyReason(String toolName, Map<String, Object> params) {
         Scope scope = scopeOf(toolName);
-        String subject = switch (scope) {
-            case PATH, DELETE -> "path '" + PermissionPaths.canonicalize(pathSubject(params)) + "'";
-            case COMMAND -> {
-                String command = stringParam(params, "command");
-                yield command == null || command.isBlank()
-                        ? "an empty command"
-                        : "command '" + command + "'";
-            }
-            case NONE -> "this request";
-        };
+        String subject =
+                switch (scope) {
+                    case PATH, DELETE -> "path '" + PermissionPaths.canonicalize(pathSubject(params)) + "'";
+                    case COMMAND -> {
+                        String command = stringParam(params, "command");
+                        yield command == null || command.isBlank() ? "an empty command" : "command '" + command + "'";
+                    }
+                    case NONE -> "this request";
+                };
         PermissionDecision decision = evaluate(toolName, params);
         if (decision == PermissionDecision.DENY) {
-            return "Sandbox: '" + toolName + "' on " + subject
-                    + " is blocked by a deny rule.";
+            return "Sandbox: '" + toolName + "' on " + subject + " is blocked by a deny rule.";
         }
         return "Sandbox: '" + toolName + "' on " + subject
                 + " is not permitted (no matching allow rule, and no interactive approval available).";
@@ -188,8 +184,7 @@ public class ClientSecurityService {
         return path == null || path.isBlank() ? "." : path;
     }
 
-    private static @org.jspecify.annotations.Nullable String stringParam(
-            Map<String, Object> params, String key) {
+    private static @org.jspecify.annotations.Nullable String stringParam(Map<String, Object> params, String key) {
         Object value = params.get(key);
         return value instanceof String s ? s : null;
     }

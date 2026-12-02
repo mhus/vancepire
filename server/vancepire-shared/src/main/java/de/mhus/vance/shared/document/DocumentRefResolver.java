@@ -138,8 +138,7 @@ public class DocumentRefResolver {
             }
             if (seg.equals("..")) {
                 if (stack.isEmpty()) {
-                    throw new DocumentRefException(
-                            "document ref '" + originalRef + "' escapes above the project root");
+                    throw new DocumentRefException("document ref '" + originalRef + "' escapes above the project root");
                 }
                 stack.removeLast();
             } else {

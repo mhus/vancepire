@@ -62,8 +62,7 @@ public class DocumentSummaryScheduler {
         // {@link DocumentService#claimForSummary} is atomic, so every server
         // sweeping the tenant project is safe — no document is summarised
         // twice.
-        List<ProjectDocument> projects =
-                new ArrayList<>(projectService.findRunning());
+        List<ProjectDocument> projects = new ArrayList<>(projectService.findRunning());
         projects.addAll(projectService.findHomelessActive());
         if (projects.isEmpty()) return;
 

@@ -35,8 +35,7 @@ public interface WsHandler {
      * Handles a matching envelope. Implementations own their own error mapping
      * and reply via the shared {@link WebSocketSender}.
      */
-    void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
-            throws IOException;
+    void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope) throws IOException;
 
     /**
      * Precondition check. Defaults to "session required". Return {@code false}

@@ -36,7 +36,8 @@ import org.jspecify.annotations.Nullable;
  *         blank); never returns {@code null} — a {@code null} source
  *         becomes an empty body with both styles {@code null}.
  */
-public record ReportFrontMatter(String body, @Nullable String theme, @Nullable String css) {
+public record ReportFrontMatter(
+        String body, @Nullable String theme, @Nullable String css) {
 
     public static ReportFrontMatter parse(@Nullable String source) {
         if (source == null || source.isEmpty()) {

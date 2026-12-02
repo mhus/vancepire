@@ -29,17 +29,25 @@ class RunSourceRegistryTest {
     void oneBrokenSourceDoesNotBlankTheList() {
         RunSourceRegistry registry = registryOf(
                 new RunSource() {
-                    @Override public String sourceId() { return "broken"; }
-                    @Override public List<RunSummaryDto> list(String t, String p, int l) {
+                    @Override
+                    public String sourceId() {
+                        return "broken";
+                    }
+
+                    @Override
+                    public List<RunSummaryDto> list(String t, String p, int l) {
                         throw new IllegalStateException("mongo down");
                     }
-                    @Override public Optional<RunDetailDto> get(String t, String p, String id) {
+
+                    @Override
+                    public Optional<RunDetailDto> get(String t, String p, String id) {
                         return Optional.empty();
                     }
                 },
                 source("workflow", summary("workflow:a", Instant.parse("2024-01-01T10:00:00Z"))));
 
-        assertThat(registry.list(de.mhus.vance.shared.permission.SecurityContext.SYSTEM, "acme", "proj", 10)).hasSize(1);
+        assertThat(registry.list(de.mhus.vance.shared.permission.SecurityContext.SYSTEM, "acme", "proj", 10))
+                .hasSize(1);
     }
 
     @Test
@@ -63,11 +71,14 @@ class RunSourceRegistryTest {
                 source("workflow", summary("workflow:a", Instant.now())),
                 source("process", summary("process:b", Instant.now())));
 
-        assertThat(registry.get(de.mhus.vance.shared.permission.SecurityContext.SYSTEM, "acme", "proj", "process:b")).isPresent();
+        assertThat(registry.get(de.mhus.vance.shared.permission.SecurityContext.SYSTEM, "acme", "proj", "process:b"))
+                .isPresent();
         // Unknown source and malformed id are both "no such run" — the
         // caller learns nothing about which sources exist.
-        assertThat(registry.get(de.mhus.vance.shared.permission.SecurityContext.SYSTEM, "acme", "proj", "ghost:b")).isEmpty();
-        assertThat(registry.get(de.mhus.vance.shared.permission.SecurityContext.SYSTEM, "acme", "proj", "nocolon")).isEmpty();
+        assertThat(registry.get(de.mhus.vance.shared.permission.SecurityContext.SYSTEM, "acme", "proj", "ghost:b"))
+                .isEmpty();
+        assertThat(registry.get(de.mhus.vance.shared.permission.SecurityContext.SYSTEM, "acme", "proj", "nocolon"))
+                .isEmpty();
     }
 
     @Test
@@ -119,16 +130,14 @@ class RunSourceRegistryTest {
         RecordingSource source = hidden("workflow", summary("workflow:a", Instant.now()));
         RunSourceRegistry registry = registryOf(source);
 
-        assertThatThrownBy(() -> registry.perform(
-                BOB, "acme", "proj", "workflow:a", RunAction.STOP, "because"))
+        assertThatThrownBy(() -> registry.perform(BOB, "acme", "proj", "workflow:a", RunAction.STOP, "because"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(source.performed).isNull();
     }
 
     @Test
     void performOnAVisibleRunReachesTheSource() {
-        RecordingSource source = new RecordingSource(
-                "workflow", summary("workflow:a", Instant.now()), true);
+        RecordingSource source = new RecordingSource("workflow", summary("workflow:a", Instant.now()), true);
         RunSourceRegistry registry = registryOf(source);
 
         registry.perform(BOB, "acme", "proj", "workflow:a", RunAction.STOP, "because");
@@ -153,28 +162,35 @@ class RunSourceRegistryTest {
             this.visible = visible;
         }
 
-        @Override public String sourceId() { return id; }
+        @Override
+        public String sourceId() {
+            return id;
+        }
 
-        @Override public List<RunSummaryDto> list(String t, String p, int l) { return List.of(row); }
+        @Override
+        public List<RunSummaryDto> list(String t, String p, int l) {
+            return List.of(row);
+        }
 
-        @Override public Optional<RunDetailDto> get(String t, String p, String nativeId) {
+        @Override
+        public Optional<RunDetailDto> get(String t, String p, String nativeId) {
             return Optional.of(RunDetailDto.builder().summary(row).build());
         }
 
-        @Override public java.util.Set<RunAction> allowedActions(
-                String t, String p, String nativeId) {
+        @Override
+        public java.util.Set<RunAction> allowedActions(String t, String p, String nativeId) {
             actionsAsked = true;
             return java.util.Set.of(RunAction.STOP);
         }
 
-        @Override public void perform(
-                String t, String p, String nativeId, RunAction action, String reason) {
+        @Override
+        public void perform(String t, String p, String nativeId, RunAction action, String reason) {
             performed = action;
         }
 
-        @Override public boolean visibleTo(
-                de.mhus.vance.shared.permission.SecurityContext subject,
-                String t, String p, String nativeId) {
+        @Override
+        public boolean visibleTo(
+                de.mhus.vance.shared.permission.SecurityContext subject, String t, String p, String nativeId) {
             return visible;
         }
     }
@@ -191,15 +207,29 @@ class RunSourceRegistryTest {
 
     private static RunSummaryDto summary(String runId, Instant startedAt) {
         return RunSummaryDto.builder()
-                .runId(runId).source(runId.split(":")[0]).name(runId)
-                .status(RunStatus.RUNNING).projectId("proj").startedAt(startedAt).build();
+                .runId(runId)
+                .source(runId.split(":")[0])
+                .name(runId)
+                .status(RunStatus.RUNNING)
+                .projectId("proj")
+                .startedAt(startedAt)
+                .build();
     }
 
     private static RunSource source(String id, RunSummaryDto row) {
         return new RunSource() {
-            @Override public String sourceId() { return id; }
-            @Override public List<RunSummaryDto> list(String t, String p, int l) { return List.of(row); }
-            @Override public Optional<RunDetailDto> get(String t, String p, String nativeId) {
+            @Override
+            public String sourceId() {
+                return id;
+            }
+
+            @Override
+            public List<RunSummaryDto> list(String t, String p, int l) {
+                return List.of(row);
+            }
+
+            @Override
+            public Optional<RunDetailDto> get(String t, String p, String nativeId) {
                 return Optional.of(RunDetailDto.builder().summary(row).build());
             }
         };

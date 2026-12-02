@@ -119,9 +119,9 @@ class PointerBroadcasterTest {
         broadcaster.subscribe(ws, contextFor("ed-local", "alice", "Alice"), "shared");
 
         BiConsumer<String, String> handler = captureRemoteHandler("pointers");
-        handler.accept("vance:acme:pointers",
-                "server-other|" + encodeUrl("shared") + "|ed-remote|7.0|9.0|bob|"
-                        + encodeUrl("Bob") + "|");
+        handler.accept(
+                "vance:acme:pointers",
+                "server-other|" + encodeUrl("shared") + "|ed-remote|7.0|9.0|bob|" + encodeUrl("Bob") + "|");
 
         PointerNotification pushed = capturePointer(ws);
         assertThat(pushed.getEditorId()).isEqualTo("ed-remote");
@@ -136,8 +136,8 @@ class PointerBroadcasterTest {
         broadcaster.subscribe(ws, contextFor("ed-local", "alice", "Alice"), "shared");
 
         BiConsumer<String, String> handler = captureRemoteHandler("pointers");
-        handler.accept("vance:acme:pointers",
-                broadcaster.instanceIdForTests() + "|" + encodeUrl("shared") + "|ed-x|1|2|u||");
+        handler.accept(
+                "vance:acme:pointers", broadcaster.instanceIdForTests() + "|" + encodeUrl("shared") + "|ed-x|1|2|u||");
 
         verify(sender, never()).sendOnChannel(any(), eq("pointers"), any());
     }
@@ -145,8 +145,7 @@ class PointerBroadcasterTest {
     @Test
     void remoteMove_noLocalSubscribers_isNoOp() throws IOException {
         BiConsumer<String, String> handler = captureRemoteHandler("pointers");
-        handler.accept("vance:acme:pointers",
-                "server-other|" + encodeUrl("nobody") + "|ed-x|1|2|u||");
+        handler.accept("vance:acme:pointers", "server-other|" + encodeUrl("nobody") + "|ed-x|1|2|u||");
 
         verify(sender, never()).sendOnChannel(any(), eq("pointers"), any());
     }
@@ -158,7 +157,7 @@ class PointerBroadcasterTest {
 
         BiConsumer<String, String> handler = captureRemoteHandler("pointers");
         handler.accept("vance:acme:pointers", "garbage");
-        handler.accept("vance:acme:pointers", "a|b|c");  // < 5 parts
+        handler.accept("vance:acme:pointers", "a|b|c"); // < 5 parts
 
         verify(sender, never()).sendOnChannel(any(), eq("pointers"), any());
     }
@@ -169,8 +168,7 @@ class PointerBroadcasterTest {
         broadcaster.subscribe(ws, contextFor("ed-local", "alice", "Alice"), "shared");
 
         BiConsumer<String, String> handler = captureRemoteHandler("pointers.leave");
-        handler.accept("vance:acme:pointers.leave",
-                "server-other|" + encodeUrl("shared") + "|ed-gone");
+        handler.accept("vance:acme:pointers.leave", "server-other|" + encodeUrl("shared") + "|ed-gone");
 
         PointerLeaveNotification leave = captureLeave(ws);
         assertThat(leave.getEditorId()).isEqualTo("ed-gone");
@@ -185,13 +183,11 @@ class PointerBroadcasterTest {
     }
 
     private static ConnectionContext contextFor(String editorId, String userId, String displayName) {
-        return new ConnectionContext(
-                "acme", userId, displayName, "web", "1.0", null, editorId, "10.0.0.1");
+        return new ConnectionContext("acme", userId, displayName, "web", "1.0", null, editorId, "10.0.0.1");
     }
 
     private static String encodeUrl(String s) {
-        return Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(s.getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(s.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String decodeUrl(String s) {
@@ -200,8 +196,7 @@ class PointerBroadcasterTest {
 
     private PointerNotification capturePointer(WebSocketSession ws) throws IOException {
         ArgumentCaptor<WebSocketEnvelope> cap = ArgumentCaptor.forClass(WebSocketEnvelope.class);
-        verify(sender, org.mockito.Mockito.atLeastOnce())
-                .sendOnChannel(eq(ws), eq("pointers"), cap.capture());
+        verify(sender, org.mockito.Mockito.atLeastOnce()).sendOnChannel(eq(ws), eq("pointers"), cap.capture());
         WebSocketEnvelope match = null;
         for (WebSocketEnvelope env : cap.getAllValues()) {
             if (MessageType.POINTER.equals(env.getType())) match = env;
@@ -212,8 +207,7 @@ class PointerBroadcasterTest {
 
     private PointerLeaveNotification captureLeave(WebSocketSession ws) throws IOException {
         ArgumentCaptor<WebSocketEnvelope> cap = ArgumentCaptor.forClass(WebSocketEnvelope.class);
-        verify(sender, org.mockito.Mockito.atLeastOnce())
-                .sendOnChannel(eq(ws), eq("pointers"), cap.capture());
+        verify(sender, org.mockito.Mockito.atLeastOnce()).sendOnChannel(eq(ws), eq("pointers"), cap.capture());
         WebSocketEnvelope match = null;
         for (WebSocketEnvelope env : cap.getAllValues()) {
             if (MessageType.POINTER_LEAVE.equals(env.getType())) match = env;
@@ -224,10 +218,8 @@ class PointerBroadcasterTest {
 
     @SuppressWarnings("unchecked")
     private BiConsumer<String, String> captureRemoteHandler(String channel) {
-        ArgumentCaptor<BiConsumer<String, String>> cap =
-                ArgumentCaptor.forClass(BiConsumer.class);
-        verify(messaging, org.mockito.Mockito.atLeastOnce())
-                .subscribeAcrossTenants(eq(channel), cap.capture());
+        ArgumentCaptor<BiConsumer<String, String>> cap = ArgumentCaptor.forClass(BiConsumer.class);
+        verify(messaging, org.mockito.Mockito.atLeastOnce()).subscribeAcrossTenants(eq(channel), cap.capture());
         return cap.getValue();
     }
 }

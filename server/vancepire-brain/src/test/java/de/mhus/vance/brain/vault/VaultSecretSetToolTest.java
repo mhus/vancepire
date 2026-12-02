@@ -21,8 +21,7 @@ import org.junit.jupiter.api.Test;
 class VaultSecretSetToolTest {
 
     private static final VaultScope SCOPE = new VaultScope("t", "u", "p");
-    private static final ToolInvocationContext CTX =
-            new ToolInvocationContext("t", "p", "s", "proc", "u");
+    private static final ToolInvocationContext CTX = new ToolInvocationContext("t", "p", "s", "proc", "u");
 
     private VaultService vaultService;
     private VaultToolSupport support;
@@ -41,7 +40,8 @@ class VaultSecretSetToolTest {
         Map<String, Object> out = tool.invoke(Map.of("key", "api-key", "value", "s3cr3t-value"), CTX);
 
         verify(vaultService).writeSecret(SCOPE, "api-key", "s3cr3t-value");
-        assertThat(out).containsEntry("key", "api-key")
+        assertThat(out)
+                .containsEntry("key", "api-key")
                 .containsEntry("ref", "vault:api-key")
                 .containsEntry("written", true);
         assertThat(out).doesNotContainValue("s3cr3t-value");
@@ -56,8 +56,7 @@ class VaultSecretSetToolTest {
 
     @Test
     void invoke_vaultException_becomesToolException() {
-        doThrow(new VaultException("read-only identity"))
-                .when(vaultService).writeSecret(eq(SCOPE), any(), any());
+        doThrow(new VaultException("read-only identity")).when(vaultService).writeSecret(eq(SCOPE), any(), any());
 
         assertThatThrownBy(() -> tool.invoke(Map.of("key", "k", "value", "v"), CTX))
                 .isInstanceOf(ToolException.class)

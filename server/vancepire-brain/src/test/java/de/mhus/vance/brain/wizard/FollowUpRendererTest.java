@@ -26,11 +26,7 @@ class FollowUpRendererTest {
                 Map.of("recipe", "{{ outputName }}"),
                 null);
 
-        String out = renderer.render(
-                "create-essay-recipe",
-                List.of(fu),
-                Map.of("outputName", "my-essay-recipe"),
-                "de");
+        String out = renderer.render("create-essay-recipe", List.of(fu), Map.of("outputName", "my-essay-recipe"), "de");
 
         assertThat(out)
                 .contains("Wenn das erfolgreich erledigt ist")
@@ -40,45 +36,27 @@ class FollowUpRendererTest {
 
     @Test
     void condition_falsy_omits_followUp() {
-        WizardFollowUp fu = new WizardFollowUp(
-                "x", Map.of("en", "X"), Map.of(), "shouldShow == \"true\"");
+        WizardFollowUp fu = new WizardFollowUp("x", Map.of("en", "X"), Map.of(), "shouldShow == \"true\"");
 
-        String out = renderer.render(
-                "src",
-                List.of(fu),
-                Map.of("shouldShow", "false"),
-                "en");
+        String out = renderer.render("src", List.of(fu), Map.of("shouldShow", "false"), "en");
 
         assertThat(out).isEmpty();
     }
 
     @Test
     void condition_truthy_includes_followUp() {
-        WizardFollowUp fu = new WizardFollowUp(
-                "x", Map.of("en", "X"), Map.of(), "shouldShow == \"true\"");
+        WizardFollowUp fu = new WizardFollowUp("x", Map.of("en", "X"), Map.of(), "shouldShow == \"true\"");
 
-        String out = renderer.render(
-                "src",
-                List.of(fu),
-                Map.of("shouldShow", "true"),
-                "en");
+        String out = renderer.render("src", List.of(fu), Map.of("shouldShow", "true"), "en");
 
         assertThat(out).contains("[X]");
     }
 
     @Test
     void prefill_values_get_url_encoded() {
-        WizardFollowUp fu = new WizardFollowUp(
-                "x",
-                Map.of("en", "X"),
-                Map.of("title", "{{ title }}"),
-                null);
+        WizardFollowUp fu = new WizardFollowUp("x", Map.of("en", "X"), Map.of("title", "{{ title }}"), null);
 
-        String out = renderer.render(
-                "src",
-                List.of(fu),
-                Map.of("title", "hello world & friends"),
-                "en");
+        String out = renderer.render("src", List.of(fu), Map.of("title", "hello world & friends"), "en");
 
         // URLEncoder uses '+' for spaces and percent-encodes '&'.
         assertThat(out).contains("title=hello+world+%26+friends");
@@ -86,10 +64,8 @@ class FollowUpRendererTest {
 
     @Test
     void multiple_followUps_each_become_one_bullet() {
-        WizardFollowUp a = new WizardFollowUp(
-                "wa", Map.of("en", "A"), Map.of(), null);
-        WizardFollowUp b = new WizardFollowUp(
-                "wb", Map.of("en", "B"), Map.of(), null);
+        WizardFollowUp a = new WizardFollowUp("wa", Map.of("en", "A"), Map.of(), null);
+        WizardFollowUp b = new WizardFollowUp("wb", Map.of("en", "B"), Map.of(), null);
 
         String out = renderer.render("src", List.of(a, b), Map.of(), "en");
 
@@ -114,8 +90,7 @@ class FollowUpRendererTest {
 
     @Test
     void empty_label_falls_back_to_wizard_name() {
-        WizardFollowUp fu = new WizardFollowUp(
-                "fallback-wizard", Map.of(), Map.of(), null);
+        WizardFollowUp fu = new WizardFollowUp("fallback-wizard", Map.of(), Map.of(), null);
 
         String out = renderer.render("src", List.of(fu), Map.of(), "en");
 

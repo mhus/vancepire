@@ -13,8 +13,10 @@ class KitRecordStoreReservedPathTest {
 
     @Test
     void kitSubsystemPathsAreReserved() {
-        assertThat(KitRecordStore.isReservedPath("_vance/kits/installed/a.yaml")).isTrue();
-        assertThat(KitRecordStore.isReservedPath("_vance/config/kit-sources.yaml")).isTrue();
+        assertThat(KitRecordStore.isReservedPath("_vance/kits/installed/a.yaml"))
+                .isTrue();
+        assertThat(KitRecordStore.isReservedPath("_vance/config/kit-sources.yaml"))
+                .isTrue();
     }
 
     @Test
@@ -22,9 +24,12 @@ class KitRecordStoreReservedPathTest {
         // A feed source, a search endpoint and a remote mount are all connectors
         // an archive legitimately ships. Only the `local` mount protocol is
         // refused, and that check needs the content — see KitInstaller.
-        assertThat(KitRecordStore.isReservedPath("_vance/config/feeds/hrafnagud.yaml")).isFalse();
-        assertThat(KitRecordStore.isReservedPath("_vance/config/research/hrafnagud.yaml")).isFalse();
-        assertThat(KitRecordStore.isReservedPath("_vance/config/mounts/hrafnagud.yaml")).isFalse();
+        assertThat(KitRecordStore.isReservedPath("_vance/config/feeds/hrafnagud.yaml"))
+                .isFalse();
+        assertThat(KitRecordStore.isReservedPath("_vance/config/research/hrafnagud.yaml"))
+                .isFalse();
+        assertThat(KitRecordStore.isReservedPath("_vance/config/mounts/hrafnagud.yaml"))
+                .isFalse();
         assertThat(KitRecordStore.isReservedPath("documents/notes.md")).isFalse();
     }
 }

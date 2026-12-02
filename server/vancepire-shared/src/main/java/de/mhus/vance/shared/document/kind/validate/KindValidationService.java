@@ -49,9 +49,7 @@ public class KindValidationService {
             List.of("text/markdown", "application/yaml", "application/json");
 
     public KindValidationService(
-            DocumentService documentService,
-            KindRegistry kindRegistry,
-            DocumentHeaderParser headerParser) {
+            DocumentService documentService, KindRegistry kindRegistry, DocumentHeaderParser headerParser) {
         this.documentService = documentService;
         this.kindRegistry = kindRegistry;
         this.headerParser = headerParser;
@@ -67,14 +65,16 @@ public class KindValidationService {
         String target = path;
         Optional<DocumentDocument> found = documentService.findByPath(tenantId, projectId, path);
         if (found.isEmpty()) {
-            return new KindValidationResult(target,
-                    List.of(Finding.error(target, "doc-not-found",
-                            "no document at path '" + path + "'")));
+            return new KindValidationResult(
+                    target, List.of(Finding.error(target, "doc-not-found", "no document at path '" + path + "'")));
         }
         DocumentDocument doc = found.get();
         String content = read(doc);
         KindValidationContext ctx = new KindValidationContext(
-                tenantId, projectId, path, doc.getMimeType(),
+                tenantId,
+                projectId,
+                path,
+                doc.getMimeType(),
                 new DocumentServiceDocRefs(documentService, tenantId, projectId));
         return validateCore(doc.getKind(), content, ctx, target);
     }
@@ -87,17 +87,16 @@ public class KindValidationService {
      * present.
      */
     public KindValidationResult validateContent(
-            String tenantId,
-            String projectId,
-            @Nullable String kind,
-            String content,
-            @Nullable String docPath) {
+            String tenantId, String projectId, @Nullable String kind, String content, @Nullable String docPath) {
         String resolvedKind = StringUtils.isBlank(kind) ? inferKind(content) : kind;
         String target = docPath != null && !docPath.isBlank()
                 ? docPath
                 : (StringUtils.isBlank(resolvedKind) ? "content" : resolvedKind);
         KindValidationContext ctx = new KindValidationContext(
-                tenantId, projectId, docPath == null ? "" : docPath, null,
+                tenantId,
+                projectId,
+                docPath == null ? "" : docPath,
+                null,
                 new DocumentServiceDocRefs(documentService, tenantId, projectId));
         return validateCore(resolvedKind, content, ctx, target);
     }
@@ -113,9 +112,10 @@ public class KindValidationService {
         }
         KindHandler handler = kindRegistry.handlerFor(kind);
         if (handler == null) {
-            return new KindValidationResult(target, List.of(Finding.warning(
-                    target, "kind-unknown",
-                    "no validator for kind '" + kind + "' — is its addon installed?")));
+            return new KindValidationResult(
+                    target,
+                    List.of(Finding.warning(
+                            target, "kind-unknown", "no validator for kind '" + kind + "' — is its addon installed?")));
         }
         return new KindValidationResult(target, handler.validate(content, ctx));
     }

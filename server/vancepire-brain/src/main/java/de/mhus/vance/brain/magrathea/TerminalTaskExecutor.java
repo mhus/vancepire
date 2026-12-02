@@ -20,16 +20,13 @@ import tools.jackson.databind.ObjectMapper;
  * never touches the journal itself.
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class TerminalTaskExecutor implements MagratheaTypeExecutor {
 
     private static final String SPEC_OUTCOME = "outcome";
-    private static final String SPEC_RESULT  = "result";
+    private static final String SPEC_RESULT = "result";
 
     private final ObjectMapper objectMapper;
 
@@ -44,8 +41,7 @@ public class TerminalTaskExecutor implements MagratheaTypeExecutor {
         boolean success = isSuccess(state);
         JsonNode resultPayload = resultPayload(state);
 
-        log.debug("Magrathea terminal '{}' for run {}: success={}",
-                state.name(), context.workflowRunId(), success);
+        log.debug("Magrathea terminal '{}' for run {}: success={}", state.name(), context.workflowRunId(), success);
 
         if (success) {
             return Optional.of(TaskOutcome.successWith(resultPayload));

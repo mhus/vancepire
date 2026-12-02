@@ -35,9 +35,8 @@ public record IntegrationSurface(String method, String pathPattern) {
         if (!pathPattern.startsWith("/")) {
             // A pattern that silently never matches is the worst failure here —
             // it looks configured and denies everything.
-            throw new IllegalArgumentException(
-                    "pathPattern must start with '/' and be relative to the tenant root "
-                            + "(e.g. \"/addon/links/entry\") — got '" + pathPattern + "'");
+            throw new IllegalArgumentException("pathPattern must start with '/' and be relative to the tenant root "
+                    + "(e.g. \"/addon/links/entry\") — got '" + pathPattern + "'");
         }
     }
 

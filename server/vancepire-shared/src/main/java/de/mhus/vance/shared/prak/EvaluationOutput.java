@@ -15,9 +15,7 @@ import java.util.List;
  * {@link #windowSpan()} is always set for audit.
  */
 public record EvaluationOutput(
-        WindowSpan windowSpan,
-        List<ExtractedItem> items,
-        List<CrossItemRelation> crossItemRelations) {
+        WindowSpan windowSpan, List<ExtractedItem> items, List<CrossItemRelation> crossItemRelations) {
 
     public static EvaluationOutput empty(WindowSpan windowSpan) {
         return new EvaluationOutput(windowSpan, List.of(), List.of());

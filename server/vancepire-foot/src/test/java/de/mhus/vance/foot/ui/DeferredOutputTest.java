@@ -72,22 +72,18 @@ class DeferredOutputTest {
 
     @Test
     void marker_singleLine_usesSingularWording() {
-        assertThat(DeferredOutput.marker(1, 0))
-                .isEqualTo("— 1 line arrived while the fullscreen UI was open —");
+        assertThat(DeferredOutput.marker(1, 0)).isEqualTo("— 1 line arrived while the fullscreen UI was open —");
     }
 
     @Test
     void marker_multipleLines_usesPluralWording() {
-        assertThat(DeferredOutput.marker(12, 0))
-                .isEqualTo("— 12 lines arrived while the fullscreen UI was open —");
+        assertThat(DeferredOutput.marker(12, 0)).isEqualTo("— 12 lines arrived while the fullscreen UI was open —");
     }
 
     @Test
     void marker_withDroppedLines_reportsTheLoss() {
         assertThat(DeferredOutput.marker(2000, 34))
-                .isEqualTo("— 2000 lines arrived while the fullscreen UI was open"
-                        + " (34 older lines dropped) —");
-        assertThat(DeferredOutput.marker(2000, 1))
-                .contains("(1 older line dropped)");
+                .isEqualTo("— 2000 lines arrived while the fullscreen UI was open" + " (34 older lines dropped) —");
+        assertThat(DeferredOutput.marker(2000, 1)).contains("(1 older line dropped)");
     }
 }

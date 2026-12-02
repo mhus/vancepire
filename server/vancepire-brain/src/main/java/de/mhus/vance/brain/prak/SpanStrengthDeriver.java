@@ -62,9 +62,7 @@ public class SpanStrengthDeriver {
      * patterns (and STRONG from marker detection).
      */
     public StrengthDerivation derive(
-            List<SpanMessage> messages,
-            EvaluationOutput evaluation,
-            @org.jspecify.annotations.Nullable String lang) {
+            List<SpanMessage> messages, EvaluationOutput evaluation, @org.jspecify.annotations.Nullable String lang) {
         if (messages == null || messages.isEmpty()) {
             return StrengthDerivation.empty();
         }
@@ -146,19 +144,18 @@ public class SpanStrengthDeriver {
         if (allIds.isEmpty()) return 0;
 
         long modified = 0;
-        modified += chatMessageService.removeTagsWithPrefix(
-                allIds, SpanStrength.TAG_PREFIX);
+        modified += chatMessageService.removeTagsWithPrefix(allIds, SpanStrength.TAG_PREFIX);
 
         // Group overrides by strength to minimise update-round-trips.
         Map<SpanStrength, Set<String>> byStrength = new HashMap<>();
         for (Map.Entry<String, SpanStrength> e : derivation.overrides().entrySet()) {
-            byStrength.computeIfAbsent(e.getValue(), k -> new HashSet<>())
-                    .add(e.getKey());
+            byStrength.computeIfAbsent(e.getValue(), k -> new HashSet<>()).add(e.getKey());
         }
         for (Map.Entry<SpanStrength, Set<String>> e : byStrength.entrySet()) {
             modified += chatMessageService.tagAll(e.getValue(), e.getKey().tag());
         }
-        log.debug("SpanStrengthDeriver persist span={} weak={} strong={} modified={}",
+        log.debug(
+                "SpanStrengthDeriver persist span={} weak={} strong={} modified={}",
                 allIds.size(),
                 count(byStrength, SpanStrength.WEAK),
                 count(byStrength, SpanStrength.STRONG),

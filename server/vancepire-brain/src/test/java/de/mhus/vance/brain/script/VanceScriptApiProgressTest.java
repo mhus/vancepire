@@ -28,14 +28,10 @@ class VanceScriptApiProgressTest {
         CapturingEmitter captured = new CapturingEmitter();
         VanceScriptApi api = build(captured);
 
-        api.process.progress(
-                "processed 50/200",
-                Map.of("processed", 50, "total", 200));
+        api.process.progress("processed 50/200", Map.of("processed", 50, "total", 200));
 
         assertThat(captured.message).isEqualTo("processed 50/200");
-        assertThat(captured.payload)
-                .containsEntry("processed", 50)
-                .containsEntry("total", 200);
+        assertThat(captured.payload).containsEntry("processed", 50).containsEntry("total", 200);
         assertThat(captured.calls).isEqualTo(1);
     }
 
@@ -86,8 +82,7 @@ class VanceScriptApiProgressTest {
             throw new RuntimeException("emitter exploded");
         };
         VanceScriptApi api = new VanceScriptApi(
-                contextTools("acme", "proj", null, "proc", null),
-                null, Set.of(), null, brokenEmitter);
+                contextTools("acme", "proj", null, "proc", null), null, Set.of(), null, brokenEmitter);
 
         api.process.progress("boom", null);
         api.process.progress("again", null);
@@ -98,8 +93,7 @@ class VanceScriptApiProgressTest {
 
     // ─── helpers ─────────────────────────────────────────────────────────
 
-    private static VanceScriptApi build(
-            BiConsumer<String, Map<String, Object>> emitter) {
+    private static VanceScriptApi build(BiConsumer<String, Map<String, Object>> emitter) {
         return new VanceScriptApi(
                 contextTools("acme", "proj", "sess", "proc", "alice"),
                 /*recipeName*/ null,
@@ -111,14 +105,12 @@ class VanceScriptApiProgressTest {
     private static ContextToolsApi contextTools(
             String tenant, String project, String session, String process, String user) {
         ContextToolsApi tools = mock(ContextToolsApi.class);
-        when(tools.scope()).thenReturn(
-                new ToolInvocationContext(tenant, project, session, process, user));
+        when(tools.scope()).thenReturn(new ToolInvocationContext(tenant, project, session, process, user));
         return tools;
     }
 
     /** Captures the last (message, payload) pair the script API emitted. */
-    private static final class CapturingEmitter
-            implements BiConsumer<String, Map<String, Object>> {
+    private static final class CapturingEmitter implements BiConsumer<String, Map<String, Object>> {
         String message;
         Map<String, Object> payload;
         int calls;

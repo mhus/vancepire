@@ -49,11 +49,9 @@ public class KitSettingKeyPolicy {
             // deployment that does not ship our config must not end up with a
             // weaker list than one that does — that asymmetry is exactly how
             // kit.* went missing (code review 4, B5).
-            @Value("${vance.kits.setting-deny-keys:"
-                    + "ai.provider.*,vault.*,store.*,kit.*}") String raw) {
+            @Value("${vance.kits.setting-deny-keys:" + "ai.provider.*,vault.*,store.*,kit.*}") String raw) {
         this.denyPatterns = SettingKeyPatterns.parse(raw);
-        log.debug("KitSettingKeyPolicy: {} deny pattern(s): {}",
-                denyPatterns.size(), denyPatterns);
+        log.debug("KitSettingKeyPolicy: {} deny pattern(s): {}", denyPatterns.size(), denyPatterns);
     }
 
     /** Whether a kit is refused this key. */

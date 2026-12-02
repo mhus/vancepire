@@ -27,12 +27,11 @@ class SystemPromptsTest {
         process.setPromptOverride("recipe says {{ tier }}");
         process.setPromptMode(PromptMode.APPEND);
         Map<String, Object> ctx = PromptContextBuilder.create()
-                .tier(ModelSize.LARGE).engine("ford").build();
+                .tier(ModelSize.LARGE)
+                .engine("ford")
+                .build();
 
-        String out = SystemPrompts.compose(
-                process,
-                "engine default ({{ tier }})",
-                renderer, ctx);
+        String out = SystemPrompts.compose(process, "engine default ({{ tier }})", renderer, ctx);
 
         assertThat(out)
                 .contains("engine default (large)")
@@ -45,13 +44,10 @@ class SystemPromptsTest {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride("only the override");
         process.setPromptMode(PromptMode.OVERWRITE);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .tier(ModelSize.SMALL).build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().tier(ModelSize.SMALL).build();
 
-        String out = SystemPrompts.compose(
-                process,
-                "engine default would be discarded",
-                renderer, ctx);
+        String out = SystemPrompts.compose(process, "engine default would be discarded", renderer, ctx);
 
         assertThat(out).isEqualTo("only the override");
     }
@@ -59,14 +55,12 @@ class SystemPromptsTest {
     @Test
     void compose_tierConditionalInRecipeOverridePicksSmallBranch() {
         ThinkProcessDocument process = new ThinkProcessDocument();
-        process.setPromptOverride(
-                "{% if tier == \"small\" %}STEP-BY-STEP{% else %}FREE-FORM{% endif %}");
+        process.setPromptOverride("{% if tier == \"small\" %}STEP-BY-STEP{% else %}FREE-FORM{% endif %}");
         process.setPromptMode(PromptMode.APPEND);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .tier(ModelSize.SMALL).build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().tier(ModelSize.SMALL).build();
 
-        String out = SystemPrompts.compose(
-                process, "default", renderer, ctx);
+        String out = SystemPrompts.compose(process, "default", renderer, ctx);
 
         assertThat(out).contains("STEP-BY-STEP").doesNotContain("FREE-FORM");
     }
@@ -75,13 +69,11 @@ class SystemPromptsTest {
     void compose_tierConditionalInEngineDefaultPicksLargeBranch() {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride(null);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .tier(ModelSize.LARGE).build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().tier(ModelSize.LARGE).build();
 
         String out = SystemPrompts.compose(
-                process,
-                "{% if tier == \"small\" %}small-default{% else %}large-default{% endif %}",
-                renderer, ctx);
+                process, "{% if tier == \"small\" %}small-default{% else %}large-default{% endif %}", renderer, ctx);
 
         assertThat(out).isEqualTo("large-default");
     }
@@ -89,29 +81,25 @@ class SystemPromptsTest {
     @Test
     void compose_modelRegexBranchesViaJinjaCompatTest() {
         ThinkProcessDocument process = new ThinkProcessDocument();
-        process.setPromptOverride(
-                "{% if model is matching(\"gemini-.*flash.*\") %}flash-tweak{% endif %}");
+        process.setPromptOverride("{% if model is matching(\"gemini-.*flash.*\") %}flash-tweak{% endif %}");
         process.setPromptMode(PromptMode.OVERWRITE);
-        Map<String, Object> flashCtx = PromptContextBuilder.create()
-                .model("gemini-2.5-flash").build();
-        Map<String, Object> opusCtx = PromptContextBuilder.create()
-                .model("claude-opus-4-7").build();
+        Map<String, Object> flashCtx =
+                PromptContextBuilder.create().model("gemini-2.5-flash").build();
+        Map<String, Object> opusCtx =
+                PromptContextBuilder.create().model("claude-opus-4-7").build();
 
-        assertThat(SystemPrompts.compose(process, "", renderer, flashCtx))
-                .isEqualTo("flash-tweak");
-        assertThat(SystemPrompts.compose(process, "", renderer, opusCtx))
-                .isEmpty();
+        assertThat(SystemPrompts.compose(process, "", renderer, flashCtx)).isEqualTo("flash-tweak");
+        assertThat(SystemPrompts.compose(process, "", renderer, opusCtx)).isEmpty();
     }
 
     @Test
     void compose_blankOverrideFallsBackToRenderedDefault() {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride("");
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .tier(ModelSize.LARGE).build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().tier(ModelSize.LARGE).build();
 
-        String out = SystemPrompts.compose(
-                process, "default-only", renderer, ctx);
+        String out = SystemPrompts.compose(process, "default-only", renderer, ctx);
 
         assertThat(out).isEqualTo("default-only");
     }
@@ -120,11 +108,10 @@ class SystemPromptsTest {
     void compose_nullOverrideFallsBackToRenderedDefault() {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride(null);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .tier(ModelSize.LARGE).build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().tier(ModelSize.LARGE).build();
 
-        String out = SystemPrompts.compose(
-                process, "default-only", renderer, ctx);
+        String out = SystemPrompts.compose(process, "default-only", renderer, ctx);
 
         assertThat(out).isEqualTo("default-only");
     }
@@ -138,11 +125,10 @@ class SystemPromptsTest {
         process.setPromptOverride("Recipe rules.");
         process.setPromptOverrideAppend("Profile note.");
         process.setPromptMode(PromptMode.OVERWRITE);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .tier(ModelSize.LARGE).build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().tier(ModelSize.LARGE).build();
 
-        String out = SystemPrompts.compose(
-                process, "engine default", renderer, ctx);
+        String out = SystemPrompts.compose(process, "engine default", renderer, ctx);
 
         assertThat(out).contains("Recipe rules.").contains("Profile note.");
         // Auto-appended → split with the standard double-newline separator.
@@ -156,24 +142,18 @@ class SystemPromptsTest {
         // Recipe template explicitly places {{ profileAppend }} →
         // the renderer must NOT auto-append at the end.
         ThinkProcessDocument process = new ThinkProcessDocument();
-        process.setPromptOverride(
-                "Top.\n\n[client] {{ profileAppend }}\n\nBottom.");
+        process.setPromptOverride("Top.\n\n[client] {{ profileAppend }}\n\nBottom.");
         process.setPromptOverrideAppend("Profile note.");
         process.setPromptMode(PromptMode.OVERWRITE);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .tier(ModelSize.LARGE).build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().tier(ModelSize.LARGE).build();
 
-        String out = SystemPrompts.compose(
-                process, "engine default", renderer, ctx);
+        String out = SystemPrompts.compose(process, "engine default", renderer, ctx);
 
-        assertThat(out)
-                .contains("Top.")
-                .contains("[client] Profile note.")
-                .contains("Bottom.");
+        assertThat(out).contains("Top.").contains("[client] Profile note.").contains("Bottom.");
         // The string "Profile note." should appear EXACTLY ONCE — no
         // duplicate auto-append at the end.
-        assertThat(out.indexOf("Profile note."))
-                .isEqualTo(out.lastIndexOf("Profile note."));
+        assertThat(out.indexOf("Profile note.")).isEqualTo(out.lastIndexOf("Profile note."));
     }
 
     @Test
@@ -183,14 +163,11 @@ class SystemPromptsTest {
         // first and exposes the result as {{ profileAppend }}.
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride("Body. {{ profileAppend }}");
-        process.setPromptOverrideAppend(
-                "{% if profile == \"foot\" %}foot-note{% else %}other-note{% endif %}");
+        process.setPromptOverrideAppend("{% if profile == \"foot\" %}foot-note{% else %}other-note{% endif %}");
         process.setPromptMode(PromptMode.OVERWRITE);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .profile("foot").build();
+        Map<String, Object> ctx = PromptContextBuilder.create().profile("foot").build();
 
-        String out = SystemPrompts.compose(
-                process, "engine default", renderer, ctx);
+        String out = SystemPrompts.compose(process, "engine default", renderer, ctx);
 
         assertThat(out).isEqualTo("Body. foot-note");
     }
@@ -205,8 +182,7 @@ class SystemPromptsTest {
         process.setPromptMode(PromptMode.OVERWRITE);
         Map<String, Object> ctx = PromptContextBuilder.create().build();
 
-        String out = SystemPrompts.compose(
-                process, "engine default", renderer, ctx);
+        String out = SystemPrompts.compose(process, "engine default", renderer, ctx);
 
         assertThat(out).isEqualTo("Just the recipe.");
     }
@@ -221,12 +197,9 @@ class SystemPromptsTest {
         process.setPromptOverrideAppend("Profile-only note.");
         Map<String, Object> ctx = PromptContextBuilder.create().build();
 
-        String out = SystemPrompts.compose(
-                process, "engine default", renderer, ctx);
+        String out = SystemPrompts.compose(process, "engine default", renderer, ctx);
 
-        assertThat(out)
-                .contains("engine default")
-                .contains("Profile-only note.");
+        assertThat(out).contains("engine default").contains("Profile-only note.");
     }
 
     @Test
@@ -235,13 +208,10 @@ class SystemPromptsTest {
         // exactly there, no auto-append at the tail.
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride(null);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .addonSections("ADDON-BLOCK").build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().addonSections("ADDON-BLOCK").build();
 
-        String out = SystemPrompts.compose(
-                process,
-                "HEAD.\n\n{{ addonSections }}\n\nTAIL.",
-                renderer, ctx);
+        String out = SystemPrompts.compose(process, "HEAD.\n\n{{ addonSections }}\n\nTAIL.", renderer, ctx);
 
         assertThat(out).contains("HEAD.").contains("ADDON-BLOCK").contains("TAIL.");
         int headIdx = out.indexOf("HEAD.");
@@ -249,23 +219,20 @@ class SystemPromptsTest {
         int tailIdx = out.indexOf("TAIL.");
         assertThat(addonIdx).isBetween(headIdx, tailIdx);
         // Single occurrence — no auto-append duplicate.
-        assertThat(out.indexOf("ADDON-BLOCK"))
-                .isEqualTo(out.lastIndexOf("ADDON-BLOCK"));
+        assertThat(out.indexOf("ADDON-BLOCK")).isEqualTo(out.lastIndexOf("ADDON-BLOCK"));
     }
 
     @Test
     void compose_addonSections_autoAppendedWhenEngineDefaultMissesVariable() {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride(null);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .addonSections("ADDON-BLOCK").build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().addonSections("ADDON-BLOCK").build();
 
-        String out = SystemPrompts.compose(
-                process, "ENGINE-BODY", renderer, ctx);
+        String out = SystemPrompts.compose(process, "ENGINE-BODY", renderer, ctx);
 
         assertThat(out).contains("ENGINE-BODY").contains("ADDON-BLOCK");
-        assertThat(out.indexOf("ADDON-BLOCK"))
-                .isGreaterThan(out.indexOf("ENGINE-BODY"));
+        assertThat(out.indexOf("ADDON-BLOCK")).isGreaterThan(out.indexOf("ENGINE-BODY"));
     }
 
     @Test
@@ -273,11 +240,10 @@ class SystemPromptsTest {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride(null);
         // Builder.addonSections(null) is a no-op → key not in ctx.
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .addonSections(null).build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().addonSections(null).build();
 
-        String out = SystemPrompts.compose(
-                process, "Plain engine.", renderer, ctx);
+        String out = SystemPrompts.compose(process, "Plain engine.", renderer, ctx);
 
         assertThat(out).isEqualTo("Plain engine.");
     }
@@ -286,11 +252,10 @@ class SystemPromptsTest {
     void compose_blankAddonSections_skipsAutoAppend() {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride(null);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .addonSections("").build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().addonSections("").build();
 
-        String out = SystemPrompts.compose(
-                process, "Plain engine.", renderer, ctx);
+        String out = SystemPrompts.compose(process, "Plain engine.", renderer, ctx);
 
         assertThat(out).isEqualTo("Plain engine.");
     }
@@ -303,11 +268,10 @@ class SystemPromptsTest {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride("Recipe: {{ addonSections }}");
         process.setPromptMode(PromptMode.OVERWRITE);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .addonSections("ADDON").build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().addonSections("ADDON").build();
 
-        String out = SystemPrompts.compose(
-                process, "engine default", renderer, ctx);
+        String out = SystemPrompts.compose(process, "engine default", renderer, ctx);
 
         assertThat(out).isEqualTo("Recipe: ADDON");
     }
@@ -319,11 +283,10 @@ class SystemPromptsTest {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride("Recipe rules.");
         process.setPromptMode(PromptMode.OVERWRITE);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .addonSections("ADDON").build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().addonSections("ADDON").build();
 
-        String out = SystemPrompts.compose(
-                process, "engine default", renderer, ctx);
+        String out = SystemPrompts.compose(process, "engine default", renderer, ctx);
 
         assertThat(out).isEqualTo("Recipe rules.");
     }
@@ -333,11 +296,10 @@ class SystemPromptsTest {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride("Recipe rules.");
         process.setPromptMode(PromptMode.APPEND);
-        Map<String, Object> ctx = PromptContextBuilder.create()
-                .addonSections("ADDON").build();
+        Map<String, Object> ctx =
+                PromptContextBuilder.create().addonSections("ADDON").build();
 
-        String out = SystemPrompts.compose(
-                process, "Engine.", renderer, ctx);
+        String out = SystemPrompts.compose(process, "Engine.", renderer, ctx);
 
         int engineIdx = out.indexOf("Engine.");
         int addonIdx = out.indexOf("ADDON");

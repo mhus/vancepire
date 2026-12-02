@@ -33,13 +33,11 @@ import tools.jackson.databind.ObjectMapper;
 public final class SheetCodec {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP =
-            new TypeReference<>() {};
+    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP = new TypeReference<>() {};
     private static final Pattern ADDRESS = Pattern.compile("^([A-Z]+)([1-9][0-9]*)$");
     private static final Pattern COL_LETTERS = Pattern.compile("^[A-Z]+$");
-    private static final Set<String> CELL_FIELDS = Set.of(
-            "field", "data", "color", "background", "bold", "italic", "align",
-            "numberFormat", "borders");
+    private static final Set<String> CELL_FIELDS =
+            Set.of("field", "data", "color", "background", "bold", "italic", "align", "numberFormat", "borders");
 
     private SheetCodec() {
         // utility class
@@ -60,8 +58,7 @@ public final class SheetCodec {
      * {@code $computed}. The overlay is derived data — dropped on the
      * next {@link #parse}; only the brain-side eval service passes it.
      */
-    public static String serialize(SheetDocument doc, @Nullable SheetComputed computed,
-                                   @Nullable String mimeType) {
+    public static String serialize(SheetDocument doc, @Nullable SheetComputed computed, @Nullable String mimeType) {
         if (isJson(mimeType)) return serializeJson(doc, computed);
         if (isYaml(mimeType)) return serializeYaml(doc, computed);
         throw new KindCodecException("Unsupported mime type for sheet: " + mimeType);
@@ -115,6 +112,7 @@ public final class SheetCodec {
     private static boolean isJson(@Nullable String mime) {
         return "application/json".equals(mime);
     }
+
     private static boolean isYaml(@Nullable String mime) {
         return "application/yaml".equals(mime)
                 || "application/x-yaml".equals(mime)
@@ -142,8 +140,7 @@ public final class SheetCodec {
     }
 
     private static String serializeJson(SheetDocument doc, @Nullable SheetComputed computed) {
-        Map<String, Object> wrapped =
-                KindHeaderCodec.wrapJsonMeta(canonicalKind(doc), buildBody(doc, computed));
+        Map<String, Object> wrapped = KindHeaderCodec.wrapJsonMeta(canonicalKind(doc), buildBody(doc, computed));
         try {
             return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(wrapped) + "\n";
         } catch (JacksonException e) {
@@ -175,8 +172,8 @@ public final class SheetCodec {
         extra.remove("rowHeights");
         extra.remove("rowBorders");
         extra.remove("$computed"); // derived overlay — never part of the input model
-        return new SheetDocument(kind.isEmpty() ? "sheet" : kind, schema, rows, cells,
-                columns, rowHeights, rowBorders, extra);
+        return new SheetDocument(
+                kind.isEmpty() ? "sheet" : kind, schema, rows, cells, columns, rowHeights, rowBorders, extra);
     }
 
     private static List<String> promoteSchema(@Nullable Object raw) {
@@ -237,7 +234,7 @@ public final class SheetCodec {
     private static @Nullable String normalizeBorders(String s) {
         String in = s.toLowerCase();
         StringBuilder out = new StringBuilder(4);
-        for (char c : new char[]{'t', 'r', 'b', 'l'}) {
+        for (char c : new char[] {'t', 'r', 'b', 'l'}) {
             if (in.indexOf(c) >= 0) out.append(c);
         }
         return out.length() == 0 ? null : out.toString();
@@ -308,19 +305,17 @@ public final class SheetCodec {
             Boolean bold = Boolean.TRUE.equals(map.get("bold")) ? Boolean.TRUE : null;
             Boolean italic = Boolean.TRUE.equals(map.get("italic")) ? Boolean.TRUE : null;
             String align = (map.get("align") instanceof String as && isAlign(as))
-                    ? as.trim().toLowerCase() : null;
-            String numberFormat = (map.get("numberFormat") instanceof String nf && !nf.isBlank())
-                    ? nf.trim() : null;
-            String borders = (map.get("borders") instanceof String bd)
-                    ? normalizeBorders(bd) : null;
+                    ? as.trim().toLowerCase()
+                    : null;
+            String numberFormat = (map.get("numberFormat") instanceof String nf && !nf.isBlank()) ? nf.trim() : null;
+            String borders = (map.get("borders") instanceof String bd) ? normalizeBorders(bd) : null;
             Map<String, Object> extra = new LinkedHashMap<>();
             for (Map.Entry<?, ?> e : map.entrySet()) {
                 if (!(e.getKey() instanceof String key)) continue;
                 if (CELL_FIELDS.contains(key)) continue;
                 extra.put(key, e.getValue());
             }
-            out.add(new SheetCell(field, data, color, bg, bold, italic, align,
-                    numberFormat, borders, extra));
+            out.add(new SheetCell(field, data, color, bg, bold, italic, align, numberFormat, borders, extra));
         }
         return out;
     }

@@ -33,8 +33,8 @@ class TemplateAppliedStateTest {
         Map<String, TemplateInput> byName = new LinkedHashMap<>();
         for (TemplateInput in : descriptor.inputs()) byName.put(in.name(), in);
 
-        Map<String, Object> state = TemplateApplier.buildAppliedState(
-                descriptor, sanitised, byName, Map.of(), null, "wile.coyote", FIXED);
+        Map<String, Object> state =
+                TemplateApplier.buildAppliedState(descriptor, sanitised, byName, Map.of(), null, "wile.coyote", FIXED);
 
         // The hard invariant: secret must not appear anywhere in the blob.
         assertThat(state.toString()).doesNotContain("super-secret-token-PLEASE-NEVER-LEAK");
@@ -49,14 +49,12 @@ class TemplateAppliedStateTest {
     @Test
     void records_template_name_actor_and_timestamp() {
         TemplateDescriptor descriptor = atlassianDescriptor();
-        Map<String, String> sanitised = Map.of(
-                "clientId", "x", "clientSecret", "y", "features", "[\"jira\"]");
+        Map<String, String> sanitised = Map.of("clientId", "x", "clientSecret", "y", "features", "[\"jira\"]");
         Map<String, TemplateInput> byName = new LinkedHashMap<>();
         for (TemplateInput in : descriptor.inputs()) byName.put(in.name(), in);
 
         Map<String, Object> state = TemplateApplier.buildAppliedState(
-                descriptor, sanitised, byName, Map.of(),
-                "abc123-commit-sha", "wile.coyote", FIXED);
+                descriptor, sanitised, byName, Map.of(), "abc123-commit-sha", "wile.coyote", FIXED);
 
         assertThat(state.get("template")).isEqualTo("atlassian");
         assertThat(state.get("appliedAt")).isEqualTo("2026-05-20T07:30:00Z");
@@ -74,8 +72,8 @@ class TemplateAppliedStateTest {
         Map<String, TemplateInput> byName = new LinkedHashMap<>();
         for (TemplateInput in : descriptor.inputs()) byName.put(in.name(), in);
 
-        Map<String, Object> state = TemplateApplier.buildAppliedState(
-                descriptor, sanitised, byName, Map.of(), null, null, FIXED);
+        Map<String, Object> state =
+                TemplateApplier.buildAppliedState(descriptor, sanitised, byName, Map.of(), null, null, FIXED);
 
         @SuppressWarnings("unchecked")
         Map<String, Object> inputs = (Map<String, Object>) state.get("inputs");
@@ -92,21 +90,19 @@ class TemplateAppliedStateTest {
     @Test
     void derived_values_mirror_into_state() {
         TemplateDescriptor descriptor = atlassianDescriptor();
-        Map<String, String> sanitised = Map.of(
-                "clientId", "x", "clientSecret", "y", "features", "[\"jira\"]");
+        Map<String, String> sanitised = Map.of("clientId", "x", "clientSecret", "y", "features", "[\"jira\"]");
         Map<String, TemplateInput> byName = new LinkedHashMap<>();
         for (TemplateInput in : descriptor.inputs()) byName.put(in.name(), in);
 
-        Map<String, List<String>> derived = Map.of(
-                "oauth_scopes", List.of("read:me", "offline_access", "read:jira-work"));
+        Map<String, List<String>> derived =
+                Map.of("oauth_scopes", List.of("read:me", "offline_access", "read:jira-work"));
 
-        Map<String, Object> state = TemplateApplier.buildAppliedState(
-                descriptor, sanitised, byName, derived, null, null, FIXED);
+        Map<String, Object> state =
+                TemplateApplier.buildAppliedState(descriptor, sanitised, byName, derived, null, null, FIXED);
 
         @SuppressWarnings("unchecked")
         Map<String, Object> derivedOut = (Map<String, Object>) state.get("derived");
-        assertThat(derivedOut.get("oauth_scopes"))
-                .isEqualTo(List.of("read:me", "offline_access", "read:jira-work"));
+        assertThat(derivedOut.get("oauth_scopes")).isEqualTo(List.of("read:me", "offline_access", "read:jira-work"));
     }
 
     @Test
@@ -117,8 +113,8 @@ class TemplateAppliedStateTest {
         Map<String, TemplateInput> byName = new LinkedHashMap<>();
         for (TemplateInput in : descriptor.inputs()) byName.put(in.name(), in);
 
-        Map<String, Object> state = TemplateApplier.buildAppliedState(
-                descriptor, sanitised, byName, Map.of(), null, null, FIXED);
+        Map<String, Object> state =
+                TemplateApplier.buildAppliedState(descriptor, sanitised, byName, Map.of(), null, null, FIXED);
 
         @SuppressWarnings("unchecked")
         Map<String, Object> inputs = (Map<String, Object>) state.get("inputs");
@@ -130,26 +126,38 @@ class TemplateAppliedStateTest {
     private static TemplateDescriptor atlassianDescriptor() {
         List<TemplateInput> inputs = new ArrayList<>();
         inputs.add(new TemplateInput(
-                "clientId", TemplateInputType.STRING, "OAuth Client ID",
-                null, true, null, List.of(),
+                "clientId",
+                TemplateInputType.STRING,
+                "OAuth Client ID",
+                null,
+                true,
+                null,
+                List.of(),
                 TemplateInputTarget.documentInline()));
         inputs.add(new TemplateInput(
-                "clientSecret", TemplateInputType.PASSWORD, "OAuth Client Secret",
-                null, true, null, List.of(),
+                "clientSecret",
+                TemplateInputType.PASSWORD,
+                "OAuth Client Secret",
+                null,
+                true,
+                null,
+                List.of(),
                 new TemplateInputTarget(
                         TemplateInputTarget.Kind.SETTING,
                         TemplateInputTarget.Scope.TENANT,
                         null,
                         "oauth.atlassian.client_secret")));
         inputs.add(new TemplateInput(
-                "features", TemplateInputType.MULTI_SELECT, "Products",
-                null, true, null,
+                "features",
+                TemplateInputType.MULTI_SELECT,
+                "Products",
+                null,
+                true,
+                null,
                 List.of(
                         new TemplateChoice("jira", "Jira", true),
                         new TemplateChoice("confluence", "Confluence", false)),
                 TemplateInputTarget.documentInline()));
-        return new TemplateDescriptor(
-                "atlassian", "Atlassian", null, null, inputs,
-                List.of(), List.of(), null);
+        return new TemplateDescriptor("atlassian", "Atlassian", null, null, inputs, List.of(), List.of(), null);
     }
 }

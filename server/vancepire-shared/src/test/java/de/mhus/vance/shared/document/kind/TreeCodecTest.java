@@ -39,16 +39,13 @@ class TreeCodecTest {
 
         assertThat(doc.kind()).isEqualTo("tree");
         assertThat(doc.items()).extracting(TreeItem::text).containsExactly("a", "b");
-        assertThat(doc.items().get(0).children()).extracting(TreeItem::text)
-                .containsExactly("a0", "a1");
+        assertThat(doc.items().get(0).children()).extracting(TreeItem::text).containsExactly("a0", "a1");
     }
 
     @Test
     void serializeMarkdown_emitsFenceAndIndentedBullets() {
-        TreeDocument doc = new TreeDocument("tree",
-                List.of(new TreeItem("a", List.of(TreeItem.leaf("a0")), map()),
-                        TreeItem.leaf("b")),
-                map());
+        TreeDocument doc = new TreeDocument(
+                "tree", List.of(new TreeItem("a", List.of(TreeItem.leaf("a0")), map()), TreeItem.leaf("b")), map());
 
         String md = TreeCodec.serialize(doc, MD);
 
@@ -64,9 +61,10 @@ class TreeCodecTest {
 
     @Test
     void markdownRoundTrip_preservesHierarchyAndMultilineText() {
-        TreeDocument original = new TreeDocument("tree",
-                List.of(new TreeItem("parent\nsecond line",
-                                List.of(TreeItem.leaf("child")), map()),
+        TreeDocument original = new TreeDocument(
+                "tree",
+                List.of(
+                        new TreeItem("parent\nsecond line", List.of(TreeItem.leaf("child")), map()),
                         TreeItem.leaf("sibling")),
                 map());
 
@@ -102,9 +100,8 @@ class TreeCodecTest {
         Map<String, Object> topExtra = map();
         topExtra.put("title", "My tree");
 
-        TreeDocument original = new TreeDocument("tree",
-                List.of(new TreeItem("a", List.of(TreeItem.leaf("a0")), itemExtra)),
-                topExtra);
+        TreeDocument original =
+                new TreeDocument("tree", List.of(new TreeItem("a", List.of(TreeItem.leaf("a0")), itemExtra)), topExtra);
 
         TreeDocument back = TreeCodec.parse(TreeCodec.serialize(original, JSON), JSON);
 
@@ -118,16 +115,17 @@ class TreeCodecTest {
 
     @Test
     void yamlRoundTrip_preservesHierarchy() {
-        TreeDocument original = new TreeDocument("tree",
-                List.of(new TreeItem("a", List.of(TreeItem.leaf("a0"), TreeItem.leaf("a1")), map()),
+        TreeDocument original = new TreeDocument(
+                "tree",
+                List.of(
+                        new TreeItem("a", List.of(TreeItem.leaf("a0"), TreeItem.leaf("a1")), map()),
                         TreeItem.leaf("b")),
                 map());
 
         TreeDocument back = TreeCodec.parse(TreeCodec.serialize(original, YAML), YAML);
 
         assertThat(back.items()).extracting(TreeItem::text).containsExactly("a", "b");
-        assertThat(back.items().get(0).children()).extracting(TreeItem::text)
-                .containsExactly("a0", "a1");
+        assertThat(back.items().get(0).children()).extracting(TreeItem::text).containsExactly("a0", "a1");
     }
 
     // ── supports + error/empty paths ─────────────────────────────
@@ -142,8 +140,7 @@ class TreeCodecTest {
 
     @Test
     void parse_unsupportedMime_throws() {
-        assertThatThrownBy(() -> TreeCodec.parse("- a", "text/plain"))
-                .isInstanceOf(KindCodecException.class);
+        assertThatThrownBy(() -> TreeCodec.parse("- a", "text/plain")).isInstanceOf(KindCodecException.class);
     }
 
     @Test

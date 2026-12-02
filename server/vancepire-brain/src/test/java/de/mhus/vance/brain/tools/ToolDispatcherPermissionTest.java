@@ -5,10 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import de.mhus.vance.brain.permission.RecordingPermissions;
 import de.mhus.vance.shared.permission.Action;
 import de.mhus.vance.shared.permission.PermissionDeniedException;
 import de.mhus.vance.shared.permission.PermissionService;
-import de.mhus.vance.brain.permission.RecordingPermissions;
 import de.mhus.vance.shared.permission.Resource;
 import de.mhus.vance.shared.permission.SubjectType;
 import de.mhus.vance.toolpack.Tool;

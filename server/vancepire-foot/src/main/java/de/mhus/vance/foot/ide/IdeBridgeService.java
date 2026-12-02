@@ -47,10 +47,11 @@ public class IdeBridgeService {
     private final AtomicReference<Path> cwdRef = new AtomicReference<>(Paths.get("."));
     private final AtomicBoolean searchAnnounced = new AtomicBoolean(false);
 
-    public IdeBridgeService(FootConfig config,
-                            IdeNotificationDispatcher dispatcher,
-                            ObjectProvider<ChatTerminal> terminalProvider,
-                            WindowTitleService windowTitle) {
+    public IdeBridgeService(
+            FootConfig config,
+            IdeNotificationDispatcher dispatcher,
+            ObjectProvider<ChatTerminal> terminalProvider,
+            WindowTitleService windowTitle) {
         this.config = config;
         this.dispatcher = dispatcher;
         this.terminalProvider = terminalProvider;
@@ -126,8 +127,7 @@ public class IdeBridgeService {
             activeLockfile.set(null);
             dispatcher.notifyConnectionState(false);
             windowTitle.setIdeAttached(false);
-            terminalInfo("IDE bridge: disconnected — retrying every "
-                    + RECONNECT_INTERVAL_SECONDS + "s");
+            terminalInfo("IDE bridge: disconnected — retrying every " + RECONNECT_INTERVAL_SECONDS + "s");
         }
         try {
             connectOnce();
@@ -138,9 +138,7 @@ public class IdeBridgeService {
 
     private void connectOnce() throws Exception {
         IdeLockfileReader reader = IdeLockfileReader.ofDefaultDirectory();
-        Optional<IdeLockfile> lockfile = reader.pickFor(
-                cwdRef.get(),
-                System.getenv("CLAUDE_CODE_SSE_PORT"));
+        Optional<IdeLockfile> lockfile = reader.pickFor(cwdRef.get(), System.getenv("CLAUDE_CODE_SSE_PORT"));
         if (lockfile.isEmpty()) {
             if (searchAnnounced.compareAndSet(false, true)) {
                 terminalInfo("IDE bridge: no Claude Code IDE plugin lockfile matches cwd "
@@ -163,7 +161,8 @@ public class IdeBridgeService {
         clientRef.set(candidate);
         activeLockfile.set(lf);
         searchAnnounced.set(false);
-        log.info("IDE bridge connected to {} ({}, port {})",
+        log.info(
+                "IDE bridge connected to {} ({}, port {})",
                 lf.ideName() == null ? "IDE plugin" : lf.ideName(),
                 lf.workspaceFolders(),
                 lf.port());

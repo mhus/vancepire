@@ -46,14 +46,14 @@ class ChatHistoryCropScopeTest {
     private final RequestAuthority authority = mock(RequestAuthority.class);
     private final HttpServletRequest request = mock(HttpServletRequest.class);
 
-    private final ChatHistoryController controller = new ChatHistoryController(
-            sessionService, chatMessageService, thinkProcessService, authority);
+    private final ChatHistoryController controller =
+            new ChatHistoryController(sessionService, chatMessageService, thinkProcessService, authority);
 
     @BeforeEach
     void setUp() {
         when(request.getAttribute(AccessFilterBase.ATTR_USERNAME)).thenReturn(OWNER);
-        when(sessionService.findBySessionId(SESSION)).thenReturn(Optional.of(
-                SessionDocument.builder()
+        when(sessionService.findBySessionId(SESSION))
+                .thenReturn(Optional.of(SessionDocument.builder()
                         .sessionId(SESSION)
                         .tenantId(TENANT)
                         .projectId("proj-1")
@@ -66,7 +66,9 @@ class ChatHistoryCropScopeTest {
 
     @Test
     void crop_ignoresIdsBelongingToAnotherProcessOfTheSession() {
-        controller.crop(TENANT, SESSION,
+        controller.crop(
+                TENANT,
+                SESSION,
                 SessionCropRequest.builder().remove(List.of("m1", "worker-9")).build(),
                 request);
 
@@ -77,7 +79,9 @@ class ChatHistoryCropScopeTest {
 
     @Test
     void crop_withNothingCroppableLeftDoesNotWriteAtAll() {
-        controller.crop(TENANT, SESSION,
+        controller.crop(
+                TENANT,
+                SESSION,
                 SessionCropRequest.builder().remove(List.of("worker-9")).build(),
                 request);
 
@@ -86,7 +90,9 @@ class ChatHistoryCropScopeTest {
 
     @Test
     void crop_restoreIsScopedTheSameWay() {
-        controller.crop(TENANT, SESSION,
+        controller.crop(
+                TENANT,
+                SESSION,
                 SessionCropRequest.builder().restore(List.of("m2", "worker-9")).build(),
                 request);
 

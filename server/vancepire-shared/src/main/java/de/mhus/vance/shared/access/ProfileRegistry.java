@@ -29,22 +29,18 @@ public class ProfileRegistry {
             return ProfileCapabilities.RESTRICTIVE;
         }
         return switch (profile) {
-            case Profiles.FOOT -> new ProfileCapabilities(
-                    /*clientToolsEnabled=*/ true,
-                    /*canMediate=*/ true,
-                    /*forwardingTagsExpected=*/ false);
-            case Profiles.WEB -> new ProfileCapabilities(
-                    /*clientToolsEnabled=*/ false,
-                    /*canMediate=*/ true,
-                    /*forwardingTagsExpected=*/ false);
-            case Profiles.MOBILE -> new ProfileCapabilities(
-                    /*clientToolsEnabled=*/ true,
-                    /*canMediate=*/ false,
-                    /*forwardingTagsExpected=*/ false);
-            case Profiles.EDDIE -> new ProfileCapabilities(
-                    /*clientToolsEnabled=*/ false,
-                    /*canMediate=*/ false,
-                    /*forwardingTagsExpected=*/ true);
+            case Profiles.FOOT ->
+                new ProfileCapabilities(
+                        /*clientToolsEnabled=*/ true, /*canMediate=*/ true, /*forwardingTagsExpected=*/ false);
+            case Profiles.WEB ->
+                new ProfileCapabilities(
+                        /*clientToolsEnabled=*/ false, /*canMediate=*/ true, /*forwardingTagsExpected=*/ false);
+            case Profiles.MOBILE ->
+                new ProfileCapabilities(
+                        /*clientToolsEnabled=*/ true, /*canMediate=*/ false, /*forwardingTagsExpected=*/ false);
+            case Profiles.EDDIE ->
+                new ProfileCapabilities(
+                        /*clientToolsEnabled=*/ false, /*canMediate=*/ false, /*forwardingTagsExpected=*/ true);
             case Profiles.DAEMON -> ProfileCapabilities.RESTRICTIVE;
             default -> ProfileCapabilities.RESTRICTIVE;
         };

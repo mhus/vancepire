@@ -10,5 +10,4 @@ package de.mhus.vance.shared.inbox;
  * item as "new content available". The default Inbox WS push
  * channel re-sends the item snapshot so connected UIs refresh.
  */
-public record MaximegalonUpdatedEvent(MaximegalonDocument item) {
-}
+public record MaximegalonUpdatedEvent(MaximegalonDocument item) {}

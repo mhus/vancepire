@@ -28,19 +28,21 @@ class ProjectServiceReadableTest {
     private final ObjectProvider<PermissionService> provider = mock(ObjectProvider.class);
 
     private final ProjectService service = new ProjectService(
-            repository, mock(MongoTemplate.class), mock(AuditService.class),
-            mock(de.mhus.vance.shared.megadodo.MegadodoService.class), provider);
+            repository,
+            mock(MongoTemplate.class),
+            mock(AuditService.class),
+            mock(de.mhus.vance.shared.megadodo.MegadodoService.class),
+            provider);
 
     @Test
     void listReadableBy_keeps_only_readable_projects() {
         when(provider.getObject()).thenReturn(permissionService);
         SecurityContext alice = SecurityContext.user("alice", "acme", List.of());
-        when(repository.findByTenantId("acme"))
-                .thenReturn(List.of(project("mine"), project("secret")));
-        when(permissionService.check(eq(alice),
-                eq(new Resource.Project("acme", "mine")), eq(Action.READ))).thenReturn(true);
-        when(permissionService.check(eq(alice),
-                eq(new Resource.Project("acme", "secret")), eq(Action.READ))).thenReturn(false);
+        when(repository.findByTenantId("acme")).thenReturn(List.of(project("mine"), project("secret")));
+        when(permissionService.check(eq(alice), eq(new Resource.Project("acme", "mine")), eq(Action.READ)))
+                .thenReturn(true);
+        when(permissionService.check(eq(alice), eq(new Resource.Project("acme", "secret")), eq(Action.READ)))
+                .thenReturn(false);
 
         List<ProjectDocument> visible = service.listReadableBy("acme", alice);
 

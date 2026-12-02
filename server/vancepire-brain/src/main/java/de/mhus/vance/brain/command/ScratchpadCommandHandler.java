@@ -58,9 +58,8 @@ public class ScratchpadCommandHandler implements EngineCommandHandler {
             case "get" -> get(process, processId, rest);
             case "delete", "del", "rm" -> delete(process, processId, rest);
             case "block" -> block(process, processId);
-            default -> EngineCommandResult.error(
-                    "unknown subcommand '" + sub
-                            + "' (list | get <key> | delete <key> | block)");
+            default ->
+                EngineCommandResult.error("unknown subcommand '" + sub + "' (list | get <key> | delete <key> | block)");
         };
     }
 
@@ -83,8 +82,11 @@ public class ScratchpadCommandHandler implements EngineCommandHandler {
                 continue;
             }
             String content = slot.getContent() == null ? "" : slot.getContent();
-            detail.append('\n').append(title)
-                    .append(" — ").append(content.length()).append(" chars");
+            detail.append('\n')
+                    .append(title)
+                    .append(" — ")
+                    .append(content.length())
+                    .append(" chars");
             listed++;
         }
         if (listed == 0) {
@@ -93,28 +95,25 @@ public class ScratchpadCommandHandler implements EngineCommandHandler {
         return EngineCommandResult.ok(listed + " slot(s)", detail.toString());
     }
 
-    private EngineCommandResult get(
-            ThinkProcessDocument process, String processId, String rest) {
+    private EngineCommandResult get(ThinkProcessDocument process, String processId, String rest) {
         String title = rest.trim();
         if (title.isEmpty()) {
             return EngineCommandResult.error("get requires a key: //scratchpad get <key>");
         }
-        return scratchpadService.get(process.getTenantId(), processId, title)
+        return scratchpadService
+                .get(process.getTenantId(), processId, title)
                 .map(slot -> slot.getContent() == null ? "" : slot.getContent())
-                .map(content -> EngineCommandResult.ok(
-                        title + " — " + content.length() + " chars", "\n" + content))
+                .map(content -> EngineCommandResult.ok(title + " — " + content.length() + " chars", "\n" + content))
                 .orElseGet(() -> EngineCommandResult.ok(title + " (not set)", null));
     }
 
-    private EngineCommandResult delete(
-            ThinkProcessDocument process, String processId, String rest) {
+    private EngineCommandResult delete(ThinkProcessDocument process, String processId, String rest) {
         String title = rest.trim();
         if (title.isEmpty()) {
             return EngineCommandResult.error("delete requires a key: //scratchpad delete <key>");
         }
         boolean deleted = scratchpadService.delete(process.getTenantId(), processId, title);
-        return EngineCommandResult.ok(
-                title + (deleted ? " deleted" : " (not set)"), null);
+        return EngineCommandResult.ok(title + (deleted ? " deleted" : " (not set)"), null);
     }
 
     private EngineCommandResult block(ThinkProcessDocument process, String processId) {
@@ -123,8 +122,7 @@ public class ScratchpadCommandHandler implements EngineCommandHandler {
         if (body.isEmpty()) {
             return EngineCommandResult.ok("no block injected — inventory empty", null);
         }
-        return EngineCommandResult.ok(
-                body.length() + " chars injected per turn", "\n" + body);
+        return EngineCommandResult.ok(body.length() + " chars injected per turn", "\n" + body);
     }
 
     private static String argText(EngineCommand command) {

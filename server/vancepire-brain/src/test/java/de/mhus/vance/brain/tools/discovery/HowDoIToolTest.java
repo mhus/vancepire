@@ -52,8 +52,8 @@ class HowDoIToolTest {
 
     @Test
     void invoke_relays_intent_and_scope_to_DiscoveryService() {
-        when(discoveryService.discover(any(), any(), any(), any())).thenReturn(
-                DiscoveryResult.builder()
+        when(discoveryService.discover(any(), any(), any(), any()))
+                .thenReturn(DiscoveryResult.builder()
                         .intent("show pic")
                         .alternatives(List.of())
                         .hint("none")
@@ -61,8 +61,7 @@ class HowDoIToolTest {
 
         Map<String, Object> result = tool.invoke(Map.of("intent", "show pic"), CTX);
 
-        verify(discoveryService).discover(
-                eq("show pic"), eq("acme"), eq("proj-1"), eq("proc-1"));
+        verify(discoveryService).discover(eq("show pic"), eq("acme"), eq("proj-1"), eq("proc-1"));
         assertThat(result).containsEntry("intent", "show pic");
         assertThat(result).containsEntry("hint", "none");
         assertThat(result.get("alternatives")).isEqualTo(List.of());
@@ -80,8 +79,8 @@ class HowDoIToolTest {
                 .summary("How to embed images.")
                 .content("# Embedding — Images\n\nFull body inline.")
                 .build();
-        when(discoveryService.discover(any(), any(), any(), any())).thenReturn(
-                DiscoveryResult.builder()
+        when(discoveryService.discover(any(), any(), any(), any()))
+                .thenReturn(DiscoveryResult.builder()
                         .intent("show pic")
                         .loaded(match)
                         .alternatives(List.of())
@@ -106,8 +105,8 @@ class HowDoIToolTest {
                 .summary("Routing index")
                 .score(0.7)
                 .build();
-        when(discoveryService.discover(any(), any(), any(), any())).thenReturn(
-                DiscoveryResult.builder()
+        when(discoveryService.discover(any(), any(), any(), any()))
+                .thenReturn(DiscoveryResult.builder()
                         .intent("hmm")
                         .alternatives(List.of(alt))
                         .build());
@@ -115,8 +114,7 @@ class HowDoIToolTest {
         Map<String, Object> result = tool.invoke(Map.of("intent", "hmm"), CTX);
 
         @SuppressWarnings("unchecked")
-        List<Map<String, Object>> alternatives =
-                (List<Map<String, Object>>) result.get("alternatives");
+        List<Map<String, Object>> alternatives = (List<Map<String, Object>>) result.get("alternatives");
         assertThat(alternatives).hasSize(1);
         Map<String, Object> first = alternatives.get(0);
         assertThat(first).containsEntry("name", "embed-overview");
@@ -127,8 +125,7 @@ class HowDoIToolTest {
 
     @Test
     void invoke_rejects_missing_tenant() {
-        ToolInvocationContext noTenant = new ToolInvocationContext(
-                "", null, null, null, null);
+        ToolInvocationContext noTenant = new ToolInvocationContext("", null, null, null, null);
         assertThatThrownBy(() -> tool.invoke(Map.of("intent", "x"), noTenant))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("tenant");

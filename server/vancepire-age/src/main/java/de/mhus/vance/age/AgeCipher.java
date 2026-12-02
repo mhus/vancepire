@@ -3,8 +3,8 @@ package de.mhus.vance.age;
 import com.exceptionfactory.jagged.RecipientStanzaReader;
 import com.exceptionfactory.jagged.RecipientStanzaWriter;
 import com.exceptionfactory.jagged.UnsupportedRecipientStanzaException;
-import com.exceptionfactory.jagged.framework.armor.ArmoredDecryptingChannelFactory;
 import com.exceptionfactory.jagged.framework.armor.ArmoredDecodingException;
+import com.exceptionfactory.jagged.framework.armor.ArmoredDecryptingChannelFactory;
 import com.exceptionfactory.jagged.framework.armor.ArmoredEncryptingChannelFactory;
 import com.exceptionfactory.jagged.scrypt.ScryptRecipientStanzaReaderFactory;
 import com.exceptionfactory.jagged.scrypt.ScryptRecipientStanzaWriterFactory;
@@ -46,8 +46,7 @@ public final class AgeCipher {
 
     private static final int CHUNK_SIZE = 64 * 1024;
 
-    private AgeCipher() {
-    }
+    private AgeCipher() {}
 
     /**
      * Encrypt UTF-8 plaintext to one or more X25519 recipients, armored
@@ -67,8 +66,7 @@ public final class AgeCipher {
             } catch (GeneralSecurityException | IllegalArgumentException e) {
                 // jagged's Bech32 decoder reports malformed keys as unchecked
                 // IllegalArgumentException — both shapes mean "not a key".
-                throw new AgeCryptoException(
-                        "Not a well-formed age recipient: " + recipient, e);
+                throw new AgeCryptoException("Not a well-formed age recipient: " + recipient, e);
             }
         }
         return doEncryptArmored(plaintext, writers);
@@ -86,10 +84,8 @@ public final class AgeCipher {
         if (passphrase.isEmpty()) {
             throw new AgeCryptoException("A passphrase is required to encrypt");
         }
-        RecipientStanzaWriter writer = ScryptRecipientStanzaWriterFactory
-                .newRecipientStanzaWriter(
-                        passphrase.getBytes(StandardCharsets.UTF_8),
-                        DEFAULT_SCRYPT_WORK_FACTOR);
+        RecipientStanzaWriter writer = ScryptRecipientStanzaWriterFactory.newRecipientStanzaWriter(
+                passphrase.getBytes(StandardCharsets.UTF_8), DEFAULT_SCRYPT_WORK_FACTOR);
         return doEncryptArmored(plaintext, List.of(writer));
     }
 
@@ -113,8 +109,7 @@ public final class AgeCipher {
             try {
                 readers.add(X25519RecipientStanzaReaderFactory.newRecipientStanzaReader(identity));
             } catch (GeneralSecurityException | IllegalArgumentException e) {
-                throw new AgeCryptoException(
-                        "Not a well-formed age identity: " + identity, e);
+                throw new AgeCryptoException("Not a well-formed age identity: " + identity, e);
             }
         }
         for (String passphrase : secrets.passphrases()) {
@@ -129,12 +124,11 @@ public final class AgeCipher {
             }
         }
 
-        ReadableByteChannel input = Channels.newChannel(
-                new ByteArrayInputStream(armored.getBytes(StandardCharsets.UTF_8)));
+        ReadableByteChannel input =
+                Channels.newChannel(new ByteArrayInputStream(armored.getBytes(StandardCharsets.UTF_8)));
         ReadableByteChannel decrypting;
         try {
-            decrypting = new ArmoredDecryptingChannelFactory()
-                    .newDecryptingChannel(input, readers);
+            decrypting = new ArmoredDecryptingChannelFactory().newDecryptingChannel(input, readers);
         } catch (ArmoredDecodingException e) {
             throw new AgeArmorException("Not a decodable age ASCII armor document", e);
         } catch (UnsupportedRecipientStanzaException e) {
@@ -167,8 +161,8 @@ public final class AgeCipher {
     private static String doEncryptArmored(String plaintext, List<RecipientStanzaWriter> writers) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         WritableByteChannel target = Channels.newChannel(out);
-        try (WritableByteChannel encrypting = new ArmoredEncryptingChannelFactory()
-                .newEncryptingChannel(target, writers)) {
+        try (WritableByteChannel encrypting =
+                new ArmoredEncryptingChannelFactory().newEncryptingChannel(target, writers)) {
             ByteBuffer buffer = ByteBuffer.wrap(plaintext.getBytes(StandardCharsets.UTF_8));
             while (buffer.hasRemaining()) {
                 encrypting.write(buffer);

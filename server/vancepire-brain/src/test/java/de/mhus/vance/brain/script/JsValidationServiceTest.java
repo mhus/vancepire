@@ -49,8 +49,7 @@ class JsValidationServiceTest {
                  */
                 (function () { return 42; })();
                 """;
-        JsValidationService.JsValidationResult result =
-                service.validate(code, "with-header.js");
+        JsValidationService.JsValidationResult result = service.validate(code, "with-header.js");
 
         assertThat(result.ok()).isTrue();
     }
@@ -61,8 +60,7 @@ class JsValidationServiceTest {
         // GraalJS parser handles ES2017+ without an explicit version
         // option (default = latest stable).
         String code = "const f = (...xs) => `n=${xs.length}`; f(1,2,3);";
-        JsValidationService.JsValidationResult result =
-                service.validate(code, "modern.js");
+        JsValidationService.JsValidationResult result = service.validate(code, "modern.js");
 
         assertThat(result.ok()).isTrue();
     }
@@ -71,8 +69,7 @@ class JsValidationServiceTest {
     void validate_reportsSyntaxErrorWithLineColumn() {
         // Missing closing brace.
         String code = "function broken(a) { return a + ;\n";
-        JsValidationService.JsValidationResult result =
-                service.validate(code, "broken.js");
+        JsValidationService.JsValidationResult result = service.validate(code, "broken.js");
 
         assertThat(result.ok()).isFalse();
         assertThat(result.errors()).hasSize(1);
@@ -87,8 +84,7 @@ class JsValidationServiceTest {
 
     @Test
     void validate_reportsUnterminatedString() {
-        JsValidationService.JsValidationResult result =
-                service.validate("var x = \"unterminated;", "string.js");
+        JsValidationService.JsValidationResult result = service.validate("var x = \"unterminated;", "string.js");
 
         assertThat(result.ok()).isFalse();
         assertThat(result.errors()).hasSize(1);
@@ -96,8 +92,7 @@ class JsValidationServiceTest {
 
     @Test
     void validate_emptyCode_returnsError() {
-        JsValidationService.JsValidationResult result =
-                service.validate("", "empty.js");
+        JsValidationService.JsValidationResult result = service.validate("", "empty.js");
 
         assertThat(result.ok()).isFalse();
         assertThat(result.errors()).hasSize(1);
@@ -106,8 +101,7 @@ class JsValidationServiceTest {
 
     @Test
     void validate_blankCode_returnsError() {
-        JsValidationService.JsValidationResult result =
-                service.validate("   \n  \t  ", "blank.js");
+        JsValidationService.JsValidationResult result = service.validate("   \n  \t  ", "blank.js");
 
         assertThat(result.ok()).isFalse();
         assertThat(result.errors()).hasSize(1);
@@ -115,8 +109,7 @@ class JsValidationServiceTest {
 
     @Test
     void validate_nullCode_returnsError() {
-        JsValidationService.JsValidationResult result =
-                service.validate(null, "null.js");
+        JsValidationService.JsValidationResult result = service.validate(null, "null.js");
 
         assertThat(result.ok()).isFalse();
         assertThat(result.errors()).hasSize(1);
@@ -124,8 +117,7 @@ class JsValidationServiceTest {
 
     @Test
     void validate_nullSourceName_usesPlaceholder() {
-        JsValidationService.JsValidationResult result =
-                service.validate("var x = 1;", null);
+        JsValidationService.JsValidationResult result = service.validate("var x = 1;", null);
 
         assertThat(result.ok()).isTrue();
     }
@@ -134,8 +126,7 @@ class JsValidationServiceTest {
     void validate_blankSourceName_usesPlaceholder() {
         // Source name shouldn't affect ok-status; this test pins
         // that an empty name doesn't crash the Source.newBuilder.
-        JsValidationService.JsValidationResult result =
-                service.validate("var x = 1;", "   ");
+        JsValidationService.JsValidationResult result = service.validate("var x = 1;", "   ");
 
         assertThat(result.ok()).isTrue();
     }
@@ -148,8 +139,7 @@ class JsValidationServiceTest {
         String code = """
                 throw new Error('this should NOT be thrown — parse only');
                 """;
-        JsValidationService.JsValidationResult result =
-                service.validate(code, "side-effect.js");
+        JsValidationService.JsValidationResult result = service.validate(code, "side-effect.js");
 
         assertThat(result.ok()).isTrue();
     }

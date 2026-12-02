@@ -45,13 +45,14 @@ public class SessionResumeFlow {
     private final BrainRestClientService rest;
     private final ColorResolver colorResolver;
 
-    public SessionResumeFlow(ConnectionService connection,
-                             ChatTerminal terminal,
-                             InterfaceService interfaceService,
-                             FootConfig config,
-                             AutoBootstrapService bootstrap,
-                             BrainRestClientService rest,
-                             ColorResolver colorResolver) {
+    public SessionResumeFlow(
+            ConnectionService connection,
+            ChatTerminal terminal,
+            InterfaceService interfaceService,
+            FootConfig config,
+            AutoBootstrapService bootstrap,
+            BrainRestClientService rest,
+            ColorResolver colorResolver) {
         this.connection = connection;
         this.terminal = terminal;
         this.interfaceService = interfaceService;
@@ -103,9 +104,7 @@ public class SessionResumeFlow {
         try {
             listResp = connection.request(
                     MessageType.SESSION_LIST,
-                    SessionListRequest.builder()
-                            .projectId(effectiveProjectId)
-                            .build(),
+                    SessionListRequest.builder().projectId(effectiveProjectId).build(),
                     SessionListResponse.class,
                     Duration.ofSeconds(10));
         } catch (Exception e) {
@@ -113,12 +112,12 @@ public class SessionResumeFlow {
             return Outcome.LIST_FAILED;
         }
 
-        List<SessionSummary> all = listResp.getSessions() == null
-                ? List.of() : listResp.getSessions();
+        List<SessionSummary> all = listResp.getSessions() == null ? List.of() : listResp.getSessions();
         List<SessionSummary> candidates = all.stream()
-                .filter(s -> !s.isBound())                     // mandatory — bound sessions can't be resumed
+                .filter(s -> !s.isBound()) // mandatory — bound sessions can't be resumed
                 .filter(s -> matchesProfile(s, wantedProfile))
-                .sorted(Comparator.comparingLong(SessionSummary::getLastActivityAt).reversed())
+                .sorted(Comparator.comparingLong(SessionSummary::getLastActivityAt)
+                        .reversed())
                 .toList();
 
         if (candidates.isEmpty()) {
@@ -152,7 +151,7 @@ public class SessionResumeFlow {
         }
         b.setProjectId(picked.getProjectId());
         b.setSessionId(picked.getSessionId());
-        b.setInitialMessage(null);   // no kick-off message — resume only
+        b.setInitialMessage(null); // no kick-off message — resume only
 
         // Pull and replay recent messages BEFORE triggering bootstrap,
         // so the scrollback shows context-then-confirmation rather than
@@ -181,28 +180,25 @@ public class SessionResumeFlow {
      * has no surface to draw on and says so at verbose level, while a picker
      * that was available and then blew up is a warning the user should see.
      */
-    public LocalSessionPickerView.@Nullable Result continueFromLocal(
-            List<SessionAnchor.SessionEntry> entries) {
+    public LocalSessionPickerView.@Nullable Result continueFromLocal(List<SessionAnchor.SessionEntry> entries) {
         if (entries == null || entries.isEmpty()) {
             return null;
         }
         if (!interfaceService.isFullscreenAvailable()) {
-            terminal.println(Verbosity.VERBOSE,
+            terminal.println(
+                    Verbosity.VERBOSE,
                     "No interactive terminal for the local session picker "
                             + "— resuming the most recent local session.");
-            return new LocalSessionPickerView.Result(
-                    LocalSessionPickerView.Choice.RESUME_ENTRY, entries.get(0));
+            return new LocalSessionPickerView.Result(LocalSessionPickerView.Choice.RESUME_ENTRY, entries.get(0));
         }
-        LocalSessionPickerView.Result[] picked = new LocalSessionPickerView.Result[] { null };
+        LocalSessionPickerView.Result[] picked = new LocalSessionPickerView.Result[] {null};
         try {
-            interfaceService.runFullscreen(session ->
-                    picked[0] = LocalSessionPickerView.show(
-                            session.gui(), "Continue Session", entries));
+            interfaceService.runFullscreen(
+                    session -> picked[0] = LocalSessionPickerView.show(session.gui(), "Continue Session", entries));
         } catch (Exception e) {
             terminal.warn("Could not open local session picker: " + e.getMessage()
                     + " — resuming the most recent local session.");
-            return new LocalSessionPickerView.Result(
-                    LocalSessionPickerView.Choice.RESUME_ENTRY, entries.get(0));
+            return new LocalSessionPickerView.Result(LocalSessionPickerView.Choice.RESUME_ENTRY, entries.get(0));
         }
         return picked[0];
     }
@@ -224,8 +220,7 @@ public class SessionResumeFlow {
         if (messages.isEmpty()) {
             return;
         }
-        terminal.println(Verbosity.INFO,
-                "── recent chat (last %d) ──", messages.size());
+        terminal.println(Verbosity.INFO, "── recent chat (last %d) ──", messages.size());
         for (ChatMessageDto m : messages) {
             ChatRole role = m.getRole();
             String content = m.getContent() == null ? "" : m.getContent().trim();
@@ -233,7 +228,8 @@ public class SessionResumeFlow {
             if (role == ChatRole.USER) {
                 // Same inverse-video shape ChatRepl uses for live submits.
                 for (String segment : content.split("\n", -1)) {
-                    terminal.println(Verbosity.INFO,
+                    terminal.println(
+                            Verbosity.INFO,
                             "%s ❯ %s %s",
                             ColorResolver.toAnsi(colorResolver.userEcho()),
                             segment,
@@ -242,7 +238,8 @@ public class SessionResumeFlow {
             } else if (role == ChatRole.ASSISTANT) {
                 terminal.chat(content);
             } else {
-                terminal.println(Verbosity.INFO,
+                terminal.println(
+                        Verbosity.INFO,
                         "%s[%s] %s%s",
                         ColorResolver.toAnsi(colorResolver.systemMessage()),
                         role == null ? "system" : role.name().toLowerCase(),
@@ -261,10 +258,10 @@ public class SessionResumeFlow {
                     + "Re-run with --last to resume the most recent match.");
             return null;
         }
-        SessionSummary[] picked = new SessionSummary[] { null };
+        SessionSummary[] picked = new SessionSummary[] {null};
         try {
-            interfaceService.runFullscreen(session ->
-                    picked[0] = SessionPickerView.show(session.gui(), "Resume Session", candidates));
+            interfaceService.runFullscreen(
+                    session -> picked[0] = SessionPickerView.show(session.gui(), "Resume Session", candidates));
         } catch (Exception e) {
             terminal.error("Could not open session picker: " + e.getMessage());
             return null;

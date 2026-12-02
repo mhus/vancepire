@@ -53,8 +53,8 @@ public class ToolTemplateCatalogService {
      * catalog (version = {@link #CURRENT_VERSION}, no entries).
      */
     public ToolTemplateCatalogDto load(String tenantId) {
-        Optional<DocumentDocument> doc = documentService.findByPath(
-                tenantId, HomeBootstrapService.TENANT_PROJECT_NAME, CATALOG_PATH);
+        Optional<DocumentDocument> doc =
+                documentService.findByPath(tenantId, HomeBootstrapService.TENANT_PROJECT_NAME, CATALOG_PATH);
         if (doc.isEmpty()) {
             return ToolTemplateCatalogDto.builder()
                     .version(CURRENT_VERSION)
@@ -89,14 +89,20 @@ public class ToolTemplateCatalogService {
     public void save(String tenantId, ToolTemplateCatalogDto catalog) {
         validate(catalog);
         String yamlText = serialize(catalog);
-        Optional<DocumentDocument> existing = documentService.findByPath(
-                tenantId, HomeBootstrapService.TENANT_PROJECT_NAME, CATALOG_PATH);
+        Optional<DocumentDocument> existing =
+                documentService.findByPath(tenantId, HomeBootstrapService.TENANT_PROJECT_NAME, CATALOG_PATH);
         if (existing.isPresent()) {
             documentService.update(
-                    existing.get().getId(), null, null, yamlText, null,
+                    existing.get().getId(),
+                    null,
+                    null,
+                    yamlText,
+                    null,
                     de.mhus.vance.shared.permission.WriteActor.SYSTEM);
-            log.info("Updated tool-templates catalog tenantId='{}' templates={}",
-                    tenantId, catalog.getTemplates().size());
+            log.info(
+                    "Updated tool-templates catalog tenantId='{}' templates={}",
+                    tenantId,
+                    catalog.getTemplates().size());
         } else {
             documentService.createText(
                     tenantId,
@@ -107,8 +113,10 @@ public class ToolTemplateCatalogService {
                     yamlText,
                     null,
                     de.mhus.vance.shared.permission.WriteActor.SYSTEM);
-            log.info("Created tool-templates catalog tenantId='{}' templates={}",
-                    tenantId, catalog.getTemplates().size());
+            log.info(
+                    "Created tool-templates catalog tenantId='{}' templates={}",
+                    tenantId,
+                    catalog.getTemplates().size());
         }
     }
 
@@ -118,8 +126,7 @@ public class ToolTemplateCatalogService {
         if (catalog == null) throw new IllegalArgumentException("Catalog is null");
         if (catalog.getVersion() != CURRENT_VERSION) {
             throw new IllegalArgumentException(
-                    "Unsupported catalog version: " + catalog.getVersion()
-                            + " (expected " + CURRENT_VERSION + ")");
+                    "Unsupported catalog version: " + catalog.getVersion() + " (expected " + CURRENT_VERSION + ")");
         }
         List<ToolTemplateCatalogEntry> entries = catalog.getTemplates();
         if (entries == null) return;
@@ -131,12 +138,10 @@ public class ToolTemplateCatalogService {
             }
             KitInheritDto src = entry.getSource();
             if (src == null || StringUtils.isBlank(src.getUrl())) {
-                throw new IllegalArgumentException(
-                        "Catalog entry '" + entry.getName() + "' has blank source url");
+                throw new IllegalArgumentException("Catalog entry '" + entry.getName() + "' has blank source url");
             }
             if (!seen.add(entry.getName())) {
-                throw new IllegalArgumentException(
-                        "Duplicate catalog entry name: '" + entry.getName() + "'");
+                throw new IllegalArgumentException("Duplicate catalog entry name: '" + entry.getName() + "'");
             }
         }
     }
@@ -152,9 +157,8 @@ public class ToolTemplateCatalogService {
                     .build();
         }
         if (!(loaded instanceof Map<?, ?> map)) {
-            throw new IllegalStateException(
-                    "Catalog at " + tenantId + "/" + HomeBootstrapService.TENANT_PROJECT_NAME
-                            + "/" + CATALOG_PATH + " is not a YAML map");
+            throw new IllegalStateException("Catalog at " + tenantId + "/" + HomeBootstrapService.TENANT_PROJECT_NAME
+                    + "/" + CATALOG_PATH + " is not a YAML map");
         }
         int version = readInt(map, "version", CURRENT_VERSION);
         List<ToolTemplateCatalogEntry> entries = new ArrayList<>();
@@ -208,7 +212,10 @@ public class ToolTemplateCatalogService {
         Object v = map.get(key);
         if (v instanceof Number n) return n.intValue();
         if (v instanceof String s) {
-            try { return Integer.parseInt(s.trim()); } catch (NumberFormatException ignored) { }
+            try {
+                return Integer.parseInt(s.trim());
+            } catch (NumberFormatException ignored) {
+            }
         }
         return fallback;
     }

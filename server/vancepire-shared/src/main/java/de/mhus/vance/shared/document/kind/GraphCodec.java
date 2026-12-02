@@ -32,8 +32,7 @@ import tools.jackson.databind.ObjectMapper;
 public final class GraphCodec {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP =
-            new TypeReference<>() {};
+    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP = new TypeReference<>() {};
 
     private GraphCodec() {
         // utility class
@@ -60,6 +59,7 @@ public final class GraphCodec {
     private static boolean isJson(@Nullable String mime) {
         return "application/json".equals(mime);
     }
+
     private static boolean isYaml(@Nullable String mime) {
         return "application/yaml".equals(mime)
                 || "application/x-yaml".equals(mime)
@@ -153,8 +153,7 @@ public final class GraphCodec {
             if (map.get("edges") instanceof List<?> le) {
                 for (Object e : le) {
                     if (e instanceof String es && !es.trim().isEmpty()) {
-                        legacyEdges.add(new GraphEdge(null, id, es.trim(),
-                                null, null, new LinkedHashMap<>()));
+                        legacyEdges.add(new GraphEdge(null, id, es.trim(), null, null, new LinkedHashMap<>()));
                     }
                 }
             }
@@ -162,8 +161,11 @@ public final class GraphCodec {
             Map<String, Object> extra = new LinkedHashMap<>();
             for (Map.Entry<?, ?> e : map.entrySet()) {
                 if (!(e.getKey() instanceof String key)) continue;
-                if ("id".equals(key) || "label".equals(key) || "color".equals(key)
-                        || "position".equals(key) || "edges".equals(key)) continue;
+                if ("id".equals(key)
+                        || "label".equals(key)
+                        || "color".equals(key)
+                        || "position".equals(key)
+                        || "edges".equals(key)) continue;
                 extra.put(key, e.getValue());
             }
             nodes.add(new GraphNode(id, label, color, position, extra));
@@ -188,8 +190,11 @@ public final class GraphCodec {
             Map<String, Object> extra = new LinkedHashMap<>();
             for (Map.Entry<?, ?> e : map.entrySet()) {
                 if (!(e.getKey() instanceof String key)) continue;
-                if ("id".equals(key) || "source".equals(key) || "target".equals(key)
-                        || "label".equals(key) || "color".equals(key)) continue;
+                if ("id".equals(key)
+                        || "source".equals(key)
+                        || "target".equals(key)
+                        || "label".equals(key)
+                        || "color".equals(key)) continue;
                 extra.put(key, e.getValue());
             }
             out.add(new GraphEdge(id, source, target, label, color, extra));

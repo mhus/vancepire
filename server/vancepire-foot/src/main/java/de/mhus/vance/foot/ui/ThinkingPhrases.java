@@ -49,16 +49,16 @@ public class ThinkingPhrases {
     }
 
     private List<String> loadList(String path, List<String> fallback) {
-        try (InputStream in = ThinkingPhrases.class.getClassLoader()
-                .getResourceAsStream(path)) {
+        try (InputStream in = ThinkingPhrases.class.getClassLoader().getResourceAsStream(path)) {
             if (in == null) {
-                log.warn("ThinkingPhrases: resource '{}' not found — using fallback ({})",
-                        path, fallback.isEmpty() ? "empty" : fallback.size() + " entries");
+                log.warn(
+                        "ThinkingPhrases: resource '{}' not found — using fallback ({})",
+                        path,
+                        fallback.isEmpty() ? "empty" : fallback.size() + " entries");
                 return fallback;
             }
             List<String> loaded = new ArrayList<>();
-            try (BufferedReader r = new BufferedReader(
-                    new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = r.readLine()) != null) {
                     String trimmed = line.trim();
@@ -73,8 +73,7 @@ public class ThinkingPhrases {
             log.debug("ThinkingPhrases: loaded {} entries from '{}'", loaded.size(), path);
             return List.copyOf(loaded);
         } catch (IOException e) {
-            log.warn("ThinkingPhrases: failed to load '{}': {} — using fallback",
-                    path, e.toString());
+            log.warn("ThinkingPhrases: failed to load '{}': {} — using fallback", path, e.toString());
             return fallback;
         }
     }

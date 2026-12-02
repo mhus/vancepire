@@ -42,20 +42,30 @@ class ChecklistCodecTest {
         ChecklistDocument doc = ChecklistCodec.parse(body, MD_MIME);
 
         assertThat(doc.kind()).isEqualTo("checklist");
-        assertThat(doc.items()).extracting(ChecklistItem::status).containsExactly(
-                ChecklistStatus.OPEN,
-                ChecklistStatus.DONE,
-                ChecklistStatus.IN_PROGRESS,
-                ChecklistStatus.REVIEW,
-                ChecklistStatus.BLOCKED,
-                ChecklistStatus.NEEDS_INFO,
-                ChecklistStatus.DEFERRED,
-                ChecklistStatus.DELEGATED,
-                ChecklistStatus.WAITING);
-        assertThat(doc.items()).extracting(ChecklistItem::text).containsExactly(
-                "open task", "done task", "in progress task",
-                "in review task", "blocked task", "needs info task",
-                "deferred task", "delegated task", "waiting task");
+        assertThat(doc.items())
+                .extracting(ChecklistItem::status)
+                .containsExactly(
+                        ChecklistStatus.OPEN,
+                        ChecklistStatus.DONE,
+                        ChecklistStatus.IN_PROGRESS,
+                        ChecklistStatus.REVIEW,
+                        ChecklistStatus.BLOCKED,
+                        ChecklistStatus.NEEDS_INFO,
+                        ChecklistStatus.DEFERRED,
+                        ChecklistStatus.DELEGATED,
+                        ChecklistStatus.WAITING);
+        assertThat(doc.items())
+                .extracting(ChecklistItem::text)
+                .containsExactly(
+                        "open task",
+                        "done task",
+                        "in progress task",
+                        "in review task",
+                        "blocked task",
+                        "needs info task",
+                        "deferred task",
+                        "delegated task",
+                        "waiting task");
     }
 
     @Test
@@ -152,8 +162,11 @@ class ChecklistCodecTest {
                 List.of(
                         ChecklistItem.of("open task"),
                         ChecklistItem.of("done task", ChecklistStatus.DONE),
-                        new ChecklistItem("high prio", ChecklistStatus.IN_PROGRESS,
-                                ChecklistPriority.HIGH, new LinkedHashMap<>())),
+                        new ChecklistItem(
+                                "high prio",
+                                ChecklistStatus.IN_PROGRESS,
+                                ChecklistPriority.HIGH,
+                                new LinkedHashMap<>())),
                 new LinkedHashMap<>());
 
         String md = ChecklistCodec.serialize(doc, MD_MIME);
@@ -238,8 +251,7 @@ class ChecklistCodecTest {
         ChecklistDocument doc = ChecklistCodec.parse(body, JSON_MIME);
 
         assertThat(doc.items()).hasSize(2);
-        assertThat(doc.items()).extracting(ChecklistItem::text)
-                .containsExactly("first", "second");
+        assertThat(doc.items()).extracting(ChecklistItem::text).containsExactly("first", "second");
         assertThat(doc.items()).allMatch(it -> it.status() == ChecklistStatus.OPEN);
     }
 
@@ -259,8 +271,7 @@ class ChecklistCodecTest {
         ChecklistDocument doc = ChecklistCodec.parse(body, JSON_MIME);
 
         assertThat(doc.items()).hasSize(2);
-        assertThat(doc.items()).extracting(ChecklistItem::text)
-                .containsExactly("kept", "also kept");
+        assertThat(doc.items()).extracting(ChecklistItem::text).containsExactly("kept", "also kept");
     }
 
     @Test
@@ -302,9 +313,7 @@ class ChecklistCodecTest {
     void serializeJson_omitsOpenStatus_keepsExplicitOthers() {
         ChecklistDocument doc = new ChecklistDocument(
                 "checklist",
-                List.of(
-                        ChecklistItem.of("plain-text"),
-                        ChecklistItem.of("done-text", ChecklistStatus.DONE)),
+                List.of(ChecklistItem.of("plain-text"), ChecklistItem.of("done-text", ChecklistStatus.DONE)),
                 new LinkedHashMap<>());
 
         String out = ChecklistCodec.serialize(doc, JSON_MIME);
@@ -334,8 +343,9 @@ class ChecklistCodecTest {
         ChecklistDocument second = ChecklistCodec.parse(reSerialized, JSON_MIME);
 
         assertThat(second.items()).hasSize(3);
-        assertThat(second.items()).extracting(ChecklistItem::status).containsExactly(
-                ChecklistStatus.OPEN, ChecklistStatus.DONE, ChecklistStatus.BLOCKED);
+        assertThat(second.items())
+                .extracting(ChecklistItem::status)
+                .containsExactly(ChecklistStatus.OPEN, ChecklistStatus.DONE, ChecklistStatus.BLOCKED);
         assertThat(second.items().get(1).priority()).isEqualTo(ChecklistPriority.HIGH);
     }
 

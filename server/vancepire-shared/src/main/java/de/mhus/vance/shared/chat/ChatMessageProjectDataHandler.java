@@ -73,7 +73,7 @@ public class ChatMessageProjectDataHandler implements ProjectDataHandler {
         if (sessionIds.isEmpty()) {
             return null;
         }
-        return new Query(Criteria.where("tenantId").is(tenantId)
-                .and("sessionId").in(sessionIds));
+        return new Query(
+                Criteria.where("tenantId").is(tenantId).and("sessionId").in(sessionIds));
     }
 }

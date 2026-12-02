@@ -1,8 +1,8 @@
 package de.mhus.vance.brain.inbox.handlers;
 
-import de.mhus.vance.api.inbox.MaximegalonStatus;
 import de.mhus.vance.api.inbox.InboxListRequest;
 import de.mhus.vance.api.inbox.InboxListResponse;
+import de.mhus.vance.api.inbox.MaximegalonStatus;
 import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.api.ws.WebSocketEnvelope;
 import de.mhus.vance.brain.inbox.InboxMapper;
@@ -53,10 +53,8 @@ public class InboxListHandler implements WsHandler {
             return;
         }
         authority.enforce(ctx, new Resource.Tenant(ctx.getTenantId()), Action.READ);
-        MaximegalonStatus filter = request.getStatus() == null
-                ? MaximegalonStatus.PENDING : request.getStatus();
-        List<MaximegalonDocument> docs = inboxService.listForUser(
-                ctx.getTenantId(), ctx.getUserId(), filter);
+        MaximegalonStatus filter = request.getStatus() == null ? MaximegalonStatus.PENDING : request.getStatus();
+        List<MaximegalonDocument> docs = inboxService.listForUser(ctx.getTenantId(), ctx.getUserId(), filter);
         InboxListResponse response = InboxListResponse.builder()
                 .items(InboxMapper.toDtos(docs))
                 .count(docs.size())

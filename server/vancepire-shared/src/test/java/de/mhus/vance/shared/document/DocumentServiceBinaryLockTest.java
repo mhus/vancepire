@@ -35,9 +35,14 @@ class DocumentServiceBinaryLockTest {
         DocumentArchiveService archiveService = mock(DocumentArchiveService.class);
         SettingService settingService = mock(SettingService.class);
         service = new DocumentService(
-                repository, storageService, mongoTemplate,
-                resourcePatternResolver, headerParser,
-                archiveService, settingService, DocTestSupport.permissionProvider());
+                repository,
+                storageService,
+                mongoTemplate,
+                resourcePatternResolver,
+                headerParser,
+                archiveService,
+                settingService,
+                DocTestSupport.permissionProvider());
     }
 
     private DocumentDocument lockedDoc(String id, WriterRole... roles) {
@@ -58,9 +63,12 @@ class DocumentServiceBinaryLockTest {
 
         // Default overload → TOOL_IDENTITY (AI role): must be blocked.
         assertThatThrownBy(() -> service.replaceBinaryContent(
-                "d1", "image/png", new byte[] {1, 2, 3}, "someUser",
-                DocumentService.TOOL_IDENTITY,
-                de.mhus.vance.shared.permission.WriteActor.SYSTEM))
+                        "d1",
+                        "image/png",
+                        new byte[] {1, 2, 3},
+                        "someUser",
+                        DocumentService.TOOL_IDENTITY,
+                        de.mhus.vance.shared.permission.WriteActor.SYSTEM))
                 .isInstanceOf(DocumentService.DocumentLockedException.class);
     }
 
@@ -70,24 +78,33 @@ class DocumentServiceBinaryLockTest {
 
         // Office save callback passes a USER identity (real editorId).
         assertThatThrownBy(() -> service.replaceBinaryContent(
-                "d2", "image/png", new byte[] {1}, "bob",
-                DocumentService.WriterIdentity.of("bob", "bob", null),
-                de.mhus.vance.shared.permission.WriteActor.SYSTEM))
+                        "d2",
+                        "image/png",
+                        new byte[] {1},
+                        "bob",
+                        DocumentService.WriterIdentity.of("bob", "bob", null),
+                        de.mhus.vance.shared.permission.WriteActor.SYSTEM))
                 .isInstanceOf(DocumentService.DocumentLockedException.class);
     }
 
     @Test
     void createOrReplaceBinary_replaceBranch_blockedByAiLock() {
         DocumentDocument doc = lockedDoc("d3", WriterRole.AI);
-        when(repository.findByTenantIdAndProjectIdAndPath(
-                "acme", "proj", "images/pic.png"))
+        when(repository.findByTenantIdAndProjectIdAndPath("acme", "proj", "images/pic.png"))
                 .thenReturn(Optional.of(doc));
         when(repository.findById("d3")).thenReturn(Optional.of(doc));
 
         assertThatThrownBy(() -> service.createOrReplaceBinary(
-                "acme", "proj", "images/pic.png", new byte[] {9},
-                "image/png", null, null, null, "creator",
-                de.mhus.vance.shared.permission.WriteActor.SYSTEM))
+                        "acme",
+                        "proj",
+                        "images/pic.png",
+                        new byte[] {9},
+                        "image/png",
+                        null,
+                        null,
+                        null,
+                        "creator",
+                        de.mhus.vance.shared.permission.WriteActor.SYSTEM))
                 .isInstanceOf(DocumentService.DocumentLockedException.class);
     }
 }

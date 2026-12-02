@@ -58,7 +58,9 @@ public class AutoAiSlashCommand implements SlashCommand {
             switch (mode) {
                 case "on" -> autoAi.set(true);
                 case "off" -> autoAi.set(false);
-                case "status" -> { /* read-only */ }
+                case "status" -> {
+                    /* read-only */
+                }
                 default -> {
                     terminal.error("Usage: /aa [on|off|status].");
                     return;

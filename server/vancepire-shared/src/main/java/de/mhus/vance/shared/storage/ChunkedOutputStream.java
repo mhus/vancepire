@@ -110,8 +110,8 @@ class ChunkedOutputStream extends OutputStream {
             } else {
                 flushChunk(true);
             }
-            log.debug("ChunkedOutputStream closed: uuid={} chunks={} totalBytes={}",
-                    uuid, chunkIndex, totalBytesWritten);
+            log.debug(
+                    "ChunkedOutputStream closed: uuid={} chunks={} totalBytes={}", uuid, chunkIndex, totalBytesWritten);
         } finally {
             closed = true;
             buffer = null;
@@ -141,8 +141,7 @@ class ChunkedOutputStream extends OutputStream {
         try {
             repository.save(chunk);
             lastChunk = chunk;
-            log.trace("Saved chunk: uuid={} index={} size={} final={}",
-                    uuid, chunkIndex, chunkData.length, isFinal);
+            log.trace("Saved chunk: uuid={} index={} size={} final={}", uuid, chunkIndex, chunkData.length, isFinal);
             chunkIndex++;
             bufferPosition = 0;
         } catch (Exception e) {

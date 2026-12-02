@@ -11,29 +11,189 @@ import org.jspecify.annotations.Nullable;
 public final class SourceSyntaxHighlighter {
 
     private static final Set<String> JAVA_KEYWORDS = Set.of(
-            "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class",
-            "const", "continue", "default", "do", "double", "else", "enum", "exports", "extends",
-            "final", "finally", "float", "for", "goto", "if", "implements", "import", "instanceof",
-            "int", "interface", "long", "module", "native", "new", "non-sealed", "open", "opens",
-            "package", "permits", "private", "protected", "provides", "public", "record", "requires",
-            "return", "sealed", "short", "static", "strictfp", "super", "switch", "synchronized",
-            "this", "throw", "throws", "to", "transient", "transitive", "try", "uses", "var", "void",
-            "volatile", "when", "while", "with", "yield", "true", "false", "null");
+            "abstract",
+            "assert",
+            "boolean",
+            "break",
+            "byte",
+            "case",
+            "catch",
+            "char",
+            "class",
+            "const",
+            "continue",
+            "default",
+            "do",
+            "double",
+            "else",
+            "enum",
+            "exports",
+            "extends",
+            "final",
+            "finally",
+            "float",
+            "for",
+            "goto",
+            "if",
+            "implements",
+            "import",
+            "instanceof",
+            "int",
+            "interface",
+            "long",
+            "module",
+            "native",
+            "new",
+            "non-sealed",
+            "open",
+            "opens",
+            "package",
+            "permits",
+            "private",
+            "protected",
+            "provides",
+            "public",
+            "record",
+            "requires",
+            "return",
+            "sealed",
+            "short",
+            "static",
+            "strictfp",
+            "super",
+            "switch",
+            "synchronized",
+            "this",
+            "throw",
+            "throws",
+            "to",
+            "transient",
+            "transitive",
+            "try",
+            "uses",
+            "var",
+            "void",
+            "volatile",
+            "when",
+            "while",
+            "with",
+            "yield",
+            "true",
+            "false",
+            "null");
     private static final Set<String> PYTHON_KEYWORDS = Set.of(
-            "and", "as", "assert", "async", "await", "break", "case", "class", "continue", "def",
-            "del", "elif", "else", "except", "False", "finally", "for", "from", "global", "if",
-            "import", "in", "is", "lambda", "match", "None", "nonlocal", "not", "or", "pass",
-            "raise", "return", "True", "try", "while", "with", "yield");
+            "and",
+            "as",
+            "assert",
+            "async",
+            "await",
+            "break",
+            "case",
+            "class",
+            "continue",
+            "def",
+            "del",
+            "elif",
+            "else",
+            "except",
+            "False",
+            "finally",
+            "for",
+            "from",
+            "global",
+            "if",
+            "import",
+            "in",
+            "is",
+            "lambda",
+            "match",
+            "None",
+            "nonlocal",
+            "not",
+            "or",
+            "pass",
+            "raise",
+            "return",
+            "True",
+            "try",
+            "while",
+            "with",
+            "yield");
     private static final Set<String> SHELL_KEYWORDS = Set.of(
-            "case", "coproc", "do", "done", "elif", "else", "esac", "fi", "for", "function", "if",
-            "in", "select", "then", "time", "until", "while");
+            "case",
+            "coproc",
+            "do",
+            "done",
+            "elif",
+            "else",
+            "esac",
+            "fi",
+            "for",
+            "function",
+            "if",
+            "in",
+            "select",
+            "then",
+            "time",
+            "until",
+            "while");
     private static final Set<String> SHELL_BUILTINS = Set.of(
-            "alias", "bg", "bind", "break", "builtin", "caller", "cd", "command", "compgen", "complete",
-            "continue", "declare", "dirs", "disown", "echo", "enable", "eval", "exec", "exit", "export",
-            "false", "fc", "fg", "getopts", "hash", "help", "history", "jobs", "kill", "let", "local",
-            "logout", "mapfile", "popd", "printf", "pushd", "pwd", "read", "readonly", "return", "set",
-            "shift", "shopt", "source", "suspend", "test", "times", "trap", "true", "type", "typeset",
-            "ulimit", "umask", "unalias", "unset", "wait");
+            "alias",
+            "bg",
+            "bind",
+            "break",
+            "builtin",
+            "caller",
+            "cd",
+            "command",
+            "compgen",
+            "complete",
+            "continue",
+            "declare",
+            "dirs",
+            "disown",
+            "echo",
+            "enable",
+            "eval",
+            "exec",
+            "exit",
+            "export",
+            "false",
+            "fc",
+            "fg",
+            "getopts",
+            "hash",
+            "help",
+            "history",
+            "jobs",
+            "kill",
+            "let",
+            "local",
+            "logout",
+            "mapfile",
+            "popd",
+            "printf",
+            "pushd",
+            "pwd",
+            "read",
+            "readonly",
+            "return",
+            "set",
+            "shift",
+            "shopt",
+            "source",
+            "suspend",
+            "test",
+            "times",
+            "trap",
+            "true",
+            "type",
+            "typeset",
+            "ulimit",
+            "umask",
+            "unalias",
+            "unset",
+            "wait");
 
     public static final class State {
         private boolean javaBlockComment;
@@ -108,8 +268,7 @@ public final class SourceSyntaxHighlighter {
                 i = end + 2;
                 continue;
             }
-            if (language == SourceLanguage.PYTHON
-                    && (line.startsWith("'''", i) || line.startsWith("\"\"\"", i))) {
+            if (language == SourceLanguage.PYTHON && (line.startsWith("'''", i) || line.startsWith("\"\"\"", i))) {
                 String quote = line.substring(i, i + 3);
                 int end = line.indexOf(quote, i + 3);
                 if (end < 0) {
@@ -129,12 +288,10 @@ public final class SourceSyntaxHighlighter {
                 continue;
             }
             if (c == '\'' || c == '"') {
-                int end = language == SourceLanguage.SHELL
-                        ? shellQuotedEnd(line, i + 1, c)
-                        : quotedEnd(line, i, c);
+                int end = language == SourceLanguage.SHELL ? shellQuotedEnd(line, i + 1, c) : quotedEnd(line, i, c);
                 append(out, line.substring(i, end), string);
-                if (language == SourceLanguage.SHELL && (end == line.length()
-                        && (line.isEmpty() || line.charAt(end - 1) != c))) {
+                if (language == SourceLanguage.SHELL
+                        && (end == line.length() && (line.isEmpty() || line.charAt(end - 1) != c))) {
                     state.shellQuote = c;
                 }
                 i = end;
@@ -160,11 +317,12 @@ public final class SourceSyntaxHighlighter {
             if (Character.isJavaIdentifierStart(c)) {
                 int end = identifierEnd(line, i + 1);
                 String word = line.substring(i, end);
-                Set<String> words = switch (language) {
-                    case JAVA -> JAVA_KEYWORDS;
-                    case PYTHON -> PYTHON_KEYWORDS;
-                    case SHELL -> SHELL_KEYWORDS;
-                };
+                Set<String> words =
+                        switch (language) {
+                            case JAVA -> JAVA_KEYWORDS;
+                            case PYTHON -> PYTHON_KEYWORDS;
+                            case SHELL -> SHELL_KEYWORDS;
+                        };
                 AttributedStyle wordStyle = words.contains(word) ? keyword : null;
                 if (language == SourceLanguage.SHELL && SHELL_BUILTINS.contains(word)) wordStyle = annotation;
                 append(out, word, wordStyle);

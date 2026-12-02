@@ -1,6 +1,5 @@
 package de.mhus.vance.brain.documents.summary;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -32,7 +31,6 @@ import org.springframework.test.util.ReflectionTestUtils;
  */
 class DocumentSummarySchedulerTest {
 
-
     private ProjectService projectService;
     private LocationService locationService;
     private SettingService settingService;
@@ -47,8 +45,8 @@ class DocumentSummarySchedulerTest {
         settingService = mock(SettingService.class);
         documentService = mock(DocumentService.class);
         driver = mock(DocumentSummaryDriver.class);
-        scheduler = new DocumentSummaryScheduler(
-                projectService, locationService, settingService, documentService, driver);
+        scheduler =
+                new DocumentSummaryScheduler(projectService, locationService, settingService, documentService, driver);
         ReflectionTestUtils.setField(scheduler, "batchSize", 10);
         ReflectionTestUtils.setField(scheduler, "claimTtlMinutes", 10);
         when(locationService.getServerAddress()).thenReturn("server-a");
@@ -60,8 +58,7 @@ class DocumentSummarySchedulerTest {
 
         scheduler.tick();
 
-        verify(documentService, never()).claimForSummary(
-                any(), any(), any(), anyInt(), any(Duration.class));
+        verify(documentService, never()).claimForSummary(any(), any(), any(), anyInt(), any(Duration.class));
         verify(driver, never()).run(any(), any());
     }
 
@@ -70,13 +67,12 @@ class DocumentSummarySchedulerTest {
         ProjectDocument project = project("t1", "p1");
         when(projectService.findRunning()).thenReturn(List.of(project));
         when(settingService.getBooleanValueCascade(
-                eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), anyBoolean()))
+                        eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), anyBoolean()))
                 .thenReturn(false);
 
         scheduler.tick();
 
-        verify(documentService, never()).claimForSummary(
-                any(), any(), any(), anyInt(), any(Duration.class));
+        verify(documentService, never()).claimForSummary(any(), any(), any(), anyInt(), any(Duration.class));
         verify(driver, never()).run(any(), any());
     }
 
@@ -85,10 +81,9 @@ class DocumentSummarySchedulerTest {
         ProjectDocument project = project("t1", "p1");
         when(projectService.findRunning()).thenReturn(List.of(project));
         when(settingService.getBooleanValueCascade(
-                eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), anyBoolean()))
+                        eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), anyBoolean()))
                 .thenReturn(true);
-        when(documentService.claimForSummary(
-                eq("t1"), eq("p1"), eq("server-a"), eq(10), any(Duration.class)))
+        when(documentService.claimForSummary(eq("t1"), eq("p1"), eq("server-a"), eq(10), any(Duration.class)))
                 .thenReturn(List.of());
 
         scheduler.tick();
@@ -103,10 +98,9 @@ class DocumentSummarySchedulerTest {
         DocumentDocument d2 = doc("doc-2");
         when(projectService.findRunning()).thenReturn(List.of(project));
         when(settingService.getBooleanValueCascade(
-                eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), anyBoolean()))
+                        eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), anyBoolean()))
                 .thenReturn(true);
-        when(documentService.claimForSummary(
-                eq("t1"), eq("p1"), eq("server-a"), eq(10), any(Duration.class)))
+        when(documentService.claimForSummary(eq("t1"), eq("p1"), eq("server-a"), eq(10), any(Duration.class)))
                 .thenReturn(List.of(d1, d2));
 
         scheduler.tick();
@@ -123,10 +117,9 @@ class DocumentSummarySchedulerTest {
         DocumentDocument d2 = doc("doc-2");
         when(projectService.findRunning()).thenReturn(List.of(project));
         when(settingService.getBooleanValueCascade(
-                eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), anyBoolean()))
+                        eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), anyBoolean()))
                 .thenReturn(true);
-        when(documentService.claimForSummary(
-                eq("t1"), eq("p1"), eq("server-a"), eq(10), any(Duration.class)))
+        when(documentService.claimForSummary(eq("t1"), eq("p1"), eq("server-a"), eq(10), any(Duration.class)))
                 .thenReturn(List.of(d1, d2));
         doThrow(new RuntimeException("LLM blew up")).when(driver).run(project, d1);
 
@@ -142,14 +135,11 @@ class DocumentSummarySchedulerTest {
         ProjectDocument p1 = project("t1", "p1");
         ProjectDocument p2 = project("t1", "p2");
         when(projectService.findRunning()).thenReturn(List.of(p1, p2));
-        when(settingService.getBooleanValueCascade(
-                any(), any(), eq(null), eq("autoSummary.enabled"), anyBoolean()))
+        when(settingService.getBooleanValueCascade(any(), any(), eq(null), eq("autoSummary.enabled"), anyBoolean()))
                 .thenReturn(true);
-        when(documentService.claimForSummary(
-                eq("t1"), eq("p1"), eq("server-a"), eq(10), any(Duration.class)))
+        when(documentService.claimForSummary(eq("t1"), eq("p1"), eq("server-a"), eq(10), any(Duration.class)))
                 .thenThrow(new RuntimeException("Mongo timeout"));
-        when(documentService.claimForSummary(
-                eq("t1"), eq("p2"), eq("server-a"), eq(10), any(Duration.class)))
+        when(documentService.claimForSummary(eq("t1"), eq("p2"), eq("server-a"), eq(10), any(Duration.class)))
                 .thenReturn(List.of(doc("doc-x")));
 
         scheduler.tick();
@@ -165,17 +155,15 @@ class DocumentSummarySchedulerTest {
         // assert the scheduler passes `true` as the default, i.e.
         // feature opt-out semantics.
         when(settingService.getBooleanValueCascade(
-                eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"),
-                /*defaultValue*/ eq(true)))
+                        eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), /*defaultValue*/ eq(true)))
                 .thenReturn(true);
-        when(documentService.claimForSummary(
-                any(), any(), any(), anyInt(), any(Duration.class)))
+        when(documentService.claimForSummary(any(), any(), any(), anyInt(), any(Duration.class)))
                 .thenReturn(List.of());
 
         scheduler.tick();
 
-        verify(settingService).getBooleanValueCascade(
-                eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), eq(true));
+        verify(settingService)
+                .getBooleanValueCascade(eq("t1"), eq("p1"), eq(null), eq("autoSummary.enabled"), eq(true));
     }
 
     // ── factory helpers ────────────────────────────────────────────────

@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 public sealed interface InheritLevel {
 
     /** No parent-context block. Worker starts blank. */
-    record None() implements InheritLevel { }
+    record None() implements InheritLevel {}
 
     /**
      * Only the parent's active {@code ARCHIVED_CHAT} memory summary
@@ -37,7 +37,7 @@ public sealed interface InheritLevel {
      * background anchor without conversational noise (Marvin,
      * Slartibartfast).
      */
-    record SummaryOnly() implements InheritLevel { }
+    record SummaryOnly() implements InheritLevel {}
 
     /**
      * Parent's active summary + complete active history. Effectively
@@ -45,7 +45,7 @@ public sealed interface InheritLevel {
      * size stays manageable even for long sessions. Default for
      * Ford-style reflex workers.
      */
-    record All() implements InheritLevel { }
+    record All() implements InheritLevel {}
 
     /**
      * Parent's active summary + active history filtered to messages
@@ -55,14 +55,14 @@ public sealed interface InheritLevel {
      * span. Use for specialist workers that want the highlights
      * without the chatter.
      */
-    record ByStrength(SpanStrength minStrength) implements InheritLevel { }
+    record ByStrength(SpanStrength minStrength) implements InheritLevel {}
 
     /**
      * Parent's last {@code n} active messages, strength filter ignored,
      * summary skipped. Bypass for cases where strength tagging is
      * unreliable or the recipe explicitly wants a recency-only window.
      */
-    record Last(int n) implements InheritLevel { }
+    record Last(int n) implements InheritLevel {}
 
     /**
      * Parses the recipe-level string into a level. Returns
@@ -82,7 +82,9 @@ public sealed interface InheritLevel {
             try {
                 int n = Integer.parseInt(s.substring("last:".length()).trim());
                 if (n > 0) return new Last(n);
-            } catch (NumberFormatException ignored) { /* fall through */ }
+            } catch (NumberFormatException ignored) {
+                /* fall through */
+            }
             return new None();
         }
         // Strength-keyed: weak | normal | strong | pinned.

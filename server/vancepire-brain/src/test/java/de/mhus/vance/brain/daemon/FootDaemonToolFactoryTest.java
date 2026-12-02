@@ -64,14 +64,21 @@ class FootDaemonToolFactoryTest {
                 new DaemonRegistry.DaemonKey("acme", "ops", "server-prod-01"),
                 daemonWs,
                 List.of(
-                        ToolSpec.builder().name("client_exec_run").description("Run shell").build(),
-                        ToolSpec.builder().name("client_fs_read").description("Read file").build()));
+                        ToolSpec.builder()
+                                .name("client_exec_run")
+                                .description("Run shell")
+                                .build(),
+                        ToolSpec.builder()
+                                .name("client_fs_read")
+                                .description("Read file")
+                                .build()));
         ServerToolDocument doc = doc("ops", "prod_box", Map.of("daemonName", "server-prod-01"));
 
         Collection<Tool> tools = factory.create(doc, ctx());
 
-        assertThat(tools).extracting(Tool::name).containsExactlyInAnyOrder(
-                "prod_box__client_exec_run", "prod_box__client_fs_read");
+        assertThat(tools)
+                .extracting(Tool::name)
+                .containsExactlyInAnyOrder("prod_box__client_exec_run", "prod_box__client_fs_read");
     }
 
     @Test
@@ -83,9 +90,8 @@ class FootDaemonToolFactoryTest {
                         ToolSpec.builder().name("client_exec_run").build(),
                         ToolSpec.builder().name("client_fs_read").build(),
                         ToolSpec.builder().name("client_fs_write").build()));
-        ServerToolDocument doc = doc("ops", "prod_box", Map.of(
-                "daemonName", "server-prod-01",
-                "exposedTools", List.of("client_fs_read")));
+        ServerToolDocument doc = doc(
+                "ops", "prod_box", Map.of("daemonName", "server-prod-01", "exposedTools", List.of("client_fs_read")));
 
         Collection<Tool> tools = factory.create(doc, ctx());
 
@@ -102,29 +108,31 @@ class FootDaemonToolFactoryTest {
 
     @Test
     void invoke_routesViaWebSocketAndCompletesOnResult() throws Exception {
-        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey(
-                "acme", "ops", "server-prod-01");
-        registry.register(key, daemonWs,
+        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey("acme", "ops", "server-prod-01");
+        registry.register(
+                key,
+                daemonWs,
                 List.of(ToolSpec.builder().name("client_exec_run").build()));
-        ServerToolDocument doc = doc("ops", "prod_box", Map.of(
-                "daemonName", "server-prod-01",
-                "timeoutSeconds", 5));
+        ServerToolDocument doc = doc("ops", "prod_box", Map.of("daemonName", "server-prod-01", "timeoutSeconds", 5));
         Tool subTool = factory.create(doc, ctx()).iterator().next();
 
         // Capture the invoke and complete the future from a separate
         // thread to simulate the daemon's CLIENT_TOOL_RESULT arriving.
         doAnswer(inv -> {
-            ClientToolInvokeRequest req = inv.getArgument(2);
-            new Thread(() -> {
-                try { Thread.sleep(10); } catch (InterruptedException ignored) {}
-                registry.completeInvocation(
-                        req.getCorrelationId(),
-                        daemonWs,
-                        Map.of("stdout", "hello", "exit", 0),
-                        null);
-            }).start();
-            return null;
-        }).when(sender).sendNotification(eq(daemonWs), eq(MessageType.CLIENT_TOOL_INVOKE), any());
+                    ClientToolInvokeRequest req = inv.getArgument(2);
+                    new Thread(() -> {
+                                try {
+                                    Thread.sleep(10);
+                                } catch (InterruptedException ignored) {
+                                }
+                                registry.completeInvocation(
+                                        req.getCorrelationId(), daemonWs, Map.of("stdout", "hello", "exit", 0), null);
+                            })
+                            .start();
+                    return null;
+                })
+                .when(sender)
+                .sendNotification(eq(daemonWs), eq(MessageType.CLIENT_TOOL_INVOKE), any());
 
         Map<String, Object> out = subTool.invoke(Map.of("command", "echo hello"), ctx());
 
@@ -134,9 +142,10 @@ class FootDaemonToolFactoryTest {
 
     @Test
     void invoke_throwsWhenDaemonOfflineAtCallTime() {
-        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey(
-                "acme", "ops", "server-prod-01");
-        registry.register(key, daemonWs,
+        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey("acme", "ops", "server-prod-01");
+        registry.register(
+                key,
+                daemonWs,
                 List.of(ToolSpec.builder().name("client_exec_run").build()));
         ServerToolDocument doc = doc("ops", "prod_box", Map.of("daemonName", "server-prod-01"));
         Tool subTool = factory.create(doc, ctx()).iterator().next();
@@ -150,21 +159,29 @@ class FootDaemonToolFactoryTest {
 
     @Test
     void invoke_failsOnDaemonReportedError() throws Exception {
-        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey(
-                "acme", "ops", "server-prod-01");
-        registry.register(key, daemonWs,
+        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey("acme", "ops", "server-prod-01");
+        registry.register(
+                key,
+                daemonWs,
                 List.of(ToolSpec.builder().name("client_exec_run").build()));
         ServerToolDocument doc = doc("ops", "prod_box", Map.of("daemonName", "server-prod-01"));
         Tool subTool = factory.create(doc, ctx()).iterator().next();
 
         doAnswer(inv -> {
-            ClientToolInvokeRequest req = inv.getArgument(2);
-            new Thread(() -> {
-                try { Thread.sleep(10); } catch (InterruptedException ignored) {}
-                registry.completeInvocation(req.getCorrelationId(), daemonWs, null, "permission denied");
-            }).start();
-            return null;
-        }).when(sender).sendNotification(eq(daemonWs), eq(MessageType.CLIENT_TOOL_INVOKE), any());
+                    ClientToolInvokeRequest req = inv.getArgument(2);
+                    new Thread(() -> {
+                                try {
+                                    Thread.sleep(10);
+                                } catch (InterruptedException ignored) {
+                                }
+                                registry.completeInvocation(
+                                        req.getCorrelationId(), daemonWs, null, "permission denied");
+                            })
+                            .start();
+                    return null;
+                })
+                .when(sender)
+                .sendNotification(eq(daemonWs), eq(MessageType.CLIENT_TOOL_INVOKE), any());
 
         assertThatThrownBy(() -> subTool.invoke(Map.of(), ctx()))
                 .isInstanceOf(ToolException.class)
@@ -173,21 +190,27 @@ class FootDaemonToolFactoryTest {
 
     @Test
     void disconnect_failsInflightInvokes() throws Exception {
-        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey(
-                "acme", "ops", "server-prod-01");
-        registry.register(key, daemonWs,
+        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey("acme", "ops", "server-prod-01");
+        registry.register(
+                key,
+                daemonWs,
                 List.of(ToolSpec.builder().name("client_exec_run").build()));
-        ServerToolDocument doc = doc("ops", "prod_box", Map.of(
-                "daemonName", "server-prod-01", "timeoutSeconds", 5));
+        ServerToolDocument doc = doc("ops", "prod_box", Map.of("daemonName", "server-prod-01", "timeoutSeconds", 5));
         Tool subTool = factory.create(doc, ctx()).iterator().next();
 
         doAnswer(inv -> {
-            new Thread(() -> {
-                try { Thread.sleep(20); } catch (InterruptedException ignored) {}
-                registry.unregister(daemonWs);
-            }).start();
-            return null;
-        }).when(sender).sendNotification(eq(daemonWs), eq(MessageType.CLIENT_TOOL_INVOKE), any());
+                    new Thread(() -> {
+                                try {
+                                    Thread.sleep(20);
+                                } catch (InterruptedException ignored) {
+                                }
+                                registry.unregister(daemonWs);
+                            })
+                            .start();
+                    return null;
+                })
+                .when(sender)
+                .sendNotification(eq(daemonWs), eq(MessageType.CLIENT_TOOL_INVOKE), any());
 
         assertThatThrownBy(() -> subTool.invoke(Map.of(), ctx()))
                 .isInstanceOf(ToolException.class)
@@ -199,16 +222,16 @@ class FootDaemonToolFactoryTest {
     @Test
     void create_surfacesToolsForStaleDaemon() {
         registry.staleTtlSeconds = 60;
-        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey(
-                "acme", "ops", "server-prod-01");
-        registry.register(key, daemonWs,
+        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey("acme", "ops", "server-prod-01");
+        registry.register(
+                key,
+                daemonWs,
                 List.of(ToolSpec.builder().name("client_exec_run").build()));
         registry.unregister(daemonWs);
         // Stale entry sits in the registry.
         assertThat(registry.find(key).orElseThrow().stale()).isTrue();
 
-        Collection<Tool> tools = factory.create(
-                doc("ops", "prod_box", Map.of("daemonName", "server-prod-01")), ctx());
+        Collection<Tool> tools = factory.create(doc("ops", "prod_box", Map.of("daemonName", "server-prod-01")), ctx());
 
         // Sub-tools stay visible so the chat-session listing doesn't
         // flicker during a reconnect.
@@ -218,13 +241,14 @@ class FootDaemonToolFactoryTest {
     @Test
     void invoke_onStaleDaemonReportsClearError() {
         registry.staleTtlSeconds = 60;
-        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey(
-                "acme", "ops", "server-prod-01");
-        registry.register(key, daemonWs,
+        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey("acme", "ops", "server-prod-01");
+        registry.register(
+                key,
+                daemonWs,
                 List.of(ToolSpec.builder().name("client_exec_run").build()));
-        Tool subTool = factory.create(
-                doc("ops", "prod_box", Map.of("daemonName", "server-prod-01")), ctx())
-                .iterator().next();
+        Tool subTool = factory.create(doc("ops", "prod_box", Map.of("daemonName", "server-prod-01")), ctx())
+                .iterator()
+                .next();
 
         // Daemon disconnects between materialise and invoke → entry is
         // stale, not dropped (TTL > 0). The proxy must distinguish this

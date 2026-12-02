@@ -62,8 +62,7 @@ class ThreadLifeToolsTest {
         InboxAuthz authz = mock(InboxAuthz.class);
         permissionService = mock(PermissionService.class);
         SecurityContextFactory contextFactory = mock(SecurityContextFactory.class);
-        when(contextFactory.forToolSubject(any(), any()))
-                .thenReturn(SecurityContext.user(OWNER, TENANT, List.of()));
+        when(contextFactory.forToolSubject(any(), any())).thenReturn(SecurityContext.user(OWNER, TENANT, List.of()));
         when(permissionService.check(any(), any(), any())).thenReturn(true);
         support = new InboxToolSupport(threads, permissionService, contextFactory, authz);
 
@@ -76,7 +75,8 @@ class ThreadLifeToolsTest {
 
     private static MaximegalonDocument doc() {
         return MaximegalonDocument.builder()
-                .id("t1").tenantId(TENANT)
+                .id("t1")
+                .tenantId(TENANT)
                 .type(MaximegalonType.OUTPUT_TEXT)
                 .status(MaximegalonStatus.PENDING)
                 .assignedToUserId(OWNER)
@@ -98,11 +98,9 @@ class ThreadLifeToolsTest {
 
     @Test
     void react_putsTheKeyOnTheThreadAndSaysNobodyWasTold() {
-        when(threads.react(TENANT, "t1", null, "eyes", OWNER, true))
-                .thenReturn(Optional.of(doc()));
+        when(threads.react(TENANT, "t1", null, "eyes", OWNER, true)).thenReturn(Optional.of(doc()));
 
-        Map<String, Object> out = react.invoke(
-                Map.of("threadId", "t1", "key", "eyes"), ctx());
+        Map<String, Object> out = react.invoke(Map.of("threadId", "t1", "key", "eyes"), ctx());
 
         assertThat(out.get("key")).isEqualTo("eyes");
         assertThat(out.get("on")).isEqualTo(true);
@@ -116,8 +114,7 @@ class ThreadLifeToolsTest {
         // The value of a wordless signal is that everyone reads it the same
         // way; a free field lets a model invent a private vocabulary on the
         // one channel that carries no words to explain itself.
-        assertThatThrownBy(() -> react.invoke(
-                Map.of("threadId", "t1", "key", "party_parrot"), ctx()))
+        assertThatThrownBy(() -> react.invoke(Map.of("threadId", "t1", "key", "party_parrot"), ctx()))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("thumbsup");
 
@@ -128,8 +125,7 @@ class ThreadLifeToolsTest {
     void react_withAnEmojiCharacterInsteadOfAShortcode_isRefused() {
         // Skin-tone variants are separate codepoints and would file the same
         // reaction twice — the whole reason keys are shortcodes.
-        assertThatThrownBy(() -> react.invoke(
-                Map.of("threadId", "t1", "key", "👍"), ctx()))
+        assertThatThrownBy(() -> react.invoke(Map.of("threadId", "t1", "key", "👍"), ctx()))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("shortcodes");
     }
@@ -148,12 +144,12 @@ class ThreadLifeToolsTest {
     @Test
     void invite_withoutWriteOnThatInbox_isRefusedBeforeAnythingIsWritten() {
         doThrow(new PermissionDeniedException(
-                        SecurityContext.user(OWNER, TENANT, List.of()),
-                        inboxOf(OTHER), Action.WRITE))
-                .when(permissionService).enforce(any(), eq(inboxOf(OTHER)), eq(Action.WRITE));
+                        SecurityContext.user(OWNER, TENANT, List.of()), inboxOf(OTHER), Action.WRITE))
+                .when(permissionService)
+                .enforce(any(), eq(inboxOf(OTHER)), eq(Action.WRITE));
 
-        assertThatThrownBy(() -> invite.invoke(
-                Map.of("threadId", "t1", "userId", OTHER, "reason", "look at this"), ctx()))
+        assertThatThrownBy(
+                        () -> invite.invoke(Map.of("threadId", "t1", "userId", OTHER, "reason", "look at this"), ctx()))
                 .isInstanceOf(PermissionDeniedException.class);
 
         verify(threads, never()).invite(any(), any(), any(), any());
@@ -168,8 +164,7 @@ class ThreadLifeToolsTest {
         // find the explanation already there.
         when(threads.invite(any(), any(), any(), any())).thenReturn(Optional.of(doc()));
 
-        invite.invoke(
-                Map.of("threadId", "t1", "userId", OTHER, "reason", "your call"), ctx());
+        invite.invoke(Map.of("threadId", "t1", "userId", OTHER, "reason", "your call"), ctx());
 
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(threads);
         order.verify(threads).postMessage(TENANT, "t1", OWNER, "your call", null);
@@ -178,8 +173,7 @@ class ThreadLifeToolsTest {
 
     @Test
     void invite_yourself_isRefused() {
-        assertThatThrownBy(() -> invite.invoke(
-                Map.of("threadId", "t1", "userId", OWNER), ctx()))
+        assertThatThrownBy(() -> invite.invoke(Map.of("threadId", "t1", "userId", OWNER), ctx()))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("already on this thread");
 
@@ -190,8 +184,7 @@ class ThreadLifeToolsTest {
 
     @Test
     void leave_unsubscribesAndSaysTheMatterIsUnchanged() {
-        when(threads.setFollowing(TENANT, "t1", OWNER, false))
-                .thenReturn(Optional.of(doc()));
+        when(threads.setFollowing(TENANT, "t1", OWNER, false)).thenReturn(Optional.of(doc()));
 
         Map<String, Object> out = leave.invoke(Map.of("threadId", "t1"), ctx());
 
@@ -206,8 +199,7 @@ class ThreadLifeToolsTest {
         // Otherwise unsubscribing is a way to duck a decision a process is
         // blocked on.
         when(threads.setFollowing(TENANT, "t1", OWNER, false))
-                .thenThrow(new MaximegalonRuleException(
-                        MaximegalonRuleException.ASSIGNEE_MUST_STAY, "waiting on you"));
+                .thenThrow(new MaximegalonRuleException(MaximegalonRuleException.ASSIGNEE_MUST_STAY, "waiting on you"));
 
         assertThatThrownBy(() -> leave.invoke(Map.of("threadId", "t1"), ctx()))
                 .isInstanceOf(ToolException.class)
@@ -222,8 +214,7 @@ class ThreadLifeToolsTest {
         // message cannot be taken back.
         when(threads.findById(TENANT, "t1")).thenReturn(Optional.of(openAsk()));
 
-        assertThatThrownBy(() ->
-                leave.invoke(Map.of("threadId", "t1", "note", "not mine"), ctx()))
+        assertThatThrownBy(() -> leave.invoke(Map.of("threadId", "t1", "note", "not mine"), ctx()))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("thread_delegate");
 
@@ -240,8 +231,7 @@ class ThreadLifeToolsTest {
 
     @Test
     void leave_postsItsNoteWhileItStillCanSeeTheThread() {
-        when(threads.setFollowing(any(), any(), any(), anyBoolean()))
-                .thenReturn(Optional.of(doc()));
+        when(threads.setFollowing(any(), any(), any(), anyBoolean())).thenReturn(Optional.of(doc()));
 
         leave.invoke(Map.of("threadId", "t1", "note", "not mine"), ctx());
 
@@ -256,11 +246,9 @@ class ThreadLifeToolsTest {
         when(headless.tenantId()).thenReturn(TENANT);
         when(headless.userId()).thenReturn(null);
 
-        assertThatThrownBy(() -> react.invoke(
-                Map.of("threadId", "t1", "key", "eyes"), headless))
+        assertThatThrownBy(() -> react.invoke(Map.of("threadId", "t1", "key", "eyes"), headless))
                 .hasMessageContaining("no user bound");
-        assertThatThrownBy(() -> invite.invoke(
-                Map.of("threadId", "t1", "userId", OTHER), headless))
+        assertThatThrownBy(() -> invite.invoke(Map.of("threadId", "t1", "userId", OTHER), headless))
                 .hasMessageContaining("no user bound");
         assertThatThrownBy(() -> leave.invoke(Map.of("threadId", "t1"), headless))
                 .hasMessageContaining("no user bound");

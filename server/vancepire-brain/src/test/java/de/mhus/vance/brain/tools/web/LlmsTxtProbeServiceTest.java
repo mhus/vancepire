@@ -32,8 +32,8 @@ import org.mockito.ArgumentCaptor;
  */
 class LlmsTxtProbeServiceTest {
 
-    private static final ToolInvocationContext CTX = new ToolInvocationContext(
-            "tenant-1", "proj-1", "session-1", "process-1", "user-1");
+    private static final ToolInvocationContext CTX =
+            new ToolInvocationContext("tenant-1", "proj-1", "session-1", "process-1", "user-1");
     private static final URI USER_URL = URI.create("https://example.com/some/page");
     private static final String EXPECTED_ORIGIN = "https://example.com";
 
@@ -54,8 +54,7 @@ class LlmsTxtProbeServiceTest {
 
     @Test
     void probe_returnsEmpty_andSkipsLookup_whenSettingDisabled() throws Exception {
-        when(settings.getStringValueCascade(
-                "tenant-1", "proj-1", "process-1", LlmsTxtProbeService.SETTING_AUTO_PROBE))
+        when(settings.getStringValueCascade("tenant-1", "proj-1", "process-1", LlmsTxtProbeService.SETTING_AUTO_PROBE))
                 .thenReturn("false");
 
         Optional<String> result = probe.probe(USER_URL, CTX);
@@ -67,8 +66,7 @@ class LlmsTxtProbeServiceTest {
 
     @Test
     void probe_appliesDefaultTrue_whenSettingMissing() throws Exception {
-        when(settings.getStringValueCascade(
-                "tenant-1", "proj-1", "process-1", LlmsTxtProbeService.SETTING_AUTO_PROBE))
+        when(settings.getStringValueCascade("tenant-1", "proj-1", "process-1", LlmsTxtProbeService.SETTING_AUTO_PROBE))
                 .thenReturn(null);
         when(cache.findByOrigin(EXPECTED_ORIGIN)).thenReturn(Optional.empty());
         givenHttpResponse(404, "");
@@ -123,12 +121,13 @@ class LlmsTxtProbeServiceTest {
         Optional<String> result = probe.probe(USER_URL, CTX);
 
         assertThat(result).contains("# Example Site\n");
-        verify(cache).record(
-                eq(EXPECTED_ORIGIN),
-                eq(OverviewStatus.OK),
-                eq("# Example Site\n"),
-                eq(15),
-                any(Duration.class));
+        verify(cache)
+                .record(
+                        eq(EXPECTED_ORIGIN),
+                        eq(OverviewStatus.OK),
+                        eq("# Example Site\n"),
+                        eq(15),
+                        any(Duration.class));
     }
 
     @Test
@@ -136,8 +135,7 @@ class LlmsTxtProbeServiceTest {
         givenAutoProbeEnabled();
         when(cache.findByOrigin(EXPECTED_ORIGIN)).thenReturn(Optional.empty());
         when(settings.getStringValueCascade(
-                "tenant-1", "proj-1", "process-1",
-                LlmsTxtProbeService.SETTING_MAX_CONTENT_CHARS))
+                        "tenant-1", "proj-1", "process-1", LlmsTxtProbeService.SETTING_MAX_CONTENT_CHARS))
                 .thenReturn("100");
         String body = "x".repeat(250);
         givenHttpResponse(200, body);
@@ -146,12 +144,13 @@ class LlmsTxtProbeServiceTest {
 
         ArgumentCaptor<String> contentCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<Integer> lengthCaptor = ArgumentCaptor.forClass(Integer.class);
-        verify(cache).record(
-                eq(EXPECTED_ORIGIN),
-                eq(OverviewStatus.OK),
-                contentCaptor.capture(),
-                lengthCaptor.capture(),
-                any(Duration.class));
+        verify(cache)
+                .record(
+                        eq(EXPECTED_ORIGIN),
+                        eq(OverviewStatus.OK),
+                        contentCaptor.capture(),
+                        lengthCaptor.capture(),
+                        any(Duration.class));
         assertThat(contentCaptor.getValue()).hasSize(100);
         assertThat(lengthCaptor.getValue()).isEqualTo(250);
     }
@@ -166,14 +165,8 @@ class LlmsTxtProbeServiceTest {
 
         assertThat(result).isEmpty();
         ArgumentCaptor<Duration> ttlCaptor = ArgumentCaptor.forClass(Duration.class);
-        verify(cache).record(
-                eq(EXPECTED_ORIGIN),
-                eq(OverviewStatus.NOT_FOUND),
-                eq(null),
-                eq(0),
-                ttlCaptor.capture());
-        assertThat(ttlCaptor.getValue()).isEqualTo(
-                Duration.ofHours(LlmsTxtProbeService.DEFAULT_NEGATIVE_TTL_HOURS));
+        verify(cache).record(eq(EXPECTED_ORIGIN), eq(OverviewStatus.NOT_FOUND), eq(null), eq(0), ttlCaptor.capture());
+        assertThat(ttlCaptor.getValue()).isEqualTo(Duration.ofHours(LlmsTxtProbeService.DEFAULT_NEGATIVE_TTL_HOURS));
     }
 
     @Test
@@ -185,14 +178,8 @@ class LlmsTxtProbeServiceTest {
         probe.probe(USER_URL, CTX);
 
         ArgumentCaptor<Duration> ttlCaptor = ArgumentCaptor.forClass(Duration.class);
-        verify(cache).record(
-                eq(EXPECTED_ORIGIN),
-                eq(OverviewStatus.ERROR),
-                eq(null),
-                eq(0),
-                ttlCaptor.capture());
-        assertThat(ttlCaptor.getValue()).isEqualTo(
-                Duration.ofMinutes(LlmsTxtProbeService.DEFAULT_ERROR_TTL_MINUTES));
+        verify(cache).record(eq(EXPECTED_ORIGIN), eq(OverviewStatus.ERROR), eq(null), eq(0), ttlCaptor.capture());
+        assertThat(ttlCaptor.getValue()).isEqualTo(Duration.ofMinutes(LlmsTxtProbeService.DEFAULT_ERROR_TTL_MINUTES));
     }
 
     @Test
@@ -205,12 +192,7 @@ class LlmsTxtProbeServiceTest {
         Optional<String> result = probe.probe(USER_URL, CTX);
 
         assertThat(result).isEmpty();
-        verify(cache).record(
-                eq(EXPECTED_ORIGIN),
-                eq(OverviewStatus.ERROR),
-                eq(null),
-                eq(0),
-                any(Duration.class));
+        verify(cache).record(eq(EXPECTED_ORIGIN), eq(OverviewStatus.ERROR), eq(null), eq(0), any(Duration.class));
     }
 
     // ─── unparseable origin ─────────────────────────────────────────
@@ -229,8 +211,7 @@ class LlmsTxtProbeServiceTest {
     // ─── helpers ────────────────────────────────────────────────────
 
     private void givenAutoProbeEnabled() {
-        when(settings.getStringValueCascade(
-                "tenant-1", "proj-1", "process-1", LlmsTxtProbeService.SETTING_AUTO_PROBE))
+        when(settings.getStringValueCascade("tenant-1", "proj-1", "process-1", LlmsTxtProbeService.SETTING_AUTO_PROBE))
                 .thenReturn("true");
     }
 

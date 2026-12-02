@@ -46,8 +46,7 @@ class PdfReportRendererTest {
 
     private static PdfReportRenderer newRenderer() {
         return new PdfReportRenderer(ReportThemeResolverTestFactory.withDefaultClasspath(
-                mock(DocumentService.class),
-                mock(DocumentRefResolver.class)));
+                mock(DocumentService.class), mock(DocumentRefResolver.class)));
     }
 
     @Test
@@ -67,16 +66,15 @@ class PdfReportRendererTest {
 
     @Test
     void render_withFileImage_skipsIt_andStillProducesPdf() {
-        MarkdownReportContext ctx = new MarkdownReportContext(
-                "![x](file:///etc/passwd)\n\nBody text.", "Title", null, "acme", "proj");
+        MarkdownReportContext ctx =
+                new MarkdownReportContext("![x](file:///etc/passwd)\n\nBody text.", "Title", null, "acme", "proj");
         assertThatCode(() -> newRenderer().render(ctx)).doesNotThrowAnyException();
     }
 
     @Test
     void render_producesValidPdfBytes() throws Exception {
         PdfReportRenderer r = newRenderer();
-        MarkdownReportContext ctx = new MarkdownReportContext(
-                SAMPLE_MD, "Test Report", "Tester", "tenant", "project");
+        MarkdownReportContext ctx = new MarkdownReportContext(SAMPLE_MD, "Test Report", "Tester", "tenant", "project");
 
         byte[] bytes = r.render(ctx);
 
@@ -88,14 +86,12 @@ class PdfReportRendererTest {
     @Test
     void render_textLayerContainsExpectedStrings() throws Exception {
         PdfReportRenderer r = newRenderer();
-        MarkdownReportContext ctx = new MarkdownReportContext(
-                SAMPLE_MD, "Test Report", null, "tenant", "project");
+        MarkdownReportContext ctx = new MarkdownReportContext(SAMPLE_MD, "Test Report", null, "tenant", "project");
 
         byte[] bytes = r.render(ctx);
         String text;
-        try (RandomAccessReadBuffer buf = new RandomAccessReadBuffer(
-                     new ByteArrayInputStream(bytes));
-             PDDocument doc = Loader.loadPDF(buf)) {
+        try (RandomAccessReadBuffer buf = new RandomAccessReadBuffer(new ByteArrayInputStream(bytes));
+                PDDocument doc = Loader.loadPDF(buf)) {
             text = new PDFTextStripper().getText(doc);
         }
 
@@ -109,8 +105,7 @@ class PdfReportRendererTest {
     @Test
     void render_emptyMarkdownStillProducesValidPdf() {
         PdfReportRenderer r = newRenderer();
-        MarkdownReportContext ctx = new MarkdownReportContext(
-                "", null, null, "tenant", "project");
+        MarkdownReportContext ctx = new MarkdownReportContext("", null, null, "tenant", "project");
 
         byte[] bytes = r.render(ctx);
         assertThat(bytes).isNotEmpty();
@@ -120,9 +115,8 @@ class PdfReportRendererTest {
     @Test
     void buildHtmlDocument_escapesTitle() {
         PdfReportRenderer r = newRenderer();
-        String html = r.buildHtmlDocument(
-                new MarkdownReportContext("body", "Tom & <Jerry>", null, "t", "p"),
-                "<p>body</p>");
+        String html =
+                r.buildHtmlDocument(new MarkdownReportContext("body", "Tom & <Jerry>", null, "t", "p"), "<p>body</p>");
         assertThat(html).contains("Tom &amp; &lt;Jerry&gt;");
         assertThat(html).contains("<p>body</p>");
     }

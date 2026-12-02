@@ -36,8 +36,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class LlmCallStatsLogger {
 
-    private static final Logger LOG = LoggerFactory.getLogger(
-            "de.mhus.vance.brain.ai.stats");
+    private static final Logger LOG = LoggerFactory.getLogger("de.mhus.vance.brain.ai.stats");
 
     private LlmCallStatsLogger() {}
 
@@ -149,8 +148,7 @@ public final class LlmCallStatsLogger {
                 long sum = 0;
                 if (u.contents() != null) {
                     for (Object c : u.contents()) {
-                        if (c instanceof dev.langchain4j.data.message.TextContent tc
-                                && tc.text() != null) {
+                        if (c instanceof dev.langchain4j.data.message.TextContent tc && tc.text() != null) {
                             sum += tc.text().length();
                         }
                     }

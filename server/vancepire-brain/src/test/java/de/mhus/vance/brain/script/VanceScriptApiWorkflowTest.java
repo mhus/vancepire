@@ -29,11 +29,10 @@ class VanceScriptApiWorkflowTest {
         return tools;
     }
 
-    private static VanceScriptApi apiWith(ContextToolsApi tools,
-                                          @org.jspecify.annotations.Nullable
-                                                  ScriptWorkflowHost host) {
-        return new VanceScriptApi(tools, null, Set.of(), null, null, null, null,
-                null, null, null, null, null, null, host);
+    private static VanceScriptApi apiWith(
+            ContextToolsApi tools, @org.jspecify.annotations.Nullable ScriptWorkflowHost host) {
+        return new VanceScriptApi(
+                tools, null, Set.of(), null, null, null, null, null, null, null, null, null, null, host);
     }
 
     private static MagratheaProcessDto dto(String tenantId, String projectId) {
@@ -147,8 +146,7 @@ class VanceScriptApiWorkflowTest {
     @Test
     void current_exposesRunIdentityParamsAndVars() {
         ScriptWorkflowRun run = new ScriptWorkflowRun(
-                "run-7", "release", "build", "task-3", "mara",
-                Map.of("version", "1.0.0"), Map.of("sha", "abc"));
+                "run-7", "release", "build", "task-3", "mara", Map.of("version", "1.0.0"), Map.of("sha", "abc"));
         VanceScriptApi api = apiWith(tools(), new ScriptWorkflowHost(null, run));
 
         assertThat(api.workflow.current)
@@ -164,7 +162,11 @@ class VanceScriptApiWorkflowTest {
     @Test
     void current_isReadOnly_soAScriptCannotForgeAJournalWrite() {
         ScriptWorkflowRun run = new ScriptWorkflowRun(
-                "run-7", "release", "build", "task-3", null,
+                "run-7",
+                "release",
+                "build",
+                "task-3",
+                null,
                 new java.util.LinkedHashMap<>(Map.of("a", 1)),
                 new java.util.LinkedHashMap<>(Map.of("b", 2)));
         VanceScriptApi api = apiWith(tools(), new ScriptWorkflowHost(null, run));
@@ -173,7 +175,6 @@ class VanceScriptApiWorkflowTest {
                 .isInstanceOf(UnsupportedOperationException.class);
         @SuppressWarnings("unchecked")
         Map<String, Object> vars = (Map<String, Object>) api.workflow.current.get("vars");
-        assertThatThrownBy(() -> vars.put("b", 99))
-                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> vars.put("b", 99)).isInstanceOf(UnsupportedOperationException.class);
     }
 }

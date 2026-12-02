@@ -19,8 +19,7 @@ public interface LlmTraceRepository extends MongoRepository<LlmTraceDocument, St
      * via the supplied {@link Pageable}. Index
      * {@code tenant_process_createdAt_idx} backs this query.
      */
-    Page<LlmTraceDocument> findByTenantIdAndProcessId(
-            String tenantId, String processId, Pageable pageable);
+    Page<LlmTraceDocument> findByTenantIdAndProcessId(String tenantId, String processId, Pageable pageable);
 
     /**
      * All entries for one round-trip. Useful for the Insights UI to

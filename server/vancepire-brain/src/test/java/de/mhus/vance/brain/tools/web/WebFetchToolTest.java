@@ -46,8 +46,7 @@ class WebFetchToolTest {
 
     @Test
     void parseFlags_isIdempotentOnDuplicates() {
-        assertThat(WebFetchTool.parseFlags("text,text, text"))
-                .containsExactly(WebFetchTool.FLAG_TEXT);
+        assertThat(WebFetchTool.parseFlags("text,text, text")).containsExactly(WebFetchTool.FLAG_TEXT);
     }
 
     @Test
@@ -57,11 +56,9 @@ class WebFetchToolTest {
         // 'raw' opts out). Without this entry in KNOWN_FLAGS the
         // token would be silently dropped and the LLM's "give me the
         // markup" intent ignored.
-        assertThat(WebFetchTool.parseFlags("raw"))
-                .containsExactly(WebFetchTool.FLAG_RAW);
+        assertThat(WebFetchTool.parseFlags("raw")).containsExactly(WebFetchTool.FLAG_RAW);
         assertThat(WebFetchTool.parseFlags("no-llms, raw"))
-                .containsExactlyInAnyOrder(
-                        WebFetchTool.FLAG_NO_LLMS, WebFetchTool.FLAG_RAW);
+                .containsExactlyInAnyOrder(WebFetchTool.FLAG_NO_LLMS, WebFetchTool.FLAG_RAW);
     }
 
     @Test
@@ -72,11 +69,9 @@ class WebFetchToolTest {
         // not be silently dropped — otherwise the caller's "skip TLS"
         // intent is lost and the fetch fails with the same PKIX error
         // it was trying to bypass.
-        assertThat(WebFetchTool.parseFlags("insecure"))
-                .containsExactly(WebFetchTool.FLAG_INSECURE);
+        assertThat(WebFetchTool.parseFlags("insecure")).containsExactly(WebFetchTool.FLAG_INSECURE);
         assertThat(WebFetchTool.parseFlags("raw, insecure"))
-                .containsExactlyInAnyOrder(
-                        WebFetchTool.FLAG_RAW, WebFetchTool.FLAG_INSECURE);
+                .containsExactlyInAnyOrder(WebFetchTool.FLAG_RAW, WebFetchTool.FLAG_INSECURE);
     }
 
     @Test
@@ -86,8 +81,7 @@ class WebFetchToolTest {
         // (saved prompts, kit-shipped recipe YAMLs) must keep
         // working — keeping the token in KNOWN_FLAGS means it is
         // still parsed (and silently ignored at invoke-time).
-        assertThat(WebFetchTool.parseFlags("text"))
-                .containsExactly(WebFetchTool.FLAG_TEXT);
+        assertThat(WebFetchTool.parseFlags("text")).containsExactly(WebFetchTool.FLAG_TEXT);
     }
 
     // ─── htmlToText ─────────────────────────────────────────────────────
@@ -108,9 +102,7 @@ class WebFetchToolTest {
 
         String text = WebFetchTool.htmlToText(html);
 
-        assertThat(text).doesNotContain("color")
-                .doesNotContain("alert")
-                .contains("visible");
+        assertThat(text).doesNotContain("color").doesNotContain("alert").contains("visible");
     }
 
     @Test
@@ -119,7 +111,8 @@ class WebFetchToolTest {
 
         String text = WebFetchTool.htmlToText(html);
 
-        assertThat(text).contains("first paragraph")
+        assertThat(text)
+                .contains("first paragraph")
                 .contains("second paragraph")
                 .contains("\n");
     }
@@ -145,10 +138,6 @@ class WebFetchToolTest {
 
         String text = WebFetchTool.htmlToText(html);
 
-        assertThat(text)
-                .contains("line1")
-                .contains("line2")
-                .contains("line3")
-                .contains("\n");
+        assertThat(text).contains("line1").contains("line2").contains("line3").contains("\n");
     }
 }

@@ -38,16 +38,7 @@ public class StatusBar {
     private static final String ESC = "\u001b";
 
     /** 9-frame bouncing-dot animation — left, right, back. */
-    private static final String[] FRAMES = {
-            "●○○○○",
-            "○●○○○",
-            "○○●○○",
-            "○○○●○",
-            "○○○○●",
-            "○○○●○",
-            "○○●○○",
-            "○●○○○"
-    };
+    private static final String[] FRAMES = {"●○○○○", "○●○○○", "○○●○○", "○○○●○", "○○○○●", "○○○●○", "○○●○○", "○●○○○"};
 
     private final SessionService sessions;
     private final BusyIndicator busy;
@@ -69,14 +60,15 @@ public class StatusBar {
      */
     private volatile @org.jspecify.annotations.Nullable String currentAuthor;
 
-    public StatusBar(SessionService sessions,
-                     BusyIndicator busy,
-                     ThinkingPhrases phrases,
-                     ObjectProvider<IdeSelectionState> ideSelection,
-                     FootConfig config,
-                     LiveUsageState liveUsage,
-                     ColorResolver colorResolver,
-                     ProcessCountsState processCounts) {
+    public StatusBar(
+            SessionService sessions,
+            BusyIndicator busy,
+            ThinkingPhrases phrases,
+            ObjectProvider<IdeSelectionState> ideSelection,
+            FootConfig config,
+            LiveUsageState liveUsage,
+            ColorResolver colorResolver,
+            ProcessCountsState processCounts) {
         this.sessions = sessions;
         this.busy = busy;
         this.phrases = phrases;
@@ -116,9 +108,8 @@ public class StatusBar {
         }
 
         if (isBusy) {
-            String marker = config.getUi().getStatusBar().isAnimated()
-                    ? FRAMES[Math.floorMod(frame, FRAMES.length)]
-                    : "●";
+            String marker =
+                    config.getUi().getStatusBar().isAnimated() ? FRAMES[Math.floorMod(frame, FRAMES.length)] : "●";
             long elapsed = (System.currentTimeMillis() - busyStartedMillis) / 1000;
             String usage = formatUsage();
             String attribution = currentAuthor == null ? "" : " — " + currentAuthor + " ⸮";
@@ -153,8 +144,13 @@ public class StatusBar {
             return dimAnsi + clamp(leftPlain, width, false) + ColorResolver.ANSI_RESET;
         }
         int pad = width - leftLen - rightLen;
-        return dimAnsi + leftPlain + repeat(' ', pad)
-                + ColorResolver.ANSI_RESET + ctxAnsi + rightPlain + ColorResolver.ANSI_RESET;
+        return dimAnsi
+                + leftPlain
+                + repeat(' ', pad)
+                + ColorResolver.ANSI_RESET
+                + ctxAnsi
+                + rightPlain
+                + ColorResolver.ANSI_RESET;
     }
 
     private String buildLeftHints() {
@@ -193,8 +189,7 @@ public class StatusBar {
      * are one {@code /process-list} away.
      */
     private String processCountsSegment(@Nullable String sessionId) {
-        de.mhus.vance.api.thinkprocess.ProcessCountsNotification counts =
-                processCounts.countsFor(sessionId);
+        de.mhus.vance.api.thinkprocess.ProcessCountsNotification counts = processCounts.countsFor(sessionId);
         if (counts == null) {
             return "";
         }
@@ -220,20 +215,23 @@ public class StatusBar {
      */
     private String formatUsage() {
         LiveUsageState.Snapshot s = liveUsage.snapshot();
-        if (s == null || (s.tokensIn() == 0 && s.tokensOut() == 0
-                && s.charsIn() == 0 && s.charsOut() == 0)) {
+        if (s == null || (s.tokensIn() == 0 && s.tokensOut() == 0 && s.charsIn() == 0 && s.charsOut() == 0)) {
             return "";
         }
         StringBuilder sb = new StringBuilder();
         if (s.tokensIn() > 0 || s.tokensOut() > 0) {
             sb.append(" · ")
-                    .append(formatNum(s.tokensIn())).append('/')
-                    .append(formatNum(s.tokensOut())).append(" tok");
+                    .append(formatNum(s.tokensIn()))
+                    .append('/')
+                    .append(formatNum(s.tokensOut()))
+                    .append(" tok");
         }
         if (s.charsIn() > 0 || s.charsOut() > 0) {
             sb.append(" · ")
-                    .append(formatNum(s.charsIn())).append('/')
-                    .append(formatNum(s.charsOut())).append(" ch");
+                    .append(formatNum(s.charsIn()))
+                    .append('/')
+                    .append(formatNum(s.charsOut()))
+                    .append(" ch");
         }
         // Context-window fill: lastCallTokensIn / contextWindow — the
         // cumulative tokensIn is the wrong number here (sums across

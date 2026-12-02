@@ -58,8 +58,7 @@ public final class FacetSelection {
      * one step later) and a malformed filter is not a reason to fail a whole
      * search.
      */
-    public static Map<String, List<String>> normalize(
-            @Nullable Map<String, List<String>> raw) {
+    public static Map<String, List<String>> normalize(@Nullable Map<String, List<String>> raw) {
         if (raw == null || raw.isEmpty()) {
             return Map.of();
         }
@@ -70,8 +69,10 @@ public final class FacetSelection {
                 continue;
             }
             if (key.indexOf('.') >= 0) {
-                log.warn("Dropping facet selection key '{}': a facet key must not contain "
-                        + "'.' — the selection is persisted as a map key", key);
+                log.warn(
+                        "Dropping facet selection key '{}': a facet key must not contain "
+                                + "'.' — the selection is persisted as a map key",
+                        key);
                 continue;
             }
             Set<String> values = new LinkedHashSet<>();
@@ -88,8 +89,7 @@ public final class FacetSelection {
     }
 
     /** The part of {@code selection} a source declaring {@code declared} can answer. */
-    public static Map<String, List<String>> restrictTo(
-            Map<String, List<String>> selection, Set<String> declared) {
+    public static Map<String, List<String>> restrictTo(Map<String, List<String>> selection, Set<String> declared) {
         if (selection.isEmpty() || declared.isEmpty()) {
             return Map.of();
         }
@@ -106,8 +106,7 @@ public final class FacetSelection {
      * Selected keys the source did not declare — sorted, so a log line or a
      * note reads the same twice.
      */
-    public static List<String> undeclaredKeys(
-            Map<String, List<String>> selection, Set<String> declared) {
+    public static List<String> undeclaredKeys(Map<String, List<String>> selection, Set<String> declared) {
         if (selection.isEmpty()) {
             return List.of();
         }

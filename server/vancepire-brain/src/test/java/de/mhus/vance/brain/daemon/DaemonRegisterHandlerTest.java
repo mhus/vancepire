@@ -48,8 +48,7 @@ class DaemonRegisterHandlerTest {
         projects = mock(ProjectService.class);
         sender = mock(WebSocketSender.class);
         serverTools = mock(ServerToolRegistry.class);
-        handler = new DaemonRegisterHandler(
-                JsonMapper.builder().build(), sender, registry, projects, serverTools);
+        handler = new DaemonRegisterHandler(JsonMapper.builder().build(), sender, registry, projects, serverTools);
         ws = mock(WebSocketSession.class);
     }
 
@@ -62,8 +61,7 @@ class DaemonRegisterHandlerTest {
 
     @Test
     void handle_registersValidRequest() throws Exception {
-        when(projects.findByTenantAndName("acme", "ops"))
-                .thenReturn(Optional.of(new ProjectDocument()));
+        when(projects.findByTenantAndName("acme", "ops")).thenReturn(Optional.of(new ProjectDocument()));
         DaemonRegisterRequest req = DaemonRegisterRequest.builder()
                 .projectId("ops")
                 .daemonName("server-prod-01")
@@ -119,8 +117,7 @@ class DaemonRegisterHandlerTest {
 
     @Test
     void handle_rejectsInvalidDaemonName() throws Exception {
-        when(projects.findByTenantAndName("acme", "ops"))
-                .thenReturn(Optional.of(new ProjectDocument()));
+        when(projects.findByTenantAndName("acme", "ops")).thenReturn(Optional.of(new ProjectDocument()));
         DaemonRegisterRequest req = DaemonRegisterRequest.builder()
                 .projectId("ops")
                 .daemonName("Has UPPER and spaces")
@@ -134,16 +131,12 @@ class DaemonRegisterHandlerTest {
 
     @Test
     void handle_collisionReturns409() throws Exception {
-        when(projects.findByTenantAndName("acme", "ops"))
-                .thenReturn(Optional.of(new ProjectDocument()));
+        when(projects.findByTenantAndName("acme", "ops")).thenReturn(Optional.of(new ProjectDocument()));
         // Pre-register on a different session.
-        registry.register(
-                new DaemonRegistry.DaemonKey("acme", "ops", "x"),
-                mock(WebSocketSession.class),
-                List.of());
+        registry.register(new DaemonRegistry.DaemonKey("acme", "ops", "x"), mock(WebSocketSession.class), List.of());
 
-        DaemonRegisterRequest req = DaemonRegisterRequest.builder()
-                .projectId("ops").daemonName("x").build();
+        DaemonRegisterRequest req =
+                DaemonRegisterRequest.builder().projectId("ops").daemonName("x").build();
         handler.handle(ctxWith(Profiles.DAEMON), ws, envelopeOf(req));
 
         verify(sender).sendError(eq(ws), any(), eq(409), contains("already registered"));
@@ -151,8 +144,8 @@ class DaemonRegisterHandlerTest {
 
     @Test
     void handle_blankProjectIdReturns400() throws Exception {
-        DaemonRegisterRequest req = DaemonRegisterRequest.builder()
-                .projectId(" ").daemonName("x").build();
+        DaemonRegisterRequest req =
+                DaemonRegisterRequest.builder().projectId(" ").daemonName("x").build();
         handler.handle(ctxWith(Profiles.DAEMON), ws, envelopeOf(req));
         verify(sender).sendError(eq(ws), any(), anyInt(), contains("projectId"));
     }
@@ -161,8 +154,7 @@ class DaemonRegisterHandlerTest {
 
     private static ConnectionContext ctxWith(String profile) {
         return new ConnectionContext(
-                "acme", "_daemon-user", "Daemon User", profile,
-                "0.1.0", "test-client", "conn-1", "127.0.0.1");
+                "acme", "_daemon-user", "Daemon User", profile, "0.1.0", "test-client", "conn-1", "127.0.0.1");
     }
 
     private static WebSocketEnvelope envelopeOf(Object data) {

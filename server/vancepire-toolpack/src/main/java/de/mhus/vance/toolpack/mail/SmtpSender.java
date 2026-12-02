@@ -55,9 +55,8 @@ public final class SmtpSender {
 
         String fromAddr = pick(req.from(), config.from());
         if (fromAddr == null || fromAddr.isBlank()) {
-            throw new IllegalArgumentException(
-                    "send_message: no 'from' address — set parameters.from on the pack "
-                            + "or pass from=... on the call");
+            throw new IllegalArgumentException("send_message: no 'from' address — set parameters.from on the pack "
+                    + "or pass from=... on the call");
         }
         // Abuse guards (defense-in-depth vs. prompt-injected send_message):
         // an allowedFrom list blocks sender spoofing through the org relay;
@@ -84,14 +83,16 @@ public final class SmtpSender {
             if (req.bcc() != null) out.put("bcc", req.bcc());
             out.put("subject", req.subject());
             if (!attachments.isEmpty()) {
-                out.put("attachments",
-                        attachments.stream().map(MailMessage.Attachment::filename).toList());
+                out.put(
+                        "attachments",
+                        attachments.stream()
+                                .map(MailMessage.Attachment::filename)
+                                .toList());
             }
             return out;
         } catch (MessagingException e) {
             throw new SmtpException(
-                    "SMTP send failed via " + config.host() + ":" + config.port()
-                            + " — " + e.getMessage(), e);
+                    "SMTP send failed via " + config.host() + ":" + config.port() + " — " + e.getMessage(), e);
         }
     }
 
@@ -100,7 +101,8 @@ public final class SmtpSender {
     private @Nullable Authenticator authenticator() {
         if (config.user().isEmpty() && config.password().isEmpty()) return null;
         return new Authenticator() {
-            @Override protected PasswordAuthentication getPasswordAuthentication() {
+            @Override
+            protected PasswordAuthentication getPasswordAuthentication() {
                 return new PasswordAuthentication(config.user(), config.password());
             }
         };
@@ -138,7 +140,8 @@ public final class SmtpSender {
         java.util.List<String> allowed = config.allowedFrom();
         if (allowed.isEmpty()) return;
         String f = fromAddr.trim().toLowerCase(java.util.Locale.ROOT);
-        boolean ok = allowed.stream().anyMatch(a -> a.trim().toLowerCase(java.util.Locale.ROOT).equals(f));
+        boolean ok = allowed.stream()
+                .anyMatch(a -> a.trim().toLowerCase(java.util.Locale.ROOT).equals(f));
         if (!ok) {
             throw new IllegalArgumentException(
                     "send_message: From '" + fromAddr + "' is not in the allowed sender list");
@@ -155,14 +158,15 @@ public final class SmtpSender {
             boolean ok = allowed.stream()
                     .anyMatch(d -> d.trim().toLowerCase(java.util.Locale.ROOT).equals(domain));
             if (!ok) {
-                throw new IllegalArgumentException(
-                        "send_message: recipient '" + r + "' is not in an allowed domain");
+                throw new IllegalArgumentException("send_message: recipient '" + r + "' is not in an allowed domain");
             }
         }
     }
 
     /** Wrapper exception so callers don't have to import jakarta.mail. */
     public static class SmtpException extends RuntimeException {
-        public SmtpException(String msg, Throwable cause) { super(msg, cause); }
+        public SmtpException(String msg, Throwable cause) {
+            super(msg, cause);
+        }
     }
 }

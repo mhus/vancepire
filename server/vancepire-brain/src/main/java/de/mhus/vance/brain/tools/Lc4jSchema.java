@@ -57,15 +57,18 @@ public final class Lc4jSchema {
         String type = normalizeType((String) prop.get("type"));
         String desc = (String) prop.get("description");
         return switch (type) {
-            case "boolean" -> desc == null
-                    ? new JsonBooleanSchema()
-                    : JsonBooleanSchema.builder().description(desc).build();
-            case "integer" -> desc == null
-                    ? new JsonIntegerSchema()
-                    : JsonIntegerSchema.builder().description(desc).build();
-            case "number" -> desc == null
-                    ? new JsonNumberSchema()
-                    : JsonNumberSchema.builder().description(desc).build();
+            case "boolean" ->
+                desc == null
+                        ? new JsonBooleanSchema()
+                        : JsonBooleanSchema.builder().description(desc).build();
+            case "integer" ->
+                desc == null
+                        ? new JsonIntegerSchema()
+                        : JsonIntegerSchema.builder().description(desc).build();
+            case "number" ->
+                desc == null
+                        ? new JsonNumberSchema()
+                        : JsonNumberSchema.builder().description(desc).build();
             case "object" -> toObjectSchema(prop);
             case "array" -> buildArray(prop);
             // "string" plus any unrecognised type: resilient fallback to a
@@ -73,9 +76,10 @@ public final class Lc4jSchema {
             // and the receiving code validates at runtime, so an unknown or
             // mis-spelled type must NOT crash the turn — we accept it as a
             // scalar rather than rejecting the whole tool.
-            default -> desc == null
-                    ? new JsonStringSchema()
-                    : JsonStringSchema.builder().description(desc).build();
+            default ->
+                desc == null
+                        ? new JsonStringSchema()
+                        : JsonStringSchema.builder().description(desc).build();
         };
     }
 

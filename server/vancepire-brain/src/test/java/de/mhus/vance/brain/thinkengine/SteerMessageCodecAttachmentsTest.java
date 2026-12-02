@@ -26,19 +26,15 @@ class SteerMessageCodecAttachmentsTest {
                 "client-key-7",
                 "alice",
                 "summarise these PDFs",
-                List.of(
-                        new AttachmentRef("doc-foo"),
-                        new AttachmentRef("doc-bar")));
+                List.of(new AttachmentRef("doc-foo"), new AttachmentRef("doc-bar")));
 
         PendingMessageDocument encoded = SteerMessageCodec.toDocument(original);
         SteerMessage decoded = SteerMessageCodec.toMessage(encoded);
 
-        assertThat(encoded.getAttachmentDocumentIds())
-                .containsExactly("doc-foo", "doc-bar");
+        assertThat(encoded.getAttachmentDocumentIds()).containsExactly("doc-foo", "doc-bar");
         assertThat(decoded).isInstanceOf(SteerMessage.UserChatInput.class);
         SteerMessage.UserChatInput round = (SteerMessage.UserChatInput) decoded;
-        assertThat(round.attachments())
-                .containsExactly(new AttachmentRef("doc-foo"), new AttachmentRef("doc-bar"));
+        assertThat(round.attachments()).containsExactly(new AttachmentRef("doc-foo"), new AttachmentRef("doc-bar"));
         assertThat(round.content()).isEqualTo("summarise these PDFs");
         assertThat(round.fromUser()).isEqualTo("alice");
     }
@@ -47,8 +43,8 @@ class SteerMessageCodecAttachmentsTest {
     void emptyAttachments_serialiseToNullToKeepMongoLean() {
         // null on the doc rather than an empty array — saves one Mongo
         // field per row across the millions of plain user messages.
-        SteerMessage.UserChatInput original = new SteerMessage.UserChatInput(
-                Instant.now(), null, "alice", "no attachments here");
+        SteerMessage.UserChatInput original =
+                new SteerMessage.UserChatInput(Instant.now(), null, "alice", "no attachments here");
 
         PendingMessageDocument encoded = SteerMessageCodec.toDocument(original);
 
@@ -91,8 +87,7 @@ class SteerMessageCodecAttachmentsTest {
         java.util.List<AttachmentRef> mutable = new java.util.ArrayList<>();
         mutable.add(new AttachmentRef("doc-1"));
 
-        SteerMessage.UserChatInput msg = new SteerMessage.UserChatInput(
-                Instant.now(), null, "alice", "test", mutable);
+        SteerMessage.UserChatInput msg = new SteerMessage.UserChatInput(Instant.now(), null, "alice", "test", mutable);
 
         // Mutating the source list does not leak into the record —
         // the compact constructor takes a defensive copy.
@@ -102,8 +97,7 @@ class SteerMessageCodecAttachmentsTest {
 
     @Test
     void userChatInput_legacyConstructor_buildsEmptyAttachments() {
-        SteerMessage.UserChatInput msg = new SteerMessage.UserChatInput(
-                Instant.now(), null, "alice", "no attachments");
+        SteerMessage.UserChatInput msg = new SteerMessage.UserChatInput(Instant.now(), null, "alice", "no attachments");
 
         assertThat(msg.attachments()).isEmpty();
     }

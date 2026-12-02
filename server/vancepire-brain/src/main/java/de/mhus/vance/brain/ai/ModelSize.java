@@ -38,8 +38,7 @@ public enum ModelSize {
      *       unknown values keeps a typo from breaking a turn.</li>
      * </ul>
      */
-    public static ModelSize parseOrAuto(@org.jspecify.annotations.Nullable String input,
-                                        ModelSize fallback) {
+    public static ModelSize parseOrAuto(@org.jspecify.annotations.Nullable String input, ModelSize fallback) {
         if (input == null) return fallback;
         String trimmed = input.trim();
         if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("AUTO")) {

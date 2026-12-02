@@ -38,10 +38,7 @@ import org.springframework.stereotype.Service;
  * here, not an error.
  */
 @Service
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class MagratheaGateChatAnswerService {
@@ -60,36 +57,41 @@ public class MagratheaGateChatAnswerService {
      *         speaker may not answer it, or the text was not an answer — in
      *         every case nothing changed
      */
-    public boolean tryAnswer(
-            String tenantId, String workflowRunId, String text, String answeredBy) {
+    public boolean tryAnswer(String tenantId, String workflowRunId, String text, String answeredBy) {
         Optional<MaximegalonDocument> maybeItem = findOpenGateItem(tenantId, workflowRunId);
         if (maybeItem.isEmpty()) return false;
         MaximegalonDocument item = maybeItem.get();
 
         if (!mayAnswer(tenantId, item, answeredBy)) {
-            log.info("Magrathea run {} gate '{}' — '{}' may not answer it; gate stays open",
-                    workflowRunId, item.getId(), answeredBy);
+            log.info(
+                    "Magrathea run {} gate '{}' — '{}' may not answer it; gate stays open",
+                    workflowRunId,
+                    item.getId(),
+                    answeredBy);
             return false;
         }
 
         List<String> options = GateChatAnswerParser.optionsOf(item.getPayload());
-        Optional<AnswerPayload> parsed =
-                GateChatAnswerParser.parse(item.getType(), text, options, answeredBy);
+        Optional<AnswerPayload> parsed = GateChatAnswerParser.parse(item.getType(), text, options, answeredBy);
         if (parsed.isEmpty()) {
-            log.debug("Magrathea run {} gate '{}' — chat text was not readable as an answer",
-                    workflowRunId, item.getId());
+            log.debug(
+                    "Magrathea run {} gate '{}' — chat text was not readable as an answer",
+                    workflowRunId,
+                    item.getId());
             return false;
         }
 
         try {
             inboxItemService.answer(tenantId, item.getId(), parsed.get(), ResolvedBy.USER);
         } catch (RuntimeException ex) {
-            log.warn("Magrathea run {} gate '{}' — answering from chat failed: {}",
-                    workflowRunId, item.getId(), ex.toString());
+            log.warn(
+                    "Magrathea run {} gate '{}' — answering from chat failed: {}",
+                    workflowRunId,
+                    item.getId(),
+                    ex.toString());
             return false;
         }
-        log.info("Magrathea run {} gate '{}' answered from chat by '{}'",
-                workflowRunId, item.getId(), answeredBy);
+        log.info("Magrathea run {} gate '{}' answered from chat by '{}'", workflowRunId, item.getId(), answeredBy);
         return true;
     }
 
@@ -113,8 +115,7 @@ public class MagratheaGateChatAnswerService {
      * that a scheduler-authored line can close is not a gate.
      */
     private boolean mayAnswer(String tenantId, MaximegalonDocument item, String answeredBy) {
-        if (answeredBy.isBlank()
-                || de.mhus.vance.shared.session.SessionService.SYSTEM_OWNER.equals(answeredBy)) {
+        if (answeredBy.isBlank() || de.mhus.vance.shared.session.SessionService.SYSTEM_OWNER.equals(answeredBy)) {
             return false;
         }
         return permissionService.check(

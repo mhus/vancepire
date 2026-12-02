@@ -51,18 +51,22 @@ class ProjectPackConsentTest {
         for (Path root : List.of(home, project)) {
             if (root == null || !Files.exists(root)) continue;
             try (var stream = Files.walk(root)) {
-                stream.sorted(Comparator.reverseOrder())
-                        .map(Path::toFile)
-                        .forEach(java.io.File::delete);
+                stream.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(java.io.File::delete);
             }
         }
     }
 
     private LoadedPack pack(PackOrigin origin) {
         FootToolPackConfig config = new FootToolPackConfig(
-                "chrome", "mcp_server", null, null, null, null, null, null,
-                Map.of("transport", "stdio",
-                        "command", List.of("npx", "-y", "chrome-devtools-mcp@latest")));
+                "chrome",
+                "mcp_server",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                Map.of("transport", "stdio", "command", List.of("npx", "-y", "chrome-devtools-mcp@latest")));
         return new LoadedPack(config, project.resolve("foot-tools/chrome.json"), origin);
     }
 
@@ -92,7 +96,8 @@ class ProjectPackConsentTest {
         answerWith("1");
 
         assertThat(consent.isAllowed(pack(PackOrigin.PROJECT))).isTrue();
-        assertThat(trustedPacks.isTrusted(home, project, pack(PackOrigin.PROJECT))).isFalse();
+        assertThat(trustedPacks.isTrusted(home, project, pack(PackOrigin.PROJECT)))
+                .isFalse();
     }
 
     @Test
@@ -100,7 +105,8 @@ class ProjectPackConsentTest {
         answerWith("2");
 
         assertThat(consent.isAllowed(pack(PackOrigin.PROJECT))).isTrue();
-        assertThat(trustedPacks.isTrusted(home, project, pack(PackOrigin.PROJECT))).isTrue();
+        assertThat(trustedPacks.isTrusted(home, project, pack(PackOrigin.PROJECT)))
+                .isTrue();
     }
 
     @Test

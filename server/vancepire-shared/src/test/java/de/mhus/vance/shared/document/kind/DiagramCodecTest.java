@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.LinkedHashMap;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -255,10 +254,10 @@ class DiagramCodecTest {
 
     @Test
     void serializeMarkdown_nonDefaultHeader_emitsDiagramBlock() {
-        DiagramHeader header = new DiagramHeader(
-                DiagramTheme.DARK, DiagramLook.HAND_DRAWN, null, new LinkedHashMap<>());
-        DiagramDocument doc = new DiagramDocument(
-                "diagram", "mermaid", header, "flowchart TD\n  A --> B", new LinkedHashMap<>());
+        DiagramHeader header =
+                new DiagramHeader(DiagramTheme.DARK, DiagramLook.HAND_DRAWN, null, new LinkedHashMap<>());
+        DiagramDocument doc =
+                new DiagramDocument("diagram", "mermaid", header, "flowchart TD\n  A --> B", new LinkedHashMap<>());
 
         String out = DiagramCodec.serialize(doc, MD_MIME);
 
@@ -269,8 +268,8 @@ class DiagramCodecTest {
 
     @Test
     void serializeMarkdown_nonDefaultDialect_emitsDialectKey() {
-        DiagramDocument doc = new DiagramDocument(
-                "diagram", "d2", DiagramHeader.defaults(), "A -> B", new LinkedHashMap<>());
+        DiagramDocument doc =
+                new DiagramDocument("diagram", "d2", DiagramHeader.defaults(), "A -> B", new LinkedHashMap<>());
 
         String out = DiagramCodec.serialize(doc, MD_MIME);
 
@@ -280,10 +279,9 @@ class DiagramCodecTest {
 
     @Test
     void serializeJson_canonicalKeyOrder() {
-        DiagramHeader header = new DiagramHeader(
-                DiagramTheme.DARK, DiagramLook.CLASSIC, null, new LinkedHashMap<>());
-        DiagramDocument doc = new DiagramDocument(
-                "diagram", "mermaid", header, "flowchart TD\n  A --> B\n", new LinkedHashMap<>());
+        DiagramHeader header = new DiagramHeader(DiagramTheme.DARK, DiagramLook.CLASSIC, null, new LinkedHashMap<>());
+        DiagramDocument doc =
+                new DiagramDocument("diagram", "mermaid", header, "flowchart TD\n  A --> B\n", new LinkedHashMap<>());
 
         String out = DiagramCodec.serialize(doc, JSON_MIME);
 
@@ -433,8 +431,7 @@ class DiagramCodecTest {
 
     @Test
     void diagramHeaderDefaults_isDefault_isFalseWhenThemeChanged() {
-        DiagramHeader h = new DiagramHeader(
-                DiagramTheme.DARK, DiagramLook.CLASSIC, null, new LinkedHashMap<>());
+        DiagramHeader h = new DiagramHeader(DiagramTheme.DARK, DiagramLook.CLASSIC, null, new LinkedHashMap<>());
         assertThat(h.isDefault()).isFalse();
     }
 }

@@ -76,8 +76,7 @@ public class RoleChangeSupport {
                 administration.assignTenantRole(actor, ctx.tenantId(), target.subjectId(), TenantRole.USER);
                 return true;
             }
-            return administration.removeProjectRole(
-                    actor, ctx.tenantId(), target.scopeId(), target.subjectId());
+            return administration.removeProjectRole(actor, ctx.tenantId(), target.scopeId(), target.subjectId());
         });
     }
 

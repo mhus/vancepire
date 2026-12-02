@@ -73,8 +73,7 @@ public class SecurityContextFactory {
         if (!(request.getAttribute(AccessFilterBase.ATTR_CLAIMS) instanceof VanceJwtClaims claims)) {
             return null;
         }
-        boolean confined = claims.tokenType() == TokenType.INTEGRATION
-                || claims.tokenType() == TokenType.SCRIPT_RUN;
+        boolean confined = claims.tokenType() == TokenType.INTEGRATION || claims.tokenType() == TokenType.SCRIPT_RUN;
         if (!confined) {
             return null;
         }

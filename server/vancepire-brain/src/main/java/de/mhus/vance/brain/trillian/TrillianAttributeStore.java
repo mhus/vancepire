@@ -77,8 +77,7 @@ public class TrillianAttributeStore {
      */
     public Map<String, Object> load(String tenantId, String projectId, String account) {
         try {
-            Optional<DocumentDocument> doc =
-                    documentService.findByPath(tenantId, projectId, pathFor(account));
+            Optional<DocumentDocument> doc = documentService.findByPath(tenantId, projectId, pathFor(account));
             if (doc.isEmpty()) {
                 return Map.of();
             }
@@ -88,8 +87,7 @@ public class TrillianAttributeStore {
             }
             Object parsed = new Yaml().load(text);
             if (!(parsed instanceof Map<?, ?> map)) {
-                log.warn("Trillian: '{}' is not a YAML map — ignoring stored attributes",
-                        pathFor(account));
+                log.warn("Trillian: '{}' is not a YAML map — ignoring stored attributes", pathFor(account));
                 return Map.of();
             }
             Map<String, Object> out = new LinkedHashMap<>();
@@ -112,12 +110,14 @@ public class TrillianAttributeStore {
      * happened on {@code engineParams} before this is called, so a
      * failure here costs durability, not the attribute.
      */
-    public void save(String tenantId, String projectId, String account,
-            Map<String, Object> attributes) {
+    public void save(String tenantId, String projectId, String account, Map<String, Object> attributes) {
         try {
             documentService.upsertText(
-                    tenantId, projectId, pathFor(account),
-                    DOC_TITLE_PREFIX + account, TAGS,
+                    tenantId,
+                    projectId,
+                    pathFor(account),
+                    DOC_TITLE_PREFIX + account,
+                    TAGS,
                     HEADER + "\n" + dump(attributes),
                     /*createdBy*/ account,
                     WriteActor.SYSTEM);
@@ -136,11 +136,10 @@ public class TrillianAttributeStore {
      */
     public void discard(String tenantId, String projectId, String account) {
         try {
-            documentService.findByPath(tenantId, projectId, pathFor(account))
-                    .ifPresent(doc -> {
-                        documentService.delete(doc.getId(), WriteActor.SYSTEM);
-                        log.info("Trillian: removed attribute document {}", pathFor(account));
-                    });
+            documentService.findByPath(tenantId, projectId, pathFor(account)).ifPresent(doc -> {
+                documentService.delete(doc.getId(), WriteActor.SYSTEM);
+                log.info("Trillian: removed attribute document {}", pathFor(account));
+            });
         } catch (RuntimeException e) {
             log.warn("Trillian: could not remove attributes of '{}': {}", account, e.toString());
         }

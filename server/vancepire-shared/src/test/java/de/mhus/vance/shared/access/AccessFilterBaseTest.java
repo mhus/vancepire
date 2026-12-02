@@ -58,8 +58,7 @@ class AccessFilterBaseTest {
     @Test
     void allowsAccessTokenInBearerHeader() throws Exception {
         when(request.getHeader("Authorization")).thenReturn("Bearer access-jwt");
-        when(jwtService.validateToken("access-jwt"))
-                .thenReturn(Optional.of(claims("acme", "alice", TokenType.ACCESS)));
+        when(jwtService.validateToken("access-jwt")).thenReturn(Optional.of(claims("acme", "alice", TokenType.ACCESS)));
 
         filter.doFilterInternal(request, response, chain);
 
@@ -127,11 +126,10 @@ class AccessFilterBaseTest {
         // {@code vance_access} cookie automatically. Filter must accept
         // it as a Bearer-equivalent and authenticate the request.
         when(request.getHeader("Authorization")).thenReturn(null);
-        when(request.getCookies()).thenReturn(new Cookie[]{
-                new Cookie(WebUiCookies.ACCESS, "access-jwt"),
+        when(request.getCookies()).thenReturn(new Cookie[] {
+            new Cookie(WebUiCookies.ACCESS, "access-jwt"),
         });
-        when(jwtService.validateToken("access-jwt"))
-                .thenReturn(Optional.of(claims("acme", "alice", TokenType.ACCESS)));
+        when(jwtService.validateToken("access-jwt")).thenReturn(Optional.of(claims("acme", "alice", TokenType.ACCESS)));
 
         filter.doFilterInternal(request, response, chain);
 
@@ -147,8 +145,8 @@ class AccessFilterBaseTest {
         // {@code vance_access} cookie would otherwise gain full API
         // access for 30 days.
         when(request.getHeader("Authorization")).thenReturn(null);
-        when(request.getCookies()).thenReturn(new Cookie[]{
-                new Cookie(WebUiCookies.ACCESS, "refresh-jwt"),
+        when(request.getCookies()).thenReturn(new Cookie[] {
+            new Cookie(WebUiCookies.ACCESS, "refresh-jwt"),
         });
         when(jwtService.validateToken("refresh-jwt"))
                 .thenReturn(Optional.of(claims("acme", "alice", TokenType.REFRESH)));
@@ -166,8 +164,8 @@ class AccessFilterBaseTest {
         // existed. Lets a CLI override a stale browser cookie at a
         // dual-purpose endpoint.
         when(request.getHeader("Authorization")).thenReturn("Bearer header-jwt");
-        when(request.getCookies()).thenReturn(new Cookie[]{
-                new Cookie(WebUiCookies.ACCESS, "cookie-jwt"),
+        when(request.getCookies()).thenReturn(new Cookie[] {
+            new Cookie(WebUiCookies.ACCESS, "cookie-jwt"),
         });
         when(jwtService.validateToken("header-jwt"))
                 .thenReturn(Optional.of(claims("acme", "header-user", TokenType.ACCESS)));
@@ -199,7 +197,9 @@ class AccessFilterBaseTest {
     }
 
     private static VanceJwtClaims claims(String tenantId, String username, TokenType type) {
-        return VanceJwtClaims.user(username, tenantId,
+        return VanceJwtClaims.user(
+                username,
+                tenantId,
                 Instant.now().minusSeconds(60),
                 Instant.now().plusSeconds(86_400),
                 type);

@@ -21,7 +21,7 @@ class MagratheaProjectLaneManagerTest {
 
     @Test
     void idle_lane_is_evicted() throws Exception {
-        manager.submitTracked("proj-a", () -> { }).get(2, TimeUnit.SECONDS);
+        manager.submitTracked("proj-a", () -> {}).get(2, TimeUnit.SECONDS);
         assertThat(manager.laneCount()).isEqualTo(1);
 
         // Threshold in the future → the lane's last activity is "before"
@@ -61,7 +61,7 @@ class MagratheaProjectLaneManagerTest {
 
     @Test
     void recently_active_lane_is_not_evicted() {
-        manager.submit("proj-c", () -> { });
+        manager.submit("proj-c", () -> {});
 
         // Threshold in the past → last activity is after it → keep.
         manager.evictIdleLanesBefore(Instant.now().minusSeconds(60));
@@ -86,8 +86,7 @@ class MagratheaProjectLaneManagerTest {
         Future<?> outer = manager.submitTracked("proj-re", () -> {
             try {
                 // Re-entrant submit onto the SAME lane from the lane thread.
-                manager.submitTracked("proj-re", () -> innerRan.set(true))
-                        .get(2, TimeUnit.SECONDS);
+                manager.submitTracked("proj-re", () -> innerRan.set(true)).get(2, TimeUnit.SECONDS);
             } catch (Exception e) {
                 innerErr.set(e);
             }
@@ -104,8 +103,9 @@ class MagratheaProjectLaneManagerTest {
 
         Future<?> outer = manager.submitTracked("proj-rf", () -> {
             try {
-                manager.submitTracked("proj-rf",
-                        () -> { throw new IllegalStateException("boom"); })
+                manager.submitTracked("proj-rf", () -> {
+                            throw new IllegalStateException("boom");
+                        })
                         .get(2, TimeUnit.SECONDS);
             } catch (Throwable t) {
                 caught.set(t);

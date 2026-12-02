@@ -21,9 +21,7 @@ class MultipartBodyTest {
     Path tempDir;
 
     private String bodyOf(Path file, String... fields) throws IOException {
-        return new String(
-                BrainRestClientService.multipartBody("BOUND", file, "file", fields),
-                StandardCharsets.UTF_8);
+        return new String(BrainRestClientService.multipartBody("BOUND", file, "file", fields), StandardCharsets.UTF_8);
     }
 
     @Test
@@ -67,8 +65,7 @@ class MultipartBodyTest {
     void oddNumberOfFieldTokens_isRejected() throws IOException {
         Path file = Files.writeString(tempDir.resolve("a.txt"), "x");
 
-        assertThatThrownBy(() ->
-                BrainRestClientService.multipartBody("B", file, "file", "lonely"))
+        assertThatThrownBy(() -> BrainRestClientService.multipartBody("B", file, "file", "lonely"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("alternate");
     }

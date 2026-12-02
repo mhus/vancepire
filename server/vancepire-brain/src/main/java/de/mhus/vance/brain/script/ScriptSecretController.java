@@ -42,17 +42,13 @@ public class ScriptSecretController {
 
     @GetMapping("/brain/{tenant}/script/secret")
     public Map<String, Object> getSecret(
-            @PathVariable("tenant") String tenant,
-            @RequestParam("ref") String ref,
-            HttpServletRequest httpRequest) {
+            @PathVariable("tenant") String tenant, @RequestParam("ref") String ref, HttpServletRequest httpRequest) {
         if (ref == null || ref.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ref must not be blank");
         }
-        VanceJwtClaims claims =
-                (VanceJwtClaims) httpRequest.getAttribute(AccessFilterBase.ATTR_CLAIMS);
+        VanceJwtClaims claims = (VanceJwtClaims) httpRequest.getAttribute(AccessFilterBase.ATTR_CLAIMS);
         if (claims == null || claims.runId() == null || claims.projectId() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "script secret access requires a SCRIPT_RUN token");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "script secret access requires a SCRIPT_RUN token");
         }
         // Same project-READ gate as any project read; the token subject must hold it.
         authority.enforce(httpRequest, new Resource.Project(tenant, claims.projectId()), Action.READ);
@@ -69,8 +65,7 @@ public class ScriptSecretController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage(), e);
         }
         // resolved.equals(wrapped) == no substitution (unbound / non-matching ref).
-        @Nullable String value =
-                (resolved == null || resolved.isEmpty() || resolved.equals(wrapped)) ? null : resolved;
+        @Nullable String value = (resolved == null || resolved.isEmpty() || resolved.equals(wrapped)) ? null : resolved;
         if (value != null) {
             ScriptSecretAccumulator.record(claims.runId(), value);
         }

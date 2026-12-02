@@ -32,10 +32,9 @@ public class MessageDispatcher {
             String type = handler.messageType();
             MessageHandler previous = registry.put(type, handler);
             if (previous != null) {
-                throw new IllegalStateException(
-                        "Duplicate MessageHandler for type '" + type + "': "
-                                + previous.getClass().getName() + " and "
-                                + handler.getClass().getName());
+                throw new IllegalStateException("Duplicate MessageHandler for type '" + type + "': "
+                        + previous.getClass().getName() + " and "
+                        + handler.getClass().getName());
             }
         }
         this.handlers = Map.copyOf(registry);
@@ -50,16 +49,17 @@ public class MessageDispatcher {
                 waiting.complete(envelope);
                 return;
             }
-            terminal.println(Verbosity.DEBUG,
+            terminal.println(
+                    Verbosity.DEBUG,
                     "Reply for unknown request id '%s' (type=%s) — request expired or duplicate.",
-                    replyTo, envelope.getType());
+                    replyTo,
+                    envelope.getType());
             return;
         }
         MessageHandler handler = handlers.get(envelope.getType());
         if (handler == null) {
-            terminal.println(Verbosity.DEBUG,
-                    "No handler for message type '%s' (id=%s)",
-                    envelope.getType(), envelope.getId());
+            terminal.println(
+                    Verbosity.DEBUG, "No handler for message type '%s' (id=%s)", envelope.getType(), envelope.getId());
             return;
         }
         try {

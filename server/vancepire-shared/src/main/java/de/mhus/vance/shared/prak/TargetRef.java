@@ -38,8 +38,7 @@ public record TargetRef(
 
     public static TargetRef byLabels(List<String> labels, int minOverlap) {
         return new TargetRef(
-                TargetRefKind.LABELS, null, List.copyOf(labels),
-                MATCH_MODE_INTERSECT_THEN_JUDGE, minOverlap);
+                TargetRefKind.LABELS, null, List.copyOf(labels), MATCH_MODE_INTERSECT_THEN_JUDGE, minOverlap);
     }
 
     public static TargetRef byPattern(String pattern) {

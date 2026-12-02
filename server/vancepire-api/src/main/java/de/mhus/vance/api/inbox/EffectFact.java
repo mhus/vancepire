@@ -11,5 +11,4 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * cannot resolve a nested record.
  */
 @GenerateTypeScript("inbox")
-public record EffectFact(String label, String value) {
-}
+public record EffectFact(String label, String value) {}

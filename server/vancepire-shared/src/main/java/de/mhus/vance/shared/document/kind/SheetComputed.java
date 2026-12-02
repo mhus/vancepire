@@ -17,9 +17,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Spec: {@code specification/public/doc-kind-sheet.md} §6 (v2).
  */
-public record SheetComputed(
-        @Nullable String computedAt,
-        List<Value> values) {
+public record SheetComputed(@Nullable String computedAt, List<Value> values) {
 
     public SheetComputed {
         if (values == null) values = List.of();

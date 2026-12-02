@@ -87,9 +87,8 @@ public record StreamedReply(
         if (!atOutputCap()) {
             return collapseMessage;
         }
-        String cap = maxOutputTokens == null
-                ? "its output-token limit"
-                : "its output-token limit of " + maxOutputTokens;
+        String cap =
+                maxOutputTokens == null ? "its output-token limit" : "its output-token limit of " + maxOutputTokens;
         return "_The model reached " + cap + " before producing any answer or tool "
                 + "call — on a reasoning model the thinking pass can consume the whole "
                 + "budget. Retrying unchanged reproduces this. Raise `maxTokens` in the "

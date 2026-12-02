@@ -37,14 +37,14 @@ public class LanguageContextResolver {
     public String formatBlock(ThinkProcessDocument process) {
         @Nullable String userId = resolveUserId(process);
         return languageResolver.formatLanguageBlock(
-                process.getTenantId(), userId,
-                process.getProjectId(), process.getId());
+                process.getTenantId(), userId, process.getProjectId(), process.getId());
     }
 
     private @Nullable String resolveUserId(ThinkProcessDocument process) {
         String sessionId = process.getSessionId();
         if (sessionId == null || sessionId.isBlank()) return null;
-        return sessionService.findBySessionId(sessionId)
+        return sessionService
+                .findBySessionId(sessionId)
                 .map(SessionDocument::getUserId)
                 .orElse(null);
     }

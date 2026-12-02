@@ -40,16 +40,14 @@ class JeltzEngineHelpersTest {
     @Test
     void extractJson_jsonWithSurroundingProse_extractsOutermostObject() {
         String raw = "Here is the answer:\n{\"a\":1,\"b\":{\"c\":2}}\nHope that helps.";
-        assertThat(JeltzEngine.extractJson(raw))
-                .isEqualTo("{\"a\":1,\"b\":{\"c\":2}}");
+        assertThat(JeltzEngine.extractJson(raw)).isEqualTo("{\"a\":1,\"b\":{\"c\":2}}");
     }
 
     @Test
     void extractJson_noBraces_returnsTrimmedFallback() {
         // No braces means there's no JSON to find; we return the trimmed
         // text so the parse-attempt downstream produces a clean error.
-        assertThat(JeltzEngine.extractJson("  not json at all  "))
-                .isEqualTo("not json at all");
+        assertThat(JeltzEngine.extractJson("  not json at all  ")).isEqualTo("not json at all");
     }
 
     // ─── clampAttempts ──────────────────────────────────────────────────

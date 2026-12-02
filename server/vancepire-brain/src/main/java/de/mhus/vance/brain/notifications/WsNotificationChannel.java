@@ -1,11 +1,11 @@
 package de.mhus.vance.brain.notifications;
 
+import de.mhus.vance.api.session.SessionStatus;
 import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.brain.events.SessionConnectionRegistry;
 import de.mhus.vance.brain.ws.WebSocketSender;
 import de.mhus.vance.shared.session.SessionDocument;
 import de.mhus.vance.shared.session.SessionService;
-import de.mhus.vance.api.session.SessionStatus;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,24 +63,20 @@ public class WsNotificationChannel implements NotificationChannel {
                 sent++;
             } catch (IOException ioe) {
                 failed++;
-                log.warn("WsNotificationChannel: failed pushing to ws='{}': {}",
-                        ws.getId(), ioe.toString());
+                log.warn("WsNotificationChannel: failed pushing to ws='{}': {}", ws.getId(), ioe.toString());
             }
         }
         if (sent == 0) {
-            return DeliveryResult.failed(
-                    "all " + failed + " WS write(s) failed");
+            return DeliveryResult.failed("all " + failed + " WS write(s) failed");
         }
         if (failed > 0) {
-            return new DeliveryResult(DeliveryResult.Status.SENT,
-                    "partial: " + sent + " sent / " + failed + " failed");
+            return new DeliveryResult(DeliveryResult.Status.SENT, "partial: " + sent + " sent / " + failed + " failed");
         }
         return DeliveryResult.sent();
     }
 
     private List<WebSocketSession> findActiveWsSessions(NotifyEvent event) {
-        List<SessionDocument> sessions = sessionService.listForUser(
-                event.tenantId(), event.userId());
+        List<SessionDocument> sessions = sessionService.listForUser(event.tenantId(), event.userId());
         List<WebSocketSession> out = new ArrayList<>();
         for (SessionDocument s : sessions) {
             if (s.getStatus() == SessionStatus.CLOSED) continue;
@@ -88,16 +84,11 @@ public class WsNotificationChannel implements NotificationChannel {
             // recipient may not be the first registered connection.
             // We must only push to the actual recipient's socket,
             // never leak the notification onto another user's tab.
-            connectionRegistry.findForUser(s.getSessionId(), event.userId())
-                    .ifPresent(out::add);
+            connectionRegistry.findForUser(s.getSessionId(), event.userId()).ifPresent(out::add);
         }
         return out;
     }
 
     /** Wire payload for {@link MessageType#INBOX_ITEM_ADDED}. */
-    private record InboxAddedNotificationData(
-            String itemId,
-            String criticality,
-            String title,
-            String body) {}
+    private record InboxAddedNotificationData(String itemId, String criticality, String title, String body) {}
 }

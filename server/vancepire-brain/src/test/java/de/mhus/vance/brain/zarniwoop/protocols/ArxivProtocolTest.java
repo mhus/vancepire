@@ -6,8 +6,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.mhus.vance.brain.zarniwoop.protocols.SimpleHttpClient.Response;
-import de.mhus.vance.toolpack.research.ProviderAvailability;
 import de.mhus.vance.toolpack.research.ContentInline;
+import de.mhus.vance.toolpack.research.ProviderAvailability;
 import de.mhus.vance.toolpack.research.ProviderInstanceConfig;
 import de.mhus.vance.toolpack.research.SearchHit;
 import de.mhus.vance.toolpack.research.SearchModality;
@@ -22,10 +22,8 @@ import org.junit.jupiter.api.Test;
 class ArxivProtocolTest {
 
     private static final SearchScope SCOPE = SearchScope.of("acme", "alpha");
-    private static final ProviderInstanceConfig CFG = new ProviderInstanceConfig(
-            "arxiv", "arxiv",
-            "https://export.arxiv.org/api",
-            "", Map.of());
+    private static final ProviderInstanceConfig CFG =
+            new ProviderInstanceConfig("arxiv", "arxiv", "https://export.arxiv.org/api", "", Map.of());
 
     private static final String ATOM_SAMPLE = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -60,8 +58,8 @@ class ArxivProtocolTest {
                 .thenReturn(new Response(200, ATOM_SAMPLE));
         ArxivProtocol p = new ArxivProtocol(http);
 
-        SearchResult r = p.instantiate(CFG)
-                .search(SearchRequest.normal("attention", SearchModality.ACADEMIC, 5), SCOPE);
+        SearchResult r =
+                p.instantiate(CFG).search(SearchRequest.normal("attention", SearchModality.ACADEMIC, 5), SCOPE);
 
         assertThat(r.ok()).isTrue();
         assertThat(r.hits()).hasSize(1);
@@ -75,15 +73,13 @@ class ArxivProtocolTest {
                 .containsEntry("pdfUrl", "http://arxiv.org/pdf/2401.00001v1");
         assertThat(hit.content()).isNotNull();
         assertThat(hit.content().inline()).isEqualTo(ContentInline.EMBED_TEXT);
-        assertThat(hit.content().inlineText())
-                .startsWith("We revisit the attention mechanism");
+        assertThat(hit.content().inlineText()).startsWith("We revisit the attention mechanism");
     }
 
     @Test
     void search_rejects_wrong_modality() {
         ArxivProtocol p = new ArxivProtocol(mock(SimpleHttpClient.class));
-        SearchResult r = p.instantiate(CFG)
-                .search(SearchRequest.normal("q", SearchModality.WEB, 5), SCOPE);
+        SearchResult r = p.instantiate(CFG).search(SearchRequest.normal("q", SearchModality.WEB, 5), SCOPE);
         assertThat(r.ok()).isFalse();
         assertThat(r.errorMessage()).contains("not supported");
     }
@@ -92,11 +88,10 @@ class ArxivProtocolTest {
     void parser_handles_empty_feed() throws Exception {
         SimpleHttpClient http = mock(SimpleHttpClient.class);
         when(http.get(any(URI.class), any(String.class), any(Duration.class)))
-                .thenReturn(new Response(200,
-                        "<?xml version=\"1.0\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"></feed>"));
+                .thenReturn(new Response(
+                        200, "<?xml version=\"1.0\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"></feed>"));
         ArxivProtocol p = new ArxivProtocol(http);
-        SearchResult r = p.instantiate(CFG)
-                .search(SearchRequest.normal("q", SearchModality.ACADEMIC, 5), SCOPE);
+        SearchResult r = p.instantiate(CFG).search(SearchRequest.normal("q", SearchModality.ACADEMIC, 5), SCOPE);
         assertThat(r.ok()).isTrue();
         assertThat(r.hits()).isEmpty();
     }
@@ -109,10 +104,10 @@ class ArxivProtocolTest {
         // `protocol:` was therefore skipped by the dispatcher although every
         // request it would have made was well-formed. Found on a live system
         // where five of six sources sat idle for exactly this reason.
-        ProviderInstanceConfig blank = new ProviderInstanceConfig(
-                "arxiv-no-url", "arxiv", "", "", Map.of());
+        ProviderInstanceConfig blank = new ProviderInstanceConfig("arxiv-no-url", "arxiv", "", "", Map.of());
 
-        assertThat(new ArxivProtocol(mock(SimpleHttpClient.class)).instantiate(blank)
+        assertThat(new ArxivProtocol(mock(SimpleHttpClient.class))
+                        .instantiate(blank)
                         .availability(SearchScope.of("acme", "proj")))
                 .isEqualTo(ProviderAvailability.READY);
     }

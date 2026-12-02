@@ -2,12 +2,12 @@ package de.mhus.vance.brain.runs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.mhus.vance.api.runs.RunAction;
@@ -19,7 +19,6 @@ import de.mhus.vance.brain.thinkengine.ThinkEngineService;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -37,8 +36,7 @@ class ThinkProcessRunSourceTest {
     private final de.mhus.vance.shared.permission.PermissionService permissions =
             mock(de.mhus.vance.shared.permission.PermissionService.class);
     private final ThinkProcessRunSource source = new ThinkProcessRunSource(
-            processes, engines, JsonMapper.builder().build(), lifecycle, emitter,
-            sessions, permissions);
+            processes, engines, JsonMapper.builder().build(), lifecycle, emitter, sessions, permissions);
 
     // Built outside any when(...) — stubbing a mock while another stubbing
     // is open is what Mockito calls UnfinishedStubbing.
@@ -62,8 +60,7 @@ class ThinkProcessRunSourceTest {
                 .satisfies(r -> assertThat(r.getRunId()).isEqualTo("process:p1"));
 
         var asked = org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
-        verify(processes).findByProjectAndEngines(
-                eq("acme"), eq("proj"), asked.capture(), eq(10));
+        verify(processes).findByProjectAndEngines(eq("acme"), eq("proj"), asked.capture(), eq(10));
         assertThat(asked.getValue()).containsExactly("vogon");
     }
 
@@ -106,7 +103,8 @@ class ThinkProcessRunSourceTest {
         assertThat(detail.getSteps()).isEmpty();
         assertThat(detail.getChildren()).isEmpty();
         assertThat(detail.getWaitingOnInboxItemId()).isNull();
-        assertThat(detail.getLinks()).singleElement()
+        assertThat(detail.getLinks())
+                .singleElement()
                 .satisfies(l -> assertThat(l.getRel()).isEqualTo("session"));
     }
 
@@ -130,14 +128,12 @@ class ThinkProcessRunSourceTest {
 
     @Test
     void offersActionsThatFitTheState() {
-        assertThat(actionsOf(ThinkProcessStatus.RUNNING))
-                .containsExactlyInAnyOrder(RunAction.PAUSE, RunAction.STOP);
+        assertThat(actionsOf(ThinkProcessStatus.RUNNING)).containsExactlyInAnyOrder(RunAction.PAUSE, RunAction.STOP);
         // Not pausable: SessionLifecycleService only pauses what is
         // interruptible, so a PAUSE button here would do nothing at all.
         assertThat(actionsOf(ThinkProcessStatus.IDLE)).containsExactly(RunAction.STOP);
         assertThat(actionsOf(ThinkProcessStatus.BLOCKED)).containsExactly(RunAction.STOP);
-        assertThat(actionsOf(ThinkProcessStatus.PAUSED))
-                .containsExactlyInAnyOrder(RunAction.RESUME, RunAction.STOP);
+        assertThat(actionsOf(ThinkProcessStatus.PAUSED)).containsExactlyInAnyOrder(RunAction.RESUME, RunAction.STOP);
         // A session-owned hold is not the user's to lift here; offering
         // RESUME would give the same state two owners.
         assertThat(actionsOf(ThinkProcessStatus.SUSPENDED)).containsExactly(RunAction.STOP);
@@ -228,10 +224,8 @@ class ThinkProcessRunSourceTest {
         return de.mhus.vance.shared.permission.SecurityContext.user(user, "acme", List.of());
     }
 
-    private static de.mhus.vance.shared.session.SessionDocument sessionOf(
-            String owner, boolean system) {
-        de.mhus.vance.shared.session.SessionDocument s =
-                new de.mhus.vance.shared.session.SessionDocument();
+    private static de.mhus.vance.shared.session.SessionDocument sessionOf(String owner, boolean system) {
+        de.mhus.vance.shared.session.SessionDocument s = new de.mhus.vance.shared.session.SessionDocument();
         s.setSessionId("sess-1");
         s.setTenantId("acme");
         s.setProjectId("proj");

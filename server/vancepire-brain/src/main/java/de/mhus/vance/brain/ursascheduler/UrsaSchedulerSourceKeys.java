@@ -15,8 +15,7 @@ public final class UrsaSchedulerSourceKeys {
     /** Display-name pattern for the dedicated system session of a scheduler. */
     public static final String SYSTEM_SESSION_PREFIX = "_ursascheduler_";
 
-    private UrsaSchedulerSourceKeys() {
-    }
+    private UrsaSchedulerSourceKeys() {}
 
     public static String sourceFor(String schedulerName) {
         return SOURCE_PREFIX + schedulerName;

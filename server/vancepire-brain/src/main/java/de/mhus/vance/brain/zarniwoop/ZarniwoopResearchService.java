@@ -1,8 +1,8 @@
 package de.mhus.vance.brain.zarniwoop;
 
 import de.mhus.vance.brain.ai.light.LightLlmRequest;
-import de.mhus.vance.brain.prompt.UntrustedContent;
 import de.mhus.vance.brain.ai.light.LightLlmService;
+import de.mhus.vance.brain.prompt.UntrustedContent;
 import de.mhus.vance.toolpack.ToolInvocationContext;
 import de.mhus.vance.toolpack.research.DroppedHit;
 import de.mhus.vance.toolpack.research.RankedHit;
@@ -22,7 +22,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -104,13 +103,20 @@ public class ZarniwoopResearchService {
 
         // 1. PLAN ────────────────────────────────────────────────────
         ResearchPlan plan = plan(question, scope);
-        log.debug("Zarniwoop research: plan for '{}' → {} step(s), affinity={}",
-                truncate(question, 60), plan.steps().size(), plan.sourceAffinity());
+        log.debug(
+                "Zarniwoop research: plan for '{}' → {} step(s), affinity={}",
+                truncate(question, 60),
+                plan.steps().size(),
+                plan.sourceAffinity());
 
         if (plan.steps().isEmpty()) {
             return new RankedHitSet(
-                    question, List.of(), List.of(), 0,
-                    Set.of(), plan.sourceAffinity(),
+                    question,
+                    List.of(),
+                    List.of(),
+                    0,
+                    Set.of(),
+                    plan.sourceAffinity(),
                     List.of("plan-recipe produced no search steps"));
         }
 
@@ -119,8 +125,12 @@ public class ZarniwoopResearchService {
         ExecuteOutcome executed = executeAll(plan, scope, ctx);
         if (executed.hits().isEmpty()) {
             return new RankedHitSet(
-                    question, List.of(), List.of(), 0,
-                    executed.instancesUsed(), plan.sourceAffinity(),
+                    question,
+                    List.of(),
+                    List.of(),
+                    0,
+                    executed.instancesUsed(),
+                    plan.sourceAffinity(),
                     List.of("no hits — all candidate instances returned empty or failed"));
         }
 
@@ -137,15 +147,14 @@ public class ZarniwoopResearchService {
             EvaluateOutcome.HitVerdict verdict = evaluated.verdicts().get(hitId);
             if (verdict == null || "drop".equalsIgnoreCase(verdict.verdict())) {
                 dropped.add(new DroppedHit(
-                        row.hit().title(), row.hit().url(),
-                        row.hit().modality(), row.providerInstanceId(),
-                        verdict == null
-                                ? "evaluate-recipe omitted hit"
-                                : verdict.dropReason()));
+                        row.hit().title(),
+                        row.hit().url(),
+                        row.hit().modality(),
+                        row.providerInstanceId(),
+                        verdict == null ? "evaluate-recipe omitted hit" : verdict.dropReason()));
                 continue;
             }
-            double affinity = sourceAffinityFor(
-                    plan.sourceAffinity(), row.hit().modality(), row.providerInstanceId());
+            double affinity = sourceAffinityFor(plan.sourceAffinity(), row.hit().modality(), row.providerInstanceId());
             double finalScore = verdict.relevanceScore() * affinity;
             kept.add(new RankedHit(
                     row.hit().title(),
@@ -215,9 +224,7 @@ public class ZarniwoopResearchService {
                 if (num < 1) num = 1;
                 if (num > 10) num = 10;
                 steps.add(new ResearchPlan.Step(
-                        modality, query.trim(),
-                        StringUtils.isBlank(pin) ? null : pin.trim(),
-                        num));
+                        modality, query.trim(), StringUtils.isBlank(pin) ? null : pin.trim(), num));
                 if (steps.size() >= MAX_PARALLEL_STEPS) break;
             }
         }
@@ -274,14 +281,17 @@ public class ZarniwoopResearchService {
         int parallelism = Math.min(plan.steps().size(), MAX_PARALLEL_STEPS);
         ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, parallelism));
         try {
-            List<CompletableFuture<SearchResult>> futures = new ArrayList<>(plan.steps().size());
+            List<CompletableFuture<SearchResult>> futures =
+                    new ArrayList<>(plan.steps().size());
             for (ResearchPlan.Step step : plan.steps()) {
                 SearchRequest req = stepRequest(step);
-                futures.add(CompletableFuture.supplyAsync(
-                        () -> zarniwoopService.search(req, scope, ctx), pool)
+                futures.add(CompletableFuture.supplyAsync(() -> zarniwoopService.search(req, scope, ctx), pool)
                         .exceptionally(t -> {
-                            log.warn("Zarniwoop research: step '{}/{}' failed: {}",
-                                    step.modality(), step.query(), t.toString());
+                            log.warn(
+                                    "Zarniwoop research: step '{}/{}' failed: {}",
+                                    step.modality(),
+                                    step.query(),
+                                    t.toString());
                             return null;
                         }));
             }
@@ -296,8 +306,7 @@ public class ZarniwoopResearchService {
                 instancesUsed.add(result.providerInstanceId());
                 for (SearchHit hit : result.hits()) {
                     String key = hit.url();
-                    deduped.putIfAbsent(key,
-                            new HitWithKey(hit, result.providerInstanceId()));
+                    deduped.putIfAbsent(key, new HitWithKey(hit, result.providerInstanceId()));
                 }
             }
             // Stable hitId per surviving entry. The evaluate-recipe
@@ -314,20 +323,15 @@ public class ZarniwoopResearchService {
     }
 
     private static SearchRequest stepRequest(ResearchPlan.Step step) {
-        SearchTier tier = StringUtils.isBlank(step.pinnedInstanceId())
-                ? SearchTier.NORMAL
-                : SearchTier.EXPERT;
+        SearchTier tier = StringUtils.isBlank(step.pinnedInstanceId()) ? SearchTier.NORMAL : SearchTier.EXPERT;
         return new SearchRequest(
-                step.query(), step.modality(), tier, step.num(),
-                null, step.pinnedInstanceId(), Map.of());
+                step.query(), step.modality(), tier, step.num(), null, step.pinnedInstanceId(), Map.of());
     }
 
     // ─── evaluate ────────────────────────────────────────────────────
 
     @SuppressWarnings("unchecked")
-    private EvaluateOutcome evaluate(String question,
-                                     Map<String, HitWithKey> hits,
-                                     SearchScope scope) {
+    private EvaluateOutcome evaluate(String question, Map<String, HitWithKey> hits, SearchScope scope) {
         // Build the hit table the recipe sees. Each row carries the
         // hitId the recipe must echo back in its verdict.
         List<Map<String, Object>> hitRows = new ArrayList<>(hits.size());
@@ -385,11 +389,15 @@ public class ZarniwoopResearchService {
                 Double score = toDouble(rawVerdict.get("relevanceScore"));
                 String reason = stringField(rawVerdict, "dropReason");
                 String note = stringField(rawVerdict, "relevanceNote");
-                verdicts.put(hitId, new EvaluateOutcome.HitVerdict(
-                        score == null ? 0.0 : clamp01(score),
-                        StringUtils.isBlank(verdict) ? "keep" : verdict.trim().toLowerCase(Locale.ROOT),
-                        StringUtils.isBlank(reason) ? null : reason.trim(),
-                        StringUtils.isBlank(note) ? null : note.trim()));
+                verdicts.put(
+                        hitId,
+                        new EvaluateOutcome.HitVerdict(
+                                score == null ? 0.0 : clamp01(score),
+                                StringUtils.isBlank(verdict)
+                                        ? "keep"
+                                        : verdict.trim().toLowerCase(Locale.ROOT),
+                                StringUtils.isBlank(reason) ? null : reason.trim(),
+                                StringUtils.isBlank(note) ? null : note.trim()));
             }
         }
 
@@ -407,16 +415,13 @@ public class ZarniwoopResearchService {
 
     // ─── shared helpers ──────────────────────────────────────────────
 
-    private static double sourceAffinityFor(Map<String, Double> affinity,
-                                            SearchModality modality,
-                                            String instanceId) {
+    private static double sourceAffinityFor(Map<String, Double> affinity, SearchModality modality, String instanceId) {
         if (affinity == null || affinity.isEmpty()) return 1.0;
         // The plan can key affinity per "instance:<id>" or
         // per "modality:<name>"; instance wins when both apply.
         Double byInstance = affinity.get("instance:" + instanceId);
         if (byInstance != null) return byInstance;
-        Double byModality = affinity.get("modality:"
-                + modality.name().toLowerCase(Locale.ROOT));
+        Double byModality = affinity.get("modality:" + modality.name().toLowerCase(Locale.ROOT));
         if (byModality != null) return byModality;
         return 1.0;
     }
@@ -444,7 +449,11 @@ public class ZarniwoopResearchService {
         Object raw = map.get(key);
         if (raw instanceof Number n) return n.intValue();
         if (raw instanceof String s && !StringUtils.isBlank(s)) {
-            try { return Integer.parseInt(s.trim()); } catch (NumberFormatException ignored) { /* fall through */ }
+            try {
+                return Integer.parseInt(s.trim());
+            } catch (NumberFormatException ignored) {
+                /* fall through */
+            }
         }
         return fallback;
     }
@@ -471,22 +480,24 @@ public class ZarniwoopResearchService {
     // ─── internal records ────────────────────────────────────────────
 
     record ResearchPlan(List<Step> steps, Map<String, Double> sourceAffinity, int minResults) {
-        record Step(SearchModality modality, String query,
-                    @Nullable String pinnedInstanceId, int num) { }
+        record Step(
+                SearchModality modality,
+                String query,
+                @Nullable String pinnedInstanceId,
+                int num) {}
     }
 
-    record HitWithKey(SearchHit hit, String providerInstanceId) { }
+    record HitWithKey(SearchHit hit, String providerInstanceId) {}
 
-    record ExecuteOutcome(Map<String, HitWithKey> hits, Set<String> instancesUsed) { }
+    record ExecuteOutcome(Map<String, HitWithKey> hits, Set<String> instancesUsed) {}
 
-    record EvaluateOutcome(
-            Map<String, HitVerdict> verdicts,
-            List<DroppedHit> dropped,
-            List<String> gaps) {
+    record EvaluateOutcome(Map<String, HitVerdict> verdicts, List<DroppedHit> dropped, List<String> gaps) {
 
-        record HitVerdict(double relevanceScore, String verdict,
-                          @Nullable String dropReason,
-                          @Nullable String relevanceNote) { }
+        record HitVerdict(
+                double relevanceScore,
+                String verdict,
+                @Nullable String dropReason,
+                @Nullable String relevanceNote) {}
 
         static EvaluateOutcome failsafeKeepAll(Set<String> hitIds) {
             Map<String, HitVerdict> v = new HashMap<>();
@@ -498,5 +509,7 @@ public class ZarniwoopResearchService {
     }
 
     /** Used by tests to peek at the recipe wiring. */
-    static Map<String, Object> emptySchema() { return EMPTY_SCHEMA; }
+    static Map<String, Object> emptySchema() {
+        return EMPTY_SCHEMA;
+    }
 }

@@ -31,8 +31,7 @@ class EngineLifecycleProgressListenerTest {
         thinkProcessService = mock(ThinkProcessService.class);
         progressEmitter = mock(ProgressEmitter.class);
         llmCallTracker = mock(LlmCallTracker.class);
-        listener = new EngineLifecycleProgressListener(
-                thinkProcessService, progressEmitter, llmCallTracker);
+        listener = new EngineLifecycleProgressListener(thinkProcessService, progressEmitter, llmCallTracker);
     }
 
     @Test
@@ -47,8 +46,8 @@ class EngineLifecycleProgressListenerTest {
     @Test
     void nonClosedTransition_doesNotForget() {
         when(thinkProcessService.findById("p-1"))
-                .thenReturn(Optional.of(ThinkProcessDocument.builder()
-                        .id("p-1").name("worker").build()));
+                .thenReturn(Optional.of(
+                        ThinkProcessDocument.builder().id("p-1").name("worker").build()));
 
         listener.onStatusChanged(event(ThinkProcessStatus.RUNNING, ThinkProcessStatus.PAUSED));
 
@@ -62,8 +61,7 @@ class EngineLifecycleProgressListenerTest {
         verify(llmCallTracker, never()).forget(any());
     }
 
-    private static ThinkProcessStatusChangedEvent event(
-            ThinkProcessStatus prior, ThinkProcessStatus next) {
+    private static ThinkProcessStatusChangedEvent event(ThinkProcessStatus prior, ThinkProcessStatus next) {
         return new ThinkProcessStatusChangedEvent("p-1", "t", "s", null, prior, next);
     }
 }

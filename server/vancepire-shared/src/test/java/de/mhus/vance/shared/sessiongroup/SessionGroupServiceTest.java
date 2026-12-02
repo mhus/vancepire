@@ -43,7 +43,12 @@ class SessionGroupServiceTest {
 
     private SessionGroupDocument group(String name, int sortIndex) {
         return SessionGroupDocument.builder()
-                .tenantId(T).projectId(P).userId(U).name(name).sortIndex(sortIndex).build();
+                .tenantId(T)
+                .projectId(P)
+                .userId(U)
+                .name(name)
+                .sortIndex(sortIndex)
+                .build();
     }
 
     @Test
@@ -107,7 +112,9 @@ class SessionGroupServiceTest {
         // Then add to the target group.
         ArgumentCaptor<Update> add = ArgumentCaptor.forClass(Update.class);
         verify(mongoTemplate).updateFirst(any(Query.class), add.capture(), eq(SessionGroupDocument.class));
-        assertThat(add.getValue().getUpdateObject().toJson()).contains("$addToSet").contains("sess_1");
+        assertThat(add.getValue().getUpdateObject().toJson())
+                .contains("$addToSet")
+                .contains("sess_1");
     }
 
     @Test
@@ -141,8 +148,10 @@ class SessionGroupServiceTest {
         verify(mongoTemplate).updateMulti(query.capture(), update.capture(), eq(SessionGroupDocument.class));
         String queryJson = query.getValue().getQueryObject().toJson();
         assertThat(queryJson).contains(T).contains(P);
-        assertThat(queryJson).doesNotContain("userId");  // project-wide, not user-scoped
-        assertThat(update.getValue().getUpdateObject().toJson()).contains("$pull").contains("sess_1");
+        assertThat(queryJson).doesNotContain("userId"); // project-wide, not user-scoped
+        assertThat(update.getValue().getUpdateObject().toJson())
+                .contains("$pull")
+                .contains("sess_1");
     }
 
     @Test
@@ -155,7 +164,7 @@ class SessionGroupServiceTest {
 
         service.reorder(T, P, U, List.of("b", "unknown", "a"));
 
-        assertThat(b.getSortIndex()).isZero();  // position 0
-        assertThat(a.getSortIndex()).isEqualTo(1);  // position 2, but "unknown" skipped so index 1
+        assertThat(b.getSortIndex()).isZero(); // position 0
+        assertThat(a.getSortIndex()).isEqualTo(1); // position 2, but "unknown" skipped so index 1
     }
 }

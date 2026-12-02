@@ -49,9 +49,11 @@ public class UrsaHookDocumentListener {
             // registration reacts to events and spawns work, so it must only
             // exist on the server that activated the project — the router now
             // refreshes the writing server regardless of ownership.
-            log.debug("UrsaHookDocumentListener: '{}/{}' is not active on this server — "
-                            + "ignoring change to '{}'",
-                    event.tenantId(), event.projectId(), path);
+            log.debug(
+                    "UrsaHookDocumentListener: '{}/{}' is not active on this server — " + "ignoring change to '{}'",
+                    event.tenantId(),
+                    event.projectId(),
+                    path);
             return;
         }
         UrsaHookLoader.ParsedPath parsed = UrsaHookLoader.parsePath(path);
@@ -63,17 +65,20 @@ public class UrsaHookDocumentListener {
             // forward-compat hook for a future event. Log + drop; the
             // next deploy that knows the event will pick it up on its
             // own bootstrap.
-            log.debug("UrsaHookDocumentListener: unknown event name '{}' in path '{}' — ignoring",
-                    parsed.event(), path);
+            log.debug(
+                    "UrsaHookDocumentListener: unknown event name '{}' in path '{}' — ignoring", parsed.event(), path);
             return;
         }
         try {
-            hookService.refreshOne(
-                    event.tenantId(), event.projectId(), wireEvent, parsed.hookName());
+            hookService.refreshOne(event.tenantId(), event.projectId(), wireEvent, parsed.hookName());
         } catch (RuntimeException ex) {
-            log.warn("UrsaHookDocumentListener: refreshOne failed for '{}/{}/{}/{}': {}",
-                    event.tenantId(), event.projectId(),
-                    parsed.event(), parsed.hookName(), ex.toString());
+            log.warn(
+                    "UrsaHookDocumentListener: refreshOne failed for '{}/{}/{}/{}': {}",
+                    event.tenantId(),
+                    event.projectId(),
+                    parsed.event(),
+                    parsed.hookName(),
+                    ex.toString());
         }
     }
 

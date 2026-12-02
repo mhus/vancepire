@@ -42,8 +42,7 @@ class SteerMessageCodecActiveInboxTest {
         assertThat(encoded.getActiveInbox().getThreadId()).isEqualTo("t1");
         assertThat(encoded.getActiveInbox().getMessageId()).isEqualTo("m7");
 
-        SteerMessage.UserChatInput decoded =
-                (SteerMessage.UserChatInput) SteerMessageCodec.toMessage(encoded);
+        SteerMessage.UserChatInput decoded = (SteerMessage.UserChatInput) SteerMessageCodec.toMessage(encoded);
 
         assertThat(decoded.activeInbox()).isNotNull();
         assertThat(decoded.activeInbox().getThreadId()).isEqualTo("t1");
@@ -53,12 +52,19 @@ class SteerMessageCodecActiveInboxTest {
     @Test
     void encodeDecode_threadWithoutPickedMessage_keepsMessageIdNull() {
         SteerMessage.UserChatInput original = new SteerMessage.UserChatInput(
-                Instant.now(), null, "wile.coyote", null, "and this thread?",
-                List.of(), false, null, null,
+                Instant.now(),
+                null,
+                "wile.coyote",
+                null,
+                "and this thread?",
+                List.of(),
+                false,
+                null,
+                null,
                 ActiveInboxContext.builder().threadId("t1").build());
 
-        SteerMessage.UserChatInput decoded = (SteerMessage.UserChatInput)
-                SteerMessageCodec.toMessage(SteerMessageCodec.toDocument(original));
+        SteerMessage.UserChatInput decoded =
+                (SteerMessage.UserChatInput) SteerMessageCodec.toMessage(SteerMessageCodec.toDocument(original));
 
         assertThat(decoded.activeInbox()).isNotNull();
         assertThat(decoded.activeInbox().getThreadId()).isEqualTo("t1");
@@ -70,8 +76,7 @@ class SteerMessageCodecActiveInboxTest {
         // The ten-argument constructor is what every other call site uses; it
         // must keep meaning "no inbox hint" rather than an empty one.
         SteerMessage.UserChatInput original = new SteerMessage.UserChatInput(
-                Instant.now(), null, "wile.coyote", null, "hi",
-                List.of(), false, null, null);
+                Instant.now(), null, "wile.coyote", null, "hi", List.of(), false, null, null);
 
         assertThat(SteerMessageCodec.toDocument(original).getActiveInbox()).isNull();
     }
@@ -85,8 +90,7 @@ class SteerMessageCodecActiveInboxTest {
                 .content("hi")
                 .build();
 
-        SteerMessage.UserChatInput decoded =
-                (SteerMessage.UserChatInput) SteerMessageCodec.toMessage(legacy);
+        SteerMessage.UserChatInput decoded = (SteerMessage.UserChatInput) SteerMessageCodec.toMessage(legacy);
 
         assertThat(decoded.activeInbox()).isNull();
     }

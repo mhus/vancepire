@@ -24,8 +24,8 @@ public interface ToolBus {
 
     /** No-op bus that always rejects invocations. Useful as a default. */
     ToolBus NOOP = (name, params) -> {
-        throw new ToolException("ToolBus.NOOP cannot dispatch '" + name + "' — "
-                + "no sibling-tool surface bound for this invocation");
+        throw new ToolException(
+                "ToolBus.NOOP cannot dispatch '" + name + "' — " + "no sibling-tool surface bound for this invocation");
     };
 
     /**

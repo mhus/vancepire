@@ -23,9 +23,8 @@ import org.junit.jupiter.api.Test;
  */
 class HelloScriptUnitTest {
 
-    private static final Path GREET_JS = Path.of(
-            "../qa/kits/hello-script-kit/documents/_vance/skills/"
-                    + "hello-script/scripts/greet.js");
+    private static final Path GREET_JS =
+            Path.of("../qa/kits/hello-script-kit/documents/_vance/skills/" + "hello-script/scripts/greet.js");
 
     @Test
     void greet_returns_marker_with_uppercased_name() throws Exception {

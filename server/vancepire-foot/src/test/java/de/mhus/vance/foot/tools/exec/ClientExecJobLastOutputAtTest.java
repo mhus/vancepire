@@ -38,8 +38,6 @@ class ClientExecJobLastOutputAtTest {
     }
 
     private ClientExecJob newJob() {
-        return new ClientExecJob(
-                "id-1", "echo hi",
-                Path.of("stdout.log"), Path.of("stderr.log"));
+        return new ClientExecJob("id-1", "echo hi", Path.of("stdout.log"), Path.of("stderr.log"));
     }
 }

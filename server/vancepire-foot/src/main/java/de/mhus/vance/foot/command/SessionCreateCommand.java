@@ -22,9 +22,7 @@ public class SessionCreateCommand implements SlashCommand {
     private final SessionService sessions;
     private final ChatTerminal terminal;
 
-    public SessionCreateCommand(ConnectionService connection,
-                                SessionService sessions,
-                                ChatTerminal terminal) {
+    public SessionCreateCommand(ConnectionService connection, SessionService sessions, ChatTerminal terminal) {
         this.connection = connection;
         this.sessions = sessions;
         this.terminal = terminal;
@@ -59,8 +57,7 @@ public class SessionCreateCommand implements SlashCommand {
                 Duration.ofSeconds(10));
 
         sessions.bind(response.getSessionId(), response.getProjectId());
-        terminal.info("Session created: " + response.getSessionId()
-                + " (project=" + response.getProjectId() + ")");
+        terminal.info("Session created: " + response.getSessionId() + " (project=" + response.getProjectId() + ")");
 
         // Auto-pick the brain-bootstrapped chat-process as active so
         // free-text input from the REPL routes there immediately —
@@ -69,8 +66,7 @@ public class SessionCreateCommand implements SlashCommand {
         String chatProcessName = response.getChatProcessName();
         if (chatProcessName != null && !chatProcessName.isBlank()) {
             sessions.setActiveProcess(chatProcessName);
-            terminal.info("Active process: " + chatProcessName
-                    + " (engine=" + response.getChatEngine() + ")");
+            terminal.info("Active process: " + chatProcessName + " (engine=" + response.getChatEngine() + ")");
         }
     }
 }

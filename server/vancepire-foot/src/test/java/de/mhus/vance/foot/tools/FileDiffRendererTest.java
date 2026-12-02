@@ -75,9 +75,11 @@ class FileDiffRendererTest {
         // The hunk should contain exactly one REMOVE and 6 CONTEXT lines.
         var hunk = hunks.get(0);
         long ctxCount = ops.subList(hunk.startOp, hunk.endOp).stream()
-                .filter(o -> o.type.name().equals("CONTEXT")).count();
+                .filter(o -> o.type.name().equals("CONTEXT"))
+                .count();
         long removeCount = ops.subList(hunk.startOp, hunk.endOp).stream()
-                .filter(o -> o.type.name().equals("REMOVE")).count();
+                .filter(o -> o.type.name().equals("REMOVE"))
+                .count();
         assertThat(removeCount).isEqualTo(1);
         assertThat(ctxCount).isEqualTo(6);
     }

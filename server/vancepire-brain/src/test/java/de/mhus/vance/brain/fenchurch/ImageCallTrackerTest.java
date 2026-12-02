@@ -1,7 +1,5 @@
 package de.mhus.vance.brain.fenchurch;
 
-import de.mhus.vance.shared.fenchurch.ImageCallRecord;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -11,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.mhus.vance.shared.fenchurch.ImageCallRecord;
 import de.mhus.vance.shared.home.HomeBootstrapService;
 import de.mhus.vance.shared.metric.MetricService;
 import de.mhus.vance.shared.settings.SettingService;
@@ -44,8 +43,7 @@ class ImageCallTrackerTest {
     @Test
     void no_limits_configured_returns_ok() {
         // settingService returns null for both daily and monthly
-        assertThat(tracker.checkQuota(TENANT, USER, PROJECT, null))
-                .isEqualTo(ImageCallTracker.Verdict.OK);
+        assertThat(tracker.checkQuota(TENANT, USER, PROJECT, null)).isEqualTo(ImageCallTracker.Verdict.OK);
     }
 
     @Test
@@ -105,9 +103,13 @@ class ImageCallTrackerTest {
         tracker.recordCall(record);
 
         verify(repository).save(record);
-        verify(metricService).counter(eq("vance.fenchurch.calls"),
-                eq("outcome"), eq("success"),
-                eq("model"), eq("default:image-high"));
+        verify(metricService)
+                .counter(
+                        eq("vance.fenchurch.calls"),
+                        eq("outcome"),
+                        eq("success"),
+                        eq("model"),
+                        eq("default:image-high"));
         verify(counter).increment();
     }
 
@@ -122,9 +124,13 @@ class ImageCallTrackerTest {
 
         tracker.recordCall(record);
 
-        verify(metricService).counter(eq("vance.fenchurch.calls"),
-                eq("outcome"), eq("provider_error"),
-                eq("model"), eq("openai:gpt-image-1"));
+        verify(metricService)
+                .counter(
+                        eq("vance.fenchurch.calls"),
+                        eq("outcome"),
+                        eq("provider_error"),
+                        eq("model"),
+                        eq("openai:gpt-image-1"));
     }
 
     @Test
@@ -146,8 +152,7 @@ class ImageCallTrackerTest {
         ImageCallTracker.Reservation r = tracker.reserve(TENANT, USER, PROJECT, null);
 
         assertThat(r).isInstanceOf(ImageCallTracker.Granted.class);
-        org.mockito.ArgumentCaptor<ImageCallRecord> cap =
-                org.mockito.ArgumentCaptor.forClass(ImageCallRecord.class);
+        org.mockito.ArgumentCaptor<ImageCallRecord> cap = org.mockito.ArgumentCaptor.forClass(ImageCallRecord.class);
         verify(repository).save(cap.capture());
         assertThat(cap.getValue().getOutcome()).isEqualTo(ImageCallTracker.OUTCOME_PENDING);
         verify(repository, never()).delete(any(ImageCallRecord.class));
@@ -176,8 +181,7 @@ class ImageCallTrackerTest {
         when(repository.countByTenantIdAndAtGreaterThanEqual(eq(TENANT), any(Instant.class)))
                 .thenReturn(10L);
 
-        assertThat(tracker.reserve(TENANT, USER, PROJECT, null))
-                .isInstanceOf(ImageCallTracker.Granted.class);
+        assertThat(tracker.reserve(TENANT, USER, PROJECT, null)).isInstanceOf(ImageCallTracker.Granted.class);
         verify(repository, never()).delete(any(ImageCallRecord.class));
     }
 
@@ -186,14 +190,13 @@ class ImageCallTrackerTest {
         ImageCallTracker.Reservation r = tracker.reserve(TENANT, USER, PROJECT, null);
 
         assertThat(r).isInstanceOf(ImageCallTracker.Granted.class);
-        verify(repository, never())
-                .countByTenantIdAndAtGreaterThanEqual(any(), any(Instant.class));
+        verify(repository, never()).countByTenantIdAndAtGreaterThanEqual(any(), any(Instant.class));
     }
 
     private void stubLimit(String key, String value) {
         when(settingService.getStringValue(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT),
-                eq(HomeBootstrapService.TENANT_PROJECT_NAME), eq(key)))
+                        eq(TENANT), eq(SettingService.SCOPE_PROJECT),
+                        eq(HomeBootstrapService.TENANT_PROJECT_NAME), eq(key)))
                 .thenReturn(value);
     }
 }

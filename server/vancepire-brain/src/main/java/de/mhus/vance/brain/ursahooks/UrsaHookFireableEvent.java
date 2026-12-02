@@ -18,11 +18,7 @@ import java.util.Map;
  * publishing.
  */
 public record UrsaHookFireableEvent(
-        String tenantId,
-        String projectId,
-        UrsaHookEventName event,
-        Instant firedAt,
-        Map<String, Object> payload) {
+        String tenantId, String projectId, UrsaHookEventName event, Instant firedAt, Map<String, Object> payload) {
 
     public UrsaHookFireableEvent {
         if (firedAt == null) {
@@ -34,10 +30,7 @@ public record UrsaHookFireableEvent(
     }
 
     public static UrsaHookFireableEvent of(
-            String tenantId,
-            String projectId,
-            UrsaHookEventName event,
-            Map<String, Object> payload) {
+            String tenantId, String projectId, UrsaHookEventName event, Map<String, Object> payload) {
         return new UrsaHookFireableEvent(tenantId, projectId, event, Instant.now(), payload);
     }
 }

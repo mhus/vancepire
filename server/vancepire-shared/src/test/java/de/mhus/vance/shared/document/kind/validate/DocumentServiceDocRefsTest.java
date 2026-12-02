@@ -33,10 +33,13 @@ class DocumentServiceDocRefsTest {
 
     private void stubContent(String path, String yaml) {
         DocumentDocument doc = DocumentDocument.builder()
-                .tenantId("acme").projectId("proj").path(path).build();
+                .tenantId("acme")
+                .projectId("proj")
+                .path(path)
+                .build();
         when(documentService.findByPath("acme", "proj", path)).thenReturn(Optional.of(doc));
-        when(documentService.loadContent(any())).thenReturn(
-                new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8)));
+        when(documentService.loadContent(any()))
+                .thenReturn(new ByteArrayInputStream(yaml.getBytes(StandardCharsets.UTF_8)));
     }
 
     @Test

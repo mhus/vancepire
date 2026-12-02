@@ -25,10 +25,12 @@ public class ClientFileDeleteTool implements ClientTool {
 
     private static final Map<String, Object> SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    "path", Map.of(
-                            "type", "string",
-                            "description", "Absolute or working-dir relative file path.")),
+            "properties",
+                    Map.of(
+                            "path",
+                            Map.of(
+                                    "type", "string",
+                                    "description", "Absolute or working-dir relative file path.")),
             "required", List.of("path"));
 
     @Override

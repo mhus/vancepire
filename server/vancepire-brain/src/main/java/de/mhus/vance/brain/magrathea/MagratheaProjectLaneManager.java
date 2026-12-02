@@ -29,10 +29,7 @@ import org.springframework.stereotype.Component;
  * to shut down (code-review Phase 2).
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @Slf4j
 public class MagratheaProjectLaneManager {
 
@@ -53,8 +50,7 @@ public class MagratheaProjectLaneManager {
         // .get(), so submitting would dead-lock (code-review-2 B2). We are
         // already on the lane, so serialization is held — run inline.
         if (MagratheaProjectLane.isCurrentThreadOnLane(projectId)) {
-            java.util.concurrent.CompletableFuture<Object> done =
-                    new java.util.concurrent.CompletableFuture<>();
+            java.util.concurrent.CompletableFuture<Object> done = new java.util.concurrent.CompletableFuture<>();
             try {
                 work.run();
                 done.complete(null);

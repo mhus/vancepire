@@ -144,8 +144,7 @@ class ProjectLifecycleBringTest {
     @Test
     void desiredStateChangedWhileStarting_surfacesTheConflict() {
         givenStored(ProjectStatus.SUSPENDED);
-        when(projectService.findByTenantAndName(TENANT, PROJECT))
-                .thenReturn(Optional.of(doc(ProjectStatus.SUSPENDED)));
+        when(projectService.findByTenantAndName(TENANT, PROJECT)).thenReturn(Optional.of(doc(ProjectStatus.SUSPENDED)));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.bring(TENANT, PROJECT))
                 .isInstanceOf(ProjectService.ProjectStatusConflictException.class);

@@ -2,9 +2,9 @@ package de.mhus.vance.brain.ai.openai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@link ToolCallContentHttpClient#normalizeRequestBody}: the
@@ -116,13 +116,15 @@ class ToolCallContentHttpClientTest {
         assertThat(message(out, 0).get("content").asString()).isEqualTo("You are Frankie.");
         assertThat(message(out, 2).get("content").asString()).isEqualTo("Reading now.");
         assertThat(message(out, 3).has("content")).isFalse();
-        assertThat(message(out, 3).get("tool_calls").get(0).get("id").asString()).isEqualTo("b");
+        assertThat(message(out, 3).get("tool_calls").get(0).get("id").asString())
+                .isEqualTo("b");
     }
 
     @Test
     void nonJsonOrNoMessages_passesThroughUnchanged() {
         assertThat(ToolCallContentHttpClient.normalizeRequestBody("not json {")).isNull();
-        assertThat(ToolCallContentHttpClient.normalizeRequestBody("{\"model\":\"x\"}")).isNull();
+        assertThat(ToolCallContentHttpClient.normalizeRequestBody("{\"model\":\"x\"}"))
+                .isNull();
         assertThat(ToolCallContentHttpClient.normalizeRequestBody("")).isNull();
         assertThat(ToolCallContentHttpClient.normalizeRequestBody(null)).isNull();
     }
@@ -166,8 +168,8 @@ class ToolCallContentHttpClientTest {
         // no literal whitespace, so a filter keyed on the content value
         // would miss it and hand GLM back the 400 this class exists to
         // prevent.
-        String body = "{\"messages\":[{\"role\":\"assistant\",\"content\":\"\\n\","
-                + "\"tool_calls\":[{\"id\":\"a\"}]}]}";
+        String body =
+                "{\"messages\":[{\"role\":\"assistant\",\"content\":\"\\n\"," + "\"tool_calls\":[{\"id\":\"a\"}]}]}";
         String out = ToolCallContentHttpClient.normalizeRequestBody(body);
 
         assertThat(out).isNotNull();
@@ -176,8 +178,8 @@ class ToolCallContentHttpClientTest {
 
     @Test
     void spacedSerialisation_isStillRecognised() {
-        String body = "{\"messages\":[{\"role\": \"assistant\", \"content\": null, "
-                + "\"tool_calls\": [{\"id\": \"a\"}]}]}";
+        String body =
+                "{\"messages\":[{\"role\": \"assistant\", \"content\": null, " + "\"tool_calls\": [{\"id\": \"a\"}]}]}";
         String out = ToolCallContentHttpClient.normalizeRequestBody(body);
 
         assertThat(out).isNotNull();

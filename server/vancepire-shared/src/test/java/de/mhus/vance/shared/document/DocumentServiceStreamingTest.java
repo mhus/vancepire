@@ -16,7 +16,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import org.bson.Document;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,9 +52,14 @@ class DocumentServiceStreamingTest {
         when(headerParser.parse(any(), any())).thenReturn(Optional.empty());
         when(headerParser.parseStream(any(), any())).thenReturn(Optional.empty());
         service = new DocumentService(
-                repository, storageService, mongoTemplate,
-                resourcePatternResolver, headerParser,
-                archiveService, settingService, DocTestSupport.permissionProvider());
+                repository,
+                storageService,
+                mongoTemplate,
+                resourcePatternResolver,
+                headerParser,
+                archiveService,
+                settingService,
+                DocTestSupport.permissionProvider());
         ReflectionTestUtils.setField(service, "compressionEnabled", true);
         ReflectionTestUtils.setField(service, "compressionThreshold", 1000);
     }
@@ -80,8 +84,8 @@ class DocumentServiceStreamingTest {
         String body = "lorem ipsum ".repeat(1000);
         byte[] sourceBytes = body.getBytes(StandardCharsets.UTF_8);
 
-        DocumentService.ContentWriteResult write = service.streamingStoreContent(
-                "t1", "p1", "big.txt", new ByteArrayInputStream(sourceBytes));
+        DocumentService.ContentWriteResult write =
+                service.streamingStoreContent("t1", "p1", "big.txt", new ByteArrayInputStream(sourceBytes));
 
         assertThat(write.compressed()).isTrue();
         assertThat(write.originalSize()).isEqualTo(sourceBytes.length);
@@ -91,8 +95,12 @@ class DocumentServiceStreamingTest {
         // Verify the doc-level decompression works via loadContent — emulate
         // the document by hand-rolling a minimal DocumentDocument.
         DocumentDocument doc = DocumentDocument.builder()
-                .id("d1").tenantId("t1").projectId("p1").path("big.txt")
-                .storageId(write.storageId()).compressed(true)
+                .id("d1")
+                .tenantId("t1")
+                .projectId("p1")
+                .path("big.txt")
+                .storageId(write.storageId())
+                .compressed(true)
                 .size(write.originalSize())
                 .build();
         byte[] roundTripped = readAll(service.loadContent(doc));
@@ -110,8 +118,7 @@ class DocumentServiceStreamingTest {
         long totalBytes = 64L * 1024L * 1024L;
         InputStream giant = new RepeatingByteStream((byte) 'x', totalBytes);
 
-        DocumentService.ContentWriteResult write = service.streamingStoreContent(
-                "t1", "p1", "giant.txt", giant);
+        DocumentService.ContentWriteResult write = service.streamingStoreContent("t1", "p1", "giant.txt", giant);
 
         assertThat(write.compressed()).isTrue();
         assertThat(write.originalSize()).isEqualTo(totalBytes);
@@ -123,8 +130,8 @@ class DocumentServiceStreamingTest {
         String body = "lorem ipsum ".repeat(1000);
         byte[] sourceBytes = body.getBytes(StandardCharsets.UTF_8);
 
-        DocumentService.ContentWriteResult write = service.streamingStoreContent(
-                "t1", "p1", "big-raw.txt", new ByteArrayInputStream(sourceBytes));
+        DocumentService.ContentWriteResult write =
+                service.streamingStoreContent("t1", "p1", "big-raw.txt", new ByteArrayInputStream(sourceBytes));
 
         assertThat(write.compressed()).isFalse();
         assertThat(write.originalSize()).isEqualTo(sourceBytes.length);
@@ -135,14 +142,14 @@ class DocumentServiceStreamingTest {
     void thresholdBoundary_inclusiveExclusive() throws IOException {
         // Exactly at threshold → stays raw.
         byte[] atThreshold = new byte[1000];
-        DocumentService.ContentWriteResult atResult = service.streamingStoreContent(
-                "t1", "p1", "at.txt", new ByteArrayInputStream(atThreshold));
+        DocumentService.ContentWriteResult atResult =
+                service.streamingStoreContent("t1", "p1", "at.txt", new ByteArrayInputStream(atThreshold));
         assertThat(atResult.compressed()).isFalse();
 
         // One byte past → compressed (assuming compression enabled).
         byte[] overThreshold = new byte[1001];
-        DocumentService.ContentWriteResult overResult = service.streamingStoreContent(
-                "t1", "p1", "over.txt", new ByteArrayInputStream(overThreshold));
+        DocumentService.ContentWriteResult overResult =
+                service.streamingStoreContent("t1", "p1", "over.txt", new ByteArrayInputStream(overThreshold));
         assertThat(overResult.compressed()).isTrue();
     }
 
@@ -207,9 +214,7 @@ class DocumentServiceStreamingTest {
         @Override
         public @Nullable StorageInfo info(String storageId) {
             byte[] data = blobs.get(storageId);
-            return data == null
-                    ? null
-                    : new StorageInfo(storageId, data.length, new Date(), null, null);
+            return data == null ? null : new StorageInfo(storageId, data.length, new Date(), null, null);
         }
 
         @Override
@@ -223,7 +228,8 @@ class DocumentServiceStreamingTest {
 
         @Override
         public void forEachFinalStorageIdOlderThan(
-                java.time.Instant cutoff, int batchSize,
+                java.time.Instant cutoff,
+                int batchSize,
                 java.util.function.Consumer<java.util.List<String>> batchHandler) {
             // Streaming test doesn't drive the orphan sweep — no-op is safe.
         }

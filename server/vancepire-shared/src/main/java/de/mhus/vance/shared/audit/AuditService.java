@@ -255,7 +255,6 @@ public class AuditService {
                 .build());
     }
 
-
     // === Settings ===
 
     public void settingsUpdate(

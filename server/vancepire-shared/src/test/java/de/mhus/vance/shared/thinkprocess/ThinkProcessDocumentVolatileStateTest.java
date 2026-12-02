@@ -31,8 +31,7 @@ class ThinkProcessDocumentVolatileStateTest {
 
     @Test
     void builder_withoutVolatileState_yieldsEmptyMutableCollections() {
-        ThinkProcessDocument doc = ThinkProcessDocument.builder()
-                .name("p").build();
+        ThinkProcessDocument doc = ThinkProcessDocument.builder().name("p").build();
 
         assertThat(doc.getReadState()).isNotNull().isEmpty();
         assertThat(doc.getShownOnce()).isNotNull().isEmpty();
@@ -57,34 +56,29 @@ class ThinkProcessDocumentVolatileStateTest {
         markers.add("CLAUDE.md");
         markers.add("kit-welcome");
 
-        ThinkProcessDocument doc = ThinkProcessDocument.builder()
-                .name("p")
-                .shownOnce(markers)
-                .build();
+        ThinkProcessDocument doc =
+                ThinkProcessDocument.builder().name("p").shownOnce(markers).build();
 
         assertThat(doc.getShownOnce()).containsExactly("CLAUDE.md", "kit-welcome");
     }
 
     @Test
     void readStateEntry_blankKey_rejected() {
-        assertThatThrownBy(() ->
-                new ReadStateEntry("", "h", Instant.now(), false, null))
+        assertThatThrownBy(() -> new ReadStateEntry("", "h", Instant.now(), false, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("key");
     }
 
     @Test
     void readStateEntry_blankContentHash_rejected() {
-        assertThatThrownBy(() ->
-                new ReadStateEntry("CLIENT_FILE:/x", "", Instant.now(), false, null))
+        assertThatThrownBy(() -> new ReadStateEntry("CLIENT_FILE:/x", "", Instant.now(), false, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("contentHash");
     }
 
     @Test
     void readStateEntry_nullFetchedAt_rejected() {
-        assertThatThrownBy(() ->
-                new ReadStateEntry("CLIENT_FILE:/x", "h", null, false, null))
+        assertThatThrownBy(() -> new ReadStateEntry("CLIENT_FILE:/x", "h", null, false, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("fetchedAt");
     }
@@ -92,7 +86,8 @@ class ThinkProcessDocumentVolatileStateTest {
     @Test
     void readStateEntry_partialViewAndBytes_carriedAsIs() {
         ReadStateEntry e = new ReadStateEntry(
-                "CLIENT_FILE:/abs/CLAUDE.md", "h",
+                "CLIENT_FILE:/abs/CLAUDE.md",
+                "h",
                 Instant.parse("2026-05-11T08:00:00Z"),
                 /*partialView*/ true,
                 /*bytesAtFetch*/ 24_576L);

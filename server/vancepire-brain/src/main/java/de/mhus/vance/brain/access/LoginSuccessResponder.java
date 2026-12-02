@@ -25,11 +25,7 @@ public class LoginSuccessResponder {
     }
 
     public ResponseEntity<AccessTokenResponse> respond(
-            UserDocument user,
-            String tenant,
-            String username,
-            boolean withRefreshToken,
-            boolean withCookies) {
+            UserDocument user, String tenant, String username, boolean withRefreshToken, boolean withCookies) {
         LoginTokenIssuer.Issued issued = loginTokenIssuer.issue(tenant, username, withRefreshToken);
 
         AccessTokenResponse.AccessTokenResponseBuilder responseBuilder = AccessTokenResponse.builder()

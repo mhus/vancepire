@@ -14,9 +14,8 @@ import org.junit.jupiter.api.Test;
 
 class GeminiImageProviderTest {
 
-    private static final AiImageConfig CONFIG = new AiImageConfig(
-            "gemini", "gemini", "gemini-2.5-flash-image",
-            "AIza-test", null, "16:9", 90);
+    private static final AiImageConfig CONFIG =
+            new AiImageConfig("gemini", "gemini", "gemini-2.5-flash-image", "AIza-test", null, "16:9", 90);
 
     @Test
     void provider_type_is_gemini() {
@@ -28,16 +27,13 @@ class GeminiImageProviderTest {
 
     @Test
     void resolve_mime_type_falls_back_to_png_for_blank() {
-        assertThat(GeminiImageProvider.resolveMimeType(null))
-                .isEqualTo("image/png");
-        assertThat(GeminiImageProvider.resolveMimeType("  "))
-                .isEqualTo("image/png");
+        assertThat(GeminiImageProvider.resolveMimeType(null)).isEqualTo("image/png");
+        assertThat(GeminiImageProvider.resolveMimeType("  ")).isEqualTo("image/png");
     }
 
     @Test
     void resolve_mime_type_preserves_reported_value() {
-        assertThat(GeminiImageProvider.resolveMimeType("image/webp"))
-                .isEqualTo("image/webp");
+        assertThat(GeminiImageProvider.resolveMimeType("image/webp")).isEqualTo("image/webp");
     }
 
     @Test
@@ -71,10 +67,7 @@ class GeminiImageProviderTest {
     @Test
     void write_to_destination_commits_bytes_and_metadata() {
         String b64 = java.util.Base64.getEncoder().encodeToString(new byte[] {2, 4, 6, 8});
-        Image image = Image.builder()
-                .base64Data(b64)
-                .mimeType("image/png")
-                .build();
+        Image image = Image.builder().base64Data(b64).mimeType("image/png").build();
         RecordingStream sink = new RecordingStream();
 
         GeminiImageProvider.writeToDestination(image, CONFIG, 555L, sink);
@@ -91,8 +84,7 @@ class GeminiImageProviderTest {
 
     @Test
     void write_to_destination_throws_on_null_image() {
-        assertThatThrownBy(() -> GeminiImageProvider.writeToDestination(
-                null, CONFIG, 0L, new RecordingStream()))
+        assertThatThrownBy(() -> GeminiImageProvider.writeToDestination(null, CONFIG, 0L, new RecordingStream()))
                 .isInstanceOf(AiImageException.class)
                 .hasMessageContaining("no image");
     }
@@ -106,14 +98,43 @@ class GeminiImageProviderTest {
         String altText;
         boolean closed;
 
-        byte[] bytes() { return buffer.toByteArray(); }
+        byte[] bytes() {
+            return buffer.toByteArray();
+        }
 
-        @Override public void write(int b) { buffer.write(b); }
-        @Override public void write(byte[] b, int off, int len) { buffer.write(b, off, len); }
-        @Override public void setMimeType(String mime) { this.mimeType = mime; }
-        @Override public void setTitle(String t) { this.title = t; }
-        @Override public void setMetadata(String k, String v) { metadata.put(k, v); }
-        @Override public void setAltText(String a) { this.altText = a; }
-        @Override public void close() { this.closed = true; }
+        @Override
+        public void write(int b) {
+            buffer.write(b);
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) {
+            buffer.write(b, off, len);
+        }
+
+        @Override
+        public void setMimeType(String mime) {
+            this.mimeType = mime;
+        }
+
+        @Override
+        public void setTitle(String t) {
+            this.title = t;
+        }
+
+        @Override
+        public void setMetadata(String k, String v) {
+            metadata.put(k, v);
+        }
+
+        @Override
+        public void setAltText(String a) {
+            this.altText = a;
+        }
+
+        @Override
+        public void close() {
+            this.closed = true;
+        }
     }
 }

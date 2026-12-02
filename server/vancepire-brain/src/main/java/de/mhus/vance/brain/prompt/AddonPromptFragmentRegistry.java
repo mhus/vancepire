@@ -53,9 +53,7 @@ public class AddonPromptFragmentRegistry {
      * …) sit one level higher in {@code prompts/} itself and are NOT
      * matched — they remain owned by their engine.
      */
-    static final String SCAN_PATTERN =
-            "classpath*:" + DocumentService.RESOURCE_PREFIX
-                    + "_vance/prompts/*/*.md";
+    static final String SCAN_PATTERN = "classpath*:" + DocumentService.RESOURCE_PREFIX + "_vance/prompts/*/*.md";
 
     private final PromptTemplateRenderer templateRenderer;
 
@@ -72,8 +70,7 @@ public class AddonPromptFragmentRegistry {
             // A failed classpath scan would leave the brain blind to all
             // addon fragments — log loudly but don't crash, since core
             // engine prompts still work without them.
-            log.error("AddonPromptFragmentRegistry: scan failed for '{}': {}",
-                    SCAN_PATTERN, e.toString());
+            log.error("AddonPromptFragmentRegistry: scan failed for '{}': {}", SCAN_PATTERN, e.toString());
             this.byEngine = Map.of();
             return;
         }
@@ -89,23 +86,25 @@ public class AddonPromptFragmentRegistry {
                 templateRenderer.compile(template);
             } catch (PromptTemplateException e) {
                 throw new IllegalStateException(
-                        "Addon prompt fragment failed Pebble compile: "
-                                + key.sourcePath() + " — " + e.getMessage(), e);
+                        "Addon prompt fragment failed Pebble compile: " + key.sourcePath() + " — " + e.getMessage(), e);
             }
-            AddonPromptFragment fragment = new AddonPromptFragment(
-                    key.addonId(), key.engine(), key.sourcePath(), template);
-            Map<String, AddonPromptFragment> forEngine = grouped.computeIfAbsent(
-                    key.engine(), k -> new LinkedHashMap<>());
+            AddonPromptFragment fragment =
+                    new AddonPromptFragment(key.addonId(), key.engine(), key.sourcePath(), template);
+            Map<String, AddonPromptFragment> forEngine =
+                    grouped.computeIfAbsent(key.engine(), k -> new LinkedHashMap<>());
             AddonPromptFragment existing = forEngine.put(key.addonId(), fragment);
             if (existing != null) {
                 // Two addon JARs ship the same <engine>/<addonId>.md —
                 // possible on a misconfigured deploy. Keep the later one
                 // (deterministic by classloader order isn't worth promising)
                 // and warn so the duplicate gets noticed.
-                log.warn("AddonPromptFragmentRegistry: duplicate fragment '{}' "
+                log.warn(
+                        "AddonPromptFragmentRegistry: duplicate fragment '{}' "
                                 + "for engine '{}' — replacing {} with {}",
-                        key.addonId(), key.engine(),
-                        existing.sourcePath(), fragment.sourcePath());
+                        key.addonId(),
+                        key.engine(),
+                        existing.sourcePath(),
+                        fragment.sourcePath());
             }
         }
 
@@ -119,8 +118,11 @@ public class AddonPromptFragmentRegistry {
 
         if (!finalMap.isEmpty()) {
             int total = finalMap.values().stream().mapToInt(List::size).sum();
-            log.info("AddonPromptFragmentRegistry loaded {} fragments across {} engines: {}",
-                    total, finalMap.size(), finalMap.keySet());
+            log.info(
+                    "AddonPromptFragmentRegistry loaded {} fragments across {} engines: {}",
+                    total,
+                    finalMap.size(),
+                    finalMap.keySet());
         }
     }
 
@@ -154,10 +156,7 @@ public class AddonPromptFragmentRegistry {
      * to {@link de.mhus.vance.brain.thinkengine.SystemPrompts#compose}'s
      * {@code addonSections} parameter.
      */
-    public String renderAndJoin(
-            @Nullable String engineName,
-            Map<String, Object> ctx,
-            PromptTemplateRenderer renderer) {
+    public String renderAndJoin(@Nullable String engineName, Map<String, Object> ctx, PromptTemplateRenderer renderer) {
         List<AddonPromptFragment> fragments = getFragments(engineName);
         if (fragments.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();
@@ -175,8 +174,7 @@ public class AddonPromptFragmentRegistry {
         try {
             uri = resource.getURI().toString();
         } catch (IOException e) {
-            log.warn("AddonPromptFragmentRegistry: cannot read URI for resource: {}",
-                    e.toString());
+            log.warn("AddonPromptFragmentRegistry: cannot read URI for resource: {}", e.toString());
             return null;
         }
         // Expected URI tail: …/vance-defaults/_vance/prompts/<engine>/<file>.md
@@ -199,8 +197,7 @@ public class AddonPromptFragmentRegistry {
         try (InputStream in = resource.getInputStream()) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            log.warn("AddonPromptFragmentRegistry: failed to read '{}': {}",
-                    pathForDiag, e.toString());
+            log.warn("AddonPromptFragmentRegistry: failed to read '{}': {}", pathForDiag, e.toString());
             return null;
         }
     }

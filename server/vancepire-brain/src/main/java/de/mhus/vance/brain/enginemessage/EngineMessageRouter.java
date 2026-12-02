@@ -31,10 +31,7 @@ public class EngineMessageRouter {
      * Routes {@code message} to {@code targetProcessId}. Returns
      * {@code true} when the message was durably accepted.
      */
-    public boolean dispatch(
-            @Nullable String senderProcessId,
-            String targetProcessId,
-            PendingMessageDocument message) {
+    public boolean dispatch(@Nullable String senderProcessId, String targetProcessId, PendingMessageDocument message) {
 
         Optional<ThinkProcessDocument> targetOpt = thinkProcessService.findById(targetProcessId);
         if (targetOpt.isEmpty()) {
@@ -50,8 +47,7 @@ public class EngineMessageRouter {
         // that stops at this hop simply arrives as null at the engine, with
         // nothing reporting it. See PendingMessageMapper.
         EngineMessageDocument doc = PendingMessageMapper.toEngineMessage(
-                message, targetProcessId, target.getTenantId(),
-                senderProcessId == null ? "" : senderProcessId);
+                message, targetProcessId, target.getTenantId(), senderProcessId == null ? "" : senderProcessId);
 
         engineMessageService.acceptDelivery(doc);
         eventEmitter.scheduleTurn(doc.getTargetProcessId());

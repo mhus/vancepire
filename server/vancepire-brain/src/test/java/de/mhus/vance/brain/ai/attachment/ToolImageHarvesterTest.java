@@ -34,14 +34,12 @@ class ToolImageHarvesterTest {
     @BeforeEach
     void setUp() {
         documentService = mock(DocumentService.class);
-        harvester = new ToolImageHarvester(
-                documentService, mock(SecurityContextFactory.class), 20L * 1024 * 1024);
+        harvester = new ToolImageHarvester(documentService, mock(SecurityContextFactory.class), 20L * 1024 * 1024);
         DocumentDocument stored = new DocumentDocument();
         stored.setId("doc-1");
         stored.setPath("_chatbox/chrome__take_screenshot-1.png");
         when(documentService.createOrReplaceBinary(
-                anyString(), anyString(), anyString(), any(), anyString(),
-                any(), any(), any(), any(), any()))
+                        anyString(), anyString(), anyString(), any(), anyString(), any(), any(), any(), any(), any()))
                 .thenReturn(stored);
     }
 
@@ -61,11 +59,13 @@ class ToolImageHarvesterTest {
     void imageBlock_becomesADocumentAndAnAttachmentRef() {
         ToolImageHarvester.Harvest h = harvest(imageResult(PNG_BASE64, "image/png"));
 
-        assertThat(h.attachments()).singleElement()
-                .extracting(ref -> ref.documentId()).isEqualTo("doc-1");
-        verify(documentService).createOrReplaceBinary(
-                anyString(), anyString(), anyString(), any(), anyString(),
-                any(), any(), any(), any(), any());
+        assertThat(h.attachments())
+                .singleElement()
+                .extracting(ref -> ref.documentId())
+                .isEqualTo("doc-1");
+        verify(documentService)
+                .createOrReplaceBinary(
+                        anyString(), anyString(), anyString(), any(), anyString(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -81,8 +81,8 @@ class ToolImageHarvesterTest {
         ToolImageHarvester.Harvest h = harvest(imageResult(PNG_BASE64, "image/png"));
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> block = (Map<String, Object>)
-                ((List<Object>) h.result().get("content")).get(0);
+        Map<String, Object> block =
+                (Map<String, Object>) ((List<Object>) h.result().get("content")).get(0);
         assertThat(block).containsEntry("type", "image");
         assertThat(block).containsEntry("path", "_chatbox/chrome__take_screenshot-1.png");
         assertThat(String.valueOf(block.get("note"))).contains("attached to your next turn");
@@ -92,16 +92,15 @@ class ToolImageHarvesterTest {
     void resultWithoutImages_isReturnedUnchanged() {
         // Same instance, not a copy — this is the common path and must
         // not allocate.
-        Map<String, Object> textOnly = Map.of(
-                "content", List.of(Map.of("type", "text", "text", "hello")));
+        Map<String, Object> textOnly = Map.of("content", List.of(Map.of("type", "text", "text", "hello")));
 
         ToolImageHarvester.Harvest h = harvest(textOnly);
 
         assertThat(h.result()).isSameAs(textOnly);
         assertThat(h.isEmpty()).isTrue();
-        verify(documentService, never()).createOrReplaceBinary(
-                anyString(), anyString(), anyString(), any(), anyString(),
-                any(), any(), any(), any(), any());
+        verify(documentService, never())
+                .createOrReplaceBinary(
+                        anyString(), anyString(), anyString(), any(), anyString(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -116,10 +115,9 @@ class ToolImageHarvesterTest {
         Map<String, Object> image = new LinkedHashMap<>();
         image.put("type", "image");
         image.put("data", PNG_BASE64);
-        Map<String, Object> mixed = Map.of("content", List.of(
-                Map.of("type", "text", "text", "before"),
-                image,
-                Map.of("type", "text", "text", "after")));
+        Map<String, Object> mixed = Map.of(
+                "content",
+                List.of(Map.of("type", "text", "text", "before"), image, Map.of("type", "text", "text", "after")));
 
         @SuppressWarnings("unchecked")
         List<Object> content = (List<Object>) harvest(mixed).result().get("content");
@@ -135,8 +133,8 @@ class ToolImageHarvesterTest {
 
         assertThat(h.attachments()).isEmpty();
         @SuppressWarnings("unchecked")
-        Map<String, Object> block = (Map<String, Object>)
-                ((List<Object>) h.result().get("content")).get(0);
+        Map<String, Object> block =
+                (Map<String, Object>) ((List<Object>) h.result().get("content")).get(0);
         assertThat(block).containsEntry("data", "!!! not base64 !!!");
     }
 
@@ -144,16 +142,15 @@ class ToolImageHarvesterTest {
     void oversizeImage_isDroppedWithAReason() {
         // A model that asked for a screenshot and silently gets nothing
         // just asks again — so the block has to say why.
-        ToolImageHarvester small = new ToolImageHarvester(
-                documentService, mock(SecurityContextFactory.class), /*max*/ 2);
+        ToolImageHarvester small =
+                new ToolImageHarvester(documentService, mock(SecurityContextFactory.class), /*max*/ 2);
 
-        ToolImageHarvester.Harvest h = small.harvest(
-                imageResult(PNG_BASE64, "image/png"), "acme", "proj", "t", "u");
+        ToolImageHarvester.Harvest h = small.harvest(imageResult(PNG_BASE64, "image/png"), "acme", "proj", "t", "u");
 
         assertThat(h.attachments()).isEmpty();
         @SuppressWarnings("unchecked")
-        Map<String, Object> block = (Map<String, Object>)
-                ((List<Object>) h.result().get("content")).get(0);
+        Map<String, Object> block =
+                (Map<String, Object>) ((List<Object>) h.result().get("content")).get(0);
         assertThat(block).containsEntry("dropped", true);
         assertThat(String.valueOf(block.get("reason"))).contains("exceeds");
     }
@@ -163,17 +160,16 @@ class ToolImageHarvesterTest {
         // The gate has to run on the encoded string. Checking the decoded
         // array would bound nothing — the allocation already happened by
         // then, and the MCP stdio transport caps no response size.
-        String huge = "A".repeat(4_000_000);           // ~3 MB decoded
-        ToolImageHarvester small = new ToolImageHarvester(
-                documentService, mock(SecurityContextFactory.class), /*max*/ 1024);
+        String huge = "A".repeat(4_000_000); // ~3 MB decoded
+        ToolImageHarvester small =
+                new ToolImageHarvester(documentService, mock(SecurityContextFactory.class), /*max*/ 1024);
 
-        ToolImageHarvester.Harvest h = small.harvest(
-                imageResult(huge, "image/png"), "acme", "proj", "t", "u");
+        ToolImageHarvester.Harvest h = small.harvest(imageResult(huge, "image/png"), "acme", "proj", "t", "u");
 
         assertThat(h.attachments()).isEmpty();
-        verify(documentService, never()).createOrReplaceBinary(
-                anyString(), anyString(), anyString(), any(), anyString(),
-                any(), any(), any(), any(), any());
+        verify(documentService, never())
+                .createOrReplaceBinary(
+                        anyString(), anyString(), anyString(), any(), anyString(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -202,16 +198,14 @@ class ToolImageHarvesterTest {
         // A pack names its own tools, and the name reaches the document
         // path — "../" in it would be stored verbatim.
         assertThat(ToolImageHarvester.slug("../../escape")).isEqualTo("______escape");
-        assertThat(ToolImageHarvester.slug("chrome__take_screenshot"))
-                .isEqualTo("chrome__take_screenshot");
+        assertThat(ToolImageHarvester.slug("chrome__take_screenshot")).isEqualTo("chrome__take_screenshot");
         assertThat(ToolImageHarvester.slug("")).isEqualTo("tool");
     }
 
     @Test
     void storageFailure_leavesTheBlockAlone() {
         when(documentService.createOrReplaceBinary(
-                anyString(), anyString(), anyString(), any(), anyString(),
-                any(), any(), any(), any(), any()))
+                        anyString(), anyString(), anyString(), any(), anyString(), any(), any(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("mongo down"));
 
         ToolImageHarvester.Harvest h = harvest(imageResult(PNG_BASE64, "image/png"));

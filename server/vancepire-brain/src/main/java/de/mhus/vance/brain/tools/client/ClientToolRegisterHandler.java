@@ -47,16 +47,13 @@ public class ClientToolRegisterHandler implements WsHandler {
     }
 
     @Override
-    public void handle(
-            ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
             throws IOException {
         ClientToolRegisterRequest request;
         try {
-            request = objectMapper.convertValue(
-                    envelope.getData(), ClientToolRegisterRequest.class);
+            request = objectMapper.convertValue(envelope.getData(), ClientToolRegisterRequest.class);
         } catch (RuntimeException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid client-tool-register payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid client-tool-register payload: " + e.getMessage());
             return;
         }
         if (request == null || request.getTools() == null) {
@@ -74,21 +71,21 @@ public class ClientToolRegisterHandler implements WsHandler {
             sender.sendError(wsSession, envelope, 409, "No session bound");
             return;
         }
-        SessionDocument session = sessionService.findBySessionId(ctx.getSessionId()).orElse(null);
+        SessionDocument session =
+                sessionService.findBySessionId(ctx.getSessionId()).orElse(null);
         boolean ownerCall = session != null && session.getUserId().equals(ctx.getUserId());
         if (!ownerCall) {
-            log.debug("ClientToolRegistry: ignoring non-owner registration on session='{}' "
+            log.debug(
+                    "ClientToolRegistry: ignoring non-owner registration on session='{}' "
                             + "user='{}' editor='{}' (owner='{}')",
-                    ctx.getSessionId(), ctx.getUserId(), ctx.getEditorId(),
+                    ctx.getSessionId(),
+                    ctx.getUserId(),
+                    ctx.getEditorId(),
                     session == null ? "?" : session.getUserId());
             sender.sendReply(wsSession, envelope, MessageType.CLIENT_TOOL_REGISTER, null);
             return;
         }
-        registry.register(
-                ctx.getSessionId(),
-                ctx.getEditorId(),
-                wsSession,
-                List.copyOf(request.getTools()));
+        registry.register(ctx.getSessionId(), ctx.getEditorId(), wsSession, List.copyOf(request.getTools()));
         clearDisconnectHealth(ctx.getTenantId(), ctx.getSessionId(), request.getTools());
         sender.sendReply(wsSession, envelope, MessageType.CLIENT_TOOL_REGISTER, null);
     }
@@ -109,8 +106,7 @@ public class ClientToolRegisterHandler implements WsHandler {
      * appends a history entry, and a reload every minute would otherwise write
      * one per tool per reload for a state that was already fine.
      */
-    private void clearDisconnectHealth(
-            @Nullable String tenantId, String sessionId, List<ToolSpec> tools) {
+    private void clearDisconnectHealth(@Nullable String tenantId, String sessionId, List<ToolSpec> tools) {
         if (tenantId == null) return;
         Set<String> registered = new HashSet<>();
         for (ToolSpec spec : tools) registered.add(spec.getName());
@@ -118,18 +114,21 @@ public class ClientToolRegisterHandler implements WsHandler {
             // The SESSION scope only, read in one query. Not the cascade: a
             // tenant-level DOWN is somebody's statement about the tool in
             // general, and a client reconnecting is no evidence against it.
-            for (ToolHealthDocument h :
-                    toolHealthService.listForScope(tenantId, ToolHealthScope.SESSION, sessionId)) {
+            for (ToolHealthDocument h : toolHealthService.listForScope(tenantId, ToolHealthScope.SESSION, sessionId)) {
                 if (h.getStatus() == ToolHealthStatus.OK) continue;
                 if (!registered.contains(h.getToolName())) continue;
-                toolHealthService.markAvailable(tenantId, ToolHealthScope.SESSION, sessionId,
-                        h.getToolName(), "Client re-registered the tool", "client-tool-register");
+                toolHealthService.markAvailable(
+                        tenantId,
+                        ToolHealthScope.SESSION,
+                        sessionId,
+                        h.getToolName(),
+                        "Client re-registered the tool",
+                        "client-tool-register");
             }
         } catch (RuntimeException e) {
             // A health write must never cost the client its registration — the
             // tools work either way; only their descriptions would lie.
-            log.warn("Clearing client-tool health on session '{}' failed: {}",
-                    sessionId, e.toString());
+            log.warn("Clearing client-tool health on session '{}' failed: {}", sessionId, e.toString());
         }
     }
 }

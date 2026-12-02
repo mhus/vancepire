@@ -268,7 +268,9 @@ class MagratheaJournalServiceTest {
 
         List<MagratheaJournalService.TaskExecution> out = service.recentTaskExecutions("acme", "proj", 50);
 
-        assertThat(out).extracting(MagratheaJournalService.TaskExecution::instanceId).containsExactly("brain-b", "brain-a");
+        assertThat(out)
+                .extracting(MagratheaJournalService.TaskExecution::instanceId)
+                .containsExactly("brain-b", "brain-a");
         assertThat(out.get(0).outcome()).isEqualTo("success");
         assertThat(out.get(1).outcome()).isEqualTo(MagratheaJournalService.OUTCOME_RESTARTED);
     }

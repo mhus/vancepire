@@ -26,8 +26,8 @@ import de.mhus.vance.shared.permission.Resource;
 import de.mhus.vance.shared.project.ProjectService;
 import de.mhus.vance.shared.team.TeamService;
 import de.mhus.vance.shared.user.UserDocument;
-import de.mhus.vance.shared.user.UserStatus;
 import de.mhus.vance.shared.user.UserService;
+import de.mhus.vance.shared.user.UserStatus;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Optional;
@@ -64,8 +64,12 @@ class InboxControllerDeliveryAuthzTest {
         userService = mock(UserService.class);
         when(teamService.byMember(any(), any())).thenReturn(List.of());
         controller = new InboxController(
-                service, new InboxEffectRegistry(List.of()), teamService,
-                mock(ProjectService.class), authority, new InboxAuthz(teamService),
+                service,
+                new InboxEffectRegistry(List.of()),
+                teamService,
+                mock(ProjectService.class),
+                authority,
+                new InboxAuthz(teamService),
                 mock(de.mhus.vance.shared.document.DocumentService.class),
                 userService);
 
@@ -73,7 +77,8 @@ class InboxControllerDeliveryAuthzTest {
         when(request.getAttribute(AccessFilterBase.ATTR_USERNAME)).thenReturn(ME);
 
         MaximegalonDocument mine = MaximegalonDocument.builder()
-                .id("t1").tenantId(TENANT)
+                .id("t1")
+                .tenantId(TENANT)
                 .type(MaximegalonType.APPROVAL)
                 .status(MaximegalonStatus.PENDING)
                 .assignedToUserId(ME)
@@ -83,16 +88,12 @@ class InboxControllerDeliveryAuthzTest {
 
         // The compose path resolves its recipient before authorizing the
         // delivery; every test that composes can override this stub.
-        when(userService.findByTenantAndName(TENANT, TARGET))
-                .thenReturn(Optional.of(human(TARGET)));
+        when(userService.findByTenantAndName(TENANT, TARGET)).thenReturn(Optional.of(human(TARGET)));
     }
 
     /** An active human user, as the compose path requires its recipient to be. */
     private static UserDocument human(String name) {
-        return UserDocument.builder()
-                .name(name)
-                .status(UserStatus.ACTIVE)
-                .build();
+        return UserDocument.builder().name(name).status(UserStatus.ACTIVE).build();
     }
 
     /** The resource that names "somebody else's inbox", as both call sites build it. */
@@ -104,8 +105,10 @@ class InboxControllerDeliveryAuthzTest {
     void delegate_isRefusedWhenTheCallerMayNotWriteToTheTargetInbox() {
         doThrow(new PermissionDeniedException(
                         de.mhus.vance.shared.permission.SecurityContext.user(ME, TENANT, List.of()),
-                        targetInbox(), Action.WRITE))
-                .when(authority).enforce(eq(request), eq(targetInbox()), eq(Action.WRITE));
+                        targetInbox(),
+                        Action.WRITE))
+                .when(authority)
+                .enforce(eq(request), eq(targetInbox()), eq(Action.WRITE));
 
         InboxDelegateRequest body = new InboxDelegateRequest();
         body.setItemId("t1");
@@ -122,7 +125,10 @@ class InboxControllerDeliveryAuthzTest {
     void delegate_authorizesTheTargetInboxOnTheWayThrough() {
         when(service.delegate(any(), any(), any(), any(), any()))
                 .thenReturn(Optional.of(MaximegalonDocument.builder()
-                        .id("t1").tenantId(TENANT).assignedToUserId(TARGET).build()));
+                        .id("t1")
+                        .tenantId(TENANT)
+                        .assignedToUserId(TARGET)
+                        .build()));
 
         InboxDelegateRequest body = new InboxDelegateRequest();
         body.setItemId("t1");
@@ -138,7 +144,10 @@ class InboxControllerDeliveryAuthzTest {
         // in step rather than drifting apart again.
         when(service.invite(any(), any(), any(), any()))
                 .thenReturn(Optional.of(MaximegalonDocument.builder()
-                        .id("t1").tenantId(TENANT).assignedToUserId(ME).build()));
+                        .id("t1")
+                        .tenantId(TENANT)
+                        .assignedToUserId(ME)
+                        .build()));
 
         InboxInviteRequest body = new InboxInviteRequest();
         body.setUserId(TARGET);
@@ -164,8 +173,10 @@ class InboxControllerDeliveryAuthzTest {
     void compose_isRefusedWhenTheCallerMayNotWriteToTheTargetInbox() {
         doThrow(new PermissionDeniedException(
                         de.mhus.vance.shared.permission.SecurityContext.user(ME, TENANT, List.of()),
-                        targetInbox(), Action.WRITE))
-                .when(authority).enforce(eq(request), eq(targetInbox()), eq(Action.WRITE));
+                        targetInbox(),
+                        Action.WRITE))
+                .when(authority)
+                .enforce(eq(request), eq(targetInbox()), eq(Action.WRITE));
 
         InboxComposeRequest body = InboxComposeRequest.builder()
                 .assignedToUserId(TARGET)

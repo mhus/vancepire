@@ -38,8 +38,7 @@ class KitNameResolverServiceTest {
     @Test
     void resolve_match_returnsKitNameAndRationale() {
         givenCatalog("school-essay", "creative-essay");
-        when(catalogService.findByName("acme", "school-essay"))
-                .thenReturn(entry("school-essay"));
+        when(catalogService.findByName("acme", "school-essay")).thenReturn(entry("school-essay"));
         whenLightLlmReturns(Map.of(
                 "decision", "MATCH",
                 "kitName", "school-essay",
@@ -97,8 +96,7 @@ class KitNameResolverServiceTest {
     @Test
     void resolve_lightLlmFailure_returnsNoneWithErrorMessage() {
         givenCatalog("research");
-        when(lightLlm.callForJson(any()))
-                .thenThrow(new LightLlmException("LLM call failed: connection reset"));
+        when(lightLlm.callForJson(any())).thenThrow(new LightLlmException("LLM call failed: connection reset"));
 
         KitNameResolverService.Result r = resolver.resolve("acme", "lit-review", "anything");
 
@@ -108,8 +106,7 @@ class KitNameResolverServiceTest {
 
     @Test
     void resolve_emptyCatalog_skipsLightLlmCall() {
-        when(catalogService.load("acme"))
-                .thenReturn(new ProjectKitsCatalogDto(1, List.of()));
+        when(catalogService.load("acme")).thenReturn(new ProjectKitsCatalogDto(1, List.of()));
 
         KitNameResolverService.Result r = resolver.resolve("acme", "lit-review", "anything");
 
@@ -130,8 +127,7 @@ class KitNameResolverServiceTest {
     @Test
     void resolve_passesEntriesAsPebbleVar() {
         givenCatalog("school-essay", "research");
-        when(catalogService.findByName(eq("acme"), eq("school-essay")))
-                .thenReturn(entry("school-essay"));
+        when(catalogService.findByName(eq("acme"), eq("school-essay"))).thenReturn(entry("school-essay"));
         whenLightLlmReturns(Map.of(
                 "decision", "MATCH",
                 "kitName", "school-essay",
@@ -150,8 +146,7 @@ class KitNameResolverServiceTest {
         @SuppressWarnings("unchecked")
         List<Map<String, String>> entries =
                 (List<Map<String, String>>) req.getPebbleVars().get("entries");
-        assertThat(entries).extracting(m -> m.get("name"))
-                .containsExactly("school-essay", "research");
+        assertThat(entries).extracting(m -> m.get("name")).containsExactly("school-essay", "research");
     }
 
     // ──────────────────── helpers ────────────────────
@@ -159,8 +154,7 @@ class KitNameResolverServiceTest {
     private void givenCatalog(String... names) {
         List<ProjectKitEntry> list = new java.util.ArrayList<>();
         for (String n : names) list.add(entry(n));
-        when(catalogService.load("acme"))
-                .thenReturn(new ProjectKitsCatalogDto(1, list));
+        when(catalogService.load("acme")).thenReturn(new ProjectKitsCatalogDto(1, list));
     }
 
     private void whenLightLlmReturns(Map<String, Object> reply) {

@@ -7,10 +7,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.mhus.vance.shared.instance.ProcessInstance;
 import de.mhus.vance.api.insights.LeaseCounterInsightsDto;
 import de.mhus.vance.api.insights.LeaseHolderInsightsDto;
 import de.mhus.vance.api.insights.LeaseInsightsDto;
+import de.mhus.vance.shared.instance.ProcessInstance;
 import de.mhus.vance.shared.lease.LeaseCounter;
 import de.mhus.vance.shared.lease.LeaseHolderInfo;
 import de.mhus.vance.shared.lease.ResourceLeaseCounterDocument;

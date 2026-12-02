@@ -14,10 +14,7 @@ import java.util.Map;
  *
  * <p>Spec: {@code specification/public/doc-kind-records.md} §2.2.
  */
-public record RecordsItem(
-        Map<String, String> values,
-        Map<String, Object> extra,
-        List<String> overflow) {
+public record RecordsItem(Map<String, String> values, Map<String, Object> extra, List<String> overflow) {
 
     public RecordsItem {
         if (values == null) values = new LinkedHashMap<>();

@@ -12,9 +12,7 @@ import org.jspecify.annotations.Nullable;
  *               ({@code null} = none). Rendered as a CSS border on every
  *               cell of the column.
  */
-public record SheetColumn(
-        @Nullable Integer width,
-        @Nullable String border) {
+public record SheetColumn(@Nullable Integer width, @Nullable String border) {
 
     public boolean isEmpty() {
         return width == null && (border == null || border.isBlank());

@@ -99,7 +99,8 @@ class McpLeaseSupportTest {
 
     @Test
     void stdioTransport_isServerBound() {
-        assertThat(openedRequest(guard(doc("browser", "stdio"))).instanceBound()).isTrue();
+        assertThat(openedRequest(guard(doc("browser", "stdio"))).instanceBound())
+                .isTrue();
     }
 
     @Test

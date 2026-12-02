@@ -70,24 +70,20 @@ public final class CssSanitizer {
     private static final Logger LOG = LoggerFactory.getLogger(CssSanitizer.class);
 
     /** {@code @import} at-rule, with or without quotes, with or without media query. */
-    private static final Pattern IMPORT =
-        Pattern.compile("@import\\s+[^;]+;", Pattern.CASE_INSENSITIVE);
+    private static final Pattern IMPORT = Pattern.compile("@import\\s+[^;]+;", Pattern.CASE_INSENSITIVE);
 
     /** Every {@code url(...)} occurrence — the scheme is checked per-match. */
-    private static final Pattern URL_FUNC =
-        Pattern.compile("url\\(\\s*([^)]*?)\\s*\\)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern URL_FUNC = Pattern.compile("url\\(\\s*([^)]*?)\\s*\\)", Pattern.CASE_INSENSITIVE);
 
     /** {@code expression(...)} — IE dynamic-expression vector. */
-    private static final Pattern EXPRESSION =
-        Pattern.compile("expression\\s*\\([^)]*\\)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern EXPRESSION = Pattern.compile("expression\\s*\\([^)]*\\)", Pattern.CASE_INSENSITIVE);
 
     /** {@code behavior: ...;} and {@code -moz-binding: ...;} — IE / old-Firefox binding vector. */
     private static final Pattern BEHAVIOR =
-        Pattern.compile("(?:behavior|-moz-binding)\\s*:[^;]*;", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("(?:behavior|-moz-binding)\\s*:[^;]*;", Pattern.CASE_INSENSITIVE);
 
     /** {@code javascript:} URI anywhere — in url() or as a bare attribute value. */
-    private static final Pattern JS_URI =
-        Pattern.compile("javascript\\s*:", Pattern.CASE_INSENSITIVE);
+    private static final Pattern JS_URI = Pattern.compile("javascript\\s*:", Pattern.CASE_INSENSITIVE);
 
     /**
      * The image functions that accept a bare URL <em>string</em>, so they
@@ -102,12 +98,12 @@ public final class CssSanitizer {
      * reason about what it points at.
      */
     private static final Pattern IMAGE_FUNC = Pattern.compile(
-        "(?:-webkit-|-moz-|-o-)?(?:image-set|cross-fade|element)\\s*"
-            // One level of nesting, because the realistic spelling wraps
-            // url(): image-set(url("a") 1x, url("b") 2x). A flat [^)]* would
-            // stop at the first inner ')' and leave the tail behind.
-            + "\\((?:[^()]|\\([^()]*\\))*\\)",
-        Pattern.CASE_INSENSITIVE);
+            "(?:-webkit-|-moz-|-o-)?(?:image-set|cross-fade|element)\\s*"
+                    // One level of nesting, because the realistic spelling wraps
+                    // url(): image-set(url("a") 1x, url("b") 2x). A flat [^)]* would
+                    // stop at the first inner ')' and leave the tail behind.
+                    + "\\((?:[^()]|\\([^()]*\\))*\\)",
+            Pattern.CASE_INSENSITIVE);
 
     private CssSanitizer() {
         // utility class
@@ -192,8 +188,7 @@ public final class CssSanitizer {
         result = jsMatcher.replaceAll("");
 
         if (!warnings.isEmpty()) {
-            LOG.warn("CssSanitizer removed {} construct(s) from theme CSS: {}",
-                warnings.size(), warnings);
+            LOG.warn("CssSanitizer removed {} construct(s) from theme CSS: {}", warnings.size(), warnings);
         }
         return result;
     }

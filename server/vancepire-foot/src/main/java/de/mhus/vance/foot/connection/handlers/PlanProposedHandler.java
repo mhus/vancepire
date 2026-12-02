@@ -38,11 +38,11 @@ public class PlanProposedHandler implements MessageHandler {
      * to absurd lengths.
      */
     private static final int MIN_BOX_WIDTH = 48;
+
     private static final int MAX_BOX_WIDTH = 96;
     private static final int BOX_MARGIN = 4;
 
-    private static final String APPROVAL_HINT =
-            "antworte mit \"ok\"/\"mach so\" für Approval, oder mit Korrekturen";
+    private static final String APPROVAL_HINT = "antworte mit \"ok\"/\"mach so\" für Approval, oder mit Korrekturen";
 
     private final ChatTerminal terminal;
     private final StreamingDisplay streaming;
@@ -62,8 +62,7 @@ public class PlanProposedHandler implements MessageHandler {
 
     @Override
     public void handle(WebSocketEnvelope envelope) {
-        PlanProposedNotification msg = json.convertValue(
-                envelope.getData(), PlanProposedNotification.class);
+        PlanProposedNotification msg = json.convertValue(envelope.getData(), PlanProposedNotification.class);
         if (msg == null) return;
 
         streaming.suspend();
@@ -116,9 +115,7 @@ public class PlanProposedHandler implements MessageHandler {
     }
 
     private AttributedString contentLine(String text, int inner, @Nullable AttributedStyle textStyle) {
-        String padded = text.length() >= inner
-                ? text.substring(0, inner)
-                : text + " ".repeat(inner - text.length());
+        String padded = text.length() >= inner ? text.substring(0, inner) : text + " ".repeat(inner - text.length());
         AttributedStyle borderStyle = resolveBorder();
         AttributedStringBuilder sb = new AttributedStringBuilder();
         if (borderStyle != null) sb.style(borderStyle);

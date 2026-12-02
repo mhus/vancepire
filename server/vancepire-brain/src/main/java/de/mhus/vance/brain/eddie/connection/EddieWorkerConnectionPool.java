@@ -39,9 +39,8 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 public class EddieWorkerConnectionPool {
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .build();
+    private final HttpClient httpClient =
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     private final ObjectMapper objectMapper;
 
@@ -67,10 +66,7 @@ public class EddieWorkerConnectionPool {
      * if a caller passes a different router instance later.
      */
     public EddieWorkerConnection openOrReuse(
-            String eddieProcessId,
-            WorkerLinkSnapshot link,
-            String userJwt,
-            EddieFrameRouter router) {
+            String eddieProcessId, WorkerLinkSnapshot link, String userJwt, EddieFrameRouter router) {
         ConcurrentMap<String, EddieWorkerConnection> perEddie =
                 byEddie.computeIfAbsent(eddieProcessId, k -> new ConcurrentHashMap<>());
         return perEddie.computeIfAbsent(link.getWorkerProcessId(), k -> {
@@ -91,8 +87,7 @@ public class EddieWorkerConnectionPool {
      * real {@link EddieWorkerConnection} against the shared
      * {@link HttpClient}.
      */
-    protected EddieWorkerConnection createConnection(
-            WorkerLinkSnapshot link, String userJwt, EddieFrameRouter router) {
+    protected EddieWorkerConnection createConnection(WorkerLinkSnapshot link, String userJwt, EddieFrameRouter router) {
         return new EddieWorkerConnection(httpClient, objectMapper, router, link, userJwt);
     }
 
@@ -143,8 +138,7 @@ public class EddieWorkerConnectionPool {
             try {
                 conn.close();
             } catch (RuntimeException e) {
-                log.debug("close failed for worker={}: {}",
-                        conn.link().getWorkerProcessId(), e.toString());
+                log.debug("close failed for worker={}: {}", conn.link().getWorkerProcessId(), e.toString());
             }
         }
     }

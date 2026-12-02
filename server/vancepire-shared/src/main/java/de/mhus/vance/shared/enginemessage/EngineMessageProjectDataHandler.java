@@ -63,7 +63,8 @@ public class EngineMessageProjectDataHandler implements ProjectDataHandler {
         if (processIds.isEmpty()) {
             return null;
         }
-        return new Query(Criteria.where("tenantId").is(tenantId)
+        return new Query(Criteria.where("tenantId")
+                .is(tenantId)
                 .orOperator(
                         Criteria.where("targetProcessId").in(processIds),
                         Criteria.where("senderProcessId").in(processIds)));

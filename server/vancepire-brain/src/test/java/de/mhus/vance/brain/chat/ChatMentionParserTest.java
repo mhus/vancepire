@@ -53,8 +53,7 @@ class ChatMentionParserTest {
         // convention; they must not be treated as agent mentions.
         assertThat(ChatMentionParser.isAddressedToAgent("@here team check this"))
                 .isFalse();
-        assertThat(ChatMentionParser.isAddressedToAgent("@all heads up"))
-                .isFalse();
+        assertThat(ChatMentionParser.isAddressedToAgent("@all heads up")).isFalse();
     }
 
     @Test
@@ -68,8 +67,7 @@ class ChatMentionParserTest {
     @Test
     void wordBoundary_continuationIsNotMention() {
         // @ailo, @vanceish — the alias is followed by another word char.
-        assertThat(ChatMentionParser.isAddressedToAgent("greetings from @ailo"))
-                .isFalse();
+        assertThat(ChatMentionParser.isAddressedToAgent("greetings from @ailo")).isFalse();
         assertThat(ChatMentionParser.isAddressedToAgent("looking for @arthurish"))
                 .isFalse();
     }

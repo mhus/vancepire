@@ -48,9 +48,7 @@ public class ProjectKitsAdminController {
     private final RequestAuthority authority;
 
     @GetMapping("/catalog")
-    public ProjectKitsCatalogDto load(
-            @PathVariable("tenant") String tenant,
-            HttpServletRequest request) {
+    public ProjectKitsCatalogDto load(@PathVariable("tenant") String tenant, HttpServletRequest request) {
         authority.enforce(request, new Resource.Tenant(tenant), Action.ADMIN);
         return catalogService.load(tenant);
     }

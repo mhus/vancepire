@@ -27,8 +27,7 @@ class KitServerSecretGateTest {
                 value: "<vault blob>"
                 """);
 
-        assertThatCode(() -> gate.enforce(kit, source(KitSourceType.GIT)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> gate.enforce(kit, source(KitSourceType.GIT))).doesNotThrowAnyException();
     }
 
     @Test
@@ -42,8 +41,7 @@ class KitServerSecretGateTest {
                 value: "<server blob>"
                 """);
 
-        assertThatCode(() -> gate.enforce(kit, source(KitSourceType.PROJECT)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> gate.enforce(kit, source(KitSourceType.PROJECT))).doesNotThrowAnyException();
     }
 
     @Test
@@ -68,8 +66,7 @@ class KitServerSecretGateTest {
     @Test
     void kitWithoutSettings_passes(@TempDir Path kit) {
         // The common shape; the gate must not require the directory to exist.
-        assertThatCode(() -> gate.enforce(kit, source(KitSourceType.GIT)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> gate.enforce(kit, source(KitSourceType.GIT))).doesNotThrowAnyException();
     }
 
     @Test
@@ -81,18 +78,15 @@ class KitServerSecretGateTest {
                 description: "encoding: server is not allowed for this kit"
                 """);
 
-        assertThatCode(() -> gate.enforce(kit, source(KitSourceType.GIT)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> gate.enforce(kit, source(KitSourceType.GIT))).doesNotThrowAnyException();
     }
 
     @Test
     void nonSettingFilesAreIgnored(@TempDir Path kit) throws IOException {
         Files.createDirectories(kit.resolve(KitInstaller.SETTINGS_DIR));
-        Files.writeString(kit.resolve(KitInstaller.SETTINGS_DIR).resolve("README.md"),
-                "encoding: server");
+        Files.writeString(kit.resolve(KitInstaller.SETTINGS_DIR).resolve("README.md"), "encoding: server");
 
-        assertThatCode(() -> gate.enforce(kit, source(KitSourceType.GIT)))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> gate.enforce(kit, source(KitSourceType.GIT))).doesNotThrowAnyException();
     }
 
     private static void writeSetting(Path kit, String key, String yaml) throws IOException {

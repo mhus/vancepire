@@ -16,10 +16,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Spec: {@code specification/public/doc-kind-diagram.md} §2.2.
  */
 public record DiagramHeader(
-        DiagramTheme theme,
-        DiagramLook look,
-        @Nullable String fontFamily,
-        Map<String, Object> extra) {
+        DiagramTheme theme, DiagramLook look, @Nullable String fontFamily, Map<String, Object> extra) {
 
     public DiagramHeader {
         if (theme == null) theme = DiagramTheme.DEFAULT;
@@ -36,9 +33,6 @@ public record DiagramHeader(
      *  by the serialiser to decide whether to emit the {@code diagram:}
      *  block at all (omitted when redundant). */
     public boolean isDefault() {
-        return theme == DiagramTheme.DEFAULT
-                && look == DiagramLook.CLASSIC
-                && fontFamily == null
-                && extra.isEmpty();
+        return theme == DiagramTheme.DEFAULT && look == DiagramLook.CLASSIC && fontFamily == null && extra.isEmpty();
     }
 }

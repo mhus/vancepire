@@ -41,16 +41,11 @@ import org.yaml.snakeyaml.Yaml;
 @Slf4j
 public class ValidatingPhase {
 
-    public static final String RULE_RECIPE_PRESENT =
-            "proposed-recipe-present";
-    public static final String RULE_YAML_PARSES =
-            "recipe-yaml-parses";
-    public static final String RULE_RECIPE_SHAPE =
-            "recipe-has-name-engine";
-    public static final String RULE_JUSTIFICATION_RESOLVES =
-            "justification-subgoal-id-resolves";
-    public static final String RULE_SCHEMA_TYPE_SUPPORTED =
-            "outputSchemaType-supported";
+    public static final String RULE_RECIPE_PRESENT = "proposed-recipe-present";
+    public static final String RULE_YAML_PARSES = "recipe-yaml-parses";
+    public static final String RULE_RECIPE_SHAPE = "recipe-has-name-engine";
+    public static final String RULE_JUSTIFICATION_RESOLVES = "justification-subgoal-id-resolves";
+    public static final String RULE_SCHEMA_TYPE_SUPPORTED = "outputSchemaType-supported";
     /**
      * Every acceptance criterion that names a file-path must be
      * backed by at least one recipe phase whose {@code workerInput}
@@ -60,13 +55,11 @@ public class ValidatingPhase {
      * never persists to the kit-declared OUTPUT path (the recurring
      * symptom across yesterday's and today's runs).
      */
-    public static final String RULE_PATH_OUTPUTS_PERSISTED =
-            "path-criteria-have-doc-write-phase";
+    public static final String RULE_PATH_OUTPUTS_PERSISTED = "path-criteria-have-doc-write-phase";
 
     /** The canonical (and only) write-tool name that satisfies
      *  RULE_PATH_OUTPUTS_PERSISTED. */
-    private static final java.util.List<String> WRITE_TOOL_NAMES =
-            java.util.List.of("doc_write");
+    private static final java.util.List<String> WRITE_TOOL_NAMES = java.util.List.of("doc_write");
 
     /** Matches a path inside a criterion text, same shape as
      *  {@link de.mhus.vance.brain.slartibartfast.PathCriteriaLifter#PATH_PATTERN}
@@ -76,10 +69,9 @@ public class ValidatingPhase {
      *  via doc_write."), so a back-tick capture is enough.
      */
     private static final java.util.regex.Pattern CRITERION_PATH_PATTERN =
-            java.util.regex.Pattern.compile(
-                    "`((?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)+"
-                            + "[A-Za-z0-9_][A-Za-z0-9_.-]*"
-                            + "\\.(?:md|markdown|txt|yaml|yml|json|csv|pdf))`");
+            java.util.regex.Pattern.compile("`((?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)+"
+                    + "[A-Za-z0-9_][A-Za-z0-9_.-]*"
+                    + "\\.(?:md|markdown|txt|yaml|yml|json|csv|pdf))`");
 
     private final Map<OutputSchemaType, SchemaArchitect> architects;
 
@@ -88,31 +80,25 @@ public class ValidatingPhase {
         for (SchemaArchitect a : schemaArchitects) {
             SchemaArchitect existing = map.put(a.type(), a);
             if (existing != null) {
-                throw new IllegalStateException(
-                        "Duplicate SchemaArchitect beans for "
-                                + a.type() + ": "
-                                + existing.getClass().getName()
-                                + " and " + a.getClass().getName());
+                throw new IllegalStateException("Duplicate SchemaArchitect beans for "
+                        + a.type() + ": "
+                        + existing.getClass().getName()
+                        + " and " + a.getClass().getName());
             }
         }
         this.architects = Map.copyOf(map);
     }
 
-    public void execute(
-            ArchitectState state,
-            ThinkProcessDocument process,
-            ThinkEngineContext ctx) {
+    public void execute(ArchitectState state, ThinkProcessDocument process, ThinkEngineContext ctx) {
 
         RecipeDraft draft = state.getProposedRecipe();
         if (draft == null) {
-            state.setFailureReason("VALIDATING entered without a "
-                    + "proposedRecipe — PROPOSING must run first");
+            state.setFailureReason("VALIDATING entered without a " + "proposedRecipe — PROPOSING must run first");
             return;
         }
         SchemaArchitect architect = architects.get(state.getOutputSchemaType());
         if (architect == null) {
-            state.setFailureReason("VALIDATING has no SchemaArchitect "
-                    + "bean for " + state.getOutputSchemaType());
+            state.setFailureReason("VALIDATING has no SchemaArchitect " + "bean for " + state.getOutputSchemaType());
             return;
         }
 
@@ -136,8 +122,10 @@ public class ValidatingPhase {
                             .rule(RULE_YAML_PARSES)
                             .passed(false)
                             .message("recipe yaml top-level is not a mapping "
-                                    + "(got " + (loaded == null
-                                            ? "null" : loaded.getClass().getSimpleName())
+                                    + "(got "
+                                    + (loaded == null
+                                            ? "null"
+                                            : loaded.getClass().getSimpleName())
                                     + ")")
                             .build();
                     report.add(v);
@@ -147,8 +135,10 @@ public class ValidatingPhase {
                     Map<String, Object> cast = (Map<String, Object>) m;
                     recipeMap = cast;
                     report.add(ValidationCheck.builder()
-                            .rule(RULE_YAML_PARSES).passed(true)
-                            .message("recipe yaml is a valid mapping").build());
+                            .rule(RULE_YAML_PARSES)
+                            .passed(true)
+                            .message("recipe yaml is a valid mapping")
+                            .build());
                 }
             } catch (RuntimeException e) {
                 ValidationCheck v = ValidationCheck.builder()
@@ -170,21 +160,24 @@ public class ValidatingPhase {
             Object engine = recipeMap.get("engine");
             if (!(name instanceof String n) || n.isBlank()) {
                 ValidationCheck v = ValidationCheck.builder()
-                        .rule(RULE_RECIPE_SHAPE).passed(false)
+                        .rule(RULE_RECIPE_SHAPE)
+                        .passed(false)
                         .message("recipe yaml missing top-level 'name' string")
                         .build();
                 report.add(v);
                 firstFail = v;
             } else if (!(engine instanceof String e) || e.isBlank()) {
                 ValidationCheck v = ValidationCheck.builder()
-                        .rule(RULE_RECIPE_SHAPE).passed(false)
+                        .rule(RULE_RECIPE_SHAPE)
+                        .passed(false)
                         .message("recipe yaml missing top-level 'engine' string")
                         .build();
                 report.add(v);
                 firstFail = v;
             } else if (!expectedEngine.equals(((String) engine).trim())) {
                 ValidationCheck v = ValidationCheck.builder()
-                        .rule(RULE_RECIPE_SHAPE).passed(false)
+                        .rule(RULE_RECIPE_SHAPE)
+                        .passed(false)
                         .message("recipe yaml engine='" + engine
                                 + "' but " + state.getOutputSchemaType()
                                 + " schemaType requires engine='"
@@ -194,7 +187,8 @@ public class ValidatingPhase {
                 firstFail = v;
             } else {
                 report.add(ValidationCheck.builder()
-                        .rule(RULE_RECIPE_SHAPE).passed(true)
+                        .rule(RULE_RECIPE_SHAPE)
+                        .passed(true)
                         .message("recipe has name + engine: " + expectedEngine)
                         .build());
             }
@@ -210,8 +204,7 @@ public class ValidatingPhase {
         //    and runs its own validators (e.g. JsScriptArchitect
         //    delegates to HactarService.validate).
         if (firstFail == null) {
-            ValidationCheck archFail = architect.validateDraftShape(
-                    draft, recipeMap, process, report);
+            ValidationCheck archFail = architect.validateDraftShape(draft, recipeMap, process, report);
             if (archFail != null) firstFail = archFail;
         }
 
@@ -228,8 +221,7 @@ public class ValidatingPhase {
             Set<String> sgIds = new HashSet<>();
             for (Subgoal sg : state.getSubgoals()) sgIds.add(sg.getId());
             int totalRefs = 0;
-            for (Map.Entry<String, String> e :
-                    draft.getJustifications().entrySet()) {
+            for (Map.Entry<String, String> e : draft.getJustifications().entrySet()) {
                 String raw = e.getValue();
                 List<String> parts = splitSgIdList(raw);
                 List<String> unknown = new ArrayList<>();
@@ -237,9 +229,7 @@ public class ValidatingPhase {
                     if (!sgIds.contains(part)) unknown.add(part);
                 }
                 if (parts.isEmpty() || !unknown.isEmpty()) {
-                    String missing = parts.isEmpty()
-                            ? raw
-                            : String.join(", ", unknown);
+                    String missing = parts.isEmpty() ? raw : String.join(", ", unknown);
                     ValidationCheck v = ValidationCheck.builder()
                             .rule(RULE_JUSTIFICATION_RESOLVES)
                             .passed(false)
@@ -257,7 +247,8 @@ public class ValidatingPhase {
             }
             if (firstFail == null) {
                 report.add(ValidationCheck.builder()
-                        .rule(RULE_JUSTIFICATION_RESOLVES).passed(true)
+                        .rule(RULE_JUSTIFICATION_RESOLVES)
+                        .passed(true)
                         .message(draft.getJustifications().size()
                                 + " justification(s) all resolve to subgoals "
                                 + "(" + totalRefs + " sg-id ref(s) checked)")
@@ -266,9 +257,13 @@ public class ValidatingPhase {
         }
 
         // 6. Recipe-present check (defensive — already gated above).
-        report.add(0, ValidationCheck.builder()
-                .rule(RULE_RECIPE_PRESENT).passed(true)
-                .message("RecipeDraft present").build());
+        report.add(
+                0,
+                ValidationCheck.builder()
+                        .rule(RULE_RECIPE_PRESENT)
+                        .passed(true)
+                        .message("RecipeDraft present")
+                        .build());
 
         // 7. Path-criteria → persistence-phase check. Each
         //    acceptance criterion that names a file-path (lifted by
@@ -306,22 +301,23 @@ public class ValidatingPhase {
                     .offendingId(firstFail.getOffendingId())
                     .build());
 
-            appendIteration(state,
+            appendIteration(
+                    state,
                     "draft '" + draft.getName() + "', "
                             + draft.getJustifications().size()
                             + " justifications",
-                    "FAILED — " + countFailed(report) + " violation(s); "
-                            + "rollback to PROPOSING",
+                    "FAILED — " + countFailed(report) + " violation(s); " + "rollback to PROPOSING",
                     PhaseIteration.IterationOutcome.REQUESTED_RECOVERY);
 
-            log.info("Slartibartfast id='{}' VALIDATING failed — {} violations, "
-                            + "requesting PROPOSING re-run",
-                    process.getId(), countFailed(report));
+            log.info(
+                    "Slartibartfast id='{}' VALIDATING failed — {} violations, " + "requesting PROPOSING re-run",
+                    process.getId(),
+                    countFailed(report));
         } else {
-            appendIteration(state,
+            appendIteration(
+                    state,
                     "draft '" + draft.getName() + "'",
-                    "passed — yaml + strategy + " + draft.getJustifications().size()
-                            + " justifications all valid",
+                    "passed — yaml + strategy + " + draft.getJustifications().size() + " justifications all valid",
                     PhaseIteration.IterationOutcome.PASSED);
         }
     }
@@ -329,23 +325,26 @@ public class ValidatingPhase {
     // ──────────────────── Helpers ────────────────────
 
     private String buildHint(
-            List<ValidationCheck> report, ArchitectState state,
-            ThinkProcessDocument process, SchemaArchitect architect) {
+            List<ValidationCheck> report,
+            ArchitectState state,
+            ThinkProcessDocument process,
+            SchemaArchitect architect) {
         StringBuilder sb = new StringBuilder();
-        sb.append("VALIDATING rejected the previous recipe. "
-                + "Violations — address EVERY one:\n");
+        sb.append("VALIDATING rejected the previous recipe. " + "Violations — address EVERY one:\n");
         int shown = 0;
         for (ValidationCheck v : report) {
             if (v.isPassed()) continue;
             if (shown >= 5) break;
-            sb.append("- [").append(v.getRule()).append("] ")
-                    .append(v.getMessage()).append("\n");
+            sb.append("- [")
+                    .append(v.getRule())
+                    .append("] ")
+                    .append(v.getMessage())
+                    .append("\n");
             shown++;
         }
         // Echo the existing sg-ids verbatim so the LLM can't drift to
         // hallucinated names like 'sg9' when only sg1..sgN exist.
-        sb.append("\nValid sg-ids (use ONLY these as justification "
-                + "values): ");
+        sb.append("\nValid sg-ids (use ONLY these as justification " + "values): ");
         boolean first = true;
         for (Subgoal sg : state.getSubgoals()) {
             if (!first) sb.append(", ");
@@ -387,7 +386,6 @@ public class ValidatingPhase {
         return out;
     }
 
-
     private static long countFailed(List<ValidationCheck> report) {
         return report.stream().filter(v -> !v.isPassed()).count();
     }
@@ -410,10 +408,8 @@ public class ValidatingPhase {
      * through, which is exactly the failure mode we're trying to
      * close.
      */
-    private static @org.jspecify.annotations.Nullable ValidationCheck
-    checkPathPersistence(
-            de.mhus.vance.api.slartibartfast.RecipeDraft draft,
-            ArchitectState state) {
+    private static @org.jspecify.annotations.Nullable ValidationCheck checkPathPersistence(
+            de.mhus.vance.api.slartibartfast.RecipeDraft draft, ArchitectState state) {
         if (draft == null) return null;
         String yaml = draft.getYaml() == null ? "" : draft.getYaml();
         // Collect every path mentioned in acceptanceCriteria text.
@@ -425,7 +421,7 @@ public class ValidatingPhase {
             while (m.find()) requiredPaths.add(m.group(1));
         }
         if (requiredPaths.isEmpty()) {
-            return null;  // nothing to enforce, skip the check entirely
+            return null; // nothing to enforce, skip the check entirely
         }
 
         // For each required path, the YAML must contain both a
@@ -448,7 +444,8 @@ public class ValidatingPhase {
         }
         if (missing.isEmpty()) {
             return ValidationCheck.builder()
-                    .rule(RULE_PATH_OUTPUTS_PERSISTED).passed(true)
+                    .rule(RULE_PATH_OUTPUTS_PERSISTED)
+                    .passed(true)
                     .message(requiredPaths.size()
                             + " path criterion(s) all have backing "
                             + "doc_write phases in the recipe")
@@ -481,12 +478,11 @@ public class ValidatingPhase {
     }
 
     private static void appendIteration(
-            ArchitectState state,
-            String inputSummary,
-            String outputSummary,
-            PhaseIteration.IterationOutcome outcome) {
+            ArchitectState state, String inputSummary, String outputSummary, PhaseIteration.IterationOutcome outcome) {
         int attempt = (int) state.getIterations().stream()
-                .filter(it -> it.getPhase() == ArchitectStatus.VALIDATING).count() + 1;
+                        .filter(it -> it.getPhase() == ArchitectStatus.VALIDATING)
+                        .count()
+                + 1;
         List<PhaseIteration> log = new ArrayList<>(state.getIterations());
         log.add(PhaseIteration.builder()
                 .iteration(attempt)

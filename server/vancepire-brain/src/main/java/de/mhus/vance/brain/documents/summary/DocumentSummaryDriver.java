@@ -43,21 +43,28 @@ public class DocumentSummaryDriver {
 
     /** Reply field names — match the {@link #SUMMARY_SCHEMA}. */
     static final String FIELD_SUMMARY = "summary";
+
     static final String FIELD_TAGS = "tags";
 
     /** Caller-side schema enforced on the LightLlm reply. */
     static final Map<String, Object> SUMMARY_SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    FIELD_SUMMARY, Map.of(
-                            "type", "string",
-                            "description",
-                            "1-3 sentence summary of the document content."),
-                    FIELD_TAGS, Map.of(
-                            "type", "array",
-                            "items", Map.of("type", "string"),
-                            "description",
-                            "3-8 topical tags, lowercase, single-word or hyphenated.")),
+            "properties",
+                    Map.of(
+                            FIELD_SUMMARY,
+                                    Map.of(
+                                            "type",
+                                            "string",
+                                            "description",
+                                            "1-3 sentence summary of the document content."),
+                            FIELD_TAGS,
+                                    Map.of(
+                                            "type",
+                                            "array",
+                                            "items",
+                                            Map.of("type", "string"),
+                                            "description",
+                                            "3-8 topical tags, lowercase, single-word or hyphenated.")),
             "required", List.of(FIELD_SUMMARY, FIELD_TAGS));
 
     private final LightLlmService lightLlm;
@@ -87,12 +94,14 @@ public class DocumentSummaryDriver {
             throw new RuntimeException(
                     "Auto-summary schema budget exhausted for doc='"
                             + doc.getId() + "' path='" + doc.getPath()
-                            + "' attempts=" + e.getAttempts(), e);
+                            + "' attempts=" + e.getAttempts(),
+                    e);
         } catch (LightLlmException e) {
             throw new RuntimeException(
                     "Auto-summary LightLlm call failed for doc='"
                             + doc.getId() + "' path='" + doc.getPath()
-                            + "': " + e.getMessage(), e);
+                            + "': " + e.getMessage(),
+                    e);
         }
 
         Result parsed = parseReply(raw, doc);
@@ -102,8 +111,12 @@ public class DocumentSummaryDriver {
         // next tick. No-op if the document is RAG-ineligible — the
         // indexer's filter re-check skips it cleanly.
         documentService.markRagDirty(doc.getId());
-        log.info("Auto-summary written tenant='{}' project='{}' doc='{}' tags={}",
-                project.getTenantId(), project.getName(), doc.getId(), parsed.tags().size());
+        log.info(
+                "Auto-summary written tenant='{}' project='{}' doc='{}' tags={}",
+                project.getTenantId(),
+                project.getName(),
+                doc.getId(),
+                parsed.tags().size());
     }
 
     // ──────────────────── Pebble vars ────────────────────
@@ -136,8 +149,7 @@ public class DocumentSummaryDriver {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new RuntimeException(
-                    "Failed to read storage content for doc id='" + doc.getId()
-                            + "' path='" + doc.getPath() + "'", e);
+                    "Failed to read storage content for doc id='" + doc.getId() + "' path='" + doc.getPath() + "'", e);
         }
     }
 
@@ -160,9 +172,7 @@ public class DocumentSummaryDriver {
     static Result parseReply(Map<String, Object> raw, DocumentDocument doc) {
         Object summaryRaw = raw.get(FIELD_SUMMARY);
         if (!(summaryRaw instanceof String summary) || summary.isBlank()) {
-            throw new RuntimeException(
-                    "Auto-summary reply for doc='" + doc.getId()
-                            + "' missing or blank 'summary'");
+            throw new RuntimeException("Auto-summary reply for doc='" + doc.getId() + "' missing or blank 'summary'");
         }
         List<String> tags = new ArrayList<>();
         Object tagsRaw = raw.get(FIELD_TAGS);

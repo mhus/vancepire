@@ -26,9 +26,8 @@ class HistoryStrengthFilterTest {
 
     @Test
     void filter_disabledByDefault_returnsInputUnchanged() {
-        List<ChatMessageDocument> in = List.of(
-                msg("m1", strength(SpanStrength.WEAK)),
-                msg("m2", strength(SpanStrength.NORMAL)));
+        List<ChatMessageDocument> in =
+                List.of(msg("m1", strength(SpanStrength.WEAK)), msg("m2", strength(SpanStrength.NORMAL)));
 
         List<ChatMessageDocument> out = filter.filter(in);
 
@@ -44,12 +43,11 @@ class HistoryStrengthFilterTest {
                 msg("m2", strength(SpanStrength.NORMAL)),
                 msg("m3", strength(SpanStrength.STRONG)),
                 msg("m4", strength(SpanStrength.PINNED)),
-                msg("m5", noTag()));      // untagged → defaults to NORMAL
+                msg("m5", noTag())); // untagged → defaults to NORMAL
 
         List<ChatMessageDocument> out = filter.filter(in);
 
-        assertThat(out).extracting(ChatMessageDocument::getId)
-                .containsExactly("m2", "m3", "m4", "m5");
+        assertThat(out).extracting(ChatMessageDocument::getId).containsExactly("m2", "m3", "m4", "m5");
     }
 
     @Test
@@ -65,8 +63,7 @@ class HistoryStrengthFilterTest {
 
         List<ChatMessageDocument> out = filter.filter(in);
 
-        assertThat(out).extracting(ChatMessageDocument::getId)
-                .containsExactly("m3", "m4");
+        assertThat(out).extracting(ChatMessageDocument::getId).containsExactly("m3", "m4");
     }
 
     @Test
@@ -74,9 +71,8 @@ class HistoryStrengthFilterTest {
         props.setContextFilterEnabled(true);
         props.setContextFilterMinStrength(SpanStrength.WEAK);
 
-        List<ChatMessageDocument> in = List.of(
-                msg("m1", strength(SpanStrength.WEAK)),
-                msg("m2", strength(SpanStrength.NORMAL)));
+        List<ChatMessageDocument> in =
+                List.of(msg("m1", strength(SpanStrength.WEAK)), msg("m2", strength(SpanStrength.NORMAL)));
 
         List<ChatMessageDocument> out = filter.filter(in);
 
@@ -129,7 +125,9 @@ class HistoryStrengthFilterTest {
     private static ChatMessageDocument msg(String id, Set<String> tags) {
         ChatMessageDocument m = ChatMessageDocument.builder()
                 .id(id)
-                .tenantId("t").sessionId("s").thinkProcessId("p")
+                .tenantId("t")
+                .sessionId("s")
+                .thinkProcessId("p")
                 .role(ChatRole.USER)
                 .content("content " + id)
                 .tags(tags == null ? null : new LinkedHashSet<>(tags))

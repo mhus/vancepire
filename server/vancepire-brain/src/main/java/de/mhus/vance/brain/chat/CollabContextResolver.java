@@ -50,7 +50,9 @@ public class CollabContextResolver {
     }
 
     public record CollabContext(
-            boolean active, List<String> participants, @Nullable String mentionedBy) {
+            boolean active,
+            List<String> participants,
+            @Nullable String mentionedBy) {
         public static final CollabContext INACTIVE = new CollabContext(false, List.of(), null);
     }
 }

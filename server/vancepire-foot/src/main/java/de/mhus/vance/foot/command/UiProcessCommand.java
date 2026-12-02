@@ -73,10 +73,8 @@ public class UiProcessCommand implements SlashCommand {
     private final ChatTerminal terminal;
     private final InterfaceService ui;
 
-    public UiProcessCommand(ConnectionService connection,
-                            SessionService sessions,
-                            ChatTerminal terminal,
-                            InterfaceService ui) {
+    public UiProcessCommand(
+            ConnectionService connection, SessionService sessions, ChatTerminal terminal, InterfaceService ui) {
         this.connection = connection;
         this.sessions = sessions;
         this.terminal = terminal;
@@ -130,9 +128,8 @@ public class UiProcessCommand implements SlashCommand {
             root.addComponent(header);
 
             Border listBorder = listBox.withBorder(Borders.singleLine("Processes"));
-            listBorder.setLayoutData(LinearLayout.createLayoutData(
-                    LinearLayout.Alignment.Fill,
-                    LinearLayout.GrowPolicy.CanGrow));
+            listBorder.setLayoutData(
+                    LinearLayout.createLayoutData(LinearLayout.Alignment.Fill, LinearLayout.GrowPolicy.CanGrow));
             root.addComponent(listBorder);
 
             Panel actions = new Panel();
@@ -160,9 +157,7 @@ public class UiProcessCommand implements SlashCommand {
                                 .build(),
                         ProcessListResponse.class,
                         WS_TIMEOUT);
-                rows = response == null || response.getProcesses() == null
-                        ? List.of()
-                        : response.getProcesses();
+                rows = response == null || response.getProcesses() == null ? List.of() : response.getProcesses();
             } catch (Exception e) {
                 rows = List.of();
                 showError("Load failed", e.getMessage());
@@ -173,9 +168,10 @@ public class UiProcessCommand implements SlashCommand {
         private void rebuildList() {
             listBox.clearItems();
             if (rows.isEmpty()) {
-                header.setText(showTerminated
-                        ? "No processes in this session."
-                        : "No live processes. Press [Filter] to include closed ones.");
+                header.setText(
+                        showTerminated
+                                ? "No processes in this session."
+                                : "No live processes. Press [Filter] to include closed ones.");
                 return;
             }
             String active = sessions.activeProcess();
@@ -238,27 +234,38 @@ public class UiProcessCommand implements SlashCommand {
             }
 
             Border box = transcript.withBorder(Borders.singleLine("Conversation"));
-            box.setLayoutData(LinearLayout.createLayoutData(
-                    LinearLayout.Alignment.Fill,
-                    LinearLayout.GrowPolicy.CanGrow));
+            box.setLayoutData(
+                    LinearLayout.createLayoutData(LinearLayout.Alignment.Fill, LinearLayout.GrowPolicy.CanGrow));
             root.addComponent(box);
 
             Panel actions = new Panel();
             actions.setLayoutManager(new LinearLayout(Direction.HORIZONTAL));
             actions.addComponent(new Button("Activate", this::activate));
             actions.addComponent(new Button("Steer", this::steer));
-            actions.addComponent(new Button("Pause", () -> lifecycle(
-                    MessageType.PROCESS_PAUSE,
-                    ProcessPauseRequest.builder().processName(row.getName()).build(),
-                    "paused")));
-            actions.addComponent(new Button("Resume", () -> lifecycle(
-                    MessageType.PROCESS_RESUME,
-                    ProcessResumeRequest.builder().processName(row.getName()).build(),
-                    "resumed")));
-            actions.addComponent(new Button("Stop", () -> lifecycle(
-                    MessageType.PROCESS_STOP,
-                    ProcessStopRequest.builder().processName(row.getName()).build(),
-                    "stopped")));
+            actions.addComponent(new Button(
+                    "Pause",
+                    () -> lifecycle(
+                            MessageType.PROCESS_PAUSE,
+                            ProcessPauseRequest.builder()
+                                    .processName(row.getName())
+                                    .build(),
+                            "paused")));
+            actions.addComponent(new Button(
+                    "Resume",
+                    () -> lifecycle(
+                            MessageType.PROCESS_RESUME,
+                            ProcessResumeRequest.builder()
+                                    .processName(row.getName())
+                                    .build(),
+                            "resumed")));
+            actions.addComponent(new Button(
+                    "Stop",
+                    () -> lifecycle(
+                            MessageType.PROCESS_STOP,
+                            ProcessStopRequest.builder()
+                                    .processName(row.getName())
+                                    .build(),
+                            "stopped")));
             actions.addComponent(new Button("Reload", this::load));
             actions.addComponent(new Button("Close", window::close));
             root.addComponent(actions);
@@ -307,15 +314,13 @@ public class UiProcessCommand implements SlashCommand {
         }
 
         private String renderTranscript(ProcessMessagesResponse response) {
-            List<ChatMessageDto> messages = response.getMessages() == null
-                    ? List.of() : response.getMessages();
+            List<ChatMessageDto> messages = response.getMessages() == null ? List.of() : response.getMessages();
             if (messages.isEmpty()) {
                 return "(no messages yet — the process hasn't spoken)";
             }
             StringBuilder b = new StringBuilder();
             if (response.getOlderTruncated() != null) {
-                b.append("… ").append(response.getOlderTruncated())
-                        .append(" older message(s) not shown\n\n");
+                b.append("… ").append(response.getOlderTruncated()).append(" older message(s) not shown\n\n");
             }
             for (ChatMessageDto m : messages) {
                 b.append('[').append(String.valueOf(m.getRole()).toLowerCase()).append("] ");
@@ -331,13 +336,11 @@ public class UiProcessCommand implements SlashCommand {
         private void activate() {
             sessions.setActiveProcess(row.getName());
             statusLabel.setText(headerLine(row.getStatus()));
-            info("Active process", "Plain chat input now goes to '" + row.getName()
-                    + "'. Use /process - to clear.");
+            info("Active process", "Plain chat input now goes to '" + row.getName() + "'. Use /process - to clear.");
         }
 
         private void steer() {
-            String text = TextInputDialog.showDialog(
-                    gui, "Steer " + row.getName(), "Message to the process:", "");
+            String text = TextInputDialog.showDialog(gui, "Steer " + row.getName(), "Message to the process:", "");
             if (text == null || text.isBlank()) {
                 return;
             }
@@ -354,10 +357,11 @@ public class UiProcessCommand implements SlashCommand {
                 // Honest about the lane: a busy process takes the message but
                 // acts on it only after its current turn (§5.2).
                 boolean busy = row.getStatus() == ThinkProcessStatus.RUNNING;
-                info("Sent", busy
-                        ? "Queued — the process is working and will pick it up "
-                          + "after its current turn."
-                        : "Delivered to '" + row.getName() + "'.");
+                info(
+                        "Sent",
+                        busy
+                                ? "Queued — the process is working and will pick it up " + "after its current turn."
+                                : "Delivered to '" + row.getName() + "'.");
                 load();
             } catch (Exception e) {
                 UiProcessCommand.showError(gui, "Steer failed", e.getMessage());
@@ -413,8 +417,7 @@ public class UiProcessCommand implements SlashCommand {
         return flat.length() <= max ? flat : flat.substring(0, Math.max(0, max - 1)) + "…";
     }
 
-    private static void showError(
-            WindowBasedTextGUI gui, String title, @Nullable String message) {
+    private static void showError(WindowBasedTextGUI gui, String title, @Nullable String message) {
         new MessageDialogBuilder()
                 .setTitle(title)
                 .setText(message == null ? "(no message)" : message)

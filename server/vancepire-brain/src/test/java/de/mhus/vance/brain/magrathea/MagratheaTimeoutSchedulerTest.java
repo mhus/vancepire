@@ -22,8 +22,7 @@ class MagratheaTimeoutSchedulerTest {
 
     private final MagratheaTimerService timerService = mock(MagratheaTimerService.class);
     private final MagratheaProperties properties = new MagratheaProperties();
-    private final MagratheaTimeoutScheduler scheduler =
-            new MagratheaTimeoutScheduler(timerService, properties);
+    private final MagratheaTimeoutScheduler scheduler = new MagratheaTimeoutScheduler(timerService, properties);
 
     @Test
     void armsATimerCarryingTheTimeoutOutcome() {
@@ -70,7 +69,8 @@ class MagratheaTimeoutSchedulerTest {
     void aTypeWithoutADefault_getsNoDeadline() {
         // Only the three async types are armed at all; a synchronous type
         // blocks its executor and is bounded there.
-        assertThat(scheduler.effectiveTimeout(state(null, MagratheaTaskType.SHELL_TASK))).isNull();
+        assertThat(scheduler.effectiveTimeout(state(null, MagratheaTaskType.SHELL_TASK)))
+                .isNull();
     }
 
     @Test
@@ -88,20 +88,45 @@ class MagratheaTimeoutSchedulerTest {
 
     private static MagratheaStateSpec state(Integer timeoutSeconds, MagratheaTaskType type) {
         return new MagratheaStateSpec(
-                "work", type, null, timeoutSeconds, null, null, java.util.List.of(),
-                Map.of(), Map.of(), List.of(), MagratheaRetrySpec.none(), Map.of());
+                "work",
+                type,
+                null,
+                timeoutSeconds,
+                null,
+                null,
+                java.util.List.of(),
+                Map.of(),
+                Map.of(),
+                List.of(),
+                MagratheaRetrySpec.none(),
+                Map.of());
     }
 
     private static MagratheaTaskContext ctx() {
         return new MagratheaTaskContext(
-                "acme", "proj", "run-1", "task-1", "alice",
+                "acme",
+                "proj",
+                "run-1",
+                "task-1",
+                "alice",
                 new de.mhus.vance.shared.magrathea.ResolvedMagratheaWorkflow(
-                        "noop", "", de.mhus.vance.api.magrathea.MagratheaWorkflowSource.PROJECT,
-                        null, null, null, null, "work",
-                        Map.of(), Map.of(),
+                        "noop",
+                        "",
+                        de.mhus.vance.api.magrathea.MagratheaWorkflowSource.PROJECT,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "work",
+                        Map.of(),
+                        Map.of(),
                         de.mhus.vance.shared.magrathea.MagratheaBoundsSpec.empty(),
-                        List.of(), List.of()),
-                state(600), Map.of(), Map.of(),
-                null, null);
+                        List.of(),
+                        List.of()),
+                state(600),
+                Map.of(),
+                Map.of(),
+                null,
+                null);
     }
 }

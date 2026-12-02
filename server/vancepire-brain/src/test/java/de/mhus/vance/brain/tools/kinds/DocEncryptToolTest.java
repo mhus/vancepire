@@ -22,7 +22,6 @@ import java.io.InputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -94,9 +93,8 @@ class DocEncryptToolTest {
         assertThatThrownBy(() -> tool.invoke(params("recipients", List.of(pair.recipient())), ctx))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("Provide either 'fromPath'");
-        assertThatThrownBy(() -> tool.invoke(params(
-                "fromPath", "a.md", "content", "x",
-                "recipients", List.of(pair.recipient())), ctx))
+        assertThatThrownBy(() -> tool.invoke(
+                        params("fromPath", "a.md", "content", "x", "recipients", List.of(pair.recipient())), ctx))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("mutually exclusive");
     }
@@ -106,16 +104,15 @@ class DocEncryptToolTest {
         assertThatThrownBy(() -> tool.invoke(params("content", "x", "toPath", "s"), ctx))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("'recipients' is required");
-        assertThatThrownBy(() -> tool.invoke(params(
-                "content", "x", "toPath", "s", "recipients", List.of("age1notreal")), ctx))
+        assertThatThrownBy(() ->
+                        tool.invoke(params("content", "x", "toPath", "s", "recipients", List.of("age1notreal")), ctx))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("Not a well-formed age recipient");
     }
 
     @Test
     void contentModeRequiresToPath() {
-        assertThatThrownBy(() -> tool.invoke(params(
-                "content", "x", "recipients", List.of(pair.recipient())), ctx))
+        assertThatThrownBy(() -> tool.invoke(params("content", "x", "recipients", List.of(pair.recipient())), ctx))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("'toPath' is required");
     }
@@ -126,17 +123,32 @@ class DocEncryptToolTest {
     void fromPathModeDerivesAgeTargetAndAppendsSuffix() {
         sourceDoc(null, "text/markdown", "documents/secret.md", "# hello\n");
         DocumentDocument created = createdDoc();
-        when(documentService.create(anyString(), anyString(), anyString(), any(), any(),
-                anyString(), any(InputStream.class), any(), any()))
+        when(documentService.create(
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        anyString(),
+                        any(InputStream.class),
+                        any(),
+                        any()))
                 .thenReturn(created);
 
-        tool.invoke(params(
-                "fromPath", "documents/secret.md",
-                "recipients", List.of(pair.recipient())), ctx);
+        tool.invoke(params("fromPath", "documents/secret.md", "recipients", List.of(pair.recipient())), ctx);
 
         ArgumentCaptor<String> pathCaptor = ArgumentCaptor.forClass(String.class);
-        verify(documentService).create(anyString(), anyString(), pathCaptor.capture(),
-                any(), any(), anyString(), any(InputStream.class), any(), any());
+        verify(documentService)
+                .create(
+                        anyString(),
+                        anyString(),
+                        pathCaptor.capture(),
+                        any(),
+                        any(),
+                        anyString(),
+                        any(InputStream.class),
+                        any(),
+                        any());
         assertThat(pathCaptor.getValue()).isEqualTo("documents/secret.md.age");
     }
 
@@ -144,18 +156,37 @@ class DocEncryptToolTest {
     void missingAgeSuffixIsAppended() {
         sourceDoc(null, "text/plain", "notes/plain.txt", "body");
         DocumentDocument created = createdDoc();
-        when(documentService.create(anyString(), anyString(), anyString(), any(), any(),
-                anyString(), any(InputStream.class), any(), any()))
+        when(documentService.create(
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        anyString(),
+                        any(InputStream.class),
+                        any(),
+                        any()))
                 .thenReturn(created);
 
-        tool.invoke(params(
-                "fromPath", "notes/plain.txt",
-                "toPath", "notes/copy",
-                "recipients", List.of(pair.recipient())), ctx);
+        tool.invoke(
+                params(
+                        "fromPath", "notes/plain.txt",
+                        "toPath", "notes/copy",
+                        "recipients", List.of(pair.recipient())),
+                ctx);
 
         ArgumentCaptor<String> pathCaptor = ArgumentCaptor.forClass(String.class);
-        verify(documentService).create(anyString(), anyString(), pathCaptor.capture(),
-                any(), any(), anyString(), any(InputStream.class), any(), any());
+        verify(documentService)
+                .create(
+                        anyString(),
+                        anyString(),
+                        pathCaptor.capture(),
+                        any(),
+                        any(),
+                        anyString(),
+                        any(InputStream.class),
+                        any(),
+                        any());
         assertThat(pathCaptor.getValue()).isEqualTo("notes/copy.age");
     }
 
@@ -165,9 +196,8 @@ class DocEncryptToolTest {
     void refusesAgeEncryptedSource() {
         sourceDoc("age", "application/age+armored", "documents/x.age", "-----BEGIN-----");
 
-        assertThatThrownBy(() -> tool.invoke(params(
-                "fromPath", "documents/x.age",
-                "recipients", List.of(pair.recipient())), ctx))
+        assertThatThrownBy(() -> tool.invoke(
+                        params("fromPath", "documents/x.age", "recipients", List.of(pair.recipient())), ctx))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("re-encrypting needs the private key");
     }
@@ -178,28 +208,44 @@ class DocEncryptToolTest {
     void writesArmoredCiphertextWithAgeMimeAndReportsTheResult() throws Exception {
         sourceDoc(null, "text/markdown", "documents/secret.md", "# hello\n");
         DocumentDocument created = createdDoc();
-        when(documentService.create(anyString(), anyString(), anyString(), any(), any(),
-                anyString(), any(InputStream.class), any(), any()))
+        when(documentService.create(
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        anyString(),
+                        any(InputStream.class),
+                        any(),
+                        any()))
                 .thenReturn(created);
 
-        Map<String, Object> out = tool.invoke(params(
-                "fromPath", "documents/secret.md",
-                "recipients", List.of(pair.recipient(), pair.recipient())), ctx);
+        Map<String, Object> out = tool.invoke(
+                params("fromPath", "documents/secret.md", "recipients", List.of(pair.recipient(), pair.recipient())),
+                ctx);
 
         ArgumentCaptor<InputStream> bodyCaptor = ArgumentCaptor.forClass(InputStream.class);
         ArgumentCaptor<String> mimeCaptor = ArgumentCaptor.forClass(String.class);
-        verify(documentService).create(anyString(), anyString(), anyString(), any(), any(),
-                mimeCaptor.capture(), bodyCaptor.capture(), any(), any());
+        verify(documentService)
+                .create(
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        mimeCaptor.capture(),
+                        bodyCaptor.capture(),
+                        any(),
+                        any());
         assertThat(mimeCaptor.getValue()).isEqualTo("application/age+armored");
 
-        String armored = new String(
-                bodyCaptor.getValue().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        String armored = new String(bodyCaptor.getValue().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         assertThat(armored)
                 .startsWith("-----BEGIN AGE ENCRYPTED FILE-----")
                 .contains("-----END AGE ENCRYPTED FILE-----");
         // The round trip through the very recipients the tool was given.
-        assertThat(AgeCipher.decryptArmored(armored,
-                new de.mhus.vance.age.AgeSecrets(List.of(pair.identity()), List.of())))
+        assertThat(AgeCipher.decryptArmored(
+                        armored, new de.mhus.vance.age.AgeSecrets(List.of(pair.identity()), List.of())))
                 .isEqualTo("# hello\n");
 
         assertThat(out).containsEntry("path", "documents/secret.md.age");
@@ -212,35 +258,60 @@ class DocEncryptToolTest {
     @Test
     void contentModeEncryptsTheGivenText() throws Exception {
         DocumentDocument created = createdDoc();
-        when(documentService.create(anyString(), anyString(), anyString(), any(), any(),
-                anyString(), any(InputStream.class), any(), any()))
+        when(documentService.create(
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        anyString(),
+                        any(InputStream.class),
+                        any(),
+                        any()))
                 .thenReturn(created);
 
-        tool.invoke(params(
-                "content", "generated secret",
-                "toPath", "documents/generated.md.age",
-                "recipients", List.of(pair.recipient())), ctx);
+        tool.invoke(
+                params(
+                        "content", "generated secret",
+                        "toPath", "documents/generated.md.age",
+                        "recipients", List.of(pair.recipient())),
+                ctx);
 
         ArgumentCaptor<InputStream> bodyCaptor = ArgumentCaptor.forClass(InputStream.class);
-        verify(documentService).create(anyString(), anyString(), anyString(), any(), any(),
-                anyString(), bodyCaptor.capture(), any(), any());
-        String armored = new String(
-                bodyCaptor.getValue().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(AgeCipher.decryptArmored(armored,
-                new de.mhus.vance.age.AgeSecrets(List.of(pair.identity()), List.of())))
+        verify(documentService)
+                .create(
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        anyString(),
+                        bodyCaptor.capture(),
+                        any(),
+                        any());
+        String armored = new String(bodyCaptor.getValue().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(AgeCipher.decryptArmored(
+                        armored, new de.mhus.vance.age.AgeSecrets(List.of(pair.identity()), List.of())))
                 .isEqualTo("generated secret");
     }
 
     @Test
     void existingTargetSurfacesAsClearError() throws Exception {
         sourceDoc(null, "text/markdown", "documents/secret.md", "x");
-        when(documentService.create(anyString(), anyString(), anyString(), any(), any(),
-                anyString(), any(InputStream.class), any(), any()))
+        when(documentService.create(
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        anyString(),
+                        any(InputStream.class),
+                        any(),
+                        any()))
                 .thenThrow(new DocumentService.DocumentAlreadyExistsException("exists"));
 
-        assertThatThrownBy(() -> tool.invoke(params(
-                "fromPath", "documents/secret.md",
-                "recipients", List.of(pair.recipient())), ctx))
+        assertThatThrownBy(() -> tool.invoke(
+                        params("fromPath", "documents/secret.md", "recipients", List.of(pair.recipient())), ctx))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("never overwrites");
     }

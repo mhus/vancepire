@@ -19,10 +19,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Spec: {@code specification/public/doc-kind-checklist.md} §2.
  */
 public record ChecklistItem(
-        String text,
-        ChecklistStatus status,
-        @Nullable ChecklistPriority priority,
-        Map<String, Object> extra) {
+        String text, ChecklistStatus status, @Nullable ChecklistPriority priority, Map<String, Object> extra) {
 
     public ChecklistItem {
         Objects.requireNonNull(text, "text");

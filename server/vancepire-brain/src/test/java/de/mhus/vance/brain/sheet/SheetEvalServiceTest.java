@@ -20,9 +20,15 @@ class SheetEvalServiceTest {
     }
 
     private static SheetDocument sheet(SheetCell... cells) {
-        return new SheetDocument("sheet", List.of("A", "B", "C"), null,
-                new ArrayList<>(List.of(cells)), new LinkedHashMap<>(),
-                new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
+        return new SheetDocument(
+                "sheet",
+                List.of("A", "B", "C"),
+                null,
+                new ArrayList<>(List.of(cells)),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>());
     }
 
     private static Map<String, SheetComputed.Value> byField(SheetComputed c) {
@@ -41,8 +47,8 @@ class SheetEvalServiceTest {
 
     @Test
     void evaluate_sumOverRange() {
-        SheetComputed c = service.evaluate(sheet(
-                cell("A1", "1"), cell("A2", "2"), cell("A3", "3"), cell("A4", "=SUM(A1:A3)")));
+        SheetComputed c =
+                service.evaluate(sheet(cell("A1", "1"), cell("A2", "2"), cell("A3", "3"), cell("A4", "=SUM(A1:A3)")));
         assertThat(byField(c).get("A4").value()).isEqualTo("6");
     }
 
@@ -68,8 +74,7 @@ class SheetEvalServiceTest {
 
     @Test
     void evaluate_stringFunction() {
-        SheetComputed c = service.evaluate(sheet(
-                cell("A1", "foo"), cell("B1", "=UPPER(A1)")));
+        SheetComputed c = service.evaluate(sheet(cell("A1", "foo"), cell("B1", "=UPPER(A1)")));
         assertThat(byField(c).get("B1").value()).isEqualTo("FOO");
         assertThat(byField(c).get("B1").type()).isEqualTo("text");
     }

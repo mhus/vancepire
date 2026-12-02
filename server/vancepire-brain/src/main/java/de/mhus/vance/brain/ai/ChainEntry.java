@@ -16,10 +16,7 @@ import dev.langchain4j.model.chat.StreamingChatModel;
  *                 {@code "gemini:gemini-2.5-pro"})
  * @param policy   retry behaviour for this entry
  */
-public record ChainEntry(
-        StreamingChatModel delegate,
-        String label,
-        RetryPolicy policy) {
+public record ChainEntry(StreamingChatModel delegate, String label, RetryPolicy policy) {
 
     public ChainEntry {
         if (delegate == null) {

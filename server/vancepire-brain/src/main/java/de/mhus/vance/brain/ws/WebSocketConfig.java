@@ -20,9 +20,7 @@ public class WebSocketConfig {
 
     @Bean
     public WebSocketConfigurer vanceWebSocketConfigurer(
-            LiveWebSocketHandler liveHandler,
-            VanceHandshakeInterceptor interceptor,
-            VanceBrainProperties properties) {
+            LiveWebSocketHandler liveHandler, VanceHandshakeInterceptor interceptor, VanceBrainProperties properties) {
         return registry -> {
             VanceBrainProperties.Paths paths = properties.getPaths();
             // Browser WebSocket sends an Origin header that Spring matches

@@ -13,7 +13,6 @@ import org.jspecify.annotations.Nullable;
  * char mapping table).
  */
 public enum ChecklistStatus {
-
     OPEN(' ', "open"),
     DONE('x', "done"),
     IN_PROGRESS('~', "in_progress"),

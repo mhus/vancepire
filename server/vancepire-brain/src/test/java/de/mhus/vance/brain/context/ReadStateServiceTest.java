@@ -48,8 +48,7 @@ class ReadStateServiceTest {
     @Test
     void hasFresh_matchingKeyAndHash_returnsTrue() {
         ThinkProcessDocument p = process("p-1");
-        p.getReadState().add(new ReadStateEntry(
-                "CLIENT_FILE:/x", "h1", Instant.now(), false, null));
+        p.getReadState().add(new ReadStateEntry("CLIENT_FILE:/x", "h1", Instant.now(), false, null));
 
         assertThat(service.hasFresh(p, "CLIENT_FILE:/x", "h1")).isTrue();
     }
@@ -58,8 +57,7 @@ class ReadStateServiceTest {
     void hasFresh_keyPresentButHashChanged_returnsFalse() {
         // Stale entry — content changed on disk since the read.
         ThinkProcessDocument p = process("p-1");
-        p.getReadState().add(new ReadStateEntry(
-                "CLIENT_FILE:/x", "h-old", Instant.now(), false, null));
+        p.getReadState().add(new ReadStateEntry("CLIENT_FILE:/x", "h-old", Instant.now(), false, null));
 
         assertThat(service.hasFresh(p, "CLIENT_FILE:/x", "h-new")).isFalse();
     }
@@ -67,8 +65,7 @@ class ReadStateServiceTest {
     @Test
     void hasFresh_keyAbsent_returnsFalse() {
         ThinkProcessDocument p = process("p-1");
-        p.getReadState().add(new ReadStateEntry(
-                "CLIENT_FILE:/x", "h1", Instant.now(), false, null));
+        p.getReadState().add(new ReadStateEntry("CLIENT_FILE:/x", "h1", Instant.now(), false, null));
 
         assertThat(service.hasFresh(p, "DOCUMENT:65f", "h1")).isFalse();
     }
@@ -100,31 +97,25 @@ class ReadStateServiceTest {
 
         service.recordRead(p, "CLIENT_FILE:/Foo.java", "h1", false, 4096L);
 
-        ArgumentCaptor<ReadStateEntry> entryCap =
-                ArgumentCaptor.forClass(ReadStateEntry.class);
+        ArgumentCaptor<ReadStateEntry> entryCap = ArgumentCaptor.forClass(ReadStateEntry.class);
         ArgumentCaptor<Integer> maxCap = ArgumentCaptor.forClass(Integer.class);
-        verify(thinkProcessService).appendReadStateEntry(
-                eq("p-1"), entryCap.capture(), maxCap.capture());
+        verify(thinkProcessService).appendReadStateEntry(eq("p-1"), entryCap.capture(), maxCap.capture());
         assertThat(entryCap.getValue().key()).isEqualTo("CLIENT_FILE:/Foo.java");
         assertThat(entryCap.getValue().contentHash()).isEqualTo("h1");
         assertThat(entryCap.getValue().partialView()).isFalse();
         assertThat(entryCap.getValue().bytesAtFetch()).isEqualTo(4096L);
         // The default cap from the plan — Claude Code matches this value.
-        assertThat(maxCap.getValue())
-                .isEqualTo(ReadStateService.DEFAULT_READ_STATE_MAX_ENTRIES);
+        assertThat(maxCap.getValue()).isEqualTo(ReadStateService.DEFAULT_READ_STATE_MAX_ENTRIES);
     }
 
     @Test
     void recordRead_partialViewFlag_carriedThrough() {
         ThinkProcessDocument p = process("p-1");
 
-        service.recordRead(p, "CLIENT_FILE:/CLAUDE.md", "h1",
-                /*partialView*/ true, 1024L);
+        service.recordRead(p, "CLIENT_FILE:/CLAUDE.md", "h1", /*partialView*/ true, 1024L);
 
-        ArgumentCaptor<ReadStateEntry> entryCap =
-                ArgumentCaptor.forClass(ReadStateEntry.class);
-        verify(thinkProcessService).appendReadStateEntry(
-                eq("p-1"), entryCap.capture(), any(Integer.class));
+        ArgumentCaptor<ReadStateEntry> entryCap = ArgumentCaptor.forClass(ReadStateEntry.class);
+        verify(thinkProcessService).appendReadStateEntry(eq("p-1"), entryCap.capture(), any(Integer.class));
         assertThat(entryCap.getValue().partialView()).isTrue();
     }
 
@@ -148,8 +139,7 @@ class ReadStateServiceTest {
     @Test
     void tryMarkShown_firstAdd_forwardsAndReturnsTrue() {
         ThinkProcessDocument p = process("p-1");
-        when(thinkProcessService.tryAddShownOnce(eq("p-1"), eq("CLAUDE.md")))
-                .thenReturn(true);
+        when(thinkProcessService.tryAddShownOnce(eq("p-1"), eq("CLAUDE.md"))).thenReturn(true);
 
         assertThat(service.tryMarkShown(p, "CLAUDE.md")).isTrue();
     }
@@ -157,8 +147,7 @@ class ReadStateServiceTest {
     @Test
     void tryMarkShown_alreadyPresent_returnsFalse() {
         ThinkProcessDocument p = process("p-1");
-        when(thinkProcessService.tryAddShownOnce(eq("p-1"), eq("CLAUDE.md")))
-                .thenReturn(false);
+        when(thinkProcessService.tryAddShownOnce(eq("p-1"), eq("CLAUDE.md"))).thenReturn(false);
 
         assertThat(service.tryMarkShown(p, "CLAUDE.md")).isFalse();
     }
@@ -234,5 +223,7 @@ class ReadStateServiceTest {
 
     /** Unused suppress import for the {@link List} type used by mocks. */
     @SuppressWarnings("unused")
-    private static List<ReadStateEntry> listType() { return null; }
+    private static List<ReadStateEntry> listType() {
+        return null;
+    }
 }

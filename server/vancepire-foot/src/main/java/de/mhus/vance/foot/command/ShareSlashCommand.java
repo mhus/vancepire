@@ -36,10 +36,7 @@ public class ShareSlashCommand implements SlashCommand {
     private final SessionService sessionService;
     private final ChatTerminal terminal;
 
-    public ShareSlashCommand(
-            ConnectionService connection,
-            SessionService sessionService,
-            ChatTerminal terminal) {
+    public ShareSlashCommand(ConnectionService connection, SessionService sessionService, ChatTerminal terminal) {
         this.connection = connection;
         this.sessionService = sessionService;
         this.terminal = terminal;
@@ -87,10 +84,7 @@ public class ShareSlashCommand implements SlashCommand {
         }
 
         SessionMetadataDto reply = connection.request(
-                MessageType.SESSION_METADATA_PATCH,
-                builder.build(),
-                SessionMetadataDto.class,
-                Duration.ofSeconds(10));
+                MessageType.SESSION_METADATA_PATCH, builder.build(), SessionMetadataDto.class, Duration.ofSeconds(10));
 
         if (reply.isAllowMultipleClients()) {
             terminal.info("Session is SHARED — anyone in this tenant can join with @ai mentions.");

@@ -41,8 +41,7 @@ class KitSourceProjectServiceTest {
     private PermissionService permissionService;
     private KitSourceProjectService service;
 
-    private final SecurityContext marvin =
-            SecurityContext.user("marvin", TENANT, List.of());
+    private final SecurityContext marvin = SecurityContext.user("marvin", TENANT, List.of());
 
     @BeforeEach
     void setUp() {
@@ -50,8 +49,7 @@ class KitSourceProjectServiceTest {
         recordStore = mock(KitRecordStore.class);
         projectService = mock(ProjectService.class);
         permissionService = mock(PermissionService.class);
-        service = new KitSourceProjectService(
-                documentService, recordStore, projectService, permissionService);
+        service = new KitSourceProjectService(documentService, recordStore, projectService, permissionService);
 
         when(permissionService.check(any(), any(), any())).thenReturn(true);
     }
@@ -73,8 +71,7 @@ class KitSourceProjectServiceTest {
     @Test
     void list_projectTheCallerCannotRead_isLeftOut() {
         given("secret-dev", "internal-kit", ProjectKind.NORMAL, null);
-        when(permissionService.check(
-                eq(marvin), eq(new Resource.Project(TENANT, "secret-dev")), eq(Action.READ)))
+        when(permissionService.check(eq(marvin), eq(new Resource.Project(TENANT, "secret-dev")), eq(Action.READ)))
                 .thenReturn(false);
 
         assertThat(service.list(TENANT, marvin)).isEmpty();
@@ -82,7 +79,10 @@ class KitSourceProjectServiceTest {
 
     @Test
     void list_abstractBaseKit_isLeftOutBecauseADirectInstallWouldFail() {
-        given("base-dev", "base-prompts", ProjectKind.NORMAL,
+        given(
+                "base-dev",
+                "base-prompts",
+                ProjectKind.NORMAL,
                 KitDescriptorDto.builder().installable(false).build());
 
         assertThat(service.list(TENANT, marvin)).isEmpty();
@@ -90,7 +90,10 @@ class KitSourceProjectServiceTest {
 
     @Test
     void list_tuningArtifact_isLeftOut() {
-        given("tune-dev", "lora-bundle", ProjectKind.NORMAL,
+        given(
+                "tune-dev",
+                "lora-bundle",
+                ProjectKind.NORMAL,
                 KitDescriptorDto.builder().artifact(true).build());
 
         assertThat(service.list(TENANT, marvin)).isEmpty();
@@ -101,7 +104,10 @@ class KitSourceProjectServiceTest {
         // The case that decides against a draft/published flag: trying out a
         // kit before it is pushed is the reason this source type exists, so a
         // filter that hid work in progress would hide the point.
-        given("wip-dev", "half-done", ProjectKind.NORMAL,
+        given(
+                "wip-dev",
+                "half-done",
+                ProjectKind.NORMAL,
                 KitDescriptorDto.builder().version(null).build());
 
         assertThat(service.list(TENANT, marvin))
@@ -151,17 +157,14 @@ class KitSourceProjectServiceTest {
 
     // ─── helpers ───────────────────────────────────────────────────────────
 
-    private void given(String projectId, String kitName, ProjectKind kind,
-            KitDescriptorDto descriptor) {
+    private void given(String projectId, String kitName, ProjectKind kind, KitDescriptorDto descriptor) {
         when(documentService.findByPathAcrossProjects(TENANT, KitRecordStore.MANIFEST_PATH))
                 .thenReturn(List.of(marker(projectId)));
         stub(projectId, kitName, kind, descriptor);
     }
 
-    private void stub(String projectId, String kitName, ProjectKind kind,
-            KitDescriptorDto descriptor) {
-        when(projectService.findByTenantAndName(TENANT, projectId))
-                .thenReturn(Optional.of(project(projectId, kind)));
+    private void stub(String projectId, String kitName, ProjectKind kind, KitDescriptorDto descriptor) {
+        when(projectService.findByTenantAndName(TENANT, projectId)).thenReturn(Optional.of(project(projectId, kind)));
         when(recordStore.loadManifest(TENANT, projectId)).thenReturn(manifest(kitName));
         when(recordStore.loadDescriptor(TENANT, projectId)).thenReturn(descriptor);
     }

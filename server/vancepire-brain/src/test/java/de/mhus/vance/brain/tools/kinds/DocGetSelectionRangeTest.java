@@ -63,8 +63,7 @@ class DocGetSelectionRangeTest {
     @Test
     void schemaDeclaresCharacterNames_notLineNames() {
         @SuppressWarnings("unchecked")
-        Map<String, Object> props =
-                (Map<String, Object>) tool.paramsSchema().get("properties");
+        Map<String, Object> props = (Map<String, Object>) tool.paramsSchema().get("properties");
 
         assertThat(props).containsKeys("fromChar", "toChar");
         assertThat(props).doesNotContainKeys("fromLine", "toLine", "from", "to");

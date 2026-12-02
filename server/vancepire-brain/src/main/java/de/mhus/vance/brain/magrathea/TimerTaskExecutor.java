@@ -31,10 +31,7 @@ import org.springframework.stereotype.Component;
  * </pre>
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class TimerTaskExecutor implements MagratheaTypeExecutor {
@@ -55,15 +52,14 @@ public class TimerTaskExecutor implements MagratheaTypeExecutor {
         MagratheaStateSpec state = context.state();
         String durationStr = state.specString(SPEC_DURATION);
         if (durationStr == null) {
-            return Optional.of(TaskOutcome.failure(
-                    "timer_task '" + state.name() + "' is missing required 'duration:'"));
+            return Optional.of(
+                    TaskOutcome.failure("timer_task '" + state.name() + "' is missing required 'duration:'"));
         }
         Duration duration;
         try {
             duration = MagratheaDurations.parse(durationStr);
         } catch (IllegalArgumentException ex) {
-            return Optional.of(TaskOutcome.failure(
-                    "timer_task '" + state.name() + "': " + ex.getMessage()));
+            return Optional.of(TaskOutcome.failure("timer_task '" + state.name() + "': " + ex.getMessage()));
         }
 
         Instant fireAt = Instant.now().plus(duration);
@@ -81,13 +77,11 @@ public class TimerTaskExecutor implements MagratheaTypeExecutor {
             inserted = timerService.insert(timer);
         } catch (RuntimeException ex) {
             log.warn("Magrathea timer_task '{}' insert failed: {}", state.name(), ex.getMessage());
-            return Optional.of(TaskOutcome.failure(
-                    "Timer insert failed: " + ex.getMessage()));
+            return Optional.of(TaskOutcome.failure("Timer insert failed: " + ex.getMessage()));
         }
         taskService.linkTimer(context.taskId(), inserted.getId());
 
-        log.debug("Magrathea timer_task '{}' scheduled fireAt={} timerId={}",
-                state.name(), fireAt, inserted.getId());
+        log.debug("Magrathea timer_task '{}' scheduled fireAt={} timerId={}", state.name(), fireAt, inserted.getId());
         return Optional.empty();
     }
 }

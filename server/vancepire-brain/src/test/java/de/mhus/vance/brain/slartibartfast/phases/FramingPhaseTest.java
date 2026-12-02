@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -58,17 +57,14 @@ class FramingPhaseTest {
 
         AiChatConfig cfg = new AiChatConfig("test", "scripted", "stub-key");
         ChatBehavior behavior = ChatBehavior.single(cfg);
-        EngineChatFactory.EngineChatBundle bundle =
-                new EngineChatFactory.EngineChatBundle(aiChat, behavior);
+        EngineChatFactory.EngineChatBundle bundle = new EngineChatFactory.EngineChatBundle(aiChat, behavior);
         when(engineChatFactory.forProcess(any(), any(), any())).thenReturn(bundle);
 
-        LanguageContextResolver languageContextResolver =
-                mock(LanguageContextResolver.class);
+        LanguageContextResolver languageContextResolver = mock(LanguageContextResolver.class);
         when(languageContextResolver.formatBlock(any())).thenReturn("");
 
         phase = new FramingPhase(
-                engineChatFactory, llmCallTracker, JsonMapper.builder().build(),
-                languageContextResolver);
+                engineChatFactory, llmCallTracker, JsonMapper.builder().build(), languageContextResolver);
 
         process = new ThinkProcessDocument();
         process.setId("proc-1");
@@ -102,11 +98,9 @@ class FramingPhaseTest {
 
         assertThat(state.getFailureReason()).isNull();
         assertThat(state.getGoal()).isNotNull();
-        assertThat(state.getGoal().getFramed())
-                .isEqualTo("Schreibe eine Adams-style Kurzgeschichte");
+        assertThat(state.getGoal().getFramed()).isEqualTo("Schreibe eine Adams-style Kurzgeschichte");
         assertThat(state.getGoal().getStatedCriteria()).hasSize(1);
-        assertThat(state.getGoal().getStatedCriteria().get(0).getOrigin())
-                .isEqualTo(CriterionOrigin.USER_STATED);
+        assertThat(state.getGoal().getStatedCriteria().get(0).getOrigin()).isEqualTo(CriterionOrigin.USER_STATED);
         assertThat(state.getGoal().getAssumedCriteria()).hasSize(1);
 
         Criterion assumed = state.getGoal().getAssumedCriteria().get(0);
@@ -115,28 +109,22 @@ class FramingPhaseTest {
         assertThat(assumed.getRationaleId()).isNotNull();
 
         assertThat(state.getRationales()).hasSize(1);
-        assertThat(state.getRationales().get(0).getId())
-                .isEqualTo(assumed.getRationaleId());
-        assertThat(state.getRationales().get(0).getInferredAt())
-                .isEqualTo(ArchitectStatus.FRAMING);
+        assertThat(state.getRationales().get(0).getId()).isEqualTo(assumed.getRationaleId());
+        assertThat(state.getRationales().get(0).getInferredAt()).isEqualTo(ArchitectStatus.FRAMING);
 
         assertThat(state.getIterations()).hasSize(1);
         PhaseIteration it = state.getIterations().get(0);
         assertThat(it.getPhase()).isEqualTo(ArchitectStatus.FRAMING);
-        assertThat(it.getOutcome())
-                .isEqualTo(PhaseIteration.IterationOutcome.PASSED);
+        assertThat(it.getOutcome()).isEqualTo(PhaseIteration.IterationOutcome.PASSED);
         assertThat(it.getLlmCallRecordId()).isNotNull();
 
         assertThat(state.getLlmCallRecords()).hasSize(1);
-        verify(llmCallTracker, atLeastOnce())
-                .record(any(), any(), any(), any(Long.class), any());
+        verify(llmCallTracker, atLeastOnce()).record(any(), any(), any(), any(Long.class), any());
     }
 
     @Test
     void invalidJsonThenValid_retriesAndPasses() {
-        chatModel.script(List.of(
-                "I think the user wants an essay. Here you go: an essay about robots.",
-                """
+        chatModel.script(List.of("I think the user wants an essay. Here you go: an essay about robots.", """
                 {
                   "framed": "ok",
                   "statedCriteria": [{"text": "Output ist Essay"}],
@@ -151,8 +139,7 @@ class FramingPhaseTest {
         assertThat(state.getGoal()).isNotNull();
         assertThat(state.getLlmCallRecords()).hasSize(2);
         assertThat(state.getIterations()).hasSize(1);
-        assertThat(state.getIterations().get(0).getOutcome())
-                .isEqualTo(PhaseIteration.IterationOutcome.PASSED);
+        assertThat(state.getIterations().get(0).getOutcome()).isEqualTo(PhaseIteration.IterationOutcome.PASSED);
     }
 
     @Test
@@ -175,19 +162,16 @@ class FramingPhaseTest {
         ArchitectState state = newState("anything");
         phase.execute(state, process, ctx);
 
-        assertThat(state.getFailureReason())
-                .contains("origin 'FOO'");
+        assertThat(state.getFailureReason()).contains("origin 'FOO'");
         assertThat(state.getGoal()).isNull();
         assertThat(state.getLlmCallRecords()).hasSize(3); // 1 initial + 2 retries
         assertThat(state.getIterations()).hasSize(1);
-        assertThat(state.getIterations().get(0).getOutcome())
-                .isEqualTo(PhaseIteration.IterationOutcome.FAILED);
+        assertThat(state.getIterations().get(0).getOutcome()).isEqualTo(PhaseIteration.IterationOutcome.FAILED);
     }
 
     @Test
     void confidenceOutOfRange_isRejected() {
-        chatModel.script(List.of(
-                """
+        chatModel.script(List.of("""
                 {
                   "framed": "x",
                   "statedCriteria": [],
@@ -198,8 +182,7 @@ class FramingPhaseTest {
                     "rationale": "z"
                   }]
                 }
-                """,
-                """
+                """, """
                 {
                   "framed": "x",
                   "statedCriteria": [],
@@ -218,8 +201,7 @@ class FramingPhaseTest {
         assertThat(state.getFailureReason()).isNull();
         assertThat(state.getLlmCallRecords()).hasSize(2);
         assertThat(state.getGoal().getAssumedCriteria()).hasSize(1);
-        assertThat(state.getGoal().getAssumedCriteria().get(0).getConfidence())
-                .isEqualTo(0.85);
+        assertThat(state.getGoal().getAssumedCriteria().get(0).getConfidence()).isEqualTo(0.85);
     }
 
     @Test
@@ -255,8 +237,7 @@ class FramingPhaseTest {
     void usesAssumedOriginUserStatedReJection_drivesRetry() {
         // Origin USER_STATED is forbidden in assumedCriteria — the
         // validator should reject and re-prompt.
-        chatModel.script(List.of(
-                """
+        chatModel.script(List.of("""
                 {
                   "framed": "x",
                   "statedCriteria": [],
@@ -267,8 +248,7 @@ class FramingPhaseTest {
                     "rationale": "z"
                   }]
                 }
-                """,
-                """
+                """, """
                 {
                   "framed": "x",
                   "statedCriteria": [{"text": "y"}],
@@ -311,9 +291,7 @@ class FramingPhaseTest {
                 throw new IllegalStateException("ScriptedChatModel: no more scripted responses");
             }
             String text = responses.pop();
-            return ChatResponse.builder()
-                    .aiMessage(AiMessage.from(text))
-                    .build();
+            return ChatResponse.builder().aiMessage(AiMessage.from(text)).build();
         }
     }
 }

@@ -78,8 +78,7 @@ public class ClientTurnContextResolver {
      * after compaction call this two or three times per turn with the
      * same batch.
      */
-    public ClientTurnContext resolve(
-            ThinkProcessDocument process, @Nullable List<SteerMessage> batch) {
+    public ClientTurnContext resolve(ThinkProcessDocument process, @Nullable List<SteerMessage> batch) {
         boolean voiceMode = false;
         String mentionedByDisplayName = null;
         String boundDocumentId = null;
@@ -100,24 +99,33 @@ public class ClientTurnContextResolver {
         // "In Cortex" is live-checked against the client-tool registry
         // rather than read off the session: a persisted flag would linger
         // after the user navigates back to plain chat.
-        boolean cortexMode = cortexPromptResolver.resolve(process.getSessionId()).active();
+        boolean cortexMode =
+                cortexPromptResolver.resolve(process.getSessionId()).active();
         // Path only — the model reads the content on demand via doc_read.
-        String boundDocPath = cortexBoundDocumentResolver.resolvePath(
-                boundDocumentId, process.getTenantId(), process.getProjectId());
+        String boundDocPath =
+                cortexBoundDocumentResolver.resolvePath(boundDocumentId, process.getTenantId(), process.getProjectId());
         // Clear the stash when this turn carried no selection; the
         // selection is tied to the bound document, so one without the
         // other is not a reference a tool can resolve.
-        cortexTurnSelectionHolder.set(process.getId(),
-                (boundDocSelection == null || boundDocumentId == null) ? null
-                        : new CortexTurnSelectionHolder.Selection(boundDocumentId,
-                                boundDocSelection.getFrom(), boundDocSelection.getTo()));
+        cortexTurnSelectionHolder.set(
+                process.getId(),
+                (boundDocSelection == null || boundDocumentId == null)
+                        ? null
+                        : new CortexTurnSelectionHolder.Selection(
+                                boundDocumentId, boundDocSelection.getFrom(), boundDocSelection.getTo()));
 
         CollabContextResolver.CollabContext collab =
                 collabContextResolver.resolve(process.getSessionId(), mentionedByDisplayName);
 
-        return new ClientTurnContext(voiceMode, activeInbox,
-                boundDocPath, boundDocSelection, cortexMode,
-                collab.active(), collab.participants(), collab.mentionedBy());
+        return new ClientTurnContext(
+                voiceMode,
+                activeInbox,
+                boundDocPath,
+                boundDocSelection,
+                cortexMode,
+                collab.active(),
+                collab.participants(),
+                collab.mentionedBy());
     }
 
     /**
@@ -141,13 +149,12 @@ public class ClientTurnContextResolver {
          * or a unit test that isn't exercising client context. Applying it
          * is a no-op in every template.
          */
-        public static final ClientTurnContext EMPTY = new ClientTurnContext(
-                false, null, null, null, false, false, List.of(), null);
+        public static final ClientTurnContext EMPTY =
+                new ClientTurnContext(false, null, null, null, false, false, List.of(), null);
 
         /** Apply every variable to {@code builder}, and return it for chaining. */
         public PromptContextBuilder applyTo(PromptContextBuilder builder) {
-            return builder
-                    .voiceMode(voiceMode)
+            return builder.voiceMode(voiceMode)
                     .activeInbox(activeInbox)
                     .cortexMode(cortexMode)
                     .cortexBoundDoc(boundDocPath)

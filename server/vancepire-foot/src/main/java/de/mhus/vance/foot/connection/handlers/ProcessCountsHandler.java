@@ -35,8 +35,7 @@ public class ProcessCountsHandler implements MessageHandler {
 
     @Override
     public void handle(WebSocketEnvelope envelope) {
-        ProcessCountsNotification msg = json.convertValue(
-                envelope.getData(), ProcessCountsNotification.class);
+        ProcessCountsNotification msg = json.convertValue(envelope.getData(), ProcessCountsNotification.class);
         if (msg != null) {
             state.apply(msg);
         }

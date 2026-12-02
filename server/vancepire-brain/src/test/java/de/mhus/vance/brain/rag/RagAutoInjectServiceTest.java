@@ -26,11 +26,11 @@ class RagAutoInjectServiceTest {
     private static final String TENANT = "acme";
     private static final String PROJECT = "proj";
 
-    @Mock private SettingService settingService;
+    @Mock
+    private SettingService settingService;
 
     private RagAutoInjectService newService() {
-        return new RagAutoInjectService(mock(ProjectRagService.class),
-                mock(RagService.class), settingService);
+        return new RagAutoInjectService(mock(ProjectRagService.class), mock(RagService.class), settingService);
     }
 
     private ThinkProcessDocument processWithParam(@Nullable Object autoInjectValue) {
@@ -49,7 +49,8 @@ class RagAutoInjectServiceTest {
     }
 
     private void settingReturns(String key, @Nullable String value) {
-        lenient().when(settingService.getStringValueCascade(TENANT, PROJECT, null, key))
+        lenient()
+                .when(settingService.getStringValueCascade(TENANT, PROJECT, null, key))
                 .thenReturn(value);
     }
 

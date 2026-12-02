@@ -1,9 +1,9 @@
 package de.mhus.vance.brain.tools.mcp;
 
 import de.mhus.vance.api.servertools.ServerToolTestResultDto;
+import de.mhus.vance.brain.tools.types.ToolFactory;
 import de.mhus.vance.shared.servertool.ServerToolConfig;
 import de.mhus.vance.toolpack.Tool;
-import de.mhus.vance.brain.tools.types.ToolFactory;
 import de.mhus.vance.toolpack.ToolInvocationContext;
 import java.util.ArrayList;
 import java.util.Collection;

@@ -79,11 +79,7 @@ public class RoleAdminController {
             @Valid @RequestBody ProjectRoleSetRequest request,
             HttpServletRequest httpRequest) {
         return translate(() -> RoleMapper.toDto(administration.assignProjectRole(
-                authority.contextOf(httpRequest),
-                tenant,
-                project,
-                request.getSubjectId(),
-                request.getRole())));
+                authority.contextOf(httpRequest), tenant, project, request.getSubjectId(), request.getRole())));
     }
 
     @DeleteMapping("/projects/{project}")
@@ -92,8 +88,7 @@ public class RoleAdminController {
             @PathVariable("project") String project,
             @RequestParam("subjectId") String subjectId,
             HttpServletRequest httpRequest) {
-        translate(() -> administration.removeProjectRole(
-                authority.contextOf(httpRequest), tenant, project, subjectId));
+        translate(() -> administration.removeProjectRole(authority.contextOf(httpRequest), tenant, project, subjectId));
         return ResponseEntity.noContent().build();
     }
 

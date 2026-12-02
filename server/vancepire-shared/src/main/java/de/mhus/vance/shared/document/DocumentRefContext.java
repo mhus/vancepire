@@ -37,8 +37,7 @@ public record DocumentRefContext(String currentProjectId, String referrerDir) {
      * skill at {@code _vance/skills/x/skill.yaml} resolves to
      * {@code _vance/skills/x/guard.js}.
      */
-    public static DocumentRefContext fromReferrerDocument(
-            String currentProjectId, String referrerDocPath) {
+    public static DocumentRefContext fromReferrerDocument(String currentProjectId, String referrerDocPath) {
         String dir = normalizeDir(referrerDocPath);
         int slash = dir.lastIndexOf('/');
         return new DocumentRefContext(currentProjectId, slash < 0 ? "" : dir.substring(0, slash));

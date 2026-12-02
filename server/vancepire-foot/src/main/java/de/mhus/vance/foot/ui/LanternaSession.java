@@ -44,8 +44,7 @@ public final class LanternaSession implements AutoCloseable {
         }
     }
 
-    private static void closeAfterFailedOpen(
-            Screen screen, Terminal terminal, Throwable failure) {
+    private static void closeAfterFailedOpen(Screen screen, Terminal terminal, Throwable failure) {
         if (screen != null) {
             try {
                 screen.stopScreen();

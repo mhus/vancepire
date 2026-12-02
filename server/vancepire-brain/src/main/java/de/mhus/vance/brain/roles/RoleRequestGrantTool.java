@@ -95,13 +95,7 @@ public class RoleRequestGrantTool implements Tool {
                         "string",
                         "description",
                         "Why this access is needed. Shown to the approver as your stated reason."));
-        return Map.of(
-                "type",
-                "object",
-                "properties",
-                props,
-                "required",
-                List.of("scopeType", "subjectId", "role"));
+        return Map.of("type", "object", "properties", props, "required", List.of("scopeType", "subjectId", "role"));
     }
 
     @Override

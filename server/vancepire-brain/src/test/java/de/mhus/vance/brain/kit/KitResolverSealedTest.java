@@ -48,8 +48,12 @@ class KitResolverSealedTest {
         sources = mock(KitSourceRegistry.class);
         // Every url belongs to the same source here — the credential-scoping
         // rule has its own test, this one is about `sealed`.
-        when(sources.resolve(any(), any())).thenReturn(KitSourceDto.builder()
-                .id("test-source").type(KitSourceType.GIT).url("file:///fake").build());
+        when(sources.resolve(any(), any()))
+                .thenReturn(KitSourceDto.builder()
+                        .id("test-source")
+                        .type(KitSourceType.GIT)
+                        .url("file:///fake")
+                        .build());
 
         resolver = new KitResolver(sourceLoaders, workspace, sources);
     }
@@ -57,7 +61,8 @@ class KitResolverSealedTest {
     @Test
     void resolve_inheritIsSealed_throwsWithSealedKitName() {
         KitInheritDto topSource = KitInheritDto.builder().url("file:///top").build();
-        KitInheritDto sealedInherit = KitInheritDto.builder().url("file:///sealed-base").build();
+        KitInheritDto sealedInherit =
+                KitInheritDto.builder().url("file:///sealed-base").build();
 
         KitDescriptorDto topDescriptor = KitDescriptorDto.builder()
                 .name("derived")
@@ -70,10 +75,8 @@ class KitResolverSealedTest {
                 .sealed(true)
                 .build();
 
-        when(sourceLoaders.loadFrom(any(), eq(topSource), any()))
-                .thenReturn(loadResult(topDescriptor));
-        when(sourceLoaders.load(any(), eq(sealedInherit), any()))
-                .thenReturn(loaded(sealedDescriptor));
+        when(sourceLoaders.loadFrom(any(), eq(topSource), any())).thenReturn(loadResult(topDescriptor));
+        when(sourceLoaders.load(any(), eq(sealedInherit), any())).thenReturn(loaded(sealedDescriptor));
 
         assertThatThrownBy(() -> resolver.resolve(KitAccess.of(TENANT), topSource))
                 .isInstanceOf(KitException.class)

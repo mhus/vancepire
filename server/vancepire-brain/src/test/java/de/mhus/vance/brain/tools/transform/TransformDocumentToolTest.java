@@ -8,28 +8,23 @@ class TransformDocumentToolTest {
 
     @Test
     void slug_keepsLettersDigitsUnderscoresAndDashes() {
-        assertThat(TransformDocumentTool.slug("hello_world-2026"))
-                .isEqualTo("hello_world-2026");
+        assertThat(TransformDocumentTool.slug("hello_world-2026")).isEqualTo("hello_world-2026");
     }
 
     @Test
     void slug_collapsesPunctuationToDash() {
-        assertThat(TransformDocumentTool.slug("Q3 Sales: 2026!"))
-                .isEqualTo("Q3-Sales-2026");
+        assertThat(TransformDocumentTool.slug("Q3 Sales: 2026!")).isEqualTo("Q3-Sales-2026");
     }
 
     @Test
     void slug_fallsBackToDocumentForEmpty() {
-        assertThat(TransformDocumentTool.slug("###"))
-                .isEqualTo("document");
-        assertThat(TransformDocumentTool.slug(""))
-                .isEqualTo("document");
+        assertThat(TransformDocumentTool.slug("###")).isEqualTo("document");
+        assertThat(TransformDocumentTool.slug("")).isEqualTo("document");
     }
 
     @Test
     void slug_truncatesAt60() {
-        assertThat(TransformDocumentTool.slug("a".repeat(120)))
-                .hasSize(60);
+        assertThat(TransformDocumentTool.slug("a".repeat(120))).hasSize(60);
     }
 
     @Test

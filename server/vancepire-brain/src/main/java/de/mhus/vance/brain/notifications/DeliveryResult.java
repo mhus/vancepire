@@ -6,9 +6,7 @@ import org.jspecify.annotations.Nullable;
  * Outcome of one channel's delivery attempt. Persisted to the
  * audit log ({@code notification_deliveries}).
  */
-public record DeliveryResult(
-        Status status,
-        @Nullable String reason) {
+public record DeliveryResult(Status status, @Nullable String reason) {
 
     public enum Status {
         /** Delivered (e.g. WS frame written, email accepted by SMTP). */

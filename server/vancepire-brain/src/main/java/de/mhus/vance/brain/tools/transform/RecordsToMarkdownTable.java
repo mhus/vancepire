@@ -67,8 +67,7 @@ public final class RecordsToMarkdownTable {
      *  newlines collapse to spaces. */
     static String escape(String v) {
         if (v == null || v.isEmpty()) return "";
-        return v
-                .replace("\\", "\\\\")
+        return v.replace("\\", "\\\\")
                 .replace("|", "\\|")
                 .replace("\r\n", " ")
                 .replace("\n", " ")

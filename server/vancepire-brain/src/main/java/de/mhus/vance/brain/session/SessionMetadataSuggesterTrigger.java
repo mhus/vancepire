@@ -38,20 +38,19 @@ public class SessionMetadataSuggesterTrigger {
         ChatMessageDocument msg = event.message();
         if (msg.getRole() != ChatRole.ASSISTANT) return;
 
-        SessionDocument session = sessionService.findBySessionId(msg.getSessionId()).orElse(null);
+        SessionDocument session =
+                sessionService.findBySessionId(msg.getSessionId()).orElse(null);
         if (session == null) return;
         if (session.getUserTouchedAt() != null) return;
-        if (session.getTitle() != null
-                && session.getIcon() != null
-                && session.getColor() != null) {
+        if (session.getTitle() != null && session.getIcon() != null && session.getColor() != null) {
             return;
         }
         // Suggester is most useful once. Trigger only when there is
         // exactly one user message + one assistant message in the
         // session — beyond that, the LLM-generated title would not
         // improve enough to justify the extra call.
-        long userMsgs = chatMessageService.countBySessionAndRole(
-                session.getTenantId(), session.getSessionId(), ChatRole.USER);
+        long userMsgs =
+                chatMessageService.countBySessionAndRole(session.getTenantId(), session.getSessionId(), ChatRole.USER);
         long assistantMsgs = chatMessageService.countBySessionAndRole(
                 session.getTenantId(), session.getSessionId(), ChatRole.ASSISTANT);
         if (userMsgs < 1 || assistantMsgs < 1) return;

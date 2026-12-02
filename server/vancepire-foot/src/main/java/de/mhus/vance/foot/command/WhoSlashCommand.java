@@ -24,10 +24,7 @@ public class WhoSlashCommand implements SlashCommand {
     private final SessionService sessionService;
     private final ChatTerminal terminal;
 
-    public WhoSlashCommand(
-            ConnectionService connection,
-            SessionService sessionService,
-            ChatTerminal terminal) {
+    public WhoSlashCommand(ConnectionService connection, SessionService sessionService, ChatTerminal terminal) {
         this.connection = connection;
         this.sessionService = sessionService;
         this.terminal = terminal;
@@ -50,11 +47,8 @@ public class WhoSlashCommand implements SlashCommand {
             terminal.error("No session bound.");
             return;
         }
-        SessionRosterData reply = connection.request(
-                MessageType.SESSION_WHO,
-                null,
-                SessionRosterData.class,
-                Duration.ofSeconds(10));
+        SessionRosterData reply =
+                connection.request(MessageType.SESSION_WHO, null, SessionRosterData.class, Duration.ofSeconds(10));
         List<SessionParticipantDto> participants = reply.getParticipants();
         if (participants == null || participants.isEmpty()) {
             terminal.info("In the room: nobody");

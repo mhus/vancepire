@@ -8,8 +8,7 @@ import org.junit.jupiter.api.Test;
 class EnvSecretResolverTest {
 
     private final EnvSecretResolver resolver = new EnvSecretResolver();
-    private static final ToolInvocationContext CTX =
-            new ToolInvocationContext("", null, null, null, null);
+    private static final ToolInvocationContext CTX = new ToolInvocationContext("", null, null, null, null);
 
     @Test
     void plainStringWithoutTemplate_passesThrough() {
@@ -33,8 +32,7 @@ class EnvSecretResolverTest {
 
     @Test
     void multipleReferences_areAllReplaced() {
-        String result = resolver.resolve(
-                "user=${env:USER_ABSENT_X}, home=${env:HOME_ABSENT_Y}", CTX);
+        String result = resolver.resolve("user=${env:USER_ABSENT_X}, home=${env:HOME_ABSENT_Y}", CTX);
         assertThat(result).isEqualTo("user=, home=");
     }
 

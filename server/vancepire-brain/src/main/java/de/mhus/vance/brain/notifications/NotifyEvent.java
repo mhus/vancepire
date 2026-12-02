@@ -23,5 +23,4 @@ public record NotifyEvent(
         Criticality criticality,
         String title,
         @Nullable String body,
-        @Nullable String deepLink) {
-}
+        @Nullable String deepLink) {}

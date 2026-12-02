@@ -12,8 +12,7 @@ class PermissionConfigLoaderTest {
 
     private PermissionConfigLoader loader(Path central, Path local) {
         return new PermissionConfigLoader(
-                central == null ? "" : central.toString(),
-                local == null ? "" : local.toString());
+                central == null ? "" : central.toString(), local == null ? "" : local.toString());
     }
 
     @Test
@@ -117,8 +116,7 @@ class PermissionConfigLoaderTest {
     }
 
     @Test
-    void effectiveConfig_deleteDomain_followsTheSameTighteningRules(@TempDir Path dir)
-            throws Exception {
+    void effectiveConfig_deleteDomain_followsTheSameTighteningRules(@TempDir Path dir) throws Exception {
         Path central = dir.resolve("central.yaml");
         Path local = dir.resolve("local.yaml");
         Files.writeString(central, """
@@ -135,8 +133,7 @@ class PermissionConfigLoaderTest {
                 """);
         PermissionConfig eff = loader(central, local).effectiveConfig();
 
-        assertThat(eff.getDelete().getDeny())
-                .containsExactly("~/projects/keep/**", "./dist/**");
+        assertThat(eff.getDelete().getDeny()).containsExactly("~/projects/keep/**", "./dist/**");
         assertThat(eff.getDelete().getAllow()).containsExactly("~/projects/tmp/**");
     }
 
@@ -153,8 +150,7 @@ class PermissionConfigLoaderTest {
     }
 
     @Test
-    void effectiveConfig_localSandboxTrue_forcesOn_evenIfCentralOff(@TempDir Path dir)
-            throws Exception {
+    void effectiveConfig_localSandboxTrue_forcesOn_evenIfCentralOff(@TempDir Path dir) throws Exception {
         Path central = dir.resolve("central.yaml");
         Path local = dir.resolve("local.yaml");
         Files.writeString(central, "permissions:\n  sandbox: false\n");
@@ -164,8 +160,7 @@ class PermissionConfigLoaderTest {
     }
 
     @Test
-    void effectiveConfig_localSandboxFalse_cannotWeakenCentralOn(@TempDir Path dir)
-            throws Exception {
+    void effectiveConfig_localSandboxFalse_cannotWeakenCentralOn(@TempDir Path dir) throws Exception {
         Path central = dir.resolve("central.yaml");
         Path local = dir.resolve("local.yaml");
         Files.writeString(central, "permissions:\n  sandbox: true\n");
@@ -210,8 +205,7 @@ class PermissionConfigLoaderTest {
     }
 
     @Test
-    void effectiveConfig_localIsolation_introducesWhenCentralNone(@TempDir Path dir)
-            throws Exception {
+    void effectiveConfig_localIsolation_introducesWhenCentralNone(@TempDir Path dir) throws Exception {
         Path central = dir.resolve("central.yaml");
         Path local = dir.resolve("local.yaml");
         Files.writeString(central, "permissions:\n  sandbox: true\n"); // no isolation

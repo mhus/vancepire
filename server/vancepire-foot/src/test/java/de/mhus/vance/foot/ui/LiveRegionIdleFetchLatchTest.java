@@ -21,8 +21,7 @@ class LiveRegionIdleFetchLatchTest {
 
     @BeforeEach
     void setUp() {
-        region = new LiveRegion(
-                mock(StatusBar.class), mock(FootConfig.class), mock(ColorResolver.class));
+        region = new LiveRegion(mock(StatusBar.class), mock(FootConfig.class), mock(ColorResolver.class));
     }
 
     @Test

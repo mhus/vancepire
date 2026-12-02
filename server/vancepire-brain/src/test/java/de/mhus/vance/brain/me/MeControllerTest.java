@@ -33,8 +33,7 @@ class MeControllerTest {
     private final UserService userService = mock(UserService.class);
     private final UiSettingsService uiSettings = mock(UiSettingsService.class);
     private final HttpServletRequest request = mock(HttpServletRequest.class);
-    private final MeController controller =
-            new MeController(authority, permissionService, userService, uiSettings);
+    private final MeController controller = new MeController(authority, permissionService, userService, uiSettings);
 
     @BeforeEach
     void setUp() {

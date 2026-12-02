@@ -121,14 +121,14 @@ class SleepInhibitorTest {
             SleepInhibitor guard = new SleepInhibitor(true, 60, hold, sched);
 
             guard.onBusyStart();
-            guard.onBusyEnd();     // schedules release in 60ms
-            guard.onBusyStart();   // resumes immediately — must cancel the pending release
+            guard.onBusyEnd(); // schedules release in 60ms
+            guard.onBusyStart(); // resumes immediately — must cancel the pending release
 
             // Wait well past the original deadline; the release must never fire.
             Thread.sleep(200);
 
             assertThat(hold.held).isTrue();
-            assertThat(hold.acquires).hasValue(1);   // still the same hold, no thrash
+            assertThat(hold.acquires).hasValue(1); // still the same hold, no thrash
             assertThat(hold.releases).hasValue(0);
         } finally {
             sched.shutdownNow();
@@ -178,7 +178,7 @@ class SleepInhibitorTest {
         SleepInhibitor guard = new SleepInhibitor(true, 60_000, hold, sched);
 
         guard.onBusyStart();
-        guard.onBusyEnd();   // long-pending release
+        guard.onBusyEnd(); // long-pending release
         guard.shutdown();
 
         assertThat(hold.held).isFalse();

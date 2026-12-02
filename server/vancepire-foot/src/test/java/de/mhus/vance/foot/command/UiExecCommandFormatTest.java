@@ -15,22 +15,37 @@ class UiExecCommandFormatTest {
 
     private static final Instant NOW = Instant.parse("2026-08-05T12:00:30Z");
 
-    private static ClientExecStat stat(String id,
-                                       String command,
-                                       ClientExecStatus status,
-                                       Integer exitCode,
-                                       long durationMs,
-                                       Instant lastOutputAt) {
-        return new ClientExecStat(id, command, null, null, status,
-                Instant.parse("2026-08-05T12:00:00Z"), lastOutputAt, null,
-                exitCode, durationMs, 0, 0, 0, 0,
-                "out.log", "err.log", false);
+    private static ClientExecStat stat(
+            String id,
+            String command,
+            ClientExecStatus status,
+            Integer exitCode,
+            long durationMs,
+            Instant lastOutputAt) {
+        return new ClientExecStat(
+                id,
+                command,
+                null,
+                null,
+                status,
+                Instant.parse("2026-08-05T12:00:00Z"),
+                lastOutputAt,
+                null,
+                exitCode,
+                durationMs,
+                0,
+                0,
+                0,
+                0,
+                "out.log",
+                "err.log",
+                false);
     }
 
     @Test
     void formatRow_runningJob_showsDashForMissingExitCode() {
-        ClientExecStat job = stat("abcd1234", "sleep 60", ClientExecStatus.RUNNING,
-                null, 30_000, Instant.parse("2026-08-05T12:00:20Z"));
+        ClientExecStat job = stat(
+                "abcd1234", "sleep 60", ClientExecStatus.RUNNING, null, 30_000, Instant.parse("2026-08-05T12:00:20Z"));
 
         String row = UiExecCommand.formatRow(job, NOW);
 
@@ -41,8 +56,8 @@ class UiExecCommandFormatTest {
 
     @Test
     void formatRow_idleColumn_measuresSinceLastOutput() {
-        ClientExecStat job = stat("abcd1234", "make", ClientExecStatus.RUNNING,
-                null, 30_000, Instant.parse("2026-08-05T12:00:00Z"));
+        ClientExecStat job =
+                stat("abcd1234", "make", ClientExecStatus.RUNNING, null, 30_000, Instant.parse("2026-08-05T12:00:00Z"));
 
         // 30s since the last output line, 30s runtime.
         assertThat(UiExecCommand.formatRow(job, NOW)).contains("30s");
@@ -51,8 +66,7 @@ class UiExecCommandFormatTest {
     @Test
     void formatRow_truncatesLongCommand() {
         String command = "echo " + "x".repeat(200);
-        ClientExecStat job = stat("abcd1234", command, ClientExecStatus.COMPLETED,
-                0, 1_200, NOW);
+        ClientExecStat job = stat("abcd1234", command, ClientExecStatus.COMPLETED, 0, 1_200, NOW);
 
         String row = UiExecCommand.formatRow(job, NOW);
 
@@ -62,12 +76,9 @@ class UiExecCommandFormatTest {
 
     @Test
     void formatRow_flattensMultiLineCommand() {
-        ClientExecStat job = stat("abcd1234", "echo a\necho b", ClientExecStatus.FAILED,
-                1, 500, NOW);
+        ClientExecStat job = stat("abcd1234", "echo a\necho b", ClientExecStatus.FAILED, 1, 500, NOW);
 
-        assertThat(UiExecCommand.formatRow(job, NOW))
-                .doesNotContain("\n")
-                .endsWith("echo a echo b");
+        assertThat(UiExecCommand.formatRow(job, NOW)).doesNotContain("\n").endsWith("echo a echo b");
     }
 
     @Test

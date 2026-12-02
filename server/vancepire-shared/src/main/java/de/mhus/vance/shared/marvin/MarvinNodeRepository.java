@@ -13,12 +13,10 @@ interface MarvinNodeRepository extends MongoRepository<MarvinNodeDocument, Strin
 
     List<MarvinNodeDocument> findByProcessIdOrderByPositionAsc(String processId);
 
-    List<MarvinNodeDocument> findByProcessIdAndParentIdOrderByPositionAsc(
-            String processId, String parentId);
+    List<MarvinNodeDocument> findByProcessIdAndParentIdOrderByPositionAsc(String processId, String parentId);
 
     /** Children of the root — i.e. direct children whose parentId is null. */
-    List<MarvinNodeDocument> findByProcessIdAndParentIdIsNullOrderByPositionAsc(
-            String processId);
+    List<MarvinNodeDocument> findByProcessIdAndParentIdIsNullOrderByPositionAsc(String processId);
 
     Optional<MarvinNodeDocument> findBySpawnedProcessId(String spawnedProcessId);
 

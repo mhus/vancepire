@@ -18,22 +18,35 @@ import org.jspecify.annotations.Nullable;
 public class AdjustRequest {
 
     String tenantId;
-    @Nullable String userId;
-    @Nullable String projectId;
-    @Nullable String processId;
+
+    @Nullable
+    String userId;
+
+    @Nullable
+    String projectId;
+
+    @Nullable
+    String processId;
+
     String path;
-    @Nullable String targetPath;
+
+    @Nullable
+    String targetPath;
 
     /** {@code -1.0 … +1.0}. {@code 0} = neutral. */
-    @Nullable Double brightness;
+    @Nullable
+    Double brightness;
 
     /** {@code -1.0 … +1.0}. {@code 0} = neutral. */
-    @Nullable Double contrast;
+    @Nullable
+    Double contrast;
 
     /** {@code -1.0 … +1.0}. {@code -1} = grayscale, {@code 0} = neutral. */
-    @Nullable Double saturation;
+    @Nullable
+    Double saturation;
 
     /** {@code 0.1 … 5.0}. {@code 1.0} = neutral. Values below 1 brighten the
      *  midtones, above 1 darken them. */
-    @Nullable Double gamma;
+    @Nullable
+    Double gamma;
 }

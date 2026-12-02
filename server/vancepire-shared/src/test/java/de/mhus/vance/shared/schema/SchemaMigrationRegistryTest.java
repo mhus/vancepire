@@ -24,8 +24,8 @@ class SchemaMigrationRegistryTest {
 
     @Test
     void everyMigrationHasANonBlankId() {
-        assertThat(REGISTRY).allSatisfy(entry ->
-                assertThat(entry.id())
+        assertThat(REGISTRY)
+                .allSatisfy(entry -> assertThat(entry.id())
                         .as("id of %s", entry.type().getName())
                         .isNotBlank());
     }
@@ -34,8 +34,7 @@ class SchemaMigrationRegistryTest {
     void idsAreUnique() {
         // A duplicate id means two migrations share one marker document, so one of
         // them would never run.
-        assertThat(REGISTRY.stream().map(Registered::id).toList())
-                .doesNotHaveDuplicates();
+        assertThat(REGISTRY.stream().map(Registered::id).toList()).doesNotHaveDuplicates();
     }
 
     @Test
@@ -52,8 +51,8 @@ class SchemaMigrationRegistryTest {
         // rule, and the fixed-width counter keeps lexicographic order equal to
         // numeric order (_002 before _010). Without this, "ascending" above would
         // not imply "chronological".
-        assertThat(REGISTRY).allSatisfy(entry ->
-                assertThat(entry.id())
+        assertThat(REGISTRY)
+                .allSatisfy(entry -> assertThat(entry.id())
                         .as("id of %s", entry.type().getName())
                         .matches("\\d{4}-\\d{2}-\\d{2}_\\d{3}"));
     }

@@ -47,21 +47,28 @@ class SessionProcessControllerTest {
     private static final String PROJECT = "proj-1";
     private static final String OWNER = "marvin";
 
-    @Mock private SessionService sessionService;
-    @Mock private ThinkProcessService thinkProcessService;
-    @Mock private ChatMessageService chatMessageService;
-    @Mock private RequestAuthority authority;
-    @Mock private HttpServletRequest request;
+    @Mock
+    private SessionService sessionService;
+
+    @Mock
+    private ThinkProcessService thinkProcessService;
+
+    @Mock
+    private ChatMessageService chatMessageService;
+
+    @Mock
+    private RequestAuthority authority;
+
+    @Mock
+    private HttpServletRequest request;
 
     private SessionProcessController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new SessionProcessController(
-                sessionService, thinkProcessService, chatMessageService, authority);
+        controller = new SessionProcessController(sessionService, thinkProcessService, chatMessageService, authority);
         when(request.getAttribute(AccessFilterBase.ATTR_USERNAME)).thenReturn(OWNER);
-        when(sessionService.findBySessionId(SESSION))
-                .thenReturn(Optional.of(session(OWNER, false)));
+        when(sessionService.findBySessionId(SESSION)).thenReturn(Optional.of(session(OWNER, false)));
     }
 
     private static SessionDocument session(String owner, boolean shared) {
@@ -76,23 +83,24 @@ class SessionProcessControllerTest {
 
     @Test
     void list_hidesClosedProcesses_andReportsTheCount() {
-        when(thinkProcessService.findBySession(TENANT, SESSION)).thenReturn(List.of(
-                process("p1", "worker-a", ThinkProcessStatus.RUNNING),
-                process("p2", "worker-b", ThinkProcessStatus.CLOSED),
-                process("p3", "worker-c", ThinkProcessStatus.IDLE)));
+        when(thinkProcessService.findBySession(TENANT, SESSION))
+                .thenReturn(List.of(
+                        process("p1", "worker-a", ThinkProcessStatus.RUNNING),
+                        process("p2", "worker-b", ThinkProcessStatus.CLOSED),
+                        process("p3", "worker-c", ThinkProcessStatus.IDLE)));
 
         ProcessListResponse response = controller.list(TENANT, SESSION, false, request);
 
-        assertThat(response.getProcesses()).extracting("name")
-                .containsExactly("worker-a", "worker-c");
+        assertThat(response.getProcesses()).extracting("name").containsExactly("worker-a", "worker-c");
         assertThat(response.getHiddenTerminated()).isEqualTo(1);
     }
 
     @Test
     void list_includeTerminated_keepsClosedAndLeavesTheHintNull() {
-        when(thinkProcessService.findBySession(TENANT, SESSION)).thenReturn(List.of(
-                process("p1", "worker-a", ThinkProcessStatus.RUNNING),
-                process("p2", "worker-b", ThinkProcessStatus.CLOSED)));
+        when(thinkProcessService.findBySession(TENANT, SESSION))
+                .thenReturn(List.of(
+                        process("p1", "worker-a", ThinkProcessStatus.RUNNING),
+                        process("p2", "worker-b", ThinkProcessStatus.CLOSED)));
 
         ProcessListResponse response = controller.list(TENANT, SESSION, true, request);
 
@@ -106,8 +114,7 @@ class SessionProcessControllerTest {
 
         controller.list(TENANT, SESSION, false, request);
 
-        verify(authority).enforce(request,
-                new Resource.Session(TENANT, PROJECT, SESSION), Action.READ);
+        verify(authority).enforce(request, new Resource.Session(TENANT, PROJECT, SESSION), Action.READ);
     }
 
     // ──────────── whose conversation it is ────────────
@@ -119,46 +126,40 @@ class SessionProcessControllerTest {
 
     @Test
     void list_privateSessionOfAnotherUser_is403() {
-        when(sessionService.findBySessionId(SESSION))
-                .thenReturn(Optional.of(session("trillian", false)));
+        when(sessionService.findBySessionId(SESSION)).thenReturn(Optional.of(session("trillian", false)));
 
         assertThatThrownBy(() -> controller.list(TENANT, SESSION, false, request))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("403");
-        verify(thinkProcessService, org.mockito.Mockito.never())
-                .findBySession(any(), any());
+        verify(thinkProcessService, org.mockito.Mockito.never()).findBySession(any(), any());
     }
 
     @Test
     void messages_privateSessionOfAnotherUser_is403() {
-        when(sessionService.findBySessionId(SESSION))
-                .thenReturn(Optional.of(session("trillian", false)));
+        when(sessionService.findBySessionId(SESSION)).thenReturn(Optional.of(session("trillian", false)));
 
         assertThatThrownBy(() -> controller.messages(TENANT, SESSION, "chat", null, request))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("403");
-        verify(chatMessageService, org.mockito.Mockito.never())
-                .activeHistoryWithInterim(any(), any(), any());
+        verify(chatMessageService, org.mockito.Mockito.never()).activeHistoryWithInterim(any(), any(), any());
     }
 
     @Test
     void list_sharedSessionOfAnotherUser_isReadable() {
         // allowMultipleClients is the owner's own "anyone may join" — the
         // one thing that opens their session to a colleague.
-        when(sessionService.findBySessionId(SESSION))
-                .thenReturn(Optional.of(session("trillian", true)));
+        when(sessionService.findBySessionId(SESSION)).thenReturn(Optional.of(session("trillian", true)));
         when(thinkProcessService.findBySession(TENANT, SESSION)).thenReturn(List.of());
 
         controller.list(TENANT, SESSION, false, request);
 
-        verify(authority).enforce(request,
-                new Resource.Session(TENANT, PROJECT, SESSION), Action.READ);
+        verify(authority).enforce(request, new Resource.Session(TENANT, PROJECT, SESSION), Action.READ);
     }
 
     @Test
     void list_sessionOfAnotherTenant_is404() {
-        when(sessionService.findBySessionId(SESSION)).thenReturn(Optional.of(
-                SessionDocument.builder()
+        when(sessionService.findBySessionId(SESSION))
+                .thenReturn(Optional.of(SessionDocument.builder()
                         .sessionId(SESSION)
                         .tenantId("other")
                         .projectId(PROJECT)
@@ -167,8 +168,7 @@ class SessionProcessControllerTest {
         assertThatThrownBy(() -> controller.list(TENANT, SESSION, false, request))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("404");
-        verify(authority, org.mockito.Mockito.never())
-                .enforce(any(HttpServletRequest.class), any(), any());
+        verify(authority, org.mockito.Mockito.never()).enforce(any(HttpServletRequest.class), any(), any());
     }
 
     @Test
@@ -179,11 +179,9 @@ class SessionProcessControllerTest {
         for (int i = 1; i <= 5; i++) {
             history.add(message("m" + i));
         }
-        when(chatMessageService.activeHistoryWithInterim(TENANT, SESSION, "p1"))
-                .thenReturn(history);
+        when(chatMessageService.activeHistoryWithInterim(TENANT, SESSION, "p1")).thenReturn(history);
 
-        ProcessMessagesResponse response =
-                controller.messages(TENANT, SESSION, "worker-a", 2, request);
+        ProcessMessagesResponse response = controller.messages(TENANT, SESSION, "worker-a", 2, request);
 
         assertThat(response.getMessages()).extracting("messageId").containsExactly("m4", "m5");
         assertThat(response.getOlderTruncated()).isEqualTo(3);
@@ -192,8 +190,7 @@ class SessionProcessControllerTest {
 
     @Test
     void messages_processOfAnotherSession_is404() {
-        when(thinkProcessService.findByName(TENANT, SESSION, "stranger"))
-                .thenReturn(Optional.empty());
+        when(thinkProcessService.findByName(TENANT, SESSION, "stranger")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> controller.messages(TENANT, SESSION, "stranger", null, request))
                 .isInstanceOf(ResponseStatusException.class)

@@ -46,7 +46,10 @@ public class FenchurchStyleService {
 
     /** Logical scope identifier, used by the {@code image_style_*} tools. */
     public enum Scope {
-        TENANT, USER, PROJECT, SESSION
+        TENANT,
+        USER,
+        PROJECT,
+        SESSION
     }
 
     /** One resolved layer in the cascade — used by callers that want
@@ -64,17 +67,13 @@ public class FenchurchStyleService {
      * <p>Output order is outer → inner (tenant first, session last).
      */
     public List<Layer> readLayers(
-            String tenantId,
-            @Nullable String userId,
-            @Nullable String projectId,
-            @Nullable String processId) {
+            String tenantId, @Nullable String userId, @Nullable String projectId, @Nullable String processId) {
         List<Layer> layers = new ArrayList<>();
         addIfPresent(layers, Scope.TENANT, readTenant(tenantId));
         if (userId != null && !userId.isBlank()) {
             addIfPresent(layers, Scope.USER, readUser(tenantId, userId));
         }
-        if (projectId != null && !projectId.isBlank()
-                && !HomeBootstrapService.TENANT_PROJECT_NAME.equals(projectId)) {
+        if (projectId != null && !projectId.isBlank() && !HomeBootstrapService.TENANT_PROJECT_NAME.equals(projectId)) {
             addIfPresent(layers, Scope.PROJECT, readProject(tenantId, projectId));
         }
         if (processId != null && !processId.isBlank()) {
@@ -111,10 +110,7 @@ public class FenchurchStyleService {
      * {@link #composeMergedPrompt(List)} for the formatting contract.
      */
     public String mergedPrompt(
-            String tenantId,
-            @Nullable String userId,
-            @Nullable String projectId,
-            @Nullable String processId) {
+            String tenantId, @Nullable String userId, @Nullable String projectId, @Nullable String processId) {
         return composeMergedPrompt(readLayers(tenantId, userId, projectId, processId));
     }
 
@@ -132,12 +128,9 @@ public class FenchurchStyleService {
             @Nullable String processId) {
         return switch (scope) {
             case TENANT -> readTenant(tenantId);
-            case USER -> userId == null || userId.isBlank()
-                    ? null : readUser(tenantId, userId);
-            case PROJECT -> projectId == null || projectId.isBlank()
-                    ? null : readProject(tenantId, projectId);
-            case SESSION -> processId == null || processId.isBlank()
-                    ? null : readSession(tenantId, processId);
+            case USER -> userId == null || userId.isBlank() ? null : readUser(tenantId, userId);
+            case PROJECT -> projectId == null || projectId.isBlank() ? null : readProject(tenantId, projectId);
+            case SESSION -> processId == null || processId.isBlank() ? null : readSession(tenantId, processId);
         };
     }
 
@@ -163,35 +156,29 @@ public class FenchurchStyleService {
             throw new IllegalArgumentException("tenantId is blank");
         }
         if (prefix == null || prefix.isBlank()) {
-            throw new IllegalArgumentException(
-                    "style prefix must not be blank — use a non-empty string or '"
-                            + NONE_MARKER + "' to suppress outer layers");
+            throw new IllegalArgumentException("style prefix must not be blank — use a non-empty string or '"
+                    + NONE_MARKER + "' to suppress outer layers");
         }
         if (prefix.length() > 500) {
-            throw new IllegalArgumentException(
-                    "style prefix exceeds 500-character limit ("
-                            + prefix.length() + ")");
+            throw new IllegalArgumentException("style prefix exceeds 500-character limit (" + prefix.length() + ")");
         }
         switch (scope) {
             case TENANT -> writeTenant(tenantId, prefix);
             case USER -> {
                 if (userId == null || userId.isBlank()) {
-                    throw new IllegalArgumentException(
-                            "userId required for USER scope");
+                    throw new IllegalArgumentException("userId required for USER scope");
                 }
                 writeUser(tenantId, userId, prefix);
             }
             case PROJECT -> {
                 if (projectId == null || projectId.isBlank()) {
-                    throw new IllegalArgumentException(
-                            "projectId required for PROJECT scope");
+                    throw new IllegalArgumentException("projectId required for PROJECT scope");
                 }
                 writeProject(tenantId, projectId, prefix);
             }
             case SESSION -> {
                 if (processId == null || processId.isBlank()) {
-                    throw new IllegalArgumentException(
-                            "processId required for SESSION scope");
+                    throw new IllegalArgumentException("processId required for SESSION scope");
                 }
                 writeSession(tenantId, processId, prefix);
             }
@@ -223,53 +210,48 @@ public class FenchurchStyleService {
 
     private @Nullable String readTenant(String tenantId) {
         return settingService.getStringValue(
-                tenantId, SettingService.SCOPE_PROJECT,
-                HomeBootstrapService.TENANT_PROJECT_NAME, SETTING_KEY);
+                tenantId, SettingService.SCOPE_PROJECT, HomeBootstrapService.TENANT_PROJECT_NAME, SETTING_KEY);
     }
 
     private @Nullable String readUser(String tenantId, String userId) {
         return settingService.getStringValue(
-                tenantId, SettingService.SCOPE_PROJECT,
-                HomeBootstrapService.HUB_PROJECT_NAME_PREFIX + userId, SETTING_KEY);
+                tenantId,
+                SettingService.SCOPE_PROJECT,
+                HomeBootstrapService.HUB_PROJECT_NAME_PREFIX + userId,
+                SETTING_KEY);
     }
 
     private @Nullable String readProject(String tenantId, String projectId) {
-        return settingService.getStringValue(
-                tenantId, SettingService.SCOPE_PROJECT, projectId, SETTING_KEY);
+        return settingService.getStringValue(tenantId, SettingService.SCOPE_PROJECT, projectId, SETTING_KEY);
     }
 
     private @Nullable String readSession(String tenantId, String processId) {
-        return settingService.getStringValue(
-                tenantId, SettingService.SCOPE_THINK_PROCESS, processId, SETTING_KEY);
+        return settingService.getStringValue(tenantId, SettingService.SCOPE_THINK_PROCESS, processId, SETTING_KEY);
     }
 
     private void writeTenant(String tenantId, String prefix) {
         settingService.setStringValue(
-                tenantId, SettingService.SCOPE_PROJECT,
-                HomeBootstrapService.TENANT_PROJECT_NAME, SETTING_KEY, prefix);
+                tenantId, SettingService.SCOPE_PROJECT, HomeBootstrapService.TENANT_PROJECT_NAME, SETTING_KEY, prefix);
     }
 
     private void writeUser(String tenantId, String userId, String prefix) {
         settingService.setStringValue(
-                tenantId, SettingService.SCOPE_PROJECT,
+                tenantId,
+                SettingService.SCOPE_PROJECT,
                 HomeBootstrapService.HUB_PROJECT_NAME_PREFIX + userId,
-                SETTING_KEY, prefix);
+                SETTING_KEY,
+                prefix);
     }
 
     private void writeProject(String tenantId, String projectId, String prefix) {
-        settingService.setStringValue(
-                tenantId, SettingService.SCOPE_PROJECT, projectId,
-                SETTING_KEY, prefix);
+        settingService.setStringValue(tenantId, SettingService.SCOPE_PROJECT, projectId, SETTING_KEY, prefix);
     }
 
     private void writeSession(String tenantId, String processId, String prefix) {
-        settingService.setStringValue(
-                tenantId, SettingService.SCOPE_THINK_PROCESS, processId,
-                SETTING_KEY, prefix);
+        settingService.setStringValue(tenantId, SettingService.SCOPE_THINK_PROCESS, processId, SETTING_KEY, prefix);
     }
 
-    private static void addIfPresent(
-            List<Layer> layers, Scope scope, @Nullable String value) {
+    private static void addIfPresent(List<Layer> layers, Scope scope, @Nullable String value) {
         if (value == null || value.isBlank()) return;
         layers.add(new Layer(scope, value));
     }

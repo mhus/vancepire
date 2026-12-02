@@ -66,8 +66,7 @@ public class HistoryStrengthFilter {
             }
         }
         if (dropped > 0) {
-            log.debug("HistoryStrengthFilter dropped {} of {} messages below {}",
-                    dropped, history.size(), threshold);
+            log.debug("HistoryStrengthFilter dropped {} of {} messages below {}", dropped, history.size(), threshold);
         }
         return kept;
     }

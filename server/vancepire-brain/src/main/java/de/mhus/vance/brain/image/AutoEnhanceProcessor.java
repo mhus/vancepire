@@ -31,9 +31,7 @@ final class AutoEnhanceProcessor {
         BufferedImage stretched = applyHistogramStretch(input.awt(), config.percentileClip());
         ImmutableImage stage1 = ImmutableImage.wrapAwt(stretched);
 
-        ImmutableImage stage2 = config.gamma() == 1.0
-                ? stage1
-                : stage1.filter(new GammaFilter(config.gamma()));
+        ImmutableImage stage2 = config.gamma() == 1.0 ? stage1 : stage1.filter(new GammaFilter(config.gamma()));
 
         return config.saturationBoost() == 0.0
                 ? stage2

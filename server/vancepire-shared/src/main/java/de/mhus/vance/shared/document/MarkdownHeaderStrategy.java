@@ -45,8 +45,7 @@ public class MarkdownHeaderStrategy implements HeaderStrategy {
     @Override
     public boolean supports(@Nullable String mimeType) {
         String mt = DocumentHeaderParser.canonicalMime(mimeType);
-        return "text/markdown".equals(mt)
-                || "text/x-markdown".equals(mt);
+        return "text/markdown".equals(mt) || "text/x-markdown".equals(mt);
     }
 
     @Override
@@ -67,10 +66,7 @@ public class MarkdownHeaderStrategy implements HeaderStrategy {
         }
 
         if (values.isEmpty() && kind == null) return Optional.empty();
-        return Optional.of(DocumentHeader.builder()
-                .kind(kind)
-                .values(values)
-                .build());
+        return Optional.of(DocumentHeader.builder().kind(kind).values(values).build());
     }
 
     @Override

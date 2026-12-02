@@ -39,8 +39,7 @@ public class MarvinNodeService {
      * Persists the root node of a fresh Marvin tree.
      */
     public MarvinNodeDocument createRoot(
-            String tenantId, String processId, String goal,
-            TaskKind taskKind, @Nullable Map<String, Object> taskSpec) {
+            String tenantId, String processId, String goal, TaskKind taskKind, @Nullable Map<String, Object> taskSpec) {
         MarvinNodeDocument root = MarvinNodeDocument.builder()
                 .tenantId(tenantId)
                 .processId(processId)
@@ -52,8 +51,12 @@ public class MarvinNodeService {
                 .status(NodeStatus.PENDING)
                 .build();
         MarvinNodeDocument saved = repository.save(root);
-        log.info("Marvin root created — process='{}' nodeId='{}' kind={} goal='{}'",
-                processId, saved.getId(), taskKind, abbrev(goal));
+        log.info(
+                "Marvin root created — process='{}' nodeId='{}' kind={} goal='{}'",
+                processId,
+                saved.getId(),
+                taskKind,
+                abbrev(goal));
         return saved;
     }
 
@@ -63,8 +66,7 @@ public class MarvinNodeService {
      * Returns the saved children in insertion order.
      */
     public List<MarvinNodeDocument> appendChildren(
-            String tenantId, String processId, String parentId,
-            List<NodeSpec> children) {
+            String tenantId, String processId, String parentId, List<NodeSpec> children) {
         if (children.isEmpty()) return List.of();
         int nextPos = nextChildPosition(processId, parentId);
         List<MarvinNodeDocument> toSave = new ArrayList<>(children.size());
@@ -77,15 +79,12 @@ public class MarvinNodeService {
                     .position(i++)
                     .goal(spec.goal())
                     .taskKind(spec.taskKind())
-                    .taskSpec(spec.taskSpec() == null
-                            ? new LinkedHashMap<>()
-                            : new LinkedHashMap<>(spec.taskSpec()))
+                    .taskSpec(spec.taskSpec() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(spec.taskSpec()))
                     .status(NodeStatus.PENDING)
                     .build());
         }
         List<MarvinNodeDocument> saved = repository.saveAll(toSave);
-        log.info("Marvin appended {} children under parent='{}' process='{}'",
-                saved.size(), parentId, processId);
+        log.info("Marvin appended {} children under parent='{}' process='{}'", saved.size(), parentId, processId);
         return saved;
     }
 
@@ -94,13 +93,11 @@ public class MarvinNodeService {
      * Used by {@code marvin_add_subtask} when a worker decides
      * something needs to be done before continuing.
      */
-    public MarvinNodeDocument insertSiblingAfter(
-            String tenantId, MarvinNodeDocument anchor, NodeSpec spec) {
+    public MarvinNodeDocument insertSiblingAfter(String tenantId, MarvinNodeDocument anchor, NodeSpec spec) {
         // Bump positions of later siblings by 1 to make room.
         List<MarvinNodeDocument> siblings = anchor.getParentId() == null
                 ? repository.findByProcessIdAndParentIdIsNullOrderByPositionAsc(anchor.getProcessId())
-                : repository.findByProcessIdAndParentIdOrderByPositionAsc(
-                        anchor.getProcessId(), anchor.getParentId());
+                : repository.findByProcessIdAndParentIdOrderByPositionAsc(anchor.getProcessId(), anchor.getParentId());
         int anchorPos = anchor.getPosition();
         List<MarvinNodeDocument> shifted = new ArrayList<>();
         for (MarvinNodeDocument s : siblings) {
@@ -117,9 +114,7 @@ public class MarvinNodeService {
                 .position(anchorPos + 1)
                 .goal(spec.goal())
                 .taskKind(spec.taskKind())
-                .taskSpec(spec.taskSpec() == null
-                        ? new LinkedHashMap<>()
-                        : new LinkedHashMap<>(spec.taskSpec()))
+                .taskSpec(spec.taskSpec() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(spec.taskSpec()))
                 .status(NodeStatus.PENDING)
                 .build();
         return repository.save(inserted);
@@ -133,12 +128,10 @@ public class MarvinNodeService {
      * appears <em>before</em> the expansion node, so the DFS hits
      * it first).
      */
-    public MarvinNodeDocument insertSiblingBefore(
-            String tenantId, MarvinNodeDocument anchor, NodeSpec spec) {
+    public MarvinNodeDocument insertSiblingBefore(String tenantId, MarvinNodeDocument anchor, NodeSpec spec) {
         List<MarvinNodeDocument> siblings = anchor.getParentId() == null
                 ? repository.findByProcessIdAndParentIdIsNullOrderByPositionAsc(anchor.getProcessId())
-                : repository.findByProcessIdAndParentIdOrderByPositionAsc(
-                        anchor.getProcessId(), anchor.getParentId());
+                : repository.findByProcessIdAndParentIdOrderByPositionAsc(anchor.getProcessId(), anchor.getParentId());
         int anchorPos = anchor.getPosition();
         List<MarvinNodeDocument> shifted = new ArrayList<>();
         for (MarvinNodeDocument s : siblings) {
@@ -155,9 +148,7 @@ public class MarvinNodeService {
                 .position(anchorPos)
                 .goal(spec.goal())
                 .taskKind(spec.taskKind())
-                .taskSpec(spec.taskSpec() == null
-                        ? new LinkedHashMap<>()
-                        : new LinkedHashMap<>(spec.taskSpec()))
+                .taskSpec(spec.taskSpec() == null ? new LinkedHashMap<>() : new LinkedHashMap<>(spec.taskSpec()))
                 .status(NodeStatus.PENDING)
                 .build();
         return repository.save(inserted);
@@ -181,8 +172,8 @@ public class MarvinNodeService {
     }
 
     public Optional<MarvinNodeDocument> findRoot(String processId) {
-        return repository.findByProcessIdAndParentIdIsNullOrderByPositionAsc(processId)
-                .stream().findFirst();
+        return repository.findByProcessIdAndParentIdIsNullOrderByPositionAsc(processId).stream()
+                .findFirst();
     }
 
     public Optional<MarvinNodeDocument> findBySpawnedProcessId(String spawnedProcessId) {
@@ -255,7 +246,9 @@ public class MarvinNodeService {
             if (n.getParentId() == null) {
                 root = n;
             } else {
-                childrenByParent.computeIfAbsent(n.getParentId(), k -> new ArrayList<>()).add(n);
+                childrenByParent
+                        .computeIfAbsent(n.getParentId(), k -> new ArrayList<>())
+                        .add(n);
             }
         }
         if (root == null) return Optional.empty();
@@ -274,12 +267,10 @@ public class MarvinNodeService {
      * may NOT advance under SEQUENTIAL siblings" (hit empty, blocked
      * true). When {@code hit} is present {@code blocked} is irrelevant.
      */
-    private record WalkResult(
-            Optional<MarvinNodeDocument> hit, boolean blocked) {
-        private static final WalkResult EXHAUSTED =
-                new WalkResult(Optional.empty(), false);
-        private static final WalkResult BLOCKED =
-                new WalkResult(Optional.empty(), true);
+    private record WalkResult(Optional<MarvinNodeDocument> hit, boolean blocked) {
+        private static final WalkResult EXHAUSTED = new WalkResult(Optional.empty(), false);
+        private static final WalkResult BLOCKED = new WalkResult(Optional.empty(), true);
+
         static WalkResult hit(MarvinNodeDocument node) {
             return new WalkResult(Optional.of(node), false);
         }
@@ -340,9 +331,7 @@ public class MarvinNodeService {
      * </ol>
      */
     @SuppressWarnings("unchecked")
-    private static boolean isSequentialParent(
-            MarvinNodeDocument node,
-            @Nullable Map<String, Object> engineParams) {
+    private static boolean isSequentialParent(MarvinNodeDocument node, @Nullable Map<String, Object> engineParams) {
         Map<String, Object> spec = node.getTaskSpec();
         Object override = spec == null ? null : spec.get("executionMode");
         if (override instanceof String s && !s.isBlank()) {
@@ -440,8 +429,7 @@ public class MarvinNodeService {
         return repository.save(node);
     }
 
-    public MarvinNodeDocument markDone(
-            MarvinNodeDocument node, @Nullable Map<String, Object> artifacts) {
+    public MarvinNodeDocument markDone(MarvinNodeDocument node, @Nullable Map<String, Object> artifacts) {
         node.setStatus(NodeStatus.DONE);
         node.setCompletedAt(Instant.now());
         if (artifacts != null) {
@@ -476,8 +464,7 @@ public class MarvinNodeService {
         return repository.save(node);
     }
 
-    public MarvinNodeDocument addCalledSubProcessId(
-            MarvinNodeDocument node, String subProcessId) {
+    public MarvinNodeDocument addCalledSubProcessId(MarvinNodeDocument node, String subProcessId) {
         if (node.getCalledSubProcessIds() == null) {
             node.setCalledSubProcessIds(new ArrayList<>());
         }
@@ -485,8 +472,7 @@ public class MarvinNodeService {
         return repository.save(node);
     }
 
-    public MarvinNodeDocument appendPhaseHistory(
-            MarvinNodeDocument node, PhaseIteration iteration) {
+    public MarvinNodeDocument appendPhaseHistory(MarvinNodeDocument node, PhaseIteration iteration) {
         if (node.getPhaseHistory() == null) {
             node.setPhaseHistory(new ArrayList<>());
         }
@@ -494,8 +480,7 @@ public class MarvinNodeService {
         return repository.save(node);
     }
 
-    public MarvinNodeDocument setCurrentPhase(
-            MarvinNodeDocument node, WorkerPhase phase) {
+    public MarvinNodeDocument setCurrentPhase(MarvinNodeDocument node, WorkerPhase phase) {
         node.setCurrentPhase(phase);
         return repository.save(node);
     }
@@ -531,7 +516,5 @@ public class MarvinNodeService {
      * {@link #insertSiblingAfter(String, MarvinNodeDocument, NodeSpec)}.
      */
     public record NodeSpec(
-            String goal,
-            TaskKind taskKind,
-            @Nullable Map<String, Object> taskSpec) {}
+            String goal, TaskKind taskKind, @Nullable Map<String, Object> taskSpec) {}
 }

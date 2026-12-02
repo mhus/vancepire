@@ -27,8 +27,7 @@ class ScriptOutcomeMapperTest {
         ActionResult r = ScriptOutcomeMapper.mapValue(ret);
 
         assertThat(r.outcome()).isEqualTo(ActionOutcome.SUCCESS);
-        assertThat(r.output()).containsEntry("foo", 1).containsEntry("bar", "x")
-                .doesNotContainKey("success");
+        assertThat(r.output()).containsEntry("foo", 1).containsEntry("bar", "x").doesNotContainKey("success");
     }
 
     @Test
@@ -179,8 +178,8 @@ class ScriptOutcomeMapperTest {
 
     @Test
     void map_cancelled_yields_CANCELLED_outcome() {
-        ActionResult r = ScriptOutcomeMapper.mapException(
-                new ScriptExecutionException(ErrorClass.CANCELLED, "interrupted"));
+        ActionResult r =
+                ScriptOutcomeMapper.mapException(new ScriptExecutionException(ErrorClass.CANCELLED, "interrupted"));
 
         assertThat(r.outcome()).isEqualTo(ActionOutcome.CANCELLED);
     }

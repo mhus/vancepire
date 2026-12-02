@@ -31,8 +31,7 @@ import tools.jackson.databind.ObjectMapper;
 class ContextToolsApiTruncationHookTest {
 
     private final ToolDispatcher dispatcher = mock(ToolDispatcher.class);
-    private final ToolInvocationContext ctx = new ToolInvocationContext(
-            "acme", "proj", "sess", "proc", "u");
+    private final ToolInvocationContext ctx = new ToolInvocationContext("acme", "proj", "sess", "proc", "u");
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @TempDir
@@ -40,17 +39,14 @@ class ContextToolsApiTruncationHookTest {
 
     @Test
     void largeResult_replacedWithStub_onWayBackToCaller() {
-        ToolResultStorage storage = new ToolResultStorage(
-                objectMapper, tempDir, /*threshold*/ 512);
+        ToolResultStorage storage = new ToolResultStorage(objectMapper, tempDir, /*threshold*/ 512);
         // Result whose JSON serialization comfortably exceeds 512 B.
         Map<String, Object> big = Map.of("stdout", "x".repeat(4096));
-        stubResolveAndInvoke("client_file_read",
-                Set.of("read-only", "client-file"), big);
+        stubResolveAndInvoke("client_file_read", Set.of("read-only", "client-file"), big);
 
         ContextToolsApi api = apiWithStorage(storage, Set.of("client_file_read"));
 
-        Map<String, Object> seenByLlm = api.invoke("client_file_read",
-                Map.of("path", "/abs/Foo.java"));
+        Map<String, Object> seenByLlm = api.invoke("client_file_read", Map.of("path", "/abs/Foo.java"));
 
         // Caller (the LLM-facing path) gets the stub, not the original.
         assertThat(seenByLlm).containsKey(ToolResultStorage.STUB_TRUNCATED_KEY);
@@ -59,8 +55,7 @@ class ContextToolsApiTruncationHookTest {
 
     @Test
     void smallResult_passesThrough_unchanged() {
-        ToolResultStorage storage = new ToolResultStorage(
-                objectMapper, tempDir, /*threshold*/ 4096);
+        ToolResultStorage storage = new ToolResultStorage(objectMapper, tempDir, /*threshold*/ 4096);
         Map<String, Object> small = Map.of("exitCode", 0);
         stubResolveAndInvoke("doc_read", Set.of("read-only"), small);
 
@@ -73,22 +68,19 @@ class ContextToolsApiTruncationHookTest {
 
     @Test
     void truncationHappensAfterTagExtraction_soResourceKeyStaysReal() {
-        ToolResultStorage storage = new ToolResultStorage(
-                objectMapper, tempDir, /*threshold*/ 256);
+        ToolResultStorage storage = new ToolResultStorage(objectMapper, tempDir, /*threshold*/ 256);
         // A document-write whose result is also too big — but the
         // documentId field is what the tag-builder reads. The tag must
         // come from the ORIGINAL result, not the stub.
         Map<String, Object> docResult = new LinkedHashMap<>();
         docResult.put("documentId", "65f-deadbeef");
         docResult.put("body", "x".repeat(2048));
-        stubResolveAndInvoke("doc_edit",
-                Set.of("write", "document"), docResult);
+        stubResolveAndInvoke("doc_edit", Set.of("write", "document"), docResult);
 
         RecordingSink sink = new RecordingSink();
         ContextToolsApi api = apiWith(storage, sink, Set.of("doc_edit"));
 
-        Map<String, Object> seenByLlm = api.invoke("doc_edit",
-                Map.of("documentId", "65f-deadbeef"));
+        Map<String, Object> seenByLlm = api.invoke("doc_edit", Map.of("documentId", "65f-deadbeef"));
 
         // LLM sees the stub
         assertThat(seenByLlm).containsKey(ToolResultStorage.STUB_TRUNCATED_KEY);
@@ -96,8 +88,7 @@ class ContextToolsApiTruncationHookTest {
         // The history-tag sink received the REAL DOCUMENT key — not a
         // tag derived from the stub's `_storagePath`.
         assertThat(sink.emitted).hasSize(1);
-        assertThat(sink.emitted.get(0))
-                .contains("RESOURCE:DOCUMENT:65f-deadbeef", "DOC_EDIT");
+        assertThat(sink.emitted.get(0)).contains("RESOURCE:DOCUMENT:65f-deadbeef", "DOC_EDIT");
     }
 
     @Test
@@ -106,8 +97,7 @@ class ContextToolsApiTruncationHookTest {
         stubResolveAndInvoke("doc_read", Set.of("read-only"), big);
 
         // Legacy ctor — no storage param. Should not truncate.
-        ContextToolsApi api = new ContextToolsApi(
-                dispatcher, ctx, Set.of("doc_read"));
+        ContextToolsApi api = new ContextToolsApi(dispatcher, ctx, Set.of("doc_read"));
 
         Map<String, Object> seenByLlm = api.invoke("doc_read", Map.of());
 
@@ -128,8 +118,7 @@ class ContextToolsApiTruncationHookTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
-        ToolResultStorage storage = new ToolResultStorage(
-                objectMapper, notADir, /*threshold*/ 256);
+        ToolResultStorage storage = new ToolResultStorage(objectMapper, notADir, /*threshold*/ 256);
         Map<String, Object> big = Map.of("stdout", "x".repeat(4096));
         stubResolveAndInvoke("doc_read", Set.of("read-only"), big);
 
@@ -147,11 +136,14 @@ class ContextToolsApiTruncationHookTest {
         return apiWith(storage, new RecordingSink(), allowed);
     }
 
-    private ContextToolsApi apiWith(
-            ToolResultStorage storage, HistoryTagSink sink, Set<String> allowed) {
+    private ContextToolsApi apiWith(ToolResultStorage storage, HistoryTagSink sink, Set<String> allowed) {
         return new ContextToolsApi(
-                dispatcher, ctx,
-                allowed, allowed, Set.of(), Set.of(),
+                dispatcher,
+                ctx,
+                allowed,
+                allowed,
+                Set.of(),
+                Set.of(),
                 ToolInvocationListener.NOOP,
                 null,
                 new HistoryTagBuilder(),
@@ -168,21 +160,52 @@ class ContextToolsApiTruncationHookTest {
 
     private static Tool stubTool(String name, Set<String> labels) {
         return new Tool() {
-            @Override public String name() { return name; }
-            @Override public String description() { return "stub " + name; }
-            @Override public boolean primary() { return true; }
-            @Override public Set<String> labels() { return labels; }
-            @Override public Map<String, Object> paramsSchema() { return Map.of(); }
-            @Override public Map<String, Object> invoke(
-                    Map<String, Object> p, ToolInvocationContext c) { return Map.of(); }
+            @Override
+            public String name() {
+                return name;
+            }
+
+            @Override
+            public String description() {
+                return "stub " + name;
+            }
+
+            @Override
+            public boolean primary() {
+                return true;
+            }
+
+            @Override
+            public Set<String> labels() {
+                return labels;
+            }
+
+            @Override
+            public Map<String, Object> paramsSchema() {
+                return Map.of();
+            }
+
+            @Override
+            public Map<String, Object> invoke(Map<String, Object> p, ToolInvocationContext c) {
+                return Map.of();
+            }
         };
     }
 
     private static ToolSource stubSource(String name, Tool tool) {
         return new ToolSource() {
-            @Override public String sourceId() { return "stub"; }
-            @Override public List<Tool> tools(ToolInvocationContext c) { return List.of(tool); }
-            @Override public Optional<Tool> find(String n, ToolInvocationContext c) {
+            @Override
+            public String sourceId() {
+                return "stub";
+            }
+
+            @Override
+            public List<Tool> tools(ToolInvocationContext c) {
+                return List.of(tool);
+            }
+
+            @Override
+            public Optional<Tool> find(String n, ToolInvocationContext c) {
                 return n.equals(name) ? Optional.of(tool) : Optional.empty();
             }
         };
@@ -190,7 +213,10 @@ class ContextToolsApiTruncationHookTest {
 
     private static final class RecordingSink implements HistoryTagSink {
         final List<Set<String>> emitted = new ArrayList<>();
-        @Override public void emit(Set<String> tags) { emitted.add(tags); }
-    }
 
+        @Override
+        public void emit(Set<String> tags) {
+            emitted.add(tags);
+        }
+    }
 }

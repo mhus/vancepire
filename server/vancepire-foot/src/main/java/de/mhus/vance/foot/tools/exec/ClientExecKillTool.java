@@ -18,10 +18,12 @@ public class ClientExecKillTool implements ClientTool {
 
     private static final Map<String, Object> SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    "id", Map.of(
-                            "type", "string",
-                            "description", "Job id to kill.")),
+            "properties",
+                    Map.of(
+                            "id",
+                            Map.of(
+                                    "type", "string",
+                                    "description", "Job id to kill.")),
             "required", List.of("id"));
 
     private final ClientExecutorService executor;

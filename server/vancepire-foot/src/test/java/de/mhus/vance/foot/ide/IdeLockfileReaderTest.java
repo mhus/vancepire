@@ -105,8 +105,7 @@ class IdeLockfileReaderTest {
     void pickFor_returnsEmptyWhenNoCandidate(@TempDir Path tmp) throws IOException {
         write(tmp, "55794.lock", validJson("/other/project", 999_999_999, "tok"));
 
-        Optional<IdeLockfile> picked = new IdeLockfileReader(tmp)
-                .pickFor(Path.of("/my/project"), null);
+        Optional<IdeLockfile> picked = new IdeLockfileReader(tmp).pickFor(Path.of("/my/project"), null);
 
         assertThat(picked).isEmpty();
     }

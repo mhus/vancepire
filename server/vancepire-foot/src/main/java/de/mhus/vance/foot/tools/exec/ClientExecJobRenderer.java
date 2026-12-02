@@ -42,7 +42,8 @@ final class ClientExecJobRenderer {
         out.put("stderr", truncate(stderr));
         if (stdout.length() > INLINE_CHAR_CAP || stderr.length() > INLINE_CHAR_CAP) {
             out.put("truncated", true);
-            out.put("hint",
+            out.put(
+                    "hint",
                     "Output truncated. Re-run with bounded shell commands "
                             + "(head -N / tail -N / sed -n 'A,Bp' <path>) "
                             + "against stdoutPath/stderrPath.");
@@ -52,7 +53,6 @@ final class ClientExecJobRenderer {
 
     private static String truncate(String s) {
         if (s == null || s.length() <= INLINE_CHAR_CAP) return s == null ? "" : s;
-        return s.substring(0, INLINE_CHAR_CAP) + "\n…[truncated, "
-                + (s.length() - INLINE_CHAR_CAP) + " more chars]";
+        return s.substring(0, INLINE_CHAR_CAP) + "\n…[truncated, " + (s.length() - INLINE_CHAR_CAP) + " more chars]";
     }
 }

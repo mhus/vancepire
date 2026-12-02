@@ -14,11 +14,20 @@ import org.jspecify.annotations.Nullable;
 public class FlipRequest {
 
     String tenantId;
-    @Nullable String userId;
-    @Nullable String projectId;
-    @Nullable String processId;
+
+    @Nullable
+    String userId;
+
+    @Nullable
+    String projectId;
+
+    @Nullable
+    String processId;
+
     String path;
-    @Nullable String targetPath;
+
+    @Nullable
+    String targetPath;
 
     FlipAxis axis;
 }

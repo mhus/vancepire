@@ -18,11 +18,19 @@ class SheetXlsxServiceTest {
         return new SheetCell(field, data, null, null, new LinkedHashMap<>());
     }
 
-    private static SheetCell fmtCell(String field, String data, boolean bold,
-                                     String align, String numberFormat, String borders,
-                                     String bg) {
-        return new SheetCell(field, data, null, bg, bold ? Boolean.TRUE : null, null,
-                align, numberFormat, borders, new LinkedHashMap<>());
+    private static SheetCell fmtCell(
+            String field, String data, boolean bold, String align, String numberFormat, String borders, String bg) {
+        return new SheetCell(
+                field,
+                data,
+                null,
+                bg,
+                bold ? Boolean.TRUE : null,
+                null,
+                align,
+                numberFormat,
+                borders,
+                new LinkedHashMap<>());
     }
 
     private static Map<String, SheetColumn> cols(String col, int width) {
@@ -33,13 +41,19 @@ class SheetXlsxServiceTest {
 
     @Test
     void xlsx_roundTripsDataAndFormat() {
-        SheetDocument doc = new SheetDocument("sheet", List.of("A", "B"), 2,
+        SheetDocument doc = new SheetDocument(
+                "sheet",
+                List.of("A", "B"),
+                2,
                 new java.util.ArrayList<>(List.of(
                         cell("A1", "Name"),
                         cell("B1", "10"),
                         fmtCell("A2", "Alice", true, "center", null, "trbl", "#ffcc00"),
                         cell("B2", "=B1*2"))),
-                cols("A", 160), new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
+                cols("A", 160),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>());
 
         byte[] xlsx = service.exportXlsx(doc);
         assertThat(xlsx).isNotEmpty();
@@ -62,10 +76,14 @@ class SheetXlsxServiceTest {
 
     @Test
     void csv_roundTripsValues() {
-        SheetDocument doc = new SheetDocument("sheet", List.of("A", "B"), 2,
-                new java.util.ArrayList<>(List.of(
-                        cell("A1", "a,b"), cell("B1", "x"), cell("A2", "line\nbreak"))),
-                new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(),
+        SheetDocument doc = new SheetDocument(
+                "sheet",
+                List.of("A", "B"),
+                2,
+                new java.util.ArrayList<>(List.of(cell("A1", "a,b"), cell("B1", "x"), cell("A2", "line\nbreak"))),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
                 new LinkedHashMap<>());
 
         String csv = service.exportCsv(doc);

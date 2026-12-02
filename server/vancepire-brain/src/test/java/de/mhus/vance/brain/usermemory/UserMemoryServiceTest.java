@@ -32,7 +32,9 @@ class UserMemoryServiceTest {
     private static final String USER_PROJECT = "_user_mike";
     private static final String AUTHOR = "eddie:proc-123";
 
-    @Mock DocumentService documentService;
+    @Mock
+    DocumentService documentService;
+
     UserMemoryService service;
 
     @BeforeEach
@@ -78,8 +80,11 @@ class UserMemoryServiceTest {
         int target = UserMemoryService.FACTS_PROMPT_BUDGET_CHARS + 2_000;
         int line = 0;
         while (big.length() < target) {
-            big.append("[2024-01-").append(String.format("%02d", line % 28 + 1))
-                    .append("] Fact-").append(line).append('\n');
+            big.append("[2024-01-")
+                    .append(String.format("%02d", line % 28 + 1))
+                    .append("] Fact-")
+                    .append(line)
+                    .append('\n');
             line++;
         }
         DocumentDocument doc = docWithBody(big.toString());
@@ -91,8 +96,7 @@ class UserMemoryServiceTest {
         assertThat(block).isNotNull();
         assertThat(block).contains("(older entries omitted");
         // Ensure body fits the budget plus header + omitted-note overhead.
-        assertThat(block.length()).isLessThan(
-                UserMemoryService.FACTS_PROMPT_BUDGET_CHARS + 500);
+        assertThat(block.length()).isLessThan(UserMemoryService.FACTS_PROMPT_BUDGET_CHARS + 500);
         // Truncation snaps to a newline so we don't slice "[2024-… Fact-N" in half.
         int bodyStart = block.indexOf("\n\n") + 2;
         String firstBodyLine = block.substring(bodyStart).split("\n", 2)[0];
@@ -104,19 +108,25 @@ class UserMemoryServiceTest {
     @Test
     void learnPersona_replaceMode_overwritesExisting() {
         // No need to stub findByPath for REPLACE — it doesn't read first.
-        service.learnPersona(TENANT, USER_PROJECT,
+        service.learnPersona(
+                TENANT,
+                USER_PROJECT,
                 "  Be concise. Match the user's language.  ",
-                UserMemoryService.MODE_REPLACE, AUTHOR);
+                UserMemoryService.MODE_REPLACE,
+                AUTHOR);
 
         ArgumentCaptor<String> textCap = ArgumentCaptor.forClass(String.class);
-        verify(documentService).upsertText(
-                eq(TENANT), eq(USER_PROJECT),
-                eq(UserMemoryService.PERSONA_DOC_PATH),
-                anyString(), any(),
-                textCap.capture(),
-                eq(AUTHOR), any());
-        assertThat(textCap.getValue())
-                .isEqualTo("Be concise. Match the user's language.");
+        verify(documentService)
+                .upsertText(
+                        eq(TENANT),
+                        eq(USER_PROJECT),
+                        eq(UserMemoryService.PERSONA_DOC_PATH),
+                        anyString(),
+                        any(),
+                        textCap.capture(),
+                        eq(AUTHOR),
+                        any());
+        assertThat(textCap.getValue()).isEqualTo("Be concise. Match the user's language.");
     }
 
     @Test
@@ -125,18 +135,20 @@ class UserMemoryServiceTest {
         when(documentService.findByPath(TENANT, USER_PROJECT, UserMemoryService.PERSONA_DOC_PATH))
                 .thenReturn(Optional.of(existing));
 
-        service.learnPersona(TENANT, USER_PROJECT,
-                "Likes dark mode.", UserMemoryService.MODE_APPEND, AUTHOR);
+        service.learnPersona(TENANT, USER_PROJECT, "Likes dark mode.", UserMemoryService.MODE_APPEND, AUTHOR);
 
         ArgumentCaptor<String> textCap = ArgumentCaptor.forClass(String.class);
-        verify(documentService).upsertText(
-                eq(TENANT), eq(USER_PROJECT),
-                eq(UserMemoryService.PERSONA_DOC_PATH),
-                anyString(), any(),
-                textCap.capture(),
-                eq(AUTHOR), any());
-        assertThat(textCap.getValue())
-                .isEqualTo("Prefers German.\n\nLikes dark mode.");
+        verify(documentService)
+                .upsertText(
+                        eq(TENANT),
+                        eq(USER_PROJECT),
+                        eq(UserMemoryService.PERSONA_DOC_PATH),
+                        anyString(),
+                        any(),
+                        textCap.capture(),
+                        eq(AUTHOR),
+                        any());
+        assertThat(textCap.getValue()).isEqualTo("Prefers German.\n\nLikes dark mode.");
     }
 
     @Test
@@ -148,12 +160,16 @@ class UserMemoryServiceTest {
         service.learnFact(TENANT, USER_PROJECT, "Birthday: 4. April", AUTHOR);
 
         ArgumentCaptor<String> textCap = ArgumentCaptor.forClass(String.class);
-        verify(documentService).upsertText(
-                eq(TENANT), eq(USER_PROJECT),
-                eq(UserMemoryService.FACTS_DOC_PATH),
-                anyString(), any(),
-                textCap.capture(),
-                eq(AUTHOR), any());
+        verify(documentService)
+                .upsertText(
+                        eq(TENANT),
+                        eq(USER_PROJECT),
+                        eq(UserMemoryService.FACTS_DOC_PATH),
+                        anyString(),
+                        any(),
+                        textCap.capture(),
+                        eq(AUTHOR),
+                        any());
         String stored = textCap.getValue();
         assertThat(stored).startsWith("[2024-12-01] Likes coffee.\n[");
         assertThat(stored).endsWith("] Birthday: 4. April");
@@ -167,14 +183,17 @@ class UserMemoryServiceTest {
         service.learnFact(TENANT, USER_PROJECT, "First fact.", AUTHOR);
 
         ArgumentCaptor<String> textCap = ArgumentCaptor.forClass(String.class);
-        verify(documentService).upsertText(
-                eq(TENANT), eq(USER_PROJECT),
-                eq(UserMemoryService.FACTS_DOC_PATH),
-                anyString(), any(),
-                textCap.capture(),
-                eq(AUTHOR), any());
-        assertThat(textCap.getValue())
-                .matches("\\[\\d{4}-\\d{2}-\\d{2}\\] First fact\\.");
+        verify(documentService)
+                .upsertText(
+                        eq(TENANT),
+                        eq(USER_PROJECT),
+                        eq(UserMemoryService.FACTS_DOC_PATH),
+                        anyString(),
+                        any(),
+                        textCap.capture(),
+                        eq(AUTHOR),
+                        any());
+        assertThat(textCap.getValue()).matches("\\[\\d{4}-\\d{2}-\\d{2}\\] First fact\\.");
     }
 
     // ─── runConsolidation ───────────────────────────────────────
@@ -188,12 +207,10 @@ class UserMemoryServiceTest {
         UserMemoryService.LlmConsolidator llm = (system, current) -> {
             throw new AssertionError("Should not invoke LLM for tiny content");
         };
-        service.runConsolidation(UserMemoryService.SCOPE_PERSONA,
-                TENANT, USER_PROJECT, AUTHOR, llm);
+        service.runConsolidation(UserMemoryService.SCOPE_PERSONA, TENANT, USER_PROJECT, AUTHOR, llm);
 
-        verify(documentService, never()).upsertText(
-                anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), anyString(), any());
+        verify(documentService, never())
+                .upsertText(anyString(), anyString(), anyString(), anyString(), any(), anyString(), anyString(), any());
     }
 
     @Test
@@ -204,16 +221,19 @@ class UserMemoryServiceTest {
                 .thenReturn(Optional.of(doc));
 
         UserMemoryService.LlmConsolidator llm = (system, current) -> "Consolidated text.";
-        service.runConsolidation(UserMemoryService.SCOPE_PERSONA,
-                TENANT, USER_PROJECT, AUTHOR, llm);
+        service.runConsolidation(UserMemoryService.SCOPE_PERSONA, TENANT, USER_PROJECT, AUTHOR, llm);
 
         ArgumentCaptor<String> textCap = ArgumentCaptor.forClass(String.class);
-        verify(documentService).upsertText(
-                eq(TENANT), eq(USER_PROJECT),
-                eq(UserMemoryService.PERSONA_DOC_PATH),
-                anyString(), any(),
-                textCap.capture(),
-                eq(AUTHOR), any());
+        verify(documentService)
+                .upsertText(
+                        eq(TENANT),
+                        eq(USER_PROJECT),
+                        eq(UserMemoryService.PERSONA_DOC_PATH),
+                        anyString(),
+                        any(),
+                        textCap.capture(),
+                        eq(AUTHOR),
+                        any());
         assertThat(textCap.getValue()).isEqualTo("Consolidated text.");
     }
 
@@ -225,12 +245,10 @@ class UserMemoryServiceTest {
                 .thenReturn(Optional.of(doc));
 
         UserMemoryService.LlmConsolidator llm = (system, current) -> current;
-        service.runConsolidation(UserMemoryService.SCOPE_FACT,
-                TENANT, USER_PROJECT, AUTHOR, llm);
+        service.runConsolidation(UserMemoryService.SCOPE_FACT, TENANT, USER_PROJECT, AUTHOR, llm);
 
-        verify(documentService, never()).upsertText(
-                anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), anyString(), any());
+        verify(documentService, never())
+                .upsertText(anyString(), anyString(), anyString(), anyString(), any(), anyString(), anyString(), any());
     }
 
     @Test
@@ -240,18 +258,20 @@ class UserMemoryServiceTest {
         when(documentService.findByPath(TENANT, USER_PROJECT, UserMemoryService.FACTS_DOC_PATH))
                 .thenReturn(Optional.of(doc));
 
-        UserMemoryService.LlmConsolidator llm = (system, current) ->
-                "```\nClean consolidated text.\n```";
-        service.runConsolidation(UserMemoryService.SCOPE_FACT,
-                TENANT, USER_PROJECT, AUTHOR, llm);
+        UserMemoryService.LlmConsolidator llm = (system, current) -> "```\nClean consolidated text.\n```";
+        service.runConsolidation(UserMemoryService.SCOPE_FACT, TENANT, USER_PROJECT, AUTHOR, llm);
 
         ArgumentCaptor<String> textCap = ArgumentCaptor.forClass(String.class);
-        verify(documentService).upsertText(
-                eq(TENANT), eq(USER_PROJECT),
-                eq(UserMemoryService.FACTS_DOC_PATH),
-                anyString(), any(),
-                textCap.capture(),
-                eq(AUTHOR), any());
+        verify(documentService)
+                .upsertText(
+                        eq(TENANT),
+                        eq(USER_PROJECT),
+                        eq(UserMemoryService.FACTS_DOC_PATH),
+                        anyString(),
+                        any(),
+                        textCap.capture(),
+                        eq(AUTHOR),
+                        any());
         assertThat(textCap.getValue()).isEqualTo("Clean consolidated text.");
     }
 
@@ -262,15 +282,14 @@ class UserMemoryServiceTest {
         };
         // Pre-stub the findByPath as lenient — runConsolidation should
         // exit before consulting it for an unknown scope.
-        lenient().when(documentService.findByPath(anyString(), anyString(), anyString()))
+        lenient()
+                .when(documentService.findByPath(anyString(), anyString(), anyString()))
                 .thenReturn(Optional.empty());
 
-        service.runConsolidation("nonsense",
-                TENANT, USER_PROJECT, AUTHOR, llm);
+        service.runConsolidation("nonsense", TENANT, USER_PROJECT, AUTHOR, llm);
 
-        verify(documentService, never()).upsertText(
-                anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), anyString(), any());
+        verify(documentService, never())
+                .upsertText(anyString(), anyString(), anyString(), anyString(), any(), anyString(), anyString(), any());
     }
 
     @Test
@@ -284,19 +303,16 @@ class UserMemoryServiceTest {
             throw new RuntimeException("upstream broken");
         };
         // No exception leaks; no persistence happens.
-        service.runConsolidation(UserMemoryService.SCOPE_PERSONA,
-                TENANT, USER_PROJECT, AUTHOR, llm);
+        service.runConsolidation(UserMemoryService.SCOPE_PERSONA, TENANT, USER_PROJECT, AUTHOR, llm);
 
-        verify(documentService, never()).upsertText(
-                anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), anyString(), any());
+        verify(documentService, never())
+                .upsertText(anyString(), anyString(), anyString(), anyString(), any(), anyString(), anyString(), any());
     }
 
     @Test
     void scopes_constant_listsBothEntries() {
-        assertThat(UserMemoryService.SCOPES).containsExactlyInAnyOrder(
-                UserMemoryService.SCOPE_PERSONA,
-                UserMemoryService.SCOPE_FACT);
+        assertThat(UserMemoryService.SCOPES)
+                .containsExactlyInAnyOrder(UserMemoryService.SCOPE_PERSONA, UserMemoryService.SCOPE_FACT);
     }
 
     @Test
@@ -311,12 +327,16 @@ class UserMemoryServiceTest {
         service.learnFact(TENANT, USER_PROJECT, "Third.", AUTHOR);
 
         ArgumentCaptor<String> textCap = ArgumentCaptor.forClass(String.class);
-        verify(documentService).upsertText(
-                eq(TENANT), eq(USER_PROJECT),
-                eq(UserMemoryService.FACTS_DOC_PATH),
-                anyString(), any(),
-                textCap.capture(),
-                eq(AUTHOR), any());
+        verify(documentService)
+                .upsertText(
+                        eq(TENANT),
+                        eq(USER_PROJECT),
+                        eq(UserMemoryService.FACTS_DOC_PATH),
+                        anyString(),
+                        any(),
+                        textCap.capture(),
+                        eq(AUTHOR),
+                        any());
         List<String> lines = textCap.getValue().lines().toList();
         assertThat(lines).hasSize(3);
         assertThat(lines.get(0)).isEqualTo("[2024-01-01] First.");

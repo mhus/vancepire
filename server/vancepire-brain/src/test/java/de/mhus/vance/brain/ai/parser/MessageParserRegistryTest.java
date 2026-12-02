@@ -17,15 +17,13 @@ class MessageParserRegistryTest {
 
     @Test
     void unknownName_returnsEmpty() {
-        MessageParserRegistry registry = new MessageParserRegistry(
-                List.of(new StubParser("foo")));
+        MessageParserRegistry registry = new MessageParserRegistry(List.of(new StubParser("foo")));
         assertThat(registry.get("missing")).isEmpty();
     }
 
     @Test
     void nullOrBlankName_returnsEmpty() {
-        MessageParserRegistry registry = new MessageParserRegistry(
-                List.of(new StubParser("foo")));
+        MessageParserRegistry registry = new MessageParserRegistry(List.of(new StubParser("foo")));
         assertThat(registry.get(null)).isEmpty();
         assertThat(registry.get("")).isEmpty();
         assertThat(registry.get("   ")).isEmpty();

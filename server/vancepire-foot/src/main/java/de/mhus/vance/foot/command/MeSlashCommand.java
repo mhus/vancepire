@@ -45,13 +45,14 @@ public class MeSlashCommand implements SlashCommand {
     private final AccessStore accessStore;
     private final ChatTerminal terminal;
 
-    public MeSlashCommand(ConnectionService connection,
-                          FootConfig config,
-                          SessionService sessions,
-                          VancePaths paths,
-                          ProjectBindingStore bindingStore,
-                          AccessStore accessStore,
-                          ChatTerminal terminal) {
+    public MeSlashCommand(
+            ConnectionService connection,
+            FootConfig config,
+            SessionService sessions,
+            VancePaths paths,
+            ProjectBindingStore bindingStore,
+            AccessStore accessStore,
+            ChatTerminal terminal) {
         this.connection = connection;
         this.config = config;
         this.sessions = sessions;
@@ -103,11 +104,12 @@ public class MeSlashCommand implements SlashCommand {
             terminal.info(row("project", "— (no session bound)"));
         }
         if (welcome.getServer() != null) {
-            terminal.info(row("brain", "Vancepire " + welcome.getServer().getVersion()
-                    + " (protocol v" + welcome.getServer().getProtocolVersion() + ")"));
+            terminal.info(row(
+                    "brain",
+                    "Vancepire " + welcome.getServer().getVersion() + " (protocol v"
+                            + welcome.getServer().getProtocolVersion() + ")"));
         }
-        terminal.info(row("endpoint", config.getBrain().getWsBase()
-                + "/brain/" + welcome.getTenantId() + "/ws"));
+        terminal.info(row("endpoint", config.getBrain().getWsBase() + "/brain/" + welcome.getTenantId() + "/ws"));
         terminal.info(row("token", "expires " + instant(connection.currentTokenExpiry())));
     }
 
@@ -153,16 +155,15 @@ public class MeSlashCommand implements SlashCommand {
         if (welcome == null || binding == null) {
             return;
         }
-        boolean tenantDiffers = binding.getTenant() != null
-                && !binding.getTenant().equals(welcome.getTenantId());
-        boolean userDiffers = binding.getUsername() != null
-                && !binding.getUsername().equals(welcome.getUserId());
+        boolean tenantDiffers =
+                binding.getTenant() != null && !binding.getTenant().equals(welcome.getTenantId());
+        boolean userDiffers =
+                binding.getUsername() != null && !binding.getUsername().equals(welcome.getUserId());
         if (tenantDiffers || userDiffers) {
             terminal.warn("Note: the live connection differs from the stored config"
-                    + (tenantDiffers ? " (tenant " + welcome.getTenantId()
-                            + " vs " + binding.getTenant() + ")" : "")
-                    + (userDiffers ? " (user " + welcome.getUserId()
-                            + " vs " + binding.getUsername() + ")" : "") + ".");
+                    + (tenantDiffers ? " (tenant " + welcome.getTenantId() + " vs " + binding.getTenant() + ")" : "")
+                    + (userDiffers ? " (user " + welcome.getUserId() + " vs " + binding.getUsername() + ")" : "")
+                    + ".");
         }
     }
 

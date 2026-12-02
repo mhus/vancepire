@@ -21,10 +21,7 @@ import org.springframework.stereotype.Component;
  * {@link Optional#empty()}.
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class ConditionTaskExecutor implements MagratheaTypeExecutor {
@@ -41,18 +38,15 @@ public class ConditionTaskExecutor implements MagratheaTypeExecutor {
         for (MagratheaTransition transition : context.state().transitions()) {
             if (transition.isElse()
                     || expressions.evaluateBoolean(
-                            transition.condition(),
-                            context.params(),
-                            context.vars(),
-                            Map.of())) {
-                log.debug("Magrathea condition '{}' → {}",
+                            transition.condition(), context.params(), context.vars(), Map.of())) {
+                log.debug(
+                        "Magrathea condition '{}' → {}",
                         transition.isElse() ? "else" : transition.condition(),
                         transition.target());
                 return Optional.of(TaskOutcome.chosen(transition.target()));
             }
         }
         return Optional.of(TaskOutcome.failure(
-                "condition_task '" + context.state().name()
-                        + "' has no matching branch and no else fallback"));
+                "condition_task '" + context.state().name() + "' has no matching branch and no else fallback"));
     }
 }

@@ -36,8 +36,7 @@ public class HelpCommand implements SlashCommand {
     public void execute(List<String> args) {
         terminal.println(Verbosity.INFO, "Available commands:");
         for (SlashCommand cmd : commandService.all()) {
-            StringBuilder line = new StringBuilder(
-                    String.format("  /%-12s %s", cmd.name(), cmd.description()));
+            StringBuilder line = new StringBuilder(String.format("  /%-12s %s", cmd.name(), cmd.description()));
             if (!cmd.aliases().isEmpty()) {
                 StringBuilder aliases = new StringBuilder();
                 for (String alias : cmd.aliases()) {

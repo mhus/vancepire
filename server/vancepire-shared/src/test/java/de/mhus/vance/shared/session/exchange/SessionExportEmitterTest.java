@@ -179,13 +179,14 @@ class SessionExportEmitterTest {
         List<String> typesInOrder = rows.subList(1, rows.size()).stream()
                 .map(n -> n.get("type").asString())
                 .toList();
-        assertThat(typesInOrder).containsExactly(
-                "process",    // 10:00:05
-                "message",    // 10:00:10  c-early
-                "llm_trace",  // 10:00:20
-                "memory",     // 10:00:25
-                "message",    // 10:00:40  c-late
-                "prak_run");  // 10:00:50
+        assertThat(typesInOrder)
+                .containsExactly(
+                        "process", // 10:00:05
+                        "message", // 10:00:10  c-early
+                        "llm_trace", // 10:00:20
+                        "memory", // 10:00:25
+                        "message", // 10:00:40  c-late
+                        "prak_run"); // 10:00:50
     }
 
     @Test
@@ -193,19 +194,12 @@ class SessionExportEmitterTest {
         // A bare chat message with no tags / meta / archive ref should
         // not carry empty placeholder fields — that's noise for the
         // external consumer and bloats the file.
-        ChatMessageDocument bare = chat("c1", Instant.parse("2026-05-27T10:00:10Z"),
-                ChatRole.USER, "hi");
+        ChatMessageDocument bare = chat("c1", Instant.parse("2026-05-27T10:00:10Z"), ChatRole.USER, "hi");
         bare.setTags(Set.of());
         bare.getMeta().clear();
 
         SessionExportEmitter.ExportData data = new SessionExportEmitter.ExportData(
-                session(),
-                List.of(),
-                List.of(bare),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of());
+                session(), List.of(), List.of(bare), List.of(), List.of(), List.of(), List.of());
 
         List<JsonNode> rows = emitAndParse(data);
         JsonNode messageRow = rows.get(1);
@@ -233,10 +227,12 @@ class SessionExportEmitterTest {
         // record without external lookups.
         JsonNode trace = rows.stream()
                 .filter(n -> "llm_trace".equals(n.get("type").asString()))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         JsonNode marvin = rows.stream()
                 .filter(n -> "marvin_node".equals(n.get("type").asString()))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
 
         assertThat(trace.get("processId").asString()).isEqualTo("p-1");
         assertThat(marvin.get("processId").asString()).isEqualTo("p-1");
@@ -244,8 +240,7 @@ class SessionExportEmitterTest {
 
     @Test
     void buildExportFilename_isWindowsSafeAndIncludesSessionId() {
-        String name = SessionExportEmitter.buildExportFilename(
-                "abc-123", Instant.parse("2026-05-27T13:45:00Z"));
+        String name = SessionExportEmitter.buildExportFilename("abc-123", Instant.parse("2026-05-27T13:45:00Z"));
         // Colons would break Windows filenames — must be replaced.
         assertThat(name).doesNotContain(":");
         assertThat(name).startsWith("session-abc-123-");
@@ -257,8 +252,7 @@ class SessionExportEmitterTest {
     void buildExportFilename_sanitisesUnsafeSessionIdCharacters() {
         // A pathological session id with slashes / spaces must not
         // produce a filename that escapes the download folder.
-        String name = SessionExportEmitter.buildExportFilename(
-                "a/b c\\d", Instant.parse("2026-05-27T13:45:00Z"));
+        String name = SessionExportEmitter.buildExportFilename("a/b c\\d", Instant.parse("2026-05-27T13:45:00Z"));
         assertThat(name).doesNotContain("/");
         assertThat(name).doesNotContain("\\");
         assertThat(name).doesNotContain(" ");

@@ -83,16 +83,13 @@ class AesEncryptionServiceTest {
         bytes[bytes.length - 1] ^= 0x01;
         String tampered = java.util.Base64.getEncoder().encodeToString(bytes);
 
-        assertThatThrownBy(() -> svc.decrypt(tampered))
-                .isInstanceOf(AesEncryptionService.EncryptionException.class);
+        assertThatThrownBy(() -> svc.decrypt(tampered)).isInstanceOf(AesEncryptionService.EncryptionException.class);
     }
 
     @Test
     void constructor_rejectsBlankPassword() {
-        assertThatThrownBy(() -> new AesEncryptionService(""))
-                .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new AesEncryptionService("   "))
-                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new AesEncryptionService("")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new AesEncryptionService("   ")).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -109,8 +106,7 @@ class AesEncryptionServiceTest {
 
         // And vice-versa.
         String cipher2 = svc.encrypt("kit-secret-2");
-        assertThat(AesEncryptionService.decryptWith(cipher2, vault))
-                .isEqualTo("kit-secret-2");
+        assertThat(AesEncryptionService.decryptWith(cipher2, vault)).isEqualTo("kit-secret-2");
     }
 
     @Test
@@ -164,8 +160,7 @@ class AesEncryptionServiceTest {
     void decrypt_readsLegacyBlob_viaVaultPassword() throws Exception {
         String legacy = makeLegacyBlob("vault-pw", "vault-secret");
 
-        assertThat(AesEncryptionService.decryptWith(legacy, "vault-pw"))
-                .isEqualTo("vault-secret");
+        assertThat(AesEncryptionService.decryptWith(legacy, "vault-pw")).isEqualTo("vault-secret");
     }
 
     private static String makeLegacyBlob(String password, String plaintext) throws Exception {
@@ -176,8 +171,7 @@ class AesEncryptionServiceTest {
         byte[] iv = new byte[12];
         new java.security.SecureRandom().nextBytes(iv);
         javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key,
-                new javax.crypto.spec.GCMParameterSpec(128, iv));
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key, new javax.crypto.spec.GCMParameterSpec(128, iv));
         byte[] ct = cipher.doFinal(plaintext.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         byte[] blob = new byte[iv.length + ct.length];
         System.arraycopy(iv, 0, blob, 0, iv.length);

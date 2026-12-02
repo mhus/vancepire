@@ -28,12 +28,11 @@ class SettingsVaultProviderTest {
     private static final String PROJECT = "instant-hole";
     private static final String USER = "wile.coyote";
     private static final VaultScope SCOPE = new VaultScope(TENANT, USER, PROJECT);
-    private static final VaultBinding BINDING =
-            new VaultBinding(SettingsVaultProvider.TYPE, "", Map.of(), null);
+    private static final VaultBinding BINDING = new VaultBinding(SettingsVaultProvider.TYPE, "", Map.of(), null);
 
     private final SettingService settingService = mock(SettingService.class);
-    private final SettingsVaultProvider provider = new SettingsVaultProvider(
-            settingService, new SecretReferenceKeyPolicy("ai.provider.*,vault.*"));
+    private final SettingsVaultProvider provider =
+            new SettingsVaultProvider(settingService, new SecretReferenceKeyPolicy("ai.provider.*,vault.*"));
 
     @Test
     void it_registers_under_the_settings_type_and_needs_no_endpoint() {
@@ -51,20 +50,18 @@ class SettingsVaultProviderTest {
         assertThat(provider.readSecret(BINDING, SCOPE, "jira-token")).isEqualTo("tok");
 
         // The compiled-reader path must not be used here — it reads PASSWORD too.
-        verify(settingService, never()).getDecryptedPassword(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(PROJECT), eq("jira-token"));
-        verify(settingService, never()).getDecryptedPasswordCascade(
-                eq(TENANT), eq(PROJECT), eq(null), eq("jira-token"));
+        verify(settingService, never())
+                .getDecryptedPassword(eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(PROJECT), eq("jira-token"));
+        verify(settingService, never())
+                .getDecryptedPasswordCascade(eq(TENANT), eq(PROJECT), eq(null), eq("jira-token"));
     }
 
     @Test
     void read_of_a_password_setting_propagates_the_denial() {
         when(settingService.getReferenceSecretCascade(TENANT, PROJECT, null, "ai.provider.default.apiKey"))
-                .thenThrow(new SecretAccessDeniedException(
-                        "ai.provider.default.apiKey", SettingType.PASSWORD));
+                .thenThrow(new SecretAccessDeniedException("ai.provider.default.apiKey", SettingType.PASSWORD));
 
-        assertThatThrownBy(() ->
-                provider.readSecret(BINDING, SCOPE, "ai.provider.default.apiKey"))
+        assertThatThrownBy(() -> provider.readSecret(BINDING, SCOPE, "ai.provider.default.apiKey"))
                 .isInstanceOf(SecretAccessDeniedException.class);
     }
 
@@ -79,13 +76,12 @@ class SettingsVaultProviderTest {
         // mis-pick in the admin UI) would be readable through
         // {{secret:vault:ai.provider.openai.apiKey}} while the identical
         // {{secret:project:…}} reference is refused.
-        assertThatThrownBy(() ->
-                provider.readSecret(BINDING, SCOPE, "ai.provider.openai.apiKey"))
+        assertThatThrownBy(() -> provider.readSecret(BINDING, SCOPE, "ai.provider.openai.apiKey"))
                 .isInstanceOf(SecretAccessDeniedException.class)
                 .hasMessageContaining("ai.provider.openai.apiKey");
 
-        verify(settingService, never()).getReferenceSecretCascade(
-                eq(TENANT), eq(PROJECT), eq(null), eq("ai.provider.openai.apiKey"));
+        verify(settingService, never())
+                .getReferenceSecretCascade(eq(TENANT), eq(PROJECT), eq(null), eq("ai.provider.openai.apiKey"));
     }
 
     @Test
@@ -133,9 +129,9 @@ class SettingsVaultProviderTest {
         // setAgentSecret carries W1 (no PASSWORD overwrite) and W3 (deny-list) —
         // the right gate, since the callers are LLM tools. HIDDEN because a vault
         // secret exists to be resolved by scripts and compose tasks.
-        verify(settingService).setAgentSecret(
-                TENANT, SettingService.SCOPE_PROJECT, PROJECT, "deploy-token", "s3cr3t",
-                SettingType.HIDDEN);
+        verify(settingService)
+                .setAgentSecret(
+                        TENANT, SettingService.SCOPE_PROJECT, PROJECT, "deploy-token", "s3cr3t", SettingType.HIDDEN);
     }
 
     @Test

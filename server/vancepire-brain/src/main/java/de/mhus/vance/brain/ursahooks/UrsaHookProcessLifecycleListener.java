@@ -1,9 +1,9 @@
 package de.mhus.vance.brain.ursahooks;
 
-import de.mhus.vance.api.ursahooks.UrsaHookEventName;
-import de.mhus.vance.api.thinkprocess.CloseReason;
 import de.mhus.vance.api.action.TriggerKind;
+import de.mhus.vance.api.thinkprocess.CloseReason;
 import de.mhus.vance.api.thinkprocess.ThinkProcessStatus;
+import de.mhus.vance.api.ursahooks.UrsaHookEventName;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessStatusChangedEvent;
@@ -50,18 +50,15 @@ public class UrsaHookProcessLifecycleListener {
         // process.completed hook with a recipe action would spawn forever
         // (code-review Phase 2). Scheduler/event/user/tool spawns are not
         // tagged HOOK and fire normally.
-        if (doc.getTriggerOrigin() != null
-                && doc.getTriggerOrigin().getKind() == TriggerKind.HOOK) {
-            log.debug("Skipping hook lifecycle fire for hook-spawned process id='{}'",
-                    doc.getId());
+        if (doc.getTriggerOrigin() != null && doc.getTriggerOrigin().getKind() == TriggerKind.HOOK) {
+            log.debug("Skipping hook lifecycle fire for hook-spawned process id='{}'", doc.getId());
             return;
         }
 
         CloseReason reason = doc.getCloseReason();
 
-        UrsaHookEventName hookEvent = (reason == CloseReason.DONE)
-                ? UrsaHookEventName.PROCESS_COMPLETED
-                : UrsaHookEventName.PROCESS_FAILED;
+        UrsaHookEventName hookEvent =
+                (reason == CloseReason.DONE) ? UrsaHookEventName.PROCESS_COMPLETED : UrsaHookEventName.PROCESS_FAILED;
 
         Map<String, Object> processPayload = new LinkedHashMap<>();
         processPayload.put("id", doc.getId());
@@ -71,7 +68,8 @@ public class UrsaHookProcessLifecycleListener {
         processPayload.put("engine", doc.getThinkEngine());
         processPayload.put("recipe", doc.getRecipeName());
         processPayload.put("closeReason", reason == null ? null : reason.name());
-        processPayload.put("status", doc.getStatus() == null ? null : doc.getStatus().name());
+        processPayload.put(
+                "status", doc.getStatus() == null ? null : doc.getStatus().name());
         if (doc.getParentProcessId() != null) {
             processPayload.put("parentProcessId", doc.getParentProcessId());
         }
@@ -79,7 +77,6 @@ public class UrsaHookProcessLifecycleListener {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("process", processPayload);
 
-        publisher.publishEvent(UrsaHookFireableEvent.of(
-                event.tenantId(), doc.getProjectId(), hookEvent, payload));
+        publisher.publishEvent(UrsaHookFireableEvent.of(event.tenantId(), doc.getProjectId(), hookEvent, payload));
     }
 }

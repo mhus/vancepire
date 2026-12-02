@@ -46,14 +46,12 @@ class KitRecordIdTest {
 
     @Test
     void of_urlWithTrailingSlash_matchesBareUrl() {
-        assertThat(KitRecordId.of("k", REPO + "/", null))
-                .isEqualTo(KitRecordId.of("k", REPO, null));
+        assertThat(KitRecordId.of("k", REPO + "/", null)).isEqualTo(KitRecordId.of("k", REPO, null));
     }
 
     @Test
     void of_nullPath_isDistinctFromNamedPath() {
-        assertThat(KitRecordId.of("k", REPO, null))
-                .isNotEqualTo(KitRecordId.of("k", REPO, "sub"));
+        assertThat(KitRecordId.of("k", REPO, null)).isNotEqualTo(KitRecordId.of("k", REPO, "sub"));
     }
 
     @Test

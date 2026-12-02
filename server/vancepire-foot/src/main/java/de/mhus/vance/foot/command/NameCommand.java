@@ -5,7 +5,6 @@ import de.mhus.vance.foot.auth.VancePaths;
 import de.mhus.vance.foot.session.SessionService;
 import de.mhus.vance.foot.ui.ChatTerminal;
 import java.util.List;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,10 +30,7 @@ public class NameCommand implements SlashCommand {
     private final ChatTerminal terminal;
 
     public NameCommand(
-            SessionService sessions,
-            SessionAnchorStore anchorStore,
-            VancePaths paths,
-            ChatTerminal terminal) {
+            SessionService sessions, SessionAnchorStore anchorStore, VancePaths paths, ChatTerminal terminal) {
         this.sessions = sessions;
         this.anchorStore = anchorStore;
         this.paths = paths;

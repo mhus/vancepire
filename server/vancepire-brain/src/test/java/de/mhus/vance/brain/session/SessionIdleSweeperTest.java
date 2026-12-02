@@ -42,9 +42,8 @@ class SessionIdleSweeperTest {
         thinkProcessService = mock(ThinkProcessService.class);
         lifecycleService = mock(SessionLifecycleService.class);
         executionRegistryService = mock(de.mhus.vance.brain.execution.ExecutionRegistryService.class);
-        sweeper = new SessionIdleSweeper(
-                sessionService, thinkProcessService, lifecycleService,
-                executionRegistryService);
+        sweeper =
+                new SessionIdleSweeper(sessionService, thinkProcessService, lifecycleService, executionRegistryService);
         ReflectionTestUtils.setField(sweeper, "coarseCutoffSeconds", 30L);
     }
 
@@ -61,13 +60,11 @@ class SessionIdleSweeperTest {
     void sweep_idleLongEnoughWithNoActiveEngine_suspendsAsIdle() {
         SessionDocument s = idleCandidate("s-1", millisAgo(2L * 60_000L), 60_000L);
         when(sessionService.findIdleCandidates(any())).thenReturn(List.of(s));
-        when(thinkProcessService.findBySession(any(), eq("s-1")))
-                .thenReturn(List.of(process(ThinkProcessStatus.IDLE)));
+        when(thinkProcessService.findBySession(any(), eq("s-1"))).thenReturn(List.of(process(ThinkProcessStatus.IDLE)));
 
         sweeper.sweep();
 
-        verify(lifecycleService, times(1))
-                .suspendCascade("s-1", SuspendCause.IDLE);
+        verify(lifecycleService, times(1)).suspendCascade("s-1", SuspendCause.IDLE);
     }
 
     @Test
@@ -89,9 +86,7 @@ class SessionIdleSweeperTest {
         SessionDocument s = idleCandidate("s-1", millisAgo(2L * 60_000L), 60_000L);
         when(sessionService.findIdleCandidates(any())).thenReturn(List.of(s));
         when(thinkProcessService.findBySession(any(), eq("s-1")))
-                .thenReturn(List.of(
-                        process(ThinkProcessStatus.IDLE),
-                        process(ThinkProcessStatus.RUNNING)));
+                .thenReturn(List.of(process(ThinkProcessStatus.IDLE), process(ThinkProcessStatus.RUNNING)));
 
         sweeper.sweep();
 
@@ -135,8 +130,7 @@ class SessionIdleSweeperTest {
 
         sweeper.sweep();
 
-        verify(lifecycleService, times(1))
-                .suspendCascade("s-1", SuspendCause.IDLE);
+        verify(lifecycleService, times(1)).suspendCascade("s-1", SuspendCause.IDLE);
     }
 
     @Test
@@ -144,10 +138,10 @@ class SessionIdleSweeperTest {
         SessionDocument bad = idleCandidate("s-bad", millisAgo(2L * 60_000L), 60_000L);
         SessionDocument good = idleCandidate("s-good", millisAgo(2L * 60_000L), 60_000L);
         when(sessionService.findIdleCandidates(any())).thenReturn(List.of(bad, good));
-        when(thinkProcessService.findBySession(any(), any()))
-                .thenReturn(List.of(process(ThinkProcessStatus.IDLE)));
+        when(thinkProcessService.findBySession(any(), any())).thenReturn(List.of(process(ThinkProcessStatus.IDLE)));
         org.mockito.Mockito.doThrow(new RuntimeException("boom"))
-                .when(lifecycleService).suspendCascade(eq("s-bad"), any());
+                .when(lifecycleService)
+                .suspendCascade(eq("s-bad"), any());
 
         sweeper.sweep();
 
@@ -158,8 +152,7 @@ class SessionIdleSweeperTest {
     void sweep_activeExecJobBlocksSuspendEvenWithoutActiveEngine() {
         SessionDocument s = idleCandidate("s-1", millisAgo(2L * 60_000L), 60_000L);
         when(sessionService.findIdleCandidates(any())).thenReturn(List.of(s));
-        when(thinkProcessService.findBySession(any(), eq("s-1")))
-                .thenReturn(List.of(process(ThinkProcessStatus.IDLE)));
+        when(thinkProcessService.findBySession(any(), eq("s-1"))).thenReturn(List.of(process(ThinkProcessStatus.IDLE)));
         when(executionRegistryService.hasActiveJobsForSession(eq("acme"), eq("s-1")))
                 .thenReturn(true);
 
@@ -172,15 +165,13 @@ class SessionIdleSweeperTest {
     void sweep_noActiveExecJob_allowsSuspendOnIdle() {
         SessionDocument s = idleCandidate("s-1", millisAgo(2L * 60_000L), 60_000L);
         when(sessionService.findIdleCandidates(any())).thenReturn(List.of(s));
-        when(thinkProcessService.findBySession(any(), eq("s-1")))
-                .thenReturn(List.of(process(ThinkProcessStatus.IDLE)));
+        when(thinkProcessService.findBySession(any(), eq("s-1"))).thenReturn(List.of(process(ThinkProcessStatus.IDLE)));
         when(executionRegistryService.hasActiveJobsForSession(eq("acme"), eq("s-1")))
                 .thenReturn(false);
 
         sweeper.sweep();
 
-        verify(lifecycleService, times(1))
-                .suspendCascade("s-1", SuspendCause.IDLE);
+        verify(lifecycleService, times(1)).suspendCascade("s-1", SuspendCause.IDLE);
     }
 
     @Test
@@ -195,8 +186,7 @@ class SessionIdleSweeperTest {
 
     // ─── helpers ─────────────────────────────────────────────────────────
 
-    private static SessionDocument idleCandidate(
-            String sessionId, Instant lastActivityAt, long idleTimeoutMs) {
+    private static SessionDocument idleCandidate(String sessionId, Instant lastActivityAt, long idleTimeoutMs) {
         SessionDocument s = new SessionDocument();
         s.setSessionId(sessionId);
         s.setTenantId("acme");

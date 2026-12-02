@@ -36,21 +36,18 @@ class VaultServiceTest {
 
     /** Stubs a non-secret {@code vault.*} setting on one scope layer. */
     private void setting(String layerRef, String key, @Nullable String value) {
-        when(settingService.getStringValue(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(layerRef), eq(key)))
+        when(settingService.getStringValue(eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(layerRef), eq(key)))
                 .thenReturn(value);
     }
 
     /** Stubs the decrypted {@code vault.clientSecret} setting on one scope layer. */
     private void secretSetting(String layerRef, String key, @Nullable String value) {
-        when(settingService.getDecryptedPassword(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(layerRef), eq(key)))
+        when(settingService.getDecryptedPassword(eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(layerRef), eq(key)))
                 .thenReturn(value);
     }
 
     private VaultService serviceWith(VaultProvider... providers) {
-        return new VaultService(
-                settingService, List.of(providers), new MetricService(new SimpleMeterRegistry()));
+        return new VaultService(settingService, List.of(providers), new MetricService(new SimpleMeterRegistry()));
     }
 
     @Test
@@ -82,7 +79,8 @@ class VaultServiceTest {
         assertThat(b).isNotNull();
         assertThat(b.type()).isEqualTo("infisical");
         assertThat(b.baseUrl()).isEqualTo("https://vault.example.tld");
-        assertThat(b.config()).containsEntry("project", "proj-123")
+        assertThat(b.config())
+                .containsEntry("project", "proj-123")
                 .containsEntry("environment", "prod")
                 .containsEntry("path", "/api")
                 .containsEntry("clientId", "client-abc");
@@ -145,11 +143,12 @@ class VaultServiceTest {
         RecordingProvider settings = new RecordingProvider(SettingsVaultProvider.TYPE);
         settings.store.put("k", "from-settings");
 
-        assertThat(serviceWith(infisical, settings).readSecret(SCOPE, "k"))
-                .isEqualTo("from-settings");
+        assertThat(serviceWith(infisical, settings).readSecret(SCOPE, "k")).isEqualTo("from-settings");
         assertThat(infisical.lastBinding).as("external provider untouched").isNull();
-        assertThat(settings.lastBinding).isNotNull()
-                .extracting(VaultBinding::type).isEqualTo(SettingsVaultProvider.TYPE);
+        assertThat(settings.lastBinding)
+                .isNotNull()
+                .extracting(VaultBinding::type)
+                .isEqualTo(SettingsVaultProvider.TYPE);
     }
 
     @Test
@@ -161,8 +160,7 @@ class VaultServiceTest {
         RecordingProvider settings = new RecordingProvider(SettingsVaultProvider.TYPE);
         settings.store.put("k", "from-settings");
 
-        assertThat(serviceWith(infisical, settings).readSecret(SCOPE, "k"))
-                .isEqualTo("from-infisical");
+        assertThat(serviceWith(infisical, settings).readSecret(SCOPE, "k")).isEqualTo("from-infisical");
         assertThat(settings.lastBinding).as("fallback not consulted").isNull();
     }
 
@@ -223,9 +221,8 @@ class VaultServiceTest {
         setting(PROJECT, "vault.type", "infisical");
         setting(PROJECT, "vault.baseUrl", "https://vault.example.tld");
 
-        assertThatThrownBy(() -> serviceWith(
-                new RecordingProvider("infisical"), new RecordingProvider("infisical"))
-                .readSecret(SCOPE, "k"))
+        assertThatThrownBy(() -> serviceWith(new RecordingProvider("infisical"), new RecordingProvider("infisical"))
+                        .readSecret(SCOPE, "k"))
                 .isInstanceOf(VaultException.class)
                 .hasMessageContaining("Multiple vault providers");
     }
@@ -242,8 +239,7 @@ class VaultServiceTest {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         RecordingProvider settings = new RecordingProvider(SettingsVaultProvider.TYPE);
         settings.store.put("k", "v");
-        new VaultService(settingService, List.of(settings), new MetricService(registry))
-                .readSecret(SCOPE, "k");
+        new VaultService(settingService, List.of(settings), new MetricService(registry)).readSecret(SCOPE, "k");
 
         assertThat(totalCount(registry, VaultService.METRIC_READS)).isEqualTo(1.0);
         assertThat(count(registry, VaultService.METRIC_READS, "success")).isEqualTo(1.0);
@@ -258,8 +254,7 @@ class VaultServiceTest {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         RecordingProvider infisical = new RecordingProvider("infisical");
         infisical.store.put("k", "v");
-        new VaultService(settingService, List.of(infisical), new MetricService(registry))
-                .readSecret(SCOPE, "k");
+        new VaultService(settingService, List.of(infisical), new MetricService(registry)).readSecret(SCOPE, "k");
 
         assertThat(count(registry, VaultService.METRIC_BINDINGS, "external")).isEqualTo(1.0);
         assertThat(count(registry, VaultService.METRIC_BINDINGS, "settings")).isEqualTo(0.0);
@@ -268,12 +263,14 @@ class VaultServiceTest {
 
     private static double count(SimpleMeterRegistry registry, String name, String outcome) {
         return registry.find(name).tag("outcome", outcome).counters().stream()
-                .mapToDouble(io.micrometer.core.instrument.Counter::count).sum();
+                .mapToDouble(io.micrometer.core.instrument.Counter::count)
+                .sum();
     }
 
     private static double totalCount(SimpleMeterRegistry registry, String name) {
         return registry.find(name).counters().stream()
-                .mapToDouble(io.micrometer.core.instrument.Counter::count).sum();
+                .mapToDouble(io.micrometer.core.instrument.Counter::count)
+                .sum();
     }
 
     @Test
@@ -300,7 +297,7 @@ class VaultServiceTest {
         };
 
         assertThatThrownBy(() -> readOnly.writeSecret(
-                new VaultBinding("readonly", "https://x", Map.of(), null), SCOPE, "k", "v"))
+                        new VaultBinding("readonly", "https://x", Map.of(), null), SCOPE, "k", "v"))
                 .isInstanceOf(UnsupportedOperationException.class)
                 .hasMessageContaining("readonly");
     }
@@ -362,7 +359,8 @@ class VaultServiceTest {
     @Test
     void generateValue_hex_hasRequestedLengthAndHexChars() {
         assertThat(VaultService.generateValue(VaultService.SecretFormat.HEX, 16))
-                .hasSize(16).matches("[0-9a-f]+");
+                .hasSize(16)
+                .matches("[0-9a-f]+");
     }
 
     @Test

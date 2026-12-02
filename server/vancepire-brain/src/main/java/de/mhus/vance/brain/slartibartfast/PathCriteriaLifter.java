@@ -154,16 +154,18 @@ public class PathCriteriaLifter {
                             .replaceAll("^-|-$", "");
             Criterion lifted = Criterion.builder()
                     .id(id)
-                    .text("The recipe must persist its output at `"
-                            + path + "` via doc_write.")
+                    .text("The recipe must persist its output at `" + path + "` via doc_write.")
                     .origin(CriterionOrigin.INFERRED_DOMAIN)
                     .confidence(LIFTED_CONFIDENCE)
                     .build();
             existingCriteria.add(lifted);
         }
 
-        log.info("PathCriteriaLifter: lifted {} path-criteria from {} evidence claim(s) — paths: {}",
-                claimPaths.size(), claims.size(), claimPaths);
+        log.info(
+                "PathCriteriaLifter: lifted {} path-criteria from {} evidence claim(s) — paths: {}",
+                claimPaths.size(),
+                claims.size(),
+                claimPaths);
 
         // Mirror into the FramedGoal's statedCriteria for the
         // downstream prompt-render path that reads from there.
@@ -180,8 +182,7 @@ public class PathCriteriaLifter {
 
     /** Walk a string and collect every PATH_PATTERN match into
      *  {@code into}. Null-safe; whitespace-trim the captures. */
-    private static void extractPaths(@org.jspecify.annotations.Nullable String text,
-                                     Set<String> into) {
+    private static void extractPaths(@org.jspecify.annotations.Nullable String text, Set<String> into) {
         if (text == null || text.isEmpty()) return;
         Matcher m = PATH_PATTERN.matcher(text);
         while (m.find()) {

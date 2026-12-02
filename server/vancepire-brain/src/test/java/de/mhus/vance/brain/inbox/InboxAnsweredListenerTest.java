@@ -38,10 +38,13 @@ class InboxAnsweredListenerTest {
 
     @Mock
     ThinkProcessService thinkProcessService;
+
     @Mock
     ProcessEventEmitter eventEmitter;
+
     @Mock
     InboxEffectRegistry effectRegistry;
+
     @Mock
     de.mhus.vance.shared.inbox.MaximegalonService inboxItemService;
 
@@ -117,8 +120,7 @@ class InboxAnsweredListenerTest {
         afterFailure.setHistory(List.of(
                 MaximegalonHistoryEntry.builder().action("ANSWERED").build(),
                 MaximegalonHistoryEntry.builder().action("EFFECT_FAILED").build()));
-        when(inboxItemService.findById(any(), eq("item-1")))
-                .thenReturn(java.util.Optional.of(afterFailure));
+        when(inboxItemService.findById(any(), eq("item-1"))).thenReturn(java.util.Optional.of(afterFailure));
 
         listener().onAnswered(new MaximegalonAnsweredEvent(item));
 
@@ -155,8 +157,7 @@ class InboxAnsweredListenerTest {
     }
 
     private InboxAnsweredListener listener() {
-        return new InboxAnsweredListener(
-                thinkProcessService, eventEmitter, effectRegistry, inboxItemService);
+        return new InboxAnsweredListener(thinkProcessService, eventEmitter, effectRegistry, inboxItemService);
     }
 
     private static MaximegalonDocument item() {

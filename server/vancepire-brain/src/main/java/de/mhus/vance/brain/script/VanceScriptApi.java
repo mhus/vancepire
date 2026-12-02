@@ -1537,8 +1537,7 @@ public final class VanceScriptApi {
             String resolved = resolveDoc(path);
             DocumentDocument doc = documentService
                     .findByPath(scope.tenantId(), scope.projectId(), resolved)
-                    .orElseThrow(
-                            () -> new ScriptHostException("vance.documents: not found '" + resolved + "'", null));
+                    .orElseThrow(() -> new ScriptHostException("vance.documents: not found '" + resolved + "'", null));
             return documentService.readContent(doc);
         }
 

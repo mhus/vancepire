@@ -42,19 +42,17 @@ public class MongoRagBackend implements RagBackend {
     }
 
     @Override
-    public List<SearchHit> search(
-            String tenantId, String ragId, float[] queryVector, int topK) {
+    public List<SearchHit> search(String tenantId, String ragId, float[] queryVector, int topK) {
         if (queryVector == null || queryVector.length == 0) {
             throw new IllegalArgumentException("queryVector is required");
         }
         int k = Math.max(1, topK);
-        Query query = new Query(Criteria.where("tenantId").is(tenantId)
-                .and("ragId").is(ragId));
+        Query query =
+                new Query(Criteria.where("tenantId").is(tenantId).and("ragId").is(ragId));
 
         // Min-heap on score so the smallest-of-the-best is at the head and
         // can be evicted when something better comes along.
-        PriorityQueue<SearchHit> top = new PriorityQueue<>(
-                k, java.util.Comparator.comparingDouble(SearchHit::score));
+        PriorityQueue<SearchHit> top = new PriorityQueue<>(k, java.util.Comparator.comparingDouble(SearchHit::score));
         long seen = 0;
         try (Stream<RagChunkDocument> stream = mongoTemplate.stream(query, RagChunkDocument.class)) {
             for (RagChunkDocument chunk : (Iterable<RagChunkDocument>) stream::iterator) {
@@ -69,8 +67,11 @@ public class MongoRagBackend implements RagBackend {
             }
         }
         if (seen > WARN_AT_CHUNKS) {
-            log.warn("RAG search scanned {} chunks (rag='{}') — getting close to the {}-chunk soft cap",
-                    seen, ragId, CAP_AT_CHUNKS);
+            log.warn(
+                    "RAG search scanned {} chunks (rag='{}') — getting close to the {}-chunk soft cap",
+                    seen,
+                    ragId,
+                    CAP_AT_CHUNKS);
         }
         List<SearchHit> result = new ArrayList<>(top);
         result.sort((a, b) -> Double.compare(b.score(), a.score()));
@@ -79,24 +80,27 @@ public class MongoRagBackend implements RagBackend {
 
     @Override
     public long count(String tenantId, String ragId) {
-        Query query = new Query(Criteria.where("tenantId").is(tenantId)
-                .and("ragId").is(ragId));
+        Query query =
+                new Query(Criteria.where("tenantId").is(tenantId).and("ragId").is(ragId));
         return mongoTemplate.count(query, RagChunkDocument.class);
     }
 
     @Override
     public long deleteBySource(String tenantId, String ragId, String sourceRef) {
-        Query query = new Query(Criteria.where("tenantId").is(tenantId)
-                .and("ragId").is(ragId)
-                .and("sourceRef").is(sourceRef));
+        Query query = new Query(Criteria.where("tenantId")
+                .is(tenantId)
+                .and("ragId")
+                .is(ragId)
+                .and("sourceRef")
+                .is(sourceRef));
         DeleteResult result = mongoTemplate.remove(query, RagChunkDocument.class);
         return result.getDeletedCount();
     }
 
     @Override
     public long deleteByRag(String tenantId, String ragId) {
-        Query query = new Query(Criteria.where("tenantId").is(tenantId)
-                .and("ragId").is(ragId));
+        Query query =
+                new Query(Criteria.where("tenantId").is(tenantId).and("ragId").is(ragId));
         DeleteResult result = mongoTemplate.remove(query, RagChunkDocument.class);
         return result.getDeletedCount();
     }

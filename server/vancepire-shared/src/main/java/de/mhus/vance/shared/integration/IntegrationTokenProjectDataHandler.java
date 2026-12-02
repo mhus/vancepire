@@ -68,7 +68,8 @@ public class IntegrationTokenProjectDataHandler extends MappedProjectDataHandler
     @Override
     public long rename(String tenantId, String projectId, String newProjectId) {
         mongoTemplate.updateMulti(
-                scope(tenantId, projectId).addCriteria(Criteria.where("revokedAt").is(null)),
+                scope(tenantId, projectId)
+                        .addCriteria(Criteria.where("revokedAt").is(null)),
                 new Update().set("revokedAt", Instant.now()),
                 IntegrationTokenDocument.class);
         return super.rename(tenantId, projectId, newProjectId);

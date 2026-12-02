@@ -26,8 +26,7 @@ import org.jspecify.annotations.Nullable;
 public class ProjectCopyRequest {
 
     @NotBlank
-    @Pattern(regexp = "^[a-z0-9][a-z0-9_-]*$",
-            message = "must be lower-case alphanumerics with optional '-' or '_'")
+    @Pattern(regexp = "^[a-z0-9][a-z0-9_-]*$", message = "must be lower-case alphanumerics with optional '-' or '_'")
     private String name;
 
     /** Display title of the copy. {@code null} → the source's title. */

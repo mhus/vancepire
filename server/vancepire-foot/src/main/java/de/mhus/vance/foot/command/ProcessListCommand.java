@@ -23,10 +23,7 @@ public class ProcessListCommand implements SlashCommand {
     private final ChatTerminal terminal;
     private final SuggestionCache suggestionCache;
 
-    public ProcessListCommand(
-            ConnectionService connection,
-            ChatTerminal terminal,
-            SuggestionCache suggestionCache) {
+    public ProcessListCommand(ConnectionService connection, ChatTerminal terminal, SuggestionCache suggestionCache) {
         this.connection = connection;
         this.terminal = terminal;
         this.suggestionCache = suggestionCache;
@@ -39,8 +36,7 @@ public class ProcessListCommand implements SlashCommand {
 
     @Override
     public String description() {
-        return "List live think-processes in the current session "
-                + "(--all also shows terminated ones).";
+        return "List live think-processes in the current session " + "(--all also shows terminated ones).";
     }
 
     @Override
@@ -81,19 +77,20 @@ public class ProcessListCommand implements SlashCommand {
             }
             return;
         }
-        terminal.info(String.format("%-20s %-12s %-20s %s",
-                "NAME", "STATUS", "ENGINE", "GOAL"));
+        terminal.info(String.format("%-20s %-12s %-20s %s", "NAME", "STATUS", "ENGINE", "GOAL"));
         for (ProcessSummary p : response.getProcesses()) {
-            terminal.info(String.format("%-20s %-12s %-20s %s",
+            terminal.info(String.format(
+                    "%-20s %-12s %-20s %s",
                     truncate(Objects.toString(p.getName(), ""), 20),
                     truncate(Objects.toString(p.getStatus(), ""), 12),
-                    truncate(p.getThinkEngine() + (p.getThinkEngineVersion() == null
-                            ? "" : "@" + p.getThinkEngineVersion()), 20),
+                    truncate(
+                            p.getThinkEngine()
+                                    + (p.getThinkEngineVersion() == null ? "" : "@" + p.getThinkEngineVersion()),
+                            20),
                     truncate(Objects.toString(p.getGoal(), ""), 60)));
         }
         if (response.getHiddenTerminated() != null) {
-            terminal.info("(" + response.getHiddenTerminated()
-                    + " terminated hidden — /process-list --all to see)");
+            terminal.info("(" + response.getHiddenTerminated() + " terminated hidden — /process-list --all to see)");
         }
     }
 

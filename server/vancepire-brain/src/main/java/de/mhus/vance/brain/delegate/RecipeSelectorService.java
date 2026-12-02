@@ -67,29 +67,38 @@ public class RecipeSelectorService {
 
     /** Reply field names — match the schema enforced below. */
     static final String FIELD_DECISION = "decision";
+
     static final String FIELD_RECIPE = "recipe";
     static final String FIELD_RATIONALE = "rationale";
 
     /** Closed-vocabulary schema for the disambiguation reply. */
     static final Map<String, Object> SELECTOR_SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    FIELD_DECISION, Map.of(
-                            "type", "string",
-                            "enum", List.of("MATCH", "NONE"),
-                            "description", "MATCH when one candidate fits; "
-                                    + "NONE when none does."),
-                    // recipe intentionally has no `type` constraint —
-                    // JsonSchemaLight does not support string-or-null
-                    // unions, and a post-call candidate cross-check is
-                    // authoritative anyway.
-                    FIELD_RECIPE, Map.of(
-                            "description", "Recipe name verbatim from the "
-                                    + "candidate list on MATCH; null on NONE."),
-                    FIELD_RATIONALE, Map.of(
-                            "type", "string",
-                            "description", "1-2 sentences explaining the "
-                                    + "choice; surfaced to caller logs.")),
+            "properties",
+                    Map.of(
+                            FIELD_DECISION,
+                                    Map.of(
+                                            "type",
+                                            "string",
+                                            "enum",
+                                            List.of("MATCH", "NONE"),
+                                            "description",
+                                            "MATCH when one candidate fits; " + "NONE when none does."),
+                            // recipe intentionally has no `type` constraint —
+                            // JsonSchemaLight does not support string-or-null
+                            // unions, and a post-call candidate cross-check is
+                            // authoritative anyway.
+                            FIELD_RECIPE,
+                                    Map.of(
+                                            "description",
+                                            "Recipe name verbatim from the "
+                                                    + "candidate list on MATCH; null on NONE."),
+                            FIELD_RATIONALE,
+                                    Map.of(
+                                            "type",
+                                            "string",
+                                            "description",
+                                            "1-2 sentences explaining the " + "choice; surfaced to caller logs.")),
             "required", List.of(FIELD_DECISION, FIELD_RATIONALE));
 
     private final RecipeLoader recipeLoader;
@@ -108,8 +117,7 @@ public class RecipeSelectorService {
         List<ResolvedRecipe> inventory = listRecipesForRouting(caller);
         if (inventory.isEmpty()) {
             return Result.noneWithoutTrigger(
-                    "no recipes available in tenant/project — "
-                            + "caller falls back to default recipe");
+                    "no recipes available in tenant/project — " + "caller falls back to default recipe");
         }
 
         String lower = taskDescription.toLowerCase(Locale.ROOT);
@@ -121,11 +129,11 @@ public class RecipeSelectorService {
         List<ResolvedRecipe> triggered = matchByTriggerKeywords(inventory, lower);
         if (triggered.size() == 1) {
             ResolvedRecipe r = triggered.get(0);
-            log.debug("RecipeSelector: single trigger-keyword match recipe='{}' engine='{}'",
-                    r.name(), r.engine());
-            return Result.match(r.name(), r.engine(),
-                    "Trigger keyword in recipe '" + r.name()
-                            + "' matched the goal (deterministic, no LLM call).");
+            log.debug("RecipeSelector: single trigger-keyword match recipe='{}' engine='{}'", r.name(), r.engine());
+            return Result.match(
+                    r.name(),
+                    r.engine(),
+                    "Trigger keyword in recipe '" + r.name() + "' matched the goal (deterministic, no LLM call).");
         }
 
         // Stage 2: semantic routing over the FULL inventory. No cheap
@@ -145,9 +153,10 @@ public class RecipeSelectorService {
         // to `default` when no trigger fired, to routing.fallback.recipe
         // when one did.
         boolean triggerObserved = !triggered.isEmpty();
-        log.debug("RecipeSelector: no single trigger match ({} hit(s)) — "
-                        + "semantic LLM routing over {} recipe(s)",
-                triggered.size(), inventory.size());
+        log.debug(
+                "RecipeSelector: no single trigger match ({} hit(s)) — " + "semantic LLM routing over {} recipe(s)",
+                triggered.size(),
+                inventory.size());
         return runLlmDisambiguation(caller, inventory, taskDescription, triggerObserved);
     }
 
@@ -160,8 +169,7 @@ public class RecipeSelectorService {
      * {@link String#contains}. Order matches the inventory order,
      * which itself reflects the cascade (project → tenant → bundled).
      */
-    private static List<ResolvedRecipe> matchByTriggerKeywords(
-            List<ResolvedRecipe> inventory, String lowerGoal) {
+    private static List<ResolvedRecipe> matchByTriggerKeywords(List<ResolvedRecipe> inventory, String lowerGoal) {
         List<ResolvedRecipe> hits = new ArrayList<>();
         for (ResolvedRecipe r : inventory) {
             List<String> kws = r.triggerKeywords();
@@ -194,8 +202,7 @@ public class RecipeSelectorService {
      */
     private List<ResolvedRecipe> listRecipesForRouting(ThinkProcessDocument caller) {
         try {
-            List<ResolvedRecipe> all = recipeLoader.listAll(
-                    caller.getTenantId(), caller.getProjectId());
+            List<ResolvedRecipe> all = recipeLoader.listAll(caller.getTenantId(), caller.getProjectId());
             List<ResolvedRecipe> visible = new ArrayList<>(all.size());
             for (ResolvedRecipe r : all) {
                 if (r.name().startsWith("_slart/")) continue;
@@ -209,8 +216,11 @@ public class RecipeSelectorService {
             }
             return visible;
         } catch (RuntimeException e) {
-            log.warn("RecipeSelector: failed listing recipes for tenant='{}' project='{}': {}",
-                    caller.getTenantId(), caller.getProjectId(), e.toString());
+            log.warn(
+                    "RecipeSelector: failed listing recipes for tenant='{}' project='{}': {}",
+                    caller.getTenantId(),
+                    caller.getProjectId(),
+                    e.toString());
             return List.of();
         }
     }
@@ -239,20 +249,16 @@ public class RecipeSelectorService {
             raw = lightLlm.callForJson(LightLlmRequest.builder()
                     .recipeName(RECIPE_NAME)
                     .userPrompt(taskDescription)
-                    .pebbleVars(Map.of(
-                            "candidates", renderCandidates(candidates),
-                            "task", taskDescription))
+                    .pebbleVars(Map.of("candidates", renderCandidates(candidates), "task", taskDescription))
                     .schema(SELECTOR_SCHEMA)
                     .tenantId(caller.getTenantId())
                     .projectId(caller.getProjectId())
                     .processId(caller.getId())
                     .build());
         } catch (SchemaValidationException e) {
-            log.warn("RecipeSelector: schema budget exhausted attempts={} last='{}'",
-                    e.getAttempts(), e.getLastError());
-            return none(triggerObserved,
-                    "LLM could not produce a valid reply within "
-                            + e.getAttempts() + " attempts");
+            log.warn(
+                    "RecipeSelector: schema budget exhausted attempts={} last='{}'", e.getAttempts(), e.getLastError());
+            return none(triggerObserved, "LLM could not produce a valid reply within " + e.getAttempts() + " attempts");
         } catch (LightLlmException e) {
             log.warn("RecipeSelector: LLM call failed: {}", e.toString());
             return none(triggerObserved, "LLM call failed: " + e.getMessage());
@@ -265,9 +271,7 @@ public class RecipeSelectorService {
      *  {@code default} when no trigger fired, {@code routing.fallback.recipe}
      *  when one did. */
     private static Result none(boolean triggerObserved, String rationale) {
-        return triggerObserved
-                ? Result.noneAfterTrigger(rationale)
-                : Result.noneWithoutTrigger(rationale);
+        return triggerObserved ? Result.noneAfterTrigger(rationale) : Result.noneWithoutTrigger(rationale);
     }
 
     /**
@@ -299,20 +303,17 @@ public class RecipeSelectorService {
      * {@code triggerObserved}: {@code default} when no trigger fired,
      * {@code routing.fallback.recipe} when one did.
      */
-    private Result parseResult(Map<String, Object> raw,
-            List<ResolvedRecipe> candidates, boolean triggerObserved) {
+    private Result parseResult(Map<String, Object> raw, List<ResolvedRecipe> candidates, boolean triggerObserved) {
         Object decisionRaw = raw.get(FIELD_DECISION);
         if (!(decisionRaw instanceof String decision)) {
             return none(triggerObserved, "LLM reply missing 'decision' field");
         }
         String rationale = raw.get(FIELD_RATIONALE) instanceof String s ? s : "";
         if ("NONE".equalsIgnoreCase(decision)) {
-            return none(triggerObserved, orFallback(rationale,
-                    "LLM returned NONE without rationale"));
+            return none(triggerObserved, orFallback(rationale, "LLM returned NONE without rationale"));
         }
         if (!"MATCH".equalsIgnoreCase(decision)) {
-            return none(triggerObserved,
-                    "LLM returned unrecognised decision: " + decision);
+            return none(triggerObserved, "LLM returned unrecognised decision: " + decision);
         }
         Object pickedRaw = raw.get(FIELD_RECIPE);
         if (!(pickedRaw instanceof String picked) || picked.isBlank()) {
@@ -324,8 +325,7 @@ public class RecipeSelectorService {
                 return Result.match(pickedTrim, r.engine(), orFallback(rationale, ""));
             }
         }
-        return none(triggerObserved,
-                "LLM returned unknown recipe '" + pickedTrim + "' — not in candidate list");
+        return none(triggerObserved, "LLM returned unknown recipe '" + pickedTrim + "' — not in candidate list");
     }
 
     private static String orFallback(@Nullable String s, String fallback) {
@@ -349,7 +349,10 @@ public class RecipeSelectorService {
             boolean triggerObserved,
             String rationale) {
 
-        public enum Decision { MATCH, NONE }
+        public enum Decision {
+            MATCH,
+            NONE
+        }
 
         public static Result match(String recipe, String engine, String rationale) {
             return new Result(Decision.MATCH, recipe, engine, true, rationale);

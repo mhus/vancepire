@@ -31,5 +31,4 @@ public record ResolvedSettingForm(
         List<ResolvedComputedSetting> computedSettings,
         boolean clearable,
         List<String> availableIn,
-        SettingFormSource source) {
-}
+        SettingFormSource source) {}

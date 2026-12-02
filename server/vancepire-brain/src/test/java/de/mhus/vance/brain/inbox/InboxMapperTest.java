@@ -18,7 +18,11 @@ import org.junit.jupiter.api.Test;
 class InboxMapperTest {
 
     private static MaximegalonMessage message(String id) {
-        return MaximegalonMessage.builder().id(id).authorUserId("ford").body("b").build();
+        return MaximegalonMessage.builder()
+                .id(id)
+                .authorUserId("ford")
+                .body("b")
+                .build();
     }
 
     @Test
@@ -34,7 +38,8 @@ class InboxMapperTest {
     @Test
     void toDto_withMessagesProjectedOut_leavesCountUnknown() {
         // What the list query hands back: the field is absent, not empty.
-        MaximegalonDocument doc = MaximegalonDocument.builder().id("t1").messages(null).build();
+        MaximegalonDocument doc =
+                MaximegalonDocument.builder().id("t1").messages(null).build();
 
         MaximegalonDto dto = InboxMapper.toDto(doc);
 

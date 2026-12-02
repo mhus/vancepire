@@ -209,14 +209,7 @@ public class IntegrationTokenController {
         List<String> profileIds =
                 granted.stream().map(IntegrationScopeProfile::id).toList();
         IntegrationTokenDocument doc = tokenService.create(
-                tenant,
-                username,
-                profileIds,
-                projectId,
-                req.getLabel().trim(),
-                username,
-                expiresAt,
-                idleDays);
+                tenant, username, profileIds, projectId, req.getLabel().trim(), username, expiresAt, idleDays);
         String token = jwtService.createIntegrationToken(
                 tenant, username, doc.getTokenId(), profileIds, projectId, jwtExpiresAt);
 

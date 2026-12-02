@@ -29,16 +29,48 @@ import org.jspecify.annotations.Nullable;
 final class GateChatAnswerParser {
 
     private static final Set<String> AFFIRMATIVE = Set.of(
-            "yes", "y", "ok", "okay", "approve", "approved", "go", "go ahead",
-            "continue", "proceed", "do it", "sure", "confirm", "confirmed",
-            "ja", "jo", "jup", "passt", "weiter", "mach", "los", "einverstanden");
+            "yes",
+            "y",
+            "ok",
+            "okay",
+            "approve",
+            "approved",
+            "go",
+            "go ahead",
+            "continue",
+            "proceed",
+            "do it",
+            "sure",
+            "confirm",
+            "confirmed",
+            "ja",
+            "jo",
+            "jup",
+            "passt",
+            "weiter",
+            "mach",
+            "los",
+            "einverstanden");
 
     private static final Set<String> NEGATIVE = Set.of(
-            "no", "n", "nope", "reject", "rejected", "deny", "stop", "cancel",
-            "abort", "don't", "dont", "nein", "ne", "nö", "abbrechen", "stopp");
+            "no",
+            "n",
+            "nope",
+            "reject",
+            "rejected",
+            "deny",
+            "stop",
+            "cancel",
+            "abort",
+            "don't",
+            "dont",
+            "nein",
+            "ne",
+            "nö",
+            "abbrechen",
+            "stopp");
 
-    private GateChatAnswerParser() {
-    }
+    private GateChatAnswerParser() {}
 
     /**
      * Read {@code text} as an answer to a gate of {@code type}.
@@ -48,11 +80,7 @@ final class GateChatAnswerParser {
      * @return the answer, or empty when the text cannot be read as one — in
      *         which case the caller must leave the gate open
      */
-    static Optional<AnswerPayload> parse(
-            MaximegalonType type,
-            String text,
-            List<String> options,
-            String answeredBy) {
+    static Optional<AnswerPayload> parse(MaximegalonType type, String text, List<String> options, String answeredBy) {
         if (text == null) return Optional.empty();
         String norm = text.trim();
         if (norm.isEmpty()) return Optional.empty();
@@ -79,8 +107,7 @@ final class GateChatAnswerParser {
         return Optional.empty();
     }
 
-    private static Optional<AnswerPayload> parseDecision(
-            String text, List<String> options, String answeredBy) {
+    private static Optional<AnswerPayload> parseDecision(String text, List<String> options, String answeredBy) {
         if (options == null || options.isEmpty()) return Optional.empty();
         String key = normalise(text);
         for (String option : options) {
@@ -102,8 +129,15 @@ final class GateChatAnswerParser {
     }
 
     private static boolean isTrimmable(char c) {
-        return c == '.' || c == '!' || c == '?' || c == ',' || c == ';'
-                || c == ':' || c == '"' || c == '\'' || Character.isWhitespace(c);
+        return c == '.'
+                || c == '!'
+                || c == '?'
+                || c == ','
+                || c == ';'
+                || c == ':'
+                || c == '"'
+                || c == '\''
+                || Character.isWhitespace(c);
     }
 
     private static AnswerPayload payload(Map<String, Object> value, String answeredBy) {

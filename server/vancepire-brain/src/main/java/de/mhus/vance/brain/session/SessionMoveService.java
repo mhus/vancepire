@@ -70,7 +70,8 @@ public class SessionMoveService {
      * @throws SessionBusyException           a think-process is RUNNING
      */
     public MoveResult move(String tenantId, String sessionId, String targetProjectId) {
-        SessionDocument session = sessionService.findBySessionId(sessionId)
+        SessionDocument session = sessionService
+                .findBySessionId(sessionId)
                 .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new SessionNotFoundException(
                         "Session '" + sessionId + "' not found in tenant '" + tenantId + "'"));
@@ -85,11 +86,10 @@ public class SessionMoveService {
                     "Target project '" + targetProjectId + "' not found in tenant '" + tenantId + "'");
         }
 
-        List<ThinkProcessDocument> running = thinkProcessService.findBySessionAndStatus(
-                tenantId, sessionId, ThinkProcessStatus.RUNNING);
+        List<ThinkProcessDocument> running =
+                thinkProcessService.findBySessionAndStatus(tenantId, sessionId, ThinkProcessStatus.RUNNING);
         if (!running.isEmpty()) {
-            throw new SessionBusyException(
-                    "Session '" + sessionId + "' has a running process — stop it before moving");
+            throw new SessionBusyException("Session '" + sessionId + "' has a running process — stop it before moving");
         }
 
         // Release any live WS binding so no client writes mid-move.
@@ -105,11 +105,16 @@ public class SessionMoveService {
         long memories = memoryService.deleteBySession(tenantId, sessionId);
         long groups = sessionGroupService.removeSessionFromProject(tenantId, fromProjectId, sessionId);
 
-        log.info("Moved session '{}' {}→{} (processes={}, memoriesDropped={}, groupsCleared={})",
-                sessionId, fromProjectId, targetProjectId, processes, memories, groups);
+        log.info(
+                "Moved session '{}' {}→{} (processes={}, memoriesDropped={}, groupsCleared={})",
+                sessionId,
+                fromProjectId,
+                targetProjectId,
+                processes,
+                memories,
+                groups);
 
-        return new MoveResult(
-                sessionId, fromProjectId, targetProjectId, processes, memories, groups);
+        return new MoveResult(sessionId, fromProjectId, targetProjectId, processes, memories, groups);
     }
 
     public static class SessionNotFoundException extends RuntimeException {

@@ -64,8 +64,7 @@ public class PrakPeriodicListener {
      * trigger is dropped, and the next ASSISTANT message re-triggers (the
      * forward-only cursor guarantees no span is skipped).
      */
-    private final java.util.Set<String> inFlight =
-            java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final java.util.Set<String> inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     @Async
     @EventListener
@@ -86,8 +85,7 @@ public class PrakPeriodicListener {
 
         String processId = m.getThinkProcessId();
         if (!inFlight.add(processId)) {
-            log.trace("Periodic-Prak already in flight for processId='{}' — skipping overlap",
-                    processId);
+            log.trace("Periodic-Prak already in flight for processId='{}' — skipping overlap", processId);
             return;
         }
         try {
@@ -96,12 +94,13 @@ public class PrakPeriodicListener {
             ThinkProcessDocument process = proc.get();
             String projectId = process.getSessionId() == null
                     ? ""
-                    : sessionService.findBySessionId(process.getSessionId())
-                            .map(SessionDocument::getProjectId).orElse("");
+                    : sessionService
+                            .findBySessionId(process.getSessionId())
+                            .map(SessionDocument::getProjectId)
+                            .orElse("");
             trigger.maybeFire(process, projectId);
         } catch (RuntimeException e) {
-            log.warn("Periodic-Prak listener failed for processId='{}': {}",
-                    processId, e.toString());
+            log.warn("Periodic-Prak listener failed for processId='{}': {}", processId, e.toString());
         } finally {
             inFlight.remove(processId);
         }

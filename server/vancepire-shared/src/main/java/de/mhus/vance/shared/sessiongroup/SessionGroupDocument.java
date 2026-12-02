@@ -28,10 +28,10 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "session_groups")
 @CompoundIndexes({
-        @CompoundIndex(
-                name = "tenant_project_user_name_idx",
-                def = "{ 'tenantId': 1, 'projectId': 1, 'userId': 1, 'name': 1 }",
-                unique = true)
+    @CompoundIndex(
+            name = "tenant_project_user_name_idx",
+            def = "{ 'tenantId': 1, 'projectId': 1, 'userId': 1, 'name': 1 }",
+            unique = true)
 })
 @Data
 @Builder

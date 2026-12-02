@@ -15,8 +15,7 @@ final class RoleRows {
     private RoleRows() {}
 
     /** {@code {project, role}} per PROJECT assignment of the user, sorted by project. */
-    static List<Map<String, Object>> projectRoles(
-            RoleAssignmentService assignments, String tenantId, String username) {
+    static List<Map<String, Object>> projectRoles(RoleAssignmentService assignments, String tenantId, String username) {
         List<Map<String, Object>> rows = new ArrayList<>();
         assignments.forSubject(tenantId, username).stream()
                 .filter(a -> a.getScopeType() == RoleScopeType.PROJECT && a.getProjectRole() != null)

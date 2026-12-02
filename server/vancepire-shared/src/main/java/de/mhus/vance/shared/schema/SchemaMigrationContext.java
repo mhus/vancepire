@@ -14,7 +14,4 @@ import org.springframework.data.mongodb.core.MongoTemplate;
  * @param migrationId   the id of the running migration, for log lines
  * @param ownerId       identity of the server running it ({@code <host>/<uuid>})
  */
-public record SchemaMigrationContext(
-        MongoTemplate mongoTemplate,
-        String migrationId,
-        String ownerId) {}
+public record SchemaMigrationContext(MongoTemplate mongoTemplate, String migrationId, String ownerId) {}

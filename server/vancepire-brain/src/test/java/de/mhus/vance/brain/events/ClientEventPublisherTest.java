@@ -33,12 +33,11 @@ class ClientEventPublisherTest {
         when(connections.findAll("s-1")).thenReturn(List.of(ws));
         // What Tomcat throws when the endpoint is closed or left in a
         // partial-write state — unchecked, so a catch(IOException) missed it.
-        doThrow(new IllegalStateException(
-                "The remote endpoint was in state [TEXT_PARTIAL_WRITING]"))
-                .when(sender).sendNotification(eq(ws), any(), any());
+        doThrow(new IllegalStateException("The remote endpoint was in state [TEXT_PARTIAL_WRITING]"))
+                .when(sender)
+                .sendNotification(eq(ws), any(), any());
 
-        assertThatCode(() -> publisher.publish("s-1", "process-progress", "x"))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> publisher.publish("s-1", "process-progress", "x")).doesNotThrowAnyException();
         assertThat(publisher.publish("s-1", "process-progress", "x")).isFalse();
     }
 

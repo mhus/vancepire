@@ -48,8 +48,7 @@ public class LaneScheduler {
 
     /** Submits a {@link Callable} task; await via the returned future. */
     public <T> CompletableFuture<T> submit(String laneId, Callable<T> task) {
-        Lane lane = lanes.computeIfAbsent(
-                laneId == null ? "<no-lane>" : laneId, Lane::new);
+        Lane lane = lanes.computeIfAbsent(laneId == null ? "<no-lane>" : laneId, Lane::new);
         return lane.enqueue(task, workers);
     }
 
@@ -105,25 +104,27 @@ public class LaneScheduler {
             synchronized (monitor) {
                 depth.incrementAndGet();
                 CompletableFuture<?> previous = tail;
-                result = previous.handleAsync((unused, ignoredFailure) -> {
-                    try {
-                        return task.call();
-                    } catch (Throwable t) {
-                        // Throwable, not Exception: an Error (typically
-                        // NoClassDefFoundError when the running JVM's
-                        // target/classes got rebuilt underneath it) would
-                        // otherwise slip past every catch in the engine
-                        // stack and complete this future exceptionally with
-                        // nobody looking — most lane work is fire-and-forget.
-                        // The symptom is a chat turn that dies mid-flight
-                        // without a single log line. This is the last line
-                        // of defence: always leave a trace.
-                        log.error("Lane task failed lane='{}': {}", id, t.toString(), t);
-                        throw new CompletionException(t);
-                    } finally {
-                        depth.decrementAndGet();
-                    }
-                }, executor);
+                result = previous.handleAsync(
+                        (unused, ignoredFailure) -> {
+                            try {
+                                return task.call();
+                            } catch (Throwable t) {
+                                // Throwable, not Exception: an Error (typically
+                                // NoClassDefFoundError when the running JVM's
+                                // target/classes got rebuilt underneath it) would
+                                // otherwise slip past every catch in the engine
+                                // stack and complete this future exceptionally with
+                                // nobody looking — most lane work is fire-and-forget.
+                                // The symptom is a chat turn that dies mid-flight
+                                // without a single log line. This is the last line
+                                // of defence: always leave a trace.
+                                log.error("Lane task failed lane='{}': {}", id, t.toString(), t);
+                                throw new CompletionException(t);
+                            } finally {
+                                depth.decrementAndGet();
+                            }
+                        },
+                        executor);
                 // Chain regardless of failure: the next enqueue waits on a
                 // future that completes whether or not this task threw.
                 tail = result.exceptionally(t -> null);

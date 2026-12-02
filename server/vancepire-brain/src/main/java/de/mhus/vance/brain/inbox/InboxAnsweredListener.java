@@ -69,8 +69,7 @@ public class InboxAnsweredListener {
         // no engine round-trip needed). Skip routing for them so the
         // origin process doesn't receive a generic SteerMessage it has
         // no semantics for.
-        if (item.getTags() != null
-                && item.getTags().contains(RecompactionTags.TAG_INBOX_OFFER)) {
+        if (item.getTags() != null && item.getTags().contains(RecompactionTags.TAG_INBOX_OFFER)) {
             return;
         }
         if (originAlreadyNotified(item)) {
@@ -81,26 +80,23 @@ public class InboxAnsweredListener {
             return; // not waiting on a process
         }
         if (item.getAnswer() == null) {
-            log.warn("InboxAnsweredListener: item id='{}' answered with null payload — skipping route",
-                    item.getId());
+            log.warn("InboxAnsweredListener: item id='{}' answered with null payload — skipping route", item.getId());
             return;
         }
         SteerMessage.InboxAnswer steer = new SteerMessage.InboxAnswer(
-                Instant.now(),
-                /*idempotencyKey*/ item.getId(),
-                item.getId(),
-                item.getType(),
-                item.getAnswer());
+                Instant.now(), /*idempotencyKey*/ item.getId(), item.getId(), item.getType(), item.getAnswer());
         PendingMessageDocument doc = SteerMessageCodec.toDocument(steer);
         boolean appended = thinkProcessService.appendPending(processId, doc);
         if (!appended) {
-            log.warn("InboxAnsweredListener: target process gone id='{}' (item id='{}')",
-                    processId, item.getId());
+            log.warn("InboxAnsweredListener: target process gone id='{}' (item id='{}')", processId, item.getId());
             return;
         }
         eventEmitter.scheduleTurn(processId);
-        log.info("InboxAnsweredListener: routed answer item='{}' → process='{}' outcome={}",
-                item.getId(), processId, item.getAnswer().getOutcome());
+        log.info(
+                "InboxAnsweredListener: routed answer item='{}' → process='{}' outcome={}",
+                item.getId(),
+                processId,
+                item.getAnswer().getOutcome());
     }
 
     /**
@@ -135,8 +131,7 @@ public class InboxAnsweredListener {
             return false;
         }
         // Abstention is not consent: dispatch runs nothing for it.
-        if (item.getAnswer() == null
-                || item.getAnswer().getOutcome() != AnswerOutcome.DECIDED) {
+        if (item.getAnswer() == null || item.getAnswer().getOutcome() != AnswerOutcome.DECIDED) {
             return false;
         }
         // Only APPROVAL carries the approve/reject answer dispatch needs.
@@ -152,17 +147,18 @@ public class InboxAnsweredListener {
      * ran, so the failure entry is never on it.
      */
     private boolean effectFailed(MaximegalonDocument item) {
-        MaximegalonDocument fresh = inboxItemService
-                .findById(item.getTenantId(), item.getId())
-                .orElse(item);
+        MaximegalonDocument fresh =
+                inboxItemService.findById(item.getTenantId(), item.getId()).orElse(item);
         if (fresh.getHistory() == null) {
             return false;
         }
         for (MaximegalonHistoryEntry entry : fresh.getHistory()) {
             if (ACTION_EFFECT_FAILED.equals(entry.getAction())) {
-                log.warn("InboxAnsweredListener: effect '{}' failed on item '{}' — routing the "
+                log.warn(
+                        "InboxAnsweredListener: effect '{}' failed on item '{}' — routing the "
                                 + "generic answer so the origin process is not left waiting",
-                        item.getEffectType(), item.getId());
+                        item.getEffectType(),
+                        item.getId());
                 return true;
             }
         }

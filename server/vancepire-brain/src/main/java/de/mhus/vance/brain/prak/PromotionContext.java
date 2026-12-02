@@ -20,5 +20,4 @@ public record PromotionContext(
         String projectId,
         @Nullable String sessionId,
         @Nullable String processId,
-        String runId) {
-}
+        String runId) {}

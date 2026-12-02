@@ -9,13 +9,12 @@ import de.mhus.vance.api.thinkprocess.SessionBootstrapResponse;
 import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.api.ws.SessionResumeRequest;
 import de.mhus.vance.api.ws.SessionResumeResponse;
-import de.mhus.vance.foot.config.FootConfig;
 import de.mhus.vance.foot.auth.SessionAnchorStore;
 import de.mhus.vance.foot.auth.VancePaths;
+import de.mhus.vance.foot.config.FootConfig;
 import de.mhus.vance.foot.connection.BrainException;
 import de.mhus.vance.foot.connection.BrainRestClientService;
 import de.mhus.vance.foot.connection.ConnectionService;
-import de.mhus.vance.foot.session.RandomSessionNameGenerator;
 import de.mhus.vance.foot.ui.BusyIndicator;
 import de.mhus.vance.foot.ui.ChatTerminal;
 import jakarta.annotation.PreDestroy;
@@ -90,15 +89,16 @@ public class AutoBootstrapService {
      * @param rest {@code @Lazy} for the same reason — REST client also
      *   depends on ConnectionService for the JWT.
      */
-    public AutoBootstrapService(FootConfig config,
-                                @Lazy ConnectionService connection,
-                                @Lazy BrainRestClientService rest,
-                                SessionService sessions,
-                                ChatTerminal terminal,
-                                VancePaths paths,
-                                SessionAnchorStore anchorStore,
-                                RandomSessionNameGenerator nameGenerator,
-                                BusyIndicator busyIndicator) {
+    public AutoBootstrapService(
+            FootConfig config,
+            @Lazy ConnectionService connection,
+            @Lazy BrainRestClientService rest,
+            SessionService sessions,
+            ChatTerminal terminal,
+            VancePaths paths,
+            SessionAnchorStore anchorStore,
+            RandomSessionNameGenerator nameGenerator,
+            BusyIndicator busyIndicator) {
         this.config = config;
         this.connection = connection;
         this.rest = rest;
@@ -125,8 +125,7 @@ public class AutoBootstrapService {
             return;
         }
         if (b.getProjectId() == null && b.getSessionId() == null) {
-            terminal.verbose(
-                    "Auto-bootstrap skipped (no projectId or sessionId in vance.bootstrap).");
+            terminal.verbose("Auto-bootstrap skipped (no projectId or sessionId in vance.bootstrap).");
             return;
         }
         // Empty `processes` is fine — the brain auto-spawns the session-chat
@@ -174,7 +173,10 @@ public class AutoBootstrapService {
         try {
             response = connection.request(
                     MessageType.SESSION_RESUME,
-                    SessionResumeRequest.builder().sessionId(target.sessionId()).takeover(true).build(),
+                    SessionResumeRequest.builder()
+                            .sessionId(target.sessionId())
+                            .takeover(true)
+                            .build(),
                     SessionResumeResponse.class,
                     Duration.ofSeconds(10));
         } catch (Exception e) {
@@ -188,14 +190,15 @@ public class AutoBootstrapService {
         persistSessionAnchor(response.getSessionId(), response.getProjectId(), clientName);
         // Restore the process the user was steering; fall back to the session
         // chat orchestrator the resume reports.
-        String active = target.activeProcess() != null && !target.activeProcess().isBlank()
-                ? target.activeProcess()
-                : response.getChatProcessName();
+        String active =
+                target.activeProcess() != null && !target.activeProcess().isBlank()
+                        ? target.activeProcess()
+                        : response.getChatProcessName();
         if (active != null && !active.isBlank()) {
             sessions.setActiveProcess(active);
         }
-        terminal.info("Reconnected → session re-adopted: " + response.getSessionId()
-                + " (project=" + response.getProjectId() + ", name=" + clientName + ")");
+        terminal.info("Reconnected → session re-adopted: " + response.getSessionId() + " (project="
+                + response.getProjectId() + ", name=" + clientName + ")");
         resyncBusyState(response);
     }
 
@@ -237,21 +240,17 @@ public class AutoBootstrapService {
     }
 
     private void runBootstrap(FootConfig.Bootstrap b) {
-        List<FootConfig.BootstrapProcess> configured = b.getProcesses() == null
-                ? List.of() : b.getProcesses();
+        List<FootConfig.BootstrapProcess> configured = b.getProcesses() == null ? List.of() : b.getProcesses();
         List<ProcessSpec> specs = new ArrayList<>(configured.size());
         for (FootConfig.BootstrapProcess p : configured) {
-            String recipe = p.getRecipe() == null || p.getRecipe().isBlank()
-                    ? null : p.getRecipe();
+            String recipe = p.getRecipe() == null || p.getRecipe().isBlank() ? null : p.getRecipe();
             String defaultName = recipe != null ? recipe : "process";
             specs.add(ProcessSpec.builder()
                     .recipe(recipe)
-                    .name(p.getName() == null || p.getName().isBlank()
-                            ? defaultName : p.getName())
+                    .name(p.getName() == null || p.getName().isBlank() ? defaultName : p.getName())
                     .title(p.getTitle())
                     .goal(p.getGoal())
-                    .params(p.getParams() == null || p.getParams().isEmpty()
-                            ? null : p.getParams())
+                    .params(p.getParams() == null || p.getParams().isEmpty() ? null : p.getParams())
                     .build());
         }
         SessionBootstrapRequest req = SessionBootstrapRequest.builder()
@@ -285,16 +284,15 @@ public class AutoBootstrapService {
                 + response.getSessionId() + " (project=" + response.getProjectId()
                 + ", name=" + clientName + ")");
         if (response.getChatProcessName() != null) {
-            terminal.info("  ° session chat: " + response.getChatProcessName()
-                    + " (engine=" + response.getChatEngine() + ")");
+            terminal.info("  ° session chat: " + response.getChatProcessName() + " (engine=" + response.getChatEngine()
+                    + ")");
         }
         for (BootstrappedProcess p : response.getProcessesCreated()) {
-            terminal.info("  + process created: " + p.getName()
-                    + " (engine=" + p.getEngine() + ", status=" + p.getStatus() + ")");
+            terminal.info("  + process created: " + p.getName() + " (engine=" + p.getEngine() + ", status="
+                    + p.getStatus() + ")");
         }
         for (BootstrappedProcess p : response.getProcessesSkipped()) {
-            terminal.info("  ° process skipped (already exists): " + p.getName()
-                    + " (engine=" + p.getEngine() + ")");
+            terminal.info("  ° process skipped (already exists): " + p.getName() + " (engine=" + p.getEngine() + ")");
         }
 
         // Active-process priority:
@@ -381,8 +379,8 @@ public class AutoBootstrapService {
             return;
         }
         if (messages.isEmpty()) return;
-        terminal.info("─── Recent history (" + messages.size() + " message"
-                + (messages.size() == 1 ? "" : "s") + ") ───");
+        terminal.info(
+                "─── Recent history (" + messages.size() + " message" + (messages.size() == 1 ? "" : "s") + ") ───");
         String fallbackName = chatProcessName != null ? chatProcessName : "session";
         for (ChatMessageDto m : messages) {
             String role = m.getRole() == null ? "?" : m.getRole().name().toLowerCase();
@@ -442,20 +440,16 @@ public class AutoBootstrapService {
     private SessionBootstrapResponse sendBootstrap(SessionBootstrapRequest req) throws Exception {
         try {
             return connection.request(
-                    MessageType.SESSION_BOOTSTRAP, req,
-                    SessionBootstrapResponse.class,
-                    Duration.ofSeconds(30));
+                    MessageType.SESSION_BOOTSTRAP, req, SessionBootstrapResponse.class, Duration.ofSeconds(30));
         } catch (IllegalStateException e) {
-            terminal.verbose("Auto-bootstrap: transient send failure ("
-                    + e.getMessage() + ") — waiting briefly for reconnect, then retrying once.");
+            terminal.verbose("Auto-bootstrap: transient send failure (" + e.getMessage()
+                    + ") — waiting briefly for reconnect, then retrying once.");
             if (!waitForOpen(Duration.ofSeconds(2))) {
                 throw new IllegalStateException(
                         "Connection did not recover within 2s — use /bootstrap after reconnecting.", e);
             }
             return connection.request(
-                    MessageType.SESSION_BOOTSTRAP, req,
-                    SessionBootstrapResponse.class,
-                    Duration.ofSeconds(30));
+                    MessageType.SESSION_BOOTSTRAP, req, SessionBootstrapResponse.class, Duration.ofSeconds(30));
         }
     }
 

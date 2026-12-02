@@ -30,8 +30,8 @@ import de.mhus.vance.shared.project.ProjectService;
 import de.mhus.vance.shared.team.TeamDocument;
 import de.mhus.vance.shared.team.TeamService;
 import de.mhus.vance.shared.user.UserDocument;
-import de.mhus.vance.shared.user.UserStatus;
 import de.mhus.vance.shared.user.UserService;
+import de.mhus.vance.shared.user.UserStatus;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Optional;
@@ -68,8 +68,12 @@ class InboxControllerComposeTest {
         authority = mock(RequestAuthority.class);
         when(teamService.byMember(any(), any())).thenReturn(List.of());
         controller = new InboxController(
-                service, new InboxEffectRegistry(List.of()), teamService,
-                mock(ProjectService.class), authority, new InboxAuthz(teamService),
+                service,
+                new InboxEffectRegistry(List.of()),
+                teamService,
+                mock(ProjectService.class),
+                authority,
+                new InboxAuthz(teamService),
                 mock(de.mhus.vance.shared.document.DocumentService.class),
                 userService);
 
@@ -77,18 +81,13 @@ class InboxControllerComposeTest {
         when(httpRequest.getAttribute(AccessFilterBase.ATTR_USERNAME)).thenReturn(ME);
 
         // The happy path has a recipient; tests that need it gone override.
-        when(userService.findByTenantAndName(TENANT, OTHER))
-                .thenReturn(Optional.of(user(OTHER)));
-        when(userService.findByTenantAndName(TENANT, ME))
-                .thenReturn(Optional.of(user(ME)));
+        when(userService.findByTenantAndName(TENANT, OTHER)).thenReturn(Optional.of(user(OTHER)));
+        when(userService.findByTenantAndName(TENANT, ME)).thenReturn(Optional.of(user(ME)));
         when(service.create(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private static UserDocument user(String name) {
-        return UserDocument.builder()
-                .name(name)
-                .status(UserStatus.ACTIVE)
-                .build();
+        return UserDocument.builder().name(name).status(UserStatus.ACTIVE).build();
     }
 
     private static TeamDocument team(String name, String... members) {
@@ -112,8 +111,7 @@ class InboxControllerComposeTest {
      * the fan-out writes more than one, and the assertions target one of them.
      */
     private MaximegalonDocument created(int expectedCreates) {
-        ArgumentCaptor<MaximegalonDocument> captor =
-                ArgumentCaptor.forClass(MaximegalonDocument.class);
+        ArgumentCaptor<MaximegalonDocument> captor = ArgumentCaptor.forClass(MaximegalonDocument.class);
         verify(service, times(expectedCreates)).create(captor.capture());
         return captor.getAllValues().get(expectedCreates - 1);
     }
@@ -150,11 +148,11 @@ class InboxControllerComposeTest {
 
     @Test
     void compose_rejectsAnUnknownRecipient() {
-        when(userService.findByTenantAndName(TENANT, OTHER))
-                .thenReturn(Optional.empty());
+        when(userService.findByTenantAndName(TENANT, OTHER)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> controller.compose(TENANT, composeBody(OTHER), httpRequest))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
+                .isInstanceOfSatisfying(
+                        ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
 
         // Undeliverable mail: nothing is written for a name that is nobody.
@@ -163,10 +161,14 @@ class InboxControllerComposeTest {
 
     @Test
     void compose_rejectsServiceAccountsAndDisabledUsers() {
-        when(userService.findByTenantAndName(TENANT, OTHER)).thenReturn(Optional.of(
-                UserDocument.builder().name(OTHER).serviceAccount(true).build()));
-        when(userService.findByTenantAndName(TENANT, ME)).thenReturn(Optional.of(
-                UserDocument.builder().name(ME).status(UserStatus.DISABLED).build()));
+        when(userService.findByTenantAndName(TENANT, OTHER))
+                .thenReturn(Optional.of(
+                        UserDocument.builder().name(OTHER).serviceAccount(true).build()));
+        when(userService.findByTenantAndName(TENANT, ME))
+                .thenReturn(Optional.of(UserDocument.builder()
+                        .name(ME)
+                        .status(UserStatus.DISABLED)
+                        .build()));
 
         assertThatThrownBy(() -> controller.compose(TENANT, composeBody(OTHER), httpRequest))
                 .isInstanceOf(ResponseStatusException.class);
@@ -181,38 +183,45 @@ class InboxControllerComposeTest {
     void compose_rejectsUserAndTeamAtTheSameTime() {
         // Two different shapes of send, not additive — the client has to pick.
         InboxComposeRequest both = InboxComposeRequest.builder()
-                .assignedToUserId(OTHER).teamName("devs").title("Lunch?").build();
+                .assignedToUserId(OTHER)
+                .teamName("devs")
+                .title("Lunch?")
+                .build();
 
         assertThatThrownBy(() -> controller.compose(TENANT, both, httpRequest))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
+                .isInstanceOfSatisfying(
+                        ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode().value()).isEqualTo(400));
         verify(service, never()).create(any());
     }
 
     @Test
     void compose_toTeam_fansOutOneThreadPerDeliverableMember() {
-        TeamDocument devs = team("devs", ME, OTHER,
-                "r2d2", "gone", "stranger");
+        TeamDocument devs = team("devs", ME, OTHER, "r2d2", "gone", "stranger");
         when(teamService.findByTenantAndName(TENANT, "devs")).thenReturn(Optional.of(devs));
-        when(userService.findByTenantAndName(TENANT, "r2d2")).thenReturn(Optional.of(
-                UserDocument.builder().name("r2d2").serviceAccount(true).build()));
-        when(userService.findByTenantAndName(TENANT, "gone")).thenReturn(Optional.of(
-                UserDocument.builder().name("gone").status(UserStatus.DISABLED).build()));
-        when(userService.findByTenantAndName(TENANT, "stranger"))
-                .thenReturn(Optional.of(user("stranger")));
+        when(userService.findByTenantAndName(TENANT, "r2d2"))
+                .thenReturn(Optional.of(
+                        UserDocument.builder().name("r2d2").serviceAccount(true).build()));
+        when(userService.findByTenantAndName(TENANT, "gone"))
+                .thenReturn(Optional.of(UserDocument.builder()
+                        .name("gone")
+                        .status(UserStatus.DISABLED)
+                        .build()));
+        when(userService.findByTenantAndName(TENANT, "stranger")).thenReturn(Optional.of(user("stranger")));
         // Everything but the stranger passes — the stranger is the case where
         // the delivery gate refuses mid-fan-out: skip, don't fail. Who
         // actually got it is the answer, not an assumption.
-        when(authority.check(eq(httpRequest),
-                argThat((Resource r) -> !(r instanceof Resource.InboxItem i)
-                        || !"stranger".equals(i.assignedToUserId())),
-                eq(Action.WRITE)))
+        when(authority.check(
+                        eq(httpRequest),
+                        argThat((Resource r) ->
+                                !(r instanceof Resource.InboxItem i) || !"stranger".equals(i.assignedToUserId())),
+                        eq(Action.WRITE)))
                 .thenReturn(true);
 
-        InboxComposeRequest body = InboxComposeRequest.builder()
-                .teamName("devs").title("Lunch?").build();
-        List<String> delivered = controller.compose(TENANT, body, httpRequest)
-                .getBody().getDeliveredTo();
+        InboxComposeRequest body =
+                InboxComposeRequest.builder().teamName("devs").title("Lunch?").build();
+        List<String> delivered =
+                controller.compose(TENANT, body, httpRequest).getBody().getDeliveredTo();
 
         // The sender wrote it; r2d2 is not a desk; gone is gone; stranger
         // is gated. One thread for the one member left.
@@ -227,14 +236,14 @@ class InboxControllerComposeTest {
     void compose_toTeam_isRefusedWhenTheCallerIsNotAMember() {
         // The same line the team-inbox view draws — 404 hides existence of a
         // team the caller is not in, rather than explaining it.
-        when(teamService.findByTenantAndName(TENANT, "devs"))
-                .thenReturn(Optional.of(team("devs", OTHER)));
+        when(teamService.findByTenantAndName(TENANT, "devs")).thenReturn(Optional.of(team("devs", OTHER)));
 
-        InboxComposeRequest body = InboxComposeRequest.builder()
-                .teamName("devs").title("Lunch?").build();
+        InboxComposeRequest body =
+                InboxComposeRequest.builder().teamName("devs").title("Lunch?").build();
 
         assertThatThrownBy(() -> controller.compose(TENANT, body, httpRequest))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
+                .isInstanceOfSatisfying(
+                        ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
         verify(service, never()).create(any());
     }
@@ -243,16 +252,15 @@ class InboxControllerComposeTest {
     void compose_toTeam_isRefusedWhenNobodyIsDeliverable() {
         // A single-member team: the sender is the only member, and they wrote
         // it. 201 with an empty list would read as "done".
-        when(teamService.findByTenantAndName(TENANT, "devs"))
-                .thenReturn(Optional.of(team("devs", ME)));
+        when(teamService.findByTenantAndName(TENANT, "devs")).thenReturn(Optional.of(team("devs", ME)));
 
-        InboxComposeRequest body = InboxComposeRequest.builder()
-                .teamName("devs").title("Lunch?").build();
+        InboxComposeRequest body =
+                InboxComposeRequest.builder().teamName("devs").title("Lunch?").build();
 
         assertThatThrownBy(() -> controller.compose(TENANT, body, httpRequest))
-                .isInstanceOfSatisfying(MaximegalonRuleException.class,
-                        e -> assertThat(e.getReason()).isEqualTo(
-                                MaximegalonRuleException.NO_DELIVERABLE_MEMBERS));
+                .isInstanceOfSatisfying(
+                        MaximegalonRuleException.class,
+                        e -> assertThat(e.getReason()).isEqualTo(MaximegalonRuleException.NO_DELIVERABLE_MEMBERS));
         verify(service, never()).create(any());
     }
 
@@ -260,18 +268,26 @@ class InboxControllerComposeTest {
 
     @Test
     void recipients_listsOnlyDeliverableActiveHumans() {
-        when(userService.all(TENANT)).thenReturn(List.of(
-                user(ME),
-                user(OTHER),
-                UserDocument.builder().name("r2d2").serviceAccount(true).build(),
-                UserDocument.builder().name("gone").status(UserStatus.DISABLED).build(),
-                UserDocument.builder().name("stranger").status(UserStatus.ACTIVE).build()));
+        when(userService.all(TENANT))
+                .thenReturn(List.of(
+                        user(ME),
+                        user(OTHER),
+                        UserDocument.builder().name("r2d2").serviceAccount(true).build(),
+                        UserDocument.builder()
+                                .name("gone")
+                                .status(UserStatus.DISABLED)
+                                .build(),
+                        UserDocument.builder()
+                                .name("stranger")
+                                .status(UserStatus.ACTIVE)
+                                .build()));
         // Everything but the stranger passes — the stranger is the case where
         // the picker must not offer what the send would then refuse.
-        when(authority.check(any(HttpServletRequest.class),
-                argThat((Resource r) -> !(r instanceof Resource.InboxItem i)
-                        || !"stranger".equals(i.assignedToUserId())),
-                any(Action.class)))
+        when(authority.check(
+                        any(HttpServletRequest.class),
+                        argThat((Resource r) ->
+                                !(r instanceof Resource.InboxItem i) || !"stranger".equals(i.assignedToUserId())),
+                        any(Action.class)))
                 .thenReturn(true);
 
         // Sorted by display label, case-insensitive: road.runner < wile.coyote.
@@ -284,8 +300,12 @@ class InboxControllerComposeTest {
     void recipients_labelsTheTitleWithTheName() {
         // Two colleagues called "Mara" have to be told apart in a picker —
         // same formatting the Milliways share handler uses for its form.
-        when(userService.all(TENANT)).thenReturn(List.of(UserDocument.builder()
-                .name(ME).title("Wile E. Coyote").status(UserStatus.ACTIVE).build()));
+        when(userService.all(TENANT))
+                .thenReturn(List.of(UserDocument.builder()
+                        .name(ME)
+                        .title("Wile E. Coyote")
+                        .status(UserStatus.ACTIVE)
+                        .build()));
         when(authority.check(any(HttpServletRequest.class), any(Resource.class), any(Action.class)))
                 .thenReturn(true);
 
@@ -302,19 +322,22 @@ class InboxControllerComposeTest {
         // Teams come first — the "many desks" pick must not be buried under
         // users — and only the caller's: the team-inbox view draws the same
         // line, membership is what makes the fan-out meaningful.
-        when(teamService.byMember(TENANT, ME)).thenReturn(List.of(
-                team("devs", ME, OTHER),
-                TeamDocument.builder().tenantId(TENANT).name("qa")
-                        .title("Quality Assurance").members(new java.util.ArrayList<>())
-                        .build()));
+        when(teamService.byMember(TENANT, ME))
+                .thenReturn(List.of(
+                        team("devs", ME, OTHER),
+                        TeamDocument.builder()
+                                .tenantId(TENANT)
+                                .name("qa")
+                                .title("Quality Assurance")
+                                .members(new java.util.ArrayList<>())
+                                .build()));
         when(userService.all(TENANT)).thenReturn(List.of(user(OTHER)));
         when(authority.check(any(HttpServletRequest.class), any(Resource.class), any(Action.class)))
                 .thenReturn(true);
 
         List<InboxRecipientDto> out =
                 controller.recipients(TENANT, null, null, httpRequest).getRecipients();
-        assertThat(out).extracting("name")
-                .containsExactly("devs", "qa", OTHER);
+        assertThat(out).extracting("name").containsExactly("devs", "qa", OTHER);
         assertThat(out.get(0).getKind()).isEqualTo(InboxRecipientKind.TEAM);
         assertThat(out.get(0).getDisplayName()).isEqualTo("devs");
         assertThat(out.get(1).getDisplayName()).isEqualTo("Quality Assurance (qa)");
@@ -323,27 +346,32 @@ class InboxControllerComposeTest {
 
     @Test
     void recipients_matchesNameOrTitleCaseInsensitively() {
-        when(userService.all(TENANT)).thenReturn(List.of(
-                user("mara.jade"),
-                UserDocument.builder().name("luke").title("Luke Skywalker")
-                        .status(UserStatus.ACTIVE).build(),
-                user("han")));
+        when(userService.all(TENANT))
+                .thenReturn(List.of(
+                        user("mara.jade"),
+                        UserDocument.builder()
+                                .name("luke")
+                                .title("Luke Skywalker")
+                                .status(UserStatus.ACTIVE)
+                                .build(),
+                        user("han")));
         when(authority.check(any(HttpServletRequest.class), any(Resource.class), any(Action.class)))
                 .thenReturn(true);
 
         // "luke" hits by name, "SKYW" by title, "boba" nothing.
         assertThat(controller.recipients(TENANT, "luke", null, httpRequest).getRecipients())
-                .extracting("name").containsExactly("luke");
+                .extracting("name")
+                .containsExactly("luke");
         assertThat(controller.recipients(TENANT, "SKYW", null, httpRequest).getRecipients())
-                .extracting("name").containsExactly("luke");
+                .extracting("name")
+                .containsExactly("luke");
         assertThat(controller.recipients(TENANT, "boba", null, httpRequest).getRecipients())
                 .isEmpty();
     }
 
     @Test
     void recipients_capsAtTheLimitAndReportsTruncation() {
-        when(userService.all(TENANT)).thenReturn(List.of(
-                user("a"), user("b"), user("c")));
+        when(userService.all(TENANT)).thenReturn(List.of(user("a"), user("b"), user("c")));
         when(authority.check(any(HttpServletRequest.class), any(Resource.class), any(Action.class)))
                 .thenReturn(true);
 

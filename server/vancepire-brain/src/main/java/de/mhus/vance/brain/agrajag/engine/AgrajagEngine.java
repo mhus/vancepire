@@ -146,14 +146,27 @@ public class AgrajagEngine implements ThinkEngine {
     private final ObjectMapper objectMapper;
     private final de.mhus.vance.brain.agrajag.AgrajagCooldownPolicy cooldownPolicy;
 
-    @Override public String name() { return NAME; }
-    @Override public String title() { return "Agrajag"; }
-    @Override public String description() {
+    @Override
+    public String name() {
+        return NAME;
+    }
+
+    @Override
+    public String title() {
+        return "Agrajag";
+    }
+
+    @Override
+    public String description() {
         return "Tool-health diagnostic service engine. Investigates "
                 + "ambiguous tool errors and writes status verdicts "
                 + "into the tool-health document.";
     }
-    @Override public String version() { return VERSION; }
+
+    @Override
+    public String version() {
+        return VERSION;
+    }
 
     @Override
     public Set<String> roles() {
@@ -166,10 +179,7 @@ public class AgrajagEngine implements ThinkEngine {
         // the engine in applyDiagnosis() from the LLM's structured output.
         // Keeping write tools out of the manifest means the LLM can't
         // half-write a verdict and then refuse to summarise it.
-        return Set.of(
-                "tool_probe_as_user",
-                "tool_probe_as_system",
-                "tool_health_read");
+        return Set.of("tool_probe_as_user", "tool_probe_as_system", "tool_health_read");
     }
 
     // ────────────────── Lifecycle ──────────────────
@@ -180,8 +190,7 @@ public class AgrajagEngine implements ThinkEngine {
         try {
             runDiagnosis(process, ctx);
         } catch (RuntimeException e) {
-            log.warn("Agrajag id='{}' diagnosis failed unhandled: {}",
-                    process.getId(), e.toString());
+            log.warn("Agrajag id='{}' diagnosis failed unhandled: {}", process.getId(), e.toString());
         } finally {
             if (process.getStatus() != ThinkProcessStatus.CLOSED) {
                 thinkProcessService.closeProcess(process.getId(), CloseReason.DONE);
@@ -202,8 +211,7 @@ public class AgrajagEngine implements ThinkEngine {
     }
 
     @Override
-    public void steer(ThinkProcessDocument process, ThinkEngineContext context,
-                      SteerMessage message) {
+    public void steer(ThinkProcessDocument process, ThinkEngineContext context, SteerMessage message) {
         // single-shot — no inbox interaction.
     }
 
@@ -228,10 +236,8 @@ public class AgrajagEngine implements ThinkEngine {
         String originatingUserId = stringOrNull(params.get("originatingUserId"));
         String triggerNote = stringOrNull(params.get("note"));
 
-        if (toolName == null || toolName.isBlank()
-                || scopeStr == null || scopeStr.isBlank()) {
-            log.warn("Agrajag id='{}' missing toolName/scope in engineParams",
-                    process.getId());
+        if (toolName == null || toolName.isBlank() || scopeStr == null || scopeStr.isBlank()) {
+            log.warn("Agrajag id='{}' missing toolName/scope in engineParams", process.getId());
             return;
         }
         ToolHealthScope scope;
@@ -246,27 +252,22 @@ public class AgrajagEngine implements ThinkEngine {
                 process.getTenantId(),
                 /*sessionId*/ null,
                 originatingUserId,
-                process.getProjectId() == null || process.getProjectId().isBlank()
-                        ? null : process.getProjectId(),
+                process.getProjectId() == null || process.getProjectId().isBlank() ? null : process.getProjectId(),
                 toolName);
 
         String userPrompt = renderUserPrompt(
-                toolName, scope, scopeId, signature,
-                originatingUserId, triggerNote, existing.orElse(null));
+                toolName, scope, scopeId, signature, originatingUserId, triggerNote, existing.orElse(null));
 
         Map<String, Object> output;
         try {
             output = callLlm(process, ctx, userPrompt);
         } catch (RuntimeException e) {
-            log.warn("Agrajag id='{}' LLM call failed: {}",
-                    process.getId(), e.toString());
-            fallbackDegraded(process, scope, scopeId, toolName,
-                    "Agrajag LLM call failed: " + e.getMessage());
+            log.warn("Agrajag id='{}' LLM call failed: {}", process.getId(), e.toString());
+            fallbackDegraded(process, scope, scopeId, toolName, "Agrajag LLM call failed: " + e.getMessage());
             return;
         }
         if (output == null) {
-            fallbackDegraded(process, scope, scopeId, toolName,
-                    "Agrajag could not parse LLM output");
+            fallbackDegraded(process, scope, scopeId, toolName, "Agrajag could not parse LLM output");
             return;
         }
 
@@ -275,13 +276,11 @@ public class AgrajagEngine implements ThinkEngine {
 
     private @Nullable Map<String, Object> callLlm(
             ThinkProcessDocument process, ThinkEngineContext ctx, String userPrompt) {
-        EngineChatFactory.EngineChatBundle bundle =
-                engineChatFactory.forProcess(process, ctx, NAME);
+        EngineChatFactory.EngineChatBundle bundle = engineChatFactory.forProcess(process, ctx, NAME);
         ContextToolsApi tools = ctx.tools();
         List<ToolSpecification> toolSpecs = tools.primaryAsLc4j();
 
-        int maxProbes = clampMaxProbes(intParam(process.getEngineParams(),
-                "maxProbes", DEFAULT_MAX_PROBES));
+        int maxProbes = clampMaxProbes(intParam(process.getEngineParams(), "maxProbes", DEFAULT_MAX_PROBES));
         // Hard iteration cap = probes + 1 final "summarise" turn.
         int maxIters = maxProbes + 1;
 
@@ -305,14 +304,14 @@ public class AgrajagEngine implements ThinkEngine {
                     // Used the last iteration on tool calls without a
                     // final summary — give the LLM one more no-tool
                     // turn to summarise.
-                    log.info("Agrajag id='{}' exhausted probes ({}); forcing summary turn",
-                            process.getId(), maxProbes);
+                    log.info("Agrajag id='{}' exhausted probes ({}); forcing summary turn", process.getId(), maxProbes);
                     for (ToolExecutionRequest call : calls) {
-                        messages.add(ToolExecutionResultMessage.from(call,
-                                "{\"error\":\"probe-limit reached — summarise now\"}"));
+                        messages.add(ToolExecutionResultMessage.from(
+                                call, "{\"error\":\"probe-limit reached — summarise now\"}"));
                     }
-                    ChatResponse summary = bundle.chat().chatModel().chat(
-                            ChatRequest.builder().messages(messages).build());
+                    ChatResponse summary = bundle.chat()
+                            .chatModel()
+                            .chat(ChatRequest.builder().messages(messages).build());
                     return parseOutput(process, summary.aiMessage());
                 }
                 for (ToolExecutionRequest call : calls) {
@@ -329,8 +328,7 @@ public class AgrajagEngine implements ThinkEngine {
         return null;
     }
 
-    private String executeProbeCall(
-            ContextToolsApi tools, ToolExecutionRequest call, ThinkProcessDocument process) {
+    private String executeProbeCall(ContextToolsApi tools, ToolExecutionRequest call, ThinkProcessDocument process) {
         Map<String, Object> params;
         try {
             params = parseToolArgs(call.arguments());
@@ -339,11 +337,9 @@ public class AgrajagEngine implements ThinkEngine {
         }
         try {
             Map<String, Object> result = tools.invoke(call.name(), params);
-            return objectMapper.writeValueAsString(
-                    result == null ? Map.of() : result);
+            return objectMapper.writeValueAsString(result == null ? Map.of() : result);
         } catch (RuntimeException e) {
-            log.debug("Agrajag id='{}' probe '{}' failed: {}",
-                    process.getId(), call.name(), e.toString());
+            log.debug("Agrajag id='{}' probe '{}' failed: {}", process.getId(), call.name(), e.toString());
             return "{\"error\":\"" + escape(e.getMessage()) + "\"}";
         }
     }
@@ -356,8 +352,7 @@ public class AgrajagEngine implements ThinkEngine {
         return Map.of();
     }
 
-    private @Nullable Map<String, Object> parseOutput(
-            ThinkProcessDocument process, @Nullable AiMessage reply) {
+    private @Nullable Map<String, Object> parseOutput(ThinkProcessDocument process, @Nullable AiMessage reply) {
         if (reply == null) return null;
         String text = reply.text();
         if (text == null || text.isBlank()) return null;
@@ -371,8 +366,7 @@ public class AgrajagEngine implements ThinkEngine {
             }
             log.info("Agrajag id='{}' final reply not a JSON object", process.getId());
         } catch (RuntimeException e) {
-            log.info("Agrajag id='{}' final reply not parseable JSON: {}",
-                    process.getId(), e.getMessage());
+            log.info("Agrajag id='{}' final reply not parseable JSON: {}", process.getId(), e.getMessage());
         }
         return null;
     }
@@ -382,8 +376,11 @@ public class AgrajagEngine implements ThinkEngine {
         Object v = params.get(key);
         if (v instanceof Number n) return n.intValue();
         if (v instanceof String s) {
-            try { return Integer.parseInt(s.trim()); }
-            catch (NumberFormatException ignored) { return dflt; }
+            try {
+                return Integer.parseInt(s.trim());
+            } catch (NumberFormatException ignored) {
+                return dflt;
+            }
         }
         return dflt;
     }
@@ -414,35 +411,27 @@ public class AgrajagEngine implements ThinkEngine {
         try {
             switch (cls) {
                 case TECHNICALLY_BROKEN, USER_SPECIFIC_TECHNICAL ->
-                    toolHealthService.markUnavailable(
-                            tenantId, scope, scopeId, toolName, cls, eta, note, by);
+                    toolHealthService.markUnavailable(tenantId, scope, scopeId, toolName, cls, eta, note, by);
                 case INTERMITTENT ->
-                    toolHealthService.markDegraded(
-                            tenantId, scope, scopeId, toolName, cls, eta, note, by);
-                case WORKING ->
-                    toolHealthService.markAvailable(
-                            tenantId, scope, scopeId, toolName, note, by);
+                    toolHealthService.markDegraded(tenantId, scope, scopeId, toolName, cls, eta, note, by);
+                case WORKING -> toolHealthService.markAvailable(tenantId, scope, scopeId, toolName, note, by);
                 case USER_PERMISSION, USER_INPUT ->
                     // No health-doc status change — the upstream
                     // AgrajagChecker already set the right cooldown.
-                    log.info("Agrajag id='{}' classified {} — no status change "
-                                    + "(cooldown owned by checker)",
-                            process.getId(), cls);
+                    log.info(
+                            "Agrajag id='{}' classified {} — no status change " + "(cooldown owned by checker)",
+                            process.getId(),
+                            cls);
                 case UNCLEAR -> {
-                    Instant fallbackEta = eta == null
-                            ? Instant.now().plus(FALLBACK_RECOVERY_HORIZON)
-                            : eta;
-                    String fallbackNote = note == null
-                            ? "Agrajag could not classify confidently — flagged DEGRADED for retry"
-                            : note;
+                    Instant fallbackEta = eta == null ? Instant.now().plus(FALLBACK_RECOVERY_HORIZON) : eta;
+                    String fallbackNote =
+                            note == null ? "Agrajag could not classify confidently — flagged DEGRADED for retry" : note;
                     toolHealthService.markDegraded(
-                            tenantId, scope, scopeId, toolName, cls,
-                            fallbackEta, fallbackNote, by);
+                            tenantId, scope, scopeId, toolName, cls, fallbackEta, fallbackNote, by);
                 }
             }
         } catch (RuntimeException e) {
-            log.warn("Agrajag id='{}' health-write failed: {}",
-                    process.getId(), e.toString());
+            log.warn("Agrajag id='{}' health-write failed: {}", process.getId(), e.toString());
         }
 
         applyCooldownAdjustments(process, scope, scopeId, toolName, cls, output.get("cooldownAdjustments"));
@@ -459,11 +448,13 @@ public class AgrajagEngine implements ThinkEngine {
      * fixed re-evaluates the tool anyway.
      */
     private @Nullable Instant capEta(@Nullable Instant eta, ThinkProcessDocument process) {
-        Instant capped = cooldownPolicy.capEta(
-                eta, process.getTenantId(), process.getProjectId(), process.getId());
+        Instant capped = cooldownPolicy.capEta(eta, process.getTenantId(), process.getProjectId(), process.getId());
         if (eta != null && !eta.equals(capped)) {
-            log.info("Agrajag id='{}' expectedRecoveryAt capped {} → {} (agrajag.cooldown.max)",
-                    process.getId(), eta, capped);
+            log.info(
+                    "Agrajag id='{}' expectedRecoveryAt capped {} → {} (agrajag.cooldown.max)",
+                    process.getId(),
+                    eta,
+                    capped);
         }
         return capped;
     }
@@ -485,41 +476,47 @@ public class AgrajagEngine implements ThinkEngine {
             if (sig == null || durObj == null) continue;
             try {
                 Duration parsed = Duration.parse(durObj.toString());
-                Duration d = cooldownPolicy.cap(
-                        parsed, process.getTenantId(), process.getProjectId(), process.getId());
+                Duration d = cooldownPolicy.cap(parsed, process.getTenantId(), process.getProjectId(), process.getId());
                 if (d != null && !d.equals(parsed)) {
-                    log.info("Agrajag id='{}' cooldown adjustment for sig='{}' "
+                    log.info(
+                            "Agrajag id='{}' cooldown adjustment for sig='{}' "
                                     + "capped {} → {} (agrajag.cooldown.max)",
-                            process.getId(), sig, parsed, d);
+                            process.getId(),
+                            sig,
+                            parsed,
+                            d);
                 }
                 if (d == null) continue;
                 toolHealthService.setCooldown(
-                        process.getTenantId(), scope, scopeId, toolName,
-                        sig, user, cls, d,
+                        process.getTenantId(),
+                        scope,
+                        scopeId,
+                        toolName,
+                        sig,
+                        user,
+                        cls,
+                        d,
                         "agrajag-cooldown/" + process.getId());
             } catch (RuntimeException e) {
-                log.debug("Agrajag id='{}' skip cooldown adjustment {}: {}",
-                        process.getId(), entry, e.toString());
+                log.debug("Agrajag id='{}' skip cooldown adjustment {}: {}", process.getId(), entry, e.toString());
             }
         }
     }
 
     private void fallbackDegraded(
-            ThinkProcessDocument process,
-            ToolHealthScope scope,
-            String scopeId,
-            String toolName,
-            String note) {
+            ThinkProcessDocument process, ToolHealthScope scope, String scopeId, String toolName, String note) {
         try {
             toolHealthService.markDegraded(
-                    process.getTenantId(), scope, scopeId, toolName,
+                    process.getTenantId(),
+                    scope,
+                    scopeId,
+                    toolName,
                     ToolHealthClassification.INTERMITTENT,
                     Instant.now().plus(FALLBACK_RECOVERY_HORIZON),
                     note,
                     "agrajag-engine/" + process.getId() + "/fallback");
         } catch (RuntimeException e) {
-            log.warn("Agrajag fallback markDegraded failed id='{}': {}",
-                    process.getId(), e.toString());
+            log.warn("Agrajag fallback markDegraded failed id='{}': {}", process.getId(), e.toString());
         }
     }
 
@@ -558,25 +555,33 @@ public class AgrajagEngine implements ThinkEngine {
             sb.append("Status since: ").append(existing.getSince()).append('\n');
         }
         if (existing.getLastClassification() != null) {
-            sb.append("Last classification: ").append(existing.getLastClassification()).append('\n');
+            sb.append("Last classification: ")
+                    .append(existing.getLastClassification())
+                    .append('\n');
         }
         if (existing.getLastNote() != null && !existing.getLastNote().isBlank()) {
             sb.append("Last note: ").append(existing.getLastNote()).append('\n');
         }
         if (existing.getExpectedRecoveryAt() != null) {
-            sb.append("Expected recovery: ").append(existing.getExpectedRecoveryAt()).append('\n');
+            sb.append("Expected recovery: ")
+                    .append(existing.getExpectedRecoveryAt())
+                    .append('\n');
         }
 
         List<ToolHealthHistoryEntry> history = existing.getHistory();
         if (history != null && !history.isEmpty()) {
             sb.append("\nRecent transitions (newest first, max ")
-                    .append(HISTORY_CONTEXT_LIMIT).append("):\n");
+                    .append(HISTORY_CONTEXT_LIMIT)
+                    .append("):\n");
             int n = Math.min(history.size(), HISTORY_CONTEXT_LIMIT);
             for (int i = 0; i < n; i++) {
                 ToolHealthHistoryEntry h = history.get(i);
-                sb.append("  - ").append(h.getAt())
-                        .append(" status=").append(h.getStatus())
-                        .append(" classification=").append(h.getClassification());
+                sb.append("  - ")
+                        .append(h.getAt())
+                        .append(" status=")
+                        .append(h.getStatus())
+                        .append(" classification=")
+                        .append(h.getClassification());
                 if (h.getNote() != null && !h.getNote().isBlank()) {
                     sb.append(" note='").append(truncate(h.getNote(), 120)).append('\'');
                 }
@@ -588,7 +593,8 @@ public class AgrajagEngine implements ThinkEngine {
             sb.append("\nActive cooldowns:\n");
             for (ToolHealthCooldown c : cd) {
                 sb.append("  - signature='").append(c.getErrorSignature()).append('\'');
-                if (c.getUserId() != null) sb.append(" user='").append(c.getUserId()).append('\'');
+                if (c.getUserId() != null)
+                    sb.append(" user='").append(c.getUserId()).append('\'');
                 sb.append(" nextSpawnAllowedAt=").append(c.getNextSpawnAllowedAt());
                 sb.append(" hits=").append(c.getHits());
                 sb.append('\n');
@@ -597,8 +603,7 @@ public class AgrajagEngine implements ThinkEngine {
         return sb.toString();
     }
 
-    private static final Pattern JSON_BLOCK = Pattern.compile(
-            "```(?:json)?\\s*(\\{.*?})\\s*```", Pattern.DOTALL);
+    private static final Pattern JSON_BLOCK = Pattern.compile("```(?:json)?\\s*(\\{.*?})\\s*```", Pattern.DOTALL);
 
     /** Strip optional markdown fences around the JSON object, if present. */
     static String extractJson(String text) {
@@ -613,8 +618,7 @@ public class AgrajagEngine implements ThinkEngine {
     static ToolHealthClassification parseClassification(@Nullable Object raw) {
         if (raw == null) return ToolHealthClassification.UNCLEAR;
         try {
-            return ToolHealthClassification.valueOf(
-                    raw.toString().toUpperCase(Locale.ROOT));
+            return ToolHealthClassification.valueOf(raw.toString().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return ToolHealthClassification.UNCLEAR;
         }
@@ -651,7 +655,6 @@ public class AgrajagEngine implements ThinkEngine {
             String scopeId,
             String toolName,
             Map<String, Object> output) {
-        applyDiagnosis(process, scope, scopeId, toolName,
-                new LinkedHashMap<>(output));
+        applyDiagnosis(process, scope, scopeId, toolName, new LinkedHashMap<>(output));
     }
 }

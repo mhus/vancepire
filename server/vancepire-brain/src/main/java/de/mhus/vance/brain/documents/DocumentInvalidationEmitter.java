@@ -62,11 +62,14 @@ public class DocumentInvalidationEmitter {
                 .path(path)
                 .kind(kind)
                 .build();
-        boolean delivered = events.publish(
-                sessionId, MessageType.DOCUMENT_INVALIDATE, msg);
+        boolean delivered = events.publish(sessionId, MessageType.DOCUMENT_INVALIDATE, msg);
         if (log.isTraceEnabled()) {
-            log.trace("DOCUMENT_INVALIDATE session='{}' doc='{}' kind='{}' delivered={}",
-                    sessionId, doc.getId(), kind, delivered);
+            log.trace(
+                    "DOCUMENT_INVALIDATE session='{}' doc='{}' kind='{}' delivered={}",
+                    sessionId,
+                    doc.getId(),
+                    kind,
+                    delivered);
         }
     }
 }

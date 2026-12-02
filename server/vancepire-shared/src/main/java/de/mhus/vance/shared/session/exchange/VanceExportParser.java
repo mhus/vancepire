@@ -1,8 +1,5 @@
 package de.mhus.vance.shared.session.exchange;
 
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import de.mhus.vance.api.chat.ChatRole;
 import de.mhus.vance.api.thinkprocess.PromptMode;
 import de.mhus.vance.shared.memory.MemoryKind;
@@ -19,6 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Parses the Vance session export (the {@link SessionExportEmitter}
@@ -63,7 +63,9 @@ final class VanceExportParser {
                 }
                 case "message" -> turns.add(messageTurn(mapper, row));
                 case "memory" -> memories.add(memory(mapper, row));
-                default -> { /* llm_trace / marvin_node / prak_run — ignored in v1 */ }
+                default -> {
+                    /* llm_trace / marvin_node / prak_run — ignored in v1 */
+                }
             }
         }
 
@@ -73,8 +75,7 @@ final class VanceExportParser {
         }
         ChatProcessSpec spec = chatProcess == null ? null : processSpec(mapper, chatProcess);
 
-        turns.sort(Comparator.comparing(
-                ImportedTurn::at, Comparator.nullsLast(Comparator.naturalOrder())));
+        turns.sort(Comparator.comparing(ImportedTurn::at, Comparator.nullsLast(Comparator.naturalOrder())));
 
         return new ParsedImport(title, displayName, profile, spec, turns, memories);
     }
@@ -111,8 +112,7 @@ final class VanceExportParser {
         String promptOverride = text(p, "promptOverride");
         String promptOverrideAppend = text(p, "promptOverrideAppend");
         PromptMode promptMode = parsePromptMode(text(p, "promptMode"));
-        Set<String> allowedTools = p.has("allowedToolsOverride")
-                ? stringSet(p.get("allowedToolsOverride")) : null;
+        Set<String> allowedTools = p.has("allowedToolsOverride") ? stringSet(p.get("allowedToolsOverride")) : null;
         List<String> skills = new ArrayList<>();
         JsonNode skillsNode = p.get("activeSkills");
         if (skillsNode != null && skillsNode.isArray()) {
@@ -121,8 +121,16 @@ final class VanceExportParser {
                 if (name != null) skills.add(name);
             }
         }
-        return new ChatProcessSpec(engine, version, recipeName, params,
-                promptOverride, promptOverrideAppend, promptMode, allowedTools, skills);
+        return new ChatProcessSpec(
+                engine,
+                version,
+                recipeName,
+                params,
+                promptOverride,
+                promptOverrideAppend,
+                promptMode,
+                allowedTools,
+                skills);
     }
 
     // ─── Node helpers ─────────────────────────────────────────────────

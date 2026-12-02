@@ -41,14 +41,15 @@ public class WelcomeHandler implements MessageHandler {
      * ConnectionService → MessageDispatcher → List&lt;MessageHandler&gt;
      * → WelcomeHandler → ConnectionService.
      */
-    public WelcomeHandler(ChatTerminal terminal,
-                          @Lazy ConnectionService connection,
-                          AutoBootstrapService autoBootstrap,
-                          TimezoneSeedService timezoneSeed,
-                          DaemonRegistrationService daemonRegistration,
-                          IntellijMcpRegistrationService intellijMcpRegistration,
-                          WindowTitleService windowTitle,
-                          RemoteControlService remoteControl) {
+    public WelcomeHandler(
+            ChatTerminal terminal,
+            @Lazy ConnectionService connection,
+            AutoBootstrapService autoBootstrap,
+            TimezoneSeedService timezoneSeed,
+            DaemonRegistrationService daemonRegistration,
+            IntellijMcpRegistrationService intellijMcpRegistration,
+            WindowTitleService windowTitle,
+            RemoteControlService remoteControl) {
         this.terminal = terminal;
         this.connection = connection;
         this.autoBootstrap = autoBootstrap;
@@ -73,9 +74,10 @@ public class WelcomeHandler implements MessageHandler {
                 + (data.getDisplayName() == null ? "" : " (" + data.getDisplayName() + ")")
                 + " — Brain " + data.getServer().getVersion()
                 + " protocol v" + data.getServer().getProtocolVersion());
-        terminal.println(Verbosity.DEBUG,
-                "Server capabilities: " + data.getServer().getCapabilities()
-                        + " — pingInterval=" + data.getServer().getPingInterval() + "s");
+        terminal.println(
+                Verbosity.DEBUG,
+                "Server capabilities: " + data.getServer().getCapabilities() + " — pingInterval="
+                        + data.getServer().getPingInterval() + "s");
         connection.startKeepAlive(data.getServer().getPingInterval());
         windowTitle.setConnection(data.getTenantId());
         // Register IntelliJ MCP before bootstrap fires — bootstrap may

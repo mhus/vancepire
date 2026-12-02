@@ -43,69 +43,55 @@ class PrakPromotionServiceTest {
             arg.setId("mem-" + System.identityHashCode(arg));
             return arg;
         });
-        service = new PrakPromotionService(
-                memoryService,
-                new MetricService(new SimpleMeterRegistry()));
+        service = new PrakPromotionService(memoryService, new MetricService(new SimpleMeterRegistry()));
     }
 
     // ─── default-action resolver ───
 
     @Test
     void resolveAction_importanceZeroAlwaysSkips() {
-        ExtractedItem item = item("a", ItemType.FACT, 0,
-                LongTermMemoryDecision.promote("force"));
+        ExtractedItem item = item("a", ItemType.FACT, 0, LongTermMemoryDecision.promote("force"));
 
-        assertThat(PrakPromotionService.resolveAction(item))
-                .isEqualTo(LongTermMemoryAction.SKIP);
+        assertThat(PrakPromotionService.resolveAction(item)).isEqualTo(LongTermMemoryAction.SKIP);
     }
 
     @Test
     void resolveAction_instructionPromoteDowngradesToInboxOffer() {
-        ExtractedItem item = item("a", ItemType.INSTRUCTION, 4,
-                LongTermMemoryDecision.promote("analyzer wanted to promote"));
+        ExtractedItem item =
+                item("a", ItemType.INSTRUCTION, 4, LongTermMemoryDecision.promote("analyzer wanted to promote"));
 
-        assertThat(PrakPromotionService.resolveAction(item))
-                .isEqualTo(LongTermMemoryAction.INBOX_OFFER);
+        assertThat(PrakPromotionService.resolveAction(item)).isEqualTo(LongTermMemoryAction.INBOX_OFFER);
     }
 
     @Test
     void resolveAction_factPromoteStays() {
-        ExtractedItem item = item("a", ItemType.FACT, 3,
-                LongTermMemoryDecision.promote("ok"));
+        ExtractedItem item = item("a", ItemType.FACT, 3, LongTermMemoryDecision.promote("ok"));
 
-        assertThat(PrakPromotionService.resolveAction(item))
-                .isEqualTo(LongTermMemoryAction.PROMOTE);
+        assertThat(PrakPromotionService.resolveAction(item)).isEqualTo(LongTermMemoryAction.PROMOTE);
     }
 
     @Test
     void resolveAction_instructionSkipStays() {
         // Punctual session-scope instruction — analyzer chose SKIP, must respect.
-        ExtractedItem item = item("a", ItemType.INSTRUCTION, 4,
-                LongTermMemoryDecision.skip("session scope"));
+        ExtractedItem item = item("a", ItemType.INSTRUCTION, 4, LongTermMemoryDecision.skip("session scope"));
 
-        assertThat(PrakPromotionService.resolveAction(item))
-                .isEqualTo(LongTermMemoryAction.SKIP);
+        assertThat(PrakPromotionService.resolveAction(item)).isEqualTo(LongTermMemoryAction.SKIP);
     }
 
     @Test
     void resolveAction_instructionInboxOfferStays() {
-        ExtractedItem item = item("a", ItemType.INSTRUCTION, 4,
-                LongTermMemoryDecision.inboxOffer("normal path"));
+        ExtractedItem item = item("a", ItemType.INSTRUCTION, 4, LongTermMemoryDecision.inboxOffer("normal path"));
 
-        assertThat(PrakPromotionService.resolveAction(item))
-                .isEqualTo(LongTermMemoryAction.INBOX_OFFER);
+        assertThat(PrakPromotionService.resolveAction(item)).isEqualTo(LongTermMemoryAction.INBOX_OFFER);
     }
 
     // ─── promote ───
 
     @Test
     void promote_persistsFactAsInsightMemory() {
-        ExtractedItem fact = item("evt-1", ItemType.FACT, 3,
-                LongTermMemoryDecision.promote("project observation"));
+        ExtractedItem fact = item("evt-1", ItemType.FACT, 3, LongTermMemoryDecision.promote("project observation"));
 
-        PromotionResult res = service.promote(
-                output(fact),
-                new PromotionContext("t", "p", "s", "proc", "run-42"));
+        PromotionResult res = service.promote(output(fact), new PromotionContext("t", "p", "s", "proc", "run-42"));
 
         assertThat(res.promoted()).isEqualTo(1);
         assertThat(res.persistedMemoryIds()).hasSize(1);
@@ -130,9 +116,7 @@ class PrakPromotionServiceTest {
         // Analyzer chose project "x" via scope; ctx default "p" — scope wins.
         ExtractedItem item = factInScope("evt-1", Scope.project("x"));
 
-        service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         ArgumentCaptor<MemoryDocument> cap = ArgumentCaptor.forClass(MemoryDocument.class);
         verify(memoryService).save(cap.capture());
@@ -143,9 +127,7 @@ class PrakPromotionServiceTest {
     void promote_globalScopeWritesEmptyProjectId() {
         ExtractedItem item = factInScope("evt-1", Scope.global());
 
-        service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         ArgumentCaptor<MemoryDocument> cap = ArgumentCaptor.forClass(MemoryDocument.class);
         verify(memoryService).save(cap.capture());
@@ -157,9 +139,7 @@ class PrakPromotionServiceTest {
     void promote_sessionScopePinsSessionId() {
         ExtractedItem item = factInScope("evt-1", Scope.session("sess-99"));
 
-        service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         ArgumentCaptor<MemoryDocument> cap = ArgumentCaptor.forClass(MemoryDocument.class);
         verify(memoryService).save(cap.capture());
@@ -170,44 +150,51 @@ class PrakPromotionServiceTest {
     @Test
     void promote_evidenceTurnIdsBecomeSourceRefs() {
         ExtractedItem item = new ExtractedItem(
-                "evt-1", ItemType.FACT, 3, "Codebase uses MySQL",
-                Scope.project("p"), 0.9, List.of("tech-stack"),
+                "evt-1",
+                ItemType.FACT,
+                3,
+                "Codebase uses MySQL",
+                Scope.project("p"),
+                0.9,
+                List.of("tech-stack"),
                 List.of(
                         new Evidence("msg-A", EvidenceRole.USER, null),
                         new Evidence("msg-B", EvidenceRole.ASSISTANT, "cite"),
-                        new Evidence("  ", EvidenceRole.USER, null)),  // blank dropped
-                null, Decay.SLOW,
+                        new Evidence("  ", EvidenceRole.USER, null)), // blank dropped
+                null,
+                Decay.SLOW,
                 LongTermMemoryDecision.promote("ok"),
                 List.<AffectsExisting>of());
 
-        service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         ArgumentCaptor<MemoryDocument> cap = ArgumentCaptor.forClass(MemoryDocument.class);
         verify(memoryService).save(cap.capture());
-        assertThat(cap.getValue().getSourceRefs())
-                .containsExactly("msg-A", "msg-B");
+        assertThat(cap.getValue().getSourceRefs()).containsExactly("msg-A", "msg-B");
     }
 
     @Test
     void promote_truncatesLongContentInTitle() {
         String longContent = "X".repeat(200);
         ExtractedItem item = new ExtractedItem(
-                "evt-1", ItemType.FACT, 3, longContent,
-                Scope.project("p"), 0.9, List.of(), List.of(),
-                null, Decay.SLOW,
+                "evt-1",
+                ItemType.FACT,
+                3,
+                longContent,
+                Scope.project("p"),
+                0.9,
+                List.of(),
+                List.of(),
+                null,
+                Decay.SLOW,
                 LongTermMemoryDecision.promote("ok"),
                 List.<AffectsExisting>of());
 
-        service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         ArgumentCaptor<MemoryDocument> cap = ArgumentCaptor.forClass(MemoryDocument.class);
         verify(memoryService).save(cap.capture());
-        assertThat(cap.getValue().getTitle()).hasSizeLessThanOrEqualTo(
-                PrakPromotionService.TITLE_MAX_LEN);
+        assertThat(cap.getValue().getTitle()).hasSizeLessThanOrEqualTo(PrakPromotionService.TITLE_MAX_LEN);
         assertThat(cap.getValue().getTitle()).endsWith("…");
         assertThat(cap.getValue().getContent()).hasSize(longContent.length());
     }
@@ -216,12 +203,10 @@ class PrakPromotionServiceTest {
 
     @Test
     void promote_instructionRoutesToInboxOfferCounter() {
-        ExtractedItem item = item("evt-1", ItemType.INSTRUCTION, 4,
-                LongTermMemoryDecision.inboxOffer("user must confirm"));
+        ExtractedItem item =
+                item("evt-1", ItemType.INSTRUCTION, 4, LongTermMemoryDecision.inboxOffer("user must confirm"));
 
-        PromotionResult res = service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        PromotionResult res = service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         assertThat(res.inboxOffered()).isEqualTo(1);
         assertThat(res.promoted()).isZero();
@@ -230,12 +215,9 @@ class PrakPromotionServiceTest {
 
     @Test
     void promote_instructionPromoteDowngradesToInboxOffer() {
-        ExtractedItem item = item("evt-1", ItemType.INSTRUCTION, 4,
-                LongTermMemoryDecision.promote("analyzer slip"));
+        ExtractedItem item = item("evt-1", ItemType.INSTRUCTION, 4, LongTermMemoryDecision.promote("analyzer slip"));
 
-        PromotionResult res = service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        PromotionResult res = service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         assertThat(res.inboxOffered()).isEqualTo(1);
         assertThat(res.promoted()).isZero();
@@ -244,12 +226,9 @@ class PrakPromotionServiceTest {
 
     @Test
     void promote_importanceZeroSkipsEvenIfAnalyzerSaidPromote() {
-        ExtractedItem item = item("evt-1", ItemType.FACT, 0,
-                LongTermMemoryDecision.promote("oops"));
+        ExtractedItem item = item("evt-1", ItemType.FACT, 0, LongTermMemoryDecision.promote("oops"));
 
-        PromotionResult res = service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        PromotionResult res = service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         assertThat(res.skipped()).isEqualTo(1);
         assertThat(res.promoted()).isZero();
@@ -258,12 +237,9 @@ class PrakPromotionServiceTest {
 
     @Test
     void promote_refreshRoutesToRefreshCounter() {
-        ExtractedItem item = item("evt-1", ItemType.FACT, 3,
-                LongTermMemoryDecision.refresh("rediscovered"));
+        ExtractedItem item = item("evt-1", ItemType.FACT, 3, LongTermMemoryDecision.refresh("rediscovered"));
 
-        PromotionResult res = service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        PromotionResult res = service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         assertThat(res.refreshed()).isEqualTo(1);
         verifyNoInteractions(memoryService);
@@ -279,15 +255,20 @@ class PrakPromotionServiceTest {
                 "replaces earlier rule");
 
         ExtractedItem item = new ExtractedItem(
-                "evt-1", ItemType.INSTRUCTION, 4, "Never commit",
-                Scope.project("p"), 0.92, List.of("git-workflow"),
-                List.of(), null, Decay.SLOW,
+                "evt-1",
+                ItemType.INSTRUCTION,
+                4,
+                "Never commit",
+                Scope.project("p"),
+                0.92,
+                List.of("git-workflow"),
+                List.of(),
+                null,
+                Decay.SLOW,
                 LongTermMemoryDecision.inboxOffer("user must confirm"),
                 List.of(affects));
 
-        PromotionResult res = service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        PromotionResult res = service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         assertThat(res.affectsDeferred()).isEqualTo(1);
         assertThat(res.affectsResolved()).isZero();
@@ -313,14 +294,12 @@ class PrakPromotionServiceTest {
         // isn't invoked while re-stubbing (which would NPE on the null
         // matcher argument).
         org.mockito.Mockito.doThrow(new RuntimeException("mongo gone"))
-                .when(memoryService).save(any());
+                .when(memoryService)
+                .save(any());
 
-        ExtractedItem item = item("evt-1", ItemType.FACT, 3,
-                LongTermMemoryDecision.promote("ok"));
+        ExtractedItem item = item("evt-1", ItemType.FACT, 3, LongTermMemoryDecision.promote("ok"));
 
-        PromotionResult res = service.promote(
-                output(item),
-                new PromotionContext("t", "p", null, null, "run"));
+        PromotionResult res = service.promote(output(item), new PromotionContext("t", "p", null, null, "run"));
 
         assertThat(res.promoted()).isZero();
         assertThat(res.skipped()).isEqualTo(1);
@@ -328,30 +307,39 @@ class PrakPromotionServiceTest {
 
     // ─── factories ───
 
-    private static ExtractedItem item(
-            String id, ItemType type, int importance,
-            LongTermMemoryDecision decision) {
+    private static ExtractedItem item(String id, ItemType type, int importance, LongTermMemoryDecision decision) {
         return new ExtractedItem(
-                id, type, importance, "content " + id,
-                Scope.project("p"), 0.9, List.of("label"),
+                id,
+                type,
+                importance,
+                "content " + id,
+                Scope.project("p"),
+                0.9,
+                List.of("label"),
                 List.of(new Evidence("msg-1", EvidenceRole.USER, null)),
-                null, Decay.SLOW, decision,
+                null,
+                Decay.SLOW,
+                decision,
                 List.<AffectsExisting>of());
     }
 
     private static ExtractedItem factInScope(String id, Scope scope) {
         return new ExtractedItem(
-                id, ItemType.FACT, 3, "content " + id,
-                scope, 0.9, List.of("label"),
+                id,
+                ItemType.FACT,
+                3,
+                "content " + id,
+                scope,
+                0.9,
+                List.of("label"),
                 List.of(new Evidence("msg-1", EvidenceRole.USER, null)),
-                null, Decay.SLOW,
+                null,
+                Decay.SLOW,
                 LongTermMemoryDecision.promote("ok"),
                 List.<AffectsExisting>of());
     }
 
     private static EvaluationOutput output(ExtractedItem... items) {
-        return new EvaluationOutput(
-                new WindowSpan("from", "to", items.length),
-                List.of(items), List.of());
+        return new EvaluationOutput(new WindowSpan("from", "to", items.length), List.of(items), List.of());
     }
 }

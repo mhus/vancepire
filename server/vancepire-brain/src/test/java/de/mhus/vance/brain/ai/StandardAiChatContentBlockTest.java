@@ -19,8 +19,8 @@ class StandardAiChatContentBlockTest {
     @Test
     void image_withVisionCapability_emitsImageContent() {
         ResolvedAttachment att = imageAttachment();
-        Content block = StandardAiChat.toContentBlock(
-                att, CHAT_NAME, ProviderType.ANTHROPIC, Set.of(ModelCapability.VISION));
+        Content block =
+                StandardAiChat.toContentBlock(att, CHAT_NAME, ProviderType.ANTHROPIC, Set.of(ModelCapability.VISION));
 
         assertThat(block).isInstanceOf(ImageContent.class);
     }
@@ -29,8 +29,7 @@ class StandardAiChatContentBlockTest {
     void image_withoutVisionCapability_fails() {
         ResolvedAttachment att = imageAttachment();
 
-        assertThatThrownBy(() -> StandardAiChat.toContentBlock(
-                att, CHAT_NAME, ProviderType.ANTHROPIC, Set.of()))
+        assertThatThrownBy(() -> StandardAiChat.toContentBlock(att, CHAT_NAME, ProviderType.ANTHROPIC, Set.of()))
                 .isInstanceOf(AttachmentException.class)
                 .hasMessageContaining("VISION capability");
     }
@@ -38,8 +37,8 @@ class StandardAiChatContentBlockTest {
     @Test
     void pdf_anthropicWithPdfCapability_emitsPdfFileContent() {
         ResolvedAttachment att = pdfAttachment();
-        Content block = StandardAiChat.toContentBlock(
-                att, CHAT_NAME, ProviderType.ANTHROPIC, Set.of(ModelCapability.PDF));
+        Content block =
+                StandardAiChat.toContentBlock(att, CHAT_NAME, ProviderType.ANTHROPIC, Set.of(ModelCapability.PDF));
 
         assertThat(block).isInstanceOf(PdfFileContent.class);
     }
@@ -47,8 +46,7 @@ class StandardAiChatContentBlockTest {
     @Test
     void pdf_geminiWithPdfCapability_emitsPdfFileContent() {
         ResolvedAttachment att = pdfAttachment();
-        Content block = StandardAiChat.toContentBlock(
-                att, CHAT_NAME, ProviderType.GEMINI, Set.of(ModelCapability.PDF));
+        Content block = StandardAiChat.toContentBlock(att, CHAT_NAME, ProviderType.GEMINI, Set.of(ModelCapability.PDF));
 
         assertThat(block).isInstanceOf(PdfFileContent.class);
     }
@@ -60,12 +58,10 @@ class StandardAiChatContentBlockTest {
         // PdfFileContent support. Even with PDF capability declared,
         // we extract text via PDFBox.
         byte[] tinyPdf = makeMinimalPdf();
-        ResolvedAttachment att = new ResolvedAttachment(
-                "doc-1", "application/pdf", tinyPdf, "spec.pdf");
+        ResolvedAttachment att = new ResolvedAttachment("doc-1", "application/pdf", tinyPdf, "spec.pdf");
 
         Content block = StandardAiChat.toContentBlock(
-                att, "openai:gpt-4o", ProviderType.OPENAI,
-                Set.of(ModelCapability.PDF, ModelCapability.VISION));
+                att, "openai:gpt-4o", ProviderType.OPENAI, Set.of(ModelCapability.PDF, ModelCapability.VISION));
 
         assertThat(block).isInstanceOf(TextContent.class);
         TextContent text = (TextContent) block;
@@ -75,12 +71,10 @@ class StandardAiChatContentBlockTest {
     @Test
     void pdf_anthropicWithoutPdfCapability_fallsBackToText() {
         byte[] tinyPdf = makeMinimalPdf();
-        ResolvedAttachment att = new ResolvedAttachment(
-                "doc-1", "application/pdf", tinyPdf, "spec.pdf");
+        ResolvedAttachment att = new ResolvedAttachment("doc-1", "application/pdf", tinyPdf, "spec.pdf");
 
-        Content block = StandardAiChat.toContentBlock(
-                att, CHAT_NAME, ProviderType.ANTHROPIC,
-                Set.of(ModelCapability.VISION));
+        Content block =
+                StandardAiChat.toContentBlock(att, CHAT_NAME, ProviderType.ANTHROPIC, Set.of(ModelCapability.VISION));
 
         assertThat(block).isInstanceOf(TextContent.class);
     }
@@ -88,11 +82,9 @@ class StandardAiChatContentBlockTest {
     @Test
     void textAttachment_emitsTextContentWithFilenamePrefix() {
         byte[] markdown = "# Heading\n\nbody".getBytes();
-        ResolvedAttachment att = new ResolvedAttachment(
-                "doc-md", "text/markdown", markdown, "notes.md");
+        ResolvedAttachment att = new ResolvedAttachment("doc-md", "text/markdown", markdown, "notes.md");
 
-        Content block = StandardAiChat.toContentBlock(
-                att, CHAT_NAME, ProviderType.ANTHROPIC, Set.of());
+        Content block = StandardAiChat.toContentBlock(att, CHAT_NAME, ProviderType.ANTHROPIC, Set.of());
 
         assertThat(block).isInstanceOf(TextContent.class);
         TextContent text = (TextContent) block;
@@ -101,13 +93,11 @@ class StandardAiChatContentBlockTest {
     }
 
     private static ResolvedAttachment imageAttachment() {
-        return new ResolvedAttachment(
-                "doc-img", "image/png", new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47}, "pic.png");
+        return new ResolvedAttachment("doc-img", "image/png", new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47}, "pic.png");
     }
 
     private static ResolvedAttachment pdfAttachment() {
-        return new ResolvedAttachment(
-                "doc-pdf", "application/pdf", makeMinimalPdf(), "doc.pdf");
+        return new ResolvedAttachment("doc-pdf", "application/pdf", makeMinimalPdf(), "doc.pdf");
     }
 
     /**
@@ -115,9 +105,8 @@ class StandardAiChatContentBlockTest {
      * a PDF actually produced by PDFBox via the same builder path.
      */
     private static byte[] makeMinimalPdf() {
-        try (org.apache.pdfbox.pdmodel.PDDocument doc =
-                     new org.apache.pdfbox.pdmodel.PDDocument();
-             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+        try (org.apache.pdfbox.pdmodel.PDDocument doc = new org.apache.pdfbox.pdmodel.PDDocument();
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
             doc.addPage(new org.apache.pdfbox.pdmodel.PDPage());
             doc.save(out);
             return out.toByteArray();

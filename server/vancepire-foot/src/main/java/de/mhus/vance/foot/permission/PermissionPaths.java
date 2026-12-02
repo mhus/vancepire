@@ -118,11 +118,14 @@ public final class PermissionPaths {
         // `**` on its own is the correct spelling for "the working
         // directory subtree" — only a bare `**/…` is the mistake.
         if (glob.startsWith("**/")) {
-            log.warn("Permission path rule '{}' is CWD-relative and expands to '{}' — "
+            log.warn(
+                    "Permission path rule '{}' is CWD-relative and expands to '{}' — "
                             + "it will match nothing. For a folder anywhere in the "
                             + "filesystem write '/{}'; for the working directory write "
                             + "'**' on its own.",
-                    glob, expandPattern(glob), glob);
+                    glob,
+                    expandPattern(glob),
+                    glob);
         }
     }
 

@@ -26,12 +26,10 @@ class SmtpConfigTest {
 
     @Test
     void implicit_tls_picks_465_and_smtps() {
-        SmtpConfig cfg = SmtpConfig.fromParameters(Map.of(
-                "host", "smtp.example.com",
-                "tls", true));
+        SmtpConfig cfg = SmtpConfig.fromParameters(Map.of("host", "smtp.example.com", "tls", true));
         assertThat(cfg.port()).isEqualTo(465);
         assertThat(cfg.tls()).isTrue();
-        assertThat(cfg.starttls()).isFalse();  // tls=true defaults starttls=false
+        assertThat(cfg.starttls()).isFalse(); // tls=true defaults starttls=false
         assertThat(cfg.protocol()).isEqualTo("smtps");
     }
 

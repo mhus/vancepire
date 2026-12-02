@@ -57,18 +57,14 @@ class LoadingExistingPhaseTest {
                 .status(ArchitectStatus.LOADING_EXISTING)
                 .build();
         DocumentDocument doc = new DocumentDocument();
-        when(documentService.findByPath(
-                eq(TENANT), eq(PROJECT), eq("scripts/mailbot.js")))
+        when(documentService.findByPath(eq(TENANT), eq(PROJECT), eq("scripts/mailbot.js")))
                 .thenReturn(Optional.of(doc));
-        when(documentService.readContent(doc))
-                .thenReturn("/** @description test */\n(function(){})();");
+        when(documentService.readContent(doc)).thenReturn("/** @description test */\n(function(){})();");
 
         phase.execute(state, process, ctx);
 
         assertThat(state.getFailureReason()).isNull();
-        assertThat(state.getExistingScriptCode())
-                .contains("@description test")
-                .contains("(function(){})()");
+        assertThat(state.getExistingScriptCode()).contains("@description test").contains("(function(){})()");
         // UPDATE doesn't touch the recipe-specific fields.
         assertThat(state.getExistingRecipeYaml()).isNull();
         assertThat(state.getExistingRecipeMap()).isNull();
@@ -88,9 +84,7 @@ class LoadingExistingPhaseTest {
 
         phase.execute(state, process, ctx);
 
-        assertThat(state.getFailureReason())
-                .isNotNull()
-                .contains("existingScriptRef");
+        assertThat(state.getFailureReason()).isNotNull().contains("existingScriptRef");
         assertThat(state.getExistingScriptCode()).isNull();
     }
 
@@ -102,15 +96,11 @@ class LoadingExistingPhaseTest {
                 .existingScriptRef("scripts/missing.js")
                 .status(ArchitectStatus.LOADING_EXISTING)
                 .build();
-        when(documentService.findByPath(any(), any(), any()))
-                .thenReturn(Optional.empty());
+        when(documentService.findByPath(any(), any(), any())).thenReturn(Optional.empty());
 
         phase.execute(state, process, ctx);
 
-        assertThat(state.getFailureReason())
-                .isNotNull()
-                .contains("not found")
-                .contains("scripts/missing.js");
+        assertThat(state.getFailureReason()).isNotNull().contains("not found").contains("scripts/missing.js");
     }
 
     @Test
@@ -122,15 +112,12 @@ class LoadingExistingPhaseTest {
                 .status(ArchitectStatus.LOADING_EXISTING)
                 .build();
         DocumentDocument doc = new DocumentDocument();
-        when(documentService.findByPath(any(), any(), any()))
-                .thenReturn(Optional.of(doc));
+        when(documentService.findByPath(any(), any(), any())).thenReturn(Optional.of(doc));
         when(documentService.readContent(doc)).thenReturn("");
 
         phase.execute(state, process, ctx);
 
-        assertThat(state.getFailureReason())
-                .isNotNull()
-                .contains("empty");
+        assertThat(state.getFailureReason()).isNotNull().contains("empty");
         assertThat(state.getExistingScriptCode()).isNull();
     }
 
@@ -153,9 +140,7 @@ class LoadingExistingPhaseTest {
                 promptPrefix: |
                   Do the thing.
                 """;
-        when(documentService.findByPath(
-                eq(TENANT), eq(PROJECT),
-                eq("_vance/recipes/_user/essay-pipeline.yaml")))
+        when(documentService.findByPath(eq(TENANT), eq(PROJECT), eq("_vance/recipes/_user/essay-pipeline.yaml")))
                 .thenReturn(Optional.of(doc));
         when(documentService.readContent(doc)).thenReturn(yaml);
 

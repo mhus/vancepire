@@ -29,8 +29,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class SessionAccess {
 
-    private SessionAccess() {
-    }
+    private SessionAccess() {}
 
     /**
      * May {@code userId} read/use {@code session}?

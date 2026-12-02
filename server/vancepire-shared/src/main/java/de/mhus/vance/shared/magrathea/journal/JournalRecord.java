@@ -10,5 +10,4 @@ package de.mhus.vance.shared.magrathea.journal;
  * <p>Pattern modelled after Nimbus' {@code JournalRecord} interface
  * (see {@code nimbus-world/world-shared/workflow/JournalRecord.java}).
  */
-public interface JournalRecord {
-}
+public interface JournalRecord {}

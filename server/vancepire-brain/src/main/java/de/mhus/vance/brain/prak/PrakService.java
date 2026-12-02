@@ -66,6 +66,7 @@ public class PrakService {
      * Pebble variable keys rendered into the recipe's {@code promptPrefix}.
      */
     static final String VAR_MESSAGES = "messages";
+
     static final String VAR_WINDOW_HINT = "windowHint";
     static final String VAR_EXPECTED_ITEMS_HINT = "expectedItemsHint";
 
@@ -77,8 +78,7 @@ public class PrakService {
      */
     static final Map<String, Object> EVALUATION_SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    "items", Map.of("type", "array")),
+            "properties", Map.of("items", Map.of("type", "array")),
             "required", List.of("items"));
 
     private final LightLlmService lightLlm;
@@ -142,10 +142,10 @@ public class PrakService {
         StringBuilder sb = new StringBuilder();
         int idx = 0;
         for (SpanMessage msg : messages) {
-            String turnId = msg.messageId() == null
-                    ? "msg-" + idx
-                    : msg.messageId();
-            sb.append('[').append(turnId).append(" · ")
+            String turnId = msg.messageId() == null ? "msg-" + idx : msg.messageId();
+            sb.append('[')
+                    .append(turnId)
+                    .append(" · ")
                     .append(msg.role().name().toLowerCase(Locale.ROOT))
                     .append("] ");
             String content = msg.content() == null ? "" : msg.content().trim();
@@ -157,8 +157,7 @@ public class PrakService {
 
     // ──────────────────── JSON Map → records ────────────────────
 
-    private EvaluationOutput mapEvaluationOutput(
-            Map<String, Object> raw, List<SpanMessage> spanForAudit) {
+    private EvaluationOutput mapEvaluationOutput(Map<String, Object> raw, List<SpanMessage> spanForAudit) {
         WindowSpan window = buildWindowSpan(spanForAudit);
 
         Object itemsRaw = raw.get("items");
@@ -205,9 +204,7 @@ public class PrakService {
     }
 
     private static @Nullable ExtractedItem mapItem(
-            Map<String, Object> m,
-            AtomicInteger fallbackIdCounter,
-            Set<String> seenIds) {
+            Map<String, Object> m, AtomicInteger fallbackIdCounter, Set<String> seenIds) {
 
         String content = asString(m.get("content"));
         if (StringUtils.isBlank(content)) {
@@ -233,8 +230,7 @@ public class PrakService {
         List<AffectsExisting> affects = mapAffectsExisting(m.get("affectsExisting"));
 
         return new ExtractedItem(
-                id, type, importance, content, scope, confidence, labels,
-                evidence, why, decay, ltm, affects);
+                id, type, importance, content, scope, confidence, labels, evidence, why, decay, ltm, affects);
     }
 
     private static Scope mapScope(@Nullable Object raw) {
@@ -253,8 +249,7 @@ public class PrakService {
             if (!(o instanceof Map<?, ?> m)) continue;
             String turnId = asString(m.get("turnId"));
             if (StringUtils.isBlank(turnId)) continue;
-            EvidenceRole role = parseEnum(
-                    asString(m.get("role")), EvidenceRole.class, EvidenceRole.USER);
+            EvidenceRole role = parseEnum(asString(m.get("role")), EvidenceRole.class, EvidenceRole.USER);
             String snippet = asNullableString(m.get("snippet"));
             out.add(new Evidence(turnId, role, snippet));
         }
@@ -265,8 +260,7 @@ public class PrakService {
         if (!(raw instanceof Map<?, ?> m)) {
             return LongTermMemoryDecision.skip("missing — analyzer defaulted to SKIP");
         }
-        LongTermMemoryAction action = parseLongTermAction(
-                asString(m.get("action")), LongTermMemoryAction.SKIP);
+        LongTermMemoryAction action = parseLongTermAction(asString(m.get("action")), LongTermMemoryAction.SKIP);
         String rationale = asNullableString(m.get("rationale"));
         return new LongTermMemoryDecision(action, rationale);
     }
@@ -275,8 +269,7 @@ public class PrakService {
      * The LLM tends to emit either {@code "inbox_offer"} or
      * {@code "inboxOffer"}; accept both to keep the prompt forgiving.
      */
-    private static LongTermMemoryAction parseLongTermAction(
-            @Nullable String raw, LongTermMemoryAction fallback) {
+    private static LongTermMemoryAction parseLongTermAction(@Nullable String raw, LongTermMemoryAction fallback) {
         if (raw == null) return fallback;
         String norm = raw.trim().toLowerCase(Locale.ROOT).replace('-', '_');
         return switch (norm) {
@@ -293,8 +286,7 @@ public class PrakService {
         List<AffectsExisting> out = new ArrayList<>();
         for (Object o : list) {
             if (!(o instanceof Map<?, ?> m)) continue;
-            AffectsAction action = parseEnum(
-                    asString(m.get("action")), AffectsAction.class, null);
+            AffectsAction action = parseEnum(asString(m.get("action")), AffectsAction.class, null);
             if (action == null) continue;
             TargetRef ref = mapTargetRef(m.get("targetRef"));
             if (ref == null) continue;
@@ -306,8 +298,7 @@ public class PrakService {
 
     private static @Nullable TargetRef mapTargetRef(@Nullable Object raw) {
         if (!(raw instanceof Map<?, ?> m)) return null;
-        TargetRefKind kind = parseEnum(
-                asString(m.get("kind")), TargetRefKind.class, null);
+        TargetRefKind kind = parseEnum(asString(m.get("kind")), TargetRefKind.class, null);
         if (kind == null) return null;
         return switch (kind) {
             case MEMORY_ID -> {
@@ -346,9 +337,8 @@ public class PrakService {
         String norm = raw.trim().toLowerCase(Locale.ROOT).replace('-', '_');
         return switch (norm) {
             case "supersedeswithinbatch", "supersedes_within_batch", "supersedes" ->
-                    CrossItemRelationType.SUPERSEDES_WITHIN_BATCH;
-            case "extendswithinbatch", "extends_within_batch", "extends" ->
-                    CrossItemRelationType.EXTENDS_WITHIN_BATCH;
+                CrossItemRelationType.SUPERSEDES_WITHIN_BATCH;
+            case "extendswithinbatch", "extends_within_batch", "extends" -> CrossItemRelationType.EXTENDS_WITHIN_BATCH;
             default -> null;
         };
     }

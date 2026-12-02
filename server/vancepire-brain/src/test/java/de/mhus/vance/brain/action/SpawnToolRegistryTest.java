@@ -31,8 +31,7 @@ class SpawnToolRegistryTest {
 
     @Test
     void registry_is_empty_until_rescan() {
-        SpawnToolRegistry reg = new SpawnToolRegistry(providerOf(List.of(
-                stubTool("spawn_a", FakeSpawnToolA.class))));
+        SpawnToolRegistry reg = new SpawnToolRegistry(providerOf(List.of(stubTool("spawn_a", FakeSpawnToolA.class))));
 
         assertThat(reg.spawnToolNames()).isEmpty();
         reg.rescan();
@@ -48,8 +47,7 @@ class SpawnToolRegistryTest {
 
     @Test
     void spawnToolNames_returned_set_is_immutable() {
-        SpawnToolRegistry reg = new SpawnToolRegistry(providerOf(List.of(
-                stubTool("a", FakeSpawnToolA.class))));
+        SpawnToolRegistry reg = new SpawnToolRegistry(providerOf(List.of(stubTool("a", FakeSpawnToolA.class))));
         reg.rescan();
         Set<String> names = reg.spawnToolNames();
 
@@ -74,37 +72,100 @@ class SpawnToolRegistryTest {
     }
 
     public static class FakePlainTool implements Tool {
-        @Override public String name() { return "plain"; }
-        @Override public String description() { return ""; }
-        @Override public boolean primary() { return true; }
-        @Override public Map<String, Object> paramsSchema() { return Map.of(); }
-        @Override public Map<String, Object> invoke(
-                Map<String, Object> p, ToolInvocationContext ctx) { return Map.of(); }
-        @Override public Map<String, Object> invoke(
-                Map<String, Object> p, ToolInvocationContext ctx, ToolBus bus) { return Map.of(); }
+        @Override
+        public String name() {
+            return "plain";
+        }
+
+        @Override
+        public String description() {
+            return "";
+        }
+
+        @Override
+        public boolean primary() {
+            return true;
+        }
+
+        @Override
+        public Map<String, Object> paramsSchema() {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Object> invoke(Map<String, Object> p, ToolInvocationContext ctx) {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Object> invoke(Map<String, Object> p, ToolInvocationContext ctx, ToolBus bus) {
+            return Map.of();
+        }
     }
 
     @SpawnTool
     public static class FakeSpawnToolA implements Tool {
-        @Override public String name() { return "spawn_a"; }
-        @Override public String description() { return ""; }
-        @Override public boolean primary() { return true; }
-        @Override public Map<String, Object> paramsSchema() { return Map.of(); }
-        @Override public Map<String, Object> invoke(
-                Map<String, Object> p, ToolInvocationContext ctx) { return Map.of(); }
-        @Override public Map<String, Object> invoke(
-                Map<String, Object> p, ToolInvocationContext ctx, ToolBus bus) { return Map.of(); }
+        @Override
+        public String name() {
+            return "spawn_a";
+        }
+
+        @Override
+        public String description() {
+            return "";
+        }
+
+        @Override
+        public boolean primary() {
+            return true;
+        }
+
+        @Override
+        public Map<String, Object> paramsSchema() {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Object> invoke(Map<String, Object> p, ToolInvocationContext ctx) {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Object> invoke(Map<String, Object> p, ToolInvocationContext ctx, ToolBus bus) {
+            return Map.of();
+        }
     }
 
     @SpawnTool
     public static class FakeSpawnToolB implements Tool {
-        @Override public String name() { return "spawn_b"; }
-        @Override public String description() { return ""; }
-        @Override public boolean primary() { return true; }
-        @Override public Map<String, Object> paramsSchema() { return Map.of(); }
-        @Override public Map<String, Object> invoke(
-                Map<String, Object> p, ToolInvocationContext ctx) { return Map.of(); }
-        @Override public Map<String, Object> invoke(
-                Map<String, Object> p, ToolInvocationContext ctx, ToolBus bus) { return Map.of(); }
+        @Override
+        public String name() {
+            return "spawn_b";
+        }
+
+        @Override
+        public String description() {
+            return "";
+        }
+
+        @Override
+        public boolean primary() {
+            return true;
+        }
+
+        @Override
+        public Map<String, Object> paramsSchema() {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Object> invoke(Map<String, Object> p, ToolInvocationContext ctx) {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Object> invoke(Map<String, Object> p, ToolInvocationContext ctx, ToolBus bus) {
+            return Map.of();
+        }
     }
 }

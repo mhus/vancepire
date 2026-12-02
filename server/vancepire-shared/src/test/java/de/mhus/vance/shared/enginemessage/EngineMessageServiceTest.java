@@ -29,21 +29,22 @@ class EngineMessageServiceTest {
 
     private final EngineMessageRepository repository = mock(EngineMessageRepository.class);
     private final MongoTemplate mongoTemplate = mock(MongoTemplate.class);
-    private final EngineMessageService service =
-            new EngineMessageService(repository, mongoTemplate);
+    private final EngineMessageService service = new EngineMessageService(repository, mongoTemplate);
 
     private static EngineMessageDocument msg(String id, Instant deliveredAt) {
         return EngineMessageDocument.builder()
-                .messageId(id).tenantId("acme")
-                .senderProcessId("s").targetProcessId("t")
-                .deliveredAt(deliveredAt).build();
+                .messageId(id)
+                .tenantId("acme")
+                .senderProcessId("s")
+                .targetProcessId("t")
+                .deliveredAt(deliveredAt)
+                .build();
     }
 
     @Test
     void acceptDelivery_insertsWhenAbsent_withDeliveredAtSet() {
         when(repository.findByMessageId("m1")).thenReturn(Optional.empty());
-        when(repository.insert(any(EngineMessageDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.insert(any(EngineMessageDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         EngineMessageDocument out = service.acceptDelivery(msg("m1", null));
 
@@ -56,8 +57,8 @@ class EngineMessageServiceTest {
         when(repository.findByMessageId("m2")).thenReturn(Optional.of(msg("m2", null)));
         UpdateResult r = mock(UpdateResult.class);
         when(r.getModifiedCount()).thenReturn(1L);
-        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class),
-                any(Class.class))).thenReturn(r);
+        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), any(Class.class)))
+                .thenReturn(r);
 
         EngineMessageDocument out = service.acceptDelivery(msg("m2", null));
 
@@ -82,10 +83,9 @@ class EngineMessageServiceTest {
     void acceptDelivery_reReadsOnDuplicateKeyRace() {
         EngineMessageDocument raced = msg("m4", Instant.now());
         when(repository.findByMessageId("m4"))
-                .thenReturn(Optional.empty())     // pre-insert
-                .thenReturn(Optional.of(raced));  // post-race re-read
-        when(repository.insert(any(EngineMessageDocument.class)))
-                .thenThrow(new DuplicateKeyException("dup"));
+                .thenReturn(Optional.empty()) // pre-insert
+                .thenReturn(Optional.of(raced)); // post-race re-read
+        when(repository.insert(any(EngineMessageDocument.class))).thenThrow(new DuplicateKeyException("dup"));
 
         EngineMessageDocument out = service.acceptDelivery(msg("m4", null));
 
@@ -103,8 +103,8 @@ class EngineMessageServiceTest {
     void markDrained_guardsOnDrainedAtIsNull() {
         UpdateResult r = mock(UpdateResult.class);
         when(r.getModifiedCount()).thenReturn(2L);
-        when(mongoTemplate.updateMulti(any(Query.class), any(Update.class),
-                any(Class.class))).thenReturn(r);
+        when(mongoTemplate.updateMulti(any(Query.class), any(Update.class), any(Class.class)))
+                .thenReturn(r);
 
         service.markDrained(List.of("a", "b"));
 

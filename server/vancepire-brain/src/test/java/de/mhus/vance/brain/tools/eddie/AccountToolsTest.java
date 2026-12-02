@@ -95,8 +95,7 @@ class AccountToolsTest {
                 .grant(
                         CTX,
                         "account_create",
-                        RoleRequestService.Target.projectGrant(
-                                "research", "bob", ProjectRole.MEMBER),
+                        RoleRequestService.Target.projectGrant("research", "bob", ProjectRole.MEMBER),
                         "Requested while creating the account.");
         assertThat(out).containsKey("signInNote");
         assertThat((List<?>) out.get("roles")).hasSize(2);
@@ -205,8 +204,7 @@ class AccountToolsTest {
         verify(admin, never()).enforce(any(), any(), any());
     }
 
-    private static RoleAssignmentDocument membership(
-            String project, String subjectId, ProjectRole role) {
+    private static RoleAssignmentDocument membership(String project, String subjectId, ProjectRole role) {
         RoleAssignmentDocument a = new RoleAssignmentDocument();
         a.setTenantId("acme");
         a.setScopeType(RoleScopeType.PROJECT);

@@ -11,7 +11,10 @@ import java.util.Map;
  */
 public record Finding(Level level, String location, String code, String message) {
 
-    public enum Level { ERROR, WARNING }
+    public enum Level {
+        ERROR,
+        WARNING
+    }
 
     public static Finding error(String location, String code, String message) {
         return new Finding(Level.ERROR, location, code, message);

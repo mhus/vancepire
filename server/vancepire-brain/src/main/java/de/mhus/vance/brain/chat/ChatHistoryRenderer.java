@@ -36,9 +36,8 @@ public final class ChatHistoryRenderer {
      * past turn, not as an instruction, so it cannot be mistaken for
      * a new task.
      */
-    static final String FAILURE_HEADER =
-            "[vance] Tool calls that FAILED in this turn (they had no effect; "
-                    + "do not assume the work described above actually happened):";
+    static final String FAILURE_HEADER = "[vance] Tool calls that FAILED in this turn (they had no effect; "
+            + "do not assume the work described above actually happened):";
 
     private ChatHistoryRenderer() {}
 
@@ -55,8 +54,7 @@ public final class ChatHistoryRenderer {
      */
     public static ChatMessage toLangchain(ChatMessageDocument msg, boolean collabActive) {
         return switch (msg.getRole()) {
-            case USER -> UserMessage.from(
-                    applySenderPrefix(msg, msg.getContent(), collabActive));
+            case USER -> UserMessage.from(applySenderPrefix(msg, msg.getContent(), collabActive));
             case ASSISTANT -> AiMessage.from(renderAssistant(msg));
             case SYSTEM -> SystemMessage.from(msg.getContent());
         };
@@ -106,8 +104,7 @@ public final class ChatHistoryRenderer {
      * Exposed for engine paths that build a USER message from raw text
      * + the same document for context (e.g. attachments path).
      */
-    public static String applySenderPrefix(
-            ChatMessageDocument msg, @Nullable String content, boolean collabActive) {
+    public static String applySenderPrefix(ChatMessageDocument msg, @Nullable String content, boolean collabActive) {
         String body = content == null ? "" : content;
         if (!collabActive) return body;
         String name = msg.getSenderDisplayName();

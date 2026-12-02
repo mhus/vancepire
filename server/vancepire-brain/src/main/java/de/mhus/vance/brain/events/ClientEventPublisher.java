@@ -55,8 +55,12 @@ public class ClientEventPublisher {
                 // bogus tool error into the conversation. This channel is
                 // optimistic rendering — a failed frame is never the
                 // caller's problem.
-                log.debug("Publish to session='{}' type='{}' ws='{}' failed: {}",
-                        sessionId, type, ws.getId(), e.toString());
+                log.debug(
+                        "Publish to session='{}' type='{}' ws='{}' failed: {}",
+                        sessionId,
+                        type,
+                        ws.getId(),
+                        e.toString());
             }
         }
         return sent > 0;

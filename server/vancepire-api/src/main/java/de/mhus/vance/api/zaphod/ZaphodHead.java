@@ -51,7 +51,6 @@ public class ZaphodHead {
      *  reply for the most recently completed round), or {@code null}
      *  if the head has never produced a reply. */
     public @Nullable String getLastReply() {
-        return replies == null || replies.isEmpty()
-                ? null : replies.get(replies.size() - 1);
+        return replies == null || replies.isEmpty() ? null : replies.get(replies.size() - 1);
     }
 }

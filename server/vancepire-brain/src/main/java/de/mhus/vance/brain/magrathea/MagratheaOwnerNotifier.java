@@ -35,10 +35,7 @@ import org.springframework.stereotype.Component;
  * depend on anyone being represented.
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class MagratheaOwnerNotifier {
@@ -54,11 +51,11 @@ public class MagratheaOwnerNotifier {
      * @param summary one line the owner can show — the gate's title
      */
     public void runBlocked(
-            @Nullable String ownerProcessId,
-            String workflowRunId,
-            String stateName,
-            @Nullable String summary) {
-        notify(ownerProcessId, workflowRunId, ProcessEventType.BLOCKED,
+            @Nullable String ownerProcessId, String workflowRunId, String stateName, @Nullable String summary) {
+        notify(
+                ownerProcessId,
+                workflowRunId,
+                ProcessEventType.BLOCKED,
                 "Workflow run is waiting at '" + stateName + "'"
                         + (summary == null || summary.isBlank() ? "" : ": " + summary));
     }
@@ -69,27 +66,25 @@ public class MagratheaOwnerNotifier {
             String workflowRunId,
             ProcessEventType eventType,
             @Nullable String summary) {
-        notify(ownerProcessId, workflowRunId, eventType,
+        notify(
+                ownerProcessId,
+                workflowRunId,
+                eventType,
                 summary == null || summary.isBlank()
                         ? "Workflow run " + eventType.name().toLowerCase(java.util.Locale.ROOT)
                         : summary);
     }
 
     private void notify(
-            @Nullable String ownerProcessId,
-            String workflowRunId,
-            ProcessEventType eventType,
-            String content) {
+            @Nullable String ownerProcessId, String workflowRunId, ProcessEventType eventType, String content) {
         if (ownerProcessId == null || ownerProcessId.isBlank()) {
-            log.debug("Magrathea run {} has no owner to notify about {}",
-                    workflowRunId, eventType);
+            log.debug("Magrathea run {} has no owner to notify about {}", workflowRunId, eventType);
             return;
         }
 
         EngineMessageRouter router = messageRouterProvider.getIfAvailable();
         if (router == null) {
-            log.warn("Magrathea run {} could not notify owner {} — no message router",
-                    workflowRunId, ownerProcessId);
+            log.warn("Magrathea run {} could not notify owner {} — no message router", workflowRunId, ownerProcessId);
             return;
         }
         try {
@@ -104,15 +99,16 @@ public class MagratheaOwnerNotifier {
                             .content(content)
                             .build());
             if (delivered) {
-                log.info("Magrathea run {} told its owner {} about {}",
-                        workflowRunId, ownerProcessId, eventType);
+                log.info("Magrathea run {} told its owner {} about {}", workflowRunId, ownerProcessId, eventType);
             } else {
-                log.warn("Magrathea run {} owner-notify to {} was not delivered ({})",
-                        workflowRunId, ownerProcessId, eventType);
+                log.warn(
+                        "Magrathea run {} owner-notify to {} was not delivered ({})",
+                        workflowRunId,
+                        ownerProcessId,
+                        eventType);
             }
         } catch (RuntimeException ex) {
-            log.warn("Magrathea run {} owner-notify to {} failed: {}",
-                    workflowRunId, ownerProcessId, ex.toString());
+            log.warn("Magrathea run {} owner-notify to {} failed: {}", workflowRunId, ownerProcessId, ex.toString());
         }
     }
 }

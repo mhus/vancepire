@@ -38,8 +38,7 @@ import org.yaml.snakeyaml.Yaml;
  */
 class BundledTemplateDefinitionsTest {
 
-    private static final String TEMPLATE_DIR =
-            "src/main/resources/vance-defaults/_vance/templates";
+    private static final String TEMPLATE_DIR = "src/main/resources/vance-defaults/_vance/templates";
 
     private final PromptTemplateRenderer renderer = new PromptTemplateRenderer();
 
@@ -51,7 +50,8 @@ class BundledTemplateDefinitionsTest {
             String where = label(def);
             Map<String, Object> spec = parse(def);
 
-            assertThat(spec).as("%s: definition must be a map with title+description", where)
+            assertThat(spec)
+                    .as("%s: definition must be a map with title+description", where)
                     .containsKeys("title", "description");
 
             Path body = bodyOf(def);
@@ -60,17 +60,20 @@ class BundledTemplateDefinitionsTest {
             if (app != null) {
                 // The application owns filename and MIME — TemplateLoader
                 // refuses both, which means the template disappears.
-                assertThat(spec).as("%s declares app='%s' and must not declare name/type", where, app)
+                assertThat(spec)
+                        .as("%s declares app='%s' and must not declare name/type", where, app)
                         .doesNotContainKeys("name", "type");
                 // A body next to app: is ignored at runtime, so it is dead
                 // weight in the repo rather than a failure — but dead weight
                 // that reads like the source of truth.
-                assertThat(body).as("%s declares app='%s'; its body file is ignored and should be deleted",
-                        where, app).isNull();
+                assertThat(body)
+                        .as("%s declares app='%s'; its body file is ignored and should be deleted", where, app)
+                        .isNull();
             } else {
-                assertThat(body).as("%s has no app: and needs a body file", where).isNotNull();
-                if (spec.get("name") instanceof Map<?, ?> name
-                        && "fixed".equals(name.get("mode"))) {
+                assertThat(body)
+                        .as("%s has no app: and needs a body file", where)
+                        .isNotNull();
+                if (spec.get("name") instanceof Map<?, ?> name && "fixed".equals(name.get("mode"))) {
                     assertThat(name.get("value"))
                             .as("%s: name.mode=fixed requires name.value", where)
                             .isNotNull();
@@ -97,8 +100,7 @@ class BundledTemplateDefinitionsTest {
                 .toList();
 
         assertThat(names).hasSizeGreaterThanOrEqualTo(20);
-        assertThat(names).contains("workflow.yaml", "meeting-notes.yaml", "sheet.yaml",
-                "research-source-serper.yaml");
+        assertThat(names).contains("workflow.yaml", "meeting-notes.yaml", "sheet.yaml", "research-source-serper.yaml");
     }
 
     @Test
@@ -112,8 +114,7 @@ class BundledTemplateDefinitionsTest {
             boolean isApp = tags instanceof List<?> list && list.contains("app");
             if (!isApp) continue;
             assertThat(spec.get("app"))
-                    .as("%s is tagged `app` and must declare app: (see document-templates §2a)",
-                            def.getFileName())
+                    .as("%s is tagged `app` and must declare app: (see document-templates §2a)", def.getFileName())
                     .isNotNull();
         }
     }
@@ -127,7 +128,8 @@ class BundledTemplateDefinitionsTest {
      */
     private static List<Path> definitions() {
         Path server = Path.of("..").toAbsolutePath().normalize();
-        assertThat(server.resolve("vancepire-brain")).as("reactor root not found from %s", server)
+        assertThat(server.resolve("vancepire-brain"))
+                .as("reactor root not found from %s", server)
                 .exists();
         List<Path> out = new ArrayList<>();
         try (Stream<Path> modules = Files.list(server)) {
@@ -161,9 +163,9 @@ class BundledTemplateDefinitionsTest {
         String filename = definition.getFileName().toString();
         String prefix = filename.substring(0, filename.length() - ".yaml".length()) + ".tmpl.";
         try (Stream<Path> siblings = Files.list(definition.getParent())) {
-            return siblings
-                    .filter(p -> p.getFileName().toString().startsWith(prefix))
-                    .findFirst().orElse(null);
+            return siblings.filter(p -> p.getFileName().toString().startsWith(prefix))
+                    .findFirst()
+                    .orElse(null);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -172,8 +174,7 @@ class BundledTemplateDefinitionsTest {
     @SuppressWarnings("unchecked")
     private static Map<String, Object> parse(Path definition) {
         Object parsed = new Yaml().load(read(definition));
-        assertThat(parsed).as("%s must parse as YAML", definition.getFileName())
-                .isInstanceOf(Map.class);
+        assertThat(parsed).as("%s must parse as YAML", definition.getFileName()).isInstanceOf(Map.class);
         return (Map<String, Object>) parsed;
     }
 

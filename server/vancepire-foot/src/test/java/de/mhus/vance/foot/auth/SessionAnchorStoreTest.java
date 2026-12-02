@@ -100,7 +100,8 @@ class SessionAnchorStoreTest {
         assertThat(loaded).isPresent();
         assertThat(loaded.get().getSessions()).hasSize(SessionAnchor.MAX_ENTRIES);
         // Newest should be at front (highest timestamp).
-        assertThat(loaded.get().getSessions().get(0).getSessionId()).isEqualTo("sess_" + (SessionAnchor.MAX_ENTRIES + 4));
+        assertThat(loaded.get().getSessions().get(0).getSessionId())
+                .isEqualTo("sess_" + (SessionAnchor.MAX_ENTRIES + 4));
     }
 
     // ── loadSessionId ──

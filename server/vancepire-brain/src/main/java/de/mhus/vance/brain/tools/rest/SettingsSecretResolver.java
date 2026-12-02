@@ -1,7 +1,6 @@
 package de.mhus.vance.brain.tools.rest;
 
 import de.mhus.vance.shared.home.HomeBootstrapService;
-import de.mhus.vance.shared.settings.SecretAccessDeniedException;
 import de.mhus.vance.shared.settings.SecretReferenceKeyPolicy;
 import de.mhus.vance.shared.settings.SettingService;
 import de.mhus.vance.shared.vault.VaultException;

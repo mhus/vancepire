@@ -33,8 +33,7 @@ import tools.jackson.databind.ObjectMapper;
 public final class TreeCodec {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP =
-            new TypeReference<>() {};
+    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP = new TypeReference<>() {};
 
     private TreeCodec() {
         // utility class
@@ -76,9 +75,11 @@ public final class TreeCodec {
     private static boolean isMarkdown(@Nullable String mime) {
         return "text/markdown".equals(mime) || "text/x-markdown".equals(mime);
     }
+
     private static boolean isJson(@Nullable String mime) {
         return "application/json".equals(mime);
     }
+
     private static boolean isYaml(@Nullable String mime) {
         return "application/yaml".equals(mime)
                 || "application/x-yaml".equals(mime)
@@ -125,8 +126,7 @@ public final class TreeCodec {
             }
         }
         if (!hasBullet) {
-            return new TreeDocument(kind.isEmpty() ? defaultKind : kind,
-                    parseIndentedBody(lines, cursor), extra);
+            return new TreeDocument(kind.isEmpty() ? defaultKind : kind, parseIndentedBody(lines, cursor), extra);
         }
 
         // Open-levels stack — root list is depth -1; bullets resolve
@@ -169,10 +169,8 @@ public final class TreeCodec {
                     // Records can't mutate; rebuild the item with
                     // appended text and replace it in the parent
                     // list at the same position.
-                    TreeItem updated = new TreeItem(
-                            lastItem.text() + "\n" + stripped,
-                            lastItem.children(),
-                            lastItem.extra());
+                    TreeItem updated =
+                            new TreeItem(lastItem.text() + "\n" + stripped, lastItem.children(), lastItem.extra());
                     replaceLast(open.get(open.size() - 2).list(), lastItem, updated);
                     open.remove(open.size() - 1);
                     open.add(new OpenLevel(lastDepth, updated.children()));
@@ -243,10 +241,9 @@ public final class TreeCodec {
     /** Strip a Mermaid mindmap root wrapper: {@code root((X))} / {@code root[X]}
      *  / {@code root(X)} → {@code X}. Mirrors {@code stripMermaidRoot} in the TS codec. */
     private static String stripMermaidRoot(String text) {
-        for (String re : new String[]{
-                "^root\\s*\\(\\((.+)\\)\\)\\s*$",
-                "^root\\s*\\[(.+)\\]\\s*$",
-                "^root\\s*\\((.+)\\)\\s*$"}) {
+        for (String re :
+                new String[] {"^root\\s*\\(\\((.+)\\)\\)\\s*$", "^root\\s*\\[(.+)\\]\\s*$", "^root\\s*\\((.+)\\)\\s*$"
+                }) {
             java.util.regex.Matcher m = java.util.regex.Pattern.compile(re).matcher(text);
             if (m.matches()) return m.group(1).trim();
         }
@@ -279,7 +276,10 @@ public final class TreeCodec {
         out.append(MD_FENCE).append('\n');
         out.append("kind: ").append(canonicalKind(doc, "tree")).append('\n');
         for (Map.Entry<String, Object> e : doc.extra().entrySet()) {
-            out.append(e.getKey()).append(": ").append(stringifyMdExtra(e.getValue())).append('\n');
+            out.append(e.getKey())
+                    .append(": ")
+                    .append(stringifyMdExtra(e.getValue()))
+                    .append('\n');
         }
         out.append(MD_FENCE).append('\n');
         emitMdItems(doc.items(), 0, out);
@@ -290,7 +290,10 @@ public final class TreeCodec {
         String indent = "  ".repeat(depth);
         for (TreeItem item : items) {
             String[] textLines = item.text().split("\n", -1);
-            out.append(indent).append("- ").append(textLines.length > 0 ? textLines[0] : "").append('\n');
+            out.append(indent)
+                    .append("- ")
+                    .append(textLines.length > 0 ? textLines[0] : "")
+                    .append('\n');
             for (int i = 1; i < textLines.length; i++) {
                 out.append(indent).append("  ").append(textLines[i]).append('\n');
             }

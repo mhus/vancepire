@@ -33,8 +33,8 @@ class ServerToolDocumentListenerTest {
 
     @Test
     void non_serverTool_path_is_ignored() {
-        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
-                "acme", "mail-assistant", "documents/notes.md", "id-1"));
+        listener.onRoutedDocumentChanged(
+                new RoutedDocumentChangedEvent.Upserted("acme", "mail-assistant", "documents/notes.md", "id-1"));
 
         verify(registry, never()).refreshOne(any(), any(), any());
     }
@@ -42,8 +42,8 @@ class ServerToolDocumentListenerTest {
     @Test
     void unparseable_serverTool_path_is_ignored() {
         // Path is under the prefix but missing the .yaml suffix.
-        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
-                "acme", "_tenant", "_vance/server-tools/", "id-1"));
+        listener.onRoutedDocumentChanged(
+                new RoutedDocumentChangedEvent.Upserted("acme", "_tenant", "_vance/server-tools/", "id-1"));
 
         verify(registry, never()).refreshOne(any(), any(), any());
     }
@@ -59,7 +59,8 @@ class ServerToolDocumentListenerTest {
     @Test
     void registry_exception_is_swallowed() {
         doThrow(new RuntimeException("parse failed"))
-                .when(registry).refreshOne(eq("acme"), eq("_tenant"), eq("zoho_imap"));
+                .when(registry)
+                .refreshOne(eq("acme"), eq("_tenant"), eq("zoho_imap"));
 
         // Must not throw — the publisher must not be unwound.
         listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(

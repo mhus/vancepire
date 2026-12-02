@@ -53,13 +53,13 @@ public class TimezoneResolver {
             // No user context (e.g. anonymous/admin flows) — fall back to
             // the tenant default only. getUserStringValueWithDefault needs
             // a userId, so read the tenant layer directly.
-            return settingService.getStringValue(tenantId,
+            return settingService.getStringValue(
+                    tenantId,
                     SettingService.SCOPE_PROJECT,
                     de.mhus.vance.shared.home.HomeBootstrapService.TENANT_PROJECT_NAME,
                     Keys.DISPLAY_TIMEZONE);
         }
-        return settingService.getUserStringValueWithDefault(
-                tenantId, userId, Keys.DISPLAY_TIMEZONE);
+        return settingService.getUserStringValueWithDefault(tenantId, userId, Keys.DISPLAY_TIMEZONE);
     }
 
     /**
@@ -75,8 +75,12 @@ public class TimezoneResolver {
         } catch (DateTimeException e) {
             // A stale / hand-edited setting shouldn't break prompt rendering
             // or scheduler creation — degrade to "no opinion".
-            log.trace("Ignoring invalid display.timezone '{}' for tenant='{}' user='{}': {}",
-                    raw, tenantId, userId, e.getMessage());
+            log.trace(
+                    "Ignoring invalid display.timezone '{}' for tenant='{}' user='{}': {}",
+                    raw,
+                    tenantId,
+                    userId,
+                    e.getMessage());
             return null;
         }
     }

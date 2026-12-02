@@ -212,8 +212,7 @@ class MarvinNodeServiceTest {
         // taskSpec.executionMode="PARALLEL" overrides the SEQUENTIAL
         // default. Used for PLAN nodes that decompose into truly
         // independent work units.
-        MarvinNodeDocument root = planNodeWithMode("root", null, 0,
-                NodeStatus.DONE, "PARALLEL");
+        MarvinNodeDocument root = planNodeWithMode("root", null, 0, NodeStatus.DONE, "PARALLEL");
         MarvinNodeDocument a = node("a", "root", 0, NodeStatus.RUNNING);
         MarvinNodeDocument b = node("b", "root", 1, NodeStatus.PENDING);
         stubTree("p", root, a, b);
@@ -225,8 +224,7 @@ class MarvinNodeServiceTest {
     void findNextActionable_expandParent_explicitSequentialOverride_blocks() {
         // Same override the other way — EXPAND can be forced to
         // SEQUENTIAL when chapters depend on each other.
-        MarvinNodeDocument root = expandNodeWithMode("root", null, 0,
-                NodeStatus.DONE, "SEQUENTIAL");
+        MarvinNodeDocument root = expandNodeWithMode("root", null, 0, NodeStatus.DONE, "SEQUENTIAL");
         MarvinNodeDocument a = node("a", "root", 0, NodeStatus.RUNNING);
         MarvinNodeDocument b = node("b", "root", 1, NodeStatus.PENDING);
         stubTree("p", root, a, b);
@@ -258,8 +256,7 @@ class MarvinNodeServiceTest {
         stubTree("p", root, a, b);
 
         Map<String, Object> engineParams = Map.of(
-                "defaultExecutionMode", "PARALLEL",
-                "defaultExecutionModePerKind", Map.of("WORKER", "SEQUENTIAL"));
+                "defaultExecutionMode", "PARALLEL", "defaultExecutionModePerKind", Map.of("WORKER", "SEQUENTIAL"));
         assertThat(service.findNextActionableNode("p", engineParams)).isEmpty();
     }
 
@@ -267,8 +264,7 @@ class MarvinNodeServiceTest {
     void findNextActionable_perNodeOverride_winsOverRecipeDefault() {
         // taskSpec.executionMode on the node is the highest-priority
         // signal — ignores the recipe default.
-        MarvinNodeDocument root = planNodeWithMode("root", null, 0,
-                NodeStatus.DONE, "PARALLEL");
+        MarvinNodeDocument root = planNodeWithMode("root", null, 0, NodeStatus.DONE, "PARALLEL");
         MarvinNodeDocument a = node("a", "root", 0, NodeStatus.RUNNING);
         MarvinNodeDocument b = node("b", "root", 1, NodeStatus.PENDING);
         stubTree("p", root, a, b);
@@ -396,12 +392,10 @@ class MarvinNodeServiceTest {
         when(repository.findByProcessIdAndParentIdOrderByPositionAsc("p", "root"))
                 .thenReturn(List.of(anchor));
         // Echo whatever is saved so the returned id-less node round-trips.
-        when(repository.save(any(MarvinNodeDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(MarvinNodeDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         MarvinNodeDocument inserted = service.insertSiblingBefore(
-                "tenant", anchor,
-                new NodeSpec("approval gate", TaskKind.USER_INPUT, Map.of()));
+                "tenant", anchor, new NodeSpec("approval gate", TaskKind.USER_INPUT, Map.of()));
 
         // Anchor was bumped to position 1 and persisted.
         assertThat(anchor.getPosition()).isEqualTo(1);
@@ -421,21 +415,18 @@ class MarvinNodeServiceTest {
         MarvinNodeDocument later = node("l", "root", 2, NodeStatus.PENDING);
         when(repository.findByProcessIdAndParentIdOrderByPositionAsc("p", "root"))
                 .thenReturn(List.of(earlier, anchor, later));
-        when(repository.save(any(MarvinNodeDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(MarvinNodeDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        MarvinNodeDocument inserted = service.insertSiblingBefore(
-                "tenant", anchor,
-                new NodeSpec("g", TaskKind.WORKER, Map.of()));
+        MarvinNodeDocument inserted =
+                service.insertSiblingBefore("tenant", anchor, new NodeSpec("g", TaskKind.WORKER, Map.of()));
 
-        assertThat(earlier.getPosition()).isEqualTo(0);  // unchanged
-        assertThat(anchor.getPosition()).isEqualTo(2);   // bumped
-        assertThat(later.getPosition()).isEqualTo(3);    // bumped
+        assertThat(earlier.getPosition()).isEqualTo(0); // unchanged
+        assertThat(anchor.getPosition()).isEqualTo(2); // bumped
+        assertThat(later.getPosition()).isEqualTo(3); // bumped
         assertThat(inserted.getPosition()).isEqualTo(1); // anchor's old slot
 
         // saveAll was called for the two shifted siblings only.
-        ArgumentCaptor<List<MarvinNodeDocument>> shiftedCap =
-                ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<MarvinNodeDocument>> shiftedCap = ArgumentCaptor.forClass(List.class);
         verify(repository).saveAll(shiftedCap.capture());
         assertThat(shiftedCap.getValue()).containsExactly(anchor, later);
     }
@@ -443,22 +434,18 @@ class MarvinNodeServiceTest {
     @Test
     void insertSiblingBefore_topLevelAnchor_usesParentIdNullLookup() {
         MarvinNodeDocument anchor = node("root", null, 0, NodeStatus.PENDING);
-        when(repository.findByProcessIdAndParentIdIsNullOrderByPositionAsc("p"))
-                .thenReturn(List.of(anchor));
-        when(repository.save(any(MarvinNodeDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.findByProcessIdAndParentIdIsNullOrderByPositionAsc("p")).thenReturn(List.of(anchor));
+        when(repository.save(any(MarvinNodeDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         MarvinNodeDocument inserted = service.insertSiblingBefore(
-                "tenant", anchor,
-                new NodeSpec("g", TaskKind.WORKER, Map.of("recipe", "ford")));
+                "tenant", anchor, new NodeSpec("g", TaskKind.WORKER, Map.of("recipe", "ford")));
 
         assertThat(inserted.getParentId()).isNull();
         assertThat(inserted.getPosition()).isEqualTo(0);
         assertThat(anchor.getPosition()).isEqualTo(1);
         assertThat(inserted.getTaskSpec()).containsEntry("recipe", "ford");
         // The non-null sibling lookup must NOT have been used.
-        verify(repository, never())
-                .findByProcessIdAndParentIdOrderByPositionAsc(any(), any());
+        verify(repository, never()).findByProcessIdAndParentIdOrderByPositionAsc(any(), any());
     }
 
     @Test
@@ -466,15 +453,13 @@ class MarvinNodeServiceTest {
         MarvinNodeDocument anchor = node("a", "root", 0, NodeStatus.PENDING);
         when(repository.findByProcessIdAndParentIdOrderByPositionAsc("p", "root"))
                 .thenReturn(List.of(anchor));
-        when(repository.save(any(MarvinNodeDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(MarvinNodeDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Map<String, Object> caller = new LinkedHashMap<>();
         caller.put("recipe", "ford");
 
-        MarvinNodeDocument inserted = service.insertSiblingBefore(
-                "tenant", anchor,
-                new NodeSpec("g", TaskKind.WORKER, caller));
+        MarvinNodeDocument inserted =
+                service.insertSiblingBefore("tenant", anchor, new NodeSpec("g", TaskKind.WORKER, caller));
         // Caller mutates after the call — saved spec must remain untouched.
         caller.put("recipe", "different");
 
@@ -486,12 +471,10 @@ class MarvinNodeServiceTest {
         MarvinNodeDocument anchor = node("solo", "root", 5, NodeStatus.PENDING);
         when(repository.findByProcessIdAndParentIdOrderByPositionAsc("p", "root"))
                 .thenReturn(List.of(anchor));
-        when(repository.save(any(MarvinNodeDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(MarvinNodeDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        MarvinNodeDocument inserted = service.insertSiblingBefore(
-                "tenant", anchor,
-                new NodeSpec("g", TaskKind.WORKER, Map.of()));
+        MarvinNodeDocument inserted =
+                service.insertSiblingBefore("tenant", anchor, new NodeSpec("g", TaskKind.WORKER, Map.of()));
 
         // Anchor was the only sibling; it gets shifted to position 6 and
         // saveAll is called once with that single shifted sibling.
@@ -505,12 +488,10 @@ class MarvinNodeServiceTest {
     // ─── helpers ────────────────────────────────────────────────────────
 
     private void stubTree(String processId, MarvinNodeDocument... nodes) {
-        when(repository.findByProcessIdOrderByPositionAsc(processId))
-                .thenReturn(List.of(nodes));
+        when(repository.findByProcessIdOrderByPositionAsc(processId)).thenReturn(List.of(nodes));
     }
 
-    private static MarvinNodeDocument node(
-            String id, String parentId, int position, NodeStatus status) {
+    private static MarvinNodeDocument node(String id, String parentId, int position, NodeStatus status) {
         return MarvinNodeDocument.builder()
                 .id(id)
                 .processId("p")
@@ -522,8 +503,7 @@ class MarvinNodeServiceTest {
                 .build();
     }
 
-    private static MarvinNodeDocument planNode(
-            String id, String parentId, int position, NodeStatus status) {
+    private static MarvinNodeDocument planNode(String id, String parentId, int position, NodeStatus status) {
         return MarvinNodeDocument.builder()
                 .id(id)
                 .processId("p")
@@ -535,8 +515,7 @@ class MarvinNodeServiceTest {
                 .build();
     }
 
-    private static MarvinNodeDocument expandNode(
-            String id, String parentId, int position, NodeStatus status) {
+    private static MarvinNodeDocument expandNode(String id, String parentId, int position, NodeStatus status) {
         return MarvinNodeDocument.builder()
                 .id(id)
                 .processId("p")
@@ -549,8 +528,7 @@ class MarvinNodeServiceTest {
     }
 
     private static MarvinNodeDocument planNodeWithMode(
-            String id, String parentId, int position,
-            NodeStatus status, String executionMode) {
+            String id, String parentId, int position, NodeStatus status, String executionMode) {
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("executionMode", executionMode);
         return MarvinNodeDocument.builder()
@@ -566,8 +544,7 @@ class MarvinNodeServiceTest {
     }
 
     private static MarvinNodeDocument expandNodeWithMode(
-            String id, String parentId, int position,
-            NodeStatus status, String executionMode) {
+            String id, String parentId, int position, NodeStatus status, String executionMode) {
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("executionMode", executionMode);
         return MarvinNodeDocument.builder()

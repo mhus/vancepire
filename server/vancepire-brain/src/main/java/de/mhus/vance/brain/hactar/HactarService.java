@@ -102,8 +102,7 @@ public interface HactarService {
             if (tenantId == null || tenantId.isBlank()) {
                 throw new IllegalArgumentException("tenantId is required");
             }
-            callerAllowedTools = callerAllowedTools == null
-                    ? null : Set.copyOf(callerAllowedTools);
+            callerAllowedTools = callerAllowedTools == null ? null : Set.copyOf(callerAllowedTools);
         }
     }
 
@@ -111,10 +110,7 @@ public interface HactarService {
      * Validierungs-Ergebnis. {@code ok=true} ⇔ {@code issues} leer
      * (und keine Issue mit Severity ERROR vorhanden).
      */
-    record ValidationResult(
-            boolean ok,
-            List<ValidationIssue> issues,
-            Duration duration) {
+    record ValidationResult(boolean ok, List<ValidationIssue> issues, Duration duration) {
 
         public ValidationResult {
             issues = issues == null ? List.of() : List.copyOf(issues);
@@ -125,8 +121,7 @@ public interface HactarService {
             return new ValidationResult(true, List.of(), duration);
         }
 
-        public static ValidationResult fail(
-                List<ValidationIssue> issues, Duration duration) {
+        public static ValidationResult fail(List<ValidationIssue> issues, Duration duration) {
             return new ValidationResult(false, issues, duration);
         }
     }

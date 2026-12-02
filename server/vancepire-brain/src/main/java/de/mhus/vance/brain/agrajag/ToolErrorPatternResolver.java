@@ -55,11 +55,8 @@ public class ToolErrorPatternResolver {
      * pattern that matches an error wins.
      */
     public List<ToolErrorPattern> resolve(String tenantId, @Nullable String projectId) {
-        List<ToolErrorPattern> tenantLayer = loadDocumentLayer(
-                tenantId, HomeBootstrapService.TENANT_PROJECT_NAME);
-        List<ToolErrorPattern> projectLayer = projectId == null
-                ? List.of()
-                : loadDocumentLayer(tenantId, projectId);
+        List<ToolErrorPattern> tenantLayer = loadDocumentLayer(tenantId, HomeBootstrapService.TENANT_PROJECT_NAME);
+        List<ToolErrorPattern> projectLayer = projectId == null ? List.of() : loadDocumentLayer(tenantId, projectId);
         return merge(bundled, tenantLayer, projectLayer);
     }
 
@@ -72,13 +69,18 @@ public class ToolErrorPatternResolver {
 
     private List<ToolErrorPattern> loadDocumentLayer(String tenantId, String projectId) {
         try {
-            return documentService.findByPath(tenantId, projectId, DOCUMENT_PATH)
+            return documentService
+                    .findByPath(tenantId, projectId, DOCUMENT_PATH)
                     .map(documentService::readContent)
                     .map(this::parseText)
                     .orElse(List.of());
         } catch (RuntimeException e) {
-            log.warn("ToolErrorPatternResolver: failed to read '{}/{}' for tenant '{}': {}",
-                    projectId, DOCUMENT_PATH, tenantId, e.toString());
+            log.warn(
+                    "ToolErrorPatternResolver: failed to read '{}/{}' for tenant '{}': {}",
+                    projectId,
+                    DOCUMENT_PATH,
+                    tenantId,
+                    e.toString());
             return List.of();
         }
     }
@@ -91,9 +93,7 @@ public class ToolErrorPatternResolver {
      * fallback (id={@code fallback}, present in the bundled defaults).
      */
     static List<ToolErrorPattern> merge(
-            List<ToolErrorPattern> bundled,
-            List<ToolErrorPattern> tenant,
-            List<ToolErrorPattern> project) {
+            List<ToolErrorPattern> bundled, List<ToolErrorPattern> tenant, List<ToolErrorPattern> project) {
 
         // Start from a LinkedHashMap with bundled rules in their original order.
         LinkedHashMap<String, ToolErrorPattern> ordered = new LinkedHashMap<>();
@@ -105,9 +105,7 @@ public class ToolErrorPatternResolver {
         return new ArrayList<>(ordered.values());
     }
 
-    private static void applyLayer(
-            LinkedHashMap<String, ToolErrorPattern> ordered,
-            List<ToolErrorPattern> layer) {
+    private static void applyLayer(LinkedHashMap<String, ToolErrorPattern> ordered, List<ToolErrorPattern> layer) {
         for (ToolErrorPattern p : layer) {
             if (ordered.containsKey(p.getId())) {
                 // Replace in place — keep position.
@@ -143,8 +141,7 @@ public class ToolErrorPatternResolver {
             String body = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             return parseText(body);
         } catch (Exception e) {
-            log.error("ToolErrorPatternResolver: failed to read bundled '{}': {}",
-                    resource, e.toString(), e);
+            log.error("ToolErrorPatternResolver: failed to read bundled '{}': {}", resource, e.toString(), e);
             return List.of();
         }
     }
@@ -179,9 +176,11 @@ public class ToolErrorPatternResolver {
         if (hs instanceof Number n) b.httpStatus(n.intValue());
 
         Object range = match.get("httpStatusRange");
-        if (range instanceof List<?> r && r.size() == 2
-                && r.get(0) instanceof Number lo && r.get(1) instanceof Number hi) {
-            b.httpStatusRange(new int[]{lo.intValue(), hi.intValue()});
+        if (range instanceof List<?> r
+                && r.size() == 2
+                && r.get(0) instanceof Number lo
+                && r.get(1) instanceof Number hi) {
+            b.httpStatusRange(new int[] {lo.intValue(), hi.intValue()});
         }
 
         b.exceptionTypes(stringListOrNull(match.get("exceptionType")));
@@ -191,9 +190,10 @@ public class ToolErrorPatternResolver {
         b.signature(Objects.requireNonNullElse(stringOrNull(map.get("signature")), id));
 
         String classification = stringOrNull(map.get("classification"));
-        b.classification(classification == null
-                ? ToolHealthClassification.UNCLEAR
-                : ToolHealthClassification.valueOf(classification));
+        b.classification(
+                classification == null
+                        ? ToolHealthClassification.UNCLEAR
+                        : ToolHealthClassification.valueOf(classification));
 
         String cooldownStr = stringOrNull(map.get("cooldown"));
         if (cooldownStr != null) {

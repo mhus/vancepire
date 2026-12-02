@@ -37,8 +37,7 @@ public record MapDocument(
     }
 
     public static MapDocument empty() {
-        return new MapDocument("map", null,
-                new ArrayList<>(), new ArrayList<>(), new ArrayList<>(),
-                new LinkedHashMap<>());
+        return new MapDocument(
+                "map", null, new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new LinkedHashMap<>());
     }
 }

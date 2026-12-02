@@ -140,8 +140,7 @@ public class SchemaMigrationService {
      * source's test; here the merged set is sorted by id, which is what
      * makes the {@code YYYY-MM-DD_NNN} shape mandatory.
      */
-    private static Map<String, SchemaMigrationSource.Registered> index(
-            List<SchemaMigrationSource> sources) {
+    private static Map<String, SchemaMigrationSource.Registered> index(List<SchemaMigrationSource> sources) {
 
         if (sources.isEmpty()) {
             throw new SchemaMigrationException(
@@ -170,8 +169,10 @@ public class SchemaMigrationService {
                 byId.put(entry.id(), entry);
             }
         }
-        log.debug("Schema migrations: {} migration(s) from {} source(s): {}",
-                byId.size(), sources.size(),
+        log.debug(
+                "Schema migrations: {} migration(s) from {} source(s): {}",
+                byId.size(),
+                sources.size(),
                 sources.stream().map(SchemaMigrationSource::sourceName).toList());
         return byId;
     }
@@ -190,18 +191,21 @@ public class SchemaMigrationService {
         }
         SchemaMigrationReport report = runPending();
         if (report.noop()) {
-            log.debug("Schema migrations: nothing pending, database at version '{}' ({} declared)",
-                    report.version(), report.declared());
+            log.debug(
+                    "Schema migrations: nothing pending, database at version '{}' ({} declared)",
+                    report.version(),
+                    report.declared());
         } else if (report.baselined()) {
             // baseline() already logged the details at WARN.
-            log.info("Schema migrations: new database baselined at version '{}'{}",
+            log.info(
+                    "Schema migrations: new database baselined at version '{}'{}",
                     report.version(),
                     report.applied().isEmpty() ? "" : " — ran " + report.applied());
         } else if (report.appliedElsewhere()) {
             log.info("Schema migrations: brought to version '{}' by another server", report.version());
         } else {
-            log.info("Schema migrations: applied {} — database now at version '{}'",
-                    report.applied(), report.version());
+            log.info(
+                    "Schema migrations: applied {} — database now at version '{}'", report.applied(), report.version());
         }
     }
 
@@ -230,8 +234,7 @@ public class SchemaMigrationService {
         if (pending.isEmpty()) {
             return report(List.of(), current, false);
         }
-        log.info("Schema migrations: database at version '{}', {} pending: {}",
-                current, pending.size(), pending);
+        log.info("Schema migrations: database at version '{}', {} pending: {}", current, pending.size(), pending);
         return runLocked(pending);
     }
 
@@ -267,17 +270,19 @@ public class SchemaMigrationService {
     private SchemaMigrationReport baseline() {
         List<String> ids = List.copyOf(migrations.keySet());
         String version = ids.get(ids.size() - 1);
-        List<String> mustRun = ids.stream()
-                .filter(id -> migrations.get(id).runOnBaseline())
-                .toList();
+        List<String> mustRun =
+                ids.stream().filter(id -> migrations.get(id).runOnBaseline()).toList();
 
         List<String> applied = List.of();
         boolean byOtherInstance = false;
         if (!mustRun.isEmpty()) {
-            log.warn("Schema migrations: no marker found — baselining at version '{}', but {} "
+            log.warn(
+                    "Schema migrations: no marker found — baselining at version '{}', but {} "
                             + "migration(s) run anyway because skipping them on a pre-framework "
                             + "database could not be corrected later: {}",
-                    version, mustRun.size(), mustRun);
+                    version,
+                    mustRun.size(),
+                    mustRun);
             // Run before stamping: applyAll() skips anything at or below the
             // current version, and stamping first would put every id there.
             SchemaMigrationReport ran = runLocked(mustRun);
@@ -288,11 +293,14 @@ public class SchemaMigrationService {
             if (mustRun.contains(id)) continue;
             writeMarker(id, SchemaMigrationState.BASELINED, 0L, null);
         }
-        log.warn("Schema migrations: no marker found — treating this as a new database and "
+        log.warn(
+                "Schema migrations: no marker found — treating this as a new database and "
                         + "baselining it at version '{}' ({} of {} migration(s) marked BASELINED "
                         + "without running). If this database actually predates the migration "
                         + "framework, the skipped ones have NOT been applied.",
-                version, ids.size() - mustRun.size(), ids.size());
+                version,
+                ids.size() - mustRun.size(),
+                ids.size());
         return new SchemaMigrationReport(applied, migrations.size(), version, byOtherInstance, true);
     }
 
@@ -336,8 +344,7 @@ public class SchemaMigrationService {
         List<String> applied = new ArrayList<>();
         for (String id : planned) {
             if (id.compareTo(current) <= 0) {
-                log.debug("Schema migration '{}': covered by version '{}' already, skipping",
-                        id, current);
+                log.debug("Schema migration '{}': covered by version '{}' already, skipping", id, current);
                 continue;
             }
             // The lease is renewed between migrations, not before the first one
@@ -373,11 +380,12 @@ public class SchemaMigrationService {
             try {
                 writeMarker(id, SchemaMigrationState.FAILED, durationMs, describe(e));
             } catch (RuntimeException markerFailure) {
-                log.error("Schema migration '{}' failed and its FAILED marker could not be written: {}",
-                        id, markerFailure.getMessage());
+                log.error(
+                        "Schema migration '{}' failed and its FAILED marker could not be written: {}",
+                        id,
+                        markerFailure.getMessage());
             }
-            throw new SchemaMigrationException(
-                    "Schema migration '" + id + "' failed after " + durationMs + "ms", e);
+            throw new SchemaMigrationException("Schema migration '" + id + "' failed after " + durationMs + "ms", e);
         }
         long durationMs = elapsedMs(startedNanos);
         // Deliberately not swallowed: an unwritten APPLIED marker means the
@@ -462,10 +470,12 @@ public class SchemaMigrationService {
                 .sorted()
                 .toList();
         if (!unknown.isEmpty()) {
-            log.warn("Schema migrations: the database has {} applied migration(s) this build does "
+            log.warn(
+                    "Schema migrations: the database has {} applied migration(s) this build does "
                             + "not know: {}. Expected right after a rollback — the data was migrated "
                             + "by a newer build.",
-                    unknown.size(), unknown);
+                    unknown.size(),
+                    unknown);
         }
     }
 
@@ -481,16 +491,19 @@ public class SchemaMigrationService {
                 .filter(id -> !isDone(markers.get(id)))
                 .toList();
         if (!skipped.isEmpty()) {
-            log.warn("Schema migrations: {} registered migration(s) sit below the current database "
+            log.warn(
+                    "Schema migrations: {} registered migration(s) sit below the current database "
                             + "version '{}' and were never applied: {}. They will NOT run — the "
                             + "version model is linear. Re-register them with an id above '{}' if "
                             + "they are still needed.",
-                    skipped.size(), current, skipped, current);
+                    skipped.size(),
+                    current,
+                    skipped,
+                    current);
         }
     }
 
-    private void writeMarker(
-            String id, SchemaMigrationState state, long durationMs, @Nullable String error) {
+    private void writeMarker(String id, SchemaMigrationState state, long durationMs, @Nullable String error) {
         SchemaMigrationSource.Registered registered = migrations.get(id);
         mongoTemplate.save(SchemaMigrationDocument.builder()
                 .id(id)
@@ -503,10 +516,8 @@ public class SchemaMigrationService {
                 .build());
     }
 
-    private SchemaMigrationReport report(
-            List<String> applied, String version, boolean appliedElsewhere) {
-        return new SchemaMigrationReport(
-                applied, migrations.size(), version, appliedElsewhere, false);
+    private SchemaMigrationReport report(List<String> applied, String version, boolean appliedElsewhere) {
+        return new SchemaMigrationReport(applied, migrations.size(), version, appliedElsewhere, false);
     }
 
     // ─── helpers ────────────────────────────────────────────────────
@@ -528,8 +539,7 @@ public class SchemaMigrationService {
     }
 
     private static String describe(RuntimeException e) {
-        return e.getClass().getSimpleName()
-                + (StringUtils.isBlank(e.getMessage()) ? "" : ": " + e.getMessage());
+        return e.getClass().getSimpleName() + (StringUtils.isBlank(e.getMessage()) ? "" : ": " + e.getMessage());
     }
 
     private static void sleep(Duration duration) {
@@ -537,8 +547,7 @@ public class SchemaMigrationService {
             Thread.sleep(Math.max(1L, duration.toMillis()));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new SchemaMigrationException(
-                    "Interrupted while waiting for the schema-migration lock", e);
+            throw new SchemaMigrationException("Interrupted while waiting for the schema-migration lock", e);
         }
     }
 }

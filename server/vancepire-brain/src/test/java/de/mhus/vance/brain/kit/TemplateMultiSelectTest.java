@@ -210,9 +210,7 @@ class TemplateMultiSelectTest {
                 null,
                 true,
                 null,
-                List.of(
-                        new TemplateChoice("jira", null, false),
-                        new TemplateChoice("confluence", null, false)),
+                List.of(new TemplateChoice("jira", null, false), new TemplateChoice("confluence", null, false)),
                 TemplateInputTarget.documentInline());
         TemplateDerived derived = new TemplateDerived(
                 "oauth_scopes",
@@ -228,18 +226,18 @@ class TemplateMultiSelectTest {
         // User selected confluence then jira — but the evaluator iterates in
         // the input's declared choice order, so the resulting list is stable
         // regardless of click order.
-        Map<String, String> sanitised = Map.of(
-                "features", TemplateApplier.renderJsonStringArray(List.of("confluence", "jira")));
+        Map<String, String> sanitised =
+                Map.of("features", TemplateApplier.renderJsonStringArray(List.of("confluence", "jira")));
 
-        Map<String, List<String>> out = TemplateApplier.evaluateDerived(
-                List.of(derived), sanitised, byName);
+        Map<String, List<String>> out = TemplateApplier.evaluateDerived(List.of(derived), sanitised, byName);
 
-        assertThat(out.get("oauth_scopes")).containsExactly(
-                "read:me",                          // from base
-                "offline_access",                   // from base
-                "read:jira-work",                   // jira (declared first)
-                "write:jira-work",
-                                                    // jira's "read:me" deduped
-                "read:confluence-content.all");     // confluence
+        assertThat(out.get("oauth_scopes"))
+                .containsExactly(
+                        "read:me", // from base
+                        "offline_access", // from base
+                        "read:jira-work", // jira (declared first)
+                        "write:jira-work",
+                        // jira's "read:me" deduped
+                        "read:confluence-content.all"); // confluence
     }
 }

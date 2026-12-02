@@ -29,8 +29,7 @@ class AgeCipherTest {
     void decryptsGoAgeX25519File() {
         String armored = read("age/hello-x25519.age");
 
-        String plaintext = AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(fixtureIdentity), List.of()));
+        String plaintext = AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(fixtureIdentity), List.of()));
 
         assertThat(plaintext).isEqualTo("Hello, age fixture!\n");
     }
@@ -40,8 +39,7 @@ class AgeCipherTest {
         String armored = read("age/markdown-x25519.age");
         String expected = read("age/markdown-source.md");
 
-        String plaintext = AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(fixtureIdentity), List.of()));
+        String plaintext = AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(fixtureIdentity), List.of()));
 
         assertThat(plaintext).isEqualTo(expected);
     }
@@ -50,8 +48,8 @@ class AgeCipherTest {
     void decryptsGoAgePassphraseFile() {
         String armored = read("age/hello-passphrase.age");
 
-        String plaintext = AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(), List.of("vance-fixture-passphrase-2026")));
+        String plaintext =
+                AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(), List.of("vance-fixture-passphrase-2026")));
 
         assertThat(plaintext).isEqualTo(PASSPHRASE_FIXTURE_TEXT);
     }
@@ -64,8 +62,7 @@ class AgeCipherTest {
 
         String armored = AgeCipher.encryptArmored("# Geheim 🔐\n", List.of(pair.recipient()));
 
-        assertThat(AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(pair.identity()), List.of())))
+        assertThat(AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(pair.identity()), List.of())))
                 .isEqualTo("# Geheim 🔐\n");
     }
 
@@ -75,8 +72,7 @@ class AgeCipherTest {
 
         String armored = AgeCipher.encryptArmored("", List.of(pair.recipient()));
 
-        assertThat(AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(pair.identity()), List.of())))
+        assertThat(AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(pair.identity()), List.of())))
                 .isEmpty();
     }
 
@@ -87,10 +83,10 @@ class AgeCipherTest {
 
         String armored = AgeCipher.encryptArmored("shared", List.of(a.recipient(), b.recipient()));
 
-        assertThat(AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(a.identity()), List.of()))).isEqualTo("shared");
-        assertThat(AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(b.identity()), List.of()))).isEqualTo("shared");
+        assertThat(AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(a.identity()), List.of())))
+                .isEqualTo("shared");
+        assertThat(AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(b.identity()), List.of())))
+                .isEqualTo("shared");
     }
 
     @Test
@@ -100,8 +96,8 @@ class AgeCipherTest {
 
         String armored = AgeCipher.encryptArmored("mixed keys", List.of(right.recipient()));
 
-        assertThat(AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(wrong.identity(), right.identity()), List.of())))
+        assertThat(AgeCipher.decryptArmored(
+                        armored, new AgeSecrets(List.of(wrong.identity(), right.identity()), List.of())))
                 .isEqualTo("mixed keys");
     }
 
@@ -109,8 +105,7 @@ class AgeCipherTest {
     void roundTripsPassphraseEncryption() {
         String armored = AgeCipher.encryptArmoredWithPassphrase("pw secret", "correct-horse");
 
-        assertThat(AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(), List.of("correct-horse"))))
+        assertThat(AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(), List.of("correct-horse"))))
                 .isEqualTo("pw secret");
     }
 
@@ -121,8 +116,8 @@ class AgeCipherTest {
         String armored = read("age/hello-x25519.age");
         AgeKeys.AgeKeyPair stranger = AgeKeys.generateKeyPair();
 
-        assertThatThrownBy(() -> AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(stranger.identity()), List.of())))
+        assertThatThrownBy(() ->
+                        AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(stranger.identity()), List.of())))
                 .isInstanceOf(AgeNoKeyMatchException.class);
     }
 
@@ -130,8 +125,8 @@ class AgeCipherTest {
     void wrongPassphraseIsNoKeyMatch() {
         String armored = read("age/hello-passphrase.age");
 
-        assertThatThrownBy(() -> AgeCipher.decryptArmored(armored,
-                new AgeSecrets(List.of(), List.of("wrong-passphrase"))))
+        assertThatThrownBy(
+                        () -> AgeCipher.decryptArmored(armored, new AgeSecrets(List.of(), List.of("wrong-passphrase"))))
                 .isInstanceOf(AgeNoKeyMatchException.class);
     }
 
@@ -145,8 +140,8 @@ class AgeCipherTest {
 
     @Test
     void nonArmorTextIsAgeArmorException() {
-        assertThatThrownBy(() -> AgeCipher.decryptArmored("# not age",
-                new AgeSecrets(List.of(fixtureIdentity), List.of())))
+        assertThatThrownBy(() ->
+                        AgeCipher.decryptArmored("# not age", new AgeSecrets(List.of(fixtureIdentity), List.of())))
                 .isInstanceOf(AgeArmorException.class);
     }
 
@@ -155,8 +150,7 @@ class AgeCipherTest {
         assertThatThrownBy(() -> AgeCipher.encryptArmored("x", List.of("age1notreal")))
                 .isInstanceOf(AgeCryptoException.class)
                 .hasMessageContaining("recipient");
-        assertThatThrownBy(() -> AgeCipher.encryptArmored("x", List.of()))
-                .isInstanceOf(AgeCryptoException.class);
+        assertThatThrownBy(() -> AgeCipher.encryptArmored("x", List.of())).isInstanceOf(AgeCryptoException.class);
     }
 
     // ───────────────────── helpers ─────────────────────

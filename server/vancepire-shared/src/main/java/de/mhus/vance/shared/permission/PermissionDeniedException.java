@@ -26,7 +26,7 @@ public class PermissionDeniedException extends RuntimeException {
     }
 
     private static String buildMessage(SecurityContext subject, Resource resource, Action action) {
-        return "subject=%s:%s tenant=%s denied %s on %s".formatted(
-                subject.subjectType(), subject.subjectId(), subject.tenantId(), action, resource);
+        return "subject=%s:%s tenant=%s denied %s on %s"
+                .formatted(subject.subjectType(), subject.subjectId(), subject.tenantId(), action, resource);
     }
 }

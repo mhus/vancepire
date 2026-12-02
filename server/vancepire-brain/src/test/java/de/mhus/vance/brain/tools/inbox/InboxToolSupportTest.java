@@ -63,8 +63,7 @@ class InboxToolSupportTest {
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("no user bound");
 
-        assertThatThrownBy(() -> support.ownerOrThrow(ctx("  ")))
-                .isInstanceOf(ToolException.class);
+        assertThatThrownBy(() -> support.ownerOrThrow(ctx("  "))).isInstanceOf(ToolException.class);
     }
 
     @Test
@@ -74,8 +73,7 @@ class InboxToolSupportTest {
 
     @Test
     void loadVisible_withoutUser_neverQueries() {
-        assertThatThrownBy(() -> support.loadVisible(TENANT, "t1", ctx(null)))
-                .isInstanceOf(ToolException.class);
+        assertThatThrownBy(() -> support.loadVisible(TENANT, "t1", ctx(null))).isInstanceOf(ToolException.class);
 
         verify(threads, never()).findById(any(), any());
     }
@@ -84,7 +82,10 @@ class InboxToolSupportTest {
     void loadVisible_absentThread_saysTheSameAsAnInvisibleOne() {
         when(threads.findById(TENANT, "t1")).thenReturn(Optional.empty());
         MaximegalonDocument other = MaximegalonDocument.builder()
-                .id("t2").tenantId(TENANT).assignedToUserId("someone.else").build();
+                .id("t2")
+                .tenantId(TENANT)
+                .assignedToUserId("someone.else")
+                .build();
         when(threads.findById(TENANT, "t2")).thenReturn(Optional.of(other));
         when(permissionService.check(any(), any(), any())).thenReturn(false);
         when(authz.maySee(any(), any(), any())).thenReturn(false);
@@ -103,7 +104,10 @@ class InboxToolSupportTest {
         // provider knows about, so the document check has to be able to let them
         // through after the provider said no.
         MaximegalonDocument doc = MaximegalonDocument.builder()
-                .id("t1").tenantId(TENANT).assignedToUserId("someone.else").build();
+                .id("t1")
+                .tenantId(TENANT)
+                .assignedToUserId("someone.else")
+                .build();
         when(threads.findById(TENANT, "t1")).thenReturn(Optional.of(doc));
         when(permissionService.check(any(), any(), any())).thenReturn(false);
         when(authz.maySee(TENANT, "wile.coyote", doc)).thenReturn(true);
@@ -114,7 +118,10 @@ class InboxToolSupportTest {
     @Test
     void loadVisible_providerGrant_shortCircuitsTheDocumentCheck() {
         MaximegalonDocument doc = MaximegalonDocument.builder()
-                .id("t1").tenantId(TENANT).assignedToUserId("wile.coyote").build();
+                .id("t1")
+                .tenantId(TENANT)
+                .assignedToUserId("wile.coyote")
+                .build();
         when(threads.findById(TENANT, "t1")).thenReturn(Optional.of(doc));
         when(permissionService.check(any(), any(), any())).thenReturn(true);
 

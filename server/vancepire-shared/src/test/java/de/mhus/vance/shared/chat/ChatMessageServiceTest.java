@@ -23,8 +23,8 @@ class ChatMessageServiceTest {
     private final SessionService sessionService = mock(SessionService.class);
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
 
-    private final ChatMessageService service = new ChatMessageService(
-            repository, mongoTemplate, sessionService, eventPublisher);
+    private final ChatMessageService service =
+            new ChatMessageService(repository, mongoTemplate, sessionService, eventPublisher);
 
     @Test
     void searchContentByText_returnsEmpty_forEmptySessionSet_withoutQuerying() {
@@ -38,8 +38,7 @@ class ChatMessageServiceTest {
         when(mongoTemplate.find(any(Query.class), eq(ChatMessageDocument.class)))
                 .thenReturn(List.of(hit));
 
-        List<ChatMessageDocument> result =
-                service.searchContentByText("acme", Set.of("s-1"), "match", 10);
+        List<ChatMessageDocument> result = service.searchContentByText("acme", Set.of("s-1"), "match", 10);
 
         assertThat(result).containsExactly(hit);
         // Text index found something → the regex fallback must NOT run.
@@ -48,13 +47,13 @@ class ChatMessageServiceTest {
 
     @Test
     void searchContentByText_fallsBackToRegex_whenTextIndexEmpty() {
-        ChatMessageDocument regexHit = ChatMessageDocument.builder().content("Hi").build();
+        ChatMessageDocument regexHit =
+                ChatMessageDocument.builder().content("Hi").build();
         when(mongoTemplate.find(any(Query.class), eq(ChatMessageDocument.class)))
-                .thenReturn(List.of())        // text index: nothing
+                .thenReturn(List.of()) // text index: nothing
                 .thenReturn(List.of(regexHit)); // regex fallback: hit
 
-        List<ChatMessageDocument> result =
-                service.searchContentByText("acme", Set.of("s-1"), "Hi", 10);
+        List<ChatMessageDocument> result = service.searchContentByText("acme", Set.of("s-1"), "Hi", 10);
 
         assertThat(result).containsExactly(regexHit);
         // Two queries: text index, then the regex fallback.

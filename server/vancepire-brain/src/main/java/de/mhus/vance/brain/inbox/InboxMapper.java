@@ -73,9 +73,12 @@ public final class InboxMapper {
                 // hand: "not asked for" and "none" are different answers, and
                 // a listing that showed "0 replies" for the former would be
                 // lying about every thread with a discussion.
-                .messageCount(messageCount != null
-                        ? messageCount
-                        : (d.getMessages() == null ? null : d.getMessages().size()))
+                .messageCount(
+                        messageCount != null
+                                ? messageCount
+                                : (d.getMessages() == null
+                                        ? null
+                                        : d.getMessages().size()))
                 .build();
     }
 
@@ -83,8 +86,7 @@ public final class InboxMapper {
         return source == null ? new ArrayList<>() : new ArrayList<>(source);
     }
 
-    private static List<MaximegalonMessageDto> toMessageDtos(
-            @Nullable List<MaximegalonMessage> messages) {
+    private static List<MaximegalonMessageDto> toMessageDtos(@Nullable List<MaximegalonMessage> messages) {
         if (messages == null) return new ArrayList<>();
         List<MaximegalonMessageDto> result = new ArrayList<>(messages.size());
         for (MaximegalonMessage m : messages) {
@@ -101,8 +103,7 @@ public final class InboxMapper {
         return result;
     }
 
-    private static List<MaximegalonReactionDto> toReactionDtos(
-            @Nullable List<MaximegalonReaction> reactions) {
+    private static List<MaximegalonReactionDto> toReactionDtos(@Nullable List<MaximegalonReaction> reactions) {
         if (reactions == null) return new ArrayList<>();
         List<MaximegalonReactionDto> result = new ArrayList<>(reactions.size());
         for (MaximegalonReaction r : reactions) {
@@ -123,10 +124,7 @@ public final class InboxMapper {
      * messages were projected out. Ids missing from {@code messageCounts}
      * keep a {@code null} count.
      */
-    public static List<MaximegalonDto> toDtos(
-            List<MaximegalonDocument> docs, Map<String, Integer> messageCounts) {
-        return docs.stream()
-                .map(d -> toDto(d, messageCounts.get(d.getId())))
-                .toList();
+    public static List<MaximegalonDto> toDtos(List<MaximegalonDocument> docs, Map<String, Integer> messageCounts) {
+        return docs.stream().map(d -> toDto(d, messageCounts.get(d.getId()))).toList();
     }
 }

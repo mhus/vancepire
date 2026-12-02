@@ -34,9 +34,7 @@ class EngineCommandParseTest {
 
     @Test
     void parse_blankOrSlashOnly_throws() {
-        assertThatThrownBy(() -> EngineCommand.parse(""))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> EngineCommand.parse("//"))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> EngineCommand.parse("")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> EngineCommand.parse("//")).isInstanceOf(IllegalArgumentException.class);
     }
 }

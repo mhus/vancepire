@@ -6,15 +6,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.mhus.vance.api.action.TriggerKind;
 import de.mhus.vance.api.thinkprocess.CloseReason;
 import de.mhus.vance.api.thinkprocess.ThinkProcessStatus;
-import de.mhus.vance.api.action.TriggerKind;
-import de.mhus.vance.shared.thinkprocess.TriggerOrigin;
-import org.jspecify.annotations.Nullable;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessStatusChangedEvent;
+import de.mhus.vance.shared.thinkprocess.TriggerOrigin;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -38,15 +38,17 @@ class UrsaHookProcessLifecycleListenerTest {
         listener = new UrsaHookProcessLifecycleListener(publisher, thinkProcessService);
     }
 
-    private ThinkProcessDocument closed(
-            String id, CloseReason reason, @Nullable TriggerKind triggerKind) {
+    private ThinkProcessDocument closed(String id, CloseReason reason, @Nullable TriggerKind triggerKind) {
         ThinkProcessDocument doc = ThinkProcessDocument.builder()
-                .tenantId("acme").sessionId("s-1").name(id)
+                .tenantId("acme")
+                .sessionId("s-1")
+                .name(id)
                 .status(ThinkProcessStatus.CLOSED)
                 .closeReason(reason)
-                .triggerOrigin(triggerKind == null
-                        ? null
-                        : TriggerOrigin.builder().kind(triggerKind).build())
+                .triggerOrigin(
+                        triggerKind == null
+                                ? null
+                                : TriggerOrigin.builder().kind(triggerKind).build())
                 .build();
         doc.setId(id);
         return doc;
@@ -54,8 +56,7 @@ class UrsaHookProcessLifecycleListenerTest {
 
     private ThinkProcessStatusChangedEvent closedEvent(String id) {
         return new ThinkProcessStatusChangedEvent(
-                id, "acme", "s-1", null,
-                ThinkProcessStatus.RUNNING, ThinkProcessStatus.CLOSED);
+                id, "acme", "s-1", null, ThinkProcessStatus.RUNNING, ThinkProcessStatus.CLOSED);
     }
 
     @Test

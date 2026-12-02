@@ -26,8 +26,7 @@ class ToolInterruptCheckerTest {
         when(svc.isHaltRequested("p1")).thenReturn(true);
 
         assertThat(checker.isHalted("p1")).isTrue();
-        assertThatThrownBy(() -> checker.throwIfHalted("p1"))
-                .isInstanceOf(ToolInterruptedException.class);
+        assertThatThrownBy(() -> checker.throwIfHalted("p1")).isInstanceOf(ToolInterruptedException.class);
     }
 
     @Test

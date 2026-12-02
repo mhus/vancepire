@@ -41,7 +41,8 @@ final class SlartibartfastPhases {
      *  one stated criterion, one inferred-convention criterion
      *  (high-confidence, will pass through CONFIRMING). */
     static void stubFraming(ArchitectState state) {
-        Rationale conv = appendRationale(state,
+        Rationale conv = appendRationale(
+                state,
                 "rt-stub-conv",
                 "[stub] convention: produced content gets persisted",
                 List.of(),
@@ -70,7 +71,9 @@ final class SlartibartfastPhases {
                 .build();
         state.setGoal(goal);
 
-        appendIteration(state, ArchitectStatus.FRAMING,
+        appendIteration(
+                state,
+                ArchitectStatus.FRAMING,
                 "user-description=" + abbrev(state.getUserDescription(), 60),
                 "1 stated, 1 assumed (conf=0.95)");
     }
@@ -82,7 +85,9 @@ final class SlartibartfastPhases {
         // Stub doesn't transform criteria — they pass through as
         // emitted by FRAMING. Real impl flips low-confidence ones
         // to USER_CONFIRMED after inbox response.
-        appendIteration(state, ArchitectStatus.CONFIRMING,
+        appendIteration(
+                state,
+                ArchitectStatus.CONFIRMING,
                 summariseAssumedConfidence(state),
                 "[stub] all assumed criteria passed through (high-conf)");
     }
@@ -91,7 +96,8 @@ final class SlartibartfastPhases {
      *  rationale. Real GATHERING (M2) calls manual_list / manual_read
      *  and records why each source was consulted. */
     static void stubGathering(ArchitectState state) {
-        Rationale gather = appendRationale(state,
+        Rationale gather = appendRationale(
+                state,
                 "rt-stub-gather",
                 "[stub] no real manuals consulted; default fallback source",
                 List.of(),
@@ -108,16 +114,15 @@ final class SlartibartfastPhases {
         sources.add(source);
         state.setEvidenceSources(sources);
 
-        appendIteration(state, ArchitectStatus.GATHERING,
-                "0 manuals to consult",
-                "1 fallback source");
+        appendIteration(state, ArchitectStatus.GATHERING, "0 manuals to consult", "1 fallback source");
     }
 
     /** Append one synthetic claim. Real CLASSIFYING (M3) tags
      *  every paragraph of every source as
      *  FACT/EXAMPLE/OPINION/OUTDATED with per-claim rationale. */
     static void stubClassifying(ArchitectState state) {
-        Rationale classRat = appendRationale(state,
+        Rationale classRat = appendRationale(
+                state,
                 "rt-stub-class",
                 "[stub] default OPINION since no real classification done",
                 List.of("ev1"),
@@ -134,9 +139,8 @@ final class SlartibartfastPhases {
         claims.add(claim);
         state.setEvidenceClaims(claims);
 
-        appendIteration(state, ArchitectStatus.CLASSIFYING,
-                state.getEvidenceSources().size() + " sources",
-                "1 OPINION claim");
+        appendIteration(
+                state, ArchitectStatus.CLASSIFYING, state.getEvidenceSources().size() + " sources", "1 OPINION claim");
     }
 
     /** Append one trivially-supported subgoal + decomposition
@@ -144,7 +148,8 @@ final class SlartibartfastPhases {
      *  to claims and an overall rationale for the decomposition
      *  shape. */
     static void stubDecomposing(ArchitectState state) {
-        Rationale decompRat = appendRationale(state,
+        Rationale decompRat = appendRationale(
+                state,
                 "rt-stub-decomp",
                 "[stub] single placeholder subgoal — real planner emits N",
                 List.of(),
@@ -162,9 +167,10 @@ final class SlartibartfastPhases {
         subgoals.add(subgoal);
         state.setSubgoals(subgoals);
 
-        appendIteration(state, ArchitectStatus.DECOMPOSING,
-                state.getEvidenceClaims().size() + " claims, "
-                        + countCriteria(state) + " criteria",
+        appendIteration(
+                state,
+                ArchitectStatus.DECOMPOSING,
+                state.getEvidenceClaims().size() + " claims, " + countCriteria(state) + " criteria",
                 "1 subgoal (non-speculative)");
     }
 
@@ -179,14 +185,13 @@ final class SlartibartfastPhases {
                 .build();
         state.setValidationReport(List.of(check));
 
-        appendIteration(state, ArchitectStatus.BINDING,
-                state.getSubgoals().size() + " subgoals",
-                "[stub] always-pass");
+        appendIteration(state, ArchitectStatus.BINDING, state.getSubgoals().size() + " subgoals", "[stub] always-pass");
     }
 
     /** Stub recipe draft — minimal valid YAML, no real planning. */
     static void stubProposing(ArchitectState state) {
-        Rationale shape = appendRationale(state,
+        Rationale shape = appendRationale(
+                state,
                 "rt-stub-shape",
                 "[stub] minimal one-phase shape — real planner picks template",
                 List.of(),
@@ -205,7 +210,9 @@ final class SlartibartfastPhases {
                 .build();
         state.setProposedRecipe(draft);
 
-        appendIteration(state, ArchitectStatus.PROPOSING,
+        appendIteration(
+                state,
+                ArchitectStatus.PROPOSING,
                 "subgoals=" + state.getSubgoals().size(),
                 "1 recipe-draft, conf=" + draft.getConfidence());
     }
@@ -223,10 +230,13 @@ final class SlartibartfastPhases {
         report.add(check);
         state.setValidationReport(report);
 
-        appendIteration(state, ArchitectStatus.VALIDATING,
+        appendIteration(
+                state,
+                ArchitectStatus.VALIDATING,
                 "draft.confidence="
                         + (state.getProposedRecipe() == null
-                                ? "n/a" : state.getProposedRecipe().getConfidence()),
+                                ? "n/a"
+                                : state.getProposedRecipe().getConfidence()),
                 "[stub] always-pass");
     }
 
@@ -241,28 +251,32 @@ final class SlartibartfastPhases {
         TerminationRationale term = TerminationRationale.builder()
                 .passedChecks(state.getValidationReport().stream()
                         .filter(ValidationCheck::isPassed)
-                        .map(ValidationCheck::getRule).toList())
-                .statedCriteriaSatisfied(state.getGoal() == null
-                        ? List.of()
-                        : state.getGoal().getStatedCriteria().stream()
-                                .map(Criterion::getId).toList())
-                .assumedCriteriaTakenForGranted(state.getGoal() == null
-                        ? List.of()
-                        : state.getGoal().getAssumedCriteria().stream()
-                                .filter(c -> c.getConfidence()
-                                        >= state.getConfirmationThreshold())
-                                .map(Criterion::getId).toList())
+                        .map(ValidationCheck::getRule)
+                        .toList())
+                .statedCriteriaSatisfied(
+                        state.getGoal() == null
+                                ? List.of()
+                                : state.getGoal().getStatedCriteria().stream()
+                                        .map(Criterion::getId)
+                                        .toList())
+                .assumedCriteriaTakenForGranted(
+                        state.getGoal() == null
+                                ? List.of()
+                                : state.getGoal().getAssumedCriteria().stream()
+                                        .filter(c -> c.getConfidence() >= state.getConfirmationThreshold())
+                                        .map(Criterion::getId)
+                                        .toList())
                 .evidenceCoverage(1.0 - speculativeRatio(state))
                 .iterationCount(state.getIterations().size() + 1)
                 .recoveryEvents(state.getRecoveryCount())
-                .finalConfidence(state.getProposedRecipe() == null
-                        ? 0.0 : state.getProposedRecipe().getConfidence())
+                .finalConfidence(
+                        state.getProposedRecipe() == null
+                                ? 0.0
+                                : state.getProposedRecipe().getConfidence())
                 .build();
         state.setTerminationRationale(term);
 
-        appendIteration(state, ArchitectStatus.PERSISTING,
-                "recipe-draft ready",
-                "wrote " + path);
+        appendIteration(state, ArchitectStatus.PERSISTING, "recipe-draft ready", "wrote " + path);
     }
 
     // ──────────────────── helpers ────────────────────
@@ -275,11 +289,7 @@ final class SlartibartfastPhases {
      * don't collide.
      */
     private static Rationale appendRationale(
-            ArchitectState state,
-            String idBase,
-            String text,
-            List<String> sourceRefs,
-            ArchitectStatus inferredAt) {
+            ArchitectState state, String idBase, String text, List<String> sourceRefs, ArchitectStatus inferredAt) {
         String id = idBase + "-" + (state.getRationales().size() + 1);
         Rationale r = Rationale.builder()
                 .id(id)
@@ -294,12 +304,11 @@ final class SlartibartfastPhases {
     }
 
     private static void appendIteration(
-            ArchitectState state,
-            ArchitectStatus phase,
-            String inputSummary,
-            String outputSummary) {
+            ArchitectState state, ArchitectStatus phase, String inputSummary, String outputSummary) {
         int attempt = (int) state.getIterations().stream()
-                .filter(it -> it.getPhase() == phase).count() + 1;
+                        .filter(it -> it.getPhase() == phase)
+                        .count()
+                + 1;
         PhaseIteration it = PhaseIteration.builder()
                 .iteration(attempt)
                 .phase(phase)

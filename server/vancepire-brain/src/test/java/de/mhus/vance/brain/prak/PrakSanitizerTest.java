@@ -36,11 +36,10 @@ class PrakSanitizerTest {
 
     @Test
     void evidenceValidation_dropsItemsWithFullyHalluzinatedEvidence() {
-        EvaluationOutput in = output(item("evt-1", 0.9,
-                List.of(ev("msg-ghost-1"), ev("msg-ghost-2"))));
+        EvaluationOutput in = output(item("evt-1", 0.9, List.of(ev("msg-ghost-1"), ev("msg-ghost-2"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-real-1", "msg-real-2"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res =
+                sanitizer.sanitize(in, context(Set.of("msg-real-1", "msg-real-2"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).isEmpty();
         assertThat(res.metrics().droppedNoEvidence()).isEqualTo(1);
@@ -48,11 +47,9 @@ class PrakSanitizerTest {
 
     @Test
     void evidenceValidation_penalisesConfidenceForPartialHalluzination() {
-        EvaluationOutput in = output(item("evt-1", 1.0,
-                List.of(ev("msg-real-1"), ev("msg-ghost"))));
+        EvaluationOutput in = output(item("evt-1", 1.0, List.of(ev("msg-real-1"), ev("msg-ghost"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-real-1"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-real-1"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(1);
         assertThat(res.output().items().get(0).confidence())
@@ -67,11 +64,9 @@ class PrakSanitizerTest {
     void evidenceValidation_skippedWhenContextHasNoTurnIds() {
         // AutoDream-aggregation operates on ARCHIVED_CHATs, not raw turns —
         // evidence ids don't have to match a chat-turn set.
-        EvaluationOutput in = output(item("evt-1", 0.9,
-                List.of(ev("archived-chat-id-7"))));
+        EvaluationOutput in = output(item("evt-1", 0.9, List.of(ev("archived-chat-id-7"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of(), 0, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of(), 0, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(1);
         assertThat(res.metrics().droppedNoEvidence()).isZero();
@@ -85,8 +80,7 @@ class PrakSanitizerTest {
         // exclusively at unknown ids get dropped.
         EvaluationOutput in = output(item("evt-1", 0.9, List.of()));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-1"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-1"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(1);
     }
@@ -95,12 +89,10 @@ class PrakSanitizerTest {
 
     @Test
     void confidenceFloor_dropsItemsBelowThreshold() {
-        EvaluationOutput in = output(
-                item("evt-1", 0.9, List.of(ev("msg-1"))),
-                item("evt-2", 0.5, List.of(ev("msg-1"))));
+        EvaluationOutput in =
+                output(item("evt-1", 0.9, List.of(ev("msg-1"))), item("evt-2", 0.5, List.of(ev("msg-1"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-1"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-1"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(1);
         assertThat(res.output().items().get(0).id()).isEqualTo("evt-1");
@@ -111,11 +103,9 @@ class PrakSanitizerTest {
     void confidenceFloor_appliesAfterPartialPenalty() {
         // Confidence 0.7 with one halluzinated evidence (50%) penalised
         // to 0.7 * 0.7 = 0.49 → below floor 0.6 → dropped.
-        EvaluationOutput in = output(item("evt-1", 0.7,
-                List.of(ev("msg-real"), ev("msg-ghost"))));
+        EvaluationOutput in = output(item("evt-1", 0.7, List.of(ev("msg-real"), ev("msg-ghost"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-real"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-real"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).isEmpty();
         assertThat(res.metrics().droppedLowConfidence()).isEqualTo(1);
@@ -127,16 +117,24 @@ class PrakSanitizerTest {
     @Test
     void importanceZero_forcedToSkipEvenIfAnalyzerSaidPromote() {
         ExtractedItem promotedZero = new ExtractedItem(
-                "evt-1", ItemType.FACT, 0, "trivial", Scope.project("p"),
-                0.9, List.of(), List.of(ev("msg-1")), null, Decay.FAST,
-                LongTermMemoryDecision.promote("oops"), List.of());
+                "evt-1",
+                ItemType.FACT,
+                0,
+                "trivial",
+                Scope.project("p"),
+                0.9,
+                List.of(),
+                List.of(ev("msg-1")),
+                null,
+                Decay.FAST,
+                LongTermMemoryDecision.promote("oops"),
+                List.of());
 
-        SanitizeResult res = sanitizer.sanitize(output(promotedZero),
-                context(Set.of("msg-1"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res =
+                sanitizer.sanitize(output(promotedZero), context(Set.of("msg-1"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(1);
-        assertThat(res.output().items().get(0).longTermMemory().action())
-                .isEqualTo(LongTermMemoryAction.SKIP);
+        assertThat(res.output().items().get(0).longTermMemory().action()).isEqualTo(LongTermMemoryAction.SKIP);
     }
 
     // ---- cross-item supersede ----
@@ -145,15 +143,10 @@ class PrakSanitizerTest {
     void crossItemSupersede_dropsSupersededItem() {
         EvaluationOutput in = new EvaluationOutput(
                 window(),
-                List.of(
-                        item("evt-old", 0.9, List.of(ev("msg-1"))),
-                        item("evt-new", 0.9, List.of(ev("msg-2")))),
-                List.of(new CrossItemRelation(
-                        "evt-old", "evt-new",
-                        CrossItemRelationType.SUPERSEDES_WITHIN_BATCH)));
+                List.of(item("evt-old", 0.9, List.of(ev("msg-1"))), item("evt-new", 0.9, List.of(ev("msg-2")))),
+                List.of(new CrossItemRelation("evt-old", "evt-new", CrossItemRelationType.SUPERSEDES_WITHIN_BATCH)));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(1);
         assertThat(res.output().items().get(0).id()).isEqualTo("evt-new");
@@ -169,16 +162,16 @@ class PrakSanitizerTest {
         EvaluationOutput in = new EvaluationOutput(
                 window(),
                 List.of(
-                        item("evt-a", 0.9, "first observation",
-                                List.of("topic-x"), List.of(ev("msg-1"))),
-                        item("evt-b", 0.9, "second observation refining the first",
-                                List.of("topic-y"), List.of(ev("msg-2")))),
-                List.of(new CrossItemRelation(
-                        "evt-a", "evt-b",
-                        CrossItemRelationType.EXTENDS_WITHIN_BATCH)));
+                        item("evt-a", 0.9, "first observation", List.of("topic-x"), List.of(ev("msg-1"))),
+                        item(
+                                "evt-b",
+                                0.9,
+                                "second observation refining the first",
+                                List.of("topic-y"),
+                                List.of(ev("msg-2")))),
+                List.of(new CrossItemRelation("evt-a", "evt-b", CrossItemRelationType.EXTENDS_WITHIN_BATCH)));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(2);
     }
@@ -188,13 +181,20 @@ class PrakSanitizerTest {
     @Test
     void dedup_mergesItemsWithSameLabelsAndSameContent() {
         EvaluationOutput in = output(
-                item("evt-low", 0.7, "User prefers terse answers",
-                        List.of("user-prefs", "terseness"), List.of(ev("msg-1"))),
-                item("evt-high", 0.9, "User prefers terse answers",
-                        List.of("user-prefs", "terseness"), List.of(ev("msg-2"))));
+                item(
+                        "evt-low",
+                        0.7,
+                        "User prefers terse answers",
+                        List.of("user-prefs", "terseness"),
+                        List.of(ev("msg-1"))),
+                item(
+                        "evt-high",
+                        0.9,
+                        "User prefers terse answers",
+                        List.of("user-prefs", "terseness"),
+                        List.of(ev("msg-2"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(1);
         assertThat(res.output().items().get(0).id()).isEqualTo("evt-high");
@@ -204,13 +204,10 @@ class PrakSanitizerTest {
     @Test
     void dedup_doesNotMergeItemsWithDisjointLabels() {
         EvaluationOutput in = output(
-                item("evt-a", 0.9, "X",
-                        List.of("label-a"), List.of(ev("msg-1"))),
-                item("evt-b", 0.9, "X",
-                        List.of("label-b"), List.of(ev("msg-2"))));
+                item("evt-a", 0.9, "X", List.of("label-a"), List.of(ev("msg-1"))),
+                item("evt-b", 0.9, "X", List.of("label-b"), List.of(ev("msg-2"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(2);
     }
@@ -218,13 +215,10 @@ class PrakSanitizerTest {
     @Test
     void dedup_doesNotMergeItemsWithSameLabelsButDifferentContent() {
         EvaluationOutput in = output(
-                item("evt-a", 0.9, "User prefers terse answers",
-                        List.of("user-prefs"), List.of(ev("msg-1"))),
-                item("evt-b", 0.9, "User prefers verbose answers",
-                        List.of("user-prefs"), List.of(ev("msg-2"))));
+                item("evt-a", 0.9, "User prefers terse answers", List.of("user-prefs"), List.of(ev("msg-1"))),
+                item("evt-b", 0.9, "User prefers verbose answers", List.of("user-prefs"), List.of(ev("msg-2"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(2);
     }
@@ -237,30 +231,24 @@ class PrakSanitizerTest {
         // absoluteFloor = 15 → effective hard cap = 15. Produce 16 items.
         ExtractedItem[] many = new ExtractedItem[16];
         for (int i = 0; i < 16; i++) {
-            many[i] = item("evt-" + i, 0.9, "content " + i,
-                    List.of("label-" + i), List.of(ev("msg-" + i)));
+            many[i] = item("evt-" + i, 0.9, "content " + i, List.of("label-" + i), List.of(ev("msg-" + i)));
         }
         Set<String> turns = new java.util.HashSet<>();
         for (int i = 0; i < 16; i++) turns.add("msg-" + i);
 
-        SanitizeResult res = sanitizer.sanitize(output(many),
-                context(turns, 16, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(output(many), context(turns, 16, ItemCountExpectation.NORMAL));
 
         assertThat(res.output().items()).hasSize(16); // no drop
         assertThat(res.metrics().hardCapTriggered()).isTrue();
-        assertThat(res.output().items())
-                .allMatch(i -> i.longTermMemory().action()
-                        == LongTermMemoryAction.INBOX_OFFER);
+        assertThat(res.output().items()).allMatch(i -> i.longTermMemory().action() == LongTermMemoryAction.INBOX_OFFER);
     }
 
     @Test
     void hardCap_doesNotTriggerWhenUnderCap() {
-        EvaluationOutput in = output(
-                item("evt-1", 0.9, List.of(ev("msg-1"))),
-                item("evt-2", 0.9, List.of(ev("msg-2"))));
+        EvaluationOutput in =
+                output(item("evt-1", 0.9, List.of(ev("msg-1"))), item("evt-2", 0.9, List.of(ev("msg-2"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-1", "msg-2"), 5, ItemCountExpectation.NORMAL));
 
         assertThat(res.metrics().hardCapTriggered()).isFalse();
         // unchanged actions
@@ -273,24 +261,20 @@ class PrakSanitizerTest {
 
     @Test
     void coverage_computedOverSubstantialMessageCount() {
-        EvaluationOutput in = output(
-                item("evt-1", 0.9, List.of(ev("msg-1"), ev("msg-2"))));
+        EvaluationOutput in = output(item("evt-1", 0.9, List.of(ev("msg-1"), ev("msg-2"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-1", "msg-2"), 4, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(Set.of("msg-1", "msg-2"), 4, ItemCountExpectation.NORMAL));
 
         assertThat(res.metrics().evidenceCoverage()).isEqualTo(0.5);
     }
 
     @Test
     void coverage_flagsLowCoverageOnLargeWindow() {
-        EvaluationOutput in = output(
-                item("evt-1", 0.9, List.of(ev("msg-1"))));
+        EvaluationOutput in = output(item("evt-1", 0.9, List.of(ev("msg-1"))));
         Set<String> turns = new java.util.HashSet<>();
         for (int i = 1; i <= 20; i++) turns.add("msg-" + i);
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(turns, 20, ItemCountExpectation.NORMAL));
+        SanitizeResult res = sanitizer.sanitize(in, context(turns, 20, ItemCountExpectation.NORMAL));
 
         assertThat(res.metrics().evidenceCoverage()).isEqualTo(0.05);
         assertThat(res.metrics().lowCoverage()).isTrue();
@@ -298,11 +282,10 @@ class PrakSanitizerTest {
 
     @Test
     void coverage_doesNotFlagBelowMinWindowSize() {
-        EvaluationOutput in = output(
-                item("evt-1", 0.9, List.of(ev("msg-1"))));
+        EvaluationOutput in = output(item("evt-1", 0.9, List.of(ev("msg-1"))));
 
-        SanitizeResult res = sanitizer.sanitize(in,
-                context(Set.of("msg-1", "msg-2", "msg-3"), 3, ItemCountExpectation.NORMAL));
+        SanitizeResult res =
+                sanitizer.sanitize(in, context(Set.of("msg-1", "msg-2", "msg-3"), 3, ItemCountExpectation.NORMAL));
 
         assertThat(res.metrics().lowCoverage()).isFalse();
     }
@@ -317,8 +300,7 @@ class PrakSanitizerTest {
 
     @Test
     void contentSimilarity_identicalSentencesReturnsOne() {
-        assertThat(PrakSanitizer.contentSimilarity(
-                "User prefers terse answers", "User prefers terse answers"))
+        assertThat(PrakSanitizer.contentSimilarity("User prefers terse answers", "User prefers terse answers"))
                 .isEqualTo(1.0);
     }
 
@@ -327,37 +309,31 @@ class PrakSanitizerTest {
         // Boilerplate-dominated sentences with one discriminating word.
         // Token Jaccard: 3 shared (user, prefers, answers) / 5 unique → 0.6.
         // At default threshold 0.8 this is correctly NOT a duplicate.
-        assertThat(PrakSanitizer.contentSimilarity(
-                "User prefers terse answers", "User prefers verbose answers"))
+        assertThat(PrakSanitizer.contentSimilarity("User prefers terse answers", "User prefers verbose answers"))
                 .isEqualTo(0.6);
     }
 
     @Test
     void labelOverlap_identicalSetsReturnOne() {
-        assertThat(PrakSanitizer.labelOverlap(
-                List.of("a", "b"), List.of("a", "b")))
+        assertThat(PrakSanitizer.labelOverlap(List.of("a", "b"), List.of("a", "b")))
                 .isEqualTo(1.0);
     }
 
     @Test
     void labelOverlap_disjointSetsReturnZero() {
-        assertThat(PrakSanitizer.labelOverlap(
-                List.of("a"), List.of("b")))
-                .isEqualTo(0.0);
+        assertThat(PrakSanitizer.labelOverlap(List.of("a"), List.of("b"))).isEqualTo(0.0);
     }
 
     @Test
     void labelOverlap_partialOverlapByLargerSet() {
         // intersect={a} size 1; max(|{a,b}|, |{a,c}|) = 2; → 0.5
-        assertThat(PrakSanitizer.labelOverlap(
-                List.of("a", "b"), List.of("a", "c")))
+        assertThat(PrakSanitizer.labelOverlap(List.of("a", "b"), List.of("a", "c")))
                 .isEqualTo(0.5);
     }
 
     @Test
     void contentSimilarity_identicalReturnsOne() {
-        assertThat(PrakSanitizer.contentSimilarity("foo", "foo"))
-                .isEqualTo(1.0);
+        assertThat(PrakSanitizer.contentSimilarity("foo", "foo")).isEqualTo(1.0);
     }
 
     // ---- factories ----
@@ -375,8 +351,7 @@ class PrakSanitizerTest {
     }
 
     private static ExtractedItem item(
-            String id, double confidence, String content,
-            List<String> labels, List<Evidence> evidence) {
+            String id, double confidence, String content, List<String> labels, List<Evidence> evidence) {
         return new ExtractedItem(
                 id,
                 ItemType.FACT,
@@ -396,8 +371,7 @@ class PrakSanitizerTest {
         return new EvaluationOutput(window(), List.of(items), List.of());
     }
 
-    private static SanitizeContext context(
-            Set<String> turnIds, int substantialCount, ItemCountExpectation range) {
+    private static SanitizeContext context(Set<String> turnIds, int substantialCount, ItemCountExpectation range) {
         return new SanitizeContext(turnIds, substantialCount, range);
     }
 }

@@ -38,11 +38,9 @@ class Gemma4MessageParserTest {
         assertThat(call.id()).startsWith("gemma4-");
 
         JsonNode args = readJson(call.arguments());
-        assertThat(args.get("message").asString())
-                .isEqualTo("Hallo! Wie kann ich dir heute helfen?");
+        assertThat(args.get("message").asString()).isEqualTo("Hallo! Wie kann ich dir heute helfen?");
         assertThat(args.get("type").asString()).isEqualTo("ANSWER");
-        assertThat(args.get("reason").asString())
-                .contains("responding in German");
+        assertThat(args.get("reason").asString()).contains("responding in German");
     }
 
     @Test
@@ -50,9 +48,13 @@ class Gemma4MessageParserTest {
         // Defensive: a clean turn — engines must see the original,
         // not a synthesized duplicate.
         ToolExecutionRequest original = ToolExecutionRequest.builder()
-                .id("real-id").name("manual_list").arguments("{}").build();
+                .id("real-id")
+                .name("manual_list")
+                .arguments("{}")
+                .build();
         ChatResponse raw = ChatResponse.builder()
-                .aiMessage(AiMessage.from("ignored", List.of(original))).build();
+                .aiMessage(AiMessage.from("ignored", List.of(original)))
+                .build();
 
         ChatResponse out = parser.parse(raw);
         assertThat(out).isSameAs(raw);
@@ -69,8 +71,7 @@ class Gemma4MessageParserTest {
     void passesThroughText_whenBodyIsNotParseableJson() {
         // Pattern matches but the body is malformed even after
         // de-tokenizing — defensive fall-back, no synthesis.
-        ChatResponse raw = responseWithText(
-                "arthur_action{not a valid body at all <|\"|>{garbage<|\"|>}");
+        ChatResponse raw = responseWithText("arthur_action{not a valid body at all <|\"|>{garbage<|\"|>}");
         ChatResponse out = parser.parse(raw);
         assertThat(out).isSameAs(raw);
     }
@@ -83,8 +84,7 @@ class Gemma4MessageParserTest {
         String body = "I will now emit one arthur_action{message: <|\"|>x<|\"|>}\n\n"
                 + "arthur_action{message:<|\"|>final<|\"|>,type:<|\"|>ANSWER<|\"|>}";
         ChatResponse out = parser.parse(responseWithText(body));
-        JsonNode args = readJson(
-                out.aiMessage().toolExecutionRequests().get(0).arguments());
+        JsonNode args = readJson(out.aiMessage().toolExecutionRequests().get(0).arguments());
         assertThat(args.get("message").asString()).isEqualTo("final");
         assertThat(args.get("type").asString()).isEqualTo("ANSWER");
     }

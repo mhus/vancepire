@@ -72,10 +72,7 @@ public class JsonHeaderStrategy implements HeaderStrategy {
         }
 
         if (values.isEmpty() && kind == null) return Optional.empty();
-        return Optional.of(DocumentHeader.builder()
-                .kind(kind)
-                .values(values)
-                .build());
+        return Optional.of(DocumentHeader.builder().kind(kind).values(values).build());
     }
 
     /**
@@ -138,8 +135,7 @@ public class JsonHeaderStrategy implements HeaderStrategy {
         }
     }
 
-    private Optional<DocumentHeader> readMetaObject(JsonParser parser, JsonToken openToken)
-            throws IOException {
+    private Optional<DocumentHeader> readMetaObject(JsonParser parser, JsonToken openToken) throws IOException {
         if (openToken != JsonToken.START_OBJECT) return Optional.empty();
         Map<String, String> values = new LinkedHashMap<>();
         String kind = null;
@@ -164,19 +160,14 @@ public class JsonHeaderStrategy implements HeaderStrategy {
             }
         }
         if (values.isEmpty() && kind == null) return Optional.empty();
-        return Optional.of(DocumentHeader.builder()
-                .kind(kind)
-                .values(values)
-                .build());
+        return Optional.of(DocumentHeader.builder().kind(kind).values(values).build());
     }
 
-    private static @Nullable String scalarFromToken(JsonParser parser, JsonToken token)
-            throws IOException {
+    private static @Nullable String scalarFromToken(JsonParser parser, JsonToken token) throws IOException {
         return switch (token) {
             case VALUE_NULL -> "";
             case VALUE_STRING -> parser.getText();
-            case VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT, VALUE_TRUE, VALUE_FALSE ->
-                    parser.getValueAsString();
+            case VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT, VALUE_TRUE, VALUE_FALSE -> parser.getValueAsString();
             default -> null;
         };
     }

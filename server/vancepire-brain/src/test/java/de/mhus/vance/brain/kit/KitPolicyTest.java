@@ -23,15 +23,14 @@ class KitPolicyTest {
 
     @Test
     void forDocument_noRules_usesDefault() {
-        KitPolicy policy = KitPolicy.of(KitPolicyDto.builder()
-                .defaultAction(KitPolicyAction.OVERWRITE).build());
+        KitPolicy policy = KitPolicy.of(
+                KitPolicyDto.builder().defaultAction(KitPolicyAction.OVERWRITE).build());
         assertThat(policy.forDocument("recipes/analyze.yaml")).isEqualTo(KitPolicyAction.OVERWRITE);
     }
 
     @Test
     void defaults_withoutConfigDocument_isKeep() {
-        assertThat(KitPolicy.defaults().forDocument("anything.md"))
-                .isEqualTo(KitPolicyAction.KEEP);
+        assertThat(KitPolicy.defaults().forDocument("anything.md")).isEqualTo(KitPolicyAction.KEEP);
     }
 
     @Test
@@ -99,15 +98,13 @@ class KitPolicyTest {
 
     @Test
     void decide_keep_untouchedArtefact_writes() {
-        assertThat(KitPolicy.decide(KitPolicyAction.KEEP, true,
-                HASH_INSTALLED, HASH_INSTALLED, HASH_INCOMING))
+        assertThat(KitPolicy.decide(KitPolicyAction.KEEP, true, HASH_INSTALLED, HASH_INSTALLED, HASH_INCOMING))
                 .isEqualTo(KitPolicy.Decision.WRITE);
     }
 
     @Test
     void decide_keep_userEditedArtefact_skips() {
-        assertThat(KitPolicy.decide(KitPolicyAction.KEEP, true,
-                HASH_INSTALLED, HASH_EDITED, HASH_INCOMING))
+        assertThat(KitPolicy.decide(KitPolicyAction.KEEP, true, HASH_INSTALLED, HASH_EDITED, HASH_INCOMING))
                 .isEqualTo(KitPolicy.Decision.SKIP_MODIFIED);
     }
 
@@ -138,16 +135,14 @@ class KitPolicyTest {
 
     @Test
     void decide_overwrite_userEditedArtefact_writesAnyway() {
-        assertThat(KitPolicy.decide(KitPolicyAction.OVERWRITE, true,
-                HASH_INSTALLED, HASH_EDITED, HASH_INCOMING))
+        assertThat(KitPolicy.decide(KitPolicyAction.OVERWRITE, true, HASH_INSTALLED, HASH_EDITED, HASH_INCOMING))
                 .isEqualTo(KitPolicy.Decision.WRITE);
     }
 
     @Test
     void decide_ignore_untouchedArtefact_stillSkips() {
         // The difference to keep: ignore freezes, it does not merely protect.
-        assertThat(KitPolicy.decide(KitPolicyAction.IGNORE, true,
-                HASH_INSTALLED, HASH_INSTALLED, HASH_INCOMING))
+        assertThat(KitPolicy.decide(KitPolicyAction.IGNORE, true, HASH_INSTALLED, HASH_INSTALLED, HASH_INCOMING))
                 .isEqualTo(KitPolicy.Decision.SKIP_IGNORED);
     }
 
@@ -155,15 +150,13 @@ class KitPolicyTest {
     void decide_ignore_identicalToIncoming_stillSkips() {
         // Even the no-op shortcut does not apply — ignore means the kit
         // stops touching this artefact, full stop.
-        assertThat(KitPolicy.decide(KitPolicyAction.IGNORE, true,
-                null, HASH_INCOMING, HASH_INCOMING))
+        assertThat(KitPolicy.decide(KitPolicyAction.IGNORE, true, null, HASH_INCOMING, HASH_INCOMING))
                 .isEqualTo(KitPolicy.Decision.SKIP_IGNORED);
     }
 
     @Test
     void decide_merge_userEditedArtefact_asksForMerge() {
-        assertThat(KitPolicy.decide(KitPolicyAction.MERGE, true,
-                HASH_INSTALLED, HASH_EDITED, HASH_INCOMING))
+        assertThat(KitPolicy.decide(KitPolicyAction.MERGE, true, HASH_INSTALLED, HASH_EDITED, HASH_INCOMING))
                 .isEqualTo(KitPolicy.Decision.MERGE);
     }
 
@@ -171,8 +164,7 @@ class KitPolicyTest {
     void decide_merge_untouchedArtefact_writesWithoutMerging() {
         // Nothing diverged, so there is nothing to reconcile — merge only
         // differs from keep once the local copy actually moved.
-        assertThat(KitPolicy.decide(KitPolicyAction.MERGE, true,
-                HASH_INSTALLED, HASH_INSTALLED, HASH_INCOMING))
+        assertThat(KitPolicy.decide(KitPolicyAction.MERGE, true, HASH_INSTALLED, HASH_INSTALLED, HASH_INCOMING))
                 .isEqualTo(KitPolicy.Decision.WRITE);
     }
 
@@ -208,8 +200,8 @@ class KitPolicyTest {
         // Whole-policy precedence: someone who writes a policy has thought
         // about this kit, and mixing in the author's rules would produce
         // behaviour neither of them wrote down.
-        KitPolicyDto user = KitPolicyDto.builder()
-                .defaultAction(KitPolicyAction.KEEP).build();
+        KitPolicyDto user =
+                KitPolicyDto.builder().defaultAction(KitPolicyAction.KEEP).build();
         KitPolicyDto suggested = KitPolicyDto.builder()
                 .defaultAction(KitPolicyAction.OVERWRITE)
                 .rules(List.of(settingRule("ai.alias.*", KitPolicyAction.IGNORE)))
@@ -225,8 +217,7 @@ class KitPolicyTest {
 
     @Test
     void of_neitherSide_fallsBackToKeep() {
-        assertThat(KitPolicy.of(null, null).forDocument("anything.md"))
-                .isEqualTo(KitPolicyAction.KEEP);
+        assertThat(KitPolicy.of(null, null).forDocument("anything.md")).isEqualTo(KitPolicyAction.KEEP);
     }
 
     // ── sibling-kit ownership ────────────────────────────────────────
@@ -236,15 +227,25 @@ class KitPolicyTest {
         // With several kits, "not what I installed" is not the same as
         // "the user edited it" — a sibling kit higher in the layer order
         // may have written it, and freezing that would be wrong.
-        assertThat(KitPolicy.decide(KitPolicyAction.KEEP, true,
-                HASH_INSTALLED, HASH_EDITED, HASH_INCOMING, java.util.Set.of(HASH_EDITED)))
+        assertThat(KitPolicy.decide(
+                        KitPolicyAction.KEEP,
+                        true,
+                        HASH_INSTALLED,
+                        HASH_EDITED,
+                        HASH_INCOMING,
+                        java.util.Set.of(HASH_EDITED)))
                 .isEqualTo(KitPolicy.Decision.WRITE);
     }
 
     @Test
     void decide_keep_contentMatchesNoKit_isStillTreatedAsUserEdit() {
-        assertThat(KitPolicy.decide(KitPolicyAction.KEEP, true,
-                HASH_INSTALLED, HASH_EDITED, HASH_INCOMING, java.util.Set.of(HASH_INSTALLED)))
+        assertThat(KitPolicy.decide(
+                        KitPolicyAction.KEEP,
+                        true,
+                        HASH_INSTALLED,
+                        HASH_EDITED,
+                        HASH_INCOMING,
+                        java.util.Set.of(HASH_INSTALLED)))
                 .isEqualTo(KitPolicy.Decision.SKIP_MODIFIED);
     }
 
@@ -252,8 +253,13 @@ class KitPolicyTest {
     void decide_ignore_contentBelongsToAnotherKit_stillSkips() {
         // ignore means "this kit stops touching the artefact" — who wrote
         // what is there now does not enter into it.
-        assertThat(KitPolicy.decide(KitPolicyAction.IGNORE, true,
-                HASH_INSTALLED, HASH_EDITED, HASH_INCOMING, java.util.Set.of(HASH_EDITED)))
+        assertThat(KitPolicy.decide(
+                        KitPolicyAction.IGNORE,
+                        true,
+                        HASH_INSTALLED,
+                        HASH_EDITED,
+                        HASH_INCOMING,
+                        java.util.Set.of(HASH_EDITED)))
                 .isEqualTo(KitPolicy.Decision.SKIP_IGNORED);
     }
 
@@ -273,11 +279,10 @@ class KitPolicyTest {
         // default to overwrite for documents, and an operator who writes
         // `policy: overwrite` means their files — not "reset every credential
         // on every update".
-        KitPolicy policy = KitPolicy.of(KitPolicyDto.builder()
-                .defaultAction(KitPolicyAction.OVERWRITE).build());
+        KitPolicy policy = KitPolicy.of(
+                KitPolicyDto.builder().defaultAction(KitPolicyAction.OVERWRITE).build());
 
-        assertThat(policy.forSecret("hrafnagud.mount.apiKey"))
-                .isEqualTo(KitPolicyAction.KEEP);
+        assertThat(policy.forSecret("hrafnagud.mount.apiKey")).isEqualTo(KitPolicyAction.KEEP);
     }
 
     @Test
@@ -289,21 +294,17 @@ class KitPolicyTest {
                 .rules(List.of(settingRule("hrafnagud.*", KitPolicyAction.OVERWRITE)))
                 .build());
 
-        assertThat(policy.forSecret("hrafnagud.mount.apiKey"))
-                .isEqualTo(KitPolicyAction.KEEP);
+        assertThat(policy.forSecret("hrafnagud.mount.apiKey")).isEqualTo(KitPolicyAction.KEEP);
         // Same key, asked as an ordinary setting: there the rule does apply.
-        assertThat(policy.forSetting("hrafnagud.mount.apiKey"))
-                .isEqualTo(KitPolicyAction.OVERWRITE);
+        assertThat(policy.forSetting("hrafnagud.mount.apiKey")).isEqualTo(KitPolicyAction.OVERWRITE);
     }
 
     @Test
     void forSecret_gateOpen_isOverwriteWithoutAnyRule() {
         // One knob for the case it exists for: a host rotated its own keys.
-        KitPolicy policy = KitPolicy.of(KitPolicyDto.builder().build())
-                .withSecretsReplaceable(true);
+        KitPolicy policy = KitPolicy.of(KitPolicyDto.builder().build()).withSecretsReplaceable(true);
 
-        assertThat(policy.forSecret("hrafnagud.mount.apiKey"))
-                .isEqualTo(KitPolicyAction.OVERWRITE);
+        assertThat(policy.forSecret("hrafnagud.mount.apiKey")).isEqualTo(KitPolicyAction.OVERWRITE);
     }
 
     @Test
@@ -311,14 +312,12 @@ class KitPolicyTest {
         // The gate opens, the rules refine downward — so one credential that
         // was set by hand can be frozen while the rest follow the host.
         KitPolicy policy = KitPolicy.of(KitPolicyDto.builder()
-                .rules(List.of(settingRule("kit.token.*", KitPolicyAction.IGNORE)))
-                .build())
+                        .rules(List.of(settingRule("kit.token.*", KitPolicyAction.IGNORE)))
+                        .build())
                 .withSecretsReplaceable(true);
 
-        assertThat(policy.forSecret("hrafnagud.mount.apiKey"))
-                .isEqualTo(KitPolicyAction.OVERWRITE);
-        assertThat(policy.forSecret("kit.token.hrafnagud"))
-                .isEqualTo(KitPolicyAction.IGNORE);
+        assertThat(policy.forSecret("hrafnagud.mount.apiKey")).isEqualTo(KitPolicyAction.OVERWRITE);
+        assertThat(policy.forSecret("kit.token.hrafnagud")).isEqualTo(KitPolicyAction.IGNORE);
     }
 
     // ──────────────────── defaults ────────────────────

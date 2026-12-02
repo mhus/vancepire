@@ -40,34 +40,35 @@ public class InboxDismissHandler implements WsHandler {
         try {
             request = objectMapper.convertValue(envelope.getData(), InboxItemIdRequest.class);
         } catch (IllegalArgumentException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid inbox-dismiss payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid inbox-dismiss payload: " + e.getMessage());
             return;
         }
-        if (request == null || request.getItemId() == null || request.getItemId().isBlank()) {
+        if (request == null
+                || request.getItemId() == null
+                || request.getItemId().isBlank()) {
             sender.sendError(wsSession, envelope, 400, "itemId is required");
             return;
         }
-        Optional<MaximegalonDocument> existing =
-                inboxService.findById(ctx.getTenantId(), request.getItemId());
+        Optional<MaximegalonDocument> existing = inboxService.findById(ctx.getTenantId(), request.getItemId());
         if (existing.isEmpty()) {
             sender.sendError(wsSession, envelope, 404, "Inbox item not found");
             return;
         }
         MaximegalonDocument item = existing.get();
-        authority.enforce(ctx, new Resource.InboxItem(
+        authority.enforce(
+                ctx,
+                new Resource.InboxItem(
                         item.getTenantId() == null ? "" : item.getTenantId(),
                         item.getId() == null ? "" : item.getId(),
                         item.getAssignedToUserId() == null ? "" : item.getAssignedToUserId()),
                 Action.WRITE);
 
-        Optional<MaximegalonDocument> updated = inboxService.dismiss(
-                ctx.getTenantId(), request.getItemId(), ctx.getUserId());
+        Optional<MaximegalonDocument> updated =
+                inboxService.dismiss(ctx.getTenantId(), request.getItemId(), ctx.getUserId());
         if (updated.isEmpty()) {
             sender.sendError(wsSession, envelope, 404, "Inbox item not found");
             return;
         }
-        sender.sendReply(wsSession, envelope, MessageType.INBOX_DISMISS,
-                InboxMapper.toDto(updated.get()));
+        sender.sendReply(wsSession, envelope, MessageType.INBOX_DISMISS, InboxMapper.toDto(updated.get()));
     }
 }

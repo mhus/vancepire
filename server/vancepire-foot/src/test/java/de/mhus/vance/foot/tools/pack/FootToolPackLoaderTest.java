@@ -34,9 +34,7 @@ class FootToolPackLoaderTest {
     void tearDown() throws IOException {
         if (dir != null) {
             try (var stream = Files.walk(dir)) {
-                stream.sorted(Comparator.reverseOrder())
-                        .map(Path::toFile)
-                        .forEach(java.io.File::delete);
+                stream.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(java.io.File::delete);
             }
         }
     }
@@ -131,12 +129,13 @@ class FootToolPackLoaderTest {
 
     @Test
     void multipleFiles_areAllLoaded() throws IOException {
-        Files.writeString(dir.resolve("a.json"),
+        Files.writeString(
+                dir.resolve("a.json"),
                 "{\"name\":\"a\",\"type\":\"rest_api\",\"parameters\":{\"specUrl\":\"http://a\"}}");
-        Files.writeString(dir.resolve("b.json"),
+        Files.writeString(
+                dir.resolve("b.json"),
                 "{\"name\":\"b\",\"type\":\"mcp_server\",\"parameters\":{\"transport\":\"http\",\"url\":\"http://b/mcp\"}}");
 
-        assertThat(loadConfigs()).extracting(FootToolPackConfig::name)
-                .containsExactlyInAnyOrder("a", "b");
+        assertThat(loadConfigs()).extracting(FootToolPackConfig::name).containsExactlyInAnyOrder("a", "b");
     }
 }

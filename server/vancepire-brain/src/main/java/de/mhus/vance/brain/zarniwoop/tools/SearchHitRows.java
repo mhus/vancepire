@@ -130,9 +130,7 @@ final class SearchHitRows {
      */
     private static String field(@Nullable String value) {
         String collapsed = UntrustedContent.collapseWhitespace(value);
-        return collapsed.length() <= MAX_FIELD_CHARS
-                ? collapsed
-                : collapsed.substring(0, MAX_FIELD_CHARS) + ELLIPSIS;
+        return collapsed.length() <= MAX_FIELD_CHARS ? collapsed : collapsed.substring(0, MAX_FIELD_CHARS) + ELLIPSIS;
     }
 
     /**

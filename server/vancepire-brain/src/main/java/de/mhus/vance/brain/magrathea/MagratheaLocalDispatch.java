@@ -1,7 +1,7 @@
 package de.mhus.vance.brain.magrathea;
 
-import de.mhus.vance.shared.instance.ProcessInstance;
 import de.mhus.vance.api.magrathea.MagratheaTaskStatus;
+import de.mhus.vance.shared.instance.ProcessInstance;
 import de.mhus.vance.shared.magrathea.MagratheaTaskDocument;
 import de.mhus.vance.shared.magrathea.MagratheaTaskService;
 import java.time.Instant;
@@ -35,10 +35,7 @@ import org.springframework.stereotype.Component;
  * than a second scheduler: <b>no task depends on the fast path to run.</b>
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @Slf4j
 public class MagratheaLocalDispatch {
 
@@ -80,35 +77,33 @@ public class MagratheaLocalDispatch {
 
         // HELD means a paused run: the hold is the point, do not run it.
         if (task.getStatus() != MagratheaTaskStatus.PENDING) {
-            log.trace("Magrathea task {} not dispatched locally — status {}",
-                    task.getId(), task.getStatus());
+            log.trace("Magrathea task {} not dispatched locally — status {}", task.getId(), task.getStatus());
             return;
         }
         // A retry with back-off is due later; running it now would defeat
         // the back-off. The scanner honours nextAttemptAt, so leave it.
         Instant now = Instant.now();
         if (task.getNextAttemptAt() != null && task.getNextAttemptAt().isAfter(now)) {
-            log.trace("Magrathea task {} not dispatched locally — due at {}",
-                    task.getId(), task.getNextAttemptAt());
+            log.trace("Magrathea task {} not dispatched locally — due at {}", task.getId(), task.getNextAttemptAt());
             return;
         }
 
         try {
-            Optional<MagratheaTaskDocument> claimed =
-                    taskService.claim(task.getId(), instance.id(), now);
+            Optional<MagratheaTaskDocument> claimed = taskService.claim(task.getId(), instance.id(), now);
             if (claimed.isEmpty()) {
                 // Another server's scanner got there first — it will run it.
                 log.trace("Magrathea task {} claim lost on local dispatch", task.getId());
                 return;
             }
             MagratheaTaskDocument claimedTask = claimed.get();
-            laneManager.submit(claimedTask.getProjectId(),
-                    () -> taskExecutor.execute(claimedTask));
+            laneManager.submit(claimedTask.getProjectId(), () -> taskExecutor.execute(claimedTask));
         } catch (RuntimeException ex) {
             // Never let the fast path break the completion that triggered it:
             // the row is PENDING in Mongo and the scanner is the safety net.
-            log.warn("Magrathea local dispatch failed for task {} — leaving it to the claimer: {}",
-                    task.getId(), ex.toString());
+            log.warn(
+                    "Magrathea local dispatch failed for task {} — leaving it to the claimer: {}",
+                    task.getId(),
+                    ex.toString());
         }
     }
 }

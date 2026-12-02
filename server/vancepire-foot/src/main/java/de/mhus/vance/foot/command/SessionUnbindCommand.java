@@ -22,9 +22,7 @@ public class SessionUnbindCommand implements SlashCommand {
     private final SessionService sessions;
     private final ChatTerminal terminal;
 
-    public SessionUnbindCommand(ConnectionService connection,
-                                SessionService sessions,
-                                ChatTerminal terminal) {
+    public SessionUnbindCommand(ConnectionService connection, SessionService sessions, ChatTerminal terminal) {
         this.connection = connection;
         this.sessions = sessions;
         this.terminal = terminal;
@@ -47,11 +45,7 @@ public class SessionUnbindCommand implements SlashCommand {
             terminal.error("Usage: /session-unbind");
             return;
         }
-        connection.request(
-                MessageType.SESSION_UNBIND,
-                null,
-                Void.class,
-                Duration.ofSeconds(10));
+        connection.request(MessageType.SESSION_UNBIND, null, Void.class, Duration.ofSeconds(10));
         sessions.clear();
         terminal.info("session unbound");
     }

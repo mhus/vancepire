@@ -38,7 +38,9 @@ class DocumentChangeRouterTest {
 
     @Test
     void aFailingListenerDoesNotUnwindTheWrite() {
-        doThrow(new IllegalStateException("listener broke")).when(eventPublisher).publishEvent(any(Object.class));
+        doThrow(new IllegalStateException("listener broke"))
+                .when(eventPublisher)
+                .publishEvent(any(Object.class));
 
         router.onDocumentChanged(new DocumentChangedEvent.Upserted("acme", "p1", "documents/a.md", "doc-1"));
 

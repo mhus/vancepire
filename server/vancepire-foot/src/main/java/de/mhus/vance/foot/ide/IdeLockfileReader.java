@@ -124,7 +124,8 @@ public final class IdeLockfileReader {
         if (matches.isEmpty()) {
             return Optional.empty();
         }
-        matches.sort(Comparator.comparingLong((IdeLockfile lf) -> lastModified(lf.path())).reversed());
+        matches.sort(Comparator.comparingLong((IdeLockfile lf) -> lastModified(lf.path()))
+                .reversed());
         for (IdeLockfile candidate : matches) {
             if (isLive(candidate)) {
                 return Optional.of(candidate);

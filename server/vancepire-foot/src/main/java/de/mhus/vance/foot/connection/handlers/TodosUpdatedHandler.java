@@ -51,10 +51,8 @@ public class TodosUpdatedHandler implements MessageHandler {
     /** Last rendered signature per process — dedup against redundant frames. */
     private final Map<String, String> lastRendered = new ConcurrentHashMap<>();
 
-    public TodosUpdatedHandler(PlanModeState planMode,
-                               ChatTerminal terminal,
-                               StreamingDisplay streaming,
-                               ColorResolver colorResolver) {
+    public TodosUpdatedHandler(
+            PlanModeState planMode, ChatTerminal terminal, StreamingDisplay streaming, ColorResolver colorResolver) {
         this.planMode = planMode;
         this.terminal = terminal;
         this.streaming = streaming;
@@ -68,13 +66,10 @@ public class TodosUpdatedHandler implements MessageHandler {
 
     @Override
     public void handle(WebSocketEnvelope envelope) {
-        TodosUpdatedNotification msg = json.convertValue(
-                envelope.getData(), TodosUpdatedNotification.class);
+        TodosUpdatedNotification msg = json.convertValue(envelope.getData(), TodosUpdatedNotification.class);
         if (msg == null) return;
 
-        String name = msg.getProcessName() == null || msg.getProcessName().isBlank()
-                ? "process"
-                : msg.getProcessName();
+        String name = msg.getProcessName() == null || msg.getProcessName().isBlank() ? "process" : msg.getProcessName();
         List<TodoItem> todos = msg.getTodos();
         planMode.setTodos(name, todos);
 

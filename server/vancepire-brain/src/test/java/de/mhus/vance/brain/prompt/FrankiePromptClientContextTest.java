@@ -25,8 +25,7 @@ class FrankiePromptClientContextTest {
 
     @Test
     void noBoundDocument_rendersNoDocumentBlock() {
-        assertThat(render(PromptContextBuilder.create().build()))
-                .doesNotContain("bound to this task");
+        assertThat(render(PromptContextBuilder.create().build())).doesNotContain("bound to this task");
     }
 
     @Test
@@ -45,8 +44,7 @@ class FrankiePromptClientContextTest {
                 .cortexBoundDoc("apps/bistromath1/main.js")
                 .build());
 
-        assertThat(out).contains("apps/bistromath1/main.js")
-                .doesNotContain("doc_get_selection");
+        assertThat(out).contains("apps/bistromath1/main.js").doesNotContain("doc_get_selection");
     }
 
     private String render(Map<String, Object> context) {
@@ -55,8 +53,7 @@ class FrankiePromptClientContextTest {
 
     private static String prompt() {
         String path = "vance-defaults/_vance/prompts/frankie-prompt.md";
-        try (var in = FrankiePromptClientContextTest.class.getClassLoader()
-                .getResourceAsStream(path)) {
+        try (var in = FrankiePromptClientContextTest.class.getClassLoader().getResourceAsStream(path)) {
             if (in == null) throw new IllegalStateException("missing bundled prompt: " + path);
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {

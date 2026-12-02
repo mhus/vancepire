@@ -3,7 +3,6 @@ package de.mhus.vance.brain.slartibartfast.phases;
 import de.mhus.vance.api.slartibartfast.ArchitectState;
 import de.mhus.vance.api.slartibartfast.ArchitectStatus;
 import de.mhus.vance.api.slartibartfast.Criterion;
-import de.mhus.vance.api.slartibartfast.CriterionOrigin;
 import de.mhus.vance.api.slartibartfast.OutputSchemaType;
 import de.mhus.vance.api.slartibartfast.PhaseIteration;
 import de.mhus.vance.api.slartibartfast.RecipeDraft;
@@ -59,34 +58,27 @@ public class PersistingPhase {
     private final Map<OutputSchemaType, SchemaArchitect> architects;
 
     public PersistingPhase(
-            DocumentService documentService,
-            ObjectMapper objectMapper,
-            List<SchemaArchitect> schemaArchitects) {
+            DocumentService documentService, ObjectMapper objectMapper, List<SchemaArchitect> schemaArchitects) {
         this.documentService = documentService;
         this.objectMapper = objectMapper;
         Map<OutputSchemaType, SchemaArchitect> map = new EnumMap<>(OutputSchemaType.class);
         for (SchemaArchitect a : schemaArchitects) {
             SchemaArchitect existing = map.put(a.type(), a);
             if (existing != null) {
-                throw new IllegalStateException(
-                        "Duplicate SchemaArchitect beans for "
-                                + a.type() + ": "
-                                + existing.getClass().getName()
-                                + " and " + a.getClass().getName());
+                throw new IllegalStateException("Duplicate SchemaArchitect beans for "
+                        + a.type() + ": "
+                        + existing.getClass().getName()
+                        + " and " + a.getClass().getName());
             }
         }
         this.architects = Map.copyOf(map);
     }
 
-    public void execute(
-            ArchitectState state,
-            ThinkProcessDocument process,
-            ThinkEngineContext ctx) {
+    public void execute(ArchitectState state, ThinkProcessDocument process, ThinkEngineContext ctx) {
 
         RecipeDraft draft = state.getProposedRecipe();
         if (draft == null) {
-            state.setFailureReason("PERSISTING entered without a "
-                    + "proposedRecipe — VALIDATING must run first");
+            state.setFailureReason("PERSISTING entered without a " + "proposedRecipe — VALIDATING must run first");
             return;
         }
 
@@ -103,8 +95,7 @@ public class PersistingPhase {
         // schemas (SCRIPT_JS) write to _vance/<segment>/_slart/...
         SchemaArchitect architect = architects.get(state.getOutputSchemaType());
         if (architect == null) {
-            state.setFailureReason("PERSISTING has no SchemaArchitect "
-                    + "bean for " + state.getOutputSchemaType());
+            state.setFailureReason("PERSISTING has no SchemaArchitect " + "bean for " + state.getOutputSchemaType());
             return;
         }
         String segment = architect.outputPathSegment();
@@ -127,26 +118,23 @@ public class PersistingPhase {
         String auditPath;
         String writeDescription;
         boolean recipeMode = architect.isRecipeOutput();
-        if (recipeMode
-                && state.getMode() == de.mhus.vance.api.slartibartfast.ArchitectMode.EDIT) {
+        if (recipeMode && state.getMode() == de.mhus.vance.api.slartibartfast.ArchitectMode.EDIT) {
             String name = state.getTargetRecipeName();
             if (name == null || name.isBlank()) {
-                state.setFailureReason("PERSISTING in EDIT mode without "
-                        + "targetRecipeName — LOADING_EXISTING must set it");
+                state.setFailureReason(
+                        "PERSISTING in EDIT mode without " + "targetRecipeName — LOADING_EXISTING must set it");
                 return;
             }
             recipePath = userPrefix + name + extension;
             auditPath = userPrefix + name + ".audit.json";
-            writeDescription = "Slartibartfast user-namespace "
-                    + artefactNoun + " '" + name + "'";
+            writeDescription = "Slartibartfast user-namespace " + artefactNoun + " '" + name + "'";
         } else if (recipeMode
                 && state.getRecipeName() != null
                 && !state.getRecipeName().isBlank()) {
             String name = state.getRecipeName();
             recipePath = userPrefix + name + extension;
             auditPath = userPrefix + name + ".audit.json";
-            writeDescription = "Slartibartfast user-namespace "
-                    + artefactNoun + " '" + name + "'";
+            writeDescription = "Slartibartfast user-namespace " + artefactNoun + " '" + name + "'";
             // Named CREATE upserts — when "speicher unter 'X'"
             // hits an existing X, we treat the new run as the
             // canonical version and overwrite. The previous
@@ -154,12 +142,13 @@ public class PersistingPhase {
             // version layer (planned), or by manual deletion
             // if the user wants a fresh slate. Log the
             // overwrite so the operation is visible in audit.
-            if (documentService.findByPath(
-                    process.getTenantId(), process.getProjectId(), recipePath)
+            if (documentService
+                    .findByPath(process.getTenantId(), process.getProjectId(), recipePath)
                     .isPresent()) {
-                log.info("Slartibartfast id='{}' PERSISTING — overwriting "
-                                + "existing recipe at '{}' (named CREATE)",
-                        process.getId(), recipePath);
+                log.info(
+                        "Slartibartfast id='{}' PERSISTING — overwriting " + "existing recipe at '{}' (named CREATE)",
+                        process.getId(),
+                        recipePath);
             }
         } else if (architect.persistsAtFlatPath()) {
             // Flat, directly-usable path: _vance/<segment>/<name><ext>.
@@ -170,32 +159,31 @@ public class PersistingPhase {
             String name = draft.getName();
             recipePath = "_vance/" + segment + "/" + name + extension;
             auditPath = "_vance/" + segment + "/" + name + ".audit.json";
-            writeDescription = "Slartibartfast-generated "
-                    + artefactNoun + " '" + name + "'";
-            if (documentService.findByPath(
-                    process.getTenantId(), process.getProjectId(), recipePath)
+            writeDescription = "Slartibartfast-generated " + artefactNoun + " '" + name + "'";
+            if (documentService
+                    .findByPath(process.getTenantId(), process.getProjectId(), recipePath)
                     .isPresent()) {
-                log.info("Slartibartfast id='{}' PERSISTING — overwriting "
-                                + "existing {} at '{}' (flat CREATE)",
-                        process.getId(), artefactNoun, recipePath);
+                log.info(
+                        "Slartibartfast id='{}' PERSISTING — overwriting " + "existing {} at '{}' (flat CREATE)",
+                        process.getId(),
+                        artefactNoun,
+                        recipePath);
             }
         } else {
             recipePath = slartPrefix + runId + "/" + draft.getName() + extension;
             auditPath = slartPrefix + runId + "/audit.json";
-            writeDescription = "Slartibartfast-generated "
-                    + artefactNoun + " for run " + runId;
+            writeDescription = "Slartibartfast-generated " + artefactNoun + " for run " + runId;
         }
 
         try {
             writeOrUpdate(process, recipePath, draft.getYaml(), writeDescription);
         } catch (RuntimeException e) {
-            state.setFailureReason("PERSISTING failed writing "
-                    + artefactNoun + " " + recipePath
-                    + ": " + e.getMessage());
-            appendIteration(state,
+            state.setFailureReason(
+                    "PERSISTING failed writing " + artefactNoun + " " + recipePath + ": " + e.getMessage());
+            appendIteration(
+                    state,
                     "draft '" + draft.getName() + "'",
-                    "FAILED — " + artefactNoun + " write error: "
-                            + e.getMessage(),
+                    "FAILED — " + artefactNoun + " write error: " + e.getMessage(),
                     PhaseIteration.IterationOutcome.FAILED);
             return;
         }
@@ -212,28 +200,31 @@ public class PersistingPhase {
         state.setAuditPath(auditPath);
 
         try {
-            String auditJson = objectMapper
-                    .writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(state);
-            writeOrUpdate(process, auditPath, auditJson,
-                    "Audit chain for Slartibartfast run " + runId);
+            String auditJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(state);
+            writeOrUpdate(process, auditPath, auditJson, "Audit chain for Slartibartfast run " + runId);
         } catch (RuntimeException e) {
             // Audit write failed — recipe is already persisted, so
             // the run is effectively successful. Log the audit
             // miss but don't fail the phase.
-            log.warn("Slartibartfast id='{}' PERSISTING wrote recipe but "
-                            + "audit.json failed: {}",
-                    process.getId(), e.toString());
+            log.warn(
+                    "Slartibartfast id='{}' PERSISTING wrote recipe but " + "audit.json failed: {}",
+                    process.getId(),
+                    e.toString());
         }
 
-        appendIteration(state,
+        appendIteration(
+                state,
                 "draft '" + draft.getName() + "'",
                 "wrote " + recipePath + " (+ audit.json)",
                 PhaseIteration.IterationOutcome.PASSED);
 
-        log.info("Slartibartfast id='{}' PERSISTING wrote {} at '{}' "
+        log.info(
+                "Slartibartfast id='{}' PERSISTING wrote {} at '{}' "
                         + "with confidence {}, {} iterations, {} recoveries",
-                process.getId(), artefactNoun, recipePath, draft.getConfidence(),
+                process.getId(),
+                artefactNoun,
+                recipePath,
+                draft.getConfidence(),
                 termination.getIterationCount(),
                 termination.getRecoveryEvents());
     }
@@ -258,14 +249,14 @@ public class PersistingPhase {
             return;
         }
         try {
-            String auditJson = objectMapper
-                    .writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(state);
-            writeOrUpdate(process, auditPath, auditJson,
-                    "Audit chain for Slartibartfast run " + state.getRunId());
+            String auditJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(state);
+            writeOrUpdate(process, auditPath, auditJson, "Audit chain for Slartibartfast run " + state.getRunId());
         } catch (RuntimeException e) {
-            log.warn("Slartibartfast id='{}' audit re-write to '{}' failed: {}",
-                    process.getId(), auditPath, e.toString());
+            log.warn(
+                    "Slartibartfast id='{}' audit re-write to '{}' failed: {}",
+                    process.getId(),
+                    auditPath,
+                    e.toString());
         }
     }
 
@@ -276,24 +267,26 @@ public class PersistingPhase {
      * project-relative path. Same find-then-update / else-create
      * pattern Vogon's BranchActionExecutor uses for postActions.
      */
-    private void writeOrUpdate(
-            ThinkProcessDocument process,
-            String path,
-            String content,
-            String title) {
+    private void writeOrUpdate(ThinkProcessDocument process, String path, String content, String title) {
         String tenantId = process.getTenantId();
         String projectId = process.getProjectId();
-        Optional<DocumentDocument> existing =
-                documentService.findByPath(tenantId, projectId, path);
+        Optional<DocumentDocument> existing = documentService.findByPath(tenantId, projectId, path);
         if (existing.isPresent()) {
             documentService.update(
                     existing.get().getId(),
-                    title, /*tags*/ null, content, /*newPath*/ null,
+                    title, /*tags*/
+                    null,
+                    content, /*newPath*/
+                    null,
                     de.mhus.vance.shared.permission.WriteActor.SYSTEM);
         } else {
             documentService.createText(
-                    tenantId, projectId, path,
-                    title, /*tags*/ null, content,
+                    tenantId,
+                    projectId,
+                    path,
+                    title, /*tags*/
+                    null,
+                    content,
                     /*createdBy*/ "slartibartfast:" + process.getId(),
                     de.mhus.vance.shared.permission.WriteActor.SYSTEM);
         }
@@ -327,24 +320,23 @@ public class PersistingPhase {
             switch (c.getOrigin()) {
                 case USER_STATED -> statedSatisfied.add(c.getId());
                 case USER_CONFIRMED -> assumedUserConfirmed.add(c.getId());
-                case INFERRED_CONVENTION,
-                        INFERRED_DOMAIN,
-                        INFERRED_CONTEXT,
-                        DEFAULT -> assumedTakenForGranted.add(c.getId());
+                case INFERRED_CONVENTION, INFERRED_DOMAIN, INFERRED_CONTEXT, DEFAULT ->
+                    assumedTakenForGranted.add(c.getId());
             }
         }
 
         // 3. Speculation ratio.
         double evidenceCoverage = 1.0;
         if (!state.getSubgoals().isEmpty()) {
-            long speculative = state.getSubgoals().stream()
-                    .filter(Subgoal::isSpeculative).count();
+            long speculative =
+                    state.getSubgoals().stream().filter(Subgoal::isSpeculative).count();
             evidenceCoverage = 1.0 - ((double) speculative / state.getSubgoals().size());
         }
 
         // 4. Final confidence.
         double finalConfidence = state.getProposedRecipe() == null
-                ? 0.0 : state.getProposedRecipe().getConfidence();
+                ? 0.0
+                : state.getProposedRecipe().getConfidence();
 
         return TerminationRationale.builder()
                 .passedChecks(passedChecks)
@@ -365,12 +357,11 @@ public class PersistingPhase {
     // ──────────────────── Audit append ────────────────────
 
     private static void appendIteration(
-            ArchitectState state,
-            String inputSummary,
-            String outputSummary,
-            PhaseIteration.IterationOutcome outcome) {
+            ArchitectState state, String inputSummary, String outputSummary, PhaseIteration.IterationOutcome outcome) {
         int attempt = (int) state.getIterations().stream()
-                .filter(it -> it.getPhase() == ArchitectStatus.PERSISTING).count() + 1;
+                        .filter(it -> it.getPhase() == ArchitectStatus.PERSISTING)
+                        .count()
+                + 1;
         List<PhaseIteration> log = new ArrayList<>(state.getIterations());
         log.add(PhaseIteration.builder()
                 .iteration(attempt)

@@ -23,8 +23,4 @@ import org.springframework.web.socket.WebSocketSession;
  * wrapper.
  */
 public record ConnectionEntry(
-        String userId,
-        String editorId,
-        @Nullable String displayName,
-        WebSocketSession wsSession) {
-}
+        String userId, String editorId, @Nullable String displayName, WebSocketSession wsSession) {}

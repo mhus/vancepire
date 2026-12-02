@@ -41,9 +41,10 @@ public class LogoutHandler implements WsHandler {
             throws IOException {
         String sessionId = ctx.getSessionId();
         if (sessionId != null) {
-            authority.enforce(ctx,
-                    new Resource.Session(ctx.getTenantId(),
-                            ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
+            authority.enforce(
+                    ctx,
+                    new Resource.Session(
+                            ctx.getTenantId(), ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
                     Action.EXECUTE);
             sessionLifecycle.closeWithCascade(sessionId);
             ctx.unbindSession();

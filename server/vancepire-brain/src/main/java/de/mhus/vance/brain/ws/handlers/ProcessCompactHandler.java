@@ -58,15 +58,13 @@ public class ProcessCompactHandler implements WsHandler {
     }
 
     @Override
-    public void handle(
-            ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
             throws IOException {
         ProcessCompactRequest request;
         try {
             request = objectMapper.convertValue(envelope.getData(), ProcessCompactRequest.class);
         } catch (IllegalArgumentException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid process-compact payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid process-compact payload: " + e.getMessage());
             return;
         }
         if (request == null || isBlank(request.getProcessName())) {
@@ -82,16 +80,22 @@ public class ProcessCompactHandler implements WsHandler {
         Optional<ThinkProcessDocument> processOpt =
                 thinkProcessService.findByName(tenantId, sessionId, request.getProcessName());
         if (processOpt.isEmpty()) {
-            sender.sendError(wsSession, envelope, 404,
-                    "Think-process '" + request.getProcessName() + "' not found in session '"
-                            + sessionId + "'");
+            sender.sendError(
+                    wsSession,
+                    envelope,
+                    404,
+                    "Think-process '" + request.getProcessName() + "' not found in session '" + sessionId + "'");
             return;
         }
 
         ThinkProcessDocument process = processOpt.get();
-        authority.enforce(ctx,
-                new Resource.ThinkProcess(process.getTenantId(), process.getProjectId(),
-                        process.getSessionId(), process.getId() == null ? "" : process.getId()),
+        authority.enforce(
+                ctx,
+                new Resource.ThinkProcess(
+                        process.getTenantId(),
+                        process.getProjectId(),
+                        process.getSessionId(),
+                        process.getId() == null ? "" : process.getId()),
                 Action.EXECUTE);
 
         // Run on the process lane so compaction serializes with turns and
@@ -111,10 +115,13 @@ public class ProcessCompactHandler implements WsHandler {
             return;
         } catch (ExecutionException e) {
             Throwable cause = e.getCause() != null ? e.getCause() : e;
-            log.warn("process-compact failed for tenant='{}' session='{}' process='{}'",
-                    tenantId, sessionId, request.getProcessName(), cause);
-            sender.sendError(wsSession, envelope, 500,
-                    "Compaction failed: " + cause.getMessage());
+            log.warn(
+                    "process-compact failed for tenant='{}' session='{}' process='{}'",
+                    tenantId,
+                    sessionId,
+                    request.getProcessName(),
+                    cause);
+            sender.sendError(wsSession, envelope, 500, "Compaction failed: " + cause.getMessage());
             return;
         }
 

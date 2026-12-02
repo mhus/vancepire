@@ -19,7 +19,6 @@ import de.mhus.vance.api.slartibartfast.RecipeDraft;
 import de.mhus.vance.api.slartibartfast.RecoveryRequest;
 import de.mhus.vance.api.slartibartfast.Subgoal;
 import de.mhus.vance.api.slartibartfast.TerminationRationale;
-import de.mhus.vance.api.slartibartfast.ValidationCheck;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,60 +69,83 @@ class ArchitectStateSerdeTest {
     @Test
     void fullyPopulatedState_roundtrips_preservingAuditChain() throws Exception {
         Rationale convRat = Rationale.builder()
-                .id("rt1").text("standard convention: written content gets persisted")
-                .inferredAt(ArchitectStatus.FRAMING).build();
+                .id("rt1")
+                .text("standard convention: written content gets persisted")
+                .inferredAt(ArchitectStatus.FRAMING)
+                .build();
         Rationale gatherRat = Rationale.builder()
-                .id("rt2").text("manual chosen because user-text mentions adams style")
+                .id("rt2")
+                .text("manual chosen because user-text mentions adams style")
                 .sourceRefs(List.of("ev1"))
-                .inferredAt(ArchitectStatus.GATHERING).build();
+                .inferredAt(ArchitectStatus.GATHERING)
+                .build();
         Rationale classRat = Rationale.builder()
-                .id("rt3").text("'absurd lists' is a measurable Adams pattern")
+                .id("rt3")
+                .text("'absurd lists' is a measurable Adams pattern")
                 .sourceRefs(List.of("ev1"))
-                .inferredAt(ArchitectStatus.CLASSIFYING).build();
+                .inferredAt(ArchitectStatus.CLASSIFYING)
+                .build();
         Rationale decompRat = Rationale.builder()
-                .id("rt4").text("decomposed into outline+chapters+aggregate per kit pattern")
-                .inferredAt(ArchitectStatus.DECOMPOSING).build();
+                .id("rt4")
+                .text("decomposed into outline+chapters+aggregate per kit pattern")
+                .inferredAt(ArchitectStatus.DECOMPOSING)
+                .build();
         Rationale shapeRat = Rationale.builder()
-                .id("rt5").text("marvin-recipe needed because tree-decomposition required")
-                .inferredAt(ArchitectStatus.PROPOSING).build();
+                .id("rt5")
+                .text("marvin-recipe needed because tree-decomposition required")
+                .inferredAt(ArchitectStatus.PROPOSING)
+                .build();
 
         FramedGoal goal = FramedGoal.builder()
                 .framed("Produce a Douglas-Adams style essay in 3 chapters")
                 .sourceUserText("schreib mir eine geschichte adams style")
-                .statedCriteria(List.of(
-                        Criterion.builder()
-                                .id("cr1").text("style is Douglas Adams")
-                                .origin(CriterionOrigin.USER_STATED)
-                                .confidence(1.0).build()))
+                .statedCriteria(List.of(Criterion.builder()
+                        .id("cr1")
+                        .text("style is Douglas Adams")
+                        .origin(CriterionOrigin.USER_STATED)
+                        .confidence(1.0)
+                        .build()))
                 .assumedCriteria(List.of(
                         Criterion.builder()
-                                .id("cr2").text("essay is persisted as a document")
+                                .id("cr2")
+                                .text("essay is persisted as a document")
                                 .origin(CriterionOrigin.INFERRED_CONVENTION)
-                                .confidence(0.95).rationaleId("rt1").build(),
+                                .confidence(0.95)
+                                .rationaleId("rt1")
+                                .build(),
                         Criterion.builder()
-                                .id("cr3").text("essay has 3-5 chapters")
+                                .id("cr3")
+                                .text("essay has 3-5 chapters")
                                 .origin(CriterionOrigin.INFERRED_DOMAIN)
-                                .confidence(0.55).rationaleId("rt1").build()))
+                                .confidence(0.55)
+                                .rationaleId("rt1")
+                                .build()))
                 .build();
 
         EvidenceSource manual = EvidenceSource.builder()
-                .id("ev1").type(EvidenceType.MANUAL)
+                .id("ev1")
+                .type(EvidenceType.MANUAL)
                 .path("manuals/essay/STYLE.md")
                 .content("Adams uses absurd lists.\nDry narrator voice.")
-                .gatheringRationaleId("rt2").build();
+                .gatheringRationaleId("rt2")
+                .build();
 
         Claim factClaim = Claim.builder()
-                .id("cl1").sourceId("ev1")
+                .id("cl1")
+                .sourceId("ev1")
                 .text("Adams uses absurd lists")
                 .classification(ClassificationKind.FACT)
                 .quote("Adams uses absurd lists.")
-                .classificationRationaleId("rt3").build();
+                .classificationRationaleId("rt3")
+                .build();
 
         Subgoal evidenced = Subgoal.builder()
-                .id("sg1").goal("Outline with 3 chapters")
+                .id("sg1")
+                .goal("Outline with 3 chapters")
                 .evidenceRefs(List.of("cl1"))
                 .criterionRefs(List.of("cr1"))
-                .speculative(false).build();
+                .speculative(false)
+                .build();
 
         Map<String, String> just = new LinkedHashMap<>();
         just.put("params.allowedSubTaskRecipes", "sg1");
@@ -135,44 +157,55 @@ class ArchitectStateSerdeTest {
                 .justifications(just)
                 .confidence(0.83)
                 .warnings("Aggregator step is speculative")
-                .shapeRationaleId("rt5").build();
+                .shapeRationaleId("rt5")
+                .build();
 
         PhaseIteration framingIter = PhaseIteration.builder()
-                .iteration(1).phase(ArchitectStatus.FRAMING)
+                .iteration(1)
+                .phase(ArchitectStatus.FRAMING)
                 .triggeredBy("initial")
                 .inputSummary("user-description=schreib mir eine geschichte")
                 .outputSummary("1 stated, 2 assumed")
                 .outcome(PhaseIteration.IterationOutcome.PASSED)
-                .llmCallRecordId("llm1").build();
+                .llmCallRecordId("llm1")
+                .build();
         PhaseIteration decompIter1 = PhaseIteration.builder()
-                .iteration(1).phase(ArchitectStatus.DECOMPOSING)
+                .iteration(1)
+                .phase(ArchitectStatus.DECOMPOSING)
                 .triggeredBy("initial")
                 .inputSummary("3 claims, 3 criteria")
                 .outputSummary("4 subgoals, 0 speculative")
                 .outcome(PhaseIteration.IterationOutcome.REQUESTED_RECOVERY)
-                .llmCallRecordId("llm4").build();
+                .llmCallRecordId("llm4")
+                .build();
         PhaseIteration decompIter2 = PhaseIteration.builder()
-                .iteration(2).phase(ArchitectStatus.DECOMPOSING)
+                .iteration(2)
+                .phase(ArchitectStatus.DECOMPOSING)
                 .triggeredBy("speculation-bound")
                 .inputSummary("3 claims, 3 criteria, hint=add-evidence-for-sg2")
                 .outputSummary("4 subgoals, 0 speculative (sg2 now evidenced)")
                 .outcome(PhaseIteration.IterationOutcome.PASSED)
-                .llmCallRecordId("llm5").build();
+                .llmCallRecordId("llm5")
+                .build();
 
         LlmCallRecord call = LlmCallRecord.builder()
-                .id("llm5").phase(ArchitectStatus.DECOMPOSING).iteration(2)
+                .id("llm5")
+                .phase(ArchitectStatus.DECOMPOSING)
+                .iteration(2)
                 .promptHash("0xfeed")
                 .promptPreview("[corrective] previous decomposition exceeded speculation-bound...")
                 .response("{...subgoals: ...}")
                 .modelAlias("gemini:gemini-2.5-flash")
-                .durationMs(1234L).build();
+                .durationMs(1234L)
+                .build();
 
         RecoveryRequest pending = RecoveryRequest.builder()
                 .fromPhase(ArchitectStatus.VALIDATING)
                 .toPhase(ArchitectStatus.PROPOSING)
                 .reason("recipe-yaml-malformed")
                 .hint("indent the params block correctly")
-                .offendingId(null).build();
+                .offendingId(null)
+                .build();
 
         TerminationRationale term = TerminationRationale.builder()
                 .passedChecks(List.of("recipe-yaml-parses", "no-dangling-claim-refs"))
@@ -182,7 +215,8 @@ class ArchitectStateSerdeTest {
                 .evidenceCoverage(0.92)
                 .iterationCount(11)
                 .recoveryEvents(2)
-                .finalConfidence(0.83).build();
+                .finalConfidence(0.83)
+                .build();
 
         ArchitectState state = ArchitectState.builder()
                 .runId("3a4f7c91")
@@ -217,18 +251,15 @@ class ArchitectStateSerdeTest {
         // structural change
         assertThat(back.getGoal().getStatedCriteria()).hasSize(1);
         assertThat(back.getGoal().getAssumedCriteria()).hasSize(2);
-        assertThat(back.getGoal().getAssumedCriteria().get(1).getOrigin())
-                .isEqualTo(CriterionOrigin.INFERRED_DOMAIN);
-        assertThat(back.getGoal().getAssumedCriteria().get(1).getConfidence())
-                .isEqualTo(0.55);
+        assertThat(back.getGoal().getAssumedCriteria().get(1).getOrigin()).isEqualTo(CriterionOrigin.INFERRED_DOMAIN);
+        assertThat(back.getGoal().getAssumedCriteria().get(1).getConfidence()).isEqualTo(0.55);
         assertThat(back.getRationales()).hasSize(5);
         assertThat(back.getIterations()).hasSize(3);
         assertThat(back.getIterations().get(1).getOutcome())
                 .isEqualTo(PhaseIteration.IterationOutcome.REQUESTED_RECOVERY);
         assertThat(back.getLlmCallRecords()).hasSize(1);
         assertThat(back.getPendingRecovery()).isNotNull();
-        assertThat(back.getPendingRecovery().getToPhase())
-                .isEqualTo(ArchitectStatus.PROPOSING);
+        assertThat(back.getPendingRecovery().getToPhase()).isEqualTo(ArchitectStatus.PROPOSING);
         assertThat(back.getTerminationRationale()).isNotNull();
         assertThat(back.getTerminationRationale().getRecoveryEvents()).isEqualTo(2);
     }

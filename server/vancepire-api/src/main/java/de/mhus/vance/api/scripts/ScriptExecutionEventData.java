@@ -41,5 +41,6 @@ public class ScriptExecutionEventData {
 
     /** One log line. Stream channel: {@code stdout}, {@code stderr}, {@code log}. */
     private @Nullable String stream;
+
     private @Nullable String logLine;
 }

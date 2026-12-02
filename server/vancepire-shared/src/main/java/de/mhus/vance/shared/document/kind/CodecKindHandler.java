@@ -35,10 +35,7 @@ public final class CodecKindHandler implements KindHandler {
     private final @Nullable Predicate<String> detector;
     private final int detectionPriority;
 
-    public CodecKindHandler(
-            String kind,
-            BiFunction<String, String, Object> parser,
-            Predicate<String> supports) {
+    public CodecKindHandler(String kind, BiFunction<String, String, Object> parser, Predicate<String> supports) {
         this(kind, parser, supports, /*detector*/ null, /*detectionPriority*/ 100);
     }
 
@@ -87,8 +84,7 @@ public final class CodecKindHandler implements KindHandler {
             parser.apply(content, mime);
             return List.of();
         } catch (RuntimeException e) {
-            return List.of(Finding.error(target, kind + "-parse",
-                    "not a valid " + kind + ": " + e.getMessage()));
+            return List.of(Finding.error(target, kind + "-parse", "not a valid " + kind + ": " + e.getMessage()));
         }
     }
 

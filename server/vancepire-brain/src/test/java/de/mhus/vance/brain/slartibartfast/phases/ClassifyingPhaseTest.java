@@ -58,16 +58,16 @@ class ClassifyingPhaseTest {
 
         AiChatConfig cfg = new AiChatConfig("test", "scripted", "stub-key");
         ChatBehavior behavior = ChatBehavior.single(cfg);
-        EngineChatFactory.EngineChatBundle bundle =
-                new EngineChatFactory.EngineChatBundle(aiChat, behavior);
+        EngineChatFactory.EngineChatBundle bundle = new EngineChatFactory.EngineChatBundle(aiChat, behavior);
         when(engineChatFactory.forProcess(any(), any(), any())).thenReturn(bundle);
 
-        LanguageContextResolver languageContextResolver =
-                mock(LanguageContextResolver.class);
+        LanguageContextResolver languageContextResolver = mock(LanguageContextResolver.class);
         when(languageContextResolver.formatBlock(any())).thenReturn("");
 
         phase = new ClassifyingPhase(
-                engineChatFactory, llmCallTracker, JsonMapper.builder().build(),
+                engineChatFactory,
+                llmCallTracker,
+                JsonMapper.builder().build(),
                 languageContextResolver,
                 mock(de.mhus.vance.brain.progress.ProgressEmitter.class));
 
@@ -81,8 +81,7 @@ class ClassifyingPhaseTest {
 
     @Test
     void emptySources_skipsLlmCallsAndAppendsIteration() {
-        ArchitectState state = ArchitectState.builder()
-                .runId("run1").build();
+        ArchitectState state = ArchitectState.builder().runId("run1").build();
 
         phase.execute(state, process, ctx);
 
@@ -119,15 +118,11 @@ class ClassifyingPhaseTest {
         phase.execute(state, process, ctx);
 
         assertThat(state.getFailureReason()).isNull();
-        assertThat(state.getEvidenceClaims())
-                .extracting(Claim::getId)
-                .containsExactly("cl1", "cl2");
+        assertThat(state.getEvidenceClaims()).extracting(Claim::getId).containsExactly("cl1", "cl2");
         assertThat(state.getEvidenceClaims())
                 .extracting(Claim::getClassification)
                 .containsExactly(ClassificationKind.FACT, ClassificationKind.OPINION);
-        assertThat(state.getEvidenceClaims())
-                .extracting(Claim::getSourceId)
-                .containsOnly("ev1");
+        assertThat(state.getEvidenceClaims()).extracting(Claim::getSourceId).containsOnly("ev1");
 
         // FACT carries no classificationRationaleId, OPINION must.
         assertThat(state.getEvidenceClaims().get(0).getClassificationRationaleId())
@@ -137,28 +132,23 @@ class ClassifyingPhaseTest {
 
         // The rationale id resolves in the pool with inferredAt=CLASSIFYING.
         String rid = state.getEvidenceClaims().get(1).getClassificationRationaleId();
-        assertThat(state.getRationales())
-                .anySatisfy(r -> {
-                    assertThat(r.getId()).isEqualTo(rid);
-                    assertThat(r.getInferredAt())
-                            .isEqualTo(ArchitectStatus.CLASSIFYING);
-                    assertThat(r.getSourceRefs()).contains("ev1");
-                });
+        assertThat(state.getRationales()).anySatisfy(r -> {
+            assertThat(r.getId()).isEqualTo(rid);
+            assertThat(r.getInferredAt()).isEqualTo(ArchitectStatus.CLASSIFYING);
+            assertThat(r.getSourceRefs()).contains("ev1");
+        });
     }
 
     @Test
     void multipleSources_eachGetsOneCall_claimsLinkedToCorrectSource() {
-        chatModel.script(List.of(
-                """
+        chatModel.script(List.of("""
                 {"claims":[{"text":"a-claim","classification":"FACT","quote":null,"rationale":null}]}
-                """,
-                """
+                """, """
                 {"claims":[{"text":"b-claim","classification":"FACT","quote":null,"rationale":null}]}
                 """));
 
         ArchitectState state = withSources(
-                source("ev1", "_vance/manuals/a.md", "content-a"),
-                source("ev2", "_vance/manuals/b.md", "content-b"));
+                source("ev1", "_vance/manuals/a.md", "content-a"), source("ev2", "_vance/manuals/b.md", "content-b"));
 
         phase.execute(state, process, ctx);
 
@@ -171,7 +161,7 @@ class ClassifyingPhaseTest {
     @Test
     void invalidJsonThenValid_retriesAndPasses() {
         chatModel.script(List.of(
-                "Here are some claims: 1) X 2) Y",  // invalid
+                "Here are some claims: 1) X 2) Y", // invalid
                 """
                 {"claims":[{"text":"x","classification":"FACT","quote":null,"rationale":null}]}
                 """));
@@ -188,11 +178,9 @@ class ClassifyingPhaseTest {
     void nonFactWithoutRationale_isRejectedByValidator() {
         // First reply: OPINION without rationale → invalid.
         // Second reply: same but with rationale → valid.
-        chatModel.script(List.of(
-                """
+        chatModel.script(List.of("""
                 {"claims":[{"text":"x","classification":"OPINION","quote":null,"rationale":null}]}
-                """,
-                """
+                """, """
                 {"claims":[{"text":"x","classification":"OPINION","quote":null,"rationale":"because preference"}]}
                 """));
 
@@ -225,57 +213,48 @@ class ClassifyingPhaseTest {
 
     @Test
     void reExecute_replacesClaimsAndClassifyingRationales_keepsFramingRationales() {
-        chatModel.script(List.of(
-                """
+        chatModel.script(List.of("""
                 {"claims":[{"text":"first","classification":"FACT","quote":null,"rationale":null}]}
-                """,
-                """
+                """, """
                 {"claims":[{"text":"second","classification":"FACT","quote":null,"rationale":null}]}
                 """));
 
         ArchitectState state = withSources(source("ev1", "_vance/manuals/x.md", "..."));
         // Pre-populate a FRAMING-tier rationale that must survive
         // the CLASSIFYING re-run.
-        state.setRationales(new ArrayList<>(List.of(
-                Rationale.builder()
-                        .id("rt-framing-1")
-                        .text("from framing")
-                        .inferredAt(ArchitectStatus.FRAMING).build())));
+        state.setRationales(new ArrayList<>(List.of(Rationale.builder()
+                .id("rt-framing-1")
+                .text("from framing")
+                .inferredAt(ArchitectStatus.FRAMING)
+                .build())));
 
         phase.execute(state, process, ctx);
         // Mutate sources to look like recovery rollback re-ran
         // GATHERING, then CLASSIFYING runs again.
         phase.execute(state, process, ctx);
 
-        assertThat(state.getEvidenceClaims())
-                .extracting(Claim::getText)
-                .containsExactly("second");
-        assertThat(state.getRationales())
-                .extracting(Rationale::getId)
-                .contains("rt-framing-1");
+        assertThat(state.getEvidenceClaims()).extracting(Claim::getText).containsExactly("second");
+        assertThat(state.getRationales()).extracting(Rationale::getId).contains("rt-framing-1");
         // No CLASSIFYING-tier rationale lingers from the first run
         // (cl1/cl2 from first execute are gone, so are their
         // rationales). FACT claims have no rationale anyway, so we
         // only assert via inferredAt=CLASSIFYING count = 0 when
         // both passes used FACT-only.
         assertThat(state.getRationales())
-                .filteredOn(r -> r.getInferredAt()
-                        == ArchitectStatus.CLASSIFYING)
+                .filteredOn(r -> r.getInferredAt() == ArchitectStatus.CLASSIFYING)
                 .isEmpty();
     }
 
     @Test
     void llmCallTrackerInvokedPerCall() {
-        chatModel.script(List.of(
-                """
+        chatModel.script(List.of("""
                 {"claims":[{"text":"x","classification":"FACT","quote":null,"rationale":null}]}
                 """));
 
         ArchitectState state = withSources(source("ev1", "_vance/manuals/x.md", "..."));
         phase.execute(state, process, ctx);
 
-        verify(llmCallTracker, atLeastOnce())
-                .record(any(), any(), any(), any(Long.class), any());
+        verify(llmCallTracker, atLeastOnce()).record(any(), any(), any(), any(Long.class), any());
     }
 
     // ──────────────────── helpers ────────────────────
@@ -311,7 +290,9 @@ class ClassifyingPhaseTest {
             callCount = 0;
         }
 
-        int callCount() { return callCount; }
+        int callCount() {
+            return callCount;
+        }
 
         @Override
         public ChatResponse chat(ChatRequest request) {
@@ -320,9 +301,7 @@ class ClassifyingPhaseTest {
                 throw new IllegalStateException("ScriptedChatModel: no more scripted responses");
             }
             String text = responses.pop();
-            return ChatResponse.builder()
-                    .aiMessage(AiMessage.from(text))
-                    .build();
+            return ChatResponse.builder().aiMessage(AiMessage.from(text)).build();
         }
     }
 }

@@ -35,13 +35,14 @@ class ToolLimitErrorTest {
     @Test
     void alternativeWording_isRecognised() {
         assertThat(ToolLimitError.isTooManyTools("Too many tools provided")).isTrue();
-        assertThat(ToolLimitError.parseLimit("supports a maximum of 64 functions")).hasValue(64);
+        assertThat(ToolLimitError.parseLimit("supports a maximum of 64 functions"))
+                .hasValue(64);
     }
 
     @Test
     void unrelatedError_isNotMistakenForIt() {
-        assertThat(ToolLimitError.isTooManyTools(
-                "rate_limit_exceeded: too many requests")).isFalse();
+        assertThat(ToolLimitError.isTooManyTools("rate_limit_exceeded: too many requests"))
+                .isFalse();
         assertThat(ToolLimitError.isTooManyTools("context_length_exceeded")).isFalse();
     }
 
@@ -65,6 +66,7 @@ class ToolLimitErrorTest {
     @Test
     void messageOf_toleratesNullAndSelfReferencingCause() {
         assertThat(ToolLimitError.messageOf(null)).isEmpty();
-        assertThat(ToolLimitError.messageOf(new RuntimeException((String) null))).isEmpty();
+        assertThat(ToolLimitError.messageOf(new RuntimeException((String) null)))
+                .isEmpty();
     }
 }

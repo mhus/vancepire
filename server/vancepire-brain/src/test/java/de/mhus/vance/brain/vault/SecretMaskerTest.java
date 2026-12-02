@@ -9,8 +9,7 @@ class SecretMaskerTest {
 
     @Test
     void mask_replacesEachSecretValueWithStars() {
-        String out = SecretMasker.mask(
-                "token=s3cr3t-value and db=pa55word!", List.of("s3cr3t-value", "pa55word!"));
+        String out = SecretMasker.mask("token=s3cr3t-value and db=pa55word!", List.of("s3cr3t-value", "pa55word!"));
         assertThat(out).isEqualTo("token=*** and db=***");
     }
 

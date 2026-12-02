@@ -20,7 +20,8 @@ public class PermissionExceptionAdvice {
     public ResponseEntity<Body> onDenied(PermissionDeniedException ex) {
         log.debug("permission denied: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(new Body("permission_denied",
+                .body(new Body(
+                        "permission_denied",
                         ex.getAction().name(),
                         ex.getResource().getClass().getSimpleName()));
     }

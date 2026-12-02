@@ -20,11 +20,7 @@ import java.util.Map;
  * <p>Spec: {@code specification/public/doc-kind-graph.md}.
  */
 public record GraphDocument(
-        String kind,
-        GraphConfig graph,
-        List<GraphNode> nodes,
-        List<GraphEdge> edges,
-        Map<String, Object> extra) {
+        String kind, GraphConfig graph, List<GraphNode> nodes, List<GraphEdge> edges, Map<String, Object> extra) {
 
     public GraphDocument {
         if (kind == null || kind.isBlank()) kind = "graph";
@@ -35,7 +31,7 @@ public record GraphDocument(
     }
 
     public static GraphDocument empty() {
-        return new GraphDocument("graph", GraphConfig.defaults(),
-                new ArrayList<>(), new ArrayList<>(), new LinkedHashMap<>());
+        return new GraphDocument(
+                "graph", GraphConfig.defaults(), new ArrayList<>(), new ArrayList<>(), new LinkedHashMap<>());
     }
 }

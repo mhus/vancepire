@@ -63,9 +63,8 @@ public class FootExecEventDispatcher {
         for (ClientExecJob j : jobs) {
             entries.add(buildStartedWithStatus(j));
         }
-        ExecListSnapshot payload = ExecListSnapshot.builder()
-                .executions(entries)
-                .build();
+        ExecListSnapshot payload =
+                ExecListSnapshot.builder().executions(entries).build();
         send(MessageType.EXEC_LIST_SNAPSHOT, payload);
     }
 

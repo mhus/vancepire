@@ -56,14 +56,14 @@ public class SkillScriptToolSource implements ToolSource {
         if (ctx == null || ctx.processId() == null) {
             return List.of();
         }
-        ThinkProcessDocument process = thinkProcessService.findById(ctx.processId())
-                .orElse(null);
-        if (process == null || process.getActiveSkills() == null
+        ThinkProcessDocument process =
+                thinkProcessService.findById(ctx.processId()).orElse(null);
+        if (process == null
+                || process.getActiveSkills() == null
                 || process.getActiveSkills().isEmpty()) {
             return List.of();
         }
-        SkillScopeContext scope = SkillScopeContext.of(
-                ctx.tenantId(), ctx.userId(), ctx.projectId());
+        SkillScopeContext scope = SkillScopeContext.of(ctx.tenantId(), ctx.userId(), ctx.projectId());
         List<Tool> out = new ArrayList<>();
         for (ActiveSkillRefEmbedded active : process.getActiveSkills()) {
             String name = active.getName();
@@ -86,26 +86,26 @@ public class SkillScriptToolSource implements ToolSource {
         if (name == null || !name.startsWith(SkillScriptTool.NAME_PREFIX)) {
             return Optional.empty();
         }
-        int sep = name.indexOf(SkillScriptTool.NAME_SEPARATOR,
-                SkillScriptTool.NAME_PREFIX.length());
+        int sep = name.indexOf(SkillScriptTool.NAME_SEPARATOR, SkillScriptTool.NAME_PREFIX.length());
         if (sep <= SkillScriptTool.NAME_PREFIX.length()) {
             return Optional.empty();
         }
         // Fall through to the full listing — it's already cheap for
         // a process with a small active-skills set, and avoids
         // re-implementing the resolution path twice.
-        return tools(ctx).stream()
-                .filter(t -> t.name().equals(name))
-                .findFirst();
+        return tools(ctx).stream().filter(t -> t.name().equals(name)).findFirst();
     }
 
     private Optional<ResolvedSkill> safeResolve(SkillScopeContext scope, String name) {
         try {
             return skillResolver.resolve(scope, name);
         } catch (RuntimeException e) {
-            log.warn("SkillScriptToolSource: resolve failed for skill '{}' "
-                            + "(tenant={}, project={}): {}",
-                    name, scope.tenantId(), scope.projectId(), e.toString());
+            log.warn(
+                    "SkillScriptToolSource: resolve failed for skill '{}' " + "(tenant={}, project={}): {}",
+                    name,
+                    scope.tenantId(),
+                    scope.projectId(),
+                    e.toString());
             return Optional.empty();
         }
     }

@@ -66,8 +66,7 @@ public final class ScriptValueMarshaller {
         if (depth > maxDepth) {
             throw new ScriptExecutionException(
                     ScriptExecutionException.ErrorClass.RESOURCE_EXHAUSTED,
-                    "value nesting exceeds maxDepth (" + maxDepth
-                            + ") — cyclic or too deeply nested");
+                    "value nesting exceeds maxDepth (" + maxDepth + ") — cyclic or too deeply nested");
         }
         if (raw instanceof Map<?, ?> map) {
             Map<String, @Nullable Object> out = new LinkedHashMap<>();
@@ -110,8 +109,8 @@ public final class ScriptValueMarshaller {
         if (depth > maxDepth) {
             throw new ScriptExecutionException(
                     ScriptExecutionException.ErrorClass.RESOURCE_EXHAUSTED,
-                    "Script result nesting exceeds vance.script.result.maxDepth ("
-                            + maxDepth + ") — cyclic or too deeply nested return value");
+                    "Script result nesting exceeds vance.script.result.maxDepth (" + maxDepth
+                            + ") — cyclic or too deeply nested return value");
         }
         if (value.hasArrayElements()) {
             long size = value.getArraySize();
@@ -138,8 +137,7 @@ public final class ScriptValueMarshaller {
         if (--budget[0] < 0) {
             throw new ScriptExecutionException(
                     ScriptExecutionException.ErrorClass.RESOURCE_EXHAUSTED,
-                    "value exceeds the node cap "
-                            + "(vance.script.result.max / @maxResultNodes) — too large");
+                    "value exceeds the node cap " + "(vance.script.result.max / @maxResultNodes) — too large");
         }
     }
 }

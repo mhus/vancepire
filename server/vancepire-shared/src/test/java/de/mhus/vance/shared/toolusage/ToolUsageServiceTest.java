@@ -48,16 +48,14 @@ class ToolUsageServiceTest {
     void missingRole_landsInTheUnknownBucket() {
         service.recordCall("acme", "proj", null, "doc_read", "doc");
 
-        verify(mongo).upsert(
-                argThatQueryHasRecipe(ToolUsageService.ROLE_UNKNOWN), any(), any(Class.class));
+        verify(mongo).upsert(argThatQueryHasRecipe(ToolUsageService.ROLE_UNKNOWN), any(), any(Class.class));
     }
 
     @Test
     void mongoFailure_doesNotPropagate() {
         // A counter is a ranking hint; losing one must never fail the tool
         // call that produced it.
-        when(mongo.upsert(any(), any(), any(Class.class)))
-                .thenThrow(new IllegalStateException("mongo down"));
+        when(mongo.upsert(any(), any(), any(Class.class))).thenThrow(new IllegalStateException("mongo down"));
 
         service.recordCall("acme", "proj", "arthur", "doc_read", "doc");
         service.recordDiscovery("acme", "proj", "arthur", "doc_read", "doc");
@@ -123,15 +121,12 @@ class ToolUsageServiceTest {
                 .findByTenantIdAndProjectIdAndRecipeName("acme", "proj-0", "arthur");
 
         service.demandByTool("acme", "proj-" + (overflow - 1), "arthur");
-        verify(repository)
-                .findByTenantIdAndProjectIdAndRecipeName(
-                        "acme", "proj-" + (overflow - 1), "arthur");
+        verify(repository).findByTenantIdAndProjectIdAndRecipeName("acme", "proj-" + (overflow - 1), "arthur");
     }
 
     @Test
     void listByProject_returnsEmptyOnFailureInsteadOfThrowing() {
-        when(repository.findByTenantIdAndProjectId(any(), any()))
-                .thenThrow(new IllegalStateException("mongo down"));
+        when(repository.findByTenantIdAndProjectId(any(), any())).thenThrow(new IllegalStateException("mongo down"));
 
         assertThat(service.listByProject("acme", "proj")).isEmpty();
         verify(repository, never()).findByTenantIdAndProjectIdAndRecipeName(any(), any(), any());
@@ -146,10 +141,9 @@ class ToolUsageServiceTest {
     }
 
     /** Matches an upsert whose query filters on the given {@code recipeName}. */
-    private static org.springframework.data.mongodb.core.query.Query argThatQueryHasRecipe(
-            String recipe) {
-        return org.mockito.ArgumentMatchers.argThat(q ->
-                q != null && q.getQueryObject().get("recipeName") != null
-                        && recipe.equals(q.getQueryObject().get("recipeName").toString()));
+    private static org.springframework.data.mongodb.core.query.Query argThatQueryHasRecipe(String recipe) {
+        return org.mockito.ArgumentMatchers.argThat(q -> q != null
+                && q.getQueryObject().get("recipeName") != null
+                && recipe.equals(q.getQueryObject().get("recipeName").toString()));
     }
 }

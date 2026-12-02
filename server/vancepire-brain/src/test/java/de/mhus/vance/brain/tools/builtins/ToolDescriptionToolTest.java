@@ -67,8 +67,7 @@ class ToolDescriptionToolTest {
         when(t.paramsSchema()).thenReturn(Map.of("type", "object"));
         ToolSource src = mock(ToolSource.class);
         when(src.sourceId()).thenReturn("test");
-        when(dispatcher.resolve(eq(name), any()))
-                .thenReturn(Optional.of(new ToolDispatcher.Resolved(t, src)));
+        when(dispatcher.resolve(eq(name), any())).thenReturn(Optional.of(new ToolDispatcher.Resolved(t, src)));
         return t;
     }
 
@@ -82,14 +81,14 @@ class ToolDescriptionToolTest {
         register("jira_rest__searchIssues", true);
         register("jira_rest__createIssue", true);
 
-        Map<String, Object> out = tool.invoke(
-                Map.of("names", List.of("jira_rest__searchIssues", "jira_rest__createIssue")),
-                CTX);
+        Map<String, Object> out =
+                tool.invoke(Map.of("names", List.of("jira_rest__searchIssues", "jira_rest__createIssue")), CTX);
 
-        assertThat(described(out)).extracting(m -> m.get("name"))
+        assertThat(described(out))
+                .extracting(m -> m.get("name"))
                 .containsExactly("jira_rest__searchIssues", "jira_rest__createIssue");
-        assertThat(described(out)).allSatisfy(m ->
-                assertThat(m).containsKeys("description", "paramsSchema", "deferred", "activated"));
+        assertThat(described(out))
+                .allSatisfy(m -> assertThat(m).containsKeys("description", "paramsSchema", "deferred", "activated"));
         assertThat(out).doesNotContainKey("unknown");
     }
 
@@ -98,8 +97,7 @@ class ToolDescriptionToolTest {
         register("doc_read", false);
         when(dispatcher.resolve(eq("gmail_send"), any())).thenReturn(Optional.empty());
 
-        Map<String, Object> out =
-                tool.invoke(Map.of("names", List.of("doc_read", "gmail_send")), CTX);
+        Map<String, Object> out = tool.invoke(Map.of("names", List.of("doc_read", "gmail_send")), CTX);
 
         assertThat(described(out)).extracting(m -> m.get("name")).containsExactly("doc_read");
         assertThat(out.get("unknown")).isEqualTo(List.of("gmail_send"));
@@ -163,11 +161,9 @@ class ToolDescriptionToolTest {
         // Tool defaults to deferred, but the recipe-driven classification
         // for this turn put it in the primary bucket → nothing to activate.
         register("history_search", true);
-        ContextToolsApi surface =
-                new ContextToolsApi(dispatcher, CTX, Set.of("history_search", "tool_description"));
+        ContextToolsApi surface = new ContextToolsApi(dispatcher, CTX, Set.of("history_search", "tool_description"));
 
-        Map<String, Object> out =
-                tool.invoke(Map.of("names", List.of("history_search")), CTX, surface);
+        Map<String, Object> out = tool.invoke(Map.of("names", List.of("history_search")), CTX, surface);
 
         verify(thinkProcessService, never()).activateDeferredTool(any(), any());
         assertThat(described(out).getFirst()).containsEntry("deferred", false);
@@ -180,11 +176,9 @@ class ToolDescriptionToolTest {
         // must agree about what exists.
         register("doc_read", false);
         register("kit_install", true);
-        ContextToolsApi caged =
-                new ContextToolsApi(dispatcher, CTX, Set.of("doc_read", "tool_description"));
+        ContextToolsApi caged = new ContextToolsApi(dispatcher, CTX, Set.of("doc_read", "tool_description"));
 
-        Map<String, Object> out =
-                tool.invoke(Map.of("names", List.of("doc_read", "kit_install")), CTX, caged);
+        Map<String, Object> out = tool.invoke(Map.of("names", List.of("doc_read", "kit_install")), CTX, caged);
 
         assertThat(described(out)).extracting(m -> m.get("name")).containsExactly("doc_read");
         assertThat(out.get("unknown")).isEqualTo(List.of("kit_install"));
@@ -199,20 +193,16 @@ class ToolDescriptionToolTest {
         register("tool_description", false);
         ContextToolsApi caged = new ContextToolsApi(dispatcher, CTX, Set.of("doc_read"));
 
-        Map<String, Object> out =
-                tool.invoke(Map.of("names", List.of("tool_description")), CTX, caged);
+        Map<String, Object> out = tool.invoke(Map.of("names", List.of("tool_description")), CTX, caged);
 
-        assertThat(described(out)).extracting(m -> m.get("name"))
-                .containsExactly("tool_description");
+        assertThat(described(out)).extracting(m -> m.get("name")).containsExactly("tool_description");
     }
 
     @Test
     void namesAcceptsBareStringAndCommaSeparatedForm() {
         assertThat(ToolDescriptionTool.parseNames("doc_read")).containsExactly("doc_read");
-        assertThat(ToolDescriptionTool.parseNames(" a , b ,, a "))
-                .containsExactly("a", "b");
-        assertThat(ToolDescriptionTool.parseNames(List.of("x", "", " y ", "x")))
-                .containsExactly("x", "y");
+        assertThat(ToolDescriptionTool.parseNames(" a , b ,, a ")).containsExactly("a", "b");
+        assertThat(ToolDescriptionTool.parseNames(List.of("x", "", " y ", "x"))).containsExactly("x", "y");
         assertThat(ToolDescriptionTool.parseNames(null)).isEmpty();
     }
 

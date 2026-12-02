@@ -21,8 +21,7 @@ import org.junit.jupiter.api.Test;
 
 class ScriptSecretApiTest {
 
-    private static final ToolInvocationContext SCOPE =
-            new ToolInvocationContext("t", "p", "s", "proc", "u");
+    private static final ToolInvocationContext SCOPE = new ToolInvocationContext("t", "p", "s", "proc", "u");
 
     private SecretResolver resolver;
     private ScriptSecretApi api;
@@ -48,8 +47,7 @@ class ScriptSecretApiTest {
     void get_referenceLeftUnchanged_returnsNull() {
         // resolver echoes the input (unbound / non-matching ref) → must not
         // return the literal placeholder.
-        when(resolver.resolve(eq("{{secret:vault:weird key}}"), any()))
-                .thenReturn("{{secret:vault:weird key}}");
+        when(resolver.resolve(eq("{{secret:vault:weird key}}"), any())).thenReturn("{{secret:vault:weird key}}");
         assertThat(api.get("vault:weird key")).isNull();
     }
 
@@ -68,8 +66,7 @@ class ScriptSecretApiTest {
 
     @Test
     void get_noTenantScope_throws() {
-        ScriptSecretApi noTenant = new ScriptSecretApi(
-                resolver, new ToolInvocationContext("", "p", "s", "proc", "u"));
+        ScriptSecretApi noTenant = new ScriptSecretApi(resolver, new ToolInvocationContext("", "p", "s", "proc", "u"));
         assertThatThrownBy(() -> noTenant.get("vault:k"))
                 .isInstanceOf(ScriptHostException.class)
                 .hasMessageContaining("tenant-scoped");

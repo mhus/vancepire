@@ -10,7 +10,6 @@ import org.jspecify.annotations.Nullable;
  * <p>Spec: {@code specification/public/doc-kind-diagram.md} §2.2.
  */
 public enum DiagramLook {
-
     CLASSIC("classic"),
     HAND_DRAWN("handDrawn");
 

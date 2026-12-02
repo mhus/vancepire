@@ -80,8 +80,8 @@ class RecordsCodecTest {
 
     @Test
     void markdownRoundTrip_preservesSchemaAndValues() {
-        RecordsDocument original = new RecordsDocument("records", SCHEMA,
-                List.of(rec("Alice", "30"), rec("Bob", "25")), map());
+        RecordsDocument original =
+                new RecordsDocument("records", SCHEMA, List.of(rec("Alice", "30"), rec("Bob", "25")), map());
 
         RecordsDocument back = RecordsCodec.parse(RecordsCodec.serialize(original, MD), MD);
 
@@ -93,8 +93,7 @@ class RecordsCodecTest {
     @Test
     void serializeMarkdown_withoutSchema_throws() {
         RecordsDocument doc = new RecordsDocument("records", List.of(), List.of(), map());
-        assertThatThrownBy(() -> RecordsCodec.serialize(doc, MD))
-                .isInstanceOf(KindCodecException.class);
+        assertThatThrownBy(() -> RecordsCodec.serialize(doc, MD)).isInstanceOf(KindCodecException.class);
     }
 
     // ── JSON ─────────────────────────────────────────────────────
@@ -123,8 +122,7 @@ class RecordsCodecTest {
     void jsonRoundTrip_preservesSchemaValuesAndTopLevelExtra() {
         Map<String, Object> top = map();
         top.put("title", "People");
-        RecordsDocument original = new RecordsDocument("records", SCHEMA,
-                List.of(rec("Alice", "30")), top);
+        RecordsDocument original = new RecordsDocument("records", SCHEMA, List.of(rec("Alice", "30")), top);
 
         RecordsDocument back = RecordsCodec.parse(RecordsCodec.serialize(original, JSON), JSON);
 
@@ -137,8 +135,8 @@ class RecordsCodecTest {
 
     @Test
     void yamlRoundTrip_preservesSchemaAndValues() {
-        RecordsDocument original = new RecordsDocument("records", SCHEMA,
-                List.of(rec("Alice", "30"), rec("Bob", "25")), map());
+        RecordsDocument original =
+                new RecordsDocument("records", SCHEMA, List.of(rec("Alice", "30"), rec("Bob", "25")), map());
 
         RecordsDocument back = RecordsCodec.parse(RecordsCodec.serialize(original, YAML), YAML);
 
@@ -158,14 +156,12 @@ class RecordsCodecTest {
 
     @Test
     void parse_unsupportedMime_throws() {
-        assertThatThrownBy(() -> RecordsCodec.parse("- a", "text/plain"))
-                .isInstanceOf(KindCodecException.class);
+        assertThatThrownBy(() -> RecordsCodec.parse("- a", "text/plain")).isInstanceOf(KindCodecException.class);
     }
 
     @Test
     void parseJson_invalidJson_throws() {
-        assertThatThrownBy(() -> RecordsCodec.parse("{not json", JSON))
-                .isInstanceOf(KindCodecException.class);
+        assertThatThrownBy(() -> RecordsCodec.parse("{not json", JSON)).isInstanceOf(KindCodecException.class);
     }
 
     // ── helpers ──────────────────────────────────────────────────

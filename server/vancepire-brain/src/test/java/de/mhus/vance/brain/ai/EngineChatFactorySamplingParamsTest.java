@@ -35,14 +35,22 @@ class EngineChatFactorySamplingParamsTest {
     void allParamsRead_typed() {
         AiChatOptions options = AiChatOptions.builder().build();
         ThinkProcessDocument process = newProcess(Map.of(
-                "temperature", 0.2,
-                "maxTokens", 8192,
-                "topP", 0.9,
-                "topK", 40,
-                "stopSequences", List.of("STOP", "</end>"),
-                "seed", 42L,
-                "frequencyPenalty", 0.5,
-                "presencePenalty", 0.3));
+                "temperature",
+                0.2,
+                "maxTokens",
+                8192,
+                "topP",
+                0.9,
+                "topK",
+                40,
+                "stopSequences",
+                List.of("STOP", "</end>"),
+                "seed",
+                42L,
+                "frequencyPenalty",
+                0.5,
+                "presencePenalty",
+                0.3));
 
         EngineChatFactory.applySamplingParams(options, process);
 

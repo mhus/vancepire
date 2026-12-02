@@ -86,78 +86,102 @@ class SlartibartfastEngineLifecycleTest {
         // Stub thinkProcessService.replaceEngineParams to mirror
         // the persistence behaviour: write-back so the next loadState
         // reads what the previous turn wrote.
-        doAnswer(inv -> null).when(thinkProcessService)
-                .replaceEngineParams(anyString(), any());
+        doAnswer(inv -> null).when(thinkProcessService).replaceEngineParams(anyString(), any());
 
         // Lifecycle test focuses on engine dispatch; FramingPhase
         // gets its own dedicated test. Stub it so it mirrors the
         // M1 stub behaviour — populates a minimal FramedGoal so the
         // downstream stub phases keep producing the same shape.
         doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubFraming(s);
-            return null;
-        }).when(framingPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubFraming(s);
+                    return null;
+                })
+                .when(framingPhase)
+                .execute(any(), any(), any());
 
         doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubConfirming(s);
-            return null;
-        }).when(confirmingPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubConfirming(s);
+                    return null;
+                })
+                .when(confirmingPhase)
+                .execute(any(), any(), any());
 
         doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubGathering(s);
-            return null;
-        }).when(gatheringPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubGathering(s);
+                    return null;
+                })
+                .when(gatheringPhase)
+                .execute(any(), any(), any());
 
         doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubClassifying(s);
-            return null;
-        }).when(classifyingPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubClassifying(s);
+                    return null;
+                })
+                .when(classifyingPhase)
+                .execute(any(), any(), any());
 
         doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubDecomposing(s);
-            return null;
-        }).when(decomposingPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubDecomposing(s);
+                    return null;
+                })
+                .when(decomposingPhase)
+                .execute(any(), any(), any());
 
         doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubBinding(s);
-            return null;
-        }).when(bindingPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubBinding(s);
+                    return null;
+                })
+                .when(bindingPhase)
+                .execute(any(), any(), any());
 
         doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubProposing(s);
-            return null;
-        }).when(proposingPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubProposing(s);
+                    return null;
+                })
+                .when(proposingPhase)
+                .execute(any(), any(), any());
 
         doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubValidating(s);
-            return null;
-        }).when(validatingPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubValidating(s);
+                    return null;
+                })
+                .when(validatingPhase)
+                .execute(any(), any(), any());
 
         doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubPersisting(s);
-            return null;
-        }).when(persistingPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    de.mhus.vance.brain.slartibartfast.SlartibartfastPhases.stubPersisting(s);
+                    return null;
+                })
+                .when(persistingPhase)
+                .execute(any(), any(), any());
 
         engine = new SlartibartfastEngine(
-                thinkProcessService, eventEmitter,
+                thinkProcessService,
+                eventEmitter,
                 mock(de.mhus.vance.brain.progress.ProgressEmitter.class),
                 laneScheduler,
-                objectMapper, inboxItemService,
+                objectMapper,
+                inboxItemService,
                 /*recipeResolver*/ null,
                 /*thinkEngineServiceProvider*/ null,
-                framingPhase, confirmingPhase,
-                gatheringPhase, classifyingPhase,
-                decomposingPhase, bindingPhase,
-                proposingPhase, validatingPhase, persistingPhase,
+                framingPhase,
+                confirmingPhase,
+                gatheringPhase,
+                classifyingPhase,
+                decomposingPhase,
+                bindingPhase,
+                proposingPhase,
+                validatingPhase,
+                persistingPhase,
                 /*executionValidatingPhase*/ null,
                 /*loadingExistingPhase*/ null,
                 /*executionPlanningPhase*/ null,
@@ -184,13 +208,11 @@ class SlartibartfastEngineLifecycleTest {
     @Test
     void startReadsOutputSchemaTypeFromEngineParams() {
         ThinkProcessDocument process = newProcess();
-        process.getEngineParams().put(
-                SlartibartfastEngine.OUTPUT_SCHEMA_TYPE_KEY, "marvin-recipe");
+        process.getEngineParams().put(SlartibartfastEngine.OUTPUT_SCHEMA_TYPE_KEY, "marvin-recipe");
 
         engine.start(process, ctx);
 
-        assertThat(readState(process).getOutputSchemaType())
-                .isEqualTo(OutputSchemaType.MARVIN_RECIPE);
+        assertThat(readState(process).getOutputSchemaType()).isEqualTo(OutputSchemaType.MARVIN_RECIPE);
     }
 
     @Test
@@ -220,8 +242,7 @@ class SlartibartfastEngineLifecycleTest {
         assertThat(turnsTaken).isEqualTo(10);
 
         // Process is closed exactly once.
-        verify(thinkProcessService, atLeastOnce())
-                .closeProcess(eq(process.getId()), eq(CloseReason.DONE));
+        verify(thinkProcessService, atLeastOnce()).closeProcess(eq(process.getId()), eq(CloseReason.DONE));
     }
 
     @Test
@@ -250,13 +271,11 @@ class SlartibartfastEngineLifecycleTest {
                         ArchitectStatus.VALIDATING,
                         ArchitectStatus.PERSISTING);
         assertThat(finalState.getIterations())
-                .allMatch(it -> it.getOutcome()
-                        == PhaseIteration.IterationOutcome.PASSED);
+                .allMatch(it -> it.getOutcome() == PhaseIteration.IterationOutcome.PASSED);
 
         // Stub phases that record rationales: FRAMING, GATHERING,
         // CLASSIFYING, DECOMPOSING, PROPOSING — five entries.
-        assertThat(finalState.getRationales())
-                .hasSizeGreaterThanOrEqualTo(5);
+        assertThat(finalState.getRationales()).hasSizeGreaterThanOrEqualTo(5);
         assertThat(finalState.getRationales())
                 .extracting(de.mhus.vance.api.slartibartfast.Rationale::getInferredAt)
                 .contains(
@@ -272,22 +291,23 @@ class SlartibartfastEngineLifecycleTest {
         // Configure bindingPhase mock to set pendingRecovery on
         // first call, then leave it null on second call (simulating
         // a successful re-decompose).
-        java.util.concurrent.atomic.AtomicInteger bindingCalls =
-                new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger bindingCalls = new java.util.concurrent.atomic.AtomicInteger();
         org.mockito.Mockito.doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            int n = bindingCalls.incrementAndGet();
-            if (n == 1) {
-                // First BINDING fails — request rollback to DECOMPOSING.
-                s.setPendingRecovery(de.mhus.vance.api.slartibartfast.RecoveryRequest.builder()
-                        .fromPhase(de.mhus.vance.api.slartibartfast.ArchitectStatus.BINDING)
-                        .toPhase(de.mhus.vance.api.slartibartfast.ArchitectStatus.DECOMPOSING)
-                        .reason("test-rule")
-                        .hint("test-hint")
-                        .build());
-            }
-            return null;
-        }).when(bindingPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    int n = bindingCalls.incrementAndGet();
+                    if (n == 1) {
+                        // First BINDING fails — request rollback to DECOMPOSING.
+                        s.setPendingRecovery(de.mhus.vance.api.slartibartfast.RecoveryRequest.builder()
+                                .fromPhase(de.mhus.vance.api.slartibartfast.ArchitectStatus.BINDING)
+                                .toPhase(de.mhus.vance.api.slartibartfast.ArchitectStatus.DECOMPOSING)
+                                .reason("test-rule")
+                                .hint("test-hint")
+                                .build());
+                    }
+                    return null;
+                })
+                .when(bindingPhase)
+                .execute(any(), any(), any());
 
         ThinkProcessDocument process = newProcess();
         engine.start(process, ctx);
@@ -309,15 +329,17 @@ class SlartibartfastEngineLifecycleTest {
         // Configure bindingPhase to ALWAYS fail — engine eventually
         // gives up after maxRecoveries attempts and ESCALATES.
         org.mockito.Mockito.doAnswer(inv -> {
-            de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
-            s.setPendingRecovery(de.mhus.vance.api.slartibartfast.RecoveryRequest.builder()
-                    .fromPhase(de.mhus.vance.api.slartibartfast.ArchitectStatus.BINDING)
-                    .toPhase(de.mhus.vance.api.slartibartfast.ArchitectStatus.DECOMPOSING)
-                    .reason("forever-fail")
-                    .hint("forever-fail")
-                    .build());
-            return null;
-        }).when(bindingPhase).execute(any(), any(), any());
+                    de.mhus.vance.api.slartibartfast.ArchitectState s = inv.getArgument(0);
+                    s.setPendingRecovery(de.mhus.vance.api.slartibartfast.RecoveryRequest.builder()
+                            .fromPhase(de.mhus.vance.api.slartibartfast.ArchitectStatus.BINDING)
+                            .toPhase(de.mhus.vance.api.slartibartfast.ArchitectStatus.DECOMPOSING)
+                            .reason("forever-fail")
+                            .hint("forever-fail")
+                            .build());
+                    return null;
+                })
+                .when(bindingPhase)
+                .execute(any(), any(), any());
 
         ThinkProcessDocument process = newProcess();
         // Reduce budget so the test stays quick.
@@ -328,14 +350,12 @@ class SlartibartfastEngineLifecycleTest {
         // back via the process.engineParams directly.
         @SuppressWarnings("unchecked")
         java.util.Map<String, Object> ep = (java.util.Map<String, Object>) process.getEngineParams();
-        ep.put(SlartibartfastEngine.STATE_KEY,
-                objectMapper.convertValue(s, java.util.Map.class));
+        ep.put(SlartibartfastEngine.STATE_KEY, objectMapper.convertValue(s, java.util.Map.class));
 
         drainTurns(process, 30);
 
         ArchitectState finalState = readState(process);
-        assertThat(finalState.getStatus())
-                .isEqualTo(ArchitectStatus.ESCALATED);
+        assertThat(finalState.getStatus()).isEqualTo(ArchitectStatus.ESCALATED);
         assertThat(finalState.getRecoveryCount()).isGreaterThan(2);
     }
 
@@ -352,22 +372,19 @@ class SlartibartfastEngineLifecycleTest {
 
         // Stated criteria carry USER_STATED origin.
         assertThat(finalState.getGoal().getStatedCriteria())
-                .allMatch(c -> c.getOrigin()
-                        == de.mhus.vance.api.slartibartfast.CriterionOrigin.USER_STATED);
+                .allMatch(c -> c.getOrigin() == de.mhus.vance.api.slartibartfast.CriterionOrigin.USER_STATED);
 
         // Assumed criteria carry an INFERRED_* origin AND a
         // non-null rationaleId — that is the central invariant
         // CONFIRMING and VALIDATING rely on.
-        assertThat(finalState.getGoal().getAssumedCriteria())
-                .allMatch(c -> {
-                    var o = c.getOrigin();
-                    return o == de.mhus.vance.api.slartibartfast.CriterionOrigin.INFERRED_CONVENTION
-                            || o == de.mhus.vance.api.slartibartfast.CriterionOrigin.INFERRED_DOMAIN
-                            || o == de.mhus.vance.api.slartibartfast.CriterionOrigin.INFERRED_CONTEXT
-                            || o == de.mhus.vance.api.slartibartfast.CriterionOrigin.USER_CONFIRMED;
-                });
-        assertThat(finalState.getGoal().getAssumedCriteria())
-                .allMatch(c -> c.getRationaleId() != null);
+        assertThat(finalState.getGoal().getAssumedCriteria()).allMatch(c -> {
+            var o = c.getOrigin();
+            return o == de.mhus.vance.api.slartibartfast.CriterionOrigin.INFERRED_CONVENTION
+                    || o == de.mhus.vance.api.slartibartfast.CriterionOrigin.INFERRED_DOMAIN
+                    || o == de.mhus.vance.api.slartibartfast.CriterionOrigin.INFERRED_CONTEXT
+                    || o == de.mhus.vance.api.slartibartfast.CriterionOrigin.USER_CONFIRMED;
+        });
+        assertThat(finalState.getGoal().getAssumedCriteria()).allMatch(c -> c.getRationaleId() != null);
     }
 
     @Test
@@ -385,8 +402,7 @@ class SlartibartfastEngineLifecycleTest {
         ArchitectState after = readState(process);
 
         assertThat(after.getStatus()).isEqualTo(ArchitectStatus.DONE);
-        assertThat(after.getPersistedRecipePath())
-                .isEqualTo(before.getPersistedRecipePath());
+        assertThat(after.getPersistedRecipePath()).isEqualTo(before.getPersistedRecipePath());
     }
 
     /**
@@ -410,9 +426,7 @@ class SlartibartfastEngineLifecycleTest {
     }
 
     private static boolean isTerminal(ArchitectStatus s) {
-        return s == ArchitectStatus.DONE
-                || s == ArchitectStatus.FAILED
-                || s == ArchitectStatus.ESCALATED;
+        return s == ArchitectStatus.DONE || s == ArchitectStatus.FAILED || s == ArchitectStatus.ESCALATED;
     }
 
     @SuppressWarnings("unchecked")

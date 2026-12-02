@@ -17,23 +17,20 @@ class ReasoningExtractorTest {
                 .text("the answer")
                 .thinking("separate-channel reasoning")
                 .build();
-        assertThat(ReasoningExtractor.extract(reply))
-                .isEqualTo("separate-channel reasoning");
+        assertThat(ReasoningExtractor.extract(reply)).isEqualTo("separate-channel reasoning");
     }
 
     @Test
     void inlineThinkBlock_innerIsExtracted_tagsDropped() {
         AiMessage reply = AiMessage.from("<think>step by step</think>final answer");
-        assertThat(ReasoningExtractor.extract(reply))
-                .isEqualTo("step by step");
+        assertThat(ReasoningExtractor.extract(reply)).isEqualTo("step by step");
     }
 
     @Test
     void plainAnswer_withoutReasoning_yieldsEmpty() {
         // The bug: this used to be captured as "thoughts", duplicating
         // the answer in the thinking channel.
-        AiMessage reply = AiMessage.from(
-                "Nein, das hilft leider nicht. Frei abrufbar heißt nicht frei verwertbar.");
+        AiMessage reply = AiMessage.from("Nein, das hilft leider nicht. Frei abrufbar heißt nicht frei verwertbar.");
         assertThat(ReasoningExtractor.extract(reply)).isEmpty();
     }
 

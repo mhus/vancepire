@@ -30,19 +30,22 @@ class KitStoreCredentialsTest {
     private static final String USER = "marvin";
     private static final String LIBRARY_URL = "https://library.vancetope.com";
 
-    @Mock private KitSourceRegistry sources;
-    @Mock private SettingService settings;
+    @Mock
+    private KitSourceRegistry sources;
 
-    @InjectMocks private KitStoreCredentials credentials;
+    @Mock
+    private SettingService settings;
+
+    @InjectMocks
+    private KitStoreCredentials credentials;
 
     @Test
     void libraryWithoutExplicitToken_readsBothSettings() {
         givenSource(KitSourceType.LIBRARY);
-        when(settings.getStringValueUserProjectCascade(
-                TENANT, USER, PROJECT, null, "store.account.vancepire-library"))
+        when(settings.getStringValueUserProjectCascade(TENANT, USER, PROJECT, null, "store.account.vancepire-library"))
                 .thenReturn("acc_7f3k9m2p4q");
         when(settings.getDecryptedPasswordUserProjectCascade(
-                TENANT, USER, PROJECT, null, "store.token.vancepire-library"))
+                        TENANT, USER, PROJECT, null, "store.token.vancepire-library"))
                 .thenReturn("vst_secret");
 
         KitAccess access = credentials.resolve(TENANT, PROJECT, USER, LIBRARY_URL, null);
@@ -63,8 +66,7 @@ class KitStoreCredentialsTest {
         KitAccess access = credentials.resolve(TENANT, PROJECT, USER, LIBRARY_URL, "vst_typed");
 
         assertThat(access.token()).isEqualTo("vst_typed");
-        verify(settings, never())
-                .getDecryptedPasswordUserProjectCascade(any(), any(), any(), any(), any());
+        verify(settings, never()).getDecryptedPasswordUserProjectCascade(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -74,12 +76,10 @@ class KitStoreCredentialsTest {
         // send a library bearer token to an unrelated host.
         givenSource(KitSourceType.GIT);
 
-        KitAccess access = credentials.resolve(
-                TENANT, PROJECT, USER, "https://github.com/acme/kits.git", null);
+        KitAccess access = credentials.resolve(TENANT, PROJECT, USER, "https://github.com/acme/kits.git", null);
 
         assertThat(access.token()).isNull();
-        verify(settings, never())
-                .getDecryptedPasswordUserProjectCascade(any(), any(), any(), any(), any());
+        verify(settings, never()).getDecryptedPasswordUserProjectCascade(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -90,8 +90,10 @@ class KitStoreCredentialsTest {
         when(settings.getStringValueUserProjectCascade(any(), any(), any(), any(), any()))
                 .thenReturn("acc_7f3k9m2p4q");
 
-        assertThat(credentials.resolve(TENANT, PROJECT, USER, "https://git/x.git", null)
-                .storeAccount()).isEqualTo("acc_7f3k9m2p4q");
+        assertThat(credentials
+                        .resolve(TENANT, PROJECT, USER, "https://git/x.git", null)
+                        .storeAccount())
+                .isEqualTo("acc_7f3k9m2p4q");
     }
 
     @Test
@@ -119,19 +121,19 @@ class KitStoreCredentialsTest {
         // A null user is not an error: a scheduler or a tool may install
         // without one, and the shared layers of the cascade still apply.
         givenSource(KitSourceType.LIBRARY);
-        when(settings.getStringValueUserProjectCascade(
-                eq(TENANT), isNull(), eq(PROJECT), isNull(), any()))
+        when(settings.getStringValueUserProjectCascade(eq(TENANT), isNull(), eq(PROJECT), isNull(), any()))
                 .thenReturn("acc_shared00");
 
-        assertThat(credentials.resolve(TENANT, PROJECT, null, LIBRARY_URL, null)
-                .storeAccount()).isEqualTo("acc_shared00");
+        assertThat(credentials.resolve(TENANT, PROJECT, null, LIBRARY_URL, null).storeAccount())
+                .isEqualTo("acc_shared00");
     }
 
     private void givenSource(KitSourceType type) {
-        when(sources.resolve(any(), any())).thenReturn(KitSourceDto.builder()
-                .id("vancepire-library")
-                .type(type)
-                .url(LIBRARY_URL)
-                .build());
+        when(sources.resolve(any(), any()))
+                .thenReturn(KitSourceDto.builder()
+                        .id("vancepire-library")
+                        .type(type)
+                        .url(LIBRARY_URL)
+                        .build());
     }
 }

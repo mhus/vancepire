@@ -23,14 +23,16 @@ public class DiscoveryResult {
 
     /** Confident match — caller resolves the body via
      *  {@code manual_read('<name>')}. */
-    @Nullable Match loaded;
+    @Nullable
+    Match loaded;
 
     /** Ambiguous alternatives — caller picks one and resolves the
      *  body via {@code manual_read('<name>')}. */
     List<Match> alternatives;
 
     /** No match — short hint string for the caller. */
-    @Nullable String hint;
+    @Nullable
+    String hint;
 
     /**
      * Capability reference returned by the discovery LLM. Same shape
@@ -56,14 +58,18 @@ public class DiscoveryResult {
         /** Capability name as it appears in the catalog. */
         String name;
         /** Catalog source attribution, e.g. {@code engine}. */
-        @Nullable String source;
+        @Nullable
+        String source;
         /** Full body, server-loaded for {@code loaded} + {@code type:manual}.
          *  Always {@code null} for alternatives. */
-        @Nullable String content;
+        @Nullable
+        String content;
         /** One-line summary — usually copied from the catalog card. */
-        @Nullable String summary;
+        @Nullable
+        String summary;
         /** Subjective confidence 0–1 (populated for alternatives;
          *  may be present on loaded too). */
-        @Nullable Double score;
+        @Nullable
+        Double score;
     }
 }

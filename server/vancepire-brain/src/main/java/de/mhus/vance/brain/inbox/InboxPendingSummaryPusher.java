@@ -47,8 +47,7 @@ public class InboxPendingSummaryPusher {
         try {
             sender.sendNotification(wsSession, MessageType.INBOX_PENDING_SUMMARY, data);
         } catch (IOException ioe) {
-            log.warn("Failed to push inbox-pending-summary to user='{}': {}",
-                    userId, ioe.toString());
+            log.warn("Failed to push inbox-pending-summary to user='{}': {}", userId, ioe.toString());
         }
     }
 }

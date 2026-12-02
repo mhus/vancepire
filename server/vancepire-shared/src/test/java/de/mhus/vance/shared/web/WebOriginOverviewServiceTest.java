@@ -71,8 +71,10 @@ class WebOriginOverviewServiceTest {
 
     @Test
     void originOf_returnsEmpty_whenSchemeOrHostMissing() {
-        assertThat(WebOriginOverviewService.originOf(URI.create("/relative/path"))).isEmpty();
-        assertThat(WebOriginOverviewService.originOf(URI.create("mailto:foo@bar"))).isEmpty();
+        assertThat(WebOriginOverviewService.originOf(URI.create("/relative/path")))
+                .isEmpty();
+        assertThat(WebOriginOverviewService.originOf(URI.create("mailto:foo@bar")))
+                .isEmpty();
     }
 
     // ─── record() persistence ───────────────────────────────────────
@@ -80,18 +82,12 @@ class WebOriginOverviewServiceTest {
     @Test
     void record_writesNewRow_withExpireAtNowPlusTtl() {
         when(repository.findByOrigin("https://example.com")).thenReturn(Optional.empty());
-        when(repository.save(any(WebOriginOverviewDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(WebOriginOverviewDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        WebOriginOverviewDocument result = service.record(
-                "https://example.com",
-                OverviewStatus.OK,
-                "# Example\n",
-                10,
-                Duration.ofHours(2));
+        WebOriginOverviewDocument result =
+                service.record("https://example.com", OverviewStatus.OK, "# Example\n", 10, Duration.ofHours(2));
 
-        ArgumentCaptor<WebOriginOverviewDocument> captor =
-                ArgumentCaptor.forClass(WebOriginOverviewDocument.class);
+        ArgumentCaptor<WebOriginOverviewDocument> captor = ArgumentCaptor.forClass(WebOriginOverviewDocument.class);
         verify(repository).save(captor.capture());
         WebOriginOverviewDocument saved = captor.getValue();
         assertThat(saved.getOrigin()).isEqualTo("https://example.com");
@@ -111,18 +107,11 @@ class WebOriginOverviewServiceTest {
                 .status(OverviewStatus.NOT_FOUND)
                 .build();
         when(repository.findByOrigin("https://example.com")).thenReturn(Optional.of(existing));
-        when(repository.save(any(WebOriginOverviewDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(WebOriginOverviewDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service.record(
-                "https://example.com",
-                OverviewStatus.OK,
-                "body",
-                4,
-                Duration.ofHours(24));
+        service.record("https://example.com", OverviewStatus.OK, "body", 4, Duration.ofHours(24));
 
-        ArgumentCaptor<WebOriginOverviewDocument> captor =
-                ArgumentCaptor.forClass(WebOriginOverviewDocument.class);
+        ArgumentCaptor<WebOriginOverviewDocument> captor = ArgumentCaptor.forClass(WebOriginOverviewDocument.class);
         verify(repository).save(captor.capture());
         WebOriginOverviewDocument saved = captor.getValue();
         assertThat(saved.getId()).isEqualTo("abc");
@@ -133,12 +122,7 @@ class WebOriginOverviewServiceTest {
 
     @Test
     void record_zeroOrNegativeTtl_deletesInsteadOfWriting() {
-        service.record(
-                "https://example.com",
-                OverviewStatus.OK,
-                "body",
-                4,
-                Duration.ZERO);
+        service.record("https://example.com", OverviewStatus.OK, "body", 4, Duration.ZERO);
 
         verify(repository).deleteByOrigin("https://example.com");
         verify(repository, never()).save(any());
@@ -146,12 +130,7 @@ class WebOriginOverviewServiceTest {
 
     @Test
     void record_negativeTtl_deletes() {
-        service.record(
-                "https://example.com",
-                OverviewStatus.OK,
-                "body",
-                4,
-                Duration.ofMinutes(-1));
+        service.record("https://example.com", OverviewStatus.OK, "body", 4, Duration.ofMinutes(-1));
 
         verify(repository, times(1)).deleteByOrigin("https://example.com");
         verify(repository, never()).save(any());

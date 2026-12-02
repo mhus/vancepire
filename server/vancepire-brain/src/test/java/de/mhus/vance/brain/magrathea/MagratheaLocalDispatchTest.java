@@ -9,9 +9,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.mhus.vance.shared.instance.ProcessInstance;
 import de.mhus.vance.api.magrathea.MagratheaTaskStatus;
 import de.mhus.vance.api.magrathea.MagratheaTaskType;
+import de.mhus.vance.shared.instance.ProcessInstance;
 import de.mhus.vance.shared.magrathea.MagratheaTaskDocument;
 import de.mhus.vance.shared.magrathea.MagratheaTaskService;
 import java.time.Instant;
@@ -46,8 +46,7 @@ class MagratheaLocalDispatchTest {
     @Test
     void dispatch_pendingAndDue_claimsAndSubmitsToLane() {
         MagratheaTaskDocument pending = task(MagratheaTaskStatus.PENDING, Instant.now());
-        when(taskService.claim(eq("task-1"), anyString(), any()))
-                .thenReturn(Optional.of(pending));
+        when(taskService.claim(eq("task-1"), anyString(), any())).thenReturn(Optional.of(pending));
 
         dispatch.dispatch(pending);
 
@@ -88,8 +87,7 @@ class MagratheaLocalDispatchTest {
         // The fast path must never break the completion that triggered it:
         // the row stays PENDING and the claim scanner is the safety net.
         MagratheaTaskDocument pending = task(MagratheaTaskStatus.PENDING, Instant.now());
-        when(taskService.claim(eq("task-1"), anyString(), any()))
-                .thenThrow(new IllegalStateException("mongo down"));
+        when(taskService.claim(eq("task-1"), anyString(), any())).thenThrow(new IllegalStateException("mongo down"));
 
         assertThatCode(() -> dispatch.dispatch(pending)).doesNotThrowAnyException();
 

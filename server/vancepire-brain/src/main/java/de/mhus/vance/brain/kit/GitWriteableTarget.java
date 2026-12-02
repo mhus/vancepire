@@ -51,9 +51,7 @@ final class GitWriteableTarget implements WriteableTarget {
                     .setAllowEmpty(false)
                     .call()
                     .getName();
-            git.push()
-                    .setCredentialsProvider(credentials(token))
-                    .call();
+            git.push().setCredentialsProvider(credentials(token)).call();
             log.info("kit-export: pushed commit {}", sha);
             return Optional.of(sha);
         } catch (GitAPIException e) {

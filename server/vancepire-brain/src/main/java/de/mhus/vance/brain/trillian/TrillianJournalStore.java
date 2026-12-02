@@ -111,8 +111,7 @@ public class TrillianJournalStore {
                         : existing.stripTrailing() + "\n" + stamped + "\n";
                 write(tenantId, projectId, account, body);
             } catch (RuntimeException e) {
-                log.warn("Trillian: could not append to journal of '{}': {}",
-                        account, e.toString());
+                log.warn("Trillian: could not append to journal of '{}': {}", account, e.toString());
             }
         }
     }
@@ -124,8 +123,7 @@ public class TrillianJournalStore {
      * which is the same order as the number of accounts.
      */
     private Object lockFor(String tenantId, String projectId, String account) {
-        return locks.computeIfAbsent(
-                tenantId + "/" + projectId + "/" + account, k -> new Object());
+        return locks.computeIfAbsent(tenantId + "/" + projectId + "/" + account, k -> new Object());
     }
 
     /**
@@ -175,8 +173,7 @@ public class TrillianJournalStore {
      * removal the caller did not ask for, in the one document whose whole
      * point is that it is kept.
      */
-    private record Block(String text, boolean isEntry) {
-    }
+    private record Block(String text, boolean isEntry) {}
 
     private static List<Block> blocks(@Nullable String body) {
         if (body == null) {
@@ -212,8 +209,7 @@ public class TrillianJournalStore {
      * caller is an LLM working from a numbered list, and a stray index
      * should cost one skipped removal, not the whole write.
      */
-    public void removeEntries(String tenantId, String projectId, String account,
-            Collection<Integer> positions) {
+    public void removeEntries(String tenantId, String projectId, String account, Collection<Integer> positions) {
         if (positions.isEmpty()) {
             return;
         }
@@ -247,13 +243,10 @@ public class TrillianJournalStore {
                     return;
                 }
                 String body = String.join("\n", kept).strip();
-                write(tenantId, projectId, account,
-                        HEADER + "\n" + body + (body.isEmpty() ? "" : "\n"));
-                log.info("Trillian: removed {} obsolete journal entr(y/ies) of '{}'",
-                        removed, account);
+                write(tenantId, projectId, account, HEADER + "\n" + body + (body.isEmpty() ? "" : "\n"));
+                log.info("Trillian: removed {} obsolete journal entr(y/ies) of '{}'", removed, account);
             } catch (RuntimeException e) {
-                log.warn("Trillian: could not prune journal of '{}': {}",
-                        account, e.toString());
+                log.warn("Trillian: could not prune journal of '{}': {}", account, e.toString());
             }
         }
     }
@@ -282,8 +275,12 @@ public class TrillianJournalStore {
 
     private void write(String tenantId, String projectId, String account, String body) {
         documentService.upsertText(
-                tenantId, projectId, pathFor(account),
-                DOC_TITLE_PREFIX + account, TAGS, body,
+                tenantId,
+                projectId,
+                pathFor(account),
+                DOC_TITLE_PREFIX + account,
+                TAGS,
+                body,
                 /*createdBy*/ account,
                 WriteActor.SYSTEM);
     }
@@ -293,19 +290,17 @@ public class TrillianJournalStore {
         if (text == null || text.isBlank()) {
             return null;
         }
-        String stripped =
-                (text.startsWith(HEADER) ? text.substring(HEADER.length()) : text).strip();
+        String stripped = (text.startsWith(HEADER) ? text.substring(HEADER.length()) : text).strip();
         return stripped.isEmpty() ? null : stripped;
     }
 
     /** Removes the journal — the account it belongs to is going away. */
     public void discard(String tenantId, String projectId, String account) {
         try {
-            documentService.findByPath(tenantId, projectId, pathFor(account))
-                    .ifPresent(doc -> {
-                        documentService.delete(doc.getId(), WriteActor.SYSTEM);
-                        log.info("Trillian: removed journal {}", pathFor(account));
-                    });
+            documentService.findByPath(tenantId, projectId, pathFor(account)).ifPresent(doc -> {
+                documentService.delete(doc.getId(), WriteActor.SYSTEM);
+                log.info("Trillian: removed journal {}", pathFor(account));
+            });
         } catch (RuntimeException e) {
             log.warn("Trillian: could not remove journal of '{}': {}", account, e.toString());
         }
@@ -313,8 +308,7 @@ public class TrillianJournalStore {
 
     private @Nullable String readText(String tenantId, String projectId, String account) {
         try {
-            Optional<DocumentDocument> doc =
-                    documentService.findByPath(tenantId, projectId, pathFor(account));
+            Optional<DocumentDocument> doc = documentService.findByPath(tenantId, projectId, pathFor(account));
             return doc.map(documentService::readContent).orElse(null);
         } catch (RuntimeException e) {
             log.warn("Trillian: could not read journal of '{}': {}", account, e.toString());

@@ -17,17 +17,16 @@ class ToolTemplateCatalogServiceTest {
     void serializes_and_round_trips_a_minimal_catalog() {
         ToolTemplateCatalogDto cat = ToolTemplateCatalogDto.builder()
                 .version(1)
-                .templates(List.of(
-                        ToolTemplateCatalogEntry.builder()
-                                .name("jira")
-                                .title("Atlassian Jira")
-                                .description("OAuth + REST")
-                                .category("developer-tools")
-                                .source(KitInheritDto.builder()
-                                        .url("https://github.com/mhus/vance-kits.git")
-                                        .path("tools/jira")
-                                        .build())
-                                .build()))
+                .templates(List.of(ToolTemplateCatalogEntry.builder()
+                        .name("jira")
+                        .title("Atlassian Jira")
+                        .description("OAuth + REST")
+                        .category("developer-tools")
+                        .source(KitInheritDto.builder()
+                                .url("https://github.com/mhus/vance-kits.git")
+                                .path("tools/jira")
+                                .build())
+                        .build()))
                 .build();
 
         String yaml = svc.serialize(cat);
@@ -41,11 +40,10 @@ class ToolTemplateCatalogServiceTest {
     void rejects_save_with_blank_source_url() {
         ToolTemplateCatalogDto cat = ToolTemplateCatalogDto.builder()
                 .version(1)
-                .templates(List.of(
-                        ToolTemplateCatalogEntry.builder()
-                                .name("jira")
-                                .source(KitInheritDto.builder().url("").build())
-                                .build()))
+                .templates(List.of(ToolTemplateCatalogEntry.builder()
+                        .name("jira")
+                        .source(KitInheritDto.builder().url("").build())
+                        .build()))
                 .build();
         assertThatThrownBy(() -> svc.save("any-tenant", cat))
                 .isInstanceOf(IllegalArgumentException.class)

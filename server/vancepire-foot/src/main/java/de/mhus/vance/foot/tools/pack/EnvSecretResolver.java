@@ -44,8 +44,10 @@ public class EnvSecretResolver implements SecretResolver {
             String name = m.group(1);
             String value = System.getenv(name);
             if (value == null) {
-                log.warn("EnvSecretResolver: env var '{}' is not set — substituting empty string. "
-                        + "Tool calls that need this secret will fail.", name);
+                log.warn(
+                        "EnvSecretResolver: env var '{}' is not set — substituting empty string. "
+                                + "Tool calls that need this secret will fail.",
+                        name);
                 value = "";
             }
             out.append(value);

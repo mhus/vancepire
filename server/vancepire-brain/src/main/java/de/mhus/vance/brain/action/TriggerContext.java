@@ -40,8 +40,7 @@ import org.jspecify.annotations.Nullable;
  * {@code "workflow:<runId>:plan"}); the executor logs it but does not
  * interpret it.
  */
-public sealed interface TriggerContext
-        permits TriggerContext.Standalone, TriggerContext.Sessioned {
+public sealed interface TriggerContext permits TriggerContext.Standalone, TriggerContext.Sessioned {
 
     String tenantId();
 
@@ -52,16 +51,20 @@ public sealed interface TriggerContext
      * this from their per-surface convention (e.g. scheduler's
      * {@code createdBy}, hook's {@code createdByUserId}, tool's caller).
      */
-    @Nullable String resolvedRunAs();
+    @Nullable
+    String resolvedRunAs();
 
     /** Correlation-id shared by all event-log rows for this run. */
-    @Nullable String correlationId();
+    @Nullable
+    String correlationId();
 
     /** Trigger-specific source tag for the event-log. */
-    @Nullable String sourceTag();
+    @Nullable
+    String sourceTag();
 
     /** Parent ThinkProcess id when the action is spawned from inside one. */
-    @Nullable String parentProcessId();
+    @Nullable
+    String parentProcessId();
 
     /**
      * Optional enclosing session — non-null for {@link Sessioned}, always
@@ -71,7 +74,8 @@ public sealed interface TriggerContext
      * merely propagate the value to logs / tool-invocation contexts
      * (script / workflow executors) read it via this nullable getter.
      */
-    @Nullable String parentSessionId();
+    @Nullable
+    String parentSessionId();
 
     // ──────────────────── Factory helpers ────────────────────
 
@@ -91,8 +95,8 @@ public sealed interface TriggerContext
             @Nullable String sourceTag,
             String parentSessionId,
             @Nullable String parentProcessId) {
-        return new Sessioned(tenantId, projectId, resolvedRunAs,
-                correlationId, sourceTag, parentSessionId, parentProcessId);
+        return new Sessioned(
+                tenantId, projectId, resolvedRunAs, correlationId, sourceTag, parentSessionId, parentProcessId);
     }
 
     /**
@@ -107,8 +111,7 @@ public sealed interface TriggerContext
             @Nullable String correlationId,
             @Nullable String sourceTag,
             @Nullable String parentProcessId) {
-        return new Standalone(tenantId, projectId, resolvedRunAs,
-                correlationId, sourceTag, parentProcessId);
+        return new Standalone(tenantId, projectId, resolvedRunAs, correlationId, sourceTag, parentProcessId);
     }
 
     // ──────────────────── Variants ────────────────────
@@ -120,16 +123,15 @@ public sealed interface TriggerContext
             @Nullable String resolvedRunAs,
             @Nullable String correlationId,
             @Nullable String sourceTag,
-            @Nullable String parentProcessId) implements TriggerContext {
+            @Nullable String parentProcessId)
+            implements TriggerContext {
 
         public Standalone {
             if (tenantId == null || tenantId.isBlank()) {
-                throw new IllegalArgumentException(
-                        "TriggerContext.tenantId must be non-blank");
+                throw new IllegalArgumentException("TriggerContext.tenantId must be non-blank");
             }
             if (projectId == null || projectId.isBlank()) {
-                throw new IllegalArgumentException(
-                        "TriggerContext.projectId must be non-blank");
+                throw new IllegalArgumentException("TriggerContext.projectId must be non-blank");
             }
         }
 
@@ -151,20 +153,18 @@ public sealed interface TriggerContext
             @Nullable String correlationId,
             @Nullable String sourceTag,
             String parentSessionId,
-            @Nullable String parentProcessId) implements TriggerContext {
+            @Nullable String parentProcessId)
+            implements TriggerContext {
 
         public Sessioned {
             if (tenantId == null || tenantId.isBlank()) {
-                throw new IllegalArgumentException(
-                        "TriggerContext.tenantId must be non-blank");
+                throw new IllegalArgumentException("TriggerContext.tenantId must be non-blank");
             }
             if (projectId == null || projectId.isBlank()) {
-                throw new IllegalArgumentException(
-                        "TriggerContext.projectId must be non-blank");
+                throw new IllegalArgumentException("TriggerContext.projectId must be non-blank");
             }
             if (parentSessionId == null || parentSessionId.isBlank()) {
-                throw new IllegalArgumentException(
-                        "TriggerContext.Sessioned.parentSessionId must be non-blank");
+                throw new IllegalArgumentException("TriggerContext.Sessioned.parentSessionId must be non-blank");
             }
         }
     }

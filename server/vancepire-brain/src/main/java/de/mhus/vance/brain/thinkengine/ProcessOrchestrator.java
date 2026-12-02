@@ -44,10 +44,7 @@ public interface ProcessOrchestrator {
      *         when the current process has no parent or the parent
      *         row was missing
      */
-    boolean notifyParent(
-            ProcessEventType type,
-            String humanSummary,
-            @Nullable Map<String, Object> payload);
+    boolean notifyParent(ProcessEventType type, String humanSummary, @Nullable Map<String, Object> payload);
 
     /**
      * Returns the other think-processes in this session — i.e. all

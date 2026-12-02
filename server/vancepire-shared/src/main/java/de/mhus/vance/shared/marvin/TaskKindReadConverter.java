@@ -42,9 +42,10 @@ public class TaskKindReadConverter implements Converter<String, TaskKind> {
         try {
             return TaskKind.valueOf(source.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            log.warn("Legacy/unknown TaskKind value '{}' in marvin_nodes — "
-                    + "mapped to WORKER. Run the v1→v2 cleanup if this "
-                    + "is recurrent (see specification/public/marvin-engine.md §1.1).",
+            log.warn(
+                    "Legacy/unknown TaskKind value '{}' in marvin_nodes — "
+                            + "mapped to WORKER. Run the v1→v2 cleanup if this "
+                            + "is recurrent (see specification/public/marvin-engine.md §1.1).",
                     source);
             return TaskKind.WORKER;
         }

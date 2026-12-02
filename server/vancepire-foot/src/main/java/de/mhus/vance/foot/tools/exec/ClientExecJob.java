@@ -36,8 +36,12 @@ final class ClientExecJob {
     }
 
     ClientExecJob(
-            String id, String command, Path stdoutFile, Path stderrFile,
-            @Nullable String sessionId, @Nullable String projectId) {
+            String id,
+            String command,
+            Path stdoutFile,
+            Path stderrFile,
+            @Nullable String sessionId,
+            @Nullable String projectId) {
         this.id = id;
         this.command = command;
         this.stdoutFile = stdoutFile;
@@ -48,33 +52,82 @@ final class ClientExecJob {
         this.projectId = projectId;
     }
 
-    String id() { return id; }
-    String command() { return command; }
-    Path stdoutFile() { return stdoutFile; }
-    Path stderrFile() { return stderrFile; }
-    Instant startedAt() { return startedAt; }
-    @Nullable String sessionId() { return sessionId; }
-    @Nullable String projectId() { return projectId; }
+    String id() {
+        return id;
+    }
 
-    @Nullable Instant finishedAt() { return finishedAt; }
-    void finishedAt(Instant t) { this.finishedAt = t; }
+    String command() {
+        return command;
+    }
 
-    ClientExecStatus status() { return status; }
-    void status(ClientExecStatus s) { this.status = s; }
+    Path stdoutFile() {
+        return stdoutFile;
+    }
 
-    @Nullable Integer exitCode() { return exitCode; }
-    void exitCode(@Nullable Integer c) { this.exitCode = c; }
+    Path stderrFile() {
+        return stderrFile;
+    }
 
-    @Nullable Process process() { return process; }
-    void process(Process p) { this.process = p; }
+    Instant startedAt() {
+        return startedAt;
+    }
+
+    @Nullable
+    String sessionId() {
+        return sessionId;
+    }
+
+    @Nullable
+    String projectId() {
+        return projectId;
+    }
+
+    @Nullable
+    Instant finishedAt() {
+        return finishedAt;
+    }
+
+    void finishedAt(Instant t) {
+        this.finishedAt = t;
+    }
+
+    ClientExecStatus status() {
+        return status;
+    }
+
+    void status(ClientExecStatus s) {
+        this.status = s;
+    }
+
+    @Nullable
+    Integer exitCode() {
+        return exitCode;
+    }
+
+    void exitCode(@Nullable Integer c) {
+        this.exitCode = c;
+    }
+
+    @Nullable
+    Process process() {
+        return process;
+    }
+
+    void process(Process p) {
+        this.process = p;
+    }
 
     void appendStdout(String line) {
-        synchronized (stdout) { stdout.append(line).append('\n'); }
+        synchronized (stdout) {
+            stdout.append(line).append('\n');
+        }
         lastOutputAt = Instant.now();
     }
 
     void appendStderr(String line) {
-        synchronized (stderr) { stderr.append(line).append('\n'); }
+        synchronized (stderr) {
+            stderr.append(line).append('\n');
+        }
         lastOutputAt = Instant.now();
     }
 
@@ -83,21 +136,33 @@ final class ClientExecJob {
     }
 
     String readStdout() {
-        synchronized (stdout) { return stdout.toString(); }
+        synchronized (stdout) {
+            return stdout.toString();
+        }
     }
 
     String readStderr() {
-        synchronized (stderr) { return stderr.toString(); }
+        synchronized (stderr) {
+            return stderr.toString();
+        }
     }
 
     boolean isTerminal() {
         return status != ClientExecStatus.RUNNING;
     }
 
-    @Nullable Instant deadline() { return deadline; }
-    void deadline(@Nullable Instant d) { this.deadline = d; }
+    @Nullable
+    Instant deadline() {
+        return deadline;
+    }
 
-    boolean timedOut() { return timedOut; }
+    void deadline(@Nullable Instant d) {
+        this.deadline = d;
+    }
+
+    boolean timedOut() {
+        return timedOut;
+    }
 
     /**
      * Atomic watchdog kill: transition from RUNNING to KILLED and set

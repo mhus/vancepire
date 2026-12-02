@@ -51,36 +51,34 @@ public class InboxAnswerHandler implements WsHandler {
         try {
             request = objectMapper.convertValue(envelope.getData(), InboxAnswerRequest.class);
         } catch (IllegalArgumentException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid inbox-answer payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid inbox-answer payload: " + e.getMessage());
             return;
         }
-        if (request == null || request.getItemId() == null || request.getItemId().isBlank()) {
+        if (request == null
+                || request.getItemId() == null
+                || request.getItemId().isBlank()) {
             sender.sendError(wsSession, envelope, 400, "itemId is required");
             return;
         }
-        AnswerOutcome outcome = request.getOutcome() == null
-                ? AnswerOutcome.DECIDED : request.getOutcome();
+        AnswerOutcome outcome = request.getOutcome() == null ? AnswerOutcome.DECIDED : request.getOutcome();
         if (outcome == AnswerOutcome.DECIDED && request.getValue() == null) {
-            sender.sendError(wsSession, envelope, 400,
-                    "DECIDED outcome requires 'value'");
+            sender.sendError(wsSession, envelope, 400, "DECIDED outcome requires 'value'");
             return;
         }
-        if ((outcome == AnswerOutcome.INSUFFICIENT_INFO
-                || outcome == AnswerOutcome.UNDECIDABLE)
+        if ((outcome == AnswerOutcome.INSUFFICIENT_INFO || outcome == AnswerOutcome.UNDECIDABLE)
                 && (request.getReason() == null || request.getReason().isBlank())) {
-            sender.sendError(wsSession, envelope, 400,
-                    outcome.name() + " outcome requires a 'reason'");
+            sender.sendError(wsSession, envelope, 400, outcome.name() + " outcome requires a 'reason'");
             return;
         }
-        Optional<MaximegalonDocument> existing =
-                inboxService.findById(ctx.getTenantId(), request.getItemId());
+        Optional<MaximegalonDocument> existing = inboxService.findById(ctx.getTenantId(), request.getItemId());
         if (existing.isEmpty()) {
             sender.sendError(wsSession, envelope, 404, "Inbox item not found");
             return;
         }
         MaximegalonDocument item = existing.get();
-        authority.enforce(ctx, new Resource.InboxItem(
+        authority.enforce(
+                ctx,
+                new Resource.InboxItem(
                         item.getTenantId() == null ? "" : item.getTenantId(),
                         item.getId() == null ? "" : item.getId(),
                         item.getAssignedToUserId() == null ? "" : item.getAssignedToUserId()),
@@ -92,13 +90,12 @@ public class InboxAnswerHandler implements WsHandler {
                 .reason(request.getReason())
                 .answeredBy(ctx.getUserId())
                 .build();
-        Optional<MaximegalonDocument> updated = inboxService.answer(
-                ctx.getTenantId(), request.getItemId(), payload, ResolvedBy.USER);
+        Optional<MaximegalonDocument> updated =
+                inboxService.answer(ctx.getTenantId(), request.getItemId(), payload, ResolvedBy.USER);
         if (updated.isEmpty()) {
             sender.sendError(wsSession, envelope, 404, "Inbox item not found");
             return;
         }
-        sender.sendReply(wsSession, envelope, MessageType.INBOX_ANSWER,
-                InboxMapper.toDto(updated.get()));
+        sender.sendReply(wsSession, envelope, MessageType.INBOX_ANSWER, InboxMapper.toDto(updated.get()));
     }
 }

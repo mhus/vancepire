@@ -8,7 +8,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import de.mhus.vance.api.chat.ChatRole;
 import de.mhus.vance.api.thinkprocess.CloseReason;
@@ -72,12 +71,11 @@ class JeltzEngineTest {
 
         AiChatConfig cfg = new AiChatConfig("test", "scripted", "stub-key");
         ChatBehavior behavior = ChatBehavior.single(cfg);
-        EngineChatFactory.EngineChatBundle bundle =
-                new EngineChatFactory.EngineChatBundle(aiChat, behavior);
-        lenient().when(engineChatFactory.forProcess(any(), any(), any()))
-                .thenReturn(bundle);
+        EngineChatFactory.EngineChatBundle bundle = new EngineChatFactory.EngineChatBundle(aiChat, behavior);
+        lenient().when(engineChatFactory.forProcess(any(), any(), any())).thenReturn(bundle);
 
-        lenient().when(enginePromptResolver.resolve(any(), anyString(), anyString()))
+        lenient()
+                .when(enginePromptResolver.resolve(any(), anyString(), anyString()))
                 .thenReturn("ENGINE_PROMPT");
 
         engine = new JeltzEngine(
@@ -124,9 +122,7 @@ class JeltzEngineTest {
         process.getEngineParams().put("schema", simpleSchema());
         // attempt 1: missing required 'name' → violation
         // attempt 2: valid object
-        chatModel.script(List.of(
-                "{\"count\":1}",
-                "{\"name\":\"blue\",\"count\":1}"));
+        chatModel.script(List.of("{\"count\":1}", "{\"name\":\"blue\",\"count\":1}"));
 
         engine.start(process, ctx);
 
@@ -141,9 +137,7 @@ class JeltzEngineTest {
         process.getEngineParams().put("prompt", "p");
         process.getEngineParams().put("schema", simpleSchema());
         process.getEngineParams().put("maxAttempts", 2);
-        chatModel.script(List.of(
-                "{\"count\":1}",
-                "{\"count\":2}"));
+        chatModel.script(List.of("{\"count\":1}", "{\"count\":2}"));
 
         engine.start(process, ctx);
 
@@ -151,8 +145,7 @@ class JeltzEngineTest {
         assertThat(wrapper.get("success")).isEqualTo(false);
         assertThat(wrapper.get("attempts")).isEqualTo(2);
         assertThat(wrapper.get("error")).isEqualTo("max_attempts_exceeded");
-        assertThat(String.valueOf(wrapper.get("message")))
-                .contains("Schema not satisfied");
+        assertThat(String.valueOf(wrapper.get("message"))).contains("Schema not satisfied");
         assertThat(wrapper.get("lastInvalid")).isNotNull();
         verify(thinkProcessService).closeProcess(PROC_ID, CloseReason.DONE);
     }
@@ -263,14 +256,12 @@ class JeltzEngineTest {
      */
     @SuppressWarnings("unchecked")
     private Map<String, Object> captureAssistantWrapper() throws Exception {
-        ArgumentCaptor<ChatMessageDocument> captor =
-                ArgumentCaptor.forClass(ChatMessageDocument.class);
+        ArgumentCaptor<ChatMessageDocument> captor = ArgumentCaptor.forClass(ChatMessageDocument.class);
         verify(chatMessageService, org.mockito.Mockito.atLeastOnce()).append(captor.capture());
         ChatMessageDocument assistant = captor.getAllValues().stream()
                 .filter(m -> m.getRole() == ChatRole.ASSISTANT)
-                .reduce((a, b) -> b)  // last assistant message
-                .orElseThrow(() -> new AssertionError(
-                        "no assistant-role chat message was appended"));
+                .reduce((a, b) -> b) // last assistant message
+                .orElseThrow(() -> new AssertionError("no assistant-role chat message was appended"));
         return objectMapper.readValue(assistant.getContent(), Map.class);
     }
 
@@ -298,13 +289,10 @@ class JeltzEngineTest {
                 throw toThrow;
             }
             if (responses.isEmpty()) {
-                throw new IllegalStateException(
-                        "ScriptedChatModel: no more scripted responses");
+                throw new IllegalStateException("ScriptedChatModel: no more scripted responses");
             }
             String text = responses.pop();
-            return ChatResponse.builder()
-                    .aiMessage(AiMessage.from(text))
-                    .build();
+            return ChatResponse.builder().aiMessage(AiMessage.from(text)).build();
         }
     }
 }

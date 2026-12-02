@@ -11,6 +11,5 @@ public interface ToolHealthRepository extends MongoRepository<ToolHealthDocument
             String tenantId, ToolHealthScope scope, String scopeId, String toolName);
 
     /** Listing for the Insights UI — all health records inside one scope. */
-    List<ToolHealthDocument> findByTenantIdAndScopeAndScopeId(
-            String tenantId, ToolHealthScope scope, String scopeId);
+    List<ToolHealthDocument> findByTenantIdAndScopeAndScopeId(String tenantId, ToolHealthScope scope, String scopeId);
 }

@@ -25,8 +25,8 @@ class FacetSelectionTest {
 
     @Test
     void normalize_dedupesValuesKeepingOrder() {
-        Map<String, List<String>> out = FacetSelection.normalize(
-                Map.of("origin-place", List.of("iso:SG", "m49:142", "iso:SG")));
+        Map<String, List<String>> out =
+                FacetSelection.normalize(Map.of("origin-place", List.of("iso:SG", "m49:142", "iso:SG")));
 
         assertThat(out.get("origin-place")).containsExactly("iso:SG", "m49:142");
     }
@@ -37,8 +37,7 @@ class FacetSelectionTest {
                 "origin-place", List.of("m49:142"),
                 "origin-topic", List.of("gaming")));
 
-        assertThat(FacetSelection.restrictTo(selection, Set.of("origin-place")))
-                .containsOnlyKeys("origin-place");
+        assertThat(FacetSelection.restrictTo(selection, Set.of("origin-place"))).containsOnlyKeys("origin-place");
     }
 
     @Test

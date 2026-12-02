@@ -21,17 +21,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class SessionListCommand implements SlashCommand {
 
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm")
-            .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter TIME =
+            DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     private final ConnectionService connection;
     private final ChatTerminal terminal;
     private final SuggestionCache suggestionCache;
 
-    public SessionListCommand(
-            ConnectionService connection,
-            ChatTerminal terminal,
-            SuggestionCache suggestionCache) {
+    public SessionListCommand(ConnectionService connection, ChatTerminal terminal, SuggestionCache suggestionCache) {
         this.connection = connection;
         this.terminal = terminal;
         this.suggestionCache = suggestionCache;
@@ -75,15 +72,14 @@ public class SessionListCommand implements SlashCommand {
             terminal.info("No sessions.");
             return;
         }
-        terminal.info(String.format("%-20s %-10s %-8s %-11s %-20s %s",
-                "PROJECT", "STATUS", "PROFILE", "LAST SEEN", "NAME", "SESSION"));
+        terminal.info(String.format(
+                "%-20s %-10s %-8s %-11s %-20s %s", "PROJECT", "STATUS", "PROFILE", "LAST SEEN", "NAME", "SESSION"));
         for (SessionSummary s : response.getSessions()) {
             String profile = Objects.toString(s.getProfile(), "");
             String mismatchTag = isProfileMismatch(profile) ? " (≠profile)" : "";
-            String sessionCell = s.getSessionId()
-                    + (s.isBound() ? " (bound)" : "")
-                    + mismatchTag;
-            terminal.info(String.format("%-20s %-10s %-8s %-11s %-20s %s",
+            String sessionCell = s.getSessionId() + (s.isBound() ? " (bound)" : "") + mismatchTag;
+            terminal.info(String.format(
+                    "%-20s %-10s %-8s %-11s %-20s %s",
                     truncate(Objects.toString(s.getProjectId(), ""), 20),
                     truncate(Objects.toString(s.getStatus(), ""), 10),
                     truncate(profile, 8),

@@ -93,36 +93,25 @@ public class RoleAssignmentService {
 
     /** Stores {@code role} as the membership of a user in {@code project}. */
     public RoleAssignmentDocument setProjectRole(
-            String tenantId,
-            String project,
-            String subjectId,
-            ProjectRole role,
-            String createdBy) {
+            String tenantId, String project, String subjectId, ProjectRole role, String createdBy) {
         return upsert(tenantId, RoleScopeType.PROJECT, project, subjectId, null, role, createdBy);
     }
 
     /** The stored assignment of a subject on a scope, if any. */
     public Optional<RoleAssignmentDocument> find(
             String tenantId, RoleScopeType scopeType, String scopeId, String subjectId) {
-        return repository.findByTenantIdAndScopeTypeAndScopeIdAndSubjectId(
-                tenantId, scopeType, scopeId, subjectId);
+        return repository.findByTenantIdAndScopeTypeAndScopeIdAndSubjectId(tenantId, scopeType, scopeId, subjectId);
     }
 
     /** Removes the assignment of a subject on a scope. No-op if absent; true if one was removed. */
-    public boolean remove(
-            String tenantId, RoleScopeType scopeType, String scopeId, String subjectId) {
+    public boolean remove(String tenantId, RoleScopeType scopeType, String scopeId, String subjectId) {
         Optional<RoleAssignmentDocument> existing = find(tenantId, scopeType, scopeId, subjectId);
         if (existing.isEmpty()) {
             return false;
         }
         repository.delete(existing.get());
         scopeCache.invalidate(cacheKey(tenantId, scopeType, scopeId));
-        log.info(
-                "role assignment removed tenant='{}' scope={}:{} subject={}",
-                tenantId,
-                scopeType,
-                scopeId,
-                subjectId);
+        log.info("role assignment removed tenant='{}' scope={}:{} subject={}", tenantId, scopeType, scopeId, subjectId);
         return true;
     }
 
@@ -155,11 +144,7 @@ public class RoleAssignmentService {
             // their row and applies our role to it, which is what two
             // sequential calls would have done. A second failure is not a race
             // and keeps its exception.
-            log.info(
-                    "role assignment raced for scope={}:{} subject={} — retrying",
-                    scopeType,
-                    scopeId,
-                    subjectId);
+            log.info("role assignment raced for scope={}:{} subject={} — retrying", scopeType, scopeId, subjectId);
             return save(tenantId, scopeType, scopeId, subjectId, tenantRole, projectRole, createdBy);
         }
     }

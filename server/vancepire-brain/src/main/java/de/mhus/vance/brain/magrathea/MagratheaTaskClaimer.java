@@ -1,7 +1,7 @@
 package de.mhus.vance.brain.magrathea;
 
-import de.mhus.vance.shared.instance.ProcessInstance;
 import de.mhus.vance.api.magrathea.MagratheaTaskStatus;
+import de.mhus.vance.shared.instance.ProcessInstance;
 import de.mhus.vance.shared.magrathea.MagratheaTaskDocument;
 import de.mhus.vance.shared.magrathea.MagratheaTaskService;
 import java.time.Instant;
@@ -35,10 +35,7 @@ import org.springframework.stereotype.Component;
  * else is coming.
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class MagratheaTaskClaimer {
@@ -65,8 +62,7 @@ public class MagratheaTaskClaimer {
                 continue;
             }
             MagratheaTaskDocument claimedTask = claimed.get();
-            laneManager.submit(claimedTask.getProjectId(),
-                    () -> taskExecutor.execute(claimedTask));
+            laneManager.submit(claimedTask.getProjectId(), () -> taskExecutor.execute(claimedTask));
         }
     }
 }

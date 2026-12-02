@@ -77,9 +77,7 @@ public class SanitizingChatModel implements ChatModel {
         // Stage 1 — message parser. Runs first so the synthesized
         // tool_calls (Gemma-4) or repaired tool args (DeepSeek-V4) are
         // visible to the think-tag stripper if it needs to look at text.
-        ChatResponse afterParse = messageParser == null
-                ? raw
-                : messageParser.parse(raw);
+        ChatResponse afterParse = messageParser == null ? raw : messageParser.parse(raw);
         if (afterParse == null) afterParse = raw;
         // Stage 2 — think-tag strip on the text payload.
         if (!stripEnabled) {

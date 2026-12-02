@@ -24,10 +24,8 @@ import org.junit.jupiter.api.Test;
  */
 class BundledTemplateStructureTest {
 
-    private static final String WORKFLOW_BODY =
-            "vance-defaults/_vance/templates/workflow.tmpl.yaml";
-    private static final String MEETING_NOTES_BODY =
-            "vance-defaults/_vance/templates/meeting-notes.tmpl.md";
+    private static final String WORKFLOW_BODY = "vance-defaults/_vance/templates/workflow.tmpl.yaml";
+    private static final String MEETING_NOTES_BODY = "vance-defaults/_vance/templates/meeting-notes.tmpl.md";
 
     private final PromptTemplateRenderer renderer = new PromptTemplateRenderer();
 
@@ -35,8 +33,7 @@ class BundledTemplateStructureTest {
     void renderedTemplate_parsesAsAStartableWorkflow() {
         String rendered = render();
 
-        ResolvedMagratheaWorkflow workflow =
-                MagratheaWorkflowLoader.parseYaml("my-workflow", rendered);
+        ResolvedMagratheaWorkflow workflow = MagratheaWorkflowLoader.parseYaml("my-workflow", rendered);
 
         assertThat(workflow.startState()).isEqualTo("work");
         assertThat(workflow.states()).containsOnlyKeys("work", "review", "done", "failed");
@@ -62,8 +59,7 @@ class BundledTemplateStructureTest {
         // strictVariables is off, so a missing value renders as empty. The
         // document must degrade to "incomplete" rather than "malformed".
         String rendered = renderer.renderStructured(templateBody(WORKFLOW_BODY), Map.of());
-        assertThatCode(() -> MagratheaWorkflowLoader.parseYaml("x", rendered))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> MagratheaWorkflowLoader.parseYaml("x", rendered)).doesNotThrowAnyException();
     }
 
     @Test
@@ -79,15 +75,17 @@ class BundledTemplateStructureTest {
     }
 
     private String render() {
-        return renderer.renderStructured(templateBody(WORKFLOW_BODY), Map.of(
-                "summary", "Summarise the week",
-                "recipe", "ford",
-                "name", "my-workflow"));
+        return renderer.renderStructured(
+                templateBody(WORKFLOW_BODY),
+                Map.of(
+                        "summary", "Summarise the week",
+                        "recipe", "ford",
+                        "name", "my-workflow"));
     }
 
     private static String templateBody(String resource) {
-        try (InputStream in = BundledTemplateStructureTest.class.getClassLoader()
-                .getResourceAsStream(resource)) {
+        try (InputStream in =
+                BundledTemplateStructureTest.class.getClassLoader().getResourceAsStream(resource)) {
             if (in == null) {
                 throw new IllegalStateException("bundled template body missing: " + resource);
             }

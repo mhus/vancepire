@@ -66,10 +66,9 @@ public class JeltzEngine implements ThinkEngine {
      * bundled {@code prompts/jeltz-prompt.md} which the document cascade
      * surfaces in practice.
      */
-    private static final String FALLBACK_PROMPT =
-            "You are Jeltz. Answer the user's request with a single JSON "
-                    + "object that conforms to the schema below. No prose, "
-                    + "no markdown fences, no commentary outside the JSON.";
+    private static final String FALLBACK_PROMPT = "You are Jeltz. Answer the user's request with a single JSON "
+            + "object that conforms to the schema below. No prose, "
+            + "no markdown fences, no commentary outside the JSON.";
 
     /** Recipe-tunable; clamped to {@link #MAX_ATTEMPTS_HARD_CAP} on read. */
     private static final int DEFAULT_MAX_ATTEMPTS = 3;
@@ -108,8 +107,11 @@ public class JeltzEngine implements ThinkEngine {
 
     @Override
     public void start(ThinkProcessDocument process, ThinkEngineContext ctx) {
-        log.info("Jeltz.start tenant='{}' session='{}' id='{}'",
-                process.getTenantId(), process.getSessionId(), process.getId());
+        log.info(
+                "Jeltz.start tenant='{}' session='{}' id='{}'",
+                process.getTenantId(),
+                process.getSessionId(),
+                process.getId());
         thinkProcessService.updateStatus(process.getId(), ThinkProcessStatus.RUNNING);
         try {
             runStructuredQuery(process, ctx);
@@ -118,10 +120,8 @@ public class JeltzEngine implements ThinkEngine {
             // The result write inside runStructuredQuery already covers
             // expected failure modes (llm_error, invalid_params, …);
             // this catches the truly unexpected.
-            log.error("Jeltz id='{}' unhandled failure: {}",
-                    process.getId(), e.toString(), e);
-            writeErrorResult(process, ctx, "internal_error",
-                    String.valueOf(e.getMessage()), 0, null);
+            log.error("Jeltz id='{}' unhandled failure: {}", process.getId(), e.toString(), e);
+            writeErrorResult(process, ctx, "internal_error", String.valueOf(e.getMessage()), 0, null);
         } finally {
             // Always close DONE — even error outcomes carry a meaningful
             // wrapper that the caller can inspect. STOPPED only happens
@@ -154,8 +154,10 @@ public class JeltzEngine implements ThinkEngine {
 
     @Override
     public void steer(ThinkProcessDocument process, ThinkEngineContext ctx, SteerMessage message) {
-        log.warn("Jeltz.steer id='{}' got unexpected '{}' — Jeltz is single-shot, discarding",
-                process.getId(), message.getClass().getSimpleName());
+        log.warn(
+                "Jeltz.steer id='{}' got unexpected '{}' — Jeltz is single-shot, discarding",
+                process.getId(),
+                message.getClass().getSimpleName());
     }
 
     @Override
@@ -164,8 +166,10 @@ public class JeltzEngine implements ThinkEngine {
         // in start() and never expects a post-spawn turn.
         List<SteerMessage> drained = ctx.drainPending();
         if (!drained.isEmpty()) {
-            log.warn("Jeltz.runTurn id='{}' discarded {} pending message(s) — Jeltz is single-shot",
-                    process.getId(), drained.size());
+            log.warn(
+                    "Jeltz.runTurn id='{}' discarded {} pending message(s) — Jeltz is single-shot",
+                    process.getId(),
+                    drained.size());
         }
     }
 
@@ -173,52 +177,47 @@ public class JeltzEngine implements ThinkEngine {
     public void stop(ThinkProcessDocument process, ThinkEngineContext ctx) {
         log.info("Jeltz.stop id='{}'", process.getId());
         if (process.getStatus() != ThinkProcessStatus.CLOSED) {
-            writeErrorResult(
-                    process, ctx, "stopped",
-                    "Process stopped by user/parent before completion.", 0, null);
+            writeErrorResult(process, ctx, "stopped", "Process stopped by user/parent before completion.", 0, null);
             thinkProcessService.closeProcess(process.getId(), CloseReason.STOPPED);
         }
     }
 
     @Override
-    public ParentReport summarizeForParent(
-            ThinkProcessDocument process, ProcessEventType eventType) {
+    public ParentReport summarizeForParent(ThinkProcessDocument process, ProcessEventType eventType) {
         // The parent reads the actual JSON wrapper out of the chat log; here
         // we only need a one-liner that the parent's LLM can see.
-        return ParentReport.of(
-                "Jeltz process " + process.getId() + " "
-                        + eventType.name().toLowerCase()
-                        + " — see chat log for structured result wrapper.");
+        return ParentReport.of("Jeltz process " + process.getId() + " "
+                + eventType.name().toLowerCase()
+                + " — see chat log for structured result wrapper.");
     }
 
     // ──────────────────── Core ────────────────────
 
-    private void runStructuredQuery(
-            ThinkProcessDocument process, ThinkEngineContext ctx) {
+    private void runStructuredQuery(ThinkProcessDocument process, ThinkEngineContext ctx) {
         // ── Params extraction ──────────────────────────────────────────
         String prompt = paramString(process, "prompt", null);
         Object schemaRaw = paramObject(process, "schema");
-        int maxAttempts = clampAttempts(paramInt(
-                process, "maxAttempts", DEFAULT_MAX_ATTEMPTS));
+        int maxAttempts = clampAttempts(paramInt(process, "maxAttempts", DEFAULT_MAX_ATTEMPTS));
 
         if (prompt == null || prompt.isBlank()) {
-            writeErrorResult(process, ctx, "invalid_params",
-                    "Missing or blank engineParams.prompt.", 0, null);
+            writeErrorResult(process, ctx, "invalid_params", "Missing or blank engineParams.prompt.", 0, null);
             return;
         }
         if (!(schemaRaw instanceof Map<?, ?> schemaMapRaw)) {
-            writeErrorResult(process, ctx, "invalid_params",
-                    "Missing or non-object engineParams.schema.", 0, null);
+            writeErrorResult(process, ctx, "invalid_params", "Missing or non-object engineParams.schema.", 0, null);
             return;
         }
         @SuppressWarnings("unchecked")
         Map<String, Object> schema = (Map<String, Object>) schemaMapRaw;
         Object typeRaw = schema.get("type");
-        if (!(typeRaw instanceof String typeStr)
-                || !"object".equalsIgnoreCase(typeStr.trim())) {
-            writeErrorResult(process, ctx, "invalid_schema",
+        if (!(typeRaw instanceof String typeStr) || !"object".equalsIgnoreCase(typeStr.trim())) {
+            writeErrorResult(
+                    process,
+                    ctx,
+                    "invalid_schema",
                     "Top-level schema must declare type: object (got " + typeRaw + ").",
-                    0, null);
+                    0,
+                    null);
             return;
         }
 
@@ -234,8 +233,7 @@ public class JeltzEngine implements ThinkEngine {
 
         // ── Prompt assembly ────────────────────────────────────────────
         String basePath = paramString(process, "promptDocument", DEFAULT_PROMPT_PATH);
-        String enginePrompt = enginePromptResolver.resolve(
-                process, basePath, FALLBACK_PROMPT);
+        String enginePrompt = enginePromptResolver.resolve(process, basePath, FALLBACK_PROMPT);
         // Legacy compose without Pebble — Jeltz has no tier-/model-aware
         // template variants. Recipe promptPrefix lands on
         // process.promptOverride and gets appended here.
@@ -248,8 +246,7 @@ public class JeltzEngine implements ThinkEngine {
                 + "schema above. No prose before or after, no markdown fences.";
 
         // ── Chat client ────────────────────────────────────────────────
-        EngineChatFactory.EngineChatBundle bundle =
-                engineChatFactory.forProcess(process, ctx, NAME);
+        EngineChatFactory.EngineChatBundle bundle = engineChatFactory.forProcess(process, ctx, NAME);
         AiChat aiChat = bundle.chat();
         ChatModel chatModel = aiChat.chatModel();
 
@@ -263,13 +260,16 @@ public class JeltzEngine implements ThinkEngine {
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             ChatResponse response;
             try {
-                response = chatModel.chat(
-                        ChatRequest.builder().messages(messages).build());
+                response =
+                        chatModel.chat(ChatRequest.builder().messages(messages).build());
             } catch (RuntimeException e) {
-                log.warn("Jeltz id='{}' attempt {}/{} LLM call failed: {}",
-                        process.getId(), attempt, maxAttempts, e.toString());
-                writeErrorResult(process, ctx, "llm_error",
-                        String.valueOf(e.getMessage()), attempt, lastInvalid);
+                log.warn(
+                        "Jeltz id='{}' attempt {}/{} LLM call failed: {}",
+                        process.getId(),
+                        attempt,
+                        maxAttempts,
+                        e.toString());
+                writeErrorResult(process, ctx, "llm_error", String.valueOf(e.getMessage()), attempt, lastInvalid);
                 return;
             }
             AiMessage reply = response.aiMessage();
@@ -285,8 +285,13 @@ public class JeltzEngine implements ThinkEngine {
             } catch (RuntimeException e) {
                 lastError = "reply is not valid JSON: " + e.getMessage();
                 lastInvalid = text;
-                log.info("Jeltz id='{}' attempt {}/{} non-JSON reply ({} chars): {}",
-                        process.getId(), attempt, maxAttempts, text.length(), e.getMessage());
+                log.info(
+                        "Jeltz id='{}' attempt {}/{} non-JSON reply ({} chars): {}",
+                        process.getId(),
+                        attempt,
+                        maxAttempts,
+                        text.length(),
+                        e.getMessage());
                 appendCorrection(messages, lastError);
                 continue;
             }
@@ -294,8 +299,7 @@ public class JeltzEngine implements ThinkEngine {
                 lastError = "reply must be a JSON object, got "
                         + (parsed == null ? "null" : parsed.getClass().getSimpleName());
                 lastInvalid = parsed;
-                log.info("Jeltz id='{}' attempt {}/{} reply not an object",
-                        process.getId(), attempt, maxAttempts);
+                log.info("Jeltz id='{}' attempt {}/{} reply not an object", process.getId(), attempt, maxAttempts);
                 appendCorrection(messages, lastError);
                 continue;
             }
@@ -308,23 +312,30 @@ public class JeltzEngine implements ThinkEngine {
             }
             lastError = vr.errorsJoined();
             lastInvalid = parsed;
-            log.info("Jeltz id='{}' attempt {}/{} schema violation: {}",
-                    process.getId(), attempt, maxAttempts, lastError);
+            log.info(
+                    "Jeltz id='{}' attempt {}/{} schema violation: {}",
+                    process.getId(),
+                    attempt,
+                    maxAttempts,
+                    lastError);
             appendCorrection(messages, "Schema validation failed: " + lastError);
         }
 
-        writeErrorResult(process, ctx, "max_attempts_exceeded",
+        writeErrorResult(
+                process,
+                ctx,
+                "max_attempts_exceeded",
                 "Schema not satisfied after " + maxAttempts
                         + " attempt(s); last error: "
                         + (lastError == null ? "(none)" : lastError),
-                maxAttempts, lastInvalid);
+                maxAttempts,
+                lastInvalid);
     }
 
     // ──────────────────── Result writers ──────────────────────────────
 
     private void writeSuccessResult(
-            ThinkProcessDocument process, ThinkEngineContext ctx,
-            int attempts, Map<String, Object> data) {
+            ThinkProcessDocument process, ThinkEngineContext ctx, int attempts, Map<String, Object> data) {
         Map<String, Object> wrapper = new LinkedHashMap<>();
         wrapper.put("success", true);
         wrapper.put("attempts", attempts);
@@ -333,9 +344,12 @@ public class JeltzEngine implements ThinkEngine {
     }
 
     private void writeErrorResult(
-            ThinkProcessDocument process, ThinkEngineContext ctx,
-            String error, @Nullable String message,
-            int attempts, @Nullable Object lastInvalid) {
+            ThinkProcessDocument process,
+            ThinkEngineContext ctx,
+            String error,
+            @Nullable String message,
+            int attempts,
+            @Nullable Object lastInvalid) {
         Map<String, Object> wrapper = new LinkedHashMap<>();
         wrapper.put("success", false);
         wrapper.put("attempts", attempts);
@@ -348,29 +362,30 @@ public class JeltzEngine implements ThinkEngine {
     }
 
     private void appendAssistantWrapper(
-            ThinkProcessDocument process, ThinkEngineContext ctx,
-            Map<String, Object> wrapper) {
+            ThinkProcessDocument process, ThinkEngineContext ctx, Map<String, Object> wrapper) {
         String json;
         try {
-            json = objectMapper.writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(wrapper);
+            json = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(wrapper);
         } catch (RuntimeException e) {
             // Fallback: serialise just success/error/message so the caller
             // still sees a coherent wrapper. ObjectMapper failure on a
             // LinkedHashMap with primitives is extremely rare.
-            log.warn("Jeltz id='{}' result serialisation failed ({}); falling back to minimal wrapper",
-                    process.getId(), e.toString());
+            log.warn(
+                    "Jeltz id='{}' result serialisation failed ({}); falling back to minimal wrapper",
+                    process.getId(),
+                    e.toString());
             json = "{\"success\":" + wrapper.get("success")
                     + ",\"error\":\"serialisation_failed\""
                     + ",\"message\":\"" + e.getMessage() + "\"}";
         }
-        ctx.chatMessageService().append(ChatMessageDocument.builder()
-                .tenantId(process.getTenantId())
-                .sessionId(process.getSessionId())
-                .thinkProcessId(process.getId())
-                .role(ChatRole.ASSISTANT)
-                .content(json)
-                .build());
+        ctx.chatMessageService()
+                .append(ChatMessageDocument.builder()
+                        .tenantId(process.getTenantId())
+                        .sessionId(process.getSessionId())
+                        .thinkProcessId(process.getId())
+                        .role(ChatRole.ASSISTANT)
+                        .content(json)
+                        .build());
     }
 
     // ──────────────────── Helpers ─────────────────────────────────────
@@ -408,17 +423,15 @@ public class JeltzEngine implements ThinkEngine {
     }
 
     private static void appendCorrection(List<ChatMessage> messages, String errorText) {
-        messages.add(UserMessage.from(
-                "Your previous reply did not match the required schema:\n\n"
-                        + errorText
-                        + "\n\nReturn one JSON object that conforms exactly. "
-                        + "No prose, no markdown fences."));
+        messages.add(UserMessage.from("Your previous reply did not match the required schema:\n\n"
+                + errorText
+                + "\n\nReturn one JSON object that conforms exactly. "
+                + "No prose, no markdown fences."));
     }
 
     private String renderSchemaJson(Map<String, Object> schema) {
         try {
-            return objectMapper.writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(schema);
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(schema);
         } catch (RuntimeException e) {
             // Pretty-print can fail on unusual key types; non-pretty is
             // always safe for primitive-keyed maps.
@@ -435,25 +448,25 @@ public class JeltzEngine implements ThinkEngine {
         return Math.min(requested, MAX_ATTEMPTS_HARD_CAP);
     }
 
-    private static @Nullable Object paramObject(
-            ThinkProcessDocument process, String key) {
+    private static @Nullable Object paramObject(ThinkProcessDocument process, String key) {
         Map<String, Object> p = process.getEngineParams();
         return p == null ? null : p.get(key);
     }
 
-    private static @Nullable String paramString(
-            ThinkProcessDocument process, String key, @Nullable String fallback) {
+    private static @Nullable String paramString(ThinkProcessDocument process, String key, @Nullable String fallback) {
         Object v = paramObject(process, key);
         return v instanceof String s && !s.isBlank() ? s : fallback;
     }
 
-    private static int paramInt(
-            ThinkProcessDocument process, String key, int fallback) {
+    private static int paramInt(ThinkProcessDocument process, String key, int fallback) {
         Object v = paramObject(process, key);
         if (v instanceof Number n) return n.intValue();
         if (v instanceof String s) {
-            try { return Integer.parseInt(s.trim()); }
-            catch (NumberFormatException e) { return fallback; }
+            try {
+                return Integer.parseInt(s.trim());
+            } catch (NumberFormatException e) {
+                return fallback;
+            }
         }
         return fallback;
     }

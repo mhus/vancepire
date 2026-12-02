@@ -21,7 +21,7 @@ class KitYamlMapperTemplateTest {
                 name: jira
                 """);
         assertThat(t.name()).isEqualTo("jira");
-        assertThat(t.title()).isEqualTo("jira");          // title defaults to name
+        assertThat(t.title()).isEqualTo("jira"); // title defaults to name
         assertThat(t.inputs()).isEmpty();
         assertThat(t.postInstall()).isNull();
     }

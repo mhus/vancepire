@@ -59,8 +59,7 @@ public class ProcessMessagesHandler implements WsHandler {
     }
 
     @Override
-    public void handle(
-            ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
             throws IOException {
         String sessionId = ctx.getSessionId();
         if (sessionId == null) {
@@ -69,34 +68,31 @@ public class ProcessMessagesHandler implements WsHandler {
         }
         ProcessMessagesRequest request;
         try {
-            request = objectMapper.convertValue(
-                    envelope.getData(), ProcessMessagesRequest.class);
+            request = objectMapper.convertValue(envelope.getData(), ProcessMessagesRequest.class);
         } catch (IllegalArgumentException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid process-messages payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid process-messages payload: " + e.getMessage());
             return;
         }
-        if (request == null
-                || (isBlank(request.getName()) && isBlank(request.getProcessId()))) {
-            sender.sendError(wsSession, envelope, 400,
-                    "process-messages requires 'name' or 'processId'");
+        if (request == null || (isBlank(request.getName()) && isBlank(request.getProcessId()))) {
+            sender.sendError(wsSession, envelope, 400, "process-messages requires 'name' or 'processId'");
             return;
         }
-        authority.enforce(ctx,
-                new Resource.Session(ctx.getTenantId(),
-                        ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
+        authority.enforce(
+                ctx,
+                new Resource.Session(
+                        ctx.getTenantId(), ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
                 Action.READ);
 
         Optional<ThinkProcessDocument> found = resolve(ctx.getTenantId(), sessionId, request);
         if (found.isEmpty()) {
-            sender.sendError(wsSession, envelope, 404,
-                    "Process '" + describeTarget(request) + "' not found in this session");
+            sender.sendError(
+                    wsSession, envelope, 404, "Process '" + describeTarget(request) + "' not found in this session");
             return;
         }
         ThinkProcessDocument process = found.get();
 
-        List<ChatMessageDocument> messages = chatMessageService.activeHistoryWithInterim(
-                ctx.getTenantId(), sessionId, process.getId());
+        List<ChatMessageDocument> messages =
+                chatMessageService.activeHistoryWithInterim(ctx.getTenantId(), sessionId, process.getId());
         int limit = resolveLimit(request);
         Integer olderTruncated = null;
         if (messages.size() > limit) {
@@ -123,8 +119,7 @@ public class ProcessMessagesHandler implements WsHandler {
      * scope is enforced. An id from another session yields empty rather
      * than someone else's transcript.
      */
-    private Optional<ThinkProcessDocument> resolve(
-            String tenantId, String sessionId, ProcessMessagesRequest request) {
+    private Optional<ThinkProcessDocument> resolve(String tenantId, String sessionId, ProcessMessagesRequest request) {
         String name = request.getName();
         if (!isBlank(name)) {
             return thinkProcessService.findByName(tenantId, sessionId, name);
@@ -133,7 +128,8 @@ public class ProcessMessagesHandler implements WsHandler {
         if (isBlank(processId)) {
             return Optional.empty();
         }
-        return thinkProcessService.findById(processId)
+        return thinkProcessService
+                .findById(processId)
                 .filter(p -> tenantId.equals(p.getTenantId()))
                 .filter(p -> sessionId.equals(p.getSessionId()));
     }

@@ -25,13 +25,11 @@ class MagratheaReclaimScannerTest {
     private final MagratheaCompletionEventBus eventBus = mock(MagratheaCompletionEventBus.class);
     private final MagratheaThinkProcessCompletionListener reconciler =
             mock(MagratheaThinkProcessCompletionListener.class);
-    private final MagratheaReclaimScanner scanner = new MagratheaReclaimScanner(
-            taskService, eventBus, reconciler);
+    private final MagratheaReclaimScanner scanner = new MagratheaReclaimScanner(taskService, eventBus, reconciler);
 
     @Test
     void no_stale_tasks_does_nothing() {
-        when(taskService.findStaleClaimed(any(Instant.class), anyInt()))
-                .thenReturn(List.of());
+        when(taskService.findStaleClaimed(any(Instant.class), anyInt())).thenReturn(List.of());
 
         scanner.scan();
 
@@ -42,8 +40,7 @@ class MagratheaReclaimScannerTest {
     @Test
     void stale_task_under_attempt_limit_is_reclaimed_to_PENDING() {
         MagratheaTaskDocument task = task("t-1", 1);
-        when(taskService.findStaleClaimed(any(Instant.class), anyInt()))
-                .thenReturn(List.of(task));
+        when(taskService.findStaleClaimed(any(Instant.class), anyInt())).thenReturn(List.of(task));
         when(taskService.reclaim(eq("t-1"))).thenReturn(Optional.of(task));
 
         scanner.scan();
@@ -55,8 +52,7 @@ class MagratheaReclaimScannerTest {
     @Test
     void exhausted_attempts_publishes_technical_error_event() {
         MagratheaTaskDocument task = task("t-exhausted", 3);
-        when(taskService.findStaleClaimed(any(Instant.class), anyInt()))
-                .thenReturn(List.of(task));
+        when(taskService.findStaleClaimed(any(Instant.class), anyInt())).thenReturn(List.of(task));
 
         scanner.scan();
 
@@ -73,8 +69,7 @@ class MagratheaReclaimScannerTest {
     @Test
     void reclaim_race_lost_is_silent() {
         MagratheaTaskDocument task = task("t-race", 1);
-        when(taskService.findStaleClaimed(any(Instant.class), anyInt()))
-                .thenReturn(List.of(task));
+        when(taskService.findStaleClaimed(any(Instant.class), anyInt())).thenReturn(List.of(task));
         when(taskService.reclaim(eq("t-race"))).thenReturn(Optional.empty());
 
         scanner.scan();
@@ -87,8 +82,7 @@ class MagratheaReclaimScannerTest {
         MagratheaTaskDocument fresh = task("t-fresh", 0);
         MagratheaTaskDocument retried = task("t-retried", 2);
         MagratheaTaskDocument exhausted = task("t-exhausted", 3);
-        when(taskService.findStaleClaimed(any(Instant.class), anyInt()))
-                .thenReturn(List.of(fresh, retried, exhausted));
+        when(taskService.findStaleClaimed(any(Instant.class), anyInt())).thenReturn(List.of(fresh, retried, exhausted));
         when(taskService.reclaim(any())).thenReturn(Optional.of(fresh));
 
         scanner.scan();
@@ -125,8 +119,11 @@ class MagratheaReclaimScannerTest {
     private static MagratheaTaskDocument waitingSubprocess(String id, String subProcessId) {
         return MagratheaTaskDocument.builder()
                 .id(id)
-                .tenantId("acme").projectId("proj").workflowRunId("r1")
-                .workflowName("demo").stateName("analyze")
+                .tenantId("acme")
+                .projectId("proj")
+                .workflowRunId("r1")
+                .workflowName("demo")
+                .stateName("analyze")
                 .taskType(MagratheaTaskType.AGENT_TASK)
                 .status(MagratheaTaskStatus.CLAIMED)
                 .runStatus(de.mhus.vance.api.magrathea.MagratheaTaskRunStatus.WAITING_SUBPROCESS)
@@ -139,8 +136,11 @@ class MagratheaReclaimScannerTest {
     private static MagratheaTaskDocument task(String id, int attemptCount) {
         return MagratheaTaskDocument.builder()
                 .id(id)
-                .tenantId("acme").projectId("proj").workflowRunId("r1")
-                .workflowName("demo").stateName("plan")
+                .tenantId("acme")
+                .projectId("proj")
+                .workflowRunId("r1")
+                .workflowName("demo")
+                .stateName("plan")
                 .taskType(MagratheaTaskType.SHELL_TASK)
                 .status(MagratheaTaskStatus.CLAIMED)
                 .claimedBy("gone-instance")

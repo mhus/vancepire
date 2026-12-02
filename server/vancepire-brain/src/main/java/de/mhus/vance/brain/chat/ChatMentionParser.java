@@ -66,9 +66,8 @@ public final class ChatMentionParser {
      * {@code @} blocks). {@code (?!\w)} forbids continuations like
      * {@code @ailo}. Case-insensitive.
      */
-    private static final Pattern MENTION = Pattern.compile(
-            "(?<!\\w)@([A-Za-z][A-Za-z0-9_-]*)(?!\\w)",
-            Pattern.CASE_INSENSITIVE);
+    private static final Pattern MENTION =
+            Pattern.compile("(?<!\\w)@([A-Za-z][A-Za-z0-9_-]*)(?!\\w)", Pattern.CASE_INSENSITIVE);
 
     private ChatMentionParser() {}
 

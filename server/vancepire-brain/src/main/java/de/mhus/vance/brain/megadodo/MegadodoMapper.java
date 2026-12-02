@@ -11,8 +11,7 @@ import de.mhus.vance.shared.megadodo.MegadodoEventDocument;
  */
 public final class MegadodoMapper {
 
-    private MegadodoMapper() {
-    }
+    private MegadodoMapper() {}
 
     public static MegadodoEventDto toDto(MegadodoEventDocument doc) {
         return MegadodoEventDto.builder()
@@ -29,8 +28,7 @@ public final class MegadodoMapper {
                 .refId(doc.getRefId())
                 .message(doc.getMessage())
                 .logPath(doc.getLogPath())
-                .details(doc.getDetails() == null || doc.getDetails().isEmpty()
-                        ? null : doc.getDetails())
+                .details(doc.getDetails() == null || doc.getDetails().isEmpty() ? null : doc.getDetails())
                 .build();
     }
 }

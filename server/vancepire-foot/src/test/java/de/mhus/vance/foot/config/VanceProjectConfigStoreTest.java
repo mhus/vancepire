@@ -30,7 +30,8 @@ class VanceProjectConfigStoreTest {
         config.getDefaults().setSandbox(false);
 
         store.save(tempDir, config);
-        assertThat(Files.exists(tempDir.resolve(VanceProjectConfigStore.CONFIG_FILE))).isTrue();
+        assertThat(Files.exists(tempDir.resolve(VanceProjectConfigStore.CONFIG_FILE)))
+                .isTrue();
 
         var loaded = store.load(tempDir);
         assertThat(loaded).isPresent();
@@ -58,9 +59,8 @@ class VanceProjectConfigStoreTest {
 
     @Test
     void load_unknownFieldsIgnored() throws Exception {
-        String yaml = "conversationCapture:\n  enabled: true\n"
-                + "futureField: hello\n"
-                + "anotherSection:\n  foo: bar\n";
+        String yaml =
+                "conversationCapture:\n  enabled: true\n" + "futureField: hello\n" + "anotherSection:\n  foo: bar\n";
         Path file = tempDir.resolve(VanceProjectConfigStore.CONFIG_FILE);
         Files.writeString(file, yaml);
 

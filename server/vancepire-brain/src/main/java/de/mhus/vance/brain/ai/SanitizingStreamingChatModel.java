@@ -4,7 +4,6 @@ import de.mhus.vance.brain.ai.parser.MessageParser;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
-import dev.langchain4j.model.chat.response.PartialThinking;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import org.jspecify.annotations.Nullable;
 
@@ -54,8 +53,7 @@ public class SanitizingStreamingChatModel implements StreamingChatModel {
      * configured; otherwise the {@code delegate} is returned
      * unchanged so the call-graph stays flat for the 95 %-case.
      */
-    public static StreamingChatModel wrapIfNeeded(
-            StreamingChatModel delegate, @Nullable MessageParser parser) {
+    public static StreamingChatModel wrapIfNeeded(StreamingChatModel delegate, @Nullable MessageParser parser) {
         if (delegate == null || parser == null) return delegate;
         return new SanitizingStreamingChatModel(delegate, parser);
     }

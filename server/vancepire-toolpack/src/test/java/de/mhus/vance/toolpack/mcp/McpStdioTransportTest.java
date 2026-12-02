@@ -3,10 +3,9 @@ package de.mhus.vance.toolpack.mcp;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpServer;
-import de.mhus.vance.toolpack.core.McpJsonRpc;
 import de.mhus.vance.toolpack.ToolInvocationContext;
+import de.mhus.vance.toolpack.core.McpJsonRpc;
 import java.io.IOException;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,22 +89,19 @@ class McpStdioTransportTest {
                     sys.stdout.flush()
                 """);
 
-        McpConfig cfg = McpConfig.fromParameters(Map.of(
-                "transport", "stdio",
-                "command", List.of("python3", "-u", script.toString())));
+        McpConfig cfg = McpConfig.fromParameters(
+                Map.of("transport", "stdio", "command", List.of("python3", "-u", script.toString())));
         McpJsonRpc rpc = new McpJsonRpc();
 
         try (McpStdioTransport t = new McpStdioTransport(cfg, rpc)) {
             t.open();
             assertThat(t.isOpen()).isTrue();
 
-            Object initResult = t.sendRequest("initialize",
-                    Map.of("protocolVersion", "2025-03-26"),
-                    Duration.ofSeconds(20), CTX);
+            Object initResult =
+                    t.sendRequest("initialize", Map.of("protocolVersion", "2025-03-26"), Duration.ofSeconds(20), CTX);
             assertThat(initResult).isInstanceOf(Map.class);
 
-            Object listResult = t.sendRequest("tools/list", Map.of(),
-                    Duration.ofSeconds(20), CTX);
+            Object listResult = t.sendRequest("tools/list", Map.of(), Duration.ofSeconds(20), CTX);
             assertThat(listResult).isInstanceOf(Map.class);
             @SuppressWarnings("unchecked")
             List<?> tools = (List<?>) ((Map<String, Object>) listResult).get("tools");
@@ -130,9 +126,8 @@ class McpStdioTransportTest {
                     sys.stdout.flush()
                 """);
 
-        McpConfig cfg = McpConfig.fromParameters(Map.of(
-                "transport", "stdio",
-                "command", List.of("python3", "-u", script.toString())));
+        McpConfig cfg = McpConfig.fromParameters(
+                Map.of("transport", "stdio", "command", List.of("python3", "-u", script.toString())));
         McpJsonRpc rpc = new McpJsonRpc();
         try (McpStdioTransport t = new McpStdioTransport(cfg, rpc)) {
             t.open();
@@ -167,9 +162,8 @@ class McpStdioTransportTest {
                     sys.stdout.flush()
                 """);
 
-        McpConfig cfg = McpConfig.fromParameters(Map.of(
-                "transport", "stdio",
-                "command", List.of("python3", "-u", script.toString())));
+        McpConfig cfg = McpConfig.fromParameters(
+                Map.of("transport", "stdio", "command", List.of("python3", "-u", script.toString())));
         McpJsonRpc rpc = new McpJsonRpc();
         java.util.concurrent.atomic.AtomicReference<McpJsonRpc.Frame.Notification> captured =
                 new java.util.concurrent.atomic.AtomicReference<>();
@@ -191,10 +185,12 @@ class McpStdioTransportTest {
         Files.writeString(script, content, StandardCharsets.UTF_8);
         try {
             Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rw-r-----"));
-        } catch (UnsupportedOperationException ignored) { /* non-POSIX FS; skipped on Windows */ }
+        } catch (UnsupportedOperationException ignored) {
+            /* non-POSIX FS; skipped on Windows */
+        }
         return script;
     }
 
-    private static final ToolInvocationContext CTX = new ToolInvocationContext(
-            "tenant", "project", "session", "process", "user");
+    private static final ToolInvocationContext CTX =
+            new ToolInvocationContext("tenant", "project", "session", "process", "user");
 }

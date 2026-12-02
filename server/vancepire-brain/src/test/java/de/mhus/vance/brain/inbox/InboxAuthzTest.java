@@ -113,7 +113,8 @@ class InboxAuthzTest {
                 .build();
 
         assertThat(authz.maySee("acme", "cecilia", doc)).isTrue();
-        assertThat(authz.mayDecide("acme", "cecilia", doc.getAssignedToUserId())).isFalse();
+        assertThat(authz.mayDecide("acme", "cecilia", doc.getAssignedToUserId()))
+                .isFalse();
     }
 
     /** A declared team may look on without being listed as a participant. */
@@ -202,7 +203,9 @@ class InboxAuthzTest {
     void maySee_admitsTheDeclaredTeamOnTopOfTheDerivedOne() {
         when(teamService.byMember("acme", "dora"))
                 .thenReturn(List.of(TeamDocument.builder()
-                        .name("support").members(List.of("dora")).build()));
+                        .name("support")
+                        .members(List.of("dora"))
+                        .build()));
 
         MaximegalonDocument doc = MaximegalonDocument.builder()
                 .tenantId("acme")

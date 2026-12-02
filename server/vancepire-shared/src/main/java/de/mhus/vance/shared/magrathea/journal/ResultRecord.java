@@ -1,10 +1,10 @@
 package de.mhus.vance.shared.magrathea.journal;
 
-import tools.jackson.databind.JsonNode;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Terminal payload of a workflow run. Written when a {@code terminal}

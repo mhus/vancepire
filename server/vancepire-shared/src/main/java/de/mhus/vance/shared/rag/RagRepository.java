@@ -10,11 +10,9 @@ import org.springframework.data.mongodb.repository.MongoRepository;
  */
 interface RagRepository extends MongoRepository<RagDocument, String> {
 
-    Optional<RagDocument> findByTenantIdAndProjectIdAndName(
-            String tenantId, String projectId, String name);
+    Optional<RagDocument> findByTenantIdAndProjectIdAndName(String tenantId, String projectId, String name);
 
     List<RagDocument> findByTenantIdAndProjectId(String tenantId, String projectId);
 
-    boolean existsByTenantIdAndProjectIdAndName(
-            String tenantId, String projectId, String name);
+    boolean existsByTenantIdAndProjectIdAndName(String tenantId, String projectId, String name);
 }

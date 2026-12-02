@@ -33,7 +33,9 @@ class KitYamlMapperRecordTest {
         KitInstalledRecordDto original = KitInstalledRecordDto.builder()
                 .id("kernel-security-a4f32b")
                 .kit(KitMetadataDto.builder()
-                        .name("kernel-security").description("Kernel research").version("1.2.0")
+                        .name("kernel-security")
+                        .description("Kernel research")
+                        .version("1.2.0")
                         .build())
                 .origin(KitOriginDto.builder()
                         .url("https://github.com/mhus/vance-kits.git")
@@ -44,39 +46,41 @@ class KitYamlMapperRecordTest {
                         .installedBy("jane@example.com")
                         .build())
                 .descriptor(KitDescriptorDto.builder()
-                        .name("kernel-security").description("Kernel research")
+                        .name("kernel-security")
+                        .description("Kernel research")
                         .inherits(List.of(KitInheritDto.builder()
                                 .url("https://github.com/mhus/vance-kits.git")
-                                .path("c-development").branch("main").build()))
+                                .path("c-development")
+                                .branch("main")
+                                .build()))
                         .build())
                 .artefacts(KitArtefactsDto.builder()
                         .documents(List.of(KitArtefactDto.builder()
-                                .id("skills/cve/SKILL.md").hash("sha256:1f0c")
-                                .layer("kernel-security").build()))
+                                .id("skills/cve/SKILL.md")
+                                .hash("sha256:1f0c")
+                                .layer("kernel-security")
+                                .build()))
                         .settings(List.of(KitArtefactDto.builder()
-                                .id("ai.alias.default.analyze").hash("sha256:44de")
-                                .layer("c-development").build()))
+                                .id("ai.alias.default.analyze")
+                                .hash("sha256:44de")
+                                .layer("c-development")
+                                .build()))
                         .build())
                 .hasEncryptedSecrets(true)
                 .build();
 
-        KitInstalledRecordDto parsed = KitYamlMapper.parseInstalledRecord(
-                KitYamlMapper.writeInstalledRecord(original));
+        KitInstalledRecordDto parsed = KitYamlMapper.parseInstalledRecord(KitYamlMapper.writeInstalledRecord(original));
 
         assertThat(parsed.getId()).isEqualTo("kernel-security-a4f32b");
         assertThat(parsed.getKit().getVersion()).isEqualTo("1.2.0");
         assertThat(parsed.getOrigin().getCommit()).isEqualTo("a4f32b1");
-        assertThat(parsed.getOrigin().getInstalledAt())
-                .isEqualTo(Instant.parse("2026-08-17T10:00:00Z"));
+        assertThat(parsed.getOrigin().getInstalledAt()).isEqualTo(Instant.parse("2026-08-17T10:00:00Z"));
         assertThat(parsed.getDescriptor().getInherits()).hasSize(1);
         assertThat(parsed.getDescriptor().getInherits().get(0).getPath()).isEqualTo("c-development");
         assertThat(parsed.getArtefacts().getDocuments()).hasSize(1);
-        assertThat(parsed.getArtefacts().getDocuments().get(0).getLayer())
-                .isEqualTo("kernel-security");
-        assertThat(parsed.getArtefacts().getSettings().get(0).getId())
-                .isEqualTo("ai.alias.default.analyze");
-        assertThat(parsed.getArtefacts().getSettings().get(0).getLayer())
-                .isEqualTo("c-development");
+        assertThat(parsed.getArtefacts().getDocuments().get(0).getLayer()).isEqualTo("kernel-security");
+        assertThat(parsed.getArtefacts().getSettings().get(0).getId()).isEqualTo("ai.alias.default.analyze");
+        assertThat(parsed.getArtefacts().getSettings().get(0).getLayer()).isEqualTo("c-development");
         assertThat(parsed.isHasEncryptedSecrets()).isTrue();
     }
 
@@ -86,8 +90,7 @@ class KitYamlMapperRecordTest {
         original.setSignatureStatus(KitSignatureStatus.VERIFIED);
         original.setSourceId("vancepire-library");
 
-        KitInstalledRecordDto parsed = KitYamlMapper.parseInstalledRecord(
-                KitYamlMapper.writeInstalledRecord(original));
+        KitInstalledRecordDto parsed = KitYamlMapper.parseInstalledRecord(KitYamlMapper.writeInstalledRecord(original));
 
         assertThat(parsed.getSignatureStatus()).isEqualTo(KitSignatureStatus.VERIFIED);
         assertThat(parsed.getSourceId()).isEqualTo("vancepire-library");
@@ -97,9 +100,9 @@ class KitYamlMapperRecordTest {
     void installedRecord_unknownSignatureStatus_isTreatedAsAbsent() {
         // A value we cannot interpret says nothing; failing the parse would
         // hide an installed kit from its owner over a cosmetic field.
-        String yaml = KitYamlMapper.writeInstalledRecord(minimalRecord())
-                + "signatureStatus: from-the-future\n";
-        assertThat(KitYamlMapper.parseInstalledRecord(yaml).getSignatureStatus()).isNull();
+        String yaml = KitYamlMapper.writeInstalledRecord(minimalRecord()) + "signatureStatus: from-the-future\n";
+        assertThat(KitYamlMapper.parseInstalledRecord(yaml).getSignatureStatus())
+                .isNull();
     }
 
     @Test
@@ -278,10 +281,8 @@ class KitYamlMapperRecordTest {
         assertThat(parsed.getPolicy().getRules()).hasSize(1);
         assertThat(parsed.getPolicy().getRules().get(0).getSetting()).isEqualTo("ai.alias.*");
 
-        KitDescriptorDto reparsed = KitYamlMapper.parseDescriptor(
-                KitYamlMapper.writeDescriptor(parsed));
-        assertThat(reparsed.getPolicy().getRules().get(0).getAction())
-                .isEqualTo(KitPolicyAction.IGNORE);
+        KitDescriptorDto reparsed = KitYamlMapper.parseDescriptor(KitYamlMapper.writeDescriptor(parsed));
+        assertThat(reparsed.getPolicy().getRules().get(0).getAction()).isEqualTo(KitPolicyAction.IGNORE);
     }
 
     @Test
@@ -298,8 +299,7 @@ class KitYamlMapperRecordTest {
         assertThat(parsed.getLicense()).isEqualTo("proprietary");
         assertThat(parsed.getHomepage()).isEqualTo("https://acme.example/kits/kernel-security");
 
-        KitDescriptorDto reparsed = KitYamlMapper.parseDescriptor(
-                KitYamlMapper.writeDescriptor(parsed));
+        KitDescriptorDto reparsed = KitYamlMapper.parseDescriptor(KitYamlMapper.writeDescriptor(parsed));
         assertThat(reparsed.getVendor()).isEqualTo("Acme Security GmbH");
     }
 
@@ -317,13 +317,10 @@ class KitYamlMapperRecordTest {
         KitDescriptorDto parsed = KitYamlMapper.parseDescriptor(yaml);
         assertThat(parsed.getLicensedTo()).isEqualTo("acme-tenant");
         assertThat(parsed.getPurchaseId()).isEqualTo("pur_7f3a");
-        assertThat(parsed.getLicenseExpiresAt())
-                .isEqualTo(Instant.parse("2027-01-31T00:00:00Z"));
+        assertThat(parsed.getLicenseExpiresAt()).isEqualTo(Instant.parse("2027-01-31T00:00:00Z"));
 
-        KitDescriptorDto reparsed = KitYamlMapper.parseDescriptor(
-                KitYamlMapper.writeDescriptor(parsed));
-        assertThat(reparsed.getLicenseExpiresAt())
-                .isEqualTo(Instant.parse("2027-01-31T00:00:00Z"));
+        KitDescriptorDto reparsed = KitYamlMapper.parseDescriptor(KitYamlMapper.writeDescriptor(parsed));
+        assertThat(reparsed.getLicenseExpiresAt()).isEqualTo(Instant.parse("2027-01-31T00:00:00Z"));
     }
 
     @Test
@@ -339,7 +336,8 @@ class KitYamlMapperRecordTest {
         assertThat(parsed.getLicensedTo()).isNull();
         assertThat(parsed.getLicenseExpiresAt()).isNull();
         assertThat(KitYamlMapper.writeDescriptor(parsed))
-                .doesNotContain("vendor").doesNotContain("license");
+                .doesNotContain("vendor")
+                .doesNotContain("license");
     }
 
     @Test
@@ -363,17 +361,23 @@ class KitYamlMapperRecordTest {
     @Test
     void config_roundTripsThroughShorthandAndFullForm() {
         KitConfigDto shorthand = KitConfigDto.builder()
-                .policy(KitPolicyDto.builder().defaultAction(KitPolicyAction.IGNORE).build())
+                .policy(KitPolicyDto.builder()
+                        .defaultAction(KitPolicyAction.IGNORE)
+                        .build())
                 .build();
         assertThat(KitYamlMapper.parseConfig(KitYamlMapper.writeConfig(shorthand))
-                .getPolicy().getDefaultAction()).isEqualTo(KitPolicyAction.IGNORE);
+                        .getPolicy()
+                        .getDefaultAction())
+                .isEqualTo(KitPolicyAction.IGNORE);
 
         KitConfigDto full = KitConfigDto.builder()
                 .sortIndex(30)
                 .policy(KitPolicyDto.builder()
                         .defaultAction(KitPolicyAction.OVERWRITE)
                         .rules(List.of(KitPolicyRuleDto.builder()
-                                .document("recipes/*.yaml").action(KitPolicyAction.KEEP).build()))
+                                .document("recipes/*.yaml")
+                                .action(KitPolicyAction.KEEP)
+                                .build()))
                         .build())
                 .build();
         KitConfigDto parsed = KitYamlMapper.parseConfig(KitYamlMapper.writeConfig(full));
@@ -389,9 +393,15 @@ class KitYamlMapperRecordTest {
                 .origin(KitOriginDto.builder().url("file:///x").build())
                 .artefacts(KitArtefactsDto.builder()
                         .documents(List.of(KitArtefactDto.builder()
-                                .id("onboarding.md").hash("sha256:aa").layer("k").build()))
+                                .id("onboarding.md")
+                                .hash("sha256:aa")
+                                .layer("k")
+                                .build()))
                         .settings(List.of(KitArtefactDto.builder()
-                                .id("tracing.llm").hash("sha256:bb").layer("k").build()))
+                                .id("tracing.llm")
+                                .hash("sha256:bb")
+                                .layer("k")
+                                .build()))
                         .build())
                 .build();
     }

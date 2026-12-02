@@ -90,8 +90,7 @@ public class VogonIntake {
 
         /** True when the intake found neither a name nor a path. */
         public boolean hasNoPlan() {
-            return (planName == null || planName.isBlank())
-                    && (planPath == null || planPath.isBlank());
+            return (planName == null || planName.isBlank()) && (planPath == null || planPath.isBlank());
         }
     }
 
@@ -112,8 +111,7 @@ public class VogonIntake {
             @Nullable String taskText,
             @Nullable String intakeMode) {
 
-        Outcome chosen = choosePlan(
-                tenantId, projectId, plan, planName, callerParams, taskText, intakeMode);
+        Outcome chosen = choosePlan(tenantId, projectId, plan, planName, callerParams, taskText, intakeMode);
         if (plan != null || chosen.hasNoPlan()) {
             // Either the plan was known all along — then its parameters were
             // already part of the one call — or it still is not known, and
@@ -167,31 +165,34 @@ public class VogonIntake {
         // less right, and it would cost a call to do so.
         String spokenPath = needsPlan ? pathIn(taskText) : null;
         if (spokenPath != null && missing.isEmpty()) {
-            log.info("Vogon intake took the plan path '{}' straight from the request",
-                    spokenPath);
+            log.info("Vogon intake took the plan path '{}' straight from the request", spokenPath);
             return new Outcome(null, spokenPath, callerParams, Set.of(FIELD_PLAN));
         }
 
         LightLlmService lightLlm = lightLlmProvider.getIfAvailable();
         if (lightLlm == null) {
             log.warn("Vogon intake skipped — no LightLlmService on this server");
-            return new Outcome(planName, spokenPath, callerParams,
-                    spokenPath == null ? Set.of() : Set.of(FIELD_PLAN));
+            return new Outcome(planName, spokenPath, callerParams, spokenPath == null ? Set.of() : Set.of(FIELD_PLAN));
         }
 
         // Only the name case needs the list: a path is not chosen from it.
         boolean needsPlanName = needsPlan && spokenPath == null;
         List<String> candidates = needsPlanName ? resolvablePlans(tenantId, projectId) : List.of();
         if (needsPlanName && candidates.isEmpty()) {
-            log.warn("Vogon intake cannot pick a plan — no plans resolve in {}/{}",
-                    tenantId, projectId);
+            log.warn("Vogon intake cannot pick a plan — no plans resolve in {}/{}", tenantId, projectId);
             return Outcome.of(null, callerParams);
         }
 
         Map<String, Object> extracted = callExtractor(
-                tenantId, projectId, lightLlm, taskText,
+                tenantId,
+                projectId,
+                lightLlm,
+                taskText,
                 buildSchema(plan, missing, needsPlanName, candidates),
-                candidates, planName, needsPlanName, missing);
+                candidates,
+                planName,
+                needsPlanName,
+                missing);
         if (extracted == null) {
             return Outcome.of(planName, callerParams);
         }
@@ -223,8 +224,7 @@ public class VogonIntake {
             merged.put(e.getKey(), e.getValue());
             derived.add(e.getKey());
         }
-        log.info("Vogon intake read {} from the task text (plan='{}', path='{}')",
-                derived, resolvedPlan, resolvedPath);
+        log.info("Vogon intake read {} from the task text (plan='{}', path='{}')", derived, resolvedPlan, resolvedPath);
         return new Outcome(resolvedPlan, resolvedPath, merged, derived);
     }
 
@@ -244,16 +244,16 @@ public class VogonIntake {
      * {@code vogon} recipe tells people to do — resolves the plan and then
      * fails the start on its first required parameter.
      */
-    private Outcome withPlanParameters(
-            String tenantId, String projectId, Outcome chosen, @Nullable String taskText) {
+    private Outcome withPlanParameters(String tenantId, String projectId, Outcome chosen, @Nullable String taskText) {
 
         String path = chosen.planPath();
         String name = chosen.planName();
         ResolvedMagratheaWorkflow plan = (path != null
-                ? loadPlanFromPath(tenantId, projectId, path)
-                : name == null
-                        ? Optional.<ResolvedMagratheaWorkflow>empty()
-                        : loadPlan(tenantId, projectId, name)).orElse(null);
+                        ? loadPlanFromPath(tenantId, projectId, path)
+                        : name == null
+                                ? Optional.<ResolvedMagratheaWorkflow>empty()
+                                : loadPlan(tenantId, projectId, name))
+                .orElse(null);
         if (plan == null) {
             // Unreadable here means unstartable in a moment; the start path
             // produces the better error for it.
@@ -269,9 +269,15 @@ public class VogonIntake {
         }
 
         Map<String, Object> extracted = callExtractor(
-                tenantId, projectId, lightLlm, taskText,
+                tenantId,
+                projectId,
+                lightLlm,
+                taskText,
                 buildSchema(plan, missing, /*needsPlan*/ false, List.of()),
-                /*candidates*/ List.of(), plan.name(), /*needsPlanName*/ false, missing);
+                /*candidates*/ List.of(),
+                plan.name(), /*needsPlanName*/
+                false,
+                missing);
         if (extracted == null) {
             return chosen;
         }
@@ -368,8 +374,7 @@ public class VogonIntake {
     }
 
     /** Required parameters the caller has not supplied. */
-    static List<String> missingRequired(
-            ResolvedMagratheaWorkflow plan, Map<String, Object> callerParams) {
+    static List<String> missingRequired(ResolvedMagratheaWorkflow plan, Map<String, Object> callerParams) {
         List<String> missing = new ArrayList<>();
         for (Map.Entry<String, MagratheaParameterSpec> e : plan.parameters().entrySet()) {
             MagratheaParameterSpec spec = e.getValue();
@@ -394,18 +399,24 @@ public class VogonIntake {
         List<String> required = new ArrayList<>();
 
         if (needsPlan) {
-            properties.put(FIELD_PLAN, Map.of(
-                    "type", "string",
-                    "enum", candidates,
-                    "description", "Which of these plans the request refers to."));
+            properties.put(
+                    FIELD_PLAN,
+                    Map.of(
+                            "type", "string",
+                            "enum", candidates,
+                            "description", "Which of these plans the request refers to."));
             required.add(FIELD_PLAN);
         }
         if (plan != null) {
             for (String key : missing) {
                 MagratheaParameterSpec spec = plan.parameters().get(key);
-                properties.put(key, Map.of(
-                        "type", jsonType(spec == null ? "string" : spec.type()),
-                        "description", "Value for the plan's '" + key + "' parameter."));
+                properties.put(
+                        key,
+                        Map.of(
+                                "type",
+                                jsonType(spec == null ? "string" : spec.type()),
+                                "description",
+                                "Value for the plan's '" + key + "' parameter."));
                 required.add(key);
             }
         }
@@ -443,8 +454,7 @@ public class VogonIntake {
     }
 
     /** Load a plan by name, for the start path to validate against. */
-    public Optional<ResolvedMagratheaWorkflow> loadPlan(
-            String tenantId, String projectId, String name) {
+    public Optional<ResolvedMagratheaWorkflow> loadPlan(String tenantId, String projectId, String name) {
         try {
             return workflowLoader.load(tenantId, projectId, name);
         } catch (RuntimeException ex) {
@@ -462,10 +472,10 @@ public class VogonIntake {
      * <p>Read here only to see which parameters it declares — the run itself
      * re-reads and freezes the document, so this is a look, not a handover.
      */
-    public Optional<ResolvedMagratheaWorkflow> loadPlanFromPath(
-            String tenantId, String projectId, String path) {
+    public Optional<ResolvedMagratheaWorkflow> loadPlanFromPath(String tenantId, String projectId, String path) {
         try {
-            return documentService.findByPath(tenantId, projectId, path)
+            return documentService
+                    .findByPath(tenantId, projectId, path)
                     .map(doc -> MagratheaWorkflowLoader.parseYaml(
                             planNameFromPath(path), documentService.readContent(doc)));
         } catch (RuntimeException ex) {

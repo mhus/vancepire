@@ -43,9 +43,7 @@ public class DocumentLinkBuilder {
         String docProjectName = doc.getProjectId();
         String kind = doc.getKind() != null ? doc.getKind().toLowerCase() : "document";
         String docPath = doc.getPath();
-        String title = doc.getTitle() != null && !doc.getTitle().isBlank()
-                ? doc.getTitle()
-                : leafSegment(docPath);
+        String title = doc.getTitle() != null && !doc.getTitle().isBlank() ? doc.getTitle() : leafSegment(docPath);
         String linkText = textOverride != null ? textOverride : title;
 
         boolean isImageKind = "image".equals(kind) || "svg".equals(kind);
@@ -53,15 +51,12 @@ public class DocumentLinkBuilder {
 
         String mode = modeOverride != null ? modeOverride : defaultModeForKind(kind);
 
-        boolean crossProject = currentProjectName == null
-                || !currentProjectName.equals(docProjectName);
+        boolean crossProject = currentProjectName == null || !currentProjectName.equals(docProjectName);
 
         String uri = buildVanceUri(crossProject ? docProjectName : null, docPath, kind, mode);
-        String markdownLink = (imageStyle ? "!" : "")
-                + "[" + escapeLinkText(linkText) + "](" + uri + ")";
+        String markdownLink = (imageStyle ? "!" : "") + "[" + escapeLinkText(linkText) + "](" + uri + ")";
 
-        return new Result(markdownLink, docPath, kind,
-                crossProject ? docProjectName : null, title, mode, imageStyle);
+        return new Result(markdownLink, docPath, kind, crossProject ? docProjectName : null, title, mode, imageStyle);
     }
 
     /** Convenience for tools that just create a doc and want the canonical link. */
@@ -85,8 +80,7 @@ public class DocumentLinkBuilder {
         };
     }
 
-    public static String buildVanceUri(
-            @Nullable String crossProjectName, String path, String kind, String mode) {
+    public static String buildVanceUri(@Nullable String crossProjectName, String path, String kind, String mode) {
         StringBuilder sb = new StringBuilder("vance:");
         if (crossProjectName != null) {
             sb.append("//").append(urlEncodeSegment(crossProjectName)).append('/');

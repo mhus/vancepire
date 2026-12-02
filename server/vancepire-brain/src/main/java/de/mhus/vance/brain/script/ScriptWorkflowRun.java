@@ -50,9 +50,7 @@ public record ScriptWorkflowRun(
     }
 
     private static Map<String, Object> copy(@Nullable Map<String, Object> src) {
-        return src == null || src.isEmpty()
-                ? Map.of()
-                : Collections.unmodifiableMap(new LinkedHashMap<>(src));
+        return src == null || src.isEmpty() ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(src));
     }
 
     /**

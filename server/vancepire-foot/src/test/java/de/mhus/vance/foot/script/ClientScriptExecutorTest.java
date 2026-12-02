@@ -46,9 +46,7 @@ class ClientScriptExecutorTest {
 
     private static ClientScriptResult eval(GraaljsClientScriptExecutor exec, String code) {
         return exec.run(new ClientScriptRequest(
-                "js", code, "test",
-                new ClientExecutionContext("req-1", "sess-1", "proj-1"),
-                Duration.ofSeconds(5)));
+                "js", code, "test", new ClientExecutionContext("req-1", "sess-1", "proj-1"), Duration.ofSeconds(5)));
     }
 
     // ------------------------------------------------------------------
@@ -71,9 +69,11 @@ class ClientScriptExecutorTest {
         ClientToolService svc = mock(ClientToolService.class);
         GraaljsClientScriptExecutor exec = new GraaljsClientScriptExecutor(engine, svc);
         assertThatThrownBy(() -> exec.run(new ClientScriptRequest(
-                "js", "while (true) {}", "test",
-                new ClientExecutionContext("req-1", null, null),
-                Duration.ofMillis(200))))
+                        "js",
+                        "while (true) {}",
+                        "test",
+                        new ClientExecutionContext("req-1", null, null),
+                        Duration.ofMillis(200))))
                 .isInstanceOf(ClientScriptExecutionException.class)
                 .satisfies(t -> assertThat(((ClientScriptExecutionException) t).errorClass())
                         .isIn(
@@ -110,12 +110,10 @@ class ClientScriptExecutorTest {
     @Test
     void clientTools_call_unknownTool_throwsInJs_andCanBeCaught() {
         ClientToolService svc = mock(ClientToolService.class);
-        when(svc.invokeFromScript(eq("nope"), any()))
-                .thenThrow(new IllegalArgumentException("unknown tool"));
+        when(svc.invokeFromScript(eq("nope"), any())).thenThrow(new IllegalArgumentException("unknown tool"));
         GraaljsClientScriptExecutor exec = new GraaljsClientScriptExecutor(engine, svc);
 
-        String code =
-                "try { client.tools.call('nope', {}); 'no-throw'; } catch (e) { 'caught'; }";
+        String code = "try { client.tools.call('nope', {}); 'no-throw'; } catch (e) { 'caught'; }";
         assertThat(eval(exec, code).value()).isEqualTo("caught");
     }
 
@@ -133,16 +131,12 @@ class ClientScriptExecutorTest {
         // Server tool name like "web_search" is not a local client tool —
         // the gated invokeFromScript rejects it (code-review B5).
         ClientToolService svc = mock(ClientToolService.class);
-        when(svc.invokeFromScript(eq("web_search"), any()))
-                .thenThrow(new SecurityException("not a client tool"));
+        when(svc.invokeFromScript(eq("web_search"), any())).thenThrow(new SecurityException("not a client tool"));
         GraaljsClientScriptExecutor exec = new GraaljsClientScriptExecutor(engine, svc);
 
-        String code = "try { client.tools.call('web_search', {}); 'no-throw'; }"
-                + " catch (e) { 'caught'; }";
+        String code = "try { client.tools.call('web_search', {}); 'no-throw'; }" + " catch (e) { 'caught'; }";
         ClientScriptResult result = exec.run(new ClientScriptRequest(
-                "js", code, "test",
-                new ClientExecutionContext("req-1", null, null),
-                Duration.ofSeconds(2)));
+                "js", code, "test", new ClientExecutionContext("req-1", null, null), Duration.ofSeconds(2)));
         assertThat(result.value()).isEqualTo("caught");
         verify(svc, never()).dispatch(any(), any(), any());
     }

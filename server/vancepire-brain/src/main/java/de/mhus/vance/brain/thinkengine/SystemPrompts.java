@@ -105,8 +105,7 @@ public final class SystemPrompts {
         String addonContent = addonRaw instanceof String s ? s : "";
 
         Map<String, Object> ctxWithAppend = new HashMap<>(ctx);
-        ctxWithAppend.put(PROFILE_APPEND_VAR,
-                appendRendered == null ? "" : appendRendered);
+        ctxWithAppend.put(PROFILE_APPEND_VAR, appendRendered == null ? "" : appendRendered);
 
         String renderedDefault = renderer.render(engineDefault, ctxWithAppend);
         if (renderedDefault == null) renderedDefault = "";
@@ -115,19 +114,14 @@ public final class SystemPrompts {
         // not place {{ addonSections }} itself. Mirrors the legacy
         // profile-append auto-glue, but lives one layer up (engine
         // prompt, not recipe override).
-        if (!addonContent.isBlank()
-                && (engineDefault == null
-                        || !engineDefault.contains(ADDON_SECTIONS_VAR))) {
-            renderedDefault = renderedDefault.isBlank()
-                    ? addonContent
-                    : renderedDefault + "\n\n" + addonContent;
+        if (!addonContent.isBlank() && (engineDefault == null || !engineDefault.contains(ADDON_SECTIONS_VAR))) {
+            renderedDefault = renderedDefault.isBlank() ? addonContent : renderedDefault + "\n\n" + addonContent;
         }
 
         String overrideRaw = process.getPromptOverride();
         String renderedOverride = renderer.render(overrideRaw, ctxWithAppend);
 
-        String composedOverride = composeOverrideWithAppend(
-                overrideRaw, renderedOverride, appendRendered);
+        String composedOverride = composeOverrideWithAppend(overrideRaw, renderedOverride, appendRendered);
 
         if (composedOverride == null || composedOverride.isBlank()) {
             // No override at all → engine default + profile-append at the
@@ -139,8 +133,7 @@ public final class SystemPrompts {
             }
             return renderedDefault;
         }
-        PromptMode mode = process.getPromptMode() == null
-                ? PromptMode.APPEND : process.getPromptMode();
+        PromptMode mode = process.getPromptMode() == null ? PromptMode.APPEND : process.getPromptMode();
         return switch (mode) {
             case OVERWRITE -> composedOverride;
             case APPEND -> renderedDefault + SEPARATOR + composedOverride;
@@ -196,8 +189,7 @@ public final class SystemPrompts {
         if (fullOverride == null || fullOverride.isBlank()) {
             return engineDefault == null ? "" : engineDefault;
         }
-        PromptMode mode = process.getPromptMode() == null
-                ? PromptMode.APPEND : process.getPromptMode();
+        PromptMode mode = process.getPromptMode() == null ? PromptMode.APPEND : process.getPromptMode();
         return switch (mode) {
             case OVERWRITE -> fullOverride;
             case APPEND -> (engineDefault == null ? "" : engineDefault) + SEPARATOR + fullOverride;

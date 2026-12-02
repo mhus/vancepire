@@ -76,16 +76,13 @@ public record SourceConfig(
      * is worth a warning.
      */
     public ReaderIdentityMode readerIdentity() {
-        return ReaderIdentityMode.parse(
-                extras.get(ReaderIdentityMode.FIELD), ReaderIdentityMode.NONE);
+        return ReaderIdentityMode.parse(extras.get(ReaderIdentityMode.FIELD), ReaderIdentityMode.NONE);
     }
 
     /** Whether {@code readerIdentity} is set to something unrecognised. */
     public boolean hasUnknownReaderIdentity() {
         Object raw = extras.get(ReaderIdentityMode.FIELD);
-        return raw != null
-                && StringUtils.isNotBlank(String.valueOf(raw))
-                && !ReaderIdentityMode.isKnown(raw);
+        return raw != null && StringUtils.isNotBlank(String.valueOf(raw)) && !ReaderIdentityMode.isKnown(raw);
     }
 
     /**

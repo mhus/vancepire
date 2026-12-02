@@ -69,7 +69,6 @@ public interface AiModelProvider {
      */
     default List<DiscoveredModelInfo> listAvailableModels(ProviderListingRequest request) {
         throw new UnsupportedOperationException(
-                "Model discovery not implemented for provider "
-                        + getType().wireName());
+                "Model discovery not implemented for provider " + getType().wireName());
     }
 }

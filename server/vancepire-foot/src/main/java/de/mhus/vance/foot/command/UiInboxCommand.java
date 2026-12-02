@@ -20,12 +20,12 @@ import com.googlecode.lanterna.gui2.dialogs.TextInputDialog;
 import de.mhus.vance.api.inbox.AnswerOutcome;
 import de.mhus.vance.api.inbox.InboxAnswerRequest;
 import de.mhus.vance.api.inbox.InboxDelegateRequest;
-import de.mhus.vance.api.inbox.MaximegalonDto;
 import de.mhus.vance.api.inbox.InboxItemIdRequest;
-import de.mhus.vance.api.inbox.MaximegalonStatus;
-import de.mhus.vance.api.inbox.MaximegalonType;
 import de.mhus.vance.api.inbox.InboxListRequest;
 import de.mhus.vance.api.inbox.InboxListResponse;
+import de.mhus.vance.api.inbox.MaximegalonDto;
+import de.mhus.vance.api.inbox.MaximegalonStatus;
+import de.mhus.vance.api.inbox.MaximegalonType;
 import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.foot.connection.ConnectionService;
 import de.mhus.vance.foot.ui.ChatTerminal;
@@ -61,9 +61,7 @@ public class UiInboxCommand implements SlashCommand {
     private final ChatTerminal terminal;
     private final InterfaceService ui;
 
-    public UiInboxCommand(ConnectionService connection,
-                          ChatTerminal terminal,
-                          InterfaceService ui) {
+    public UiInboxCommand(ConnectionService connection, ChatTerminal terminal, InterfaceService ui) {
         this.connection = connection;
         this.terminal = terminal;
         this.ui = ui;
@@ -120,9 +118,8 @@ public class UiInboxCommand implements SlashCommand {
             // cross-axis (width in a VERTICAL layout), CanGrow lets the
             // component absorb leftover rows on the main axis.
             Border listBorder = listBox.withBorder(Borders.singleLine("Items"));
-            listBorder.setLayoutData(LinearLayout.createLayoutData(
-                    LinearLayout.Alignment.Fill,
-                    LinearLayout.GrowPolicy.CanGrow));
+            listBorder.setLayoutData(
+                    LinearLayout.createLayoutData(LinearLayout.Alignment.Fill, LinearLayout.GrowPolicy.CanGrow));
             root.addComponent(listBorder);
 
             Panel actions = new Panel();
@@ -150,9 +147,7 @@ public class UiInboxCommand implements SlashCommand {
                                 .build(),
                         InboxListResponse.class,
                         WS_TIMEOUT);
-                items = response == null || response.getItems() == null
-                        ? List.of()
-                        : response.getItems();
+                items = response == null || response.getItems() == null ? List.of() : response.getItems();
             } catch (Exception e) {
                 items = List.of();
                 showError("Load failed", e.getMessage());
@@ -163,13 +158,12 @@ public class UiInboxCommand implements SlashCommand {
         private void rebuildList() {
             listBox.clearItems();
             if (items.isEmpty()) {
-                header.setText(showAll
-                        ? "Inbox is empty."
-                        : "No pending items. Press [Filter] to show archived/answered.");
+                header.setText(
+                        showAll ? "Inbox is empty." : "No pending items. Press [Filter] to show archived/answered.");
                 return;
             }
-            header.setText(items.size() + " item" + (items.size() == 1 ? "" : "s")
-                    + " — Enter to open, " + (showAll ? "showing all." : "pending only."));
+            header.setText(items.size() + " item" + (items.size() == 1 ? "" : "s") + " — Enter to open, "
+                    + (showAll ? "showing all." : "pending only."));
             for (MaximegalonDto item : items) {
                 listBox.addItem(formatRow(item), () -> openDetail(item));
             }
@@ -218,8 +212,8 @@ public class UiInboxCommand implements SlashCommand {
             root.setLayoutManager(new LinearLayout(Direction.VERTICAL));
 
             root.addComponent(new Label(headerLine()));
-            root.addComponent(new Label("From: " + Objects.toString(item.getOriginatorUserId(), "")
-                    + "   To: " + Objects.toString(item.getAssignedToUserId(), "")));
+            root.addComponent(new Label("From: " + Objects.toString(item.getOriginatorUserId(), "") + "   To: "
+                    + Objects.toString(item.getAssignedToUserId(), "")));
             if (item.getOriginProcessId() != null) {
                 root.addComponent(new Label("Process: " + item.getOriginProcessId()));
             }
@@ -249,10 +243,9 @@ public class UiInboxCommand implements SlashCommand {
             boolean canAnswer = editable && item.isRequiresAction();
             if (canAnswer) {
                 buttons.addComponent(new Button("Answer…", this::answer));
-                buttons.addComponent(new Button("Insuff. info…",
-                        () -> declineWithReason(AnswerOutcome.INSUFFICIENT_INFO)));
-                buttons.addComponent(new Button("Undecidable…",
-                        () -> declineWithReason(AnswerOutcome.UNDECIDABLE)));
+                buttons.addComponent(
+                        new Button("Insuff. info…", () -> declineWithReason(AnswerOutcome.INSUFFICIENT_INFO)));
+                buttons.addComponent(new Button("Undecidable…", () -> declineWithReason(AnswerOutcome.UNDECIDABLE)));
             }
             if (editable) {
                 buttons.addComponent(new Button("Archive", this::archive));
@@ -283,8 +276,11 @@ public class UiInboxCommand implements SlashCommand {
                 if (sb.length() > 0) sb.append("\n\n");
                 sb.append("payload:\n");
                 for (Map.Entry<String, Object> e : item.getPayload().entrySet()) {
-                    sb.append("  ").append(e.getKey()).append(" = ")
-                      .append(String.valueOf(e.getValue())).append('\n');
+                    sb.append("  ")
+                            .append(e.getKey())
+                            .append(" = ")
+                            .append(String.valueOf(e.getValue()))
+                            .append('\n');
                 }
             }
             return sb.toString();
@@ -298,9 +294,7 @@ public class UiInboxCommand implements SlashCommand {
                     .outcome(AnswerOutcome.DECIDED)
                     .value(value)
                     .build();
-            performAction("Answer",
-                    () -> connection.request(MessageType.INBOX_ANSWER, req,
-                            Void.class, WS_TIMEOUT));
+            performAction("Answer", () -> connection.request(MessageType.INBOX_ANSWER, req, Void.class, WS_TIMEOUT));
         }
 
         /**
@@ -314,8 +308,7 @@ public class UiInboxCommand implements SlashCommand {
             WindowBasedTextGUI gui = window.getTextGUI();
             switch (type) {
                 case FEEDBACK, OUTPUT_TEXT -> {
-                    String text = TextInputDialog.showDialog(gui,
-                            "Answer", "Your reply:", "");
+                    String text = TextInputDialog.showDialog(gui, "Answer", "Your reply:", "");
                     if (text == null || text.isBlank()) return null;
                     return Map.of("text", text);
                 }
@@ -346,10 +339,11 @@ public class UiInboxCommand implements SlashCommand {
                     return null;
                 }
                 default -> {
-                    MessageDialog.showMessageDialog(gui,
+                    MessageDialog.showMessageDialog(
+                            gui,
                             "Not supported in UI",
-                            "Type " + type + " has no UI form yet — use\n"
-                                    + "/inbox answer " + item.getId() + " --value <json>",
+                            "Type " + type + " has no UI form yet — use\n" + "/inbox answer " + item.getId()
+                                    + " --value <json>",
                             MessageDialogButton.OK);
                     return null;
                 }
@@ -357,7 +351,8 @@ public class UiInboxCommand implements SlashCommand {
         }
 
         private void declineWithReason(AnswerOutcome outcome) {
-            String reason = TextInputDialog.showDialog(window.getTextGUI(),
+            String reason = TextInputDialog.showDialog(
+                    window.getTextGUI(),
                     outcome == AnswerOutcome.INSUFFICIENT_INFO ? "Insufficient info" : "Undecidable",
                     "Reason (Esc / empty cancels):",
                     "");
@@ -367,14 +362,14 @@ public class UiInboxCommand implements SlashCommand {
                     .outcome(outcome)
                     .reason(reason)
                     .build();
-            performAction(outcome.name(),
-                    () -> connection.request(MessageType.INBOX_ANSWER, req,
-                            Void.class, WS_TIMEOUT));
+            performAction(
+                    outcome.name(), () -> connection.request(MessageType.INBOX_ANSWER, req, Void.class, WS_TIMEOUT));
         }
 
         private void archive() {
             if (!confirm("Archive this item?")) return;
-            performAction("Archive",
+            performAction(
+                    "Archive",
                     () -> connection.request(
                             MessageType.INBOX_ARCHIVE,
                             InboxItemIdRequest.builder().itemId(item.getId()).build(),
@@ -384,7 +379,8 @@ public class UiInboxCommand implements SlashCommand {
 
         private void dismiss() {
             if (!confirm("Dismiss this item? The originating process will treat it as a skip.")) return;
-            performAction("Dismiss",
+            performAction(
+                    "Dismiss",
                     () -> connection.request(
                             MessageType.INBOX_DISMISS,
                             InboxItemIdRequest.builder().itemId(item.getId()).build(),
@@ -393,17 +389,14 @@ public class UiInboxCommand implements SlashCommand {
         }
 
         private void delegate() {
-            String to = TextInputDialog.showDialog(window.getTextGUI(),
-                    "Delegate item",
-                    "Forward this item to which user-id?",
-                    "");
+            String to = TextInputDialog.showDialog(
+                    window.getTextGUI(), "Delegate item", "Forward this item to which user-id?", "");
             if (to == null || to.isBlank()) return;
-            String note = TextInputDialog.showDialog(window.getTextGUI(),
-                    "Delegate item",
-                    "Optional note (Esc / empty = none):",
-                    "");
+            String note = TextInputDialog.showDialog(
+                    window.getTextGUI(), "Delegate item", "Optional note (Esc / empty = none):", "");
             String trimmed = to.trim();
-            performAction("Delegate",
+            performAction(
+                    "Delegate",
                     () -> connection.request(
                             MessageType.INBOX_DELEGATE,
                             InboxDelegateRequest.builder()
@@ -433,7 +426,8 @@ public class UiInboxCommand implements SlashCommand {
                 window.close();
                 terminal.info(label + " ok: " + tailId(item.getId()));
             } catch (Exception e) {
-                MessageDialog.showMessageDialog(window.getTextGUI(),
+                MessageDialog.showMessageDialog(
+                        window.getTextGUI(),
                         label + " failed",
                         e.getMessage() == null ? e.toString() : e.getMessage(),
                         MessageDialogButton.OK);
@@ -447,7 +441,8 @@ public class UiInboxCommand implements SlashCommand {
     }
 
     private static String formatRow(MaximegalonDto item) {
-        return String.format("%-12s  %-9s  %-12s  %-7s  %s",
+        return String.format(
+                "%-12s  %-9s  %-12s  %-7s  %s",
                 tailId(item.getId()),
                 Objects.toString(item.getStatus(), ""),
                 Objects.toString(item.getType(), ""),

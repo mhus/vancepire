@@ -36,14 +36,15 @@ public class FootStateService {
     private final RemoteClientIdentity identity;
     private final RemoteControlGate gate;
 
-    public FootStateService(FootConfig config,
-                            @Lazy ConnectionService connection,
-                            SessionService sessions,
-                            ChatTerminal terminal,
-                            InterfaceService ui,
-                            BusyIndicator busy,
-                            RemoteClientIdentity identity,
-                            RemoteControlGate gate) {
+    public FootStateService(
+            FootConfig config,
+            @Lazy ConnectionService connection,
+            SessionService sessions,
+            ChatTerminal terminal,
+            InterfaceService ui,
+            BusyIndicator busy,
+            RemoteClientIdentity identity,
+            RemoteControlGate gate) {
         this.config = config;
         this.connection = connection;
         this.sessions = sessions;
@@ -102,5 +103,7 @@ public class FootStateService {
     }
 
     /** Verdict of {@link #inputGate()}: accepted, plus why not when refused. */
-    public record InputGate(boolean accepted, @org.jspecify.annotations.Nullable String reason) {}
+    public record InputGate(
+            boolean accepted,
+            @org.jspecify.annotations.Nullable String reason) {}
 }

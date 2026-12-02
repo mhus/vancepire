@@ -10,8 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 class PermissionPathsTest {
 
     @Test
-    void canonicalize_collapsesSymlinkedParent_forNotYetExistingTarget(@TempDir Path dir)
-            throws Exception {
+    void canonicalize_collapsesSymlinkedParent_forNotYetExistingTarget(@TempDir Path dir) throws Exception {
         // Security regression (code-review-2 S3): a symlinked *parent* directory
         // must be collapsed even when the target file doesn't exist yet, so a
         // write via ~/link/x can't slip past a deny-floor on the real directory
@@ -74,8 +73,7 @@ class PermissionPathsTest {
     void expandPattern_bareDoubleStar_isTheWorkingDirectorySubtree() {
         // The correct spelling for "everything the foot may touch": foot
         // runs IN its working directory, so CWD-relative is what we want.
-        assertThat(PermissionPaths.expandPattern("**"))
-                .isEqualTo(System.getProperty("user.dir") + "/**");
+        assertThat(PermissionPaths.expandPattern("**")).isEqualTo(System.getProperty("user.dir") + "/**");
     }
 
     @Test
@@ -90,7 +88,6 @@ class PermissionPathsTest {
     @Test
     void expandPattern_leadingSlash_matchesAnywhereInTheFilesystem() {
         // The working spelling for "this folder wherever it sits".
-        assertThat(PermissionPaths.expandPattern("/**/target/**"))
-                .isEqualTo("/**/target/**");
+        assertThat(PermissionPaths.expandPattern("/**/target/**")).isEqualTo("/**/target/**");
     }
 }

@@ -31,8 +31,7 @@ class ZarniwoopResearchServiceTest {
     private static final String TENANT = "acme";
     private static final String PROJECT = "alpha";
     private static final SearchScope SCOPE = SearchScope.of(TENANT, PROJECT);
-    private static final ToolInvocationContext CTX =
-            new ToolInvocationContext(TENANT, PROJECT, null, null, null);
+    private static final ToolInvocationContext CTX = new ToolInvocationContext(TENANT, PROJECT, null, null, null);
 
     private LightLlmService lightLlm;
     private ZarniwoopService zarniwoopService;
@@ -45,23 +44,23 @@ class ZarniwoopResearchServiceTest {
         zarniwoopService = mock(ZarniwoopService.class);
         factory = mock(SearchProviderFactory.class);
         when(factory.assemble(any())).thenReturn(List.of());
-        service = new ZarniwoopResearchService(lightLlm, zarniwoopService, factory,
+        service = new ZarniwoopResearchService(
+                lightLlm,
+                zarniwoopService,
+                factory,
                 new de.mhus.vance.brain.tools.ToolInterruptChecker(
-                        org.mockito.Mockito.mock(
-                                de.mhus.vance.shared.thinkprocess.ThinkProcessService.class)));
+                        org.mockito.Mockito.mock(de.mhus.vance.shared.thinkprocess.ThinkProcessService.class)));
     }
 
     @Test
     void rejects_blank_question() {
-        assertThatThrownBy(() -> service.investigate("  ", SCOPE, CTX))
-                .isInstanceOf(ZarniwoopException.class);
+        assertThatThrownBy(() -> service.investigate("  ", SCOPE, CTX)).isInstanceOf(ZarniwoopException.class);
     }
 
     @Test
     void rejects_missing_project() {
         SearchScope tenantOnly = new SearchScope(TENANT, "", null, null);
-        assertThatThrownBy(() -> service.investigate("q", tenantOnly, CTX))
-                .isInstanceOf(ZarniwoopException.class);
+        assertThatThrownBy(() -> service.investigate("q", tenantOnly, CTX)).isInstanceOf(ZarniwoopException.class);
     }
 
     @Test
@@ -77,11 +76,19 @@ class ZarniwoopResearchServiceTest {
 
     @Test
     void plan_drives_search_requests_with_modality_and_pin() {
-        stubPlan(Map.of("steps", List.of(
-                Map.of("modality", "web", "query", "rewritten", "num", 4),
-                Map.of("modality", "encyclopedia",
-                        "query", "encyclopedia query",
-                        "instance", "wiki-de", "num", 2))));
+        stubPlan(Map.of(
+                "steps",
+                List.of(
+                        Map.of("modality", "web", "query", "rewritten", "num", 4),
+                        Map.of(
+                                "modality",
+                                "encyclopedia",
+                                "query",
+                                "encyclopedia query",
+                                "instance",
+                                "wiki-de",
+                                "num",
+                                2))));
         when(zarniwoopService.search(any(SearchRequest.class), eq(SCOPE), eq(CTX)))
                 .thenReturn(emptyResult(SearchModality.WEB));
         stubEvaluate(Map.of("verdicts", List.of()));
@@ -89,14 +96,15 @@ class ZarniwoopResearchServiceTest {
         service.investigate("topic", SCOPE, CTX);
 
         ArgumentCaptor<SearchRequest> reqCap = ArgumentCaptor.forClass(SearchRequest.class);
-        verify(zarniwoopService, org.mockito.Mockito.times(2))
-                .search(reqCap.capture(), eq(SCOPE), eq(CTX));
+        verify(zarniwoopService, org.mockito.Mockito.times(2)).search(reqCap.capture(), eq(SCOPE), eq(CTX));
         List<SearchRequest> reqs = reqCap.getAllValues();
-        assertThat(reqs).extracting(SearchRequest::modality)
+        assertThat(reqs)
+                .extracting(SearchRequest::modality)
                 .containsExactlyInAnyOrder(SearchModality.WEB, SearchModality.ENCYCLOPEDIA);
         SearchRequest pinned = reqs.stream()
                 .filter(r -> r.modality() == SearchModality.ENCYCLOPEDIA)
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         assertThat(pinned.pinnedProviderId()).isEqualTo("wiki-de");
         assertThat(pinned.tier()).isEqualTo(SearchTier.EXPERT);
     }
@@ -107,8 +115,7 @@ class ZarniwoopResearchServiceTest {
         // up to 10, the rest is dropped silently.
         List<Map<String, Object>> bigPlan = new java.util.ArrayList<>();
         for (int i = 0; i < 15; i++) {
-            bigPlan.add(Map.of("modality", "web",
-                    "query", "step-" + i, "num", 2));
+            bigPlan.add(Map.of("modality", "web", "query", "step-" + i, "num", 2));
         }
         stubPlan(Map.of("steps", bigPlan));
         when(zarniwoopService.search(any(SearchRequest.class), any(), any()))
@@ -118,8 +125,7 @@ class ZarniwoopResearchServiceTest {
         service.investigate("topic", SCOPE, CTX);
 
         // Service should have invoked search 10 times — the cap.
-        org.mockito.Mockito.verify(zarniwoopService,
-                org.mockito.Mockito.times(10))
+        org.mockito.Mockito.verify(zarniwoopService, org.mockito.Mockito.times(10))
                 .search(any(), any(), any());
     }
 
@@ -128,19 +134,18 @@ class ZarniwoopResearchServiceTest {
         stubPlan(Map.of(
                 "steps", List.of(Map.of("modality", "web", "query", "x", "num", 5)),
                 "sourceAffinity", Map.of("modality:web", 0.8)));
-        SearchResult sr = oneResultSearchResult(SearchModality.WEB, "serper-main", List.of(
-                hit("Alpha", "https://a/"),
-                hit("Beta", "https://b/"),
-                hit("Gamma", "https://c/")));
+        SearchResult sr = oneResultSearchResult(
+                SearchModality.WEB,
+                "serper-main",
+                List.of(hit("Alpha", "https://a/"), hit("Beta", "https://b/"), hit("Gamma", "https://c/")));
         when(zarniwoopService.search(any(), eq(SCOPE), eq(CTX))).thenReturn(sr);
 
-        stubEvaluate(Map.of("verdicts", List.of(
-                Map.of("hitId", "h0", "verdict", "keep",
-                        "relevanceScore", 0.9, "relevanceNote", "rank one"),
-                Map.of("hitId", "h1", "verdict", "drop",
-                        "relevanceScore", 0.1, "dropReason", "off-topic"),
-                Map.of("hitId", "h2", "verdict", "keep",
-                        "relevanceScore", 0.4))));
+        stubEvaluate(Map.of(
+                "verdicts",
+                List.of(
+                        Map.of("hitId", "h0", "verdict", "keep", "relevanceScore", 0.9, "relevanceNote", "rank one"),
+                        Map.of("hitId", "h1", "verdict", "drop", "relevanceScore", 0.1, "dropReason", "off-topic"),
+                        Map.of("hitId", "h2", "verdict", "keep", "relevanceScore", 0.4))));
 
         RankedHitSet result = service.investigate("topic", SCOPE, CTX);
 
@@ -158,14 +163,13 @@ class ZarniwoopResearchServiceTest {
     void source_affinity_keys_can_pin_specific_instance() {
         stubPlan(Map.of(
                 "steps", List.of(Map.of("modality", "web", "query", "x", "num", 1)),
-                "sourceAffinity", Map.of(
-                        "modality:web", 0.5,
-                        "instance:serper-main", 0.9)));
-        SearchResult sr = oneResultSearchResult(SearchModality.WEB, "serper-main",
-                List.of(hit("Alpha", "https://a/")));
+                "sourceAffinity",
+                        Map.of(
+                                "modality:web", 0.5,
+                                "instance:serper-main", 0.9)));
+        SearchResult sr = oneResultSearchResult(SearchModality.WEB, "serper-main", List.of(hit("Alpha", "https://a/")));
         when(zarniwoopService.search(any(), any(), any())).thenReturn(sr);
-        stubEvaluate(Map.of("verdicts", List.of(
-                Map.of("hitId", "h0", "verdict", "keep", "relevanceScore", 0.8))));
+        stubEvaluate(Map.of("verdicts", List.of(Map.of("hitId", "h0", "verdict", "keep", "relevanceScore", 0.8))));
 
         RankedHitSet result = service.investigate("topic", SCOPE, CTX);
 
@@ -181,25 +185,30 @@ class ZarniwoopResearchServiceTest {
         // dedupe property (shared URL appears once, both per-step
         // exclusives survive, both instances are reported) instead of
         // which step's title wins the shared row.
-        stubPlan(Map.of("steps", List.of(
-                Map.of("modality", "web", "query", "a", "num", 5),
-                Map.of("modality", "web", "query", "b", "num", 5))));
-        when(zarniwoopService.search(any(SearchRequest.class), any(), any()))
-                .thenAnswer(inv -> {
-                    SearchRequest req = inv.getArgument(0);
-                    if ("a".equals(req.query())) {
-                        return oneResultSearchResult(SearchModality.WEB, "serper-main",
-                                List.of(hit("First", "https://shared/"),
-                                        hit("Solo", "https://solo/")));
-                    }
-                    return oneResultSearchResult(SearchModality.WEB, "serper-eu",
-                            List.of(hit("Duplicate-but-different-title", "https://shared/"),
-                                    hit("Other", "https://other/")));
-                });
-        stubEvaluate(Map.of("verdicts", List.of(
-                Map.of("hitId", "h0", "verdict", "keep", "relevanceScore", 1.0),
-                Map.of("hitId", "h1", "verdict", "keep", "relevanceScore", 0.5),
-                Map.of("hitId", "h2", "verdict", "keep", "relevanceScore", 0.5))));
+        stubPlan(Map.of(
+                "steps",
+                List.of(
+                        Map.of("modality", "web", "query", "a", "num", 5),
+                        Map.of("modality", "web", "query", "b", "num", 5))));
+        when(zarniwoopService.search(any(SearchRequest.class), any(), any())).thenAnswer(inv -> {
+            SearchRequest req = inv.getArgument(0);
+            if ("a".equals(req.query())) {
+                return oneResultSearchResult(
+                        SearchModality.WEB,
+                        "serper-main",
+                        List.of(hit("First", "https://shared/"), hit("Solo", "https://solo/")));
+            }
+            return oneResultSearchResult(
+                    SearchModality.WEB,
+                    "serper-eu",
+                    List.of(hit("Duplicate-but-different-title", "https://shared/"), hit("Other", "https://other/")));
+        });
+        stubEvaluate(Map.of(
+                "verdicts",
+                List.of(
+                        Map.of("hitId", "h0", "verdict", "keep", "relevanceScore", 1.0),
+                        Map.of("hitId", "h1", "verdict", "keep", "relevanceScore", 0.5),
+                        Map.of("hitId", "h2", "verdict", "keep", "relevanceScore", 0.5))));
 
         RankedHitSet result = service.investigate("topic", SCOPE, CTX);
 
@@ -213,8 +222,8 @@ class ZarniwoopResearchServiceTest {
     void evaluate_failure_keeps_all_hits_with_neutral_score() {
         stubPlan(Map.of("steps", List.of(Map.of("modality", "web", "query", "x", "num", 1))));
         when(zarniwoopService.search(any(), any(), any()))
-                .thenReturn(oneResultSearchResult(SearchModality.WEB, "serper-main",
-                        List.of(hit("Alpha", "https://a/"))));
+                .thenReturn(
+                        oneResultSearchResult(SearchModality.WEB, "serper-main", List.of(hit("Alpha", "https://a/"))));
         when(lightLlm.callForJson(argRecipe(ZarniwoopResearchService.RECIPE_EVALUATE)))
                 .thenThrow(new RuntimeException("recipe blew up"));
 
@@ -249,27 +258,21 @@ class ZarniwoopResearchServiceTest {
     }
 
     private static LightLlmRequest argRecipe(String recipe) {
-        return org.mockito.ArgumentMatchers.argThat(r ->
-                r != null && recipe.equals(r.getRecipeName()));
+        return org.mockito.ArgumentMatchers.argThat(r -> r != null && recipe.equals(r.getRecipeName()));
     }
 
     private static SearchHit hit(String title, String url) {
-        return new SearchHit(
-                title, url, "snippet for " + title, "src",
-                SearchModality.WEB, null, Map.of());
+        return new SearchHit(title, url, "snippet for " + title, "src", SearchModality.WEB, null, Map.of());
     }
 
     private static SearchResult emptyResult(SearchModality modality) {
-        return new SearchResult(
-                "q", modality, "serper-main", SearchTier.NORMAL,
-                List.of(), 0, 0, null, null, Map.of());
+        return new SearchResult("q", modality, "serper-main", SearchTier.NORMAL, List.of(), 0, 0, null, null, Map.of());
     }
 
     private static SearchResult oneResultSearchResult(
             SearchModality modality, String instanceId, List<SearchHit> hits) {
         return new SearchResult(
-                "q", modality, instanceId, SearchTier.NORMAL,
-                hits, hits.size(), 0, null, null, Map.of());
+                "q", modality, instanceId, SearchTier.NORMAL, hits, hits.size(), 0, null, null, Map.of());
     }
 
     @SuppressWarnings("unused")

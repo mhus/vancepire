@@ -395,8 +395,8 @@ public class ResourceLeaseService {
     /** Deletes every holder of one server (gone-instance reap) and returns them. */
     public List<ResourceLeaseHolderDocument> reapInstance(String instanceId) {
         List<ResourceLeaseHolderDocument> reaped = new ArrayList<>();
-        for (ResourceLeaseHolderDocument holder :
-                mongoTemplate.find(Query.query(Criteria.where("instanceId").is(instanceId)), ResourceLeaseHolderDocument.class)) {
+        for (ResourceLeaseHolderDocument holder : mongoTemplate.find(
+                Query.query(Criteria.where("instanceId").is(instanceId)), ResourceLeaseHolderDocument.class)) {
             ResourceLeaseHolderDocument removed = mongoTemplate.findAndRemove(
                     Query.query(Criteria.where("_id").is(holder.getToken())), ResourceLeaseHolderDocument.class);
             if (removed != null) {

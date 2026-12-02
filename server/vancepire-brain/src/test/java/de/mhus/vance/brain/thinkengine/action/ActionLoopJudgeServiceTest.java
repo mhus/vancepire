@@ -33,10 +33,11 @@ class ActionLoopJudgeServiceTest {
 
     @Test
     void synthesize_decision_returnsAnswer() {
-        when(lightLlm.callForJson(any())).thenReturn(Map.of(
-                "decision", "synthesize",
-                "answer", "Hier ist meine Synthese.",
-                "reason", "Looped on the same fetch twice"));
+        when(lightLlm.callForJson(any()))
+                .thenReturn(Map.of(
+                        "decision", "synthesize",
+                        "answer", "Hier ist meine Synthese.",
+                        "reason", "Looped on the same fetch twice"));
 
         ActionLoopJudgeService.Judgment j = judge.judge(req("gathered"));
 
@@ -47,9 +48,10 @@ class ActionLoopJudgeServiceTest {
 
     @Test
     void extend_decision_isExtend() {
-        when(lightLlm.callForJson(any())).thenReturn(Map.of(
-                "decision", "extend",
-                "reason", "Each fetch surfaced new material"));
+        when(lightLlm.callForJson(any()))
+                .thenReturn(Map.of(
+                        "decision", "extend",
+                        "reason", "Each fetch surfaced new material"));
 
         ActionLoopJudgeService.Judgment j = judge.judge(req("gathered"));
 
@@ -59,12 +61,12 @@ class ActionLoopJudgeServiceTest {
 
     @Test
     void synthesize_emptyAnswer_fallsBackToGatheredText() {
-        when(lightLlm.callForJson(any())).thenReturn(Map.of(
-                "decision", "synthesize",
-                "reason", "looped"));
+        when(lightLlm.callForJson(any()))
+                .thenReturn(Map.of(
+                        "decision", "synthesize",
+                        "reason", "looped"));
 
-        ActionLoopJudgeService.Judgment j = judge.judge(
-                req("Best free text the model emitted so far."));
+        ActionLoopJudgeService.Judgment j = judge.judge(req("Best free text the model emitted so far."));
 
         assertThat(j.extend()).isFalse();
         assertThat(j.synthesizedAnswer()).isEqualTo("Best free text the model emitted so far.");
@@ -72,8 +74,7 @@ class ActionLoopJudgeServiceTest {
 
     @Test
     void llmFailure_returnsSynthesizeWithGatheredText() {
-        when(lightLlm.callForJson(any()))
-                .thenThrow(new LightLlmException("provider exhausted"));
+        when(lightLlm.callForJson(any())).thenThrow(new LightLlmException("provider exhausted"));
 
         ActionLoopJudgeService.Judgment j = judge.judge(req("what we gathered"));
 
@@ -84,8 +85,7 @@ class ActionLoopJudgeServiceTest {
 
     @Test
     void llmFailure_emptyGathered_returnsHardLastResortText() {
-        when(lightLlm.callForJson(any()))
-                .thenThrow(new LightLlmException("provider exhausted"));
+        when(lightLlm.callForJson(any())).thenThrow(new LightLlmException("provider exhausted"));
 
         ActionLoopJudgeService.Judgment j = judge.judge(req(""));
 
@@ -96,10 +96,11 @@ class ActionLoopJudgeServiceTest {
 
     @Test
     void unknownDecision_falsToSynthesize() {
-        when(lightLlm.callForJson(any())).thenReturn(Map.of(
-                "decision", "panic",
-                "answer", "best effort",
-                "reason", "model confused"));
+        when(lightLlm.callForJson(any()))
+                .thenReturn(Map.of(
+                        "decision", "panic",
+                        "answer", "best effort",
+                        "reason", "model confused"));
 
         ActionLoopJudgeService.Judgment j = judge.judge(req("gathered"));
 
@@ -115,10 +116,6 @@ class ActionLoopJudgeServiceTest {
                 .sessionId("sess_xyz")
                 .build();
         return new ActionLoopJudgeService.JudgeRequest(
-                process,
-                "Wie macht pi das?",
-                gathered,
-                List.of("research_search(query=pi)", "web_fetch(url=...)"),
-                12);
+                process, "Wie macht pi das?", gathered, List.of("research_search(query=pi)", "web_fetch(url=...)"), 12);
     }
 }

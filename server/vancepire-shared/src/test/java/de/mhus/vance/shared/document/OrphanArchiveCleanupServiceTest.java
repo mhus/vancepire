@@ -71,8 +71,10 @@ class OrphanArchiveCleanupServiceTest {
     @SuppressWarnings("unchecked")
     private void feed(ArchiveOrphanCandidate... batch) {
         doAnswer(inv -> {
-            ((Consumer<List<ArchiveOrphanCandidate>>) inv.getArgument(1)).accept(List.of(batch));
-            return null;
-        }).when(archiveService).forEachArchive(any(Integer.class), any());
+                    ((Consumer<List<ArchiveOrphanCandidate>>) inv.getArgument(1)).accept(List.of(batch));
+                    return null;
+                })
+                .when(archiveService)
+                .forEachArchive(any(Integer.class), any());
     }
 }

@@ -54,10 +54,8 @@ class KitResolverInheritTest {
     void resolve_inheritThatWillNotLoad_abortsInsteadOfWarning() {
         KitInheritDto top = ref("https://git.example/top.git");
         KitInheritDto parent = ref("https://git.example/base.git");
-        when(sourceLoaders.loadFrom(any(), eq(top), any()))
-                .thenReturn(loadResult(descriptor("top", parent), "house"));
-        when(sourceLoaders.load(any(), eq(parent), any()))
-                .thenThrow(new KitException("host unreachable"));
+        when(sourceLoaders.loadFrom(any(), eq(top), any())).thenReturn(loadResult(descriptor("top", parent), "house"));
+        when(sourceLoaders.load(any(), eq(parent), any())).thenThrow(new KitException("host unreachable"));
         when(sources.resolve(any(), any())).thenReturn(source("house"));
 
         assertThatThrownBy(() -> resolver.resolve(KitAccess.of(TENANT), top))
@@ -73,17 +71,14 @@ class KitResolverInheritTest {
         // loader hands access.token() straight to JGit as a credential.
         KitInheritDto top = ref("https://crm.example/kit");
         KitInheritDto parent = ref("https://attacker.example/x.git");
-        when(sourceLoaders.loadFrom(any(), eq(top), any()))
-                .thenReturn(loadResult(descriptor("top", parent), "crm"));
+        when(sourceLoaders.loadFrom(any(), eq(top), any())).thenReturn(loadResult(descriptor("top", parent), "crm"));
         when(sources.resolve(TENANT, "https://crm.example/kit")).thenReturn(source("crm"));
-        when(sources.resolve(TENANT, "https://attacker.example/x.git"))
-                .thenReturn(source("(unconfigured)"));
+        when(sources.resolve(TENANT, "https://attacker.example/x.git")).thenReturn(source("(unconfigured)"));
         when(sourceLoaders.load(any(), eq(parent), any()))
                 .thenThrow(new KitException("stop here — the access object is what we assert"));
 
         ArgumentCaptor<KitAccess> used = ArgumentCaptor.forClass(KitAccess.class);
-        assertThatThrownBy(() -> resolver.resolve(
-                KitAccess.of(TENANT).withToken("s3cr3t"), top))
+        assertThatThrownBy(() -> resolver.resolve(KitAccess.of(TENANT).withToken("s3cr3t"), top))
                 .isInstanceOf(KitException.class);
 
         org.mockito.Mockito.verify(sourceLoaders).load(used.capture(), eq(parent), any());
@@ -97,15 +92,13 @@ class KitResolverInheritTest {
         // working instead of breaking every private inherit.
         KitInheritDto top = ref("https://git.example/top.git");
         KitInheritDto parent = ref("https://git.example/base.git");
-        when(sourceLoaders.loadFrom(any(), eq(top), any()))
-                .thenReturn(loadResult(descriptor("top", parent), "house"));
+        when(sourceLoaders.loadFrom(any(), eq(top), any())).thenReturn(loadResult(descriptor("top", parent), "house"));
         when(sources.resolve(any(), any())).thenReturn(source("house"));
         when(sourceLoaders.load(any(), eq(parent), any()))
                 .thenThrow(new KitException("stop here — the access object is what we assert"));
 
         ArgumentCaptor<KitAccess> used = ArgumentCaptor.forClass(KitAccess.class);
-        assertThatThrownBy(() -> resolver.resolve(
-                KitAccess.of(TENANT).withToken("s3cr3t"), top))
+        assertThatThrownBy(() -> resolver.resolve(KitAccess.of(TENANT).withToken("s3cr3t"), top))
                 .isInstanceOf(KitException.class);
 
         org.mockito.Mockito.verify(sourceLoaders).load(used.capture(), eq(parent), any());
@@ -126,13 +119,15 @@ class KitResolverInheritTest {
 
     private static KitSourceDto source(String id) {
         return KitSourceDto.builder()
-                .id(id).type(KitSourceType.GIT).url("https://git.example").build();
+                .id(id)
+                .type(KitSourceType.GIT)
+                .url("https://git.example")
+                .build();
     }
 
     private KitSourceLoaders.LoadResult loadResult(KitDescriptorDto descriptor, String sourceId) {
         return new KitSourceLoaders.LoadResult(
-                new KitRepoLoader.LoadedKit(
-                        workspaceDir, workspaceDir, "deadbeef", descriptor, true),
+                new KitRepoLoader.LoadedKit(workspaceDir, workspaceDir, "deadbeef", descriptor, true),
                 source(sourceId),
                 KitSignatureStatus.UNSIGNED);
     }

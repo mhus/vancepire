@@ -30,13 +30,13 @@ public class NotificationDispatcher {
     private final List<NotificationChannel> channels;
     private final NotificationDeliveryService deliveryLog;
 
-    public NotificationDispatcher(
-            List<NotificationChannel> channelBeans,
-            NotificationDeliveryService deliveryLog) {
+    public NotificationDispatcher(List<NotificationChannel> channelBeans, NotificationDeliveryService deliveryLog) {
         this.channels = List.copyOf(channelBeans);
         this.deliveryLog = deliveryLog;
-        log.info("NotificationDispatcher: {} channel(s) registered: {}",
-                channels.size(), channels.stream().map(NotificationChannel::name).toList());
+        log.info(
+                "NotificationDispatcher: {} channel(s) registered: {}",
+                channels.size(),
+                channels.stream().map(NotificationChannel::name).toList());
     }
 
     @EventListener
@@ -70,8 +70,11 @@ public class NotificationDispatcher {
                 }
             } catch (RuntimeException re) {
                 result = DeliveryResult.failed("Exception: " + re.toString());
-                log.warn("NotificationChannel '{}' threw for item='{}': {}",
-                        ch.name(), event.inboxItemId(), re.toString());
+                log.warn(
+                        "NotificationChannel '{}' threw for item='{}': {}",
+                        ch.name(),
+                        event.inboxItemId(),
+                        re.toString());
             }
             deliveryLog.log(event, ch.name(), result, Instant.now());
         }

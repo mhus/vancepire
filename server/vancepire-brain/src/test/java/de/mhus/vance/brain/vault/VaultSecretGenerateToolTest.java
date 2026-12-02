@@ -23,8 +23,7 @@ import org.junit.jupiter.api.Test;
 class VaultSecretGenerateToolTest {
 
     private static final VaultScope SCOPE = new VaultScope("t", "u", "p");
-    private static final ToolInvocationContext CTX =
-            new ToolInvocationContext("t", "p", "s", "proc", "u");
+    private static final ToolInvocationContext CTX = new ToolInvocationContext("t", "p", "s", "proc", "u");
 
     private VaultService vaultService;
     private VaultToolSupport support;
@@ -43,7 +42,8 @@ class VaultSecretGenerateToolTest {
         Map<String, Object> out = tool.invoke(Map.of("key", "db-pw"), CTX);
 
         verify(vaultService).generateSecret(eq(SCOPE), eq("db-pw"), eq(SecretFormat.ALPHANUMERIC), eq(32));
-        assertThat(out).containsEntry("key", "db-pw")
+        assertThat(out)
+                .containsEntry("key", "db-pw")
                 .containsEntry("ref", "vault:db-pw")
                 .containsEntry("generated", true)
                 .containsEntry("format", "alphanumeric");
@@ -80,8 +80,7 @@ class VaultSecretGenerateToolTest {
 
     @Test
     void invoke_vaultException_becomesToolException() {
-        doThrow(new VaultException("no vault bound"))
-                .when(vaultService).generateSecret(any(), any(), any(), anyInt());
+        doThrow(new VaultException("no vault bound")).when(vaultService).generateSecret(any(), any(), any(), anyInt());
 
         assertThatThrownBy(() -> tool.invoke(Map.of("key", "k"), CTX))
                 .isInstanceOf(ToolException.class)

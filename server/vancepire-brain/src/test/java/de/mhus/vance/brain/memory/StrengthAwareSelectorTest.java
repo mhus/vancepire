@@ -74,9 +74,7 @@ class StrengthAwareSelectorTest {
 
     @Test
     void unratedSubstantive_staysInSoft_compactsInHardAndEmergency() {
-        assertCompaction(
-                unrated("The users table needs a composite index on (tenant, created)."),
-                false, true, true);
+        assertCompaction(unrated("The users table needs a composite index on (tenant, created)."), false, true, true);
     }
 
     /**
@@ -84,20 +82,16 @@ class StrengthAwareSelectorTest {
      * {@code expectSoft/Hard/Emergency} = whether the target is selected for
      * compaction in that mode.
      */
-    private void assertCompaction(ChatMessageDocument target,
-            boolean expectSoft, boolean expectHard, boolean expectEmergency) {
-        assertThat(isSelected(target, CompactionMode.SOFT))
-                .as("SOFT").isEqualTo(expectSoft);
-        assertThat(isSelected(target, CompactionMode.HARD))
-                .as("HARD").isEqualTo(expectHard);
-        assertThat(isSelected(target, CompactionMode.EMERGENCY))
-                .as("EMERGENCY").isEqualTo(expectEmergency);
+    private void assertCompaction(
+            ChatMessageDocument target, boolean expectSoft, boolean expectHard, boolean expectEmergency) {
+        assertThat(isSelected(target, CompactionMode.SOFT)).as("SOFT").isEqualTo(expectSoft);
+        assertThat(isSelected(target, CompactionMode.HARD)).as("HARD").isEqualTo(expectHard);
+        assertThat(isSelected(target, CompactionMode.EMERGENCY)).as("EMERGENCY").isEqualTo(expectEmergency);
     }
 
     private boolean isSelected(ChatMessageDocument target, CompactionMode mode) {
         ChatMessageDocument anchor = strength(SpanStrength.WEAK); // last K=1, always kept
-        List<ChatMessageDocument> result =
-                selector.selectForCompaction(List.of(target, anchor), mode, LANG);
+        List<ChatMessageDocument> result = selector.selectForCompaction(List.of(target, anchor), mode, LANG);
         return result.contains(target) && !result.contains(anchor);
     }
 
@@ -123,15 +117,17 @@ class StrengthAwareSelectorTest {
 
     @Test
     void noneMode_selectsNothing() {
-        List<ChatMessageDocument> active =
-                List.of(strength(SpanStrength.WEAK), strength(SpanStrength.WEAK));
-        assertThat(selector.selectForCompaction(active, CompactionMode.NONE, LANG)).isEmpty();
+        List<ChatMessageDocument> active = List.of(strength(SpanStrength.WEAK), strength(SpanStrength.WEAK));
+        assertThat(selector.selectForCompaction(active, CompactionMode.NONE, LANG))
+                .isEmpty();
     }
 
     @Test
     void emptyOrNullInput_selectsNothing() {
-        assertThat(selector.selectForCompaction(List.of(), CompactionMode.HARD, LANG)).isEmpty();
-        assertThat(selector.selectForCompaction(null, CompactionMode.HARD, LANG)).isEmpty();
+        assertThat(selector.selectForCompaction(List.of(), CompactionMode.HARD, LANG))
+                .isEmpty();
+        assertThat(selector.selectForCompaction(null, CompactionMode.HARD, LANG))
+                .isEmpty();
     }
 
     @Test
@@ -140,8 +136,7 @@ class StrengthAwareSelectorTest {
         props.setHardAnchor(5);
         StrengthAwareSelector s = new StrengthAwareSelector(props, TRIVIAL);
 
-        List<ChatMessageDocument> active =
-                List.of(strength(SpanStrength.WEAK), strength(SpanStrength.WEAK));
+        List<ChatMessageDocument> active = List.of(strength(SpanStrength.WEAK), strength(SpanStrength.WEAK));
         assertThat(s.selectForCompaction(active, CompactionMode.HARD, LANG)).isEmpty();
     }
 
@@ -154,8 +149,7 @@ class StrengthAwareSelectorTest {
         ChatMessageDocument a = strength(SpanStrength.WEAK);
         ChatMessageDocument b = strength(SpanStrength.WEAK);
         ChatMessageDocument c = strength(SpanStrength.WEAK);
-        List<ChatMessageDocument> result =
-                s.selectForCompaction(List.of(a, b, c), CompactionMode.HARD, LANG);
+        List<ChatMessageDocument> result = s.selectForCompaction(List.of(a, b, c), CompactionMode.HARD, LANG);
 
         // Same references, chronological order, anchor (c) excluded.
         assertThat(result).containsExactly(a, b);

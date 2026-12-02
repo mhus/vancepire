@@ -15,7 +15,8 @@ class McpJsonRpcTest {
     void buildRequest_emitsValidJsonRpcEnvelope() {
         String body = rpc.buildRequest(7, "tools/list", Map.of("cursor", "abc"));
 
-        assertThat(body).contains("\"jsonrpc\":\"2.0\"")
+        assertThat(body)
+                .contains("\"jsonrpc\":\"2.0\"")
                 .contains("\"id\":7")
                 .contains("\"method\":\"tools/list\"")
                 .contains("\"cursor\":\"abc\"");
@@ -25,15 +26,16 @@ class McpJsonRpcTest {
     void buildNotification_omitsId() {
         String body = rpc.buildNotification("notifications/initialized", null);
 
-        assertThat(body).contains("\"jsonrpc\":\"2.0\"")
+        assertThat(body)
+                .contains("\"jsonrpc\":\"2.0\"")
                 .contains("\"method\":\"notifications/initialized\"")
                 .doesNotContain("\"id\"");
     }
 
     @Test
     void parse_request_returnsRequestFrame() {
-        McpJsonRpc.Frame frame = McpJsonRpc.parse(
-                "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"x\":1}}");
+        McpJsonRpc.Frame frame =
+                McpJsonRpc.parse("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"x\":1}}");
 
         assertThat(frame).isInstanceOf(McpJsonRpc.Frame.Request.class);
         McpJsonRpc.Frame.Request r = (McpJsonRpc.Frame.Request) frame;
@@ -44,8 +46,7 @@ class McpJsonRpcTest {
 
     @Test
     void parse_response_returnsResponseFrame() {
-        McpJsonRpc.Frame frame = McpJsonRpc.parse(
-                "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":{\"ok\":true}}");
+        McpJsonRpc.Frame frame = McpJsonRpc.parse("{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":{\"ok\":true}}");
 
         assertThat(frame).isInstanceOf(McpJsonRpc.Frame.Response.class);
         McpJsonRpc.Frame.Response r = (McpJsonRpc.Frame.Response) frame;
@@ -56,8 +57,8 @@ class McpJsonRpcTest {
 
     @Test
     void parse_errorResponse_returnsErrorMap() {
-        McpJsonRpc.Frame frame = McpJsonRpc.parse(
-                "{\"jsonrpc\":\"2.0\",\"id\":9,\"error\":{\"code\":-32601,\"message\":\"unknown\"}}");
+        McpJsonRpc.Frame frame =
+                McpJsonRpc.parse("{\"jsonrpc\":\"2.0\",\"id\":9,\"error\":{\"code\":-32601,\"message\":\"unknown\"}}");
 
         assertThat(frame).isInstanceOf(McpJsonRpc.Frame.Response.class);
         McpJsonRpc.Frame.Response r = (McpJsonRpc.Frame.Response) frame;
@@ -66,8 +67,8 @@ class McpJsonRpcTest {
 
     @Test
     void parse_notification_omitsId() {
-        McpJsonRpc.Frame frame = McpJsonRpc.parse(
-                "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}");
+        McpJsonRpc.Frame frame =
+                McpJsonRpc.parse("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}");
 
         assertThat(frame).isInstanceOf(McpJsonRpc.Frame.Notification.class);
         McpJsonRpc.Frame.Notification n = (McpJsonRpc.Frame.Notification) frame;
@@ -76,8 +77,7 @@ class McpJsonRpcTest {
 
     @Test
     void parse_malformed_throws() {
-        assertThatThrownBy(() -> McpJsonRpc.parse("not json"))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> McpJsonRpc.parse("not json")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> McpJsonRpc.parse("{\"jsonrpc\":\"2.0\"}"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("neither method nor id");

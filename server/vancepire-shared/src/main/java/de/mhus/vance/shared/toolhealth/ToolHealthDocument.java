@@ -25,19 +25,15 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "tool_health")
 @CompoundIndexes({
-        // Primary lookup key — narrowest scope first.
-        @CompoundIndex(
-                name = "tenant_scope_key_tool_uidx",
-                def = "{ 'tenantId': 1, 'scope': 1, 'scopeId': 1, 'toolName': 1 }",
-                unique = true),
-        // Listing by status (admin dashboards).
-        @CompoundIndex(
-                name = "tenant_scope_status_idx",
-                def = "{ 'tenantId': 1, 'scope': 1, 'status': 1 }"),
-        // Cross-tenant tool overview.
-        @CompoundIndex(
-                name = "tool_status_idx",
-                def = "{ 'toolName': 1, 'status': 1 }")
+    // Primary lookup key — narrowest scope first.
+    @CompoundIndex(
+            name = "tenant_scope_key_tool_uidx",
+            def = "{ 'tenantId': 1, 'scope': 1, 'scopeId': 1, 'toolName': 1 }",
+            unique = true),
+    // Listing by status (admin dashboards).
+    @CompoundIndex(name = "tenant_scope_status_idx", def = "{ 'tenantId': 1, 'scope': 1, 'status': 1 }"),
+    // Cross-tenant tool overview.
+    @CompoundIndex(name = "tool_status_idx", def = "{ 'toolName': 1, 'status': 1 }")
 })
 @Data
 @Builder(toBuilder = true)

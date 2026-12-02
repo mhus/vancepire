@@ -22,11 +22,7 @@ public record CompactionResult(
     }
 
     public static CompactionResult success(
-            int messagesCompacted,
-            int summaryChars,
-            String memoryId,
-            @Nullable String supersededMemoryId) {
-        return new CompactionResult(true, messagesCompacted, summaryChars,
-                memoryId, supersededMemoryId, null);
+            int messagesCompacted, int summaryChars, String memoryId, @Nullable String supersededMemoryId) {
+        return new CompactionResult(true, messagesCompacted, summaryChars, memoryId, supersededMemoryId, null);
     }
 }

@@ -144,9 +144,7 @@ public final class KindHeaderCodec {
      * beyond {@code kind} (e.g. a {@code schema:} string for records).
      */
     public static String dumpYamlBody(
-            String kind,
-            Map<String, Object> body,
-            @Nullable Map<String, Object> headerExtra) {
+            String kind, Map<String, Object> body, @Nullable Map<String, Object> headerExtra) {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("kind", kind);
         if (headerExtra != null) {
@@ -171,9 +169,6 @@ public final class KindHeaderCodec {
     // ── Internal ────────────────────────────────────────────────────
 
     private static boolean isScalar(@Nullable Object v) {
-        return v == null
-                || v instanceof String
-                || v instanceof Number
-                || v instanceof Boolean;
+        return v == null || v instanceof String || v instanceof Number || v instanceof Boolean;
     }
 }

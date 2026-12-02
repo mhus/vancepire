@@ -12,8 +12,7 @@ class PermissionDeniedExceptionTest {
         SecurityContext subject = SecurityContext.user("alice", "acme", List.of());
         Resource resource = new Resource.Document("acme", "proj", "_vance/foo.md");
 
-        PermissionDeniedException ex =
-                new PermissionDeniedException(subject, resource, Action.WRITE);
+        PermissionDeniedException ex = new PermissionDeniedException(subject, resource, Action.WRITE);
 
         assertThat(ex.getSubject()).isSameAs(subject);
         assertThat(ex.getResource()).isSameAs(resource);
@@ -25,12 +24,10 @@ class PermissionDeniedExceptionTest {
         SecurityContext subject = SecurityContext.user("alice", "acme", List.of());
         Resource resource = new Resource.Project("acme", "proj");
 
-        PermissionDeniedException ex =
-                new PermissionDeniedException(subject, resource, Action.ADMIN);
+        PermissionDeniedException ex = new PermissionDeniedException(subject, resource, Action.ADMIN);
 
         // The exact wording is implementation detail, but the diagnostic
         // bits a human grepping logs needs must be there.
-        assertThat(ex.getMessage())
-                .contains("USER", "alice", "acme", "ADMIN", "Project");
+        assertThat(ex.getMessage()).contains("USER", "alice", "acme", "ADMIN", "Project");
     }
 }

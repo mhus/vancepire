@@ -70,10 +70,11 @@ public class TimezoneSeedService {
      * @param rest {@code @Lazy} for the same reason — the REST client
      *   also depends on ConnectionService for the JWT.
      */
-    public TimezoneSeedService(FootConfig config,
-                               @Lazy ConnectionService connection,
-                               @Lazy BrainRestClientService rest,
-                               ChatTerminal terminal) {
+    public TimezoneSeedService(
+            FootConfig config,
+            @Lazy ConnectionService connection,
+            @Lazy BrainRestClientService rest,
+            ChatTerminal terminal) {
         this.config = config;
         this.connection = connection;
         this.rest = rest;
@@ -111,7 +112,8 @@ public class TimezoneSeedService {
                 return;
             }
             String zone = ZoneId.systemDefault().getId();
-            rest.put(profilePath() + "/settings/" + TIMEZONE_KEY,
+            rest.put(
+                    profilePath() + "/settings/" + TIMEZONE_KEY,
                     ProfileSettingWriteRequest.builder().value(zone).build(),
                     ProfileDto.class);
             terminal.verbose("Timezone seeded from this machine: " + zone + ".");

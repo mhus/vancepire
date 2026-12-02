@@ -13,10 +13,10 @@ import static org.mockito.Mockito.when;
 import de.mhus.vance.api.thinkprocess.ProcessEventType;
 import de.mhus.vance.api.thinkprocess.ThinkProcessStatus;
 import de.mhus.vance.brain.enginemessage.EngineMessageRouter;
-import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
-import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
 import de.mhus.vance.shared.thinkprocess.PendingMessageDocument;
 import de.mhus.vance.shared.thinkprocess.PendingMessageType;
+import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
+import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -73,12 +73,10 @@ class WakeupRegistryTest {
             return true;
         });
 
-        String correlationId = registry.schedule(
-                PROCESS, Duration.ofMillis(50), "test-label", Map.of("k", "v"));
+        String correlationId = registry.schedule(PROCESS, Duration.ofMillis(50), "test-label", Map.of("k", "v"));
 
         assertThat(fired.await(1, TimeUnit.SECONDS)).isTrue();
-        ArgumentCaptor<PendingMessageDocument> docCaptor =
-                ArgumentCaptor.forClass(PendingMessageDocument.class);
+        ArgumentCaptor<PendingMessageDocument> docCaptor = ArgumentCaptor.forClass(PendingMessageDocument.class);
         verify(router, times(1)).dispatch(eq(PROCESS), eq(PROCESS), docCaptor.capture());
         PendingMessageDocument doc = docCaptor.getValue();
         assertThat(doc.getType()).isEqualTo(PendingMessageType.PROCESS_EVENT);
@@ -109,8 +107,7 @@ class WakeupRegistryTest {
 
     @Test
     void suspendedAndClosed_swallowTheWakeupToo() throws Exception {
-        for (ThinkProcessStatus status : java.util.List.of(
-                ThinkProcessStatus.SUSPENDED, ThinkProcessStatus.CLOSED)) {
+        for (ThinkProcessStatus status : java.util.List.of(ThinkProcessStatus.SUSPENDED, ThinkProcessStatus.CLOSED)) {
             givenStatus(status);
             registry.schedule(PROCESS, Duration.ofMillis(30), "tick", null);
         }
@@ -138,8 +135,7 @@ class WakeupRegistryTest {
 
     @Test
     void cancel_beforeFire_preventsDispatch() throws Exception {
-        String correlationId = registry.schedule(
-                PROCESS, Duration.ofMillis(500), "to-cancel", null);
+        String correlationId = registry.schedule(PROCESS, Duration.ofMillis(500), "to-cancel", null);
 
         boolean cancelled = registry.cancel(PROCESS, correlationId);
 
@@ -157,8 +153,7 @@ class WakeupRegistryTest {
             return true;
         });
 
-        String correlationId = registry.schedule(
-                PROCESS, Duration.ofMillis(50), "already-fired", null);
+        String correlationId = registry.schedule(PROCESS, Duration.ofMillis(50), "already-fired", null);
         assertThat(fired.await(1, TimeUnit.SECONDS)).isTrue();
         // After dispatch the entry is removed; a follow-up cancel finds
         // nothing and reports false.
@@ -174,8 +169,7 @@ class WakeupRegistryTest {
 
     @Test
     void cancel_foreignProcess_returnsFalseAndPreservesOriginal() {
-        String correlationId = registry.schedule(
-                PROCESS, Duration.ofSeconds(10), "long", null);
+        String correlationId = registry.schedule(PROCESS, Duration.ofSeconds(10), "long", null);
 
         // Some other process tries to cancel — must not succeed.
         assertThat(registry.cancel(OTHER_PROCESS, correlationId)).isFalse();
@@ -205,12 +199,8 @@ class WakeupRegistryTest {
 
         List<WakeupHandle> handles = registry.list(PROCESS);
 
-        assertThat(handles)
-                .extracting(WakeupHandle::correlationId)
-                .containsExactlyInAnyOrder(a, b);
-        assertThat(handles)
-                .extracting(WakeupHandle::label)
-                .containsExactlyInAnyOrder("first", "second");
+        assertThat(handles).extracting(WakeupHandle::correlationId).containsExactlyInAnyOrder(a, b);
+        assertThat(handles).extracting(WakeupHandle::label).containsExactlyInAnyOrder("first", "second");
     }
 
     @Test
@@ -220,18 +210,15 @@ class WakeupRegistryTest {
 
     @Test
     void schedule_blankProcessId_throws() {
-        assertThatThrownBy(() ->
-                registry.schedule("", Duration.ofSeconds(1), "x", null))
+        assertThatThrownBy(() -> registry.schedule("", Duration.ofSeconds(1), "x", null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void schedule_nonPositiveDelay_throws() {
-        assertThatThrownBy(() ->
-                registry.schedule(PROCESS, Duration.ZERO, "x", null))
+        assertThatThrownBy(() -> registry.schedule(PROCESS, Duration.ZERO, "x", null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() ->
-                registry.schedule(PROCESS, Duration.ofSeconds(-1), "x", null))
+        assertThatThrownBy(() -> registry.schedule(PROCESS, Duration.ofSeconds(-1), "x", null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

@@ -20,10 +20,10 @@ class RecordsToMarkdownTableTest {
 
     @Test
     void render_buildsHeaderAlignmentBody() {
-        RecordsDocument doc = new RecordsDocument("records",
+        RecordsDocument doc = new RecordsDocument(
+                "records",
                 List.of("a", "b"),
-                List.of(item("a", "1", "b", "2"),
-                        item("a", "3", "b", "4")),
+                List.of(item("a", "1", "b", "2"), item("a", "3", "b", "4")),
                 new LinkedHashMap<>());
         String md = RecordsToMarkdownTable.render(doc, "Hello");
         assertThat(md).isEqualTo("""
@@ -38,10 +38,8 @@ class RecordsToMarkdownTableTest {
 
     @Test
     void render_withoutTitleOmitsHeading() {
-        RecordsDocument doc = new RecordsDocument("records",
-                List.of("a"),
-                List.of(item("a", "x")),
-                new LinkedHashMap<>());
+        RecordsDocument doc =
+                new RecordsDocument("records", List.of("a"), List.of(item("a", "x")), new LinkedHashMap<>());
         String md = RecordsToMarkdownTable.render(doc, null);
         assertThat(md).doesNotContain("#");
         assertThat(md).startsWith("| a |");
@@ -49,9 +47,10 @@ class RecordsToMarkdownTableTest {
 
     @Test
     void render_missingFieldsLeaveEmptyCells() {
-        RecordsDocument doc = new RecordsDocument("records",
+        RecordsDocument doc = new RecordsDocument(
+                "records",
                 List.of("a", "b", "c"),
-                List.of(item("a", "x", "c", "z")),  // b missing
+                List.of(item("a", "x", "c", "z")), // b missing
                 new LinkedHashMap<>());
         String md = RecordsToMarkdownTable.render(doc, null);
         assertThat(md).contains("| x |  | z |");
@@ -59,8 +58,7 @@ class RecordsToMarkdownTableTest {
 
     @Test
     void render_emptyItemsStillProducesHeader() {
-        RecordsDocument doc = new RecordsDocument("records",
-                List.of("a", "b"), List.of(), new LinkedHashMap<>());
+        RecordsDocument doc = new RecordsDocument("records", List.of("a", "b"), List.of(), new LinkedHashMap<>());
         String md = RecordsToMarkdownTable.render(doc, null);
         assertThat(md).contains("| a | b |");
         assertThat(md).contains("| --- | --- |");
@@ -73,8 +71,7 @@ class RecordsToMarkdownTableTest {
 
     @Test
     void escape_newlinesCollapseToSpace() {
-        assertThat(RecordsToMarkdownTable.escape("line1\nline2"))
-                .isEqualTo("line1 line2");
+        assertThat(RecordsToMarkdownTable.escape("line1\nline2")).isEqualTo("line1 line2");
         assertThat(RecordsToMarkdownTable.escape("a\r\nb")).isEqualTo("a b");
     }
 

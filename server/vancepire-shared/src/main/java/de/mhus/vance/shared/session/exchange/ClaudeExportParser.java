@@ -1,7 +1,5 @@
 package de.mhus.vance.shared.session.exchange;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import de.mhus.vance.api.chat.ChatRole;
 import de.mhus.vance.shared.session.exchange.SessionImportModel.ImportedTurn;
 import de.mhus.vance.shared.session.exchange.SessionImportModel.ParsedImport;
@@ -15,6 +13,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Parses a Claude-Code {@code *.jsonl} conversation export into the
@@ -33,8 +33,7 @@ final class ClaudeExportParser {
 
     private static final int TOOL_RESULT_MAX_LINES = 12;
     private static final int TOOL_RESULT_LINE_CAP = 400;
-    private static final Pattern COMMAND_NAME =
-            Pattern.compile("<command-name>(.*?)</command-name>", Pattern.DOTALL);
+    private static final Pattern COMMAND_NAME = Pattern.compile("<command-name>(.*?)</command-name>", Pattern.DOTALL);
 
     static ParsedImport parse(ObjectMapper mapper, List<JsonNode> rows) {
         String title = null;
@@ -45,7 +44,7 @@ final class ClaudeExportParser {
             if (type == null) continue;
             if ("ai-title".equals(type)) {
                 String t = text(row, "aiTitle");
-                if (t != null && !t.isBlank()) title = t.trim();  // keep the latest
+                if (t != null && !t.isBlank()) title = t.trim(); // keep the latest
                 continue;
             }
             if (!"user".equals(type) && !"assistant".equals(type)) continue;
@@ -77,19 +76,18 @@ final class ClaudeExportParser {
 
         String body = content.toString().strip();
         String think = thinking.toString().strip();
-        if (body.isEmpty() && think.isEmpty()) return null;  // pure scaffolding
+        if (body.isEmpty() && think.isEmpty()) return null; // pure scaffolding
 
         Instant at = instant(row, "timestamp");
         Map<String, Object> meta = new LinkedHashMap<>();
-        return new ImportedTurn(null, role, body,
-                think.isEmpty() ? null : think, at, tags, meta, null);
+        return new ImportedTurn(null, role, body, think.isEmpty() ? null : think, at, tags, meta, null);
     }
 
     /** String-content user turns are often slash-command scaffolding. */
     private static void appendUserString(StringBuilder content, String raw) {
         String s = raw.strip();
-        if (s.startsWith("<local-command") ) {
-            return;  // caveat / stdout noise
+        if (s.startsWith("<local-command")) {
+            return; // caveat / stdout noise
         }
         if (s.startsWith("<command-")) {
             Matcher m = COMMAND_NAME.matcher(s);
@@ -99,8 +97,7 @@ final class ClaudeExportParser {
         append(content, s);
     }
 
-    private static void appendPart(JsonNode part, StringBuilder content,
-            StringBuilder thinking, Set<String> tags) {
+    private static void appendPart(JsonNode part, StringBuilder content, StringBuilder thinking, Set<String> tags) {
         if (part == null || !part.isObject()) return;
         String ptype = text(part, "type");
         if (ptype == null) return;
@@ -116,14 +113,15 @@ final class ClaudeExportParser {
                 String r = foldToolResult(part.get("content"));
                 if (!r.isBlank()) append(content, "↳ result:\n" + r);
             }
-            default -> { /* image/other parts dropped */ }
+            default -> {
+                /* image/other parts dropped */
+            }
         }
     }
 
     private static String summariseInput(@Nullable JsonNode input) {
         if (input == null || !input.isObject()) return "";
-        String[] prefer = {"command", "file_path", "path", "pattern", "query",
-                "description", "prompt", "url"};
+        String[] prefer = {"command", "file_path", "path", "pattern", "query", "description", "prompt", "url"};
         for (String key : prefer) {
             JsonNode v = input.get(key);
             if (v != null && v.isString()) return key + "=" + truncate(v.asString(), 80);

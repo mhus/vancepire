@@ -39,14 +39,16 @@ public class ProjectRagIndexer {
      * untouched and let the TTL release it for retry.
      */
     public void reindexDocument(DocumentDocument doc) {
-        var ragOpt = projectRagService.ensureDefaultRag(
-                doc.getTenantId(), doc.getProjectId());
+        var ragOpt = projectRagService.ensureDefaultRag(doc.getTenantId(), doc.getProjectId());
         if (ragOpt.isEmpty()) {
             // Tenant has embedding disabled — clear the dirty flag so the
             // scheduler doesn't keep re-claiming this doc on every tick.
             documentService.markRagClean(doc.getId());
-            log.debug("RAG skip tenant='{}' project='{}' doc='{}' (embedding disabled)",
-                    doc.getTenantId(), doc.getProjectId(), doc.getPath());
+            log.debug(
+                    "RAG skip tenant='{}' project='{}' doc='{}' (embedding disabled)",
+                    doc.getTenantId(),
+                    doc.getProjectId(),
+                    doc.getPath());
             return;
         }
         RagDocument defaultRag = ragOpt.get();
@@ -58,8 +60,11 @@ public class ProjectRagIndexer {
         boolean eligible = documentService.isRagEligible(doc);
         if (!eligible) {
             documentService.markRagClean(doc.getId());
-            log.debug("RAG purge tenant='{}' project='{}' doc='{}' (filter rejected)",
-                    doc.getTenantId(), doc.getProjectId(), doc.getPath());
+            log.debug(
+                    "RAG purge tenant='{}' project='{}' doc='{}' (filter rejected)",
+                    doc.getTenantId(),
+                    doc.getProjectId(),
+                    doc.getPath());
             return;
         }
 
@@ -68,8 +73,11 @@ public class ProjectRagIndexer {
             // Storage-backed text? v1 only indexes inline. A later PR can
             // stream from StorageService when needed.
             documentService.markRagClean(doc.getId());
-            log.debug("RAG skip tenant='{}' project='{}' doc='{}' (no inline content)",
-                    doc.getTenantId(), doc.getProjectId(), doc.getPath());
+            log.debug(
+                    "RAG skip tenant='{}' project='{}' doc='{}' (no inline content)",
+                    doc.getTenantId(),
+                    doc.getProjectId(),
+                    doc.getPath());
             return;
         }
 
@@ -79,12 +87,12 @@ public class ProjectRagIndexer {
         ragService.addText(defaultRag.getId(), doc.getId(), content, contentMeta);
 
         if (projectRagService.includeSummaries(doc.getTenantId(), doc.getProjectId())
-                && doc.getSummary() != null && !doc.getSummary().isBlank()) {
+                && doc.getSummary() != null
+                && !doc.getSummary().isBlank()) {
             Map<String, Object> summaryMeta = new LinkedHashMap<>();
             summaryMeta.put("kind", "summary");
             summaryMeta.put("path", doc.getPath());
-            ragService.addText(defaultRag.getId(), doc.getId(),
-                    doc.getSummary(), summaryMeta);
+            ragService.addText(defaultRag.getId(), doc.getId(), doc.getSummary(), summaryMeta);
         }
 
         documentService.markRagClean(doc.getId());

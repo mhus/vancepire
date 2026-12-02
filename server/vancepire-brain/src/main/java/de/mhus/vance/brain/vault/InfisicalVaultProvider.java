@@ -1,8 +1,8 @@
 package de.mhus.vance.brain.vault;
 
 import de.mhus.vance.shared.vault.VaultBinding;
-import de.mhus.vance.shared.vault.VaultScope;
 import de.mhus.vance.shared.vault.VaultProvider;
+import de.mhus.vance.shared.vault.VaultScope;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;

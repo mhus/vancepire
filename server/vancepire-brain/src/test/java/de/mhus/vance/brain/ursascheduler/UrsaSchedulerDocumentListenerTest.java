@@ -47,22 +47,21 @@ class UrsaSchedulerDocumentListenerTest {
         listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
                 "acme", "_tenant", "_vance/scheduler/nightly-rollup.yaml", "id-1"));
 
-        verify(schedulerService, times(1))
-                .refreshOne("acme", "_tenant", "nightly-rollup");
+        verify(schedulerService, times(1)).refreshOne("acme", "_tenant", "nightly-rollup");
     }
 
     @Test
     void non_scheduler_path_is_ignored() {
-        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
-                "acme", "mail-assistant", "documents/notes.md", "id-1"));
+        listener.onRoutedDocumentChanged(
+                new RoutedDocumentChangedEvent.Upserted("acme", "mail-assistant", "documents/notes.md", "id-1"));
 
         verify(schedulerService, never()).refreshOne(any(), any(), any());
     }
 
     @Test
     void unparseable_scheduler_path_is_ignored() {
-        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
-                "acme", "_tenant", "_vance/scheduler/", "id-1"));
+        listener.onRoutedDocumentChanged(
+                new RoutedDocumentChangedEvent.Upserted("acme", "_tenant", "_vance/scheduler/", "id-1"));
 
         verify(schedulerService, never()).refreshOne(any(), any(), any());
     }
@@ -72,14 +71,14 @@ class UrsaSchedulerDocumentListenerTest {
         listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Deleted(
                 "acme", "_tenant", "_vance/scheduler/nightly-rollup.yaml", "id-1"));
 
-        verify(schedulerService, times(1))
-                .refreshOne("acme", "_tenant", "nightly-rollup");
+        verify(schedulerService, times(1)).refreshOne("acme", "_tenant", "nightly-rollup");
     }
 
     @Test
     void service_exception_is_swallowed() {
         doThrow(new RuntimeException("yaml broken"))
-                .when(schedulerService).refreshOne(eq("acme"), eq("_tenant"), eq("nightly-rollup"));
+                .when(schedulerService)
+                .refreshOne(eq("acme"), eq("_tenant"), eq("nightly-rollup"));
 
         // Must not throw — the publisher must not be unwound.
         listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(

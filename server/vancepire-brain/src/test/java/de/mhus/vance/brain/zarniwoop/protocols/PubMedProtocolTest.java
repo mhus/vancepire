@@ -21,14 +21,12 @@ import tools.jackson.databind.ObjectMapper;
 
 class PubMedProtocolTest {
 
-
     private static final SearchScope SCOPE = SearchScope.of("acme", "alpha");
     private static final ProviderInstanceConfig CFG = new ProviderInstanceConfig(
-            "pubmed", "pubmed",
-            "https://eutils.ncbi.nlm.nih.gov/entrez/eutils",
-            "", Map.of());
+            "pubmed", "pubmed", "https://eutils.ncbi.nlm.nih.gov/entrez/eutils", "", Map.of());
     private static final ProviderInstanceConfig CFG_WITH_KEY = new ProviderInstanceConfig(
-            "pubmed", "pubmed",
+            "pubmed",
+            "pubmed",
             "https://eutils.ncbi.nlm.nih.gov/entrez/eutils",
             "",
             Map.of("contactEmail", "me@x.de", "apiKey", "abc123"));
@@ -36,10 +34,14 @@ class PubMedProtocolTest {
     /** A config whose credential supplier hands over {@code key}. */
     private static ProviderInstanceConfig cfgWithCredential(String key) {
         return new ProviderInstanceConfig(
-                "pubmed", "pubmed",
+                "pubmed",
+                "pubmed",
                 "https://eutils.ncbi.nlm.nih.gov/entrez/eutils",
                 "_vance/config/research/pubmed.yaml#apiKey",
-                () -> key, Map.of(), "acme", "alpha");
+                () -> key,
+                Map.of(),
+                "acme",
+                "alpha");
     }
 
     private static final String ESEARCH_JSON = """
@@ -90,8 +92,7 @@ class PubMedProtocolTest {
 
     @Test
     void instance_reports_ready_even_with_blank_baseurl() {
-        ProviderInstanceConfig blank = new ProviderInstanceConfig(
-                "pubmed", "pubmed", "", "", Map.of());
+        ProviderInstanceConfig blank = new ProviderInstanceConfig("pubmed", "pubmed", "", "", Map.of());
         PubMedProtocol p = new PubMedProtocol(new ObjectMapper(), mock(SimpleHttpClient.class));
         assertThat(p.instantiate(blank).availability(SCOPE))
                 .isEqualTo(de.mhus.vance.toolpack.research.ProviderAvailability.READY);
@@ -105,8 +106,8 @@ class PubMedProtocolTest {
                 .thenReturn(new Response(200, ESUMMARY_JSON));
 
         PubMedProtocol p = new PubMedProtocol(new ObjectMapper(), http);
-        SearchResult r = p.instantiate(CFG).search(
-                SearchRequest.normal("crispr crops", SearchModality.ACADEMIC, 5), SCOPE);
+        SearchResult r =
+                p.instantiate(CFG).search(SearchRequest.normal("crispr crops", SearchModality.ACADEMIC, 5), SCOPE);
 
         assertThat(r.ok()).isTrue();
         assertThat(r.hits()).hasSize(2);
@@ -116,10 +117,7 @@ class PubMedProtocolTest {
         assertThat(first.url()).isEqualTo("https://pubmed.ncbi.nlm.nih.gov/42359401/");
         assertThat(first.source()).isEqualTo("PubMed");
         assertThat(first.modality()).isEqualTo(SearchModality.ACADEMIC);
-        assertThat(first.snippet())
-                .contains("Gain H")
-                .contains("2026")
-                .contains("Front Plant Sci");
+        assertThat(first.snippet()).contains("Gain H").contains("2026").contains("Front Plant Sci");
         assertThat(first.extras())
                 .containsEntry("pmid", "42359401")
                 .containsEntry("doi", "10.3389/fpls.2026.1864496")
@@ -132,22 +130,18 @@ class PubMedProtocolTest {
         SearchHit second = r.hits().get(1);
         // authors > 3 → truncated with "et al."
         assertThat(second.snippet()).contains("Doe A, Roe B, Foo C, et al.");
-        assertThat(second.extras())
-                .containsEntry("pmid", "42358844")
-                .doesNotContainKey("doi");
+        assertThat(second.extras()).containsEntry("pmid", "42358844").doesNotContainKey("doi");
     }
 
     @Test
     void search_skips_esummary_when_esearch_returns_empty() throws Exception {
         SimpleHttpClient http = mock(SimpleHttpClient.class);
-        when(http.get(any(URI.class), any(String.class), any(Duration.class)))
-                .thenReturn(new Response(200, """
+        when(http.get(any(URI.class), any(String.class), any(Duration.class))).thenReturn(new Response(200, """
                         {"esearchresult":{"count":"0","idlist":[]}}
                         """));
 
         PubMedProtocol p = new PubMedProtocol(new ObjectMapper(), http);
-        SearchResult r = p.instantiate(CFG).search(
-                SearchRequest.normal("xyzzy", SearchModality.ACADEMIC, 5), SCOPE);
+        SearchResult r = p.instantiate(CFG).search(SearchRequest.normal("xyzzy", SearchModality.ACADEMIC, 5), SCOPE);
 
         assertThat(r.ok()).isTrue();
         assertThat(r.hits()).isEmpty();
@@ -168,12 +162,10 @@ class PubMedProtocolTest {
                          "articleids":[{"idtype":"pubmed","value":"1"}]}}}"""));
 
         PubMedProtocol p = new PubMedProtocol(new ObjectMapper(), http);
-        p.instantiate(CFG_WITH_KEY).search(
-                SearchRequest.normal("q", SearchModality.ACADEMIC, 1), SCOPE);
+        p.instantiate(CFG_WITH_KEY).search(SearchRequest.normal("q", SearchModality.ACADEMIC, 1), SCOPE);
 
         ArgumentCaptor<URI> cap = ArgumentCaptor.forClass(URI.class);
-        org.mockito.Mockito.verify(http, org.mockito.Mockito.times(2))
-                .get(cap.capture(), any(), any());
+        org.mockito.Mockito.verify(http, org.mockito.Mockito.times(2)).get(cap.capture(), any(), any());
         String esearchUrl = cap.getAllValues().get(0).toString();
         assertThat(esearchUrl)
                 .contains("/esearch.fcgi")
@@ -181,10 +173,7 @@ class PubMedProtocolTest {
                 .contains("email=me%40x.de")
                 .contains("api_key=abc123");
         String esummaryUrl = cap.getAllValues().get(1).toString();
-        assertThat(esummaryUrl)
-                .contains("/esummary.fcgi")
-                .contains("id=1")
-                .contains("api_key=abc123");
+        assertThat(esummaryUrl).contains("/esummary.fcgi").contains("id=1").contains("api_key=abc123");
     }
 
     @Test
@@ -201,12 +190,11 @@ class PubMedProtocolTest {
                          "pubdate":"2024","source":"J","authors":[],
                          "articleids":[{"idtype":"pubmed","value":"1"}]}}}"""));
         PubMedProtocol p = new PubMedProtocol(new ObjectMapper(), http);
-        p.instantiate(cfgWithCredential("k3yFromSetting")).search(
-                SearchRequest.normal("q", SearchModality.ACADEMIC, 1), SCOPE);
+        p.instantiate(cfgWithCredential("k3yFromSetting"))
+                .search(SearchRequest.normal("q", SearchModality.ACADEMIC, 1), SCOPE);
 
         ArgumentCaptor<URI> cap = ArgumentCaptor.forClass(URI.class);
-        org.mockito.Mockito.verify(http, org.mockito.Mockito.times(2))
-                .get(cap.capture(), any(), any());
+        org.mockito.Mockito.verify(http, org.mockito.Mockito.times(2)).get(cap.capture(), any(), any());
         assertThat(cap.getAllValues().get(0).toString()).contains("api_key=k3yFromSetting");
     }
 
@@ -214,8 +202,7 @@ class PubMedProtocolTest {
     void search_returns_soft_failure_for_non_academic_modality() throws Exception {
         SimpleHttpClient http = mock(SimpleHttpClient.class);
         PubMedProtocol p = new PubMedProtocol(new ObjectMapper(), http);
-        SearchResult r = p.instantiate(CFG).search(
-                SearchRequest.normal("q", SearchModality.WEB, 5), SCOPE);
+        SearchResult r = p.instantiate(CFG).search(SearchRequest.normal("q", SearchModality.WEB, 5), SCOPE);
 
         assertThat(r.ok()).isFalse();
         assertThat(r.errorMessage()).contains("WEB").contains("not supported");

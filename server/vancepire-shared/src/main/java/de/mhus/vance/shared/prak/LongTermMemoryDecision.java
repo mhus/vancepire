@@ -10,8 +10,7 @@ import org.jspecify.annotations.Nullable;
  * is the load-bearing field consumed by the promotion service.
  */
 public record LongTermMemoryDecision(
-        LongTermMemoryAction action,
-        @Nullable String rationale) {
+        LongTermMemoryAction action, @Nullable String rationale) {
 
     public static LongTermMemoryDecision skip(String rationale) {
         return new LongTermMemoryDecision(LongTermMemoryAction.SKIP, rationale);

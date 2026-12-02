@@ -41,8 +41,7 @@ public class TeamDescribeTool implements Tool {
 
     @Override
     public String description() {
-        return "Describe a team — title, member usernames and enabled flag. "
-                + "Use team_list to discover team names.";
+        return "Describe a team — title, member usernames and enabled flag. " + "Use team_list to discover team names.";
     }
 
     @Override

@@ -16,6 +16,5 @@ interface SessionGroupRepository extends MongoRepository<SessionGroupDocument, S
     Optional<SessionGroupDocument> findByTenantIdAndProjectIdAndUserIdAndName(
             String tenantId, String projectId, String userId, String name);
 
-    boolean existsByTenantIdAndProjectIdAndUserIdAndName(
-            String tenantId, String projectId, String userId, String name);
+    boolean existsByTenantIdAndProjectIdAndUserIdAndName(String tenantId, String projectId, String userId, String name);
 }

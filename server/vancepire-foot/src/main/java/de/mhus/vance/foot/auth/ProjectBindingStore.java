@@ -40,8 +40,7 @@ public class ProjectBindingStore {
             ProjectBinding binding = mapper.readValue(file.toFile(), ProjectBinding.class);
             return Optional.ofNullable(binding);
         } catch (Exception e) {
-            throw new AccessStoreException(
-                    "Failed to read project binding " + file + ": " + e.getMessage(), e);
+            throw new AccessStoreException("Failed to read project binding " + file + ": " + e.getMessage(), e);
         }
     }
 
@@ -53,8 +52,7 @@ public class ProjectBindingStore {
             mapper.writeValue(file.toFile(), binding);
             log.debug("wrote project binding {}", file);
         } catch (IOException | RuntimeException e) {
-            throw new AccessStoreException(
-                    "Failed to write project binding " + file + ": " + e.getMessage(), e);
+            throw new AccessStoreException("Failed to write project binding " + file + ": " + e.getMessage(), e);
         }
     }
 }

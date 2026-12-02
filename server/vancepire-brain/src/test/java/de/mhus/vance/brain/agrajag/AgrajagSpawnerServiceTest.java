@@ -63,8 +63,7 @@ class AgrajagSpawnerServiceTest {
                 .thenAnswer(inv -> appliedRecipe(inv.getArgument(4)));
 
         spawner = new AgrajagSpawnerService(
-                sessionService, thinkProcessService, laneScheduler,
-                engineProvider, recipeProvider);
+                sessionService, thinkProcessService, laneScheduler, engineProvider, recipeProvider);
     }
 
     /** Stand-in for the bundled agrajag recipe: params + tenant-pinned AI config. */
@@ -77,12 +76,19 @@ class AgrajagSpawnerServiceTest {
             params.putAll(callerParams);
         }
         return new AppliedRecipe(
-                AgrajagEngine.NAME, AgrajagEngine.NAME, params,
-                /*promptOverride*/ null, /*promptOverrideAppend*/ null,
-                PromptMode.APPEND, /*dataRelayCorrection*/ null,
-                /*effectiveAllowedTools*/ null, /*connectionProfile*/ null,
-                List.of(), /*allowedSkills*/ null,
-                RecipeSource.RESOURCE, List.of(),
+                AgrajagEngine.NAME,
+                AgrajagEngine.NAME,
+                params,
+                /*promptOverride*/ null, /*promptOverrideAppend*/
+                null,
+                PromptMode.APPEND, /*dataRelayCorrection*/
+                null,
+                /*effectiveAllowedTools*/ null, /*connectionProfile*/
+                null,
+                List.of(), /*allowedSkills*/
+                null,
+                RecipeSource.RESOURCE,
+                List.of(),
                 /*sessionLifecycleConfig*/ null);
     }
 
@@ -94,79 +100,123 @@ class AgrajagSpawnerServiceTest {
     @Test
     void spawnDiagnosis_createsSessionLazilyOnFirstCall() {
         SessionDocument fresh = newSession("sess-agrajag");
-        when(sessionService.findSystemSession("acme", "proj-1",
-                AgrajagSpawnerService.AGRAJAG_SESSION_NAME))
+        when(sessionService.findSystemSession("acme", "proj-1", AgrajagSpawnerService.AGRAJAG_SESSION_NAME))
                 .thenReturn(Optional.empty())
                 .thenReturn(Optional.of(fresh));
-        when(sessionService.create(anyString(), anyString(), anyString(),
-                anyString(), anyString(), anyString(), any(), eq(true)))
+        when(sessionService.create(
+                        anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), any(), eq(true)))
                 .thenReturn(fresh);
-        when(thinkProcessService.create(anyString(), any(), anyString(),
-                anyString(), anyString(), anyString(), any(), any(), any(),
-                any(), any(), any(), any(), any()))
+        when(thinkProcessService.create(
+                        anyString(),
+                        any(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any()))
                 .thenAnswer(inv -> newProcess(inv.getArgument(3)));
 
         spawner.spawnDiagnosis(
-                "acme", "proj-1", "mcp_search",
-                ToolHealthScope.PROJECT, "proj-1",
-                "http-5xx", "alice", "MCP gateway returning 502s");
+                "acme",
+                "proj-1",
+                "mcp_search",
+                ToolHealthScope.PROJECT,
+                "proj-1",
+                "http-5xx",
+                "alice",
+                "MCP gateway returning 502s");
 
-        verify(sessionService).create(
-                eq("acme"),
-                eq(SessionService.SYSTEM_OWNER),
-                eq("proj-1"),
-                eq(AgrajagSpawnerService.AGRAJAG_SESSION_NAME),
-                anyString(), anyString(), any(), eq(true));
+        verify(sessionService)
+                .create(
+                        eq("acme"),
+                        eq(SessionService.SYSTEM_OWNER),
+                        eq("proj-1"),
+                        eq(AgrajagSpawnerService.AGRAJAG_SESSION_NAME),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        eq(true));
         verify(sessionService).markBootstrapped(eq("sess-agrajag"));
     }
 
     @Test
     void spawnDiagnosis_reusesSessionWhenPresent() {
         SessionDocument existing = newSession("sess-agrajag");
-        when(sessionService.findSystemSession("acme", "proj-1",
-                AgrajagSpawnerService.AGRAJAG_SESSION_NAME))
+        when(sessionService.findSystemSession("acme", "proj-1", AgrajagSpawnerService.AGRAJAG_SESSION_NAME))
                 .thenReturn(Optional.of(existing));
-        when(thinkProcessService.create(anyString(), any(), anyString(),
-                anyString(), anyString(), anyString(), any(), any(), any(),
-                any(), any(), any(), any(), any()))
+        when(thinkProcessService.create(
+                        anyString(),
+                        any(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any()))
                 .thenAnswer(inv -> newProcess(inv.getArgument(3)));
 
         spawner.spawnDiagnosis(
-                "acme", "proj-1", "mcp_search",
-                ToolHealthScope.PROJECT, "proj-1",
-                "http-5xx", "alice", null);
+                "acme", "proj-1", "mcp_search", ToolHealthScope.PROJECT, "proj-1", "http-5xx", "alice", null);
 
-        verify(sessionService, never()).create(
-                anyString(), anyString(), anyString(), anyString(),
-                anyString(), anyString(), any(), eq(true));
+        verify(sessionService, never())
+                .create(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), any(), eq(true));
     }
 
     @Test
     void spawnDiagnosis_passesEngineParamsToProcessCreate() {
         SessionDocument existing = newSession("sess-agrajag");
-        when(sessionService.findSystemSession(any(), any(), any()))
-                .thenReturn(Optional.of(existing));
-        when(thinkProcessService.create(anyString(), any(), anyString(),
-                anyString(), anyString(), anyString(), any(), any(), any(),
-                any(), any(), any(), any(), any()))
+        when(sessionService.findSystemSession(any(), any(), any())).thenReturn(Optional.of(existing));
+        when(thinkProcessService.create(
+                        anyString(),
+                        any(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any()))
                 .thenAnswer(inv -> newProcess(inv.getArgument(3)));
 
         spawner.spawnDiagnosis(
-                "acme", "proj-1", "mcp_search",
-                ToolHealthScope.PROJECT, "proj-1",
-                "http-5xx", "alice", "trigger note");
+                "acme", "proj-1", "mcp_search", ToolHealthScope.PROJECT, "proj-1", "http-5xx", "alice", "trigger note");
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> paramsCap = ArgumentCaptor.forClass(Map.class);
-        verify(thinkProcessService).create(
-                eq("acme"), eq("proj-1"), eq("sess-agrajag"),
-                anyString(),                  // processName (UUID suffix)
-                eq(AgrajagEngine.NAME),
-                eq(AgrajagEngine.VERSION),
-                anyString(), anyString(), any(),
-                paramsCap.capture(),
-                eq(AgrajagEngine.NAME),
-                any(), any(), any());
+        verify(thinkProcessService)
+                .create(
+                        eq("acme"),
+                        eq("proj-1"),
+                        eq("sess-agrajag"),
+                        anyString(), // processName (UUID suffix)
+                        eq(AgrajagEngine.NAME),
+                        eq(AgrajagEngine.VERSION),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        paramsCap.capture(),
+                        eq(AgrajagEngine.NAME),
+                        any(),
+                        any(),
+                        any());
 
         Map<String, Object> params = paramsCap.getValue();
         assertThat(params)
@@ -180,24 +230,45 @@ class AgrajagSpawnerServiceTest {
 
     @Test
     void spawnDiagnosis_mergesRecipeConfigWithIncidentParams() {
-        when(sessionService.findSystemSession(any(), any(), any()))
-                .thenReturn(Optional.of(newSession("sess-agrajag")));
-        when(thinkProcessService.create(anyString(), any(), anyString(),
-                anyString(), anyString(), anyString(), any(), any(), any(),
-                any(), any(), any(), any(), any()))
+        when(sessionService.findSystemSession(any(), any(), any())).thenReturn(Optional.of(newSession("sess-agrajag")));
+        when(thinkProcessService.create(
+                        anyString(),
+                        any(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any()))
                 .thenAnswer(inv -> newProcess(inv.getArgument(3)));
 
         spawner.spawnDiagnosis(
-                "acme", "proj-1", "mcp_search",
-                ToolHealthScope.PROJECT, "proj-1",
-                "http-5xx", "alice", null);
+                "acme", "proj-1", "mcp_search", ToolHealthScope.PROJECT, "proj-1", "http-5xx", "alice", null);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> paramsCap = ArgumentCaptor.forClass(Map.class);
-        verify(thinkProcessService).create(any(), any(), any(),
-                any(), any(), any(), any(), any(), any(),
-                paramsCap.capture(),
-                any(), any(), any(), any());
+        verify(thinkProcessService)
+                .create(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        paramsCap.capture(),
+                        any(),
+                        any(),
+                        any(),
+                        any());
 
         // Without the recipe the process would carry the incident only and
         // fall back to ai.default.* — the model/probe budget must be there.
@@ -210,87 +281,111 @@ class AgrajagSpawnerServiceTest {
 
     @Test
     void spawnDiagnosis_recipeResolutionFailure_skipsSpawn() {
-        when(sessionService.findSystemSession(any(), any(), any()))
-                .thenReturn(Optional.of(newSession("sess-agrajag")));
+        when(sessionService.findSystemSession(any(), any(), any())).thenReturn(Optional.of(newSession("sess-agrajag")));
         when(recipeResolver.applyDefaulting(any(), any(), any(), any(), any()))
                 .thenThrow(new RecipeResolver.UnknownRecipeException(AgrajagEngine.NAME));
 
         spawner.spawnDiagnosis(
-                "acme", "proj-1", "mcp_search",
-                ToolHealthScope.PROJECT, "proj-1",
-                "http-5xx", "alice", null);
+                "acme", "proj-1", "mcp_search", ToolHealthScope.PROJECT, "proj-1", "http-5xx", "alice", null);
 
         // A broken recipe override means no diagnosis — never a spawn on
         // unconfigured params, which is what produced the wrong-model bug.
-        verify(thinkProcessService, never()).create(any(), any(), any(),
-                any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any());
+        verify(thinkProcessService, never())
+                .create(
+                        any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                        any());
     }
 
     @Test
     void spawnDiagnosis_omitsNoteWhenNull() {
-        when(sessionService.findSystemSession(any(), any(), any()))
-                .thenReturn(Optional.of(newSession("sess-agrajag")));
-        when(thinkProcessService.create(anyString(), any(), anyString(),
-                anyString(), anyString(), anyString(), any(), any(), any(),
-                any(), any(), any(), any(), any()))
+        when(sessionService.findSystemSession(any(), any(), any())).thenReturn(Optional.of(newSession("sess-agrajag")));
+        when(thinkProcessService.create(
+                        anyString(),
+                        any(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any()))
                 .thenAnswer(inv -> newProcess(inv.getArgument(3)));
 
         spawner.spawnDiagnosis(
-                "acme", "proj-1", "mcp_search",
-                ToolHealthScope.PROJECT, "proj-1",
-                "http-5xx", "alice", null);
+                "acme", "proj-1", "mcp_search", ToolHealthScope.PROJECT, "proj-1", "http-5xx", "alice", null);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> paramsCap = ArgumentCaptor.forClass(Map.class);
-        verify(thinkProcessService).create(any(), any(), any(),
-                any(), any(), any(), any(), any(), any(),
-                paramsCap.capture(),
-                any(), any(), any(), any());
+        verify(thinkProcessService)
+                .create(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        paramsCap.capture(),
+                        any(),
+                        any(),
+                        any(),
+                        any());
         assertThat(paramsCap.getValue()).doesNotContainKey("note");
     }
 
     @Test
     void spawnDiagnosis_swallowsSessionCreateFailure() {
-        when(sessionService.findSystemSession(any(), any(), any()))
-                .thenReturn(Optional.empty());
-        when(sessionService.create(anyString(), anyString(), anyString(),
-                anyString(), anyString(), anyString(), any(), eq(true)))
+        when(sessionService.findSystemSession(any(), any(), any())).thenReturn(Optional.empty());
+        when(sessionService.create(
+                        anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), any(), eq(true)))
                 .thenThrow(new RuntimeException("Mongo dropped"));
 
         spawner.spawnDiagnosis(
-                "acme", "proj-1", "mcp_search",
-                ToolHealthScope.PROJECT, "proj-1",
-                "http-5xx", "alice", null);
+                "acme", "proj-1", "mcp_search", ToolHealthScope.PROJECT, "proj-1", "http-5xx", "alice", null);
 
-        verify(thinkProcessService, never()).create(any(), any(), any(),
-                any(), any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any());
+        verify(thinkProcessService, never())
+                .create(
+                        any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                        any());
     }
 
     @Test
     void spawnDiagnosis_nullProjectIdYieldsEmptyString() {
         SessionDocument fresh = newSession("sess-agrajag");
-        when(sessionService.findSystemSession("acme", "",
-                AgrajagSpawnerService.AGRAJAG_SESSION_NAME))
+        when(sessionService.findSystemSession("acme", "", AgrajagSpawnerService.AGRAJAG_SESSION_NAME))
                 .thenReturn(Optional.empty())
                 .thenReturn(Optional.of(fresh));
-        when(sessionService.create(anyString(), anyString(), eq(""),
-                anyString(), anyString(), anyString(), any(), eq(true)))
+        when(sessionService.create(
+                        anyString(), anyString(), eq(""), anyString(), anyString(), anyString(), any(), eq(true)))
                 .thenReturn(fresh);
-        when(thinkProcessService.create(anyString(), any(), anyString(),
-                anyString(), anyString(), anyString(), any(), any(), any(),
-                any(), any(), any(), any(), any()))
+        when(thinkProcessService.create(
+                        anyString(),
+                        any(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any()))
                 .thenAnswer(inv -> newProcess(inv.getArgument(3)));
 
-        spawner.spawnDiagnosis(
-                "acme", null, "mcp_search",
-                ToolHealthScope.TENANT, "acme",
-                "http-5xx", "alice", null);
+        spawner.spawnDiagnosis("acme", null, "mcp_search", ToolHealthScope.TENANT, "acme", "http-5xx", "alice", null);
 
-        verify(sessionService, times(1)).create(
-                anyString(), anyString(), eq(""),
-                anyString(), anyString(), anyString(), any(), eq(true));
+        verify(sessionService, times(1))
+                .create(anyString(), anyString(), eq(""), anyString(), anyString(), anyString(), any(), eq(true));
     }
 
     private static SessionDocument newSession(String sessionId) {

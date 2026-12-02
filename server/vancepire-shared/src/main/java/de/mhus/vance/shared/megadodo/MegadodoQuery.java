@@ -46,7 +46,6 @@ public record MegadodoQuery(
 
     /** Everything of one project, newest first. */
     public static MegadodoQuery ofProject(String tenantId, @Nullable String projectId, int limit) {
-        return new MegadodoQuery(tenantId, projectId, null, null, null, null,
-                null, null, null, null, null, limit);
+        return new MegadodoQuery(tenantId, projectId, null, null, null, null, null, null, null, null, null, limit);
     }
 }

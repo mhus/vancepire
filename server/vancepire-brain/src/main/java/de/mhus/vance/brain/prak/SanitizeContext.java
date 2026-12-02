@@ -14,7 +14,4 @@ import java.util.Set;
  * cheap-path pre-filter.
  */
 public record SanitizeContext(
-        Set<String> existingTurnIds,
-        int substantialMessageCount,
-        ItemCountExpectation expectedRange) {
-}
+        Set<String> existingTurnIds, int substantialMessageCount, ItemCountExpectation expectedRange) {}

@@ -113,8 +113,11 @@ public final class JinjaCompatExtension extends AbstractExtension {
             if (lvl instanceof Number n) {
                 level = n.intValue();
             } else if (lvl instanceof String s) {
-                try { level = Integer.parseInt(s.trim()); }
-                catch (NumberFormatException ignored) { /* fall back to 2 */ }
+                try {
+                    level = Integer.parseInt(s.trim());
+                } catch (NumberFormatException ignored) {
+                    /* fall back to 2 */
+                }
             }
             if (level < 0) level = 0;
             String pad = " ".repeat(level);

@@ -28,14 +28,18 @@ public class ToolHealthCooldownDto {
     int hits;
 
     /** Last classification Agrajag assigned to this signature. */
-    @Nullable ToolHealthClassification lastClassification;
+    @Nullable
+    ToolHealthClassification lastClassification;
 
     /** Last fire time of this signature (ISO-8601 instant). */
-    @Nullable String lastTriggeredAt;
+    @Nullable
+    String lastTriggeredAt;
 
     /** Short audit string from Agrajag / pattern. */
-    @Nullable String note;
+    @Nullable
+    String note;
 
     /** Set when the cooldown is scoped to a single user (USER_PERMISSION etc.). */
-    @Nullable String userId;
+    @Nullable
+    String userId;
 }

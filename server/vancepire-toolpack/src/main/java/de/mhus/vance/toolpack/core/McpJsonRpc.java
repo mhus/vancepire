@@ -87,9 +87,12 @@ public final class McpJsonRpc {
 
     /** Sealed-ish frame hierarchy — three subtypes by JSON-RPC role. */
     public sealed interface Frame {
-        record Request(long id, String method, @Nullable Map<String, Object> params) implements Frame { }
-        record Notification(String method, @Nullable Map<String, Object> params) implements Frame { }
-        record Response(long id, @Nullable Object result, @Nullable Map<String, Object> error) implements Frame { }
+        record Request(long id, String method, @Nullable Map<String, Object> params) implements Frame {}
+
+        record Notification(String method, @Nullable Map<String, Object> params) implements Frame {}
+
+        record Response(
+                long id, @Nullable Object result, @Nullable Map<String, Object> error) implements Frame {}
     }
 
     /**
@@ -107,8 +110,13 @@ public final class McpJsonRpc {
             this.data = data;
         }
 
-        public long code() { return code; }
-        public @Nullable Object data() { return data; }
+        public long code() {
+            return code;
+        }
+
+        public @Nullable Object data() {
+            return data;
+        }
 
         public static JsonRpcException fromMap(Map<String, Object> error) {
             long code = error.get("code") instanceof Number n ? n.longValue() : -32000;

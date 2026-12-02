@@ -20,7 +20,11 @@ import org.jspecify.annotations.Nullable;
 @AllArgsConstructor
 public class ToolErrorPattern {
 
-    public enum HealthAction { NONE, MARK_UNAVAILABLE, MARK_DEGRADED }
+    public enum HealthAction {
+        NONE,
+        MARK_UNAVAILABLE,
+        MARK_DEGRADED
+    }
 
     /**
      * Special string marker on {@link #cooldown} that means "read the
@@ -31,7 +35,7 @@ public class ToolErrorPattern {
     private String id = "";
 
     private @Nullable Integer httpStatus;
-    private @Nullable int[] httpStatusRange;          // [lo, hi] inclusive
+    private @Nullable int[] httpStatusRange; // [lo, hi] inclusive
     private @Nullable List<String> exceptionTypes;
     private @Nullable List<String> bodyContains;
     private @Nullable List<String> errorCodes;

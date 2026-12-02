@@ -45,8 +45,11 @@ public class ToolHealthProjectDataHandler extends MappedProjectDataHandler {
 
     @Override
     protected Query scope(String tenantId, String projectId) {
-        return new Query(Criteria.where("tenantId").is(tenantId)
-                .and("scope").is(ToolHealthScope.PROJECT)
-                .and("scopeId").is(projectId));
+        return new Query(Criteria.where("tenantId")
+                .is(tenantId)
+                .and("scope")
+                .is(ToolHealthScope.PROJECT)
+                .and("scopeId")
+                .is(projectId));
     }
 }

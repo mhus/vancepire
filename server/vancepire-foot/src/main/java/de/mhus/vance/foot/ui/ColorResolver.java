@@ -94,30 +94,101 @@ public class ColorResolver {
         this.systemMessage = StyleParser.parse(c.getSystemMessage());
     }
 
-    public @Nullable AttributedStyle chat() { return chat; }
-    public @Nullable AttributedStyle worker() { return worker; }
-    public @Nullable AttributedStyle info() { return info; }
-    public @Nullable AttributedStyle verbose() { return verbose; }
-    public @Nullable AttributedStyle debug() { return debug; }
-    public @Nullable AttributedStyle warn() { return warn; }
-    public @Nullable AttributedStyle error() { return error; }
-    public @Nullable AttributedStyle thoughts() { return thoughts; }
-    public @Nullable AttributedStyle dim() { return dim; }
-    public @Nullable AttributedStyle notifyInfo() { return notifyInfo; }
-    public @Nullable AttributedStyle notifyWarn() { return notifyWarn; }
-    public @Nullable AttributedStyle notifyError() { return notifyError; }
-    public @Nullable AttributedStyle planBorder() { return planBorder; }
-    public @Nullable AttributedStyle planContent() { return planContent; }
-    public @Nullable AttributedStyle planDim() { return planDim; }
-    public @Nullable AttributedStyle sandboxWarn() { return sandboxWarn; }
-    public @Nullable AttributedStyle permissionWarn() { return permissionWarn; }
-    public @Nullable AttributedStyle statusBusy() { return statusBusy; }
-    public @Nullable AttributedStyle statusDim() { return statusDim; }
-    public @Nullable AttributedStyle statusContext() { return statusContext; }
-    public @Nullable AttributedStyle userEcho() { return userEcho; }
-    public @Nullable AttributedStyle completion() { return completion; }
-    public @Nullable AttributedStyle ghostText() { return ghostText; }
-    public @Nullable AttributedStyle systemMessage() { return systemMessage; }
+    public @Nullable AttributedStyle chat() {
+        return chat;
+    }
+
+    public @Nullable AttributedStyle worker() {
+        return worker;
+    }
+
+    public @Nullable AttributedStyle info() {
+        return info;
+    }
+
+    public @Nullable AttributedStyle verbose() {
+        return verbose;
+    }
+
+    public @Nullable AttributedStyle debug() {
+        return debug;
+    }
+
+    public @Nullable AttributedStyle warn() {
+        return warn;
+    }
+
+    public @Nullable AttributedStyle error() {
+        return error;
+    }
+
+    public @Nullable AttributedStyle thoughts() {
+        return thoughts;
+    }
+
+    public @Nullable AttributedStyle dim() {
+        return dim;
+    }
+
+    public @Nullable AttributedStyle notifyInfo() {
+        return notifyInfo;
+    }
+
+    public @Nullable AttributedStyle notifyWarn() {
+        return notifyWarn;
+    }
+
+    public @Nullable AttributedStyle notifyError() {
+        return notifyError;
+    }
+
+    public @Nullable AttributedStyle planBorder() {
+        return planBorder;
+    }
+
+    public @Nullable AttributedStyle planContent() {
+        return planContent;
+    }
+
+    public @Nullable AttributedStyle planDim() {
+        return planDim;
+    }
+
+    public @Nullable AttributedStyle sandboxWarn() {
+        return sandboxWarn;
+    }
+
+    public @Nullable AttributedStyle permissionWarn() {
+        return permissionWarn;
+    }
+
+    public @Nullable AttributedStyle statusBusy() {
+        return statusBusy;
+    }
+
+    public @Nullable AttributedStyle statusDim() {
+        return statusDim;
+    }
+
+    public @Nullable AttributedStyle statusContext() {
+        return statusContext;
+    }
+
+    public @Nullable AttributedStyle userEcho() {
+        return userEcho;
+    }
+
+    public @Nullable AttributedStyle completion() {
+        return completion;
+    }
+
+    public @Nullable AttributedStyle ghostText() {
+        return ghostText;
+    }
+
+    public @Nullable AttributedStyle systemMessage() {
+        return systemMessage;
+    }
 
     /**
      * Build a styled {@link AttributedStringBuilder} pre-loaded with the

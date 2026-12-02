@@ -6,11 +6,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import de.mhus.vance.api.documents.WriterRole;
 import de.mhus.vance.brain.permission.SecurityContextFactory;
 import de.mhus.vance.brain.tools.kinds.KindToolSupport;
 import de.mhus.vance.shared.document.DocumentDocument;
 import de.mhus.vance.shared.document.DocumentService;
-import de.mhus.vance.api.documents.WriterRole;
 import de.mhus.vance.toolpack.ToolInvocationContext;
 import java.util.List;
 import java.util.Map;
@@ -76,10 +76,8 @@ class DocSelectorAddressingTest {
 
         for (de.mhus.vance.toolpack.Tool t : tools) {
             @SuppressWarnings("unchecked")
-            Map<String, Object> props =
-                    (Map<String, Object>) t.paramsSchema().get("properties");
-            assertThat(props).as("%s selector", t.name())
-                    .containsKeys("path", "id", "projectId", "documentId");
+            Map<String, Object> props = (Map<String, Object>) t.paramsSchema().get("properties");
+            assertThat(props).as("%s selector", t.name()).containsKeys("path", "id", "projectId", "documentId");
             @SuppressWarnings("unchecked")
             List<String> required = (List<String>) t.paramsSchema().get("required");
             // documentId must not be required any more — path is a full
@@ -95,8 +93,7 @@ class DocSelectorAddressingTest {
         Map<String, Object> out = new DocLockSetTool(documentService, contextFactory, support)
                 .invoke(Map.of("path", "documents/notes.md", "lockedFor", List.of("AI")), CTX);
 
-        assertThat(out).containsEntry("id", DOC_ID)
-                .containsEntry("path", "documents/notes.md");
+        assertThat(out).containsEntry("id", DOC_ID).containsEntry("path", "documents/notes.md");
         assertThat(out.get("lockedFor")).isEqualTo(List.of("AI"));
     }
 
@@ -137,7 +134,8 @@ class DocSelectorAddressingTest {
         Map<String, Object> out = new DocSetSummaryTool(documentService, contextFactory, support)
                 .invoke(Map.of("path", "documents/notes.md", "summary", "Short recap."), CTX);
 
-        assertThat(out).containsEntry("id", DOC_ID)
+        assertThat(out)
+                .containsEntry("id", DOC_ID)
                 .containsEntry("path", "documents/notes.md")
                 .containsEntry("summary", "Short recap.");
     }
@@ -154,12 +152,10 @@ class DocSelectorAddressingTest {
 
     @Test
     void withIdAlias_mapsDocumentIdOntoId_butNeverOverridesAnExplicitId() {
-        assertThat(KindToolSupport.withIdAlias(Map.of("documentId", "a")))
-                .containsEntry("id", "a");
+        assertThat(KindToolSupport.withIdAlias(Map.of("documentId", "a"))).containsEntry("id", "a");
         assertThat(KindToolSupport.withIdAlias(Map.of("id", "explicit", "documentId", "legacy")))
                 .containsEntry("id", "explicit");
         // No selector at all stays untouched — loadDocument produces the error.
-        assertThat(KindToolSupport.withIdAlias(Map.of("summary", "x")))
-                .doesNotContainKey("id");
+        assertThat(KindToolSupport.withIdAlias(Map.of("summary", "x"))).doesNotContainKey("id");
     }
 }

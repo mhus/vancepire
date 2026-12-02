@@ -38,11 +38,10 @@ class UrsaHookDocumentListenerTest {
         // registered where the project actually runs — the router refreshes
         // the writing server regardless of who holds the lease.
         UrsaHookEventName sample = UrsaHookEventName.values()[0];
-        String path = UrsaHookLoader.HOOK_PATH_ROOT
-                + sample.wireName() + "/my-hook" + UrsaHookLoader.HOOK_PATH_SUFFIX;
+        String path = UrsaHookLoader.HOOK_PATH_ROOT + sample.wireName() + "/my-hook" + UrsaHookLoader.HOOK_PATH_SUFFIX;
 
-        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
-                "acme", "someone-elses-project", path, "id-1"));
+        listener.onRoutedDocumentChanged(
+                new RoutedDocumentChangedEvent.Upserted("acme", "someone-elses-project", path, "id-1"));
 
         verify(hookService, never()).refreshOne(any(), any(), any(), any());
     }
@@ -52,23 +51,19 @@ class UrsaHookDocumentListenerTest {
         // Pick any known UrsaHookEventName at runtime so the test
         // doesn't break when the enum surface evolves.
         UrsaHookEventName sample = UrsaHookEventName.values()[0];
-        String path = UrsaHookLoader.HOOK_PATH_ROOT
-                + sample.wireName() + "/my-hook" + UrsaHookLoader.HOOK_PATH_SUFFIX;
+        String path = UrsaHookLoader.HOOK_PATH_ROOT + sample.wireName() + "/my-hook" + UrsaHookLoader.HOOK_PATH_SUFFIX;
 
-        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
-                "acme", "_tenant", path, "id-1"));
+        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted("acme", "_tenant", path, "id-1"));
 
-        verify(hookService, times(1))
-                .refreshOne("acme", "_tenant", sample, "my-hook");
+        verify(hookService, times(1)).refreshOne("acme", "_tenant", sample, "my-hook");
     }
 
     @Test
     void non_hook_path_is_ignored() {
-        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
-                "acme", "mail-assistant", "documents/notes.md", "id-1"));
+        listener.onRoutedDocumentChanged(
+                new RoutedDocumentChangedEvent.Upserted("acme", "mail-assistant", "documents/notes.md", "id-1"));
 
-        verify(hookService, never())
-                .refreshOne(any(), any(), any(), any());
+        verify(hookService, never()).refreshOne(any(), any(), any(), any());
     }
 
     @Test
@@ -76,52 +71,44 @@ class UrsaHookDocumentListenerTest {
         listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
                 "acme", "_tenant", UrsaHookLoader.HOOK_PATH_ROOT + "lonely.yaml", "id-1"));
 
-        verify(hookService, never())
-                .refreshOne(any(), any(), any(), any());
+        verify(hookService, never()).refreshOne(any(), any(), any(), any());
     }
 
     @Test
     void unknown_event_wire_name_is_ignored() {
         listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
-                "acme", "_tenant",
-                UrsaHookLoader.HOOK_PATH_ROOT + "definitely.not.a.real.event/h.yaml",
-                "id-1"));
+                "acme", "_tenant", UrsaHookLoader.HOOK_PATH_ROOT + "definitely.not.a.real.event/h.yaml", "id-1"));
 
-        verify(hookService, never())
-                .refreshOne(any(), any(), any(), any());
+        verify(hookService, never()).refreshOne(any(), any(), any(), any());
     }
 
     @Test
     void delete_event_for_hook_also_triggers_refreshOne() {
         UrsaHookEventName sample = UrsaHookEventName.values()[0];
-        String path = UrsaHookLoader.HOOK_PATH_ROOT
-                + sample.wireName() + "/doomed-hook" + UrsaHookLoader.HOOK_PATH_SUFFIX;
+        String path =
+                UrsaHookLoader.HOOK_PATH_ROOT + sample.wireName() + "/doomed-hook" + UrsaHookLoader.HOOK_PATH_SUFFIX;
 
-        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Deleted(
-                "acme", "_tenant", path, "id-1"));
+        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Deleted("acme", "_tenant", path, "id-1"));
 
-        verify(hookService, times(1))
-                .refreshOne("acme", "_tenant", sample, "doomed-hook");
+        verify(hookService, times(1)).refreshOne("acme", "_tenant", sample, "doomed-hook");
     }
 
     @Test
     void service_exception_is_swallowed() {
         UrsaHookEventName sample = UrsaHookEventName.values()[0];
         doThrow(new RuntimeException("yaml broken"))
-                .when(hookService).refreshOne(eq("acme"), eq("_tenant"), eq(sample), eq("h"));
-        String path = UrsaHookLoader.HOOK_PATH_ROOT
-                + sample.wireName() + "/h" + UrsaHookLoader.HOOK_PATH_SUFFIX;
+                .when(hookService)
+                .refreshOne(eq("acme"), eq("_tenant"), eq(sample), eq("h"));
+        String path = UrsaHookLoader.HOOK_PATH_ROOT + sample.wireName() + "/h" + UrsaHookLoader.HOOK_PATH_SUFFIX;
 
         // Must not throw — the publisher must not be unwound.
-        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted(
-                "acme", "_tenant", path, "id-1"));
+        listener.onRoutedDocumentChanged(new RoutedDocumentChangedEvent.Upserted("acme", "_tenant", path, "id-1"));
     }
 
     @Test
     void parsePath_matches_pathFor_inverse() {
         UrsaHookEventName sample = UrsaHookEventName.values()[0];
-        String path = UrsaHookLoader.HOOK_PATH_ROOT
-                + sample.wireName() + "/my-hook" + UrsaHookLoader.HOOK_PATH_SUFFIX;
+        String path = UrsaHookLoader.HOOK_PATH_ROOT + sample.wireName() + "/my-hook" + UrsaHookLoader.HOOK_PATH_SUFFIX;
 
         UrsaHookLoader.ParsedPath parsed = UrsaHookLoader.parsePath(path);
 

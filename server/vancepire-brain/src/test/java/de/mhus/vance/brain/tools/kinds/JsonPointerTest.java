@@ -31,8 +31,8 @@ class JsonPointerTest {
     @Test
     void parse_splitsSegmentsAndUnescapes() {
         assertThat(JsonPointer.parse("/a/b")).containsExactly("a", "b");
-        assertThat(JsonPointer.parse("/a~1b")).containsExactly("a/b");   // ~1 -> /
-        assertThat(JsonPointer.parse("/a~0b")).containsExactly("a~b");   // ~0 -> ~
+        assertThat(JsonPointer.parse("/a~1b")).containsExactly("a/b"); // ~1 -> /
+        assertThat(JsonPointer.parse("/a~0b")).containsExactly("a~b"); // ~0 -> ~
         assertThat(JsonPointer.parse("/x//y")).containsExactly("x", "", "y");
     }
 

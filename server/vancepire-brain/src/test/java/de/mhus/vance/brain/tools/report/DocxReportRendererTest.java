@@ -33,8 +33,7 @@ class DocxReportRendererTest {
     @Test
     void render_producesValidDocxBytes() throws Exception {
         DocxReportRenderer r = new DocxReportRenderer();
-        MarkdownReportContext ctx = new MarkdownReportContext(
-                SAMPLE_MD, "Test Doc", "Tester", "tenant", "project");
+        MarkdownReportContext ctx = new MarkdownReportContext(SAMPLE_MD, "Test Doc", "Tester", "tenant", "project");
 
         byte[] bytes = r.render(ctx);
         assertThat(bytes).isNotEmpty();
@@ -46,17 +45,16 @@ class DocxReportRendererTest {
     @Test
     void render_documentLoadsAndCarriesExpectedContent() throws Exception {
         DocxReportRenderer r = new DocxReportRenderer();
-        MarkdownReportContext ctx = new MarkdownReportContext(
-                SAMPLE_MD, "Test Doc", "Tester", "tenant", "project");
+        MarkdownReportContext ctx = new MarkdownReportContext(SAMPLE_MD, "Test Doc", "Tester", "tenant", "project");
 
         byte[] bytes = r.render(ctx);
         try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(bytes))) {
             StringBuilder all = new StringBuilder();
             doc.getParagraphs().forEach(p -> all.append(p.getText()).append('\n'));
-            doc.getTables().forEach(t ->
-                    t.getRows().forEach(row ->
-                            row.getTableCells().forEach(cell ->
-                                    all.append(cell.getText()).append('\n'))));
+            doc.getTables()
+                    .forEach(t -> t.getRows()
+                            .forEach(row -> row.getTableCells()
+                                    .forEach(cell -> all.append(cell.getText()).append('\n'))));
             String text = all.toString();
             assertThat(text).contains("Main Heading");
             assertThat(text).contains("first");
@@ -70,8 +68,7 @@ class DocxReportRendererTest {
     @Test
     void render_emptyMarkdownStillProducesValidDocx() throws Exception {
         DocxReportRenderer r = new DocxReportRenderer();
-        MarkdownReportContext ctx = new MarkdownReportContext(
-                "", null, null, "tenant", "project");
+        MarkdownReportContext ctx = new MarkdownReportContext("", null, null, "tenant", "project");
         byte[] bytes = r.render(ctx);
         assertThat(bytes).isNotEmpty();
         try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(bytes))) {
@@ -83,8 +80,7 @@ class DocxReportRendererTest {
     void format_andMimeType_areCorrect() {
         DocxReportRenderer r = new DocxReportRenderer();
         assertThat(r.format()).isEqualTo("docx");
-        assertThat(r.mimeType())
-                .isEqualTo("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        assertThat(r.mimeType()).isEqualTo("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
         assertThat(r.fileExtension()).isEqualTo("docx");
     }
 }

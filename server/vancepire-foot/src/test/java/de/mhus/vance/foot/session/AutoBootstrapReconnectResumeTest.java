@@ -53,25 +53,28 @@ class AutoBootstrapReconnectResumeTest {
 
     private void stubResume(SessionResumeResponse response) throws Exception {
         when(connection.request(
-                eq(MessageType.SESSION_RESUME),
-                any(SessionResumeRequest.class),
-                eq(SessionResumeResponse.class),
-                any(Duration.class)))
+                        eq(MessageType.SESSION_RESUME),
+                        any(SessionResumeRequest.class),
+                        eq(SessionResumeResponse.class),
+                        any(Duration.class)))
                 .thenReturn(response);
     }
 
     @Test
     void reconnectResume_resumesWithTakeoverAndRebinds() throws Exception {
         stubResume(SessionResumeResponse.builder()
-                .sessionId("s1").projectId("p1").chatProcessName("chat").build());
+                .sessionId("s1")
+                .projectId("p1")
+                .chatProcessName("chat")
+                .build());
 
-        service().triggerReconnectResume(
-                new ConnectionService.ReconnectTarget("s1", "p1", "worker-x"));
+        service().triggerReconnectResume(new ConnectionService.ReconnectTarget("s1", "p1", "worker-x"));
 
         ArgumentCaptor<SessionResumeRequest> req = ArgumentCaptor.forClass(SessionResumeRequest.class);
-        verify(connection, timeout(2_000)).request(
-                eq(MessageType.SESSION_RESUME), req.capture(),
-                eq(SessionResumeResponse.class), any(Duration.class));
+        verify(connection, timeout(2_000))
+                .request(
+                        eq(MessageType.SESSION_RESUME), req.capture(),
+                        eq(SessionResumeResponse.class), any(Duration.class));
         assertThat(req.getValue().getSessionId()).isEqualTo("s1");
         assertThat(req.getValue().isTakeover()).isTrue();
 
@@ -83,10 +86,12 @@ class AutoBootstrapReconnectResumeTest {
     @Test
     void reconnectResume_fallsBackToChatProcessWhenNoActiveProcess() throws Exception {
         stubResume(SessionResumeResponse.builder()
-                .sessionId("s1").projectId("p1").chatProcessName("chat-orchestrator").build());
+                .sessionId("s1")
+                .projectId("p1")
+                .chatProcessName("chat-orchestrator")
+                .build());
 
-        service().triggerReconnectResume(
-                new ConnectionService.ReconnectTarget("s1", "p1", null));
+        service().triggerReconnectResume(new ConnectionService.ReconnectTarget("s1", "p1", null));
 
         verify(sessions, timeout(2_000)).setActiveProcess("chat-orchestrator");
     }
@@ -98,11 +103,13 @@ class AutoBootstrapReconnectResumeTest {
     @Test
     void reconnectResume_restoresBusyStateForProcessesStillRunning() throws Exception {
         stubResume(SessionResumeResponse.builder()
-                .sessionId("s1").projectId("p1").chatProcessName("chat")
-                .activeProcesses(List.of(active("running-1"))).build());
+                .sessionId("s1")
+                .projectId("p1")
+                .chatProcessName("chat")
+                .activeProcesses(List.of(active("running-1")))
+                .build());
 
-        service().triggerReconnectResume(
-                new ConnectionService.ReconnectTarget("s1", "p1", "chat"));
+        service().triggerReconnectResume(new ConnectionService.ReconnectTarget("s1", "p1", "chat"));
 
         // Waits for the line the resync itself writes, not for bind(). The
         // whole flow runs on an executor, and bind() is four statements and a
@@ -125,11 +132,13 @@ class AutoBootstrapReconnectResumeTest {
     @Test
     void reconnectResume_leavesSpinnerOffWhenNothingRuns() throws Exception {
         stubResume(SessionResumeResponse.builder()
-                .sessionId("s1").projectId("p1").chatProcessName("chat")
-                .activeProcesses(List.of()).build());
+                .sessionId("s1")
+                .projectId("p1")
+                .chatProcessName("chat")
+                .activeProcesses(List.of())
+                .build());
 
-        service().triggerReconnectResume(
-                new ConnectionService.ReconnectTarget("s1", "p1", "chat"));
+        service().triggerReconnectResume(new ConnectionService.ReconnectTarget("s1", "p1", "chat"));
 
         verify(sessions, timeout(2_000)).bind("s1", "p1");
         assertThat(busy.isBusy()).isFalse();
@@ -141,10 +150,12 @@ class AutoBootstrapReconnectResumeTest {
         // spinner then stays off, which the next turn boundary corrects —
         // an NPE on reconnect would not correct itself.
         stubResume(SessionResumeResponse.builder()
-                .sessionId("s1").projectId("p1").chatProcessName("chat").build());
+                .sessionId("s1")
+                .projectId("p1")
+                .chatProcessName("chat")
+                .build());
 
-        service().triggerReconnectResume(
-                new ConnectionService.ReconnectTarget("s1", "p1", "chat"));
+        service().triggerReconnectResume(new ConnectionService.ReconnectTarget("s1", "p1", "chat"));
 
         verify(sessions, timeout(2_000)).bind("s1", "p1");
         assertThat(busy.isBusy()).isFalse();

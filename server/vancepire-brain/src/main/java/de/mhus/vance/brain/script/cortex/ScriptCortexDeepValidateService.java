@@ -84,15 +84,10 @@ public class ScriptCortexDeepValidateService {
     private final ObjectMapper objectMapper;
 
     public ScriptDeepValidateResponse review(
-            String tenantId,
-            @Nullable String projectId,
-            String code,
-            @Nullable String sourceName) {
+            String tenantId, @Nullable String projectId, String code, @Nullable String sourceName) {
         AiChatConfig config = ChatBehaviorBuilder.resolveOne(
-                MODEL_ALIAS, tenantId, projectId, /*processId*/ null,
-                settingService, aiModelResolver);
-        AiChat chat = aiModelService.createChat(
-                config, CallAttribution.ofService(tenantId, projectId, CALLER));
+                MODEL_ALIAS, tenantId, projectId, /*processId*/ null, settingService, aiModelResolver);
+        AiChat chat = aiModelService.createChat(config, CallAttribution.ofService(tenantId, projectId, CALLER));
 
         String user = "Review the following JavaScript. Source name: `"
                 + (sourceName == null ? "draft.js" : sourceName) + "`.\n\n```js\n"
@@ -102,8 +97,11 @@ public class ScriptCortexDeepValidateService {
         try {
             reply = chat.ask(SYSTEM_PROMPT + "\n\n" + user);
         } catch (RuntimeException e) {
-            log.warn("Deep-validate LLM call failed for tenant='{}' project='{}': {}",
-                    tenantId, projectId, e.toString());
+            log.warn(
+                    "Deep-validate LLM call failed for tenant='{}' project='{}': {}",
+                    tenantId,
+                    projectId,
+                    e.toString());
             return ScriptDeepValidateResponse.builder()
                     .reviewedAtMs(System.currentTimeMillis())
                     .summary("LLM call failed: " + e.getMessage())

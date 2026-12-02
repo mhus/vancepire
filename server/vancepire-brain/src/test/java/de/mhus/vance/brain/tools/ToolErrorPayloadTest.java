@@ -29,8 +29,7 @@ class ToolErrorPayloadTest {
 
     @Test
     void payload_putsFailureBeforeHint() {
-        String json = ToolErrorPayload.json(
-                mapper, "oldText not found", "expand surrounding context");
+        String json = ToolErrorPayload.json(mapper, "oldText not found", "expand surrounding context");
 
         assertThat(json.indexOf("\"ok\"")).isLessThan(json.indexOf("\"error\""));
         assertThat(json.indexOf("\"error\"")).isLessThan(json.indexOf("\"hint\""));
@@ -44,14 +43,13 @@ class ToolErrorPayloadTest {
 
     @Test
     void payload_fromToolException_carriesItsHint() {
-        ToolException e = new ToolException(
-                "Client tool 'client_file_edit' failed", "file missing = file_read first", null);
+        ToolException e =
+                new ToolException("Client tool 'client_file_edit' failed", "file missing = file_read first", null);
 
         String json = ToolErrorPayload.json(mapper, e);
 
         assertThat(json).contains("\"hint\":\"file missing = file_read first\"");
-        assertThat(json).contains(ToolErrorPayload.FAILURE_PREFIX
-                + "Client tool 'client_file_edit' failed");
+        assertThat(json).contains(ToolErrorPayload.FAILURE_PREFIX + "Client tool 'client_file_edit' failed");
     }
 
     @Test
@@ -64,7 +62,6 @@ class ToolErrorPayloadTest {
 
     @Test
     void map_keepsOkFirstSoSkimmingModelsSeeItImmediately() {
-        assertThat(ToolErrorPayload.map("boom", "hint").keySet())
-                .containsExactly("ok", "error", "hint");
+        assertThat(ToolErrorPayload.map("boom", "hint").keySet()).containsExactly("ok", "error", "hint");
     }
 }

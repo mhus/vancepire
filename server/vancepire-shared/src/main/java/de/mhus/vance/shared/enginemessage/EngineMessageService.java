@@ -3,10 +3,10 @@ package de.mhus.vance.shared.enginemessage;
 import com.mongodb.client.result.UpdateResult;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.LinkedHashSet;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -81,8 +81,10 @@ public class EngineMessageService {
         if (existing.isPresent()) {
             EngineMessageDocument doc = existing.get();
             if (doc.getDeliveredAt() == null) {
-                Query q = Query.query(Criteria.where(F_ID).is(doc.getMessageId())
-                        .and(F_DELIVERED_AT).isNull());
+                Query q = Query.query(Criteria.where(F_ID)
+                        .is(doc.getMessageId())
+                        .and(F_DELIVERED_AT)
+                        .isNull());
                 Update u = Update.update(F_DELIVERED_AT, now);
                 UpdateResult r = mongoTemplate.updateFirst(q, u, EngineMessageDocument.class);
                 if (r.getModifiedCount() == 1) {
@@ -111,9 +113,8 @@ public class EngineMessageService {
      * the lane at the start of each turn.
      */
     public List<EngineMessageDocument> drainInbox(String targetProcessId) {
-        return repository
-                .findByTargetProcessIdAndDeliveredAtNotNullAndDrainedAtIsNullOrderByCreatedAtAsc(
-                        targetProcessId);
+        return repository.findByTargetProcessIdAndDeliveredAtNotNullAndDrainedAtIsNullOrderByCreatedAtAsc(
+                targetProcessId);
     }
 
     /**
@@ -126,8 +127,8 @@ public class EngineMessageService {
             return;
         }
         Instant now = Instant.now();
-        Query q = Query.query(Criteria.where(F_ID).in(messageIds)
-                .and(F_DRAINED_AT).isNull());
+        Query q = Query.query(
+                Criteria.where(F_ID).in(messageIds).and(F_DRAINED_AT).isNull());
         Update u = Update.update(F_DRAINED_AT, now);
         UpdateResult r = mongoTemplate.updateMulti(q, u, EngineMessageDocument.class);
         log.trace("markDrained: {} of {} messages updated", r.getModifiedCount(), messageIds.size());
@@ -144,9 +145,8 @@ public class EngineMessageService {
         if (targetProcessIds.isEmpty()) {
             return List.of();
         }
-        return repository
-                .findByTargetProcessIdInAndDeliveredAtNotNullAndDrainedAtIsNullOrderByCreatedAtAsc(
-                        targetProcessIds);
+        return repository.findByTargetProcessIdInAndDeliveredAtNotNullAndDrainedAtIsNullOrderByCreatedAtAsc(
+                targetProcessIds);
     }
 
     // ─────────────────── Lookup ───────────────────
@@ -156,16 +156,14 @@ public class EngineMessageService {
     }
 
     public long countInbox(String targetProcessId) {
-        return repository.countByTargetProcessIdAndDeliveredAtNotNullAndDrainedAtIsNull(
-                targetProcessId);
+        return repository.countByTargetProcessIdAndDeliveredAtNotNullAndDrainedAtIsNull(targetProcessId);
     }
 
     public Set<String> findPendingTargetProcessIds() {
-        Query q = Query.query(Criteria
-                .where(F_DELIVERED_AT).ne(null)
-                .and(F_DRAINED_AT).is(null));
-        List<String> distinct = mongoTemplate.findDistinct(
-                q, "targetProcessId", EngineMessageDocument.class, String.class);
+        Query q = Query.query(
+                Criteria.where(F_DELIVERED_AT).ne(null).and(F_DRAINED_AT).is(null));
+        List<String> distinct =
+                mongoTemplate.findDistinct(q, "targetProcessId", EngineMessageDocument.class, String.class);
         return new LinkedHashSet<>(distinct);
     }
 
@@ -179,13 +177,13 @@ public class EngineMessageService {
      */
     public long purgeForProcesses(Collection<String> processIds) {
         if (processIds == null || processIds.isEmpty()) return 0;
-        Query q = Query.query(new Criteria().orOperator(
-                Criteria.where("senderProcessId").in(processIds),
-                Criteria.where("targetProcessId").in(processIds)));
+        Query q = Query.query(new Criteria()
+                .orOperator(
+                        Criteria.where("senderProcessId").in(processIds),
+                        Criteria.where("targetProcessId").in(processIds)));
         long n = mongoTemplate.remove(q, EngineMessageDocument.class).getDeletedCount();
         if (n > 0) {
-            log.info("Purged {} engine message(s) for {} process(es)",
-                    n, processIds.size());
+            log.info("Purged {} engine message(s) for {} process(es)", n, processIds.size());
         }
         return n;
     }

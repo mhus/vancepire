@@ -20,19 +20,14 @@ final class DefaultProcessOrchestrator implements ProcessOrchestrator {
     private final ProcessEventEmitter eventEmitter;
 
     DefaultProcessOrchestrator(
-            ThinkProcessDocument process,
-            ThinkProcessService thinkProcessService,
-            ProcessEventEmitter eventEmitter) {
+            ThinkProcessDocument process, ThinkProcessService thinkProcessService, ProcessEventEmitter eventEmitter) {
         this.process = process;
         this.thinkProcessService = thinkProcessService;
         this.eventEmitter = eventEmitter;
     }
 
     @Override
-    public boolean notifyParent(
-            ProcessEventType type,
-            String humanSummary,
-            @Nullable Map<String, Object> payload) {
+    public boolean notifyParent(ProcessEventType type, String humanSummary, @Nullable Map<String, Object> payload) {
         String parentId = process.getParentProcessId();
         if (parentId == null) {
             return false;
@@ -42,16 +37,13 @@ final class DefaultProcessOrchestrator implements ProcessOrchestrator {
         // specific user input. Child-status-driven events go through
         // ParentNotificationListener instead, which fills the
         // attribution slot from the worker's chat history.
-        return eventEmitter.notifyParent(
-                parentId, process.getId(), type, humanSummary, payload, null);
+        return eventEmitter.notifyParent(parentId, process.getId(), type, humanSummary, payload, null);
     }
 
     @Override
     public List<ThinkProcessDocument> siblings() {
         String myId = process.getId();
-        return thinkProcessService
-                .findBySession(process.getTenantId(), process.getSessionId())
-                .stream()
+        return thinkProcessService.findBySession(process.getTenantId(), process.getSessionId()).stream()
                 .filter(p -> !Objects.equals(p.getId(), myId))
                 .toList();
     }

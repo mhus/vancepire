@@ -35,8 +35,7 @@ public class ExecutionsController {
     private final ExecutionRouter router;
     private final RequestAuthority authority;
 
-    public ExecutionsController(
-            ExecutionRegistryService registry, ExecutionRouter router, RequestAuthority authority) {
+    public ExecutionsController(ExecutionRegistryService registry, ExecutionRouter router, RequestAuthority authority) {
         this.registry = registry;
         this.router = router;
         this.authority = authority;

@@ -14,7 +14,6 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  */
 @GenerateTypeScript("megadodo")
 public enum MegadodoRefType {
-
     PROJECT,
     SESSION,
     PROCESS,

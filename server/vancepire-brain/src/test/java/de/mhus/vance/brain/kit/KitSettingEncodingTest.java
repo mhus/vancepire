@@ -61,8 +61,8 @@ class KitSettingEncodingTest {
     @Test
     void writeSetting_omitsTheDefault() {
         // So an export keeps producing byte-for-byte the file it always did.
-        String yaml = KitYamlMapper.writeSetting(new KitYamlMapper.ParsedSetting(
-                SettingType.PASSWORD, "<blob>", "a token"));
+        String yaml =
+                KitYamlMapper.writeSetting(new KitYamlMapper.ParsedSetting(SettingType.PASSWORD, "<blob>", "a token"));
 
         assertThat(yaml).doesNotContain("encoding");
     }

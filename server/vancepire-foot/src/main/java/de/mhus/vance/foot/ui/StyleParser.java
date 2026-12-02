@@ -98,17 +98,18 @@ public final class StyleParser {
             bright = true;
             base = base.substring("bright-".length());
         }
-        int idx = switch (base) {
-            case "black" -> AttributedStyle.BLACK;
-            case "red" -> AttributedStyle.RED;
-            case "green" -> AttributedStyle.GREEN;
-            case "yellow" -> AttributedStyle.YELLOW;
-            case "blue" -> AttributedStyle.BLUE;
-            case "magenta" -> AttributedStyle.MAGENTA;
-            case "cyan" -> AttributedStyle.CYAN;
-            case "white", "gray", "grey" -> AttributedStyle.WHITE;
-            default -> -2;
-        };
+        int idx =
+                switch (base) {
+                    case "black" -> AttributedStyle.BLACK;
+                    case "red" -> AttributedStyle.RED;
+                    case "green" -> AttributedStyle.GREEN;
+                    case "yellow" -> AttributedStyle.YELLOW;
+                    case "blue" -> AttributedStyle.BLUE;
+                    case "magenta" -> AttributedStyle.MAGENTA;
+                    case "cyan" -> AttributedStyle.CYAN;
+                    case "white", "gray", "grey" -> AttributedStyle.WHITE;
+                    default -> -2;
+                };
         if (idx == -2) return null;
         // "gray"/"grey" alias — map to bright-black, the conventional
         // grey rendering on every modern terminal.

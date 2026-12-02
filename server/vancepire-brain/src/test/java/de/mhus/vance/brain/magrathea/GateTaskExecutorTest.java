@@ -8,17 +8,17 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.mhus.vance.api.magrathea.MagratheaTaskType;
-import de.mhus.vance.api.magrathea.MagratheaWorkflowSource;
 import de.mhus.vance.api.inbox.Criticality;
 import de.mhus.vance.api.inbox.MaximegalonType;
+import de.mhus.vance.api.magrathea.MagratheaTaskType;
+import de.mhus.vance.api.magrathea.MagratheaWorkflowSource;
+import de.mhus.vance.shared.inbox.MaximegalonDocument;
+import de.mhus.vance.shared.inbox.MaximegalonService;
 import de.mhus.vance.shared.magrathea.MagratheaBoundsSpec;
 import de.mhus.vance.shared.magrathea.MagratheaRetrySpec;
 import de.mhus.vance.shared.magrathea.MagratheaStateSpec;
 import de.mhus.vance.shared.magrathea.MagratheaTaskService;
 import de.mhus.vance.shared.magrathea.ResolvedMagratheaWorkflow;
-import de.mhus.vance.shared.inbox.MaximegalonDocument;
-import de.mhus.vance.shared.inbox.MaximegalonService;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,8 +33,8 @@ class GateTaskExecutorTest {
     private final MagratheaTaskService taskService = mock(MagratheaTaskService.class);
     private final MagratheaTimeoutScheduler timeoutScheduler = mock(MagratheaTimeoutScheduler.class);
     private final MagratheaOwnerNotifier ownerNotifier = mock(MagratheaOwnerNotifier.class);
-    private final GateTaskExecutor executor = new GateTaskExecutor(
-            inboxService, taskService, timeoutScheduler, ownerNotifier);
+    private final GateTaskExecutor executor =
+            new GateTaskExecutor(inboxService, taskService, timeoutScheduler, ownerNotifier);
 
     @Test
     void approval_gate_creates_item_links_task_and_returns_async() {
@@ -90,8 +90,7 @@ class GateTaskExecutorTest {
 
         ArgumentCaptor<MaximegalonDocument> captor = ArgumentCaptor.captor();
         verify(inboxService).create(captor.capture());
-        assertThat(captor.getValue().getPayload())
-                .containsEntry("options", List.of("approve", "reject", "defer"));
+        assertThat(captor.getValue().getPayload()).containsEntry("options", List.of("approve", "reject", "defer"));
         assertThat(captor.getValue().getType()).isEqualTo(MaximegalonType.DECISION);
     }
 
@@ -104,8 +103,7 @@ class GateTaskExecutorTest {
 
     @Test
     void missing_title_fails() {
-        Optional<TaskOutcome> outcome = executor.execute(ctx(gateState(Map.of(
-                "kind", "APPROVAL"))));
+        Optional<TaskOutcome> outcome = executor.execute(ctx(gateState(Map.of("kind", "APPROVAL"))));
         assertThat(outcome.get().outcome()).isEqualTo(TaskCompletedEvent.OUTCOME_FAILURE);
         assertThat(outcome.get().errorMessage()).contains("title");
     }
@@ -113,7 +111,7 @@ class GateTaskExecutorTest {
     @Test
     void invalid_kind_fails() {
         Optional<TaskOutcome> outcome = executor.execute(ctx(gateState(Map.of(
-                "kind", "OUTPUT_TEXT",          // not a gate-interactive kind
+                "kind", "OUTPUT_TEXT", // not a gate-interactive kind
                 "title", "x"))));
         assertThat(outcome.get().outcome()).isEqualTo(TaskCompletedEvent.OUTCOME_FAILURE);
         assertThat(outcome.get().errorMessage()).contains("APPROVAL/DECISION/FEEDBACK");
@@ -164,20 +162,42 @@ class GateTaskExecutorTest {
         });
 
         executor.execute(new MagratheaTaskContext(
-                "acme", "proj", "r1", "task-1", "alice",
-                new ResolvedMagratheaWorkflow("noop", "", MagratheaWorkflowSource.PROJECT,
-                        null, null, null, null, "start",
-                        Map.of(), Map.of(), MagratheaBoundsSpec.empty(), List.of(), List.of()),
+                "acme",
+                "proj",
+                "r1",
+                "task-1",
+                "alice",
+                new ResolvedMagratheaWorkflow(
+                        "noop",
+                        "",
+                        MagratheaWorkflowSource.PROJECT,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "start",
+                        Map.of(),
+                        Map.of(),
+                        MagratheaBoundsSpec.empty(),
+                        List.of(),
+                        List.of()),
                 new MagratheaStateSpec(
-                        "review", MagratheaTaskType.GATE_TASK,
-                        null, /* timeoutSeconds */ 60,
-                        null, null, java.util.List.of(),
-                        Map.of(), Map.of(),
+                        "review",
+                        MagratheaTaskType.GATE_TASK,
+                        null, /* timeoutSeconds */
+                        60,
+                        null,
+                        null,
+                        java.util.List.of(),
+                        Map.of(),
+                        Map.of(),
                         List.of(),
                         MagratheaRetrySpec.none(),
                         Map.of("inbox", Map.of("kind", "APPROVAL", "title", "x"))),
-                Map.of(), Map.of(),
-                null, null));
+                Map.of(),
+                Map.of(),
+                null,
+                null));
 
         // The deadline itself is the scheduler's job (and its test) — here
         // it only matters that the gate hands it over.
@@ -210,8 +230,7 @@ class GateTaskExecutorTest {
     void inbox_create_failure_returns_failure_and_leaves_only_a_dangling_link() {
         when(inboxService.create(any())).thenThrow(new RuntimeException("dup"));
 
-        Optional<TaskOutcome> outcome = executor.execute(ctx(gateState(Map.of(
-                "kind", "APPROVAL", "title", "x"))));
+        Optional<TaskOutcome> outcome = executor.execute(ctx(gateState(Map.of("kind", "APPROVAL", "title", "x"))));
 
         assertThat(outcome.get().outcome()).isEqualTo(TaskCompletedEvent.OUTCOME_FAILURE);
         assertThat(outcome.get().errorMessage()).contains("dup");
@@ -227,8 +246,13 @@ class GateTaskExecutorTest {
         return new MagratheaStateSpec(
                 "review",
                 MagratheaTaskType.GATE_TASK,
-                null, null, null, null, java.util.List.of(),
-                Map.of(), Map.of(),
+                null,
+                null,
+                null,
+                null,
+                java.util.List.of(),
+                Map.of(),
+                Map.of(),
                 List.of(),
                 MagratheaRetrySpec.none(),
                 spec);
@@ -236,11 +260,29 @@ class GateTaskExecutorTest {
 
     private static MagratheaTaskContext ctx(MagratheaStateSpec state) {
         return new MagratheaTaskContext(
-                "acme", "proj", "r1", "task-1", "alice",
-                new ResolvedMagratheaWorkflow("noop", "", MagratheaWorkflowSource.PROJECT,
-                        null, null, null, null, "start",
-                        Map.of(), Map.of(), MagratheaBoundsSpec.empty(), List.of(), List.of()),
-                state, Map.of(), Map.of(),
-                null, null);
+                "acme",
+                "proj",
+                "r1",
+                "task-1",
+                "alice",
+                new ResolvedMagratheaWorkflow(
+                        "noop",
+                        "",
+                        MagratheaWorkflowSource.PROJECT,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "start",
+                        Map.of(),
+                        Map.of(),
+                        MagratheaBoundsSpec.empty(),
+                        List.of(),
+                        List.of()),
+                state,
+                Map.of(),
+                Map.of(),
+                null,
+                null);
     }
 }

@@ -26,21 +26,20 @@ public sealed interface RoutedDocumentChangedEvent
         permits RoutedDocumentChangedEvent.Upserted, RoutedDocumentChangedEvent.Deleted {
 
     String tenantId();
-    String projectId();
-    String path();
-    @Nullable String documentId();
 
-    record Upserted(
-            String tenantId,
-            String projectId,
-            String path,
-            String documentId)
+    String projectId();
+
+    String path();
+
+    @Nullable
+    String documentId();
+
+    record Upserted(String tenantId, String projectId, String path, String documentId)
             implements RoutedDocumentChangedEvent {}
 
     record Deleted(
             String tenantId,
             String projectId,
             String path,
-            @Nullable String documentId)
-            implements RoutedDocumentChangedEvent {}
+            @Nullable String documentId) implements RoutedDocumentChangedEvent {}
 }

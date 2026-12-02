@@ -3,6 +3,7 @@ package de.mhus.vance.brain.lease;
 import de.mhus.vance.api.insights.LeaseCounterInsightsDto;
 import de.mhus.vance.api.insights.LeaseHolderInsightsDto;
 import de.mhus.vance.api.insights.LeaseInsightsDto;
+import de.mhus.vance.shared.instance.ProcessInstance;
 import de.mhus.vance.shared.lease.LeaseCounter;
 import de.mhus.vance.shared.lease.LeaseHolderInfo;
 import de.mhus.vance.shared.lease.ResourceLeaseHolderDocument;
@@ -14,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-import de.mhus.vance.shared.instance.ProcessInstance;
 import org.springframework.stereotype.Service;
 
 /**
@@ -31,9 +31,7 @@ public class LeaseAdminService {
     private final ProcessInstance instance;
 
     public LeaseAdminService(
-            ResourceLeaseService leaseService,
-            LeaseRevocationDispatcher dispatcher,
-            ProcessInstance instance) {
+            ResourceLeaseService leaseService, LeaseRevocationDispatcher dispatcher, ProcessInstance instance) {
         this.leaseService = leaseService;
         this.dispatcher = dispatcher;
         this.instance = instance;

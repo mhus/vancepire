@@ -161,13 +161,7 @@ public class TrillianHeartbeatTick {
         // Traced every round, including the empty one: the silent path is
         // the normal one, and without a line for it there is no way to
         // tell a working heartbeat from a dead one.
-        log.trace(
-                "Trillian heartbeat loops={} adopted={} due={} quiet={} woken={}",
-                loops,
-                adopted,
-                due,
-                quiet,
-                woken);
+        log.trace("Trillian heartbeat loops={} adopted={} due={} quiet={} woken={}", loops, adopted, due, quiet, woken);
     }
 
     /**

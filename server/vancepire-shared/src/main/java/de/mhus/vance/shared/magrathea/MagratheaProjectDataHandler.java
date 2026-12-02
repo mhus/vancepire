@@ -29,9 +29,6 @@ public class MagratheaProjectDataHandler extends MappedProjectDataHandler {
 
     @Override
     protected List<Class<?>> entityTypes() {
-        return List.of(
-                MagratheaTaskDocument.class,
-                MagratheaJournalEntry.class,
-                MagratheaTimerDocument.class);
+        return List.of(MagratheaTaskDocument.class, MagratheaJournalEntry.class, MagratheaTimerDocument.class);
     }
 }

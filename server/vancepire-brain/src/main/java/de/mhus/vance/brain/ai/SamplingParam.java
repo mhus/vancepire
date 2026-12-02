@@ -32,7 +32,6 @@ import org.jspecify.annotations.Nullable;
  * error into the model YAML.
  */
 public enum SamplingParam {
-
     TEMPERATURE("temperature", "temperature"),
     TOP_P("topP", "top_p"),
     TOP_K("topK", "top_k"),

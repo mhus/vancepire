@@ -156,8 +156,7 @@ class RoleAdministrationServiceTest {
                         .name("_tenant")
                         .build()));
 
-        assertThatThrownBy(() -> administration.assignProjectRole(
-                        ADMIN, "acme", "_tenant", "bob", ProjectRole.MEMBER))
+        assertThatThrownBy(() -> administration.assignProjectRole(ADMIN, "acme", "_tenant", "bob", ProjectRole.MEMBER))
                 .isInstanceOf(RoleAssignmentException.class)
                 .hasMessageContaining("system project");
     }
@@ -169,8 +168,7 @@ class RoleAdministrationServiceTest {
                         ProjectDocument.builder().tenantId("acme").name("proj").build()));
         when(userService.existsByTenantAndName("acme", "ghost")).thenReturn(false);
 
-        assertThatThrownBy(() -> administration.assignProjectRole(
-                        ADMIN, "acme", "proj", "ghost", ProjectRole.MEMBER))
+        assertThatThrownBy(() -> administration.assignProjectRole(ADMIN, "acme", "proj", "ghost", ProjectRole.MEMBER))
                 .isInstanceOf(RoleAssignmentException.class)
                 .hasMessageContaining("ghost");
     }

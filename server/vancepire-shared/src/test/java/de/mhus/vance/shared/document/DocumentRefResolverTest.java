@@ -10,8 +10,7 @@ class DocumentRefResolverTest {
 
     private final DocumentRefResolver resolver = new DocumentRefResolver();
 
-    private final DocumentRefContext skillDir =
-            DocumentRefContext.of("proj", "_vance/skills/code-guard");
+    private final DocumentRefContext skillDir = DocumentRefContext.of("proj", "_vance/skills/code-guard");
     private final DocumentRefContext root = DocumentRefContext.root("proj");
 
     @Test
@@ -43,8 +42,7 @@ class DocumentRefResolverTest {
                 .isEqualTo(resolver.resolve("/_vance/guards/x.js", root));
         assertThat(resolver.resolve("vance://shared/a/b.js", root))
                 .isEqualTo(resolver.resolve("//shared/a/b.js", root));
-        assertThat(resolver.resolve("vance:a/b.js", skillDir))
-                .isEqualTo(resolver.resolve("a/b.js", skillDir));
+        assertThat(resolver.resolve("vance:a/b.js", skillDir)).isEqualTo(resolver.resolve("a/b.js", skillDir));
     }
 
     @Test
@@ -79,26 +77,22 @@ class DocumentRefResolverTest {
 
     @Test
     void dotDot_escapingRoot_throws() {
-        assertThatThrownBy(() -> resolver.resolve("../../x", root))
-                .isInstanceOf(DocumentRefException.class);
+        assertThatThrownBy(() -> resolver.resolve("../../x", root)).isInstanceOf(DocumentRefException.class);
     }
 
     @Test
     void blankRef_throws() {
-        assertThatThrownBy(() -> resolver.resolve("   ", root))
-                .isInstanceOf(DocumentRefException.class);
+        assertThatThrownBy(() -> resolver.resolve("   ", root)).isInstanceOf(DocumentRefException.class);
     }
 
     @Test
     void blankAuthority_throws() {
-        assertThatThrownBy(() -> resolver.resolve("///path", root))
-                .isInstanceOf(DocumentRefException.class);
+        assertThatThrownBy(() -> resolver.resolve("///path", root)).isInstanceOf(DocumentRefException.class);
     }
 
     @Test
     void fromReferrerDocument_usesParentFolder() {
-        DocumentRefContext ctx = DocumentRefContext.fromReferrerDocument(
-                "proj", "_vance/skills/code-guard/skill.yaml");
+        DocumentRefContext ctx = DocumentRefContext.fromReferrerDocument("proj", "_vance/skills/code-guard/skill.yaml");
         DocumentRef ref = resolver.resolve("guard.js", ctx);
         assertThat(ref.path()).isEqualTo("_vance/skills/code-guard/guard.js");
     }

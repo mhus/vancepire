@@ -1,10 +1,10 @@
 package de.mhus.vance.shared.ursascheduler;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -12,8 +12,8 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
 
 /**
  * The one-shot marker has no project field — the project is inside its
@@ -26,8 +26,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 class OneShotFireProjectDataHandlerTest {
 
     private final MongoTemplate mongoTemplate = mock(MongoTemplate.class);
-    private final OneShotFireProjectDataHandler handler =
-            new OneShotFireProjectDataHandler(mongoTemplate);
+    private final OneShotFireProjectDataHandler handler = new OneShotFireProjectDataHandler(mongoTemplate);
 
     @Test
     void markerId_separatesWithNul_soPartsWithSlashesCannotCollide() {
@@ -69,8 +68,11 @@ class OneShotFireProjectDataHandlerTest {
     private static void encode(org.bson.Document document) {
         org.bson.io.BasicOutputBuffer buffer = new org.bson.io.BasicOutputBuffer();
         try (org.bson.BsonBinaryWriter writer = new org.bson.BsonBinaryWriter(buffer)) {
-            new org.bson.codecs.DocumentCodec().encode(
-                    writer, document, org.bson.codecs.EncoderContext.builder().build());
+            new org.bson.codecs.DocumentCodec()
+                    .encode(
+                            writer,
+                            document,
+                            org.bson.codecs.EncoderContext.builder().build());
         }
     }
 
@@ -85,13 +87,10 @@ class OneShotFireProjectDataHandlerTest {
 
         long moved = handler.rename("acme", "p1", "p2");
 
-        ArgumentCaptor<OneShotFireDocument> saved =
-                ArgumentCaptor.forClass(OneShotFireDocument.class);
+        ArgumentCaptor<OneShotFireDocument> saved = ArgumentCaptor.forClass(OneShotFireDocument.class);
         verify(mongoTemplate).save(saved.capture());
-        assertThat(saved.getValue().getId())
-                .isEqualTo(OneShotFireDocument.markerId("acme", "p2", "nightly"));
-        assertThat(saved.getValue().getScheduledFor())
-                .isEqualTo(Instant.parse("2026-08-01T00:00:00Z"));
+        assertThat(saved.getValue().getId()).isEqualTo(OneShotFireDocument.markerId("acme", "p2", "nightly"));
+        assertThat(saved.getValue().getScheduledFor()).isEqualTo(Instant.parse("2026-08-01T00:00:00Z"));
         verify(mongoTemplate).remove(marker);
         assertThat(moved).isEqualTo(1);
     }
@@ -106,17 +105,16 @@ class OneShotFireProjectDataHandlerTest {
 
         handler.rename("acme", "p1", "p2");
 
-        ArgumentCaptor<OneShotFireDocument> saved =
-                ArgumentCaptor.forClass(OneShotFireDocument.class);
+        ArgumentCaptor<OneShotFireDocument> saved = ArgumentCaptor.forClass(OneShotFireDocument.class);
         verify(mongoTemplate).save(saved.capture());
         // Re-keyed into the current grammar, not the legacy one it came from.
-        assertThat(saved.getValue().getId())
-                .isEqualTo(OneShotFireDocument.markerId("acme", "p2", "nightly"));
+        assertThat(saved.getValue().getId()).isEqualTo(OneShotFireDocument.markerId("acme", "p2", "nightly"));
     }
 
     @Test
     void rename_skipsAMarkerWhoseIdMatchesNeitherShape() {
-        OneShotFireDocument foreign = OneShotFireDocument.builder().id("something-else").build();
+        OneShotFireDocument foreign =
+                OneShotFireDocument.builder().id("something-else").build();
         when(mongoTemplate.find(any(), any())).thenReturn(List.of(foreign));
 
         assertThat(handler.rename("acme", "p1", "p2")).isZero();

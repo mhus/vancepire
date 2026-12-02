@@ -8,7 +8,6 @@ import de.mhus.vance.toolpack.ToolException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -21,8 +20,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class HookToolSupport {
 
-    private static final Pattern NAME_PATTERN =
-            Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
+    private static final Pattern NAME_PATTERN = Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
 
     private final MegadodoService megadodoService;
     private final de.mhus.vance.brain.permission.SecurityContextFactory contextFactory;
@@ -41,9 +39,9 @@ public class HookToolSupport {
      */
     public de.mhus.vance.shared.permission.WriteActor adminSystemActor(
             String tenantId, String projectId, @org.jspecify.annotations.Nullable String userId) {
-        de.mhus.vance.shared.permission.SecurityContext subject =
-                contextFactory.forToolSubject(tenantId, userId);
-        permissionService.enforce(subject,
+        de.mhus.vance.shared.permission.SecurityContext subject = contextFactory.forToolSubject(tenantId, userId);
+        permissionService.enforce(
+                subject,
                 new de.mhus.vance.shared.permission.Resource.Project(tenantId, projectId),
                 de.mhus.vance.shared.permission.Action.ADMIN);
         return de.mhus.vance.shared.permission.WriteActor.system(subject);
@@ -56,8 +54,7 @@ public class HookToolSupport {
         }
         String norm = raw.trim().toLowerCase(java.util.Locale.ROOT);
         if (!NAME_PATTERN.matcher(norm).matches()) {
-            throw new ToolException(
-                    "name '" + raw + "' must match [a-z0-9][a-z0-9_-]{0,63}");
+            throw new ToolException("name '" + raw + "' must match [a-z0-9][a-z0-9_-]{0,63}");
         }
         return norm;
     }
@@ -86,8 +83,8 @@ public class HookToolSupport {
             m.put("tags", List.copyOf(def.tags()));
         }
         // Last-run summary from the activity feed.
-        megadodoService.latestForRef(
-                tenantId, projectId, de.mhus.vance.api.megadodo.MegadodoRefType.HOOK, def.name())
+        megadodoService
+                .latestForRef(tenantId, projectId, de.mhus.vance.api.megadodo.MegadodoRefType.HOOK, def.name())
                 .ifPresent(last -> {
                     m.put("lastRunAt", last.getTimestamp().toString());
                     if (last.getOutcome() != null) m.put("lastRunOutcome", last.getOutcome());

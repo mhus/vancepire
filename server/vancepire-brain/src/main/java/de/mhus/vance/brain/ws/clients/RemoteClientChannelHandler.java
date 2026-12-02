@@ -46,8 +46,7 @@ public class RemoteClientChannelHandler {
     private final WebSocketSender sender;
     private final ObjectMapper objectMapper;
 
-    public void handle(WebSocketSession wsSession, ConnectionContext ctx, LiveEnvelope live)
-            throws IOException {
+    public void handle(WebSocketSession wsSession, ConnectionContext ctx, LiveEnvelope live) throws IOException {
         if (live.getPayload() == null) {
             sendError(wsSession, 400, "clients-channel frame missing 'payload'");
             return;
@@ -68,9 +67,8 @@ public class RemoteClientChannelHandler {
             // ── from the CLI client ──
             case MessageType.CLIENT_ANNOUNCE -> onAnnounce(wsSession, ctx, inner);
             case MessageType.CLIENT_HEARTBEAT -> onHeartbeat(wsSession, inner);
-            case MessageType.CLIENT_OUTPUT,
-                 MessageType.CLIENT_STATE,
-                 MessageType.CLIENT_PROMPT -> onClientPush(wsSession, inner, type);
+            case MessageType.CLIENT_OUTPUT, MessageType.CLIENT_STATE, MessageType.CLIENT_PROMPT ->
+                onClientPush(wsSession, inner, type);
             // ── from a watcher ──
             case MessageType.CLIENT_LIST -> onList(wsSession, ctx);
             case MessageType.CLIENT_ATTACH -> onAttach(wsSession, ctx, inner);
@@ -116,7 +114,10 @@ public class RemoteClientChannelHandler {
         }
         // A heartbeat doubles as a state push: a watcher that is already
         // attached should see busy/uiMode change without a second frame type.
-        relay.toWatchers(client.tenantId(), client.userId(), client.clientId(),
+        relay.toWatchers(
+                client.tenantId(),
+                client.userId(),
+                client.clientId(),
                 WebSocketEnvelope.notification(MessageType.CLIENT_STATE, state));
     }
 
@@ -135,8 +136,8 @@ public class RemoteClientChannelHandler {
         RemoteClientRoster roster = RemoteClientRoster.builder()
                 .clients(registry.listFor(ctx.getTenantId(), ctx.getUserId()))
                 .build();
-        sender.sendOnChannel(wsSession, LiveChannels.CLIENTS,
-                WebSocketEnvelope.notification(MessageType.CLIENT_ROSTER, roster));
+        sender.sendOnChannel(
+                wsSession, LiveChannels.CLIENTS, WebSocketEnvelope.notification(MessageType.CLIENT_ROSTER, roster));
     }
 
     private void onAttach(WebSocketSession wsSession, ConnectionContext ctx, WebSocketEnvelope inner)
@@ -150,8 +151,8 @@ public class RemoteClientChannelHandler {
             return;
         }
         relay.attachWatcher(wsSession, ctx, req.getClientId());
-        relay.toClient(ctx.getTenantId(), ctx.getUserId(), req.getClientId(),
-                stamped(req, ctx, MessageType.CLIENT_ATTACH));
+        relay.toClient(
+                ctx.getTenantId(), ctx.getUserId(), req.getClientId(), stamped(req, ctx, MessageType.CLIENT_ATTACH));
     }
 
     private void onDetach(WebSocketSession wsSession, ConnectionContext ctx, WebSocketEnvelope inner)
@@ -168,8 +169,8 @@ public class RemoteClientChannelHandler {
             return;
         }
         relay.detachWatcher(wsSession, req.getClientId());
-        relay.toClient(ctx.getTenantId(), ctx.getUserId(), req.getClientId(),
-                stamped(req, ctx, MessageType.CLIENT_DETACH));
+        relay.toClient(
+                ctx.getTenantId(), ctx.getUserId(), req.getClientId(), stamped(req, ctx, MessageType.CLIENT_DETACH));
     }
 
     /**
@@ -182,11 +183,13 @@ public class RemoteClientChannelHandler {
      * sender-supplied value would also let one watcher unsubscribe another.
      */
     private WebSocketEnvelope stamped(RemoteAttachRequest req, ConnectionContext ctx, String type) {
-        return WebSocketEnvelope.notification(type, RemoteAttachRequest.builder()
-                .clientId(req.getClientId())
-                .sinceSeq(req.getSinceSeq())
-                .watcherId(ctx.getEditorId())
-                .build());
+        return WebSocketEnvelope.notification(
+                type,
+                RemoteAttachRequest.builder()
+                        .clientId(req.getClientId())
+                        .sinceSeq(req.getSinceSeq())
+                        .watcherId(ctx.getEditorId())
+                        .build());
     }
 
     private void onInput(WebSocketSession wsSession, ConnectionContext ctx, WebSocketEnvelope inner)
@@ -221,8 +224,7 @@ public class RemoteClientChannelHandler {
      * the right answer to give: the existence of somebody else's laptop is not
      * information this channel owes anyone.
      */
-    private boolean authorize(WebSocketSession wsSession, ConnectionContext ctx, String clientId)
-            throws IOException {
+    private boolean authorize(WebSocketSession wsSession, ConnectionContext ctx, String clientId) throws IOException {
         if (registry.owns(ctx.getTenantId(), ctx.getUserId(), clientId)) {
             return true;
         }
@@ -243,9 +245,9 @@ public class RemoteClientChannelHandler {
     }
 
     private void sendError(WebSocketSession wsSession, int code, String message) throws IOException {
-        ErrorData err = ErrorData.builder().errorCode(code).errorMessage(message).build();
-        sender.sendOnChannel(wsSession, LiveChannels.CLIENTS,
-                WebSocketEnvelope.notification(MessageType.ERROR, err));
+        ErrorData err =
+                ErrorData.builder().errorCode(code).errorMessage(message).build();
+        sender.sendOnChannel(wsSession, LiveChannels.CLIENTS, WebSocketEnvelope.notification(MessageType.ERROR, err));
     }
 
     private static boolean isBlank(@Nullable String s) {

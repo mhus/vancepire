@@ -42,21 +42,16 @@ class RoleBootstrapTest {
     void grantProjectAdmin_storesProjectAdmin() {
         bootstrap.grantProjectAdmin("acme", "proj", "alice");
 
-        verify(assignments)
-                .setProjectRole(
-                        "acme", "proj", "alice", ProjectRole.ADMIN, RoleBootstrap.CREATED_BY);
+        verify(assignments).setProjectRole("acme", "proj", "alice", ProjectRole.ADMIN, RoleBootstrap.CREATED_BY);
     }
 
     @Test
     void grantProjectMember_seedsMember() {
-        when(assignments.find("acme", RoleScopeType.PROJECT, "proj", AGENT))
-                .thenReturn(Optional.empty());
+        when(assignments.find("acme", RoleScopeType.PROJECT, "proj", AGENT)).thenReturn(Optional.empty());
 
         bootstrap.grantProjectMember("acme", "proj", AGENT);
 
-        verify(assignments)
-                .setProjectRole(
-                        "acme", "proj", AGENT, ProjectRole.MEMBER, RoleBootstrap.CREATED_BY);
+        verify(assignments).setProjectRole("acme", "proj", AGENT, ProjectRole.MEMBER, RoleBootstrap.CREATED_BY);
     }
 
     @Test
@@ -66,9 +61,7 @@ class RoleBootstrapTest {
 
         bootstrap.grantProjectMember("acme", "proj", AGENT);
 
-        verify(assignments)
-                .setProjectRole(
-                        "acme", "proj", AGENT, ProjectRole.MEMBER, RoleBootstrap.CREATED_BY);
+        verify(assignments).setProjectRole("acme", "proj", AGENT, ProjectRole.MEMBER, RoleBootstrap.CREATED_BY);
     }
 
     @Test

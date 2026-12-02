@@ -13,5 +13,4 @@ public record LoginRequest(
         String tenant,
         String username,
         @Nullable String project,
-        String password) {
-}
+        String password) {}

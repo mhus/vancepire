@@ -63,7 +63,8 @@ public class SessionDuplicationService {
     private final MemoryService memoryService;
 
     /** Outcome of a duplicate: business id + resolved title of the copy. */
-    public record DuplicateResult(String newSessionId, @Nullable String title) {}
+    public record DuplicateResult(
+            String newSessionId, @Nullable String title) {}
 
     /**
      * Duplicates {@code sessionId}. The caller (controller) has already
@@ -75,9 +76,9 @@ public class SessionDuplicationService {
      * @throws IllegalArgumentException when the source session is missing
      */
     public DuplicateResult duplicate(String sessionId, @Nullable String newTitle) {
-        SessionDocument source = sessionService.findBySessionId(sessionId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Session not found: " + sessionId));
+        SessionDocument source = sessionService
+                .findBySessionId(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("Session not found: " + sessionId));
 
         SessionDocument copy = sessionService.createCopy(source, newTitle);
         String tenantId = source.getTenantId();
@@ -86,19 +87,23 @@ public class SessionDuplicationService {
 
         String sourceChatProcId = source.getChatProcessId();
         if (sourceChatProcId == null || sourceChatProcId.isBlank()) {
-            log.info("Duplicated session '{}' → '{}' with no chat memory "
+            log.info(
+                    "Duplicated session '{}' → '{}' with no chat memory "
                             + "(source never bootstrapped a chat process)",
-                    sessionId, newSessionId);
+                    sessionId,
+                    newSessionId);
             return new DuplicateResult(newSessionId, copy.getTitle());
         }
 
         Optional<ThinkProcessDocument> newChatProc =
-                thinkProcessService.duplicateProcessIntoSession(
-                        sourceChatProcId, newSessionId, newProjectId);
+                thinkProcessService.duplicateProcessIntoSession(sourceChatProcId, newSessionId, newProjectId);
         if (newChatProc.isEmpty() || newChatProc.get().getId() == null) {
-            log.warn("Session '{}' chatProcessId='{}' resolves to no process; "
+            log.warn(
+                    "Session '{}' chatProcessId='{}' resolves to no process; "
                             + "copy '{}' created without chat memory",
-                    sessionId, sourceChatProcId, newSessionId);
+                    sessionId,
+                    sourceChatProcId,
+                    newSessionId);
             return new DuplicateResult(newSessionId, copy.getTitle());
         }
         String newChatProcId = newChatProc.get().getId();
@@ -106,8 +111,7 @@ public class SessionDuplicationService {
 
         // Read source conversation once; the chat process is the only one
         // in scope, so history + session/process-scoped memory suffice.
-        List<ChatMessageDocument> srcMessages =
-                chatMessageService.history(tenantId, sessionId, sourceChatProcId);
+        List<ChatMessageDocument> srcMessages = chatMessageService.history(tenantId, sessionId, sourceChatProcId);
         List<MemoryDocument> srcMemories = new ArrayList<>();
         for (MemoryDocument m : memoryService.listBySession(tenantId, sessionId)) {
             String pid = m.getThinkProcessId();
@@ -116,16 +120,18 @@ public class SessionDuplicationService {
             }
         }
 
-        Map<String, String> msgIdMap =
-                copyMessages(srcMessages, newSessionId, newChatProcId);
-        Map<String, String> memIdMap = copyMemories(
-                srcMemories, newSessionId, newProjectId, sourceChatProcId,
-                newChatProcId, msgIdMap);
+        Map<String, String> msgIdMap = copyMessages(srcMessages, newSessionId, newChatProcId);
+        Map<String, String> memIdMap =
+                copyMemories(srcMemories, newSessionId, newProjectId, sourceChatProcId, newChatProcId, msgIdMap);
         rebindArchivedMemory(srcMessages, msgIdMap, memIdMap);
         rebindSupersedeChains(srcMemories, memIdMap);
 
-        log.info("Duplicated session '{}' → '{}' (messages={}, memories={})",
-                sessionId, newSessionId, msgIdMap.size(), memIdMap.size());
+        log.info(
+                "Duplicated session '{}' → '{}' (messages={}, memories={})",
+                sessionId,
+                newSessionId,
+                msgIdMap.size(),
+                memIdMap.size());
         return new DuplicateResult(newSessionId, copy.getTitle());
     }
 
@@ -137,8 +143,7 @@ public class SessionDuplicationService {
      * an old→new message-id map (input order preserved by the insert).
      */
     private Map<String, String> copyMessages(
-            List<ChatMessageDocument> srcMessages,
-            String newSessionId, String newChatProcId) {
+            List<ChatMessageDocument> srcMessages, String newSessionId, String newChatProcId) {
         if (srcMessages.isEmpty()) return Map.of();
         List<ChatMessageDocument> copies = new ArrayList<>(srcMessages.size());
         for (ChatMessageDocument m : srcMessages) {
@@ -176,14 +181,15 @@ public class SessionDuplicationService {
      */
     private Map<String, String> copyMemories(
             List<MemoryDocument> srcMemories,
-            String newSessionId, String newProjectId,
-            String sourceChatProcId, String newChatProcId,
+            String newSessionId,
+            String newProjectId,
+            String sourceChatProcId,
+            String newChatProcId,
             Map<String, String> msgIdMap) {
         if (srcMemories.isEmpty()) return Map.of();
         List<MemoryDocument> copies = new ArrayList<>(srcMemories.size());
         for (MemoryDocument m : srcMemories) {
-            String newProcId = sourceChatProcId.equals(m.getThinkProcessId())
-                    ? newChatProcId : null;
+            String newProcId = sourceChatProcId.equals(m.getThinkProcessId()) ? newChatProcId : null;
             List<String> refs = new ArrayList<>();
             for (String ref : m.getSourceRefs()) {
                 String mapped = msgIdMap.get(ref);
@@ -220,8 +226,7 @@ public class SessionDuplicationService {
      * of scope stay active (unarchived).
      */
     private void rebindArchivedMemory(
-            List<ChatMessageDocument> srcMessages,
-            Map<String, String> msgIdMap, Map<String, String> memIdMap) {
+            List<ChatMessageDocument> srcMessages, Map<String, String> msgIdMap, Map<String, String> memIdMap) {
         Map<String, List<String>> byNewMemory = new LinkedHashMap<>();
         for (ChatMessageDocument m : srcMessages) {
             String oldMem = m.getArchivedInMemoryId();
@@ -241,8 +246,7 @@ public class SessionDuplicationService {
      * memories so the {@code activeBy*} queries return the same active
      * summary as in the source.
      */
-    private void rebindSupersedeChains(
-            List<MemoryDocument> srcMemories, Map<String, String> memIdMap) {
+    private void rebindSupersedeChains(List<MemoryDocument> srcMemories, Map<String, String> memIdMap) {
         for (MemoryDocument m : srcMemories) {
             String oldSup = m.getSupersededByMemoryId();
             if (oldSup == null) continue;

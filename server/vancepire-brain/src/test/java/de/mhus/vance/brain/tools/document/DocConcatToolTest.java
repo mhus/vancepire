@@ -8,11 +8,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.mhus.vance.brain.tools.eddie.EddieContext;
-import de.mhus.vance.toolpack.ToolException;
-import de.mhus.vance.toolpack.ToolInvocationContext;
 import de.mhus.vance.shared.document.DocumentDocument;
 import de.mhus.vance.shared.document.DocumentService;
 import de.mhus.vance.shared.project.ProjectDocument;
+import de.mhus.vance.toolpack.ToolException;
+import de.mhus.vance.toolpack.ToolInvocationContext;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,17 +62,14 @@ class DocConcatToolTest {
                 "Marvin verlor seine Schrauben.\n\nSie waren weg, restlos.\n\nNiemand hatte sie gesehen.");
 
         Map<String, Object> params = new LinkedHashMap<>();
-        params.put("sources", List.of(
-                "essay/chapters/01-anfang.md",
-                "essay/chapters/02-mitte.md",
-                "essay/chapters/03-ende.md"));
+        params.put(
+                "sources",
+                List.of("essay/chapters/01-anfang.md", "essay/chapters/02-mitte.md", "essay/chapters/03-ende.md"));
         params.put("target", "essay/final-essay.md");
 
         Map<String, Object> out = tool.invoke(params, ctx);
 
-        assertThat(out)
-                .containsEntry("path", "essay/final-essay.md")
-                .containsEntry("id", created.getId());
+        assertThat(out).containsEntry("path", "essay/final-essay.md").containsEntry("id", created.getId());
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> sources = (List<Map<String, Object>>) out.get("sources");
         assertThat(sources).hasSize(3);
@@ -99,15 +96,19 @@ class DocConcatToolTest {
         when(created.getPath()).thenReturn("out.md");
         when(created.getSize()).thenReturn(20L);
         when(documentService.createText(
-                eq(TENANT), eq(PROJECT), eq("out.md"),
-                eq("Combined"), any(),
-                contentCaptor.capture(), eq(USER), any()))
+                        eq(TENANT),
+                        eq(PROJECT),
+                        eq("out.md"),
+                        eq("Combined"),
+                        any(),
+                        contentCaptor.capture(),
+                        eq(USER),
+                        any()))
                 .thenReturn(created);
 
         tool.invoke(params, ctx);
 
-        assertThat(contentCaptor.getValue())
-                .isEqualTo("[HEADER]\n---\nAaa\n---\nBbb\n---\n[FOOTER]");
+        assertThat(contentCaptor.getValue()).isEqualTo("[HEADER]\n---\nAaa\n---\nBbb\n---\n[FOOTER]");
     }
 
     @Test
@@ -133,8 +134,7 @@ class DocConcatToolTest {
 
     @Test
     void missingSourceDocumentSurfacesAsToolException() {
-        when(documentService.findByPath(TENANT, PROJECT, "ghost.md"))
-                .thenReturn(Optional.empty());
+        when(documentService.findByPath(TENANT, PROJECT, "ghost.md")).thenReturn(Optional.empty());
 
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("sources", List.of("ghost.md"));
@@ -152,8 +152,7 @@ class DocConcatToolTest {
         DocumentDocument doc = mock(DocumentDocument.class);
         when(doc.getPath()).thenReturn(path);
         when(doc.getTenantId()).thenReturn(TENANT);
-        when(documentService.findByPath(TENANT, PROJECT, path))
-                .thenReturn(Optional.of(doc));
+        when(documentService.findByPath(TENANT, PROJECT, path)).thenReturn(Optional.of(doc));
         when(documentService.readContent(doc)).thenReturn(text);
     }
 
@@ -164,8 +163,7 @@ class DocConcatToolTest {
         when(created.getPath()).thenReturn(targetPath);
         when(created.getSize()).thenReturn((long) expectedContent.length());
         when(documentService.createText(
-                eq(TENANT), eq(PROJECT), eq(targetPath),
-                any(), any(), eq(expectedContent), eq(USER), any()))
+                        eq(TENANT), eq(PROJECT), eq(targetPath), any(), any(), eq(expectedContent), eq(USER), any()))
                 .thenReturn(created);
         return created;
     }

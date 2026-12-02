@@ -62,16 +62,13 @@ public class GeminiToolCodeMessageParser implements MessageParser {
     public static final String NAME = "gemini-tool-code";
 
     /** A fenced block whose info string starts with {@code tool_code}. */
-    private static final Pattern FENCE = Pattern.compile(
-            "(?s)```+[ \\t]*tool_code[^\\n]*\\n(.*?)```+");
+    private static final Pattern FENCE = Pattern.compile("(?s)```+[ \\t]*tool_code[^\\n]*\\n(.*?)```+");
 
     /** A bare {@code tool_code:} line (optionally a markdown bullet). */
-    private static final Pattern MARKER_LINE = Pattern.compile(
-            "(?m)^[ \\t]*(?:[-*][ \\t]*)?tool_code:[ \\t]*(.+)$");
+    private static final Pattern MARKER_LINE = Pattern.compile("(?m)^[ \\t]*(?:[-*][ \\t]*)?tool_code:[ \\t]*(.+)$");
 
     /** A tool-name identifier immediately followed by an opening paren. */
-    private static final Pattern CALL_START = Pattern.compile(
-            "([a-z_][a-z0-9_]*)[ \\t]*\\(");
+    private static final Pattern CALL_START = Pattern.compile("([a-z_][a-z0-9_]*)[ \\t]*\\(");
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -121,8 +118,10 @@ public class GeminiToolCodeMessageParser implements MessageParser {
             return raw;
         }
         record("synthesized");
-        log.debug("GeminiToolCodeMessageParser: synthesized {} tool_call(s): {}",
-                synthesized.size(), synthesized.stream().map(ToolExecutionRequest::name).toList());
+        log.debug(
+                "GeminiToolCodeMessageParser: synthesized {} tool_call(s): {}",
+                synthesized.size(),
+                synthesized.stream().map(ToolExecutionRequest::name).toList());
         return rebuildResponse(raw, AiMessage.from(synthesized));
     }
 
@@ -170,13 +169,22 @@ public class GeminiToolCodeMessageParser implements MessageParser {
         for (int i = openIdx; i < s.length(); i++) {
             char c = s.charAt(i);
             if (inStr) {
-                if (c == '\\') { i++; continue; }
+                if (c == '\\') {
+                    i++;
+                    continue;
+                }
                 if (c == quote) inStr = false;
                 continue;
             }
-            if (c == '"' || c == '\'') { inStr = true; quote = c; continue; }
+            if (c == '"' || c == '\'') {
+                inStr = true;
+                quote = c;
+                continue;
+            }
             if (c == '(') depth++;
-            else if (c == ')') { if (--depth == 0) return i; }
+            else if (c == ')') {
+                if (--depth == 0) return i;
+            }
         }
         return -1;
     }
@@ -215,20 +223,41 @@ public class GeminiToolCodeMessageParser implements MessageParser {
             char c = body.charAt(i);
             if (inStr) {
                 out.append(c);
-                if (c == '\\' && i + 1 < body.length()) { out.append(body.charAt(i + 1)); i += 2; continue; }
+                if (c == '\\' && i + 1 < body.length()) {
+                    out.append(body.charAt(i + 1));
+                    i += 2;
+                    continue;
+                }
                 if (c == quote) inStr = false;
                 i++;
                 continue;
             }
-            if (c == '"' || c == '\'') { inStr = true; quote = c; out.append(c); i++; continue; }
-            if (c == '(' || c == '[' || c == '{') { depth++; out.append(c); i++; continue; }
-            if (c == ')' || c == ']' || c == '}') { depth--; out.append(c); i++; continue; }
+            if (c == '"' || c == '\'') {
+                inStr = true;
+                quote = c;
+                out.append(c);
+                i++;
+                continue;
+            }
+            if (c == '(' || c == '[' || c == '{') {
+                depth++;
+                out.append(c);
+                i++;
+                continue;
+            }
+            if (c == ')' || c == ']' || c == '}') {
+                depth--;
+                out.append(c);
+                i++;
+                continue;
+            }
             if (depth == 0 && Character.isJavaIdentifierStart(c)) {
                 int j = i;
                 while (j < body.length() && Character.isJavaIdentifierPart(body.charAt(j))) j++;
                 int k = j;
                 while (k < body.length() && body.charAt(k) == ' ') k++;
-                if (k < body.length() && body.charAt(k) == '='
+                if (k < body.length()
+                        && body.charAt(k) == '='
                         && (k + 1 >= body.length() || body.charAt(k + 1) != '=')) {
                     out.append('"').append(body, i, j).append("\":");
                     i = k + 1;
@@ -254,8 +283,7 @@ public class GeminiToolCodeMessageParser implements MessageParser {
 
     private void record(String outcome) {
         if (metrics == null) return;
-        metrics.counter("vance.llm.message_parser",
-                        "parser", NAME, "outcome", outcome)
+        metrics.counter("vance.llm.message_parser", "parser", NAME, "outcome", outcome)
                 .increment();
     }
 

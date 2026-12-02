@@ -52,22 +52,37 @@ public class FootDaemonToolFactory implements ToolFactory {
     private static final Map<String, Object> PARAMETERS_SCHEMA = Map.of(
             "type", "object",
             "required", List.of("daemonName"),
-            "properties", Map.of(
-                    "daemonName", Map.of("type", "string",
-                            "description", "project-unique daemon identifier"),
-                    "exposedTools", Map.of("type", "array",
-                            "items", Map.of("type", "string"),
-                            "description", "optional whitelist of sub-tool names; "
-                                    + "when set, only listed tools are surfaced"),
-                    "timeoutSeconds", Map.of("type", "integer",
-                            "description", "per-invocation upper bound (default "
-                                    + DEFAULT_TIMEOUT_SECONDS + "s)")));
+            "properties",
+                    Map.of(
+                            "daemonName", Map.of("type", "string", "description", "project-unique daemon identifier"),
+                            "exposedTools",
+                                    Map.of(
+                                            "type",
+                                            "array",
+                                            "items",
+                                            Map.of("type", "string"),
+                                            "description",
+                                            "optional whitelist of sub-tool names; "
+                                                    + "when set, only listed tools are surfaced"),
+                            "timeoutSeconds",
+                                    Map.of(
+                                            "type",
+                                            "integer",
+                                            "description",
+                                            "per-invocation upper bound (default " + DEFAULT_TIMEOUT_SECONDS + "s)")));
 
     private final DaemonRegistry daemonRegistry;
     private final DaemonToolInvoker daemonToolInvoker;
 
-    @Override public String typeId() { return TYPE_ID; }
-    @Override public Map<String, Object> parametersSchema() { return PARAMETERS_SCHEMA; }
+    @Override
+    public String typeId() {
+        return TYPE_ID;
+    }
+
+    @Override
+    public Map<String, Object> parametersSchema() {
+        return PARAMETERS_SCHEMA;
+    }
 
     @Override
     public Collection<Tool> create(ServerToolDocument document) {
@@ -75,10 +90,8 @@ public class FootDaemonToolFactory implements ToolFactory {
     }
 
     @Override
-    public Collection<Tool> create(
-            ServerToolDocument document, @Nullable ToolInvocationContext ctx) {
-        Map<String, Object> params = document.getParameters() == null
-                ? Map.of() : document.getParameters();
+    public Collection<Tool> create(ServerToolDocument document, @Nullable ToolInvocationContext ctx) {
+        Map<String, Object> params = document.getParameters() == null ? Map.of() : document.getParameters();
         Object daemonNameRaw = params.get("daemonName");
         if (!(daemonNameRaw instanceof String dn) || dn.isBlank()) {
             throw new IllegalArgumentException(
@@ -87,8 +100,8 @@ public class FootDaemonToolFactory implements ToolFactory {
         Set<String> whitelist = stringSet(params.get("exposedTools"));
         int timeoutSeconds = intOr(params.get("timeoutSeconds"), DEFAULT_TIMEOUT_SECONDS);
 
-        DaemonRegistry.DaemonKey key = new DaemonRegistry.DaemonKey(
-                document.getTenantId(), document.getProjectId(), dn.trim());
+        DaemonRegistry.DaemonKey key =
+                new DaemonRegistry.DaemonKey(document.getTenantId(), document.getProjectId(), dn.trim());
 
         // Offline daemon → no sub-tools surfaced. A future discovery pass
         // after register() (or the registry's stale-sweep dropping the
@@ -97,8 +110,7 @@ public class FootDaemonToolFactory implements ToolFactory {
         // flicker; invoke-time the proxy distinguishes online from stale.
         var refOpt = daemonRegistry.find(key);
         if (refOpt.isEmpty()) {
-            log.debug("FootDaemonToolFactory '{}' daemon='{}' offline — no sub-tools",
-                    document.getName(), key);
+            log.debug("FootDaemonToolFactory '{}' daemon='{}' offline — no sub-tools", document.getName(), key);
             return List.of();
         }
         DaemonRegistry.DaemonRef ref = refOpt.get();
@@ -113,21 +125,35 @@ public class FootDaemonToolFactory implements ToolFactory {
             String subToolName = e.getKey();
             if (!whitelist.isEmpty() && !whitelist.contains(subToolName)) continue;
             out.add(new DaemonProxyTool(
-                    document.getName(), subToolName, e.getValue(),
-                    key, labels, primary, deferred, promptHint,
+                    document.getName(),
+                    subToolName,
+                    e.getValue(),
+                    key,
+                    labels,
+                    primary,
+                    deferred,
+                    promptHint,
                     Duration.ofSeconds(timeoutSeconds)));
         }
-        log.info("FootDaemonToolFactory '{}' tenant='{}' project='{}' daemon='{}'{} produced {}/{} tools",
-                document.getName(), document.getTenantId(), document.getProjectId(),
-                key.daemonName(), ref.stale() ? " (stale)" : "",
-                out.size(), manifest.size());
+        log.info(
+                "FootDaemonToolFactory '{}' tenant='{}' project='{}' daemon='{}'{} produced {}/{} tools",
+                document.getName(),
+                document.getTenantId(),
+                document.getProjectId(),
+                key.daemonName(),
+                ref.stale() ? " (stale)" : "",
+                out.size(),
+                manifest.size());
         return out;
     }
 
     private static int intOr(@Nullable Object v, int fallback) {
         if (v instanceof Number n) return n.intValue();
         if (v instanceof String s && !s.isBlank()) {
-            try { return Integer.parseInt(s.trim()); } catch (NumberFormatException ignored) {}
+            try {
+                return Integer.parseInt(s.trim());
+            } catch (NumberFormatException ignored) {
+            }
         }
         return fallback;
     }
@@ -161,10 +187,15 @@ public class FootDaemonToolFactory implements ToolFactory {
         private final Duration timeout;
 
         DaemonProxyTool(
-                String packName, String subToolName, ToolSpec spec,
+                String packName,
+                String subToolName,
+                ToolSpec spec,
                 DaemonRegistry.DaemonKey daemonKey,
-                Set<String> labels, boolean primary, boolean deferred,
-                String promptHint, Duration timeout) {
+                Set<String> labels,
+                boolean primary,
+                boolean deferred,
+                String promptHint,
+                Duration timeout) {
             this.fullName = packName + ToolFactory.PACK_SEPARATOR + subToolName;
             this.spec = spec;
             this.daemonKey = daemonKey;
@@ -175,15 +206,36 @@ public class FootDaemonToolFactory implements ToolFactory {
             this.timeout = timeout;
         }
 
-        @Override public String name() { return fullName; }
-        @Override public String description() {
+        @Override
+        public String name() {
+            return fullName;
+        }
+
+        @Override
+        public String description() {
             String d = spec.getDescription();
             return d == null ? "" : d;
         }
-        @Override public boolean primary() { return primary; }
-        @Override public boolean deferred() { return deferred; }
-        @Override public Set<String> labels() { return labels; }
-        @Override public String promptHint() { return promptHint; }
+
+        @Override
+        public boolean primary() {
+            return primary;
+        }
+
+        @Override
+        public boolean deferred() {
+            return deferred;
+        }
+
+        @Override
+        public Set<String> labels() {
+            return labels;
+        }
+
+        @Override
+        public String promptHint() {
+            return promptHint;
+        }
 
         @Override
         public Map<String, Object> paramsSchema() {

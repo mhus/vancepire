@@ -55,45 +55,48 @@ class MemoryContextLoaderReadStateDedupTest {
         languageResolver = mock(LanguageResolver.class);
         readStateService = mock(ReadStateService.class);
         memoryService = mock(MemoryService.class);
-        when(memoryService.activeByProcessAndKind(
-                anyString(), anyString(), eq(MemoryKind.ARCHIVED_CHAT)))
+        when(memoryService.activeByProcessAndKind(anyString(), anyString(), eq(MemoryKind.ARCHIVED_CHAT)))
                 .thenReturn(List.of());
         thinkProcessService = mock(ThinkProcessService.class);
         // RAG auto-inject isn't relevant for these read-state dedup
         // tests — pass an empty ObjectProvider so the getIfAvailable()
         // call inside composeBlock returns null.
-        org.springframework.beans.factory.ObjectProvider<
-                de.mhus.vance.brain.rag.RagAutoInjectService> noRag =
+        org.springframework.beans.factory.ObjectProvider<de.mhus.vance.brain.rag.RagAutoInjectService> noRag =
                 new org.springframework.beans.factory.ObjectProvider<>() {
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getObject() {
                         throw new UnsupportedOperationException();
                     }
+
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getObject(Object... args) {
                         throw new UnsupportedOperationException();
                     }
+
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getIfAvailable() {
                         return null;
                     }
+
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getIfUnique() {
                         return null;
                     }
                 };
         loader = new MemoryContextLoader(
-                settingService, sessionService, documentService,
-                languageResolver, readStateService, noRag, memoryService,
+                settingService,
+                sessionService,
+                documentService,
+                languageResolver,
+                readStateService,
+                noRag,
+                memoryService,
                 thinkProcessService);
 
         // Empty defaults — only the bits each test sets are populated.
-        when(settingService.findByPrefixCascade(any(), any(), any(), any()))
-                .thenReturn(Map.of());
-        when(languageResolver.findChatLanguage(any(), any(), any(), any()))
-                .thenReturn(null);
-        when(languageResolver.findContentLanguage(any(), any(), any()))
-                .thenReturn(null);
+        when(settingService.findByPrefixCascade(any(), any(), any(), any())).thenReturn(Map.of());
+        when(languageResolver.findChatLanguage(any(), any(), any(), any())).thenReturn(null);
+        when(languageResolver.findContentLanguage(any(), any(), any())).thenReturn(null);
     }
 
     // ─── Agent doc (cascade) ────────────────────────────────────────────
@@ -104,23 +107,23 @@ class MemoryContextLoaderReadStateDedupTest {
         bindSessionToProject(p, "proj-1");
         String body = "# Agent rules\nDo helpful work.";
         when(documentService.lookupCascade("acme", "proj-1", "agent.md"))
-                .thenReturn(Optional.of(new LookupResult(
-                        "agent.md", body, LookupResult.Source.PROJECT, null)));
+                .thenReturn(Optional.of(new LookupResult("agent.md", body, LookupResult.Source.PROJECT, null)));
         // First turn: cache miss.
-        when(readStateService.hasFresh(eq(p), anyString(), anyString()))
-                .thenReturn(false);
+        when(readStateService.hasFresh(eq(p), anyString(), anyString())).thenReturn(false);
 
         String block = loader.composeBlock(p);
 
-        assertThat(block).contains("## Agent Notes (agent.md)")
-                         .contains("Do helpful work")
-                         .doesNotContain(MemoryContextLoader.DEDUP_AGENT_STUB);
-        verify(readStateService).recordRead(
-                eq(p),
-                eq(MemoryContextLoader.AGENT_DOC_KEY_PREFIX + "proj-1:agent.md"),
-                anyString(),
-                anyBoolean(),
-                anyLong());
+        assertThat(block)
+                .contains("## Agent Notes (agent.md)")
+                .contains("Do helpful work")
+                .doesNotContain(MemoryContextLoader.DEDUP_AGENT_STUB);
+        verify(readStateService)
+                .recordRead(
+                        eq(p),
+                        eq(MemoryContextLoader.AGENT_DOC_KEY_PREFIX + "proj-1:agent.md"),
+                        anyString(),
+                        anyBoolean(),
+                        anyLong());
     }
 
     @Test
@@ -129,21 +132,19 @@ class MemoryContextLoaderReadStateDedupTest {
         bindSessionToProject(p, "proj-1");
         String body = "# Agent rules\nDo helpful work.";
         when(documentService.lookupCascade("acme", "proj-1", "agent.md"))
-                .thenReturn(Optional.of(new LookupResult(
-                        "agent.md", body, LookupResult.Source.PROJECT, null)));
+                .thenReturn(Optional.of(new LookupResult("agent.md", body, LookupResult.Source.PROJECT, null)));
         // Same hash already in read-state.
-        when(readStateService.hasFresh(eq(p), anyString(), anyString()))
-                .thenReturn(true);
+        when(readStateService.hasFresh(eq(p), anyString(), anyString())).thenReturn(true);
 
         String block = loader.composeBlock(p);
 
-        assertThat(block).contains("## Agent Notes (agent.md)")
-                         .contains(MemoryContextLoader.DEDUP_AGENT_STUB)
-                         .doesNotContain("Do helpful work");
+        assertThat(block)
+                .contains("## Agent Notes (agent.md)")
+                .contains(MemoryContextLoader.DEDUP_AGENT_STUB)
+                .doesNotContain("Do helpful work");
         // Crucially: NO recordRead on the dedup path — that would
         // just push duplicates into the LRU.
-        verify(readStateService, never()).recordRead(
-                any(), any(), any(), anyBoolean(), anyLong());
+        verify(readStateService, never()).recordRead(any(), any(), any(), anyBoolean(), anyLong());
     }
 
     @Test
@@ -156,16 +157,13 @@ class MemoryContextLoaderReadStateDedupTest {
         bindSessionToProject(p, "proj-1");
         String newBody = "# Agent rules v2\nNew instructions.";
         when(documentService.lookupCascade("acme", "proj-1", "agent.md"))
-                .thenReturn(Optional.of(new LookupResult(
-                        "agent.md", newBody, LookupResult.Source.PROJECT, null)));
-        when(readStateService.hasFresh(eq(p), anyString(), anyString()))
-                .thenReturn(false);
+                .thenReturn(Optional.of(new LookupResult("agent.md", newBody, LookupResult.Source.PROJECT, null)));
+        when(readStateService.hasFresh(eq(p), anyString(), anyString())).thenReturn(false);
 
         String block = loader.composeBlock(p);
 
         assertThat(block).contains("New instructions");
-        verify(readStateService).recordRead(
-                eq(p), anyString(), anyString(), anyBoolean(), anyLong());
+        verify(readStateService).recordRead(eq(p), anyString(), anyString(), anyBoolean(), anyLong());
     }
 
     @Test
@@ -173,14 +171,12 @@ class MemoryContextLoaderReadStateDedupTest {
         ThinkProcessDocument p = process();
         bindSessionToProject(p, "proj-1");
         when(documentService.lookupCascade("acme", "proj-1", "agent.md"))
-                .thenReturn(Optional.of(new LookupResult(
-                        "agent.md", "", LookupResult.Source.PROJECT, null)));
+                .thenReturn(Optional.of(new LookupResult("agent.md", "", LookupResult.Source.PROJECT, null)));
 
         String block = loader.composeBlock(p);
 
         assertThat(block).contains("## Agent Notes");
-        verify(readStateService, never()).recordRead(
-                any(), any(), any(), anyBoolean(), anyLong());
+        verify(readStateService, never()).recordRead(any(), any(), any(), anyBoolean(), anyLong());
         verify(readStateService, never()).hasFresh(any(), any(), any());
     }
 
@@ -189,10 +185,9 @@ class MemoryContextLoaderReadStateDedupTest {
         ThinkProcessDocument p = process();
         bindSessionToProject(p, "team-alpha");
         when(documentService.lookupCascade("acme", "team-alpha", "notes/agent.md"))
-                .thenReturn(Optional.of(new LookupResult(
-                        "notes/agent.md", "content", LookupResult.Source.PROJECT, null)));
-        when(readStateService.hasFresh(eq(p), anyString(), anyString()))
-                .thenReturn(false);
+                .thenReturn(
+                        Optional.of(new LookupResult("notes/agent.md", "content", LookupResult.Source.PROJECT, null)));
+        when(readStateService.hasFresh(eq(p), anyString(), anyString())).thenReturn(false);
         // Pin agentDocument param to the nested path.
         Map<String, Object> params = new LinkedHashMap<>();
         params.put(MemoryContextLoader.AGENT_DOC_PARAM, "notes/agent.md");
@@ -200,10 +195,13 @@ class MemoryContextLoaderReadStateDedupTest {
 
         loader.composeBlock(p);
 
-        verify(readStateService).recordRead(
-                eq(p),
-                eq(MemoryContextLoader.AGENT_DOC_KEY_PREFIX + "team-alpha:notes/agent.md"),
-                anyString(), anyBoolean(), anyLong());
+        verify(readStateService)
+                .recordRead(
+                        eq(p),
+                        eq(MemoryContextLoader.AGENT_DOC_KEY_PREFIX + "team-alpha:notes/agent.md"),
+                        anyString(),
+                        anyBoolean(),
+                        anyLong());
     }
 
     // ─── Client agent doc (session-uploaded) ────────────────────────────
@@ -213,22 +211,24 @@ class MemoryContextLoaderReadStateDedupTest {
         ThinkProcessDocument p = process();
         enableClientAgentDoc(p);
         bindSession(p);
-        SessionDocument session = sessionWithClientDoc(
-                "sess-42", "/home/user/foo/CLAUDE.md", "# Local rules\nstay terse.");
-        when(sessionService.findBySessionId("sess-42"))
-                .thenReturn(Optional.of(session));
-        when(readStateService.hasFresh(eq(p), anyString(), anyString()))
-                .thenReturn(false);
+        SessionDocument session =
+                sessionWithClientDoc("sess-42", "/home/user/foo/CLAUDE.md", "# Local rules\nstay terse.");
+        when(sessionService.findBySessionId("sess-42")).thenReturn(Optional.of(session));
+        when(readStateService.hasFresh(eq(p), anyString(), anyString())).thenReturn(false);
 
         String block = loader.composeBlock(p);
 
-        assertThat(block).contains("from client: /home/user/foo/CLAUDE.md")
-                         .contains("stay terse")
-                         .doesNotContain(MemoryContextLoader.DEDUP_CLIENT_AGENT_STUB);
-        verify(readStateService).recordRead(
-                eq(p),
-                eq(MemoryContextLoader.CLIENT_AGENT_DOC_KEY_PREFIX + "sess-42"),
-                anyString(), anyBoolean(), anyLong());
+        assertThat(block)
+                .contains("from client: /home/user/foo/CLAUDE.md")
+                .contains("stay terse")
+                .doesNotContain(MemoryContextLoader.DEDUP_CLIENT_AGENT_STUB);
+        verify(readStateService)
+                .recordRead(
+                        eq(p),
+                        eq(MemoryContextLoader.CLIENT_AGENT_DOC_KEY_PREFIX + "sess-42"),
+                        anyString(),
+                        anyBoolean(),
+                        anyLong());
     }
 
     @Test
@@ -236,20 +236,18 @@ class MemoryContextLoaderReadStateDedupTest {
         ThinkProcessDocument p = process();
         enableClientAgentDoc(p);
         bindSession(p);
-        SessionDocument session = sessionWithClientDoc(
-                "sess-42", "/home/user/foo/CLAUDE.md", "# Local rules\nstay terse.");
-        when(sessionService.findBySessionId("sess-42"))
-                .thenReturn(Optional.of(session));
-        when(readStateService.hasFresh(eq(p), anyString(), anyString()))
-                .thenReturn(true);
+        SessionDocument session =
+                sessionWithClientDoc("sess-42", "/home/user/foo/CLAUDE.md", "# Local rules\nstay terse.");
+        when(sessionService.findBySessionId("sess-42")).thenReturn(Optional.of(session));
+        when(readStateService.hasFresh(eq(p), anyString(), anyString())).thenReturn(true);
 
         String block = loader.composeBlock(p);
 
-        assertThat(block).contains("from client:")
-                         .contains(MemoryContextLoader.DEDUP_CLIENT_AGENT_STUB)
-                         .doesNotContain("stay terse");
-        verify(readStateService, never()).recordRead(
-                any(), any(), any(), anyBoolean(), anyLong());
+        assertThat(block)
+                .contains("from client:")
+                .contains(MemoryContextLoader.DEDUP_CLIENT_AGENT_STUB)
+                .doesNotContain("stay terse");
+        verify(readStateService, never()).recordRead(any(), any(), any(), anyBoolean(), anyLong());
     }
 
     @Test
@@ -272,13 +270,12 @@ class MemoryContextLoaderReadStateDedupTest {
         ThinkProcessDocument p = process();
         bindSessionToProject(p, "proj-1");
         when(documentService.lookupCascade("acme", "proj-1", "agent.md"))
-                .thenReturn(Optional.of(new LookupResult(
-                        "agent.md", "content", LookupResult.Source.PROJECT, null)));
-        when(readStateService.hasFresh(eq(p), anyString(), anyString()))
-                .thenReturn(false);
+                .thenReturn(Optional.of(new LookupResult("agent.md", "content", LookupResult.Source.PROJECT, null)));
+        when(readStateService.hasFresh(eq(p), anyString(), anyString())).thenReturn(false);
         // Pathological: recordRead throws. The prompt must still build.
         org.mockito.Mockito.doThrow(new RuntimeException("mongo down"))
-                .when(readStateService).recordRead(any(), any(), any(), anyBoolean(), anyLong());
+                .when(readStateService)
+                .recordRead(any(), any(), any(), anyBoolean(), anyLong());
 
         String block = loader.composeBlock(p);
 
@@ -314,14 +311,12 @@ class MemoryContextLoaderReadStateDedupTest {
     }
 
     private static void enableClientAgentDoc(ThinkProcessDocument p) {
-        Map<String, Object> params = new LinkedHashMap<>(
-                p.getEngineParams() == null ? Map.of() : p.getEngineParams());
+        Map<String, Object> params = new LinkedHashMap<>(p.getEngineParams() == null ? Map.of() : p.getEngineParams());
         params.put(MemoryContextLoader.USE_CLIENT_AGENT_DOC_PARAM, true);
         p.setEngineParams(params);
     }
 
-    private static SessionDocument sessionWithClientDoc(
-            String sessionId, String path, String content) {
+    private static SessionDocument sessionWithClientDoc(String sessionId, String path, String content) {
         return SessionDocument.builder()
                 .sessionId(sessionId)
                 .projectId("proj-1")

@@ -88,12 +88,10 @@ class ChatMessageServiceFindByIdsTest {
 
     @Test
     void multiProcessOverload_emptyProcessSet_returnsEmpty() {
-        List<ChatMessageDocument> out =
-                service.findByIds("t", Set.of(), Set.of("m-1"));
+        List<ChatMessageDocument> out = service.findByIds("t", Set.of(), Set.of("m-1"));
 
         assertThat(out).isEmpty();
-        verify(mongoTemplate, org.mockito.Mockito.never())
-                .find(any(Query.class), eq(ChatMessageDocument.class));
+        verify(mongoTemplate, org.mockito.Mockito.never()).find(any(Query.class), eq(ChatMessageDocument.class));
     }
 
     @Test

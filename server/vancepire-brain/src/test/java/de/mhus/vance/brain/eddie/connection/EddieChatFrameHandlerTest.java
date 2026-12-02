@@ -16,11 +16,11 @@ import de.mhus.vance.api.ws.WebSocketEnvelope;
 import de.mhus.vance.brain.eddie.triage.OutputTriageService;
 import de.mhus.vance.brain.events.ClientEventPublisher;
 import de.mhus.vance.brain.thinkengine.ProcessEventEmitter;
-import de.mhus.vance.shared.thinkprocess.WorkerLinkSnapshot;
 import de.mhus.vance.shared.thinkprocess.PendingMessageDocument;
 import de.mhus.vance.shared.thinkprocess.PendingMessageType;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
+import de.mhus.vance.shared.thinkprocess.WorkerLinkSnapshot;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -49,8 +49,7 @@ class EddieChatFrameHandlerTest {
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     private final EddieChatFrameHandler handler = new EddieChatFrameHandler(
-            triage, thinkProcessService, objectMapper, pool, publisher, eventEmitter,
-            chatMessageService);
+            triage, thinkProcessService, objectMapper, pool, publisher, eventEmitter, chatMessageService);
 
     @Test
     void assistantMessage_runsTriage_andPersistsSummary_andForwardsVerbatim() {
@@ -65,14 +64,16 @@ class EddieChatFrameHandlerTest {
             return d;
         });
 
-        handler.onChatFrame(envelope(MessageType.CHAT_MESSAGE_APPENDED,
-                ChatMessageAppendedData.builder()
-                        .chatMessageId("cm-1")
-                        .thinkProcessId("w-1")
-                        .processName("arthur")
-                        .role(ChatRole.ASSISTANT)
-                        .content("Tests sind grün.")
-                        .build()),
+        handler.onChatFrame(
+                envelope(
+                        MessageType.CHAT_MESSAGE_APPENDED,
+                        ChatMessageAppendedData.builder()
+                                .chatMessageId("cm-1")
+                                .thinkProcessId("w-1")
+                                .processName("arthur")
+                                .role(ChatRole.ASSISTANT)
+                                .content("Tests sind grün.")
+                                .build()),
                 link);
 
         // Heuristic on short prose under voice-mode → VERBATIM/LOW with
@@ -84,10 +85,8 @@ class EddieChatFrameHandlerTest {
         verify(thinkProcessService).upsertWorkerLink(eq("eddie-1"), eq(link));
 
         // Deterministic VERBATIM forward to Eddie's session.
-        ArgumentCaptor<ChatMessageAppendedData> forwarded =
-                ArgumentCaptor.forClass(ChatMessageAppendedData.class);
-        verify(publisher).publish(eq("eddie-sess"),
-                eq(MessageType.CHAT_MESSAGE_APPENDED), forwarded.capture());
+        ArgumentCaptor<ChatMessageAppendedData> forwarded = ArgumentCaptor.forClass(ChatMessageAppendedData.class);
+        verify(publisher).publish(eq("eddie-sess"), eq(MessageType.CHAT_MESSAGE_APPENDED), forwarded.capture());
         assertThat(forwarded.getValue().getThinkProcessId()).isEqualTo("eddie-1");
         assertThat(forwarded.getValue().getProcessName()).isEqualTo("eddie");
         assertThat(forwarded.getValue().getContent()).isEqualTo("Tests sind grün.");
@@ -121,25 +120,24 @@ class EddieChatFrameHandlerTest {
         WorkerLinkSnapshot link = link("w-1");
         when(pool.findEddieIdForWorker("w-1")).thenReturn(Optional.of("eddie-1"));
         when(thinkProcessService.findById("eddie-1")).thenReturn(Optional.of(eddie("eddie-1")));
-        when(thinkProcessService.appendPending(eq("eddie-1"), any(), eq("w-1")))
-                .thenReturn(true);
+        when(thinkProcessService.appendPending(eq("eddie-1"), any(), eq("w-1"))).thenReturn(true);
 
         String midLength = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ".repeat(4);
-        handler.onChatFrame(envelope(MessageType.CHAT_MESSAGE_APPENDED,
-                ChatMessageAppendedData.builder()
-                        .role(ChatRole.ASSISTANT)
-                        .content(midLength)
-                        .build()),
+        handler.onChatFrame(
+                envelope(
+                        MessageType.CHAT_MESSAGE_APPENDED,
+                        ChatMessageAppendedData.builder()
+                                .role(ChatRole.ASSISTANT)
+                                .content(midLength)
+                                .build()),
                 link);
 
         // No verbatim forward — non-VERBATIM branch.
-        verify(publisher, never())
-                .publish(eq("eddie-sess"), eq(MessageType.CHAT_MESSAGE_APPENDED), any());
+        verify(publisher, never()).publish(eq("eddie-sess"), eq(MessageType.CHAT_MESSAGE_APPENDED), any());
 
         // The pending PROCESS_EVENT must carry the worker's source-id
         // so Eddie's prompt block can resolve <process-event sourceProcessId="...">.
-        ArgumentCaptor<PendingMessageDocument> pending =
-                ArgumentCaptor.forClass(PendingMessageDocument.class);
+        ArgumentCaptor<PendingMessageDocument> pending = ArgumentCaptor.forClass(PendingMessageDocument.class);
         verify(thinkProcessService).appendPending(eq("eddie-1"), pending.capture(), eq("w-1"));
         assertThat(pending.getValue().getType()).isEqualTo(PendingMessageType.PROCESS_EVENT);
         assertThat(pending.getValue().getSourceProcessId()).isEqualTo("w-1");
@@ -158,21 +156,21 @@ class EddieChatFrameHandlerTest {
         WorkerLinkSnapshot link = link("w-1");
         when(pool.findEddieIdForWorker("w-1")).thenReturn(Optional.of("eddie-1"));
         when(thinkProcessService.findById("eddie-1")).thenReturn(Optional.of(eddie("eddie-1")));
-        when(thinkProcessService.appendPending(eq("eddie-1"), any(), eq("w-1")))
-                .thenReturn(true);
+        when(thinkProcessService.appendPending(eq("eddie-1"), any(), eq("w-1"))).thenReturn(true);
 
         String midLength = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ".repeat(4);
-        handler.onChatFrame(envelope(MessageType.CHAT_MESSAGE_APPENDED,
-                ChatMessageAppendedData.builder()
-                        .role(ChatRole.ASSISTANT)
-                        .content(midLength)
-                        .build()),
+        handler.onChatFrame(
+                envelope(
+                        MessageType.CHAT_MESSAGE_APPENDED,
+                        ChatMessageAppendedData.builder()
+                                .role(ChatRole.ASSISTANT)
+                                .content(midLength)
+                                .build()),
                 link);
 
         // Snapshot is updated, but no forward (the LLM reformulates next turn).
         verify(thinkProcessService).upsertWorkerLink(eq("eddie-1"), eq(link));
-        verify(publisher, never())
-                .publish(eq("eddie-sess"), eq(MessageType.CHAT_MESSAGE_APPENDED), any());
+        verify(publisher, never()).publish(eq("eddie-sess"), eq(MessageType.CHAT_MESSAGE_APPENDED), any());
     }
 
     @Test
@@ -183,11 +181,13 @@ class EddieChatFrameHandlerTest {
         when(pool.findEddieIdForWorker("w-orphan")).thenReturn(Optional.empty());
 
         String midLength = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. ".repeat(4);
-        handler.onChatFrame(envelope(MessageType.CHAT_MESSAGE_APPENDED,
-                ChatMessageAppendedData.builder()
-                        .role(ChatRole.ASSISTANT)
-                        .content(midLength)
-                        .build()),
+        handler.onChatFrame(
+                envelope(
+                        MessageType.CHAT_MESSAGE_APPENDED,
+                        ChatMessageAppendedData.builder()
+                                .role(ChatRole.ASSISTANT)
+                                .content(midLength)
+                                .build()),
                 link);
 
         verify(thinkProcessService, never()).appendPending(any(), any(), any());
@@ -198,11 +198,13 @@ class EddieChatFrameHandlerTest {
     void streamChunkFrame_isIgnored() {
         WorkerLinkSnapshot link = link("w-1");
 
-        handler.onChatFrame(envelope(MessageType.CHAT_MESSAGE_STREAM_CHUNK,
-                ChatMessageAppendedData.builder()
-                        .role(ChatRole.ASSISTANT)
-                        .content("partial...")
-                        .build()),
+        handler.onChatFrame(
+                envelope(
+                        MessageType.CHAT_MESSAGE_STREAM_CHUNK,
+                        ChatMessageAppendedData.builder()
+                                .role(ChatRole.ASSISTANT)
+                                .content("partial...")
+                                .build()),
                 link);
 
         assertThat(link.getTriageSummary()).isNull();
@@ -213,11 +215,13 @@ class EddieChatFrameHandlerTest {
     void userRoleFrame_isIgnored_evenIfAppended() {
         WorkerLinkSnapshot link = link("w-1");
 
-        handler.onChatFrame(envelope(MessageType.CHAT_MESSAGE_APPENDED,
-                ChatMessageAppendedData.builder()
-                        .role(ChatRole.USER)
-                        .content("Eddie's own input echoed back")
-                        .build()),
+        handler.onChatFrame(
+                envelope(
+                        MessageType.CHAT_MESSAGE_APPENDED,
+                        ChatMessageAppendedData.builder()
+                                .role(ChatRole.USER)
+                                .content("Eddie's own input echoed back")
+                                .build()),
                 link);
 
         assertThat(link.getTriageSummary()).isNull();
@@ -228,11 +232,13 @@ class EddieChatFrameHandlerTest {
     void emptyContent_isIgnored() {
         WorkerLinkSnapshot link = link("w-1");
 
-        handler.onChatFrame(envelope(MessageType.CHAT_MESSAGE_APPENDED,
-                ChatMessageAppendedData.builder()
-                        .role(ChatRole.ASSISTANT)
-                        .content("")
-                        .build()),
+        handler.onChatFrame(
+                envelope(
+                        MessageType.CHAT_MESSAGE_APPENDED,
+                        ChatMessageAppendedData.builder()
+                                .role(ChatRole.ASSISTANT)
+                                .content("")
+                                .build()),
                 link);
 
         assertThat(link.getTriageSummary()).isNull();
@@ -244,11 +250,13 @@ class EddieChatFrameHandlerTest {
         WorkerLinkSnapshot link = link("w-orphan");
         when(pool.findEddieIdForWorker("w-orphan")).thenReturn(Optional.empty());
 
-        handler.onChatFrame(envelope(MessageType.CHAT_MESSAGE_APPENDED,
-                ChatMessageAppendedData.builder()
-                        .role(ChatRole.ASSISTANT)
-                        .content("plan vorgelegt")
-                        .build()),
+        handler.onChatFrame(
+                envelope(
+                        MessageType.CHAT_MESSAGE_APPENDED,
+                        ChatMessageAppendedData.builder()
+                                .role(ChatRole.ASSISTANT)
+                                .content("plan vorgelegt")
+                                .build()),
                 link);
 
         // In-memory snapshot still got the triage summary so a render

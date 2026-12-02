@@ -11,11 +11,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.mhus.vance.shared.document.DocumentArchiveService;
-import de.mhus.vance.shared.document.DocumentArchiveService.ArchiveOrphanCandidate;
-import de.mhus.vance.shared.document.DocumentStorageReferenceSource;
 import de.mhus.vance.shared.document.ArchiveStorageReferenceSource;
+import de.mhus.vance.shared.document.DocumentArchiveService;
 import de.mhus.vance.shared.document.DocumentService;
+import de.mhus.vance.shared.document.DocumentStorageReferenceSource;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
@@ -44,7 +43,8 @@ class StorageOrphanCleanupServiceTest {
         storageService = mock(StorageService.class);
         // The two sources a brain contributes — the behaviour this test
         // covered before they were pluggable.
-        service = new StorageOrphanCleanupService(storageService,
+        service = new StorageOrphanCleanupService(
+                storageService,
                 List.of(
                         new DocumentStorageReferenceSource(documentService),
                         new ArchiveStorageReferenceSource(archiveService)));
@@ -70,8 +70,7 @@ class StorageOrphanCleanupServiceTest {
 
         service.sweepOnce(now, grace, 100);
 
-        verify(storageService).forEachFinalStorageIdOlderThan(
-                eq(now.minus(grace)), eq(100), any());
+        verify(storageService).forEachFinalStorageIdOlderThan(eq(now.minus(grace)), eq(100), any());
     }
 
     @Test
@@ -83,17 +82,17 @@ class StorageOrphanCleanupServiceTest {
 
     private void feedStorageBatch(String... batch) {
         doAnswer(inv -> {
-            @SuppressWarnings("unchecked")
-            Consumer<List<String>> handler = inv.getArgument(2);
-            if (batch.length > 0) handler.accept(List.of(batch));
-            return null;
-        }).when(storageService).forEachFinalStorageIdOlderThan(any(), anyInt(), any());
+                    @SuppressWarnings("unchecked")
+                    Consumer<List<String>> handler = inv.getArgument(2);
+                    if (batch.length > 0) handler.accept(List.of(batch));
+                    return null;
+                })
+                .when(storageService)
+                .forEachFinalStorageIdOlderThan(any(), anyInt(), any());
         // Default the reference-lookups to "nothing referenced" so individual
         // tests can override only the side they care about.
-        when(documentService.findReferencedStorageIds(any(Collection.class)))
-                .thenReturn(Set.of());
-        when(archiveService.findReferencedStorageIds(any(Collection.class)))
-                .thenReturn(Set.of());
+        when(documentService.findReferencedStorageIds(any(Collection.class))).thenReturn(Set.of());
+        when(archiveService.findReferencedStorageIds(any(Collection.class))).thenReturn(Set.of());
     }
 
     // ── Leitplanken der pluggable Quellen ────────────────────────────
@@ -104,8 +103,7 @@ class StorageOrphanCleanupServiceTest {
         // would delete every blob. It never means that — it means this
         // deployment wired no source. The kit store reusing this storage
         // is exactly that case.
-        StorageOrphanCleanupService bare =
-                new StorageOrphanCleanupService(storageService, List.of());
+        StorageOrphanCleanupService bare = new StorageOrphanCleanupService(storageService, List.of());
 
         assertThat(bare.checkOrphanStorageBatch(List.of("sid-1", "sid-2"))).isZero();
         verify(storageService, never()).delete(any());
@@ -127,8 +125,8 @@ class StorageOrphanCleanupServiceTest {
                 return "broken";
             }
         };
-        StorageOrphanCleanupService withBroken = new StorageOrphanCleanupService(storageService,
-                List.of(new DocumentStorageReferenceSource(documentService), broken));
+        StorageOrphanCleanupService withBroken = new StorageOrphanCleanupService(
+                storageService, List.of(new DocumentStorageReferenceSource(documentService), broken));
 
         assertThatThrownBy(() -> withBroken.checkOrphanStorageBatch(List.of("sid-1")))
                 .isInstanceOf(IllegalStateException.class)
@@ -148,10 +146,11 @@ class StorageOrphanCleanupServiceTest {
         };
         when(documentService.findReferencedStorageIds(any())).thenReturn(Set.of());
         when(archiveService.findReferencedStorageIds(any())).thenReturn(Set.of());
-        StorageOrphanCleanupService mixed = new StorageOrphanCleanupService(storageService,
-                List.of(new DocumentStorageReferenceSource(documentService), releases));
+        StorageOrphanCleanupService mixed = new StorageOrphanCleanupService(
+                storageService, List.of(new DocumentStorageReferenceSource(documentService), releases));
 
-        assertThat(mixed.checkOrphanStorageBatch(List.of("sid-release", "sid-loose"))).isEqualTo(1);
+        assertThat(mixed.checkOrphanStorageBatch(List.of("sid-release", "sid-loose")))
+                .isEqualTo(1);
         verify(storageService).delete("sid-loose");
         verify(storageService, never()).delete("sid-release");
     }

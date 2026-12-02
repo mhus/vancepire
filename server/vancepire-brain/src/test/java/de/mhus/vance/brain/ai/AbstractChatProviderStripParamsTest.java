@@ -49,14 +49,19 @@ class AbstractChatProviderStripParamsTest {
         AiChatOptions options = AiChatOptions.defaults();
         assertThat(options.getTemperature()).isNotNull();
 
-        AiChatOptions stripped = AbstractChatProvider.stripUnsupportedParams(
-                options, model(Set.of(SamplingParam.TEMPERATURE)));
+        AiChatOptions stripped =
+                AbstractChatProvider.stripUnsupportedParams(options, model(Set.of(SamplingParam.TEMPERATURE)));
 
         assertThat(stripped.getTemperature()).isNull();
     }
 
     private static ModelInfo model(Set<SamplingParam> unsupported) {
-        return new ModelInfo("openai", "test-model", 128_000, 4096, ModelSize.LARGE,
+        return new ModelInfo(
+                "openai",
+                "test-model",
+                128_000,
+                4096,
+                ModelSize.LARGE,
                 Set.of(),
                 ModelInfo.DEFAULT_TIMEOUT_SECONDS,
                 ModelInfo.DEFAULT_ACTION_LOOP_CORRECTIONS,

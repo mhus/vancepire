@@ -31,11 +31,28 @@ class ClientToolServiceScriptGateTest {
         toolRan = new AtomicBoolean(false);
 
         ClientTool execTool = new ClientTool() {
-            @Override public String name() { return "client_exec_run"; }
-            @Override public String description() { return "run"; }
-            @Override public boolean primary() { return true; }
-            @Override public Map<String, Object> paramsSchema() { return Map.of(); }
-            @Override public Map<String, Object> invoke(Map<String, Object> params) {
+            @Override
+            public String name() {
+                return "client_exec_run";
+            }
+
+            @Override
+            public String description() {
+                return "run";
+            }
+
+            @Override
+            public boolean primary() {
+                return true;
+            }
+
+            @Override
+            public Map<String, Object> paramsSchema() {
+                return Map.of();
+            }
+
+            @Override
+            public Map<String, Object> invoke(Map<String, Object> params) {
                 toolRan.set(true);
                 return Map.of("ran", true);
             }
@@ -54,11 +71,9 @@ class ClientToolServiceScriptGateTest {
     @Test
     void invokeFromScript_deniedByPolicy_throwsAndDoesNotRun() {
         when(security.permit(eq("client_exec_run"), any())).thenReturn(false);
-        when(security.denyReason(eq("client_exec_run"), any()))
-                .thenReturn("denied by permissions.yaml");
+        when(security.denyReason(eq("client_exec_run"), any())).thenReturn("denied by permissions.yaml");
 
-        assertThatThrownBy(() -> service.invokeFromScript(
-                "client_exec_run", Map.of("command", "rm -rf ~")))
+        assertThatThrownBy(() -> service.invokeFromScript("client_exec_run", Map.of("command", "rm -rf ~")))
                 .isInstanceOf(SecurityException.class)
                 .hasMessageContaining("denied by permissions.yaml");
 
@@ -69,8 +84,7 @@ class ClientToolServiceScriptGateTest {
     void invokeFromScript_allowedByPolicy_runs() {
         when(security.permit(eq("client_exec_run"), any())).thenReturn(true);
 
-        Map<String, Object> result = service.invokeFromScript(
-                "client_exec_run", Map.of("command", "ls"));
+        Map<String, Object> result = service.invokeFromScript("client_exec_run", Map.of("command", "ls"));
 
         assertThat(result).containsEntry("ran", true);
         assertThat(toolRan).isTrue();

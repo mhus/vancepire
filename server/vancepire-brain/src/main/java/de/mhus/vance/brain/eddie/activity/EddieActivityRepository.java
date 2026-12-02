@@ -1,7 +1,6 @@
 package de.mhus.vance.brain.eddie.activity;
 
 import de.mhus.vance.shared.activity.EddieActivityEntry;
-
 import java.time.Instant;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
@@ -19,16 +18,13 @@ public interface EddieActivityRepository extends MongoRepository<EddieActivityEn
      * everyone else has been up to". Sorted newest-first by the
      * {@code user_ts_idx} compound index.
      */
-    @Query(value = "{ "
-            + "'tenantId': ?0, "
-            + "'userId': ?1, "
-            + "'vanceProcessId': { $ne: ?2 }, "
-            + "'ts': { $gte: ?3 } }",
+    @Query(
+            value = "{ "
+                    + "'tenantId': ?0, "
+                    + "'userId': ?1, "
+                    + "'vanceProcessId': { $ne: ?2 }, "
+                    + "'ts': { $gte: ?3 } }",
             sort = "{ 'ts': -1 }")
     List<EddieActivityEntry> findPeerActivity(
-            String tenantId,
-            String userId,
-            String excludingVanceProcessId,
-            Instant since,
-            Pageable pageable);
+            String tenantId, String userId, String excludingVanceProcessId, Instant since, Pageable pageable);
 }

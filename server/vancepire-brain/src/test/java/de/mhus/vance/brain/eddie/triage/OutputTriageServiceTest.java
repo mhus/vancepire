@@ -37,8 +37,7 @@ class OutputTriageServiceTest {
     void voiceMode_codeBlock_neverVerbatim_evenWhenShort() {
         // 50 chars total — under voice VERBATIM threshold — but the
         // fenced code block makes verbatim TTS unworkable.
-        TriageResult r = service.classify(input(
-                "```\nint x = 1;\n```", true));
+        TriageResult r = service.classify(input("```\nint x = 1;\n```", true));
 
         assertThat(r.decision()).isEqualTo(TriageDecision.INBOX);
     }
@@ -58,8 +57,7 @@ class OutputTriageServiceTest {
         // In text-mode the user sees the original Markdown, so a small
         // code block can pass through; only really-long output gets
         // pushed to inbox.
-        TriageResult r = service.classify(input(
-                "```\nint x = 1;\n```", false));
+        TriageResult r = service.classify(input("```\nint x = 1;\n```", false));
 
         assertThat(r.decision()).isEqualTo(TriageDecision.VERBATIM);
     }
@@ -75,11 +73,7 @@ class OutputTriageServiceTest {
 
     @Test
     void outputHint_VERBATIM_skipsHeuristic_evenWhenStructural() {
-        TriageInput in = new TriageInput(
-                "```\nlong code block\n```",
-                "VERBATIM",
-                "arthur",
-                /*voiceMode=*/ true);
+        TriageInput in = new TriageInput("```\nlong code block\n```", "VERBATIM", "arthur", /*voiceMode=*/ true);
 
         TriageResult r = service.classify(in);
 
@@ -88,8 +82,7 @@ class OutputTriageServiceTest {
 
     @Test
     void outputHint_INBOX_skipsHeuristic_evenWhenShort() {
-        TriageInput in = new TriageInput(
-                "ok", "INBOX", "ford", false);
+        TriageInput in = new TriageInput("ok", "INBOX", "ford", false);
 
         TriageResult r = service.classify(in);
 
@@ -99,8 +92,7 @@ class OutputTriageServiceTest {
 
     @Test
     void outputHint_FREE_fallsThroughToHeuristic() {
-        TriageInput in = new TriageInput(
-                "Tests sind grün.", "FREE", "ford", true);
+        TriageInput in = new TriageInput("Tests sind grün.", "FREE", "ford", true);
 
         TriageResult r = service.classify(in);
 
@@ -110,9 +102,7 @@ class OutputTriageServiceTest {
 
     @Test
     void hardOverride_CRITICAL_REFORMULATE_isClampedToINBOX() {
-        TriageResult bad = new TriageResult(
-                TriageDecision.REFORMULATE, Criticality.CRITICAL,
-                null, "the plan");
+        TriageResult bad = new TriageResult(TriageDecision.REFORMULATE, Criticality.CRITICAL, null, "the plan");
         TriageInput input = input("anything", true);
 
         TriageResult clamped = service.applyHardOverrides(bad, input);
@@ -125,12 +115,9 @@ class OutputTriageServiceTest {
     @Test
     void hardOverride_passesThrough_whenNotCriticalOrNotReformulate() {
         TriageInput input = input("foo", false);
-        TriageResult verbatim = new TriageResult(
-                TriageDecision.VERBATIM, Criticality.CRITICAL, null, null);
-        TriageResult criticalInbox = new TriageResult(
-                TriageDecision.INBOX, Criticality.CRITICAL, "spoken", "summary");
-        TriageResult lowReformulate = new TriageResult(
-                TriageDecision.REFORMULATE, Criticality.LOW, null, "summary");
+        TriageResult verbatim = new TriageResult(TriageDecision.VERBATIM, Criticality.CRITICAL, null, null);
+        TriageResult criticalInbox = new TriageResult(TriageDecision.INBOX, Criticality.CRITICAL, "spoken", "summary");
+        TriageResult lowReformulate = new TriageResult(TriageDecision.REFORMULATE, Criticality.LOW, null, "summary");
 
         assertThat(service.applyHardOverrides(verbatim, input)).isSameAs(verbatim);
         assertThat(service.applyHardOverrides(criticalInbox, input)).isSameAs(criticalInbox);
@@ -142,7 +129,8 @@ class OutputTriageServiceTest {
         assertThat(OutputTriageService.looksStructural("```\ncode\n```")).isTrue();
         assertThat(OutputTriageService.looksStructural("# Header\nbody")).isTrue();
         assertThat(OutputTriageService.looksStructural("- item\n- another")).isTrue();
-        assertThat(OutputTriageService.looksStructural("@@ -1 +1 @@\n-old\n+new")).isTrue();
+        assertThat(OutputTriageService.looksStructural("@@ -1 +1 @@\n-old\n+new"))
+                .isTrue();
         assertThat(OutputTriageService.looksStructural("{ \"k\": 1 }")).isTrue();
         assertThat(OutputTriageService.looksStructural("just regular prose")).isFalse();
         assertThat(OutputTriageService.looksStructural("")).isFalse();
@@ -164,7 +152,11 @@ class OutputTriageServiceTest {
     void classifyWithContext_skipsLlm_whenStageNull() {
         OutputTriageService svc = new OutputTriageService();
         ThinkProcessDocument eddie = ThinkProcessDocument.builder()
-                .id("eddie-1").tenantId("t").projectId("_user_x").sessionId("s").build();
+                .id("eddie-1")
+                .tenantId("t")
+                .projectId("_user_x")
+                .sessionId("s")
+                .build();
 
         // Mid-length plain prose → heuristic REFORMULATE; without an
         // LLM stage we get the heuristic verdict back, with hard-
@@ -178,11 +170,14 @@ class OutputTriageServiceTest {
     @Test
     void classifyWithContext_engagesLlmStage_onReformulate() {
         var stage = new RecordingLlmStage(new TriageResult(
-                TriageDecision.INBOX, Criticality.NORMAL,
-                "Eddie says lots in inbox", "structured plan"));
+                TriageDecision.INBOX, Criticality.NORMAL, "Eddie says lots in inbox", "structured plan"));
         OutputTriageService svc = new OutputTriageService(stage);
         ThinkProcessDocument eddie = ThinkProcessDocument.builder()
-                .id("eddie-1").tenantId("t").projectId("_user_x").sessionId("s").build();
+                .id("eddie-1")
+                .tenantId("t")
+                .projectId("_user_x")
+                .sessionId("s")
+                .build();
 
         String midLength = "Lorem ipsum dolor sit amet ".repeat(8);
         TriageResult r = svc.classifyWithContext(input(midLength, true), eddie);
@@ -195,11 +190,14 @@ class OutputTriageServiceTest {
 
     @Test
     void classifyWithContext_skipsLlm_onShortVerbatim() {
-        var stage = new RecordingLlmStage(new TriageResult(
-                TriageDecision.INBOX, Criticality.NORMAL, "x", "x"));
+        var stage = new RecordingLlmStage(new TriageResult(TriageDecision.INBOX, Criticality.NORMAL, "x", "x"));
         OutputTriageService svc = new OutputTriageService(stage);
         ThinkProcessDocument eddie = ThinkProcessDocument.builder()
-                .id("eddie-1").tenantId("t").projectId("_user_x").sessionId("s").build();
+                .id("eddie-1")
+                .tenantId("t")
+                .projectId("_user_x")
+                .sessionId("s")
+                .build();
 
         TriageResult r = svc.classifyWithContext(input("Tests sind grün.", true), eddie);
 
@@ -214,12 +212,15 @@ class OutputTriageServiceTest {
         // A misbehaving LLM upgrades to CRITICAL but keeps REFORMULATE.
         // The hard-override has to clamp it back to INBOX so we don't
         // hallucinate around a sensitive output.
-        var stage = new RecordingLlmStage(new TriageResult(
-                TriageDecision.REFORMULATE, Criticality.CRITICAL,
-                "the plan", "plan vorgelegt"));
+        var stage = new RecordingLlmStage(
+                new TriageResult(TriageDecision.REFORMULATE, Criticality.CRITICAL, "the plan", "plan vorgelegt"));
         OutputTriageService svc = new OutputTriageService(stage);
         ThinkProcessDocument eddie = ThinkProcessDocument.builder()
-                .id("eddie-1").tenantId("t").projectId("_user_x").sessionId("s").build();
+                .id("eddie-1")
+                .tenantId("t")
+                .projectId("_user_x")
+                .sessionId("s")
+                .build();
 
         String midLength = "Lorem ipsum dolor sit amet ".repeat(8);
         TriageResult r = svc.classifyWithContext(input(midLength, true), eddie);
@@ -233,7 +234,11 @@ class OutputTriageServiceTest {
         var stage = new ThrowingLlmStage();
         OutputTriageService svc = new OutputTriageService(stage);
         ThinkProcessDocument eddie = ThinkProcessDocument.builder()
-                .id("eddie-1").tenantId("t").projectId("_user_x").sessionId("s").build();
+                .id("eddie-1")
+                .tenantId("t")
+                .projectId("_user_x")
+                .sessionId("s")
+                .build();
 
         String midLength = "Lorem ipsum dolor sit amet ".repeat(8);
         TriageResult r = svc.classifyWithContext(input(midLength, true), eddie);
@@ -249,7 +254,11 @@ class OutputTriageServiceTest {
     private static final class RecordingLlmStage implements LlmTriageStage {
         final TriageResult retval;
         int calls = 0;
-        RecordingLlmStage(TriageResult retval) { this.retval = retval; }
+
+        RecordingLlmStage(TriageResult retval) {
+            this.retval = retval;
+        }
+
         @Override
         public TriageResult refine(TriageInput in, TriageResult heur, ThinkProcessDocument ctx) {
             calls++;

@@ -12,10 +12,10 @@ import de.mhus.vance.foot.session.SessionSwitchTracker;
 import de.mhus.vance.foot.ui.ChatTerminal;
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Handles the server-pushed {@code switch-to} frame — Eddie's
@@ -57,10 +57,11 @@ public class SwitchToHandler implements MessageHandler {
      * → SwitchToHandler → ConnectionService. Same trick as
      * {@code WelcomeHandler}.
      */
-    public SwitchToHandler(@Lazy ConnectionService connection,
-                           SessionService sessions,
-                           SessionSwitchTracker tracker,
-                           ChatTerminal terminal) {
+    public SwitchToHandler(
+            @Lazy ConnectionService connection,
+            SessionService sessions,
+            SessionSwitchTracker tracker,
+            ChatTerminal terminal) {
         this.connection = connection;
         this.sessions = sessions;
         this.tracker = tracker;
@@ -105,9 +106,10 @@ public class SwitchToHandler implements MessageHandler {
         // pendingReplies, so a synchronous request from here would
         // deadlock on its own response. Hand the work to a fresh
         // thread; AutoBootstrapService does the same.
-        String label = data.getTargetProjectId() != null && !data.getTargetProjectId().isBlank()
-                ? data.getTargetProjectId()
-                : (data.getTargetProcessName() != null ? data.getTargetProcessName() : target);
+        String label =
+                data.getTargetProjectId() != null && !data.getTargetProjectId().isBlank()
+                        ? data.getTargetProjectId()
+                        : (data.getTargetProcessName() != null ? data.getTargetProcessName() : target);
         Thread worker = new Thread(() -> runSwitch(target, label), "vance-foot-switch");
         worker.setDaemon(true);
         worker.start();
@@ -117,9 +119,7 @@ public class SwitchToHandler implements MessageHandler {
         try {
             // session-unbind on the same WS — quick round-trip, no
             // disconnect / reconnect / welcome / auto-bootstrap chain.
-            connection.request(
-                    MessageType.SESSION_UNBIND,
-                    null, Void.class, Duration.ofSeconds(10));
+            connection.request(MessageType.SESSION_UNBIND, null, Void.class, Duration.ofSeconds(10));
             sessions.clear();
             // Then resume on the target. SessionResumeHandler requires
             // a session-less connection, which the unbind above

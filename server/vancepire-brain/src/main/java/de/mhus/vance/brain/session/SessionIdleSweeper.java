@@ -52,13 +52,13 @@ public class SessionIdleSweeper {
     @Value("${vance.session.idle-sweeper.coarse-cutoff-seconds:30}")
     private long coarseCutoffSeconds;
 
-    @Scheduled(fixedDelayString = "${vance.session.idle-sweeper.interval-ms:60000}",
+    @Scheduled(
+            fixedDelayString = "${vance.session.idle-sweeper.interval-ms:60000}",
             initialDelayString = "${vance.session.idle-sweeper.initial-delay-ms:45000}")
     public void sweep() {
         Instant now = Instant.now();
         Instant coarseCutoff = now.minusSeconds(coarseCutoffSeconds);
-        List<SessionDocument> candidates =
-                sessionService.findIdleCandidates(coarseCutoff);
+        List<SessionDocument> candidates = sessionService.findIdleCandidates(coarseCutoff);
         if (candidates.isEmpty()) return;
 
         int suspended = 0;
@@ -66,17 +66,14 @@ public class SessionIdleSweeper {
             if (!isIdleLongEnough(session, now)) continue;
             if (hasActiveEngine(session)) continue;
             try {
-                lifecycleService.suspendCascade(
-                        session.getSessionId(), SuspendCause.IDLE);
+                lifecycleService.suspendCascade(session.getSessionId(), SuspendCause.IDLE);
                 suspended++;
             } catch (RuntimeException e) {
-                log.error("Idle-sweep failed for session='{}': {}",
-                        session.getSessionId(), e.toString(), e);
+                log.error("Idle-sweep failed for session='{}': {}", session.getSessionId(), e.toString(), e);
             }
         }
         if (suspended > 0) {
-            log.info("Idle-sweep suspended {} session(s) (of {} candidate(s))",
-                    suspended, candidates.size());
+            log.info("Idle-sweep suspended {} session(s) (of {} candidate(s))", suspended, candidates.size());
         }
     }
 
@@ -96,18 +93,15 @@ public class SessionIdleSweeper {
      * count as activity for idle-suspend purposes. See spec §7 table.
      */
     private boolean hasActiveEngine(SessionDocument session) {
-        List<ThinkProcessDocument> processes = thinkProcessService.findBySession(
-                session.getTenantId(), session.getSessionId());
+        List<ThinkProcessDocument> processes =
+                thinkProcessService.findBySession(session.getTenantId(), session.getSessionId());
         for (ThinkProcessDocument p : processes) {
             ThinkProcessStatus s = p.getStatus();
-            if (s == ThinkProcessStatus.RUNNING
-                    || s == ThinkProcessStatus.BLOCKED
-                    || s == ThinkProcessStatus.PAUSED) {
+            if (s == ThinkProcessStatus.RUNNING || s == ThinkProcessStatus.BLOCKED || s == ThinkProcessStatus.PAUSED) {
                 return true;
             }
         }
-        if (executionRegistryService.hasActiveJobsForSession(
-                session.getTenantId(), session.getSessionId())) {
+        if (executionRegistryService.hasActiveJobsForSession(session.getTenantId(), session.getSessionId())) {
             return true;
         }
         return false;

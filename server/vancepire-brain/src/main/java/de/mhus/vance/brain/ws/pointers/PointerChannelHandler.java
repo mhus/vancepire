@@ -51,8 +51,7 @@ public class PointerChannelHandler {
     /** ws-session-id → fixed-window move-rate state {@code {windowStartMs, count}}. */
     private final Map<String, long[]> rateByWs = new ConcurrentHashMap<>();
 
-    public void handle(WebSocketSession wsSession, ConnectionContext ctx, LiveEnvelope live)
-            throws IOException {
+    public void handle(WebSocketSession wsSession, ConnectionContext ctx, LiveEnvelope live) throws IOException {
         if (live.getPayload() == null) {
             sendError(wsSession, 400, "pointers-channel frame missing 'payload'");
             return;
@@ -92,15 +91,13 @@ public class PointerChannelHandler {
         }
         if (!broadcaster.isSubscribed(wsSession, req.getPath())
                 && broadcaster.subscriptionCountOf(wsSession) >= MAX_PATHS_PER_WS) {
-            sendError(wsSession, 429,
-                    "Subscription limit reached (" + MAX_PATHS_PER_WS + " per connection)");
+            sendError(wsSession, 429, "Subscription limit reached (" + MAX_PATHS_PER_WS + " per connection)");
             return;
         }
         broadcaster.subscribe(wsSession, ctx, req.getPath());
     }
 
-    private void handleUnsubscribe(WebSocketSession wsSession, WebSocketEnvelope inner)
-            throws IOException {
+    private void handleUnsubscribe(WebSocketSession wsSession, WebSocketEnvelope inner) throws IOException {
         PointerSubscribeRequest req = parseSubscribe(inner);
         if (req == null || isBlank(req.getPath())) {
             sendError(wsSession, 400, "pointers.unsubscribe payload missing 'path'");
@@ -131,7 +128,7 @@ public class PointerChannelHandler {
         }
         if (isRateLimited(wsSession.getId())) {
             log.trace("pointers.move rate-capped ws='{}' path='{}'", wsSession.getId(), req.getPath());
-            return;  // silent drop — see class doc
+            return; // silent drop — see class doc
         }
         broadcaster.move(ctx, req.getPath(), req.getX(), req.getY(), req.getData());
     }
@@ -139,7 +136,7 @@ public class PointerChannelHandler {
     /** Fixed-window per-connection rate cap; {@code true} means "drop". */
     private boolean isRateLimited(String wsId) {
         long now = System.currentTimeMillis();
-        long[] window = rateByWs.computeIfAbsent(wsId, k -> new long[]{now, 0});
+        long[] window = rateByWs.computeIfAbsent(wsId, k -> new long[] {now, 0});
         synchronized (window) {
             if (now - window[0] >= 1000L) {
                 window[0] = now;
@@ -162,7 +159,8 @@ public class PointerChannelHandler {
     }
 
     private void sendError(WebSocketSession wsSession, int code, String message) throws IOException {
-        ErrorData err = ErrorData.builder().errorCode(code).errorMessage(message).build();
+        ErrorData err =
+                ErrorData.builder().errorCode(code).errorMessage(message).build();
         WebSocketEnvelope envelope = WebSocketEnvelope.notification(MessageType.ERROR, err);
         sender.sendOnChannel(wsSession, "pointers", envelope);
     }

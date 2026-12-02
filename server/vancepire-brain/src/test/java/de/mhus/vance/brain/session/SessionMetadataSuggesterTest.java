@@ -47,25 +47,21 @@ class SessionMetadataSuggesterTest {
     @Test
     void suggest_persistsTitleIconColor() {
         SessionDocument session = freshSession();
-        when(chatMessageService.openingWindow(
-                eq("acme"), eq("s-1"), any(), anyInt()))
+        when(chatMessageService.openingWindow(eq("acme"), eq("s-1"), any(), anyInt()))
                 .thenReturn(List.of(
                         msg(ChatRole.USER, "Debugging the JWT rotation bug"),
                         msg(ChatRole.ASSISTANT, "Looking at the auth middleware now…")));
-        when(lightLlm.callForJson(any())).thenReturn(reply(
-                "JWT rotation debugging", "🐛", "AMBER"));
+        when(lightLlm.callForJson(any())).thenReturn(reply("JWT rotation debugging", "🐛", "AMBER"));
 
         suggester.suggest(session);
 
-        verify(sessionService).applyAutoSuggestedMetadata(
-                "s-1", "JWT rotation debugging", "🐛", AccentColor.AMBER);
+        verify(sessionService).applyAutoSuggestedMetadata("s-1", "JWT rotation debugging", "🐛", AccentColor.AMBER);
     }
 
     @Test
     void suggest_passesOpeningAsPebbleVar() {
         SessionDocument session = freshSession();
-        when(chatMessageService.openingWindow(
-                eq("acme"), eq("s-1"), any(), anyInt()))
+        when(chatMessageService.openingWindow(eq("acme"), eq("s-1"), any(), anyInt()))
                 .thenReturn(List.of(msg(ChatRole.USER, "Topic seed")));
         when(lightLlm.callForJson(any())).thenReturn(reply("T", "🎯", "BLUE"));
 
@@ -130,8 +126,7 @@ class SessionMetadataSuggesterTest {
     @Test
     void suggest_emptyOpening_skipsLlmAndPersist() {
         SessionDocument session = freshSession();
-        when(chatMessageService.openingWindow(any(), any(), any(), anyInt()))
-                .thenReturn(List.of());
+        when(chatMessageService.openingWindow(any(), any(), any(), anyInt())).thenReturn(List.of());
 
         suggester.suggest(session);
 
@@ -144,8 +139,7 @@ class SessionMetadataSuggesterTest {
         SessionDocument session = freshSession();
         when(chatMessageService.openingWindow(any(), any(), any(), anyInt()))
                 .thenReturn(List.of(msg(ChatRole.USER, "x")));
-        when(lightLlm.callForJson(any()))
-                .thenThrow(new LightLlmException("provider 503"));
+        when(lightLlm.callForJson(any())).thenThrow(new LightLlmException("provider 503"));
 
         // Best-effort — must not throw.
         suggester.suggest(session);
@@ -158,8 +152,7 @@ class SessionMetadataSuggesterTest {
         SessionDocument session = freshSession();
         when(chatMessageService.openingWindow(any(), any(), any(), anyInt()))
                 .thenReturn(List.of(msg(ChatRole.USER, "x")));
-        when(lightLlm.callForJson(any()))
-                .thenThrow(new SchemaValidationException(2, Map.of(), "missing 'title'"));
+        when(lightLlm.callForJson(any())).thenThrow(new SchemaValidationException(2, Map.of(), "missing 'title'"));
 
         suggester.suggest(session);
 

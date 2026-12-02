@@ -38,12 +38,7 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Any other key is a source's own and filters only its own streams.
  */
-public record Facet(
-        String key,
-        String label,
-        boolean hierarchical,
-        List<FacetValue> values,
-        boolean lazyChildren) {
+public record Facet(String key, String label, boolean hierarchical, List<FacetValue> values, boolean lazyChildren) {
 
     private static final Logger log = LoggerFactory.getLogger(Facet.class);
 
@@ -70,15 +65,17 @@ public record Facet(
         if (key.indexOf('.') >= 0) {
             // The selection map is persisted inside an application manifest,
             // and MongoDB reads a dot in a map key as a path separator.
-            throw new IllegalArgumentException(
-                    "facet key must not contain '.' (was '" + key + "') — use '-'");
+            throw new IllegalArgumentException("facet key must not contain '.' (was '" + key + "') — use '-'");
         }
         label = label == null || label.isBlank() ? key : label.trim();
         values = values == null ? List.of() : List.copyOf(values);
         if (values.size() > MAX_INLINE_VALUES) {
-            log.warn("Facet '{}' declares {} inline values, keeping the first {} — "
+            log.warn(
+                    "Facet '{}' declares {} inline values, keeping the first {} — "
                             + "a source with more has to serve them lazily",
-                    key, values.size(), MAX_INLINE_VALUES);
+                    key,
+                    values.size(),
+                    MAX_INLINE_VALUES);
             values = List.copyOf(values.subList(0, MAX_INLINE_VALUES));
         }
     }

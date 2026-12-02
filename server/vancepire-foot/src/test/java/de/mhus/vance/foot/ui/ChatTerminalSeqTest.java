@@ -32,8 +32,7 @@ class ChatTerminalSeqTest {
         terminal.info("second");
         terminal.info("third");
 
-        assertThat(terminal.tail(10)).extracting(ChatTerminal.Line::seq)
-                .containsExactly(1L, 2L, 3L);
+        assertThat(terminal.tail(10)).extracting(ChatTerminal.Line::seq).containsExactly(1L, 2L, 3L);
         assertThat(terminal.lastSeq()).isEqualTo(3L);
     }
 
@@ -46,8 +45,7 @@ class ChatTerminalSeqTest {
 
         ChatTerminal.Backlog backlog = terminal.since(1L, 100);
 
-        assertThat(backlog.lines()).extracting(ChatTerminal.Line::text)
-                .containsExactly("b", "c");
+        assertThat(backlog.lines()).extracting(ChatTerminal.Line::text).containsExactly("b", "c");
         assertThat(backlog.truncated()).isFalse();
     }
 
@@ -110,8 +108,7 @@ class ChatTerminalSeqTest {
 
         terminal.info("still recorded");
 
-        assertThat(terminal.tail(10)).extracting(ChatTerminal.Line::text)
-                .containsExactly("still recorded");
+        assertThat(terminal.tail(10)).extracting(ChatTerminal.Line::text).containsExactly("still recorded");
     }
 
     @Test

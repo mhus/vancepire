@@ -12,7 +12,8 @@ class MagratheaDurationsTest {
     void parses_iso_8601_durations() {
         // ISO-8601 puts days before T: P7D for 7 days, PT5M30S for time-only.
         assertThat(MagratheaDurations.parse("P7D")).isEqualTo(Duration.ofDays(7));
-        assertThat(MagratheaDurations.parse("PT5M30S")).isEqualTo(Duration.ofMinutes(5).plusSeconds(30));
+        assertThat(MagratheaDurations.parse("PT5M30S"))
+                .isEqualTo(Duration.ofMinutes(5).plusSeconds(30));
         assertThat(MagratheaDurations.parse("PT0S")).isEqualTo(Duration.ZERO);
     }
 
@@ -36,10 +37,8 @@ class MagratheaDurationsTest {
 
     @Test
     void null_or_blank_input_rejected() {
-        assertThatThrownBy(() -> MagratheaDurations.parse(null))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> MagratheaDurations.parse("   "))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> MagratheaDurations.parse(null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> MagratheaDurations.parse("   ")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

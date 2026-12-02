@@ -22,9 +22,7 @@ public class ProjectGroupListCommand implements SlashCommand {
     private final SuggestionCache suggestionCache;
 
     public ProjectGroupListCommand(
-            ConnectionService connection,
-            ChatTerminal terminal,
-            SuggestionCache suggestionCache) {
+            ConnectionService connection, ChatTerminal terminal, SuggestionCache suggestionCache) {
         this.connection = connection;
         this.terminal = terminal;
         this.suggestionCache = suggestionCache;
@@ -47,10 +45,7 @@ public class ProjectGroupListCommand implements SlashCommand {
             return;
         }
         ProjectGroupListResponse response = connection.request(
-                MessageType.PROJECTGROUP_LIST,
-                null,
-                ProjectGroupListResponse.class,
-                Duration.ofSeconds(10));
+                MessageType.PROJECTGROUP_LIST, null, ProjectGroupListResponse.class, Duration.ofSeconds(10));
 
         if (response.getGroups() != null) {
             suggestionCache.rememberProjectGroups(response.getGroups().stream()
@@ -64,10 +59,9 @@ public class ProjectGroupListCommand implements SlashCommand {
         }
         terminal.info(String.format("%-24s %-10s %s", "NAME", "ENABLED", "TITLE"));
         for (ProjectGroupSummary g : response.getGroups()) {
-            terminal.info(String.format("%-24s %-10s %s",
-                    truncate(g.getName(), 24),
-                    g.isEnabled() ? "yes" : "no",
-                    Objects.toString(g.getTitle(), "")));
+            terminal.info(String.format(
+                    "%-24s %-10s %s",
+                    truncate(g.getName(), 24), g.isEnabled() ? "yes" : "no", Objects.toString(g.getTitle(), "")));
         }
     }
 

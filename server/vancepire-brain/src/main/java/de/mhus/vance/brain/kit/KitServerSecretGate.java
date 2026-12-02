@@ -73,8 +73,10 @@ public class KitServerSecretGate {
                     // applied still stops the install — one layer later, and
                     // only when it matters. Nothing is smuggled past us either:
                     // a file we cannot read is a file the installer cannot read.
-                    log.debug("KitServerSecretGate: {} does not parse — leaving it to the"
-                            + " installer, which sees the merged tree ({})", filename,
+                    log.debug(
+                            "KitServerSecretGate: {} does not parse — leaving it to the"
+                                    + " installer, which sees the merged tree ({})",
+                            filename,
                             e.getMessage());
                     continue;
                 }

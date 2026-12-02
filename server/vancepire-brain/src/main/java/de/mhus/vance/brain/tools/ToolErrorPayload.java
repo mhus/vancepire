@@ -48,8 +48,7 @@ public final class ToolErrorPayload {
     public static Map<String, Object> map(String message, @Nullable String hint) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", false);
-        out.put("error", FAILURE_PREFIX + (message == null || message.isBlank()
-                ? "tool reported no reason" : message));
+        out.put("error", FAILURE_PREFIX + (message == null || message.isBlank() ? "tool reported no reason" : message));
         if (hint != null && !hint.isBlank()) {
             out.put("hint", hint);
         }
@@ -78,13 +77,14 @@ public final class ToolErrorPayload {
             // Serialising a two-string map cannot realistically fail, but a
             // tool result the model never sees would be the worst possible
             // outcome here — hand-roll rather than propagate.
-            return "{\"ok\":false,\"error\":\"" + escape(String.valueOf(payload.get("error")))
-                    + "\"}";
+            return "{\"ok\":false,\"error\":\"" + escape(String.valueOf(payload.get("error"))) + "\"}";
         }
     }
 
     private static String escape(String raw) {
-        return raw.replace("\\", "\\\\").replace("\"", "\\\"")
-                .replace("\n", " ").replace("\r", " ");
+        return raw.replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", " ")
+                .replace("\r", " ");
     }
 }

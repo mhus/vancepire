@@ -26,8 +26,7 @@ class ArthurEngineRelayCollapseTest {
 
     @Test
     void emptyInput_returnsEmpty() {
-        Map<String, SteerMessage.ProcessEvent> result =
-                ArthurEngine.collapseBySourceProcessId(new LinkedHashMap<>());
+        Map<String, SteerMessage.ProcessEvent> result = ArthurEngine.collapseBySourceProcessId(new LinkedHashMap<>());
         assertThat(result).isEmpty();
     }
 
@@ -36,8 +35,7 @@ class ArthurEngineRelayCollapseTest {
         Map<String, SteerMessage.ProcessEvent> in = new LinkedHashMap<>();
         in.put("ev1", event(WORKER_A, ProcessEventType.DONE, "done", at(1)));
 
-        Map<String, SteerMessage.ProcessEvent> result =
-                ArthurEngine.collapseBySourceProcessId(in);
+        Map<String, SteerMessage.ProcessEvent> result = ArthurEngine.collapseBySourceProcessId(in);
 
         assertThat(result).hasSize(1).containsKey("ev1");
     }
@@ -45,15 +43,12 @@ class ArthurEngineRelayCollapseTest {
     @Test
     void blockedReplyAndDoneFromSameWorker_collapsesToBlocked() {
         Map<String, SteerMessage.ProcessEvent> in = new LinkedHashMap<>();
-        SteerMessage.ProcessEvent reply =
-                event(WORKER_A, ProcessEventType.BLOCKED, "the joke", at(1));
-        SteerMessage.ProcessEvent done =
-                event(WORKER_A, ProcessEventType.DONE, "done + last reply", at(2));
+        SteerMessage.ProcessEvent reply = event(WORKER_A, ProcessEventType.BLOCKED, "the joke", at(1));
+        SteerMessage.ProcessEvent done = event(WORKER_A, ProcessEventType.DONE, "done + last reply", at(2));
         in.put("ev1", reply);
         in.put("ev2", done);
 
-        Map<String, SteerMessage.ProcessEvent> result =
-                ArthurEngine.collapseBySourceProcessId(in);
+        Map<String, SteerMessage.ProcessEvent> result = ArthurEngine.collapseBySourceProcessId(in);
 
         assertThat(result).hasSize(1);
         SteerMessage.ProcessEvent kept = result.values().iterator().next();
@@ -69,12 +64,10 @@ class ArthurEngineRelayCollapseTest {
         in.put("ev1", event(WORKER_A, ProcessEventType.DONE, "done first", at(1)));
         in.put("ev2", event(WORKER_A, ProcessEventType.BLOCKED, "reply second", at(2)));
 
-        Map<String, SteerMessage.ProcessEvent> result =
-                ArthurEngine.collapseBySourceProcessId(in);
+        Map<String, SteerMessage.ProcessEvent> result = ArthurEngine.collapseBySourceProcessId(in);
 
         assertThat(result).hasSize(1);
-        assertThat(result.values().iterator().next().type())
-                .isEqualTo(ProcessEventType.BLOCKED);
+        assertThat(result.values().iterator().next().type()).isEqualTo(ProcessEventType.BLOCKED);
     }
 
     @Test
@@ -83,8 +76,7 @@ class ArthurEngineRelayCollapseTest {
         in.put("ev1", event(WORKER_A, ProcessEventType.BLOCKED, "A says", at(1)));
         in.put("ev2", event(WORKER_B, ProcessEventType.BLOCKED, "B says", at(2)));
 
-        Map<String, SteerMessage.ProcessEvent> result =
-                ArthurEngine.collapseBySourceProcessId(in);
+        Map<String, SteerMessage.ProcessEvent> result = ArthurEngine.collapseBySourceProcessId(in);
 
         // Two distinct workers — cannot collapse, LLM must pick eventRef.
         assertThat(result).hasSize(2);
@@ -96,12 +88,10 @@ class ArthurEngineRelayCollapseTest {
         in.put("ev1", event(WORKER_A, ProcessEventType.BLOCKED, "first reply", at(1)));
         in.put("ev2", event(WORKER_A, ProcessEventType.BLOCKED, "second reply", at(2)));
 
-        Map<String, SteerMessage.ProcessEvent> result =
-                ArthurEngine.collapseBySourceProcessId(in);
+        Map<String, SteerMessage.ProcessEvent> result = ArthurEngine.collapseBySourceProcessId(in);
 
         assertThat(result).hasSize(1);
-        assertThat(result.values().iterator().next().humanSummary())
-                .isEqualTo("second reply");
+        assertThat(result.values().iterator().next().humanSummary()).isEqualTo("second reply");
     }
 
     @Test
@@ -110,12 +100,10 @@ class ArthurEngineRelayCollapseTest {
         in.put("ev1", event(WORKER_A, ProcessEventType.FAILED, "failed", at(1)));
         in.put("ev2", event(WORKER_A, ProcessEventType.DONE, "done", at(2)));
 
-        Map<String, SteerMessage.ProcessEvent> result =
-                ArthurEngine.collapseBySourceProcessId(in);
+        Map<String, SteerMessage.ProcessEvent> result = ArthurEngine.collapseBySourceProcessId(in);
 
         assertThat(result).hasSize(1);
-        assertThat(result.values().iterator().next().type())
-                .isEqualTo(ProcessEventType.DONE);
+        assertThat(result.values().iterator().next().type()).isEqualTo(ProcessEventType.DONE);
     }
 
     @Test
@@ -124,12 +112,10 @@ class ArthurEngineRelayCollapseTest {
         in.put("ev1", event(WORKER_A, ProcessEventType.SUMMARY, "summary", at(1)));
         in.put("ev2", event(WORKER_A, ProcessEventType.BLOCKED, "actual reply", at(2)));
 
-        Map<String, SteerMessage.ProcessEvent> result =
-                ArthurEngine.collapseBySourceProcessId(in);
+        Map<String, SteerMessage.ProcessEvent> result = ArthurEngine.collapseBySourceProcessId(in);
 
         assertThat(result).hasSize(1);
-        assertThat(result.values().iterator().next().type())
-                .isEqualTo(ProcessEventType.BLOCKED);
+        assertThat(result.values().iterator().next().type()).isEqualTo(ProcessEventType.BLOCKED);
     }
 
     @Test
@@ -141,8 +127,7 @@ class ArthurEngineRelayCollapseTest {
         in.put("ev2", event(WORKER_A, ProcessEventType.DONE, "A done", at(2)));
         in.put("ev3", event(WORKER_B, ProcessEventType.DONE, "B done", at(3)));
 
-        Map<String, SteerMessage.ProcessEvent> result =
-                ArthurEngine.collapseBySourceProcessId(in);
+        Map<String, SteerMessage.ProcessEvent> result = ArthurEngine.collapseBySourceProcessId(in);
 
         assertThat(result).hasSize(2);
         // A's representative is the BLOCKED-from-Reply event.
@@ -164,8 +149,12 @@ class ArthurEngineRelayCollapseTest {
     private static SteerMessage.ProcessEvent event(
             String sourcePid, ProcessEventType type, String summary, Instant at) {
         return new SteerMessage.ProcessEvent(
-                at, /*idempotencyKey*/ null, sourcePid, type,
-                summary, /*payload*/ null,
+                at, /*idempotencyKey*/
+                null,
+                sourcePid,
+                type,
+                summary, /*payload*/
+                null,
                 "evt-" + sourcePid + "-" + at.toEpochMilli(),
                 /*inResponseToAt*/ null);
     }

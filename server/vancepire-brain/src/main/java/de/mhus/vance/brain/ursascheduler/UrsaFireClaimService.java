@@ -35,10 +35,8 @@ public class UrsaFireClaimService {
     public boolean claim(String tenantId, String projectId, String scheduler, Instant slot) {
         String id = tenantId + '/' + projectId + '/' + scheduler + '/' + slot.getEpochSecond();
         try {
-            mongoTemplate.insert(FireClaimDocument.builder()
-                    .id(id)
-                    .claimedAt(Instant.now())
-                    .build());
+            mongoTemplate.insert(
+                    FireClaimDocument.builder().id(id).claimedAt(Instant.now()).build());
             return true;
         } catch (DuplicateKeyException e) {
             log.debug("Fire slot '{}' already claimed by another server — skipping", id);

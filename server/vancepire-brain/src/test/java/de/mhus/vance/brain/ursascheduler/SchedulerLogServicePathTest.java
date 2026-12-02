@@ -12,7 +12,6 @@ import de.mhus.vance.shared.document.DocumentDocument;
 import de.mhus.vance.shared.document.DocumentService;
 import de.mhus.vance.shared.settings.SettingService;
 import java.time.Instant;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -45,8 +44,8 @@ class SchedulerLogServicePathTest {
         // 7-day default; setting returns null so the default applies.
         when(settings.getStringValueCascade(eq(TENANT), eq(PROJECT), any(), anyString()))
                 .thenReturn(null);
-        when(docs.upsertEphemeralText(anyString(), anyString(), anyString(),
-                any(), any(), anyString(), any(), any(), any()))
+        when(docs.upsertEphemeralText(
+                        anyString(), anyString(), anyString(), any(), any(), anyString(), any(), any(), any()))
                 .thenReturn(new DocumentDocument());
 
         SchedulerLogService service = new SchedulerLogService(docs, settings, 7);
@@ -59,13 +58,14 @@ class SchedulerLogServicePathTest {
         service.onTriggered(TENANT, PROJECT, SCHEDULER, CORRELATION_ID, "manual", RUN_AS, firedAt);
 
         ArgumentCaptor<String> pathCaptor = ArgumentCaptor.forClass(String.class);
-        verify(docs).upsertEphemeralText(
-                eq(TENANT), eq(PROJECT), pathCaptor.capture(),
-                any(), any(), anyString(), any(), any(), any());
+        verify(docs)
+                .upsertEphemeralText(
+                        eq(TENANT), eq(PROJECT), pathCaptor.capture(), any(), any(), anyString(), any(), any(), any());
 
         String expectedPath = SchedulerLogService.pathFor(SCHEDULER, firedAt, CORRELATION_ID);
         assertThat(pathCaptor.getValue())
-                .as("Path written by onTriggered must match pathFor(firedAt) — otherwise the caller-returned logPath points at a non-existent document (mhus/vance#1)")
+                .as(
+                        "Path written by onTriggered must match pathFor(firedAt) — otherwise the caller-returned logPath points at a non-existent document (mhus/vance#1)")
                 .isEqualTo(expectedPath);
     }
 

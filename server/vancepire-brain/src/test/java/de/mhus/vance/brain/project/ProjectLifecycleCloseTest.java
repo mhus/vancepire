@@ -17,7 +17,6 @@ import de.mhus.vance.shared.project.ProjectStatus;
 import de.mhus.vance.shared.projectgroup.ProjectGroupService;
 import de.mhus.vance.shared.role.RoleBootstrap;
 import de.mhus.vance.shared.session.SessionService;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;

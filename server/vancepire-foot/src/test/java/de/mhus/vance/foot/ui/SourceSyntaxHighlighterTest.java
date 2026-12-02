@@ -29,7 +29,8 @@ class SourceSyntaxHighlighterTest {
     @Test
     void highlightsJavaTokensAndKeepsBlockCommentState() {
         SourceSyntaxHighlighter.State state = new SourceSyntaxHighlighter.State();
-        AttributedString first = highlighter.highlight("public String value = \"x\"; /* note", SourceLanguage.JAVA, state);
+        AttributedString first =
+                highlighter.highlight("public String value = \"x\"; /* note", SourceLanguage.JAVA, state);
         AttributedString second = highlighter.highlight("continued */ return 42;", SourceLanguage.JAVA, state);
 
         assertThat(foregroundAt(first, "public")).isEqualTo(1);
@@ -57,10 +58,9 @@ class SourceSyntaxHighlighterTest {
     @Test
     void highlightsShellTokensVariablesCommentsAndKeepsQuoteState() {
         SourceSyntaxHighlighter.State state = new SourceSyntaxHighlighter.State();
-        AttributedString first = highlighter.highlight(
-                "if test -n \"$HOME", SourceLanguage.SHELL, state);
-        AttributedString second = highlighter.highlight(
-                "/bin\"; then echo ${USER} $(pwd) # greeting", SourceLanguage.SHELL, state);
+        AttributedString first = highlighter.highlight("if test -n \"$HOME", SourceLanguage.SHELL, state);
+        AttributedString second =
+                highlighter.highlight("/bin\"; then echo ${USER} $(pwd) # greeting", SourceLanguage.SHELL, state);
 
         assertThat(foregroundAt(first, "if")).isEqualTo(1);
         assertThat(foregroundAt(first, "test")).isEqualTo(5);

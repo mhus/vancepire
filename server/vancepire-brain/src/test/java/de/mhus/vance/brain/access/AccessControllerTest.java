@@ -73,17 +73,9 @@ class AccessControllerTest {
         UserDocument user = activeUser();
         when(userService.findByTenantAndName(TENANT, USERNAME)).thenReturn(Optional.of(user));
         when(passwordService.verify("right-password", "hash")).thenReturn(true);
-        when(jwtService.createToken(
-                        eqTenant(),
-                        eqUsername(),
-                        anyInstant(),
-                        eqType(TokenType.ACCESS)))
+        when(jwtService.createToken(eqTenant(), eqUsername(), anyInstant(), eqType(TokenType.ACCESS)))
                 .thenReturn("access-jwt");
-        when(jwtService.createToken(
-                        eqTenant(),
-                        eqUsername(),
-                        anyInstant(),
-                        eqType(TokenType.REFRESH)))
+        when(jwtService.createToken(eqTenant(), eqUsername(), anyInstant(), eqType(TokenType.REFRESH)))
                 .thenReturn("refresh-jwt");
     }
 
@@ -589,11 +581,7 @@ class AccessControllerTest {
         when(req.getAttribute(AccessFilterBase.ATTR_USERNAME)).thenReturn(USERNAME);
         when(req.getAttribute(AccessFilterBase.ATTR_CLAIMS))
                 .thenReturn(VanceJwtClaims.user(USERNAME, TENANT, null, null, TokenType.ACCESS));
-        when(jwtService.createToken(
-                        eqTenant(),
-                        eqUsername(),
-                        anyInstant(),
-                        eqType(TokenType.ACCESS)))
+        when(jwtService.createToken(eqTenant(), eqUsername(), anyInstant(), eqType(TokenType.ACCESS)))
                 .thenReturn("fresh-access");
 
         ResponseEntity<RefreshTokenResponse> resp = controller.refreshToken(TENANT, req);

@@ -26,7 +26,8 @@ import org.mockito.quality.Strictness;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ScratchpadCommandHandlerTest {
 
-    @Mock private ScratchpadService scratchpadService;
+    @Mock
+    private ScratchpadService scratchpadService;
 
     private ScratchpadCommandHandler handler;
 
@@ -55,8 +56,7 @@ class ScratchpadCommandHandlerTest {
 
     @Test
     void noSubcommand_defaultsToList() {
-        when(scratchpadService.list("acme", "p1"))
-                .thenReturn(List.of(slot("todo", "rebuild brain")));
+        when(scratchpadService.list("acme", "p1")).thenReturn(List.of(slot("todo", "rebuild brain")));
 
         EngineCommandResult result = handler.handle(process(), cmd(""));
 
@@ -80,10 +80,17 @@ class ScratchpadCommandHandlerTest {
         // MemoryDocument.content has no @Builder.Default, so a row written
         // past ScratchpadService can carry null — one bad row must not cost
         // the whole listing.
-        when(scratchpadService.list("acme", "p1")).thenReturn(List.of(
-                MemoryDocument.builder().kind(MemoryKind.SCRATCHPAD).title(" ").build(),
-                MemoryDocument.builder().kind(MemoryKind.SCRATCHPAD).title("todo").build(),
-                slot("notes", "abc")));
+        when(scratchpadService.list("acme", "p1"))
+                .thenReturn(List.of(
+                        MemoryDocument.builder()
+                                .kind(MemoryKind.SCRATCHPAD)
+                                .title(" ")
+                                .build(),
+                        MemoryDocument.builder()
+                                .kind(MemoryKind.SCRATCHPAD)
+                                .title("todo")
+                                .build(),
+                        slot("notes", "abc")));
 
         EngineCommandResult result = handler.handle(process(), cmd("list"));
 
@@ -97,8 +104,7 @@ class ScratchpadCommandHandlerTest {
     @Test
     void get_returnsFullContentUncapped() {
         String content = "x".repeat(5_000);
-        when(scratchpadService.get("acme", "p1", "findings"))
-                .thenReturn(Optional.of(slot("findings", content)));
+        when(scratchpadService.get("acme", "p1", "findings")).thenReturn(Optional.of(slot("findings", content)));
 
         EngineCommandResult result = handler.handle(process(), cmd("get findings"));
 
@@ -146,15 +152,12 @@ class ScratchpadCommandHandlerTest {
 
     @Test
     void block_showsWhatTheModelSees() {
-        when(scratchpadService.list("acme", "p1"))
-                .thenReturn(List.of(slot("todo", "rebuild brain")));
+        when(scratchpadService.list("acme", "p1")).thenReturn(List.of(slot("todo", "rebuild brain")));
 
         EngineCommandResult result = handler.handle(process(), cmd("block"));
 
         assertThat(result.message()).contains("chars injected per turn");
-        assertThat(String.valueOf(result.value()))
-                .contains("## Scratchpad")
-                .contains("- `todo`: rebuild brain");
+        assertThat(String.valueOf(result.value())).contains("## Scratchpad").contains("- `todo`: rebuild brain");
     }
 
     @Test
@@ -176,8 +179,8 @@ class ScratchpadCommandHandlerTest {
 
     @Test
     void unpersistedProcess_doesNotQuery() {
-        EngineCommandResult result = handler.handle(
-                ThinkProcessDocument.builder().tenantId("acme").build(), cmd("list"));
+        EngineCommandResult result =
+                handler.handle(ThinkProcessDocument.builder().tenantId("acme").build(), cmd("list"));
 
         assertThat(result.outcome()).isEqualTo(EngineCommandOutcome.ERROR);
         verify(scratchpadService, never()).list(any(), any());

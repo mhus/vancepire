@@ -88,8 +88,7 @@ public class SessionService {
     public void setMetadata(String sessionId, @Nullable String title, @Nullable String icon) {
         BoundSession existing = current.get();
         if (existing == null || !existing.sessionId().equals(sessionId)) return;
-        current.set(new BoundSession(
-                existing.sessionId(), existing.projectId(), title, icon));
+        current.set(new BoundSession(existing.sessionId(), existing.projectId(), title, icon));
         notifyStatusBar();
         notifyWindowTitle();
     }
@@ -129,9 +128,7 @@ public class SessionService {
             windowTitle.setSession(null);
             return;
         }
-        String label = bound.title() != null && !bound.title().isBlank()
-                ? bound.title()
-                : bound.projectId();
+        String label = bound.title() != null && !bound.title().isBlank() ? bound.title() : bound.projectId();
         windowTitle.setSession(label);
     }
 
@@ -174,6 +171,5 @@ public class SessionService {
             String sessionId,
             String projectId,
             @Nullable String title,
-            @Nullable String icon) {
-    }
+            @Nullable String icon) {}
 }

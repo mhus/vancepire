@@ -46,17 +46,15 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class YouTubeValidatorService {
 
-    private static final String OEMBED_URL =
-            "https://www.youtube.com/oembed?url=%s&format=json";
+    private static final String OEMBED_URL = "https://www.youtube.com/oembed?url=%s&format=json";
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(4);
     private static final long CACHE_TTL_MS = 24 * 60 * 60 * 1000L;
     /** Hard ceiling on the cache so a long-running server can't leak memory. */
     private static final int CACHE_MAX_ENTRIES = 5000;
 
-    private static final String BROWSER_USER_AGENT =
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                    + "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    + "Chrome/124.0.0.0 Safari/537.36";
+    private static final String BROWSER_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            + "AppleWebKit/537.36 (KHTML, like Gecko) "
+            + "Chrome/124.0.0.0 Safari/537.36";
 
     private final ConcurrentMap<String, CachedVerdict> cache = new ConcurrentHashMap<>();
     private final YouTubeOEmbedHttp http;
@@ -152,15 +150,12 @@ public class YouTubeValidatorService {
 
     private boolean probe(String videoId) {
         try {
-            String watchUrl = "https://www.youtube.com/watch?v="
-                    + URLEncoder.encode(videoId, StandardCharsets.UTF_8);
-            URI oembed = URI.create(String.format(OEMBED_URL,
-                    URLEncoder.encode(watchUrl, StandardCharsets.UTF_8)));
+            String watchUrl = "https://www.youtube.com/watch?v=" + URLEncoder.encode(videoId, StandardCharsets.UTF_8);
+            URI oembed = URI.create(String.format(OEMBED_URL, URLEncoder.encode(watchUrl, StandardCharsets.UTF_8)));
             int status = http.statusCode(oembed);
             return status == 200;
         } catch (Exception e) {
-            log.debug("YouTubeValidator: probe failed for id='{}': {}",
-                    videoId, e.toString());
+            log.debug("YouTubeValidator: probe failed for id='{}': {}", videoId, e.toString());
             return false;
         }
     }
@@ -204,8 +199,7 @@ public class YouTubeValidatorService {
                     .header("Accept", "application/json")
                     .timeout(REQUEST_TIMEOUT)
                     .build();
-            HttpResponse<Void> response = http.send(
-                    request, HttpResponse.BodyHandlers.discarding());
+            HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());
             return response.statusCode();
         }
     }

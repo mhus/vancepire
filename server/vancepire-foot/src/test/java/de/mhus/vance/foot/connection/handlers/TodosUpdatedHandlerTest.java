@@ -20,16 +20,14 @@ class TodosUpdatedHandlerTest {
 
     @Test
     void renderLines_prefixesHeaderAndStatusGlyphs() {
-        List<String> lines = TodosUpdatedHandler.renderLines("chat", List.of(
-                todo("Read the file", TodoStatus.COMPLETED),
-                todo("Edit the config", TodoStatus.IN_PROGRESS),
-                todo("Run the build", TodoStatus.PENDING)));
+        List<String> lines = TodosUpdatedHandler.renderLines(
+                "chat",
+                List.of(
+                        todo("Read the file", TodoStatus.COMPLETED),
+                        todo("Edit the config", TodoStatus.IN_PROGRESS),
+                        todo("Run the build", TodoStatus.PENDING)));
 
-        assertThat(lines).containsExactly(
-                "Plan — chat",
-                "✓ Read the file",
-                "◐ Edit the config",
-                "○ Run the build");
+        assertThat(lines).containsExactly("Plan — chat", "✓ Read the file", "◐ Edit the config", "○ Run the build");
     }
 
     @Test
@@ -51,8 +49,7 @@ class TodosUpdatedHandlerTest {
         List<TodoItem> afterSameStatus = List.of(todo("Step one", TodoStatus.PENDING));
         List<TodoItem> afterStatusChanged = List.of(todo("Step one", TodoStatus.COMPLETED));
 
-        assertThat(TodosUpdatedHandler.signature(before))
-                .isEqualTo(TodosUpdatedHandler.signature(afterSameStatus));
+        assertThat(TodosUpdatedHandler.signature(before)).isEqualTo(TodosUpdatedHandler.signature(afterSameStatus));
         assertThat(TodosUpdatedHandler.signature(before))
                 .isNotEqualTo(TodosUpdatedHandler.signature(afterStatusChanged));
     }

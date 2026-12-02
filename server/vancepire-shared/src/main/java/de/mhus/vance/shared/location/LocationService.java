@@ -87,8 +87,11 @@ public class LocationService {
             String reResolved = resolve();
             if (!reResolved.equals(previous)) {
                 cachedIp = reResolved;
-                log.warn("Host IP changed from '{}' to '{}' (interface no longer bound) — "
-                        + "re-advertising to the cluster registry", previous, reResolved);
+                log.warn(
+                        "Host IP changed from '{}' to '{}' (interface no longer bound) — "
+                                + "re-advertising to the cluster registry",
+                        previous,
+                        reResolved);
             }
         }
         return getServerAddress();
@@ -96,23 +99,35 @@ public class LocationService {
 
     private String resolve() {
         String env = System.getenv("VANCE_HOST_IP");
-        if (!isBlank(env)) { autoDetected = false; return env; }
+        if (!isBlank(env)) {
+            autoDetected = false;
+            return env;
+        }
 
-        if (!isBlank(applicationHost)) { autoDetected = false; return applicationHost; }
+        if (!isBlank(applicationHost)) {
+            autoDetected = false;
+            return applicationHost;
+        }
 
         String hostname = System.getenv("HOSTNAME");
         if (!isBlank(hostname)) {
             try {
                 InetAddress addr = InetAddress.getByName(hostname);
                 String ip = addr.getHostAddress();
-                if (ip != null && !ip.startsWith("127.")) { autoDetected = false; return ip; }
+                if (ip != null && !ip.startsWith("127.")) {
+                    autoDetected = false;
+                    return ip;
+                }
             } catch (Exception e) {
                 log.debug("Could not resolve HOSTNAME '{}': {}", hostname, e.getMessage());
             }
         }
 
         String detected = scanInterfaces();
-        if (detected != null) { autoDetected = true; return detected; }
+        if (detected != null) {
+            autoDetected = true;
+            return detected;
+        }
 
         log.warn("Could not detect a host IP — falling back to 'localhost'");
         autoDetected = true;
@@ -149,7 +164,8 @@ public class LocationService {
                 Enumeration<InetAddress> addresses = nif.getInetAddresses();
                 while (addresses.hasMoreElements()) {
                     InetAddress addr = addresses.nextElement();
-                    if (addr.isLoopbackAddress() || addr.isLinkLocalAddress()
+                    if (addr.isLoopbackAddress()
+                            || addr.isLinkLocalAddress()
                             || addr instanceof java.net.Inet6Address) {
                         continue;
                     }

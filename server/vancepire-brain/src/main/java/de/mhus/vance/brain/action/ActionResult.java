@@ -58,12 +58,10 @@ public record ActionResult(
     }
 
     /** Sync failure with explicit outcome class. */
-    public static ActionResult failure(ActionOutcome outcome,
-                                       String errorMessage,
-                                       @Nullable Map<String, Object> output) {
+    public static ActionResult failure(
+            ActionOutcome outcome, String errorMessage, @Nullable Map<String, Object> output) {
         if (outcome == null || !outcome.isFailure()) {
-            throw new IllegalArgumentException(
-                    "failure() requires a failure outcome, got " + outcome);
+            throw new IllegalArgumentException("failure() requires a failure outcome, got " + outcome);
         }
         return new ActionResult(outcome, null, output, errorMessage);
     }

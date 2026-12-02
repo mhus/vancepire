@@ -18,11 +18,7 @@ import java.util.List;
  *                          runs even here and then appears in {@link #applied}
  */
 public record SchemaMigrationReport(
-        List<String> applied,
-        int declared,
-        String version,
-        boolean appliedElsewhere,
-        boolean baselined) {
+        List<String> applied, int declared, String version, boolean appliedElsewhere, boolean baselined) {
 
     /** Nothing to do — the database was already at the required version. */
     public boolean noop() {

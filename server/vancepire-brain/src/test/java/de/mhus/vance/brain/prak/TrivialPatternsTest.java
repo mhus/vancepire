@@ -71,14 +71,18 @@ class TrivialPatternsTest {
 
     @Test
     void isSelfNarration_germanPrefixMatchesOnlyWhenLangIsGerman() {
-        assertThat(patterns.isSelfNarration("Ich werde jetzt foo.java lesen", "de")).isTrue();
-        assertThat(patterns.isSelfNarration("Ich werde jetzt foo.java lesen", null)).isFalse();
-        assertThat(patterns.isSelfNarration("Ich werde jetzt foo.java lesen", "en")).isFalse();
+        assertThat(patterns.isSelfNarration("Ich werde jetzt foo.java lesen", "de"))
+                .isTrue();
+        assertThat(patterns.isSelfNarration("Ich werde jetzt foo.java lesen", null))
+                .isFalse();
+        assertThat(patterns.isSelfNarration("Ich werde jetzt foo.java lesen", "en"))
+                .isFalse();
     }
 
     @Test
     void isSelfNarration_rejectsRealStatement() {
-        assertThat(patterns.isSelfNarration("Der Code verwendet JSpecify", "de")).isFalse();
+        assertThat(patterns.isSelfNarration("Der Code verwendet JSpecify", "de"))
+                .isFalse();
         assertThat(patterns.isSelfNarration("The codebase is consistent", null)).isFalse();
     }
 
@@ -88,7 +92,8 @@ class TrivialPatternsTest {
     void normalizesRegionSubtagToPrimaryLanguage() {
         // "de-DE" must resolve to the "de" catalogue entry.
         assertThat(patterns.isAck("verstanden", "de-DE")).isTrue();
-        assertThat(patterns.isSelfNarration("Lass mich kurz überlegen", "de-DE")).isTrue();
+        assertThat(patterns.isSelfNarration("Lass mich kurz überlegen", "de-DE"))
+                .isTrue();
     }
 
     @Test

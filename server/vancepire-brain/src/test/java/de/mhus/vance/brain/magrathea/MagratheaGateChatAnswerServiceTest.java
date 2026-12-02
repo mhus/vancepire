@@ -38,14 +38,12 @@ class MagratheaGateChatAnswerServiceTest {
     private final PermissionService permissionService = mock(PermissionService.class);
 
     private final MagratheaGateChatAnswerService service =
-            new MagratheaGateChatAnswerService(
-                    taskService, inboxItemService, securityContexts, permissionService);
+            new MagratheaGateChatAnswerService(taskService, inboxItemService, securityContexts, permissionService);
 
     @BeforeEach
     void allowByDefault() {
         when(securityContexts.forToolSubject(any(), any()))
-                .thenAnswer(inv -> SecurityContext.user(
-                        inv.getArgument(1), inv.getArgument(0), List.of()));
+                .thenAnswer(inv -> SecurityContext.user(inv.getArgument(1), inv.getArgument(0), List.of()));
         when(permissionService.check(any(), any(), any())).thenReturn(true);
     }
 
@@ -84,8 +82,7 @@ class MagratheaGateChatAnswerServiceTest {
 
         assertThat(answered).isTrue();
         ArgumentCaptor<AnswerPayload> captor = ArgumentCaptor.forClass(AnswerPayload.class);
-        verify(inboxItemService).answer(eq("t"), eq("item-1"), captor.capture(),
-                eq(ResolvedBy.USER));
+        verify(inboxItemService).answer(eq("t"), eq("item-1"), captor.capture(), eq(ResolvedBy.USER));
         assertThat(captor.getValue().getValue()).containsEntry("approved", true);
     }
 
@@ -112,8 +109,12 @@ class MagratheaGateChatAnswerServiceTest {
     @Test
     void tryAnswer_taskWaitingOnSomethingElse_isIgnored() {
         MagratheaTaskDocument onAnAgent = MagratheaTaskDocument.builder()
-                .id("task-2").tenantId("t").projectId("p").workflowRunId("run-1")
-                .stateName("work").taskType(MagratheaTaskType.AGENT_TASK)
+                .id("task-2")
+                .tenantId("t")
+                .projectId("p")
+                .workflowRunId("run-1")
+                .stateName("work")
+                .taskType(MagratheaTaskType.AGENT_TASK)
                 .status(MagratheaTaskStatus.CLAIMED)
                 .runStatus(MagratheaTaskRunStatus.WAITING_SUBPROCESS)
                 .build();
@@ -152,7 +153,8 @@ class MagratheaGateChatAnswerServiceTest {
         when(inboxItemService.findById("t", "item-1"))
                 .thenReturn(Optional.of(pendingItem(MaximegalonType.APPROVAL, Map.of())));
 
-        assertThat(service.tryAnswer("t", "run-1", "ja", SessionService.SYSTEM_OWNER)).isFalse();
+        assertThat(service.tryAnswer("t", "run-1", "ja", SessionService.SYSTEM_OWNER))
+                .isFalse();
         verify(permissionService, never()).check(any(), any(), any());
         verify(inboxItemService, never()).answer(any(), any(), any(), any());
     }
@@ -160,9 +162,9 @@ class MagratheaGateChatAnswerServiceTest {
     @Test
     void tryAnswer_decisionUsesTheDeclaredOptions() {
         when(taskService.findByRun("run-1")).thenReturn(List.of(waitingTask()));
-        when(inboxItemService.findById("t", "item-1")).thenReturn(Optional.of(
-                pendingItem(MaximegalonType.DECISION,
-                        Map.of("options", List.of("retry", "abort")))));
+        when(inboxItemService.findById("t", "item-1"))
+                .thenReturn(Optional.of(
+                        pendingItem(MaximegalonType.DECISION, Map.of("options", List.of("retry", "abort")))));
 
         assertThat(service.tryAnswer("t", "run-1", "abort", "alice")).isTrue();
 

@@ -38,8 +38,7 @@ class EddieWorkerConnectionPoolTest {
 
     @Test
     void openOrReuse_distinctEntriesPerWorker_evenSameEddie() {
-        TestPool pool = new TestPool(httpClient, objectMapper,
-                new AtomicInteger(), new AtomicInteger(), false);
+        TestPool pool = new TestPool(httpClient, objectMapper, new AtomicInteger(), new AtomicInteger(), false);
 
         pool.openOrReuse("eddie-1", link("w-1"), "jwt", EddieFrameRouter.noOp());
         pool.openOrReuse("eddie-1", link("w-2"), "jwt", EddieFrameRouter.noOp());
@@ -51,11 +50,10 @@ class EddieWorkerConnectionPoolTest {
 
     @Test
     void connectFailure_doesNotCacheHalfOpen() {
-        TestPool pool = new TestPool(httpClient, objectMapper,
-                new AtomicInteger(), new AtomicInteger(), /*throwOnConnect=*/ true);
+        TestPool pool = new TestPool(
+                httpClient, objectMapper, new AtomicInteger(), new AtomicInteger(), /*throwOnConnect=*/ true);
 
-        assertThatThrownBy(() -> pool.openOrReuse(
-                "eddie-1", link("w-broken"), "jwt", EddieFrameRouter.noOp()))
+        assertThatThrownBy(() -> pool.openOrReuse("eddie-1", link("w-broken"), "jwt", EddieFrameRouter.noOp()))
                 .isInstanceOf(RuntimeException.class);
 
         assertThat(pool.find("eddie-1", "w-broken")).isEmpty();
@@ -64,8 +62,7 @@ class EddieWorkerConnectionPoolTest {
 
     @Test
     void close_oneWorker_keepsTheOthers() {
-        TestPool pool = new TestPool(httpClient, objectMapper,
-                new AtomicInteger(), new AtomicInteger(), false);
+        TestPool pool = new TestPool(httpClient, objectMapper, new AtomicInteger(), new AtomicInteger(), false);
 
         pool.openOrReuse("eddie-1", link("w-1"), "jwt", EddieFrameRouter.noOp());
         pool.openOrReuse("eddie-1", link("w-2"), "jwt", EddieFrameRouter.noOp());
@@ -78,8 +75,7 @@ class EddieWorkerConnectionPoolTest {
 
     @Test
     void closeAll_dropsEveryConnectionFor_thatEddie() {
-        TestPool pool = new TestPool(httpClient, objectMapper,
-                new AtomicInteger(), new AtomicInteger(), false);
+        TestPool pool = new TestPool(httpClient, objectMapper, new AtomicInteger(), new AtomicInteger(), false);
 
         pool.openOrReuse("eddie-1", link("w-1"), "jwt", EddieFrameRouter.noOp());
         pool.openOrReuse("eddie-1", link("w-2"), "jwt", EddieFrameRouter.noOp());
@@ -94,8 +90,7 @@ class EddieWorkerConnectionPoolTest {
 
     @Test
     void findEddieIdForWorker_reverseLookup() {
-        TestPool pool = new TestPool(httpClient, objectMapper,
-                new AtomicInteger(), new AtomicInteger(), false);
+        TestPool pool = new TestPool(httpClient, objectMapper, new AtomicInteger(), new AtomicInteger(), false);
 
         pool.openOrReuse("eddie-1", link("w-1"), "jwt", EddieFrameRouter.noOp());
         pool.openOrReuse("eddie-2", link("w-2"), "jwt", EddieFrameRouter.noOp());
@@ -125,8 +120,12 @@ class EddieWorkerConnectionPoolTest {
         private final AtomicInteger connects;
         private final boolean throwOnConnect;
 
-        TestPool(HttpClient httpClient, ObjectMapper objectMapper,
-                 AtomicInteger creates, AtomicInteger connects, boolean throwOnConnect) {
+        TestPool(
+                HttpClient httpClient,
+                ObjectMapper objectMapper,
+                AtomicInteger creates,
+                AtomicInteger connects,
+                boolean throwOnConnect) {
             super(objectMapper);
             this.creates = creates;
             this.connects = connects;
@@ -149,8 +148,12 @@ class EddieWorkerConnectionPoolTest {
         private final AtomicInteger connects;
         private final boolean throwOnConnect;
 
-        MockConnection(WorkerLinkSnapshot link, String userJwt, EddieFrameRouter router,
-                       AtomicInteger connects, boolean throwOnConnect) {
+        MockConnection(
+                WorkerLinkSnapshot link,
+                String userJwt,
+                EddieFrameRouter router,
+                AtomicInteger connects,
+                boolean throwOnConnect) {
             super(HttpClient.newHttpClient(), JsonMapper.builder().build(), router, link, userJwt);
             this.connects = connects;
             this.throwOnConnect = throwOnConnect;

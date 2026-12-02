@@ -174,8 +174,7 @@ class FootAuthServiceTest {
         data.setAccessToken("x");
         store.save(dir, data);
 
-        boolean result =
-                service(config(), localPaths(dir), new FakeClient()).logout();
+        boolean result = service(config(), localPaths(dir), new FakeClient()).logout();
 
         assertThat(result).isTrue();
         assertThat(store.exists(dir)).isFalse();

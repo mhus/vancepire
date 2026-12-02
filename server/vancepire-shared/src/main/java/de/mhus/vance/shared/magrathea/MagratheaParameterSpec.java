@@ -15,7 +15,4 @@ import org.jspecify.annotations.Nullable;
  * @param defaultValue Value substituted when the caller omits a non-required param.
  */
 public record MagratheaParameterSpec(
-        String type,
-        boolean required,
-        @Nullable Object defaultValue) {
-}
+        String type, boolean required, @Nullable Object defaultValue) {}

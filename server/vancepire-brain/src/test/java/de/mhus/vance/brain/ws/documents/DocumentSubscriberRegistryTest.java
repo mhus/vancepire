@@ -51,24 +51,28 @@ class DocumentSubscriberRegistryTest {
 
         // hashPut(tenant, subKey, field, value, ttl) → write into hashState
         doAnswer(inv -> {
-            String subKey = inv.getArgument(1);
-            String field = inv.getArgument(2);
-            String value = inv.getArgument(3);
-            hashState.computeIfAbsent(subKey, k -> new HashMap<>()).put(field, value);
-            return null;
-        }).when(messaging).hashPut(anyString(), anyString(), anyString(), anyString(), any(Duration.class));
+                    String subKey = inv.getArgument(1);
+                    String field = inv.getArgument(2);
+                    String value = inv.getArgument(3);
+                    hashState.computeIfAbsent(subKey, k -> new HashMap<>()).put(field, value);
+                    return null;
+                })
+                .when(messaging)
+                .hashPut(anyString(), anyString(), anyString(), anyString(), any(Duration.class));
 
         // hashDelete(tenant, subKey, field) → remove
         doAnswer(inv -> {
-            String subKey = inv.getArgument(1);
-            String field = inv.getArgument(2);
-            Map<String, String> fields = hashState.get(subKey);
-            if (fields != null) {
-                fields.remove(field);
-                if (fields.isEmpty()) hashState.remove(subKey);
-            }
-            return null;
-        }).when(messaging).hashDelete(anyString(), anyString(), anyString());
+                    String subKey = inv.getArgument(1);
+                    String field = inv.getArgument(2);
+                    Map<String, String> fields = hashState.get(subKey);
+                    if (fields != null) {
+                        fields.remove(field);
+                        if (fields.isEmpty()) hashState.remove(subKey);
+                    }
+                    return null;
+                })
+                .when(messaging)
+                .hashDelete(anyString(), anyString(), anyString());
 
         // hashGetAll(tenant, subKey) → snapshot
         when(messaging.hashGetAll(anyString(), anyString())).thenAnswer(inv -> {
@@ -134,10 +138,8 @@ class DocumentSubscriberRegistryTest {
         registry.subscribe(wsSession("ws-3"), contextFor("ed-3", "carol", "Carol"), "notes.md");
 
         DocumentPresenceNotification toAlice = captureLastPresencePush(wsAlice);
-        assertThat(toAlice.getViewers()).extracting("editorId")
-                .containsExactlyInAnyOrder("ed-2", "ed-3");
-        assertThat(toAlice.getViewers()).extracting("userId")
-                .containsExactlyInAnyOrder("bob", "carol");
+        assertThat(toAlice.getViewers()).extracting("editorId").containsExactlyInAnyOrder("ed-2", "ed-3");
+        assertThat(toAlice.getViewers()).extracting("userId").containsExactlyInAnyOrder("bob", "carol");
     }
 
     @Test
@@ -207,17 +209,19 @@ class DocumentSubscriberRegistryTest {
         registry.subscribe(localWs, contextFor("ed-local", "alice", "Alice"), "shared.md");
         // Manually inject a remote viewer into the simulated hash.
         Map<String, String> field = hashState.computeIfAbsent(subKeyOf("shared.md"), k -> new HashMap<>());
-        field.put("ed-remote", new ObjectMapper().writeValueAsString(Map.of(
-                "editorId", "ed-remote",
-                "userId", "bob",
-                "displayName", "Bob",
-                "instanceId", "server-other")));
+        field.put(
+                "ed-remote",
+                new ObjectMapper()
+                        .writeValueAsString(Map.of(
+                                "editorId", "ed-remote",
+                                "userId", "bob",
+                                "displayName", "Bob",
+                                "instanceId", "server-other")));
         org.mockito.Mockito.reset(sender);
 
         // Fire the cross-process "changed:path" signal from the foreign server.
         BiConsumer<String, String> handler = captureRemoteHandler();
-        handler.accept("vance:acme:documents.presence",
-                "server-other|" + encodeUrl("shared.md"));
+        handler.accept("vance:acme:documents.presence", "server-other|" + encodeUrl("shared.md"));
 
         DocumentPresenceNotification push = captureLastPresencePush(localWs);
         assertThat(push.getViewers()).extracting("editorId").containsExactly("ed-remote");
@@ -231,8 +235,7 @@ class DocumentSubscriberRegistryTest {
 
         // Simulate Redis looping back our OWN publish.
         BiConsumer<String, String> handler = captureRemoteHandler();
-        handler.accept("vance:acme:documents.presence",
-                registry.instanceIdForTests() + "|" + encodeUrl("notes.md"));
+        handler.accept("vance:acme:documents.presence", registry.instanceIdForTests() + "|" + encodeUrl("notes.md"));
 
         verify(sender, never()).sendOnChannel(any(), eq("documents"), any());
     }
@@ -252,16 +255,18 @@ class DocumentSubscriberRegistryTest {
         WebSocketSession ws = wsSession("ws-1");
         registry.subscribe(ws, contextFor("ed-1", "alice", "Alice"), "notes.md");
         // Inject a foreign-server viewer alongside.
-        hashState.get(subKeyOf("notes.md")).put("ed-2",
-                new ObjectMapper().writeValueAsString(Map.of(
-                        "editorId", "ed-2",
-                        "userId", "bob",
-                        "displayName", "Bob",
-                        "instanceId", "server-other")));
+        hashState
+                .get(subKeyOf("notes.md"))
+                .put(
+                        "ed-2",
+                        new ObjectMapper()
+                                .writeValueAsString(Map.of(
+                                        "editorId", "ed-2",
+                                        "userId", "bob",
+                                        "displayName", "Bob",
+                                        "instanceId", "server-other")));
 
-        assertThat(registry.viewersOf("notes.md"))
-                .extracting("editorId")
-                .containsExactlyInAnyOrder("ed-1", "ed-2");
+        assertThat(registry.viewersOf("notes.md")).extracting("editorId").containsExactlyInAnyOrder("ed-1", "ed-2");
     }
 
     @Test
@@ -310,16 +315,14 @@ class DocumentSubscriberRegistryTest {
         // event's tenant, else presence/content leaks across tenants
         // (code-review B2). documents.changed + documents.notes both route
         // their fan-out through this primitive.
-        registry.subscribe(wsSession("ws-acme"),
-                contextFor("ed-a", "alice", "Alice"), "notes.md");
-        registry.subscribe(wsSession("ws-other"),
-                new ConnectionContext("other", "bob", "Bob", "web", "1.0", null,
-                        "ed-b", "10.0.0.2"),
+        registry.subscribe(wsSession("ws-acme"), contextFor("ed-a", "alice", "Alice"), "notes.md");
+        registry.subscribe(
+                wsSession("ws-other"),
+                new ConnectionContext("other", "bob", "Bob", "web", "1.0", null, "ed-b", "10.0.0.2"),
                 "notes.md");
 
         java.util.List<String> hitTenants = new java.util.ArrayList<>();
-        registry.forEachLocalSubscriber("acme", "notes.md",
-                (s, c) -> hitTenants.add(c.getTenantId()));
+        registry.forEachLocalSubscriber("acme", "notes.md", (s, c) -> hitTenants.add(c.getTenantId()));
 
         assertThat(hitTenants).containsExactly("acme");
     }
@@ -330,8 +333,8 @@ class DocumentSubscriberRegistryTest {
         ConnectionContext ctx = contextFor("ed-1", "alice", "Alice");
         registry.subscribePrefix(ws, ctx, "calendars/q3/");
         java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
-        registry.forEachLocalPrefixSubscriber("acme", "calendars/q3/lane-design/work.yaml",
-                (s, c) -> calls.incrementAndGet());
+        registry.forEachLocalPrefixSubscriber(
+                "acme", "calendars/q3/lane-design/work.yaml", (s, c) -> calls.incrementAndGet());
         assertThat(calls.get()).isEqualTo(1);
     }
 
@@ -340,8 +343,7 @@ class DocumentSubscriberRegistryTest {
         WebSocketSession ws = wsSession("ws-1");
         registry.subscribePrefix(ws, contextFor("ed-1", "alice", "Alice"), "calendars/q3/");
         java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
-        registry.forEachLocalPrefixSubscriber("acme", "calendars/q4/work.yaml",
-                (s, c) -> calls.incrementAndGet());
+        registry.forEachLocalPrefixSubscriber("acme", "calendars/q4/work.yaml", (s, c) -> calls.incrementAndGet());
         assertThat(calls.get()).isZero();
     }
 
@@ -360,8 +362,7 @@ class DocumentSubscriberRegistryTest {
         registry.unsubscribePrefix(ws, "calendars/q3/");
         assertThat(registry.prefixesOf(ws)).isEmpty();
         java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
-        registry.forEachLocalPrefixSubscriber("acme", "calendars/q3/lane/work.yaml",
-                (s, c) -> calls.incrementAndGet());
+        registry.forEachLocalPrefixSubscriber("acme", "calendars/q3/lane/work.yaml", (s, c) -> calls.incrementAndGet());
         assertThat(calls.get()).isZero();
     }
 
@@ -397,9 +398,7 @@ class DocumentSubscriberRegistryTest {
     }
 
     private static ConnectionContext contextFor(String editorId, String userId, String displayName) {
-        return new ConnectionContext(
-                "acme", userId, displayName, "web", "1.0", null,
-                editorId, "10.0.0.1");
+        return new ConnectionContext("acme", userId, displayName, "web", "1.0", null, editorId, "10.0.0.1");
     }
 
     private static String subKeyOf(String path) {
@@ -407,8 +406,7 @@ class DocumentSubscriberRegistryTest {
     }
 
     private static String encodeUrl(String s) {
-        return Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(s.getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(s.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String decodeUrl(String s) {
@@ -417,8 +415,7 @@ class DocumentSubscriberRegistryTest {
 
     private DocumentPresenceNotification captureLastPresencePush(WebSocketSession ws) throws IOException {
         ArgumentCaptor<WebSocketEnvelope> cap = ArgumentCaptor.forClass(WebSocketEnvelope.class);
-        verify(sender, org.mockito.Mockito.atLeastOnce())
-                .sendOnChannel(eq(ws), eq("documents"), cap.capture());
+        verify(sender, org.mockito.Mockito.atLeastOnce()).sendOnChannel(eq(ws), eq("documents"), cap.capture());
         WebSocketEnvelope last = cap.getAllValues().get(cap.getAllValues().size() - 1);
         assertThat(last.getType()).isEqualTo(MessageType.DOCUMENT_PRESENCE);
         return (DocumentPresenceNotification) last.getData();
@@ -426,8 +423,7 @@ class DocumentSubscriberRegistryTest {
 
     @SuppressWarnings("unchecked")
     private BiConsumer<String, String> captureRemoteHandler() {
-        ArgumentCaptor<BiConsumer<String, String>> cap =
-                ArgumentCaptor.forClass(BiConsumer.class);
+        ArgumentCaptor<BiConsumer<String, String>> cap = ArgumentCaptor.forClass(BiConsumer.class);
         verify(messaging, org.mockito.Mockito.atLeastOnce())
                 .subscribeAcrossTenants(eq("documents.presence"), cap.capture());
         return cap.getValue();

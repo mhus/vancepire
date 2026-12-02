@@ -13,7 +13,4 @@ import org.jspecify.annotations.Nullable;
  * here.
  */
 public record AffectsExisting(
-        AffectsAction action,
-        TargetRef targetRef,
-        @Nullable String rationale) {
-}
+        AffectsAction action, TargetRef targetRef, @Nullable String rationale) {}

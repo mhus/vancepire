@@ -22,14 +22,16 @@ class KitRecordStorePathTest {
     @Test
     void isReservedPath_installRecord_isReserved() {
         // A kit that could ship this would forge its own install record.
-        assertThat(KitRecordStore.isReservedPath("_vance/kits/installed/evil-000000.yaml")).isTrue();
+        assertThat(KitRecordStore.isReservedPath("_vance/kits/installed/evil-000000.yaml"))
+                .isTrue();
     }
 
     @Test
     void isReservedPath_configOfAnotherKit_isReserved() {
         // The nastier variant: not forging your own record but rewriting a
         // competing kit's policy to `ignore` so it stops updating.
-        assertThat(KitRecordStore.isReservedPath("_vance/kits/config/other-abc123.yaml")).isTrue();
+        assertThat(KitRecordStore.isReservedPath("_vance/kits/config/other-abc123.yaml"))
+                .isTrue();
     }
 
     @Test

@@ -63,23 +63,23 @@ class PlanModeServiceTest {
         eventEmitter = mock(PlanModeEventEmitter.class);
         chatMessageService = mock(ChatMessageService.class);
         inboxItemService = mock(MaximegalonService.class);
-        MetricService metricService = new MetricService(
-                new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+        MetricService metricService = new MetricService(new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
         service = new PlanModeService(
-                thinkProcessService, eventEmitter,
-                chatMessageService, inboxItemService, metricService);
+                thinkProcessService, eventEmitter, chatMessageService, inboxItemService, metricService);
         ctx = mock(ThinkEngineContext.class);
         emittedSnapshots.clear();
         // BufferingHistoryTagSink is final → use Mockito spy + doAnswer to
         // record per-emit snapshots without subclassing.
         sink = spy(new BufferingHistoryTagSink());
         doAnswer(inv -> {
-            @SuppressWarnings("unchecked")
-            Set<String> tags = (Set<String>) inv.getArgument(0);
-            emittedSnapshots.add(tags == null ? Set.of() : Set.copyOf(tags));
-            inv.callRealMethod();
-            return null;
-        }).when(sink).emit(any());
+                    @SuppressWarnings("unchecked")
+                    Set<String> tags = (Set<String>) inv.getArgument(0);
+                    emittedSnapshots.add(tags == null ? Set.of() : Set.copyOf(tags));
+                    inv.callRealMethod();
+                    return null;
+                })
+                .when(sink)
+                .emit(any());
         when(ctx.historyTagSink()).thenReturn(sink);
     }
 
@@ -104,9 +104,8 @@ class PlanModeServiceTest {
         when(thinkProcessService.updateMode(eq("p-1"), any())).thenReturn(true);
 
         // START_PLAN → no chat output, no awaiting input
-        ActionTurnOutcome out = service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_START_PLAN, "ok", Map.of()),
-                p, ctx);
+        ActionTurnOutcome out =
+                service.dispatch(new EngineAction(PlanModeActionSchema.TYPE_START_PLAN, "ok", Map.of()), p, ctx);
         assertThat(out).isNotNull();
         assertThat(out.awaitingUserInput()).isFalse();
         assertThat(out.chatMessage()).isNull();
@@ -118,13 +117,11 @@ class PlanModeServiceTest {
     void startPlan_planModeDisabled_returnsRejection_noModeChange() {
         ThinkProcessDocument p = process();
         Map<String, Object> params = new LinkedHashMap<>();
-        params.put(PlanModeActionSchema.ENGINE_PARAM_PLAN_MODE,
-                PlanModeActionSchema.PLAN_MODE_DISABLED);
+        params.put(PlanModeActionSchema.ENGINE_PARAM_PLAN_MODE, PlanModeActionSchema.PLAN_MODE_DISABLED);
         p.setEngineParams(params);
 
-        ActionTurnOutcome out = service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_START_PLAN, "ok", Map.of()),
-                p, ctx);
+        ActionTurnOutcome out =
+                service.dispatch(new EngineAction(PlanModeActionSchema.TYPE_START_PLAN, "ok", Map.of()), p, ctx);
 
         assertThat(out).isNotNull();
         assertThat(out.chatMessage()).contains("plan mode is disabled");
@@ -136,9 +133,7 @@ class PlanModeServiceTest {
         ThinkProcessDocument p = process();
         when(thinkProcessService.updateMode("p-1", ProcessMode.EXPLORING)).thenReturn(true);
 
-        service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_START_PLAN, "complex", Map.of()),
-                p, ctx);
+        service.dispatch(new EngineAction(PlanModeActionSchema.TYPE_START_PLAN, "complex", Map.of()), p, ctx);
 
         verify(thinkProcessService).updateMode("p-1", ProcessMode.EXPLORING);
         verify(eventEmitter).emitModeChanged(any(), any(), eq(ProcessMode.EXPLORING));
@@ -150,9 +145,8 @@ class PlanModeServiceTest {
         ThinkProcessDocument p = process();
         when(thinkProcessService.updateMode(any(), any())).thenReturn(false);
 
-        ActionTurnOutcome out = service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_START_PLAN, "ok", Map.of()),
-                p, ctx);
+        ActionTurnOutcome out =
+                service.dispatch(new EngineAction(PlanModeActionSchema.TYPE_START_PLAN, "ok", Map.of()), p, ctx);
 
         assertThat(out).isNotNull();
         assertThat(out.chatMessage()).contains("failed to enter plan mode");
@@ -163,8 +157,7 @@ class PlanModeServiceTest {
     @Test
     void proposePlan_missingPlanText_isRejectedAsRetry() {
         ActionTurnOutcome out = service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_PROPOSE_PLAN, "...", Map.of()),
-                process(), ctx);
+                new EngineAction(PlanModeActionSchema.TYPE_PROPOSE_PLAN, "...", Map.of()), process(), ctx);
 
         assertThat(out).isNotNull();
         assertThat(out.chatMessage()).contains("missing plan text");
@@ -179,8 +172,7 @@ class PlanModeServiceTest {
         // todos absent
 
         ActionTurnOutcome out = service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_PROPOSE_PLAN, "...", params),
-                process(), ctx);
+                new EngineAction(PlanModeActionSchema.TYPE_PROPOSE_PLAN, "...", params), process(), ctx);
 
         assertThat(out).isNotNull();
         assertThat(out.chatMessage()).contains("3–8 todos");
@@ -193,14 +185,15 @@ class PlanModeServiceTest {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put(PlanModeActionSchema.PARAM_PLAN, "# Steps to refactor X");
         params.put(PlanModeActionSchema.PARAM_SUMMARY, "Refactor X");
-        params.put(PlanModeActionSchema.PARAM_TODOS, List.of(
-                Map.of("id", "1", "content", "Do A"),
-                Map.of("id", "2", "content", "Do B"),
-                Map.of("id", "3", "content", "Do C")));
+        params.put(
+                PlanModeActionSchema.PARAM_TODOS,
+                List.of(
+                        Map.of("id", "1", "content", "Do A"),
+                        Map.of("id", "2", "content", "Do B"),
+                        Map.of("id", "3", "content", "Do C")));
 
         ActionTurnOutcome out = service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_PROPOSE_PLAN, "plan ready", params),
-                p, ctx);
+                new EngineAction(PlanModeActionSchema.TYPE_PROPOSE_PLAN, "plan ready", params), p, ctx);
 
         assertThat(out).isNotNull();
         assertThat(out.chatMessage()).contains("Steps to refactor X");
@@ -225,12 +218,9 @@ class PlanModeServiceTest {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put(PlanModeActionSchema.PARAM_PLAN, "# Plan v2");
         params.put(PlanModeActionSchema.PARAM_SUMMARY, "v2");
-        params.put(PlanModeActionSchema.PARAM_TODOS, List.of(
-                Map.of("id", "1", "content", "Do A")));
+        params.put(PlanModeActionSchema.PARAM_TODOS, List.of(Map.of("id", "1", "content", "Do A")));
 
-        service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_PROPOSE_PLAN, "edit", params),
-                p, ctx);
+        service.dispatch(new EngineAction(PlanModeActionSchema.TYPE_PROPOSE_PLAN, "edit", params), p, ctx);
 
         verify(eventEmitter, never()).emitModeChanged(any(), any(), eq(ProcessMode.PLANNING));
         assertThat(emittedSnapshots).noneMatch(set -> set.contains("MODE:plan"));
@@ -243,9 +233,7 @@ class PlanModeServiceTest {
         ThinkProcessDocument p = process();
         p.setMode(ProcessMode.PLANNING);
 
-        service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_START_EXECUTION, "go", Map.of()),
-                p, ctx);
+        service.dispatch(new EngineAction(PlanModeActionSchema.TYPE_START_EXECUTION, "go", Map.of()), p, ctx);
 
         verify(thinkProcessService).updateMode("p-1", ProcessMode.EXECUTING);
         verify(eventEmitter).emitModeChanged(any(), any(), eq(ProcessMode.EXECUTING));
@@ -258,8 +246,7 @@ class PlanModeServiceTest {
     @Test
     void todoUpdate_emptyUpdates_isNoOp() {
         ActionTurnOutcome out = service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_TODO_UPDATE, "...", Map.of()),
-                process(), ctx);
+                new EngineAction(PlanModeActionSchema.TYPE_TODO_UPDATE, "...", Map.of()), process(), ctx);
 
         assertThat(out).isNotNull();
         verify(thinkProcessService, never()).updateTodoStatuses(any(), anyMap());
@@ -274,14 +261,14 @@ class PlanModeServiceTest {
         when(thinkProcessService.findById("p-1")).thenReturn(Optional.of(refreshed));
 
         Map<String, Object> params = new LinkedHashMap<>();
-        params.put(PlanModeActionSchema.PARAM_UPDATES, List.of(
-                Map.of("id", "1", "status", "IN_PROGRESS"),
-                Map.of("id", "2", "status", "COMPLETED"),
-                Map.of("id", "3", "status", "PENDING"))); // PENDING → no tag
+        params.put(
+                PlanModeActionSchema.PARAM_UPDATES,
+                List.of(
+                        Map.of("id", "1", "status", "IN_PROGRESS"),
+                        Map.of("id", "2", "status", "COMPLETED"),
+                        Map.of("id", "3", "status", "PENDING"))); // PENDING → no tag
 
-        service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_TODO_UPDATE, "...", params),
-                p, ctx);
+        service.dispatch(new EngineAction(PlanModeActionSchema.TYPE_TODO_UPDATE, "...", params), p, ctx);
 
         assertThat(emittedSnapshots).hasSize(1);
         Set<String> tags = emittedSnapshots.get(0);
@@ -293,12 +280,9 @@ class PlanModeServiceTest {
     void todoUpdate_updateReturnsFalse_skipsTagEmission() {
         when(thinkProcessService.updateTodoStatuses(any(), any())).thenReturn(false);
         Map<String, Object> params = new LinkedHashMap<>();
-        params.put(PlanModeActionSchema.PARAM_UPDATES, List.of(
-                Map.of("id", "1", "status", "COMPLETED")));
+        params.put(PlanModeActionSchema.PARAM_UPDATES, List.of(Map.of("id", "1", "status", "COMPLETED")));
 
-        service.dispatch(
-                new EngineAction(PlanModeActionSchema.TYPE_TODO_UPDATE, "...", params),
-                process(), ctx);
+        service.dispatch(new EngineAction(PlanModeActionSchema.TYPE_TODO_UPDATE, "...", params), process(), ctx);
 
         assertThat(emittedSnapshots).isEmpty();
     }
@@ -330,9 +314,7 @@ class PlanModeServiceTest {
 
         Map<String, TodoStatus> out = PlanModeService.parseTodoUpdates(raw);
 
-        assertThat(out).hasSize(2)
-                       .containsEntry("1", TodoStatus.IN_PROGRESS)
-                       .containsEntry("3", TodoStatus.COMPLETED);
+        assertThat(out).hasSize(2).containsEntry("1", TodoStatus.IN_PROGRESS).containsEntry("3", TodoStatus.COMPLETED);
     }
 
     // ─── helpers ────────────────────────────────────────────────────
@@ -349,5 +331,4 @@ class PlanModeServiceTest {
                 .todos(new ArrayList<>())
                 .build();
     }
-
 }

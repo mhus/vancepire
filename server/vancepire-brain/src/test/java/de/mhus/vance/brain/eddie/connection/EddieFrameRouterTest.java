@@ -18,48 +18,40 @@ import org.junit.jupiter.api.Test;
 class EddieFrameRouterTest {
 
     private final WorkerLinkSnapshot link = WorkerLinkSnapshot.builder()
-            .workerProcessId("w-1").workerProcessName("arthur").workerProjectName("p")
+            .workerProcessId("w-1")
+            .workerProcessName("arthur")
+            .workerProjectName("p")
             .build();
 
     @Test
     void planFrames_routedToPlanHandler() {
         var captured = new ArrayList<String>();
-        EddieFrameRouter router = new EddieFrameRouter(
-                (env, l) -> captured.add(env.getType()),
-                null, null);
+        EddieFrameRouter router = new EddieFrameRouter((env, l) -> captured.add(env.getType()), null, null);
 
         router.onFrame(notif(MessageType.TODOS_UPDATED), link);
         router.onFrame(notif(MessageType.PLAN_PROPOSED), link);
         router.onFrame(notif(MessageType.PROCESS_MODE_CHANGED), link);
 
-        assertThat(captured).containsExactly(
-                MessageType.TODOS_UPDATED,
-                MessageType.PLAN_PROPOSED,
-                MessageType.PROCESS_MODE_CHANGED);
+        assertThat(captured)
+                .containsExactly(
+                        MessageType.TODOS_UPDATED, MessageType.PLAN_PROPOSED, MessageType.PROCESS_MODE_CHANGED);
     }
 
     @Test
     void chatFrames_routedToChatHandler() {
         var captured = new ArrayList<String>();
-        EddieFrameRouter router = new EddieFrameRouter(
-                null,
-                (env, l) -> captured.add(env.getType()),
-                null);
+        EddieFrameRouter router = new EddieFrameRouter(null, (env, l) -> captured.add(env.getType()), null);
 
         router.onFrame(notif(MessageType.CHAT_MESSAGE_APPENDED), link);
         router.onFrame(notif(MessageType.CHAT_MESSAGE_STREAM_CHUNK), link);
 
-        assertThat(captured).containsExactly(
-                MessageType.CHAT_MESSAGE_APPENDED,
-                MessageType.CHAT_MESSAGE_STREAM_CHUNK);
+        assertThat(captured).containsExactly(MessageType.CHAT_MESSAGE_APPENDED, MessageType.CHAT_MESSAGE_STREAM_CHUNK);
     }
 
     @Test
     void progressFrames_routedToProgressHandler() {
         var captured = new ArrayList<String>();
-        EddieFrameRouter router = new EddieFrameRouter(
-                null, null,
-                (env, l) -> captured.add(env.getType()));
+        EddieFrameRouter router = new EddieFrameRouter(null, null, (env, l) -> captured.add(env.getType()));
 
         router.onFrame(notif(MessageType.PROCESS_PROGRESS), link);
 
@@ -92,8 +84,7 @@ class EddieFrameRouterTest {
                 MessageType.CHAT_MESSAGE_APPENDED,
                 MessageType.PROCESS_PROGRESS,
                 "unknown")) {
-            assertThatCode(() -> router.onFrame(notif(t), link))
-                    .doesNotThrowAnyException();
+            assertThatCode(() -> router.onFrame(notif(t), link)).doesNotThrowAnyException();
         }
     }
 

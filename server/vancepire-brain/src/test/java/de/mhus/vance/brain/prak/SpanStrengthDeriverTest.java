@@ -35,16 +35,14 @@ class SpanStrengthDeriverTest {
     @BeforeEach
     void setUp() {
         chatMessageService = mock(ChatMessageService.class);
-        deriver = new SpanStrengthDeriver(
-                new HotPathMarkerDetector(), chatMessageService, new TrivialPatterns());
+        deriver = new SpanStrengthDeriver(new HotPathMarkerDetector(), chatMessageService, new TrivialPatterns());
     }
 
     // ─── derive: STRONG ───
 
     @Test
     void derive_hotPathMarkerMessageBecomesStrong() {
-        List<SpanMessage> msgs = List.of(
-                user("m1", "Ab jetzt nicht mehr committen"));
+        List<SpanMessage> msgs = List.of(user("m1", "Ab jetzt nicht mehr committen"));
 
         StrengthDerivation d = deriver.derive(msgs, emptyOutput(), "de");
 
@@ -53,11 +51,8 @@ class SpanStrengthDeriverTest {
 
     @Test
     void derive_highImportanceEvidenceBecomesStrong() {
-        List<SpanMessage> msgs = List.of(
-                user("m1", "some user content"),
-                assistant("m2", "ack"));
-        EvaluationOutput out = outputWith(item(
-                "evt-1", 4, evidenceOf("m1"), LongTermMemoryDecision.skip("test")));
+        List<SpanMessage> msgs = List.of(user("m1", "some user content"), assistant("m2", "ack"));
+        EvaluationOutput out = outputWith(item("evt-1", 4, evidenceOf("m1"), LongTermMemoryDecision.skip("test")));
 
         StrengthDerivation d = deriver.derive(msgs, out, "de");
 
@@ -67,9 +62,8 @@ class SpanStrengthDeriverTest {
     @Test
     void derive_promoteEvidenceEvenLowImportanceBecomesStrong() {
         List<SpanMessage> msgs = List.of(user("m1", "content"));
-        EvaluationOutput out = outputWith(item(
-                "evt-1", 2, evidenceOf("m1"),
-                LongTermMemoryDecision.promote("low imp but promote")));
+        EvaluationOutput out =
+                outputWith(item("evt-1", 2, evidenceOf("m1"), LongTermMemoryDecision.promote("low imp but promote")));
 
         StrengthDerivation d = deriver.derive(msgs, out, "de");
 
@@ -81,9 +75,8 @@ class SpanStrengthDeriverTest {
     @Test
     void derive_lowImportanceSkipEvidenceStaysNormal() {
         List<SpanMessage> msgs = List.of(user("m1", "content"));
-        EvaluationOutput out = outputWith(item(
-                "evt-1", 2, evidenceOf("m1"),
-                LongTermMemoryDecision.skip("low signal")));
+        EvaluationOutput out =
+                outputWith(item("evt-1", 2, evidenceOf("m1"), LongTermMemoryDecision.skip("low signal")));
 
         StrengthDerivation d = deriver.derive(msgs, out, "de");
 
@@ -94,12 +87,8 @@ class SpanStrengthDeriverTest {
     void derive_messagePrecedingEvidenceStaysNormalEvenIfAck() {
         // m1 is an ack — would normally be WEAK — but it directly precedes
         // m2 which is item evidence. Context-anchor rule keeps m1 NORMAL.
-        List<SpanMessage> msgs = List.of(
-                user("m1", "ok"),
-                assistant("m2", "Here is the analysis you asked for"));
-        EvaluationOutput out = outputWith(item(
-                "evt-1", 3, evidenceOf("m2"),
-                LongTermMemoryDecision.promote("ok")));
+        List<SpanMessage> msgs = List.of(user("m1", "ok"), assistant("m2", "Here is the analysis you asked for"));
+        EvaluationOutput out = outputWith(item("evt-1", 3, evidenceOf("m2"), LongTermMemoryDecision.promote("ok")));
 
         StrengthDerivation d = deriver.derive(msgs, out, "de");
 
@@ -121,8 +110,7 @@ class SpanStrengthDeriverTest {
 
     @Test
     void derive_assistantSelfNarrationBecomesWeak() {
-        List<SpanMessage> msgs = List.of(
-                assistant("m1", "Ich werde jetzt foo.java lesen und mal schauen"));
+        List<SpanMessage> msgs = List.of(assistant("m1", "Ich werde jetzt foo.java lesen und mal schauen"));
 
         StrengthDerivation d = deriver.derive(msgs, emptyOutput(), "de");
 
@@ -131,8 +119,9 @@ class SpanStrengthDeriverTest {
 
     @Test
     void derive_substantiveUserContentStaysNormal() {
-        List<SpanMessage> msgs = List.of(
-                user("m1", "Mir ist gerade aufgefallen dass die Codebase "
+        List<SpanMessage> msgs = List.of(user(
+                "m1",
+                "Mir ist gerade aufgefallen dass die Codebase "
                         + "fast überall JSpecify nutzt aber an drei Stellen "
                         + "noch javax.annotation übrig ist."));
 
@@ -144,9 +133,7 @@ class SpanStrengthDeriverTest {
     @Test
     void derive_handlesMessagesWithNullId() {
         // A null messageId must not crash and must not appear in the overrides.
-        List<SpanMessage> msgs = List.of(
-                new SpanMessage(null, ChatRole.USER, "ok"),
-                user("m2", "ok"));
+        List<SpanMessage> msgs = List.of(new SpanMessage(null, ChatRole.USER, "ok"), user("m2", "ok"));
 
         StrengthDerivation d = deriver.derive(msgs, emptyOutput(), "de");
 
@@ -165,17 +152,14 @@ class SpanStrengthDeriverTest {
 
     @Test
     void persist_clearsExistingTagsThenWritesPerStrengthGroups() {
-        List<SpanMessage> msgs = List.of(
-                user("m1", "ok"),
-                user("m2", "ab jetzt anders"),
-                user("m3", "substantielle nachricht"));
+        List<SpanMessage> msgs =
+                List.of(user("m1", "ok"), user("m2", "ab jetzt anders"), user("m3", "substantielle nachricht"));
 
         StrengthDerivation d = new StrengthDerivation(java.util.Map.of(
                 "m1", SpanStrength.WEAK,
                 "m2", SpanStrength.STRONG));
 
-        when(chatMessageService.removeTagsWithPrefix(any(), eq("STRENGTH:")))
-                .thenReturn(2L);
+        when(chatMessageService.removeTagsWithPrefix(any(), eq("STRENGTH:"))).thenReturn(2L);
         when(chatMessageService.tagAll(any(), eq("STRENGTH:weak"))).thenReturn(1L);
         when(chatMessageService.tagAll(any(), eq("STRENGTH:strong"))).thenReturn(1L);
 
@@ -202,15 +186,13 @@ class SpanStrengthDeriverTest {
         // apply — clearing is still required so old tags don't linger.
         List<SpanMessage> msgs = List.of(user("m1", "foo"), user("m2", "bar"));
 
-        when(chatMessageService.removeTagsWithPrefix(any(), eq("STRENGTH:")))
-                .thenReturn(0L);
+        when(chatMessageService.removeTagsWithPrefix(any(), eq("STRENGTH:"))).thenReturn(0L);
 
         long modified = deriver.persist(msgs, StrengthDerivation.empty());
 
         assertThat(modified).isZero();
         verify(chatMessageService).removeTagsWithPrefix(any(), eq("STRENGTH:"));
-        verify(chatMessageService, org.mockito.Mockito.never())
-                .tagAll(any(), org.mockito.ArgumentMatchers.anyString());
+        verify(chatMessageService, org.mockito.Mockito.never()).tagAll(any(), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -223,12 +205,9 @@ class SpanStrengthDeriverTest {
 
     @Test
     void persist_skipsMessagesWithNullId() {
-        List<SpanMessage> msgs = List.of(
-                new SpanMessage(null, ChatRole.USER, "foo"),
-                user("m2", "bar"));
+        List<SpanMessage> msgs = List.of(new SpanMessage(null, ChatRole.USER, "foo"), user("m2", "bar"));
 
-        when(chatMessageService.removeTagsWithPrefix(any(), eq("STRENGTH:")))
-                .thenReturn(1L);
+        when(chatMessageService.removeTagsWithPrefix(any(), eq("STRENGTH:"))).thenReturn(1L);
 
         deriver.persist(msgs, StrengthDerivation.empty());
 
@@ -252,18 +231,24 @@ class SpanStrengthDeriverTest {
     }
 
     private static EvaluationOutput outputWith(ExtractedItem... items) {
-        return new EvaluationOutput(
-                new WindowSpan("from", "to", items.length),
-                List.of(items), List.of());
+        return new EvaluationOutput(new WindowSpan("from", "to", items.length), List.of(items), List.of());
     }
 
     private static ExtractedItem item(
-            String id, int importance, List<Evidence> evidence,
-            LongTermMemoryDecision decision) {
+            String id, int importance, List<Evidence> evidence, LongTermMemoryDecision decision) {
         return new ExtractedItem(
-                id, ItemType.FACT, importance, "content " + id,
-                Scope.project("p"), 0.9, List.of(), evidence, null,
-                Decay.SLOW, decision, List.<AffectsExisting>of());
+                id,
+                ItemType.FACT,
+                importance,
+                "content " + id,
+                Scope.project("p"),
+                0.9,
+                List.of(),
+                evidence,
+                null,
+                Decay.SLOW,
+                decision,
+                List.<AffectsExisting>of());
     }
 
     private static List<Evidence> evidenceOf(String... turnIds) {
@@ -274,8 +259,7 @@ class SpanStrengthDeriverTest {
         return list;
     }
 
-    private static java.util.Map.Entry<String, SpanStrength> entry(
-            String id, SpanStrength s) {
+    private static java.util.Map.Entry<String, SpanStrength> entry(String id, SpanStrength s) {
         return java.util.Map.entry(id, s);
     }
 

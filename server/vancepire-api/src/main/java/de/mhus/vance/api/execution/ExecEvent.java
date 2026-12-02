@@ -33,7 +33,11 @@ import org.jspecify.annotations.Nullable;
 @GenerateTypeScript("execution")
 public class ExecEvent {
 
-    public enum Kind { STARTED, TICK, ENDED }
+    public enum Kind {
+        STARTED,
+        TICK,
+        ENDED
+    }
 
     /**
      * One of {@link Kind} values, transported as a string so generated

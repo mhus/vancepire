@@ -42,8 +42,7 @@ public class RoleRequestService {
             @Nullable ProjectRole projectRole) {
 
         /** Grant of a project membership. */
-        public static Target projectGrant(
-                String project, String subjectId, ProjectRole role) {
+        public static Target projectGrant(String project, String subjectId, ProjectRole role) {
             return new Target(RoleScopeType.PROJECT, project, subjectId, null, role);
         }
 
@@ -53,8 +52,7 @@ public class RoleRequestService {
         }
 
         /** Removal of whatever the subject holds on the scope. */
-        public static Target revoke(
-                RoleScopeType scopeType, String scopeId, String subjectId) {
+        public static Target revoke(RoleScopeType scopeType, String scopeId, String subjectId) {
             return new Target(scopeType, scopeId, subjectId, null, null);
         }
     }
@@ -158,19 +156,15 @@ public class RoleRequestService {
      * @return how many were expired
      */
     public int expireForSubject(String tenantId, String subjectId) {
-        List<RoleRequestDocument> pending = repository.findByTenantIdAndSubjectIdAndStatus(
-                tenantId, subjectId, RoleRequestStatus.PENDING);
+        List<RoleRequestDocument> pending =
+                repository.findByTenantIdAndSubjectIdAndStatus(tenantId, subjectId, RoleRequestStatus.PENDING);
         for (RoleRequestDocument doc : pending) {
             doc.setStatus(RoleRequestStatus.EXPIRED);
             doc.setDecidedAt(Instant.now());
             repository.save(doc);
         }
         if (!pending.isEmpty()) {
-            log.info(
-                    "Expired {} pending role-request(s) of '{}' in tenant '{}'",
-                    pending.size(),
-                    subjectId,
-                    tenantId);
+            log.info("Expired {} pending role-request(s) of '{}' in tenant '{}'", pending.size(), subjectId, tenantId);
         }
         return pending.size();
     }
@@ -218,11 +212,7 @@ public class RoleRequestService {
     private Optional<RoleRequestDocument> findPending(String tenantId, RoleRequestOperation operation, Target target) {
         return repository
                 .findByTenantIdAndStatusAndScopeTypeAndScopeIdAndSubjectId(
-                        tenantId,
-                        RoleRequestStatus.PENDING,
-                        target.scopeType(),
-                        target.scopeId(),
-                        target.subjectId())
+                        tenantId, RoleRequestStatus.PENDING, target.scopeType(), target.scopeId(), target.subjectId())
                 .stream()
                 .filter(d -> d.getOperation() == operation
                         && (operation == RoleRequestOperation.REVOKE

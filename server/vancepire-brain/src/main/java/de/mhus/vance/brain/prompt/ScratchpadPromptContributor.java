@@ -29,14 +29,12 @@ public class ScratchpadPromptContributor {
      * {@link ScratchpadPromptBlock} for why the block is suppressed on an
      * empty inventory rather than rendering an invitation.
      */
-    public void appendDynamicMessage(
-            List<ChatMessage> messages, ThinkProcessDocument process) {
+    public void appendDynamicMessage(List<ChatMessage> messages, ThinkProcessDocument process) {
         String processId = process.getId();
         if (processId == null || processId.isBlank()) {
             return;
         }
-        String body = ScratchpadPromptBlock.render(
-                scratchpadService.list(process.getTenantId(), processId));
+        String body = ScratchpadPromptBlock.render(scratchpadService.list(process.getTenantId(), processId));
         if (body.isBlank()) {
             return;
         }

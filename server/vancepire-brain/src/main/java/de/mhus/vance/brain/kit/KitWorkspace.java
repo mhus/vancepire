@@ -61,15 +61,13 @@ public class KitWorkspace {
         }
         if (!Files.exists(dir)) return;
         try {
-            Files.walk(dir)
-                    .sorted(Comparator.reverseOrder())
-                    .forEach(path -> {
-                        try {
-                            Files.delete(path);
-                        } catch (IOException e) {
-                            log.warn("Failed to delete {}: {}", path, e.toString());
-                        }
-                    });
+            Files.walk(dir).sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.delete(path);
+                } catch (IOException e) {
+                    log.warn("Failed to delete {}: {}", path, e.toString());
+                }
+            });
         } catch (IOException e) {
             log.warn("Failed to walk {} for removal: {}", dir, e.toString());
         }

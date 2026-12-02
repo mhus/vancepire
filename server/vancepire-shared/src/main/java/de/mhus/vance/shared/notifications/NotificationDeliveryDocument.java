@@ -17,10 +17,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "notification_deliveries")
 @CompoundIndexes({
-        @CompoundIndex(name = "tenant_user_at_idx",
-                def = "{ 'tenantId': 1, 'userId': 1, 'createdAt': -1 }"),
-        @CompoundIndex(name = "item_idx",
-                def = "{ 'inboxItemId': 1 }")
+    @CompoundIndex(name = "tenant_user_at_idx", def = "{ 'tenantId': 1, 'userId': 1, 'createdAt': -1 }"),
+    @CompoundIndex(name = "item_idx", def = "{ 'inboxItemId': 1 }")
 })
 @Data
 @Builder

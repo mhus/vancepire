@@ -6,10 +6,4 @@ package de.mhus.vance.brain.image;
  * Fields match the contract in
  * {@code specification/public/image-manipulation.md} §4.
  */
-public record ImageOpResult(
-        String path,
-        String mimeType,
-        int width,
-        int height,
-        long sizeBytes,
-        long durationMs) {}
+public record ImageOpResult(String path, String mimeType, int width, int height, long sizeBytes, long durationMs) {}

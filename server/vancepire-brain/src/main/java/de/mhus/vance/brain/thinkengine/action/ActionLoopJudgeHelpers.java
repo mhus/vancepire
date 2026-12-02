@@ -60,8 +60,7 @@ public final class ActionLoopJudgeHelpers {
      * already has its own recovery via subsequent turns.
      */
     public static boolean isPlanModeYieldCase(
-            ThinkProcessDocument process,
-            StructuredActionEngine.ActionLoopResult loopResult) {
+            ThinkProcessDocument process, StructuredActionEngine.ActionLoopResult loopResult) {
         if (!"max-iters".equals(loopResult.fallbackReason())) {
             return false;
         }
@@ -69,9 +68,7 @@ public final class ActionLoopJudgeHelpers {
             return false;
         }
         ProcessMode mode = process.getMode();
-        return mode == ProcessMode.EXECUTING
-                || mode == ProcessMode.EXPLORING
-                || mode == ProcessMode.PLANNING;
+        return mode == ProcessMode.EXECUTING || mode == ProcessMode.EXPLORING || mode == ProcessMode.PLANNING;
     }
 
     /**
@@ -82,8 +79,7 @@ public final class ActionLoopJudgeHelpers {
      * empty string rather than null — the recipe template doesn't
      * need to handle absent vars.
      */
-    public static String lastUserGoal(
-            List<SteerMessage> inbox, ThinkProcessDocument process) {
+    public static String lastUserGoal(List<SteerMessage> inbox, ThinkProcessDocument process) {
         for (int i = inbox.size() - 1; i >= 0; i--) {
             SteerMessage m = inbox.get(i);
             if (m instanceof SteerMessage.UserChatInput uci

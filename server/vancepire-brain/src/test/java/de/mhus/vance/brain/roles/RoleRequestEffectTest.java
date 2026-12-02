@@ -85,8 +85,7 @@ class RoleRequestEffectTest {
 
         effect.onApproved(item("req-1"), answer());
 
-        verify(administration)
-                .assignProjectRole(RESPONDER, TENANT, "test1", SUBJECT, ProjectRole.MEMBER);
+        verify(administration).assignProjectRole(RESPONDER, TENANT, "test1", SUBJECT, ProjectRole.MEMBER);
         verify(requests).markApproved("req-1", DECIDER);
     }
 

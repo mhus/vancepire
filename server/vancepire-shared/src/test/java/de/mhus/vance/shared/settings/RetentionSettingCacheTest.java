@@ -40,8 +40,7 @@ class RetentionSettingCacheTest {
             assertThat(cache.days("acme", "proj", KEY, 90)).isEqualTo(30);
         }
 
-        verify(settingService, times(1))
-                .getStringValueCascade(eq("acme"), eq("proj"), any(), eq(KEY));
+        verify(settingService, times(1)).getStringValueCascade(eq("acme"), eq("proj"), any(), eq(KEY));
     }
 
     @Test

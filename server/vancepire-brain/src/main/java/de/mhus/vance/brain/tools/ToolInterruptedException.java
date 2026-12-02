@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 public class ToolInterruptedException extends ToolException {
 
     public ToolInterruptedException(@Nullable String processId) {
-        super("Cancelled — the process was paused (ESC / /pause); aborting this "
-                + "tool. process='" + processId + "'");
+        super("Cancelled — the process was paused (ESC / /pause); aborting this " + "tool. process='" + processId
+                + "'");
     }
 }

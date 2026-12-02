@@ -19,18 +19,12 @@ public class ToolFactoryRegistry {
     private final Map<String, ToolFactory> byType;
 
     public ToolFactoryRegistry(List<ToolFactory> factories) {
-        this.byType = factories.stream()
-                .collect(Collectors.toUnmodifiableMap(
-                        ToolFactory::typeId,
-                        f -> f,
-                        (a, b) -> {
-                            throw new IllegalStateException(
-                                    "Duplicate ToolFactory typeId '" + a.typeId()
-                                            + "': " + a.getClass().getName()
-                                            + " vs " + b.getClass().getName());
-                        }));
-        log.info("ToolFactoryRegistry registered {} types: {}",
-                byType.size(), byType.keySet());
+        this.byType = factories.stream().collect(Collectors.toUnmodifiableMap(ToolFactory::typeId, f -> f, (a, b) -> {
+            throw new IllegalStateException("Duplicate ToolFactory typeId '" + a.typeId()
+                    + "': " + a.getClass().getName()
+                    + " vs " + b.getClass().getName());
+        }));
+        log.info("ToolFactoryRegistry registered {} types: {}", byType.size(), byType.keySet());
     }
 
     public Optional<ToolFactory> find(String typeId) {

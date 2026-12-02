@@ -8,8 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class IntegrationScopeRegistryTest {
 
-    private record Profile(String id, List<IntegrationSurface> surfaces)
-            implements IntegrationScopeProfile {
+    private record Profile(String id, List<IntegrationSurface> surfaces) implements IntegrationScopeProfile {
         @Override
         public String label() {
             return id;
@@ -22,8 +21,7 @@ class IntegrationScopeRegistryTest {
 
     @Test
     void findsProfilesById() {
-        IntegrationScopeRegistry registry =
-                new IntegrationScopeRegistry(List.of(profile("a"), profile("b")));
+        IntegrationScopeRegistry registry = new IntegrationScopeRegistry(List.of(profile("a"), profile("b")));
 
         assertThat(registry.find("a")).isPresent();
         assertThat(registry.find("nope")).isEmpty();
@@ -38,8 +36,8 @@ class IntegrationScopeRegistryTest {
      */
     @Test
     void duplicateId_failsTheBoot() {
-        assertThatThrownBy(() ->
-                new IntegrationScopeRegistry(List.of(profile("links-capture"), profile("links-capture"))))
+        assertThatThrownBy(
+                        () -> new IntegrationScopeRegistry(List.of(profile("links-capture"), profile("links-capture"))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Duplicate IntegrationScopeProfile id 'links-capture'");
     }
@@ -47,8 +45,7 @@ class IntegrationScopeRegistryTest {
     /** A profile with no surfaces can only mint tokens rejected on every call. */
     @Test
     void profileWithoutSurfaces_failsTheBoot() {
-        assertThatThrownBy(() ->
-                new IntegrationScopeRegistry(List.of(new Profile("empty", List.of()))))
+        assertThatThrownBy(() -> new IntegrationScopeRegistry(List.of(new Profile("empty", List.of()))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("declares no surfaces");
     }

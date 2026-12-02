@@ -32,29 +32,34 @@ import tools.jackson.databind.ObjectMapper;
 class ContextToolsApiClonePreservesHooksTest {
 
     private final ToolDispatcher dispatcher = mock(ToolDispatcher.class);
-    private final ToolInvocationContext ctx = new ToolInvocationContext(
-            "acme", "proj", "sess", "proc", "u");
+    private final ToolInvocationContext ctx = new ToolInvocationContext("acme", "proj", "sess", "proc", "u");
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @TempDir
     Path tempDir;
 
     private ContextToolsApi api(Set<String> allowed) {
-        ToolResultStorage storage = new ToolResultStorage(
-                objectMapper, tempDir, /*threshold*/ 512);
+        ToolResultStorage storage = new ToolResultStorage(objectMapper, tempDir, /*threshold*/ 512);
         return new ContextToolsApi(
-                dispatcher, ctx, allowed, allowed, Set.of(), Set.of(),
-                ToolInvocationListener.NOOP, null,
-                new HistoryTagBuilder(), HistoryTagSink.NOOP,
-                storage, null);
+                dispatcher,
+                ctx,
+                allowed,
+                allowed,
+                Set.of(),
+                Set.of(),
+                ToolInvocationListener.NOOP,
+                null,
+                new HistoryTagBuilder(),
+                HistoryTagSink.NOOP,
+                storage,
+                null);
     }
 
     private void stubTool(String name, Map<String, Object> result) {
         Tool tool = mock(Tool.class);
         when(tool.name()).thenReturn(name);
         when(tool.labels()).thenReturn(Set.of("read-only"));
-        when(dispatcher.resolve(eq(name), any()))
-                .thenReturn(Optional.of(new ToolDispatcher.Resolved(tool, null)));
+        when(dispatcher.resolve(eq(name), any())).thenReturn(Optional.of(new ToolDispatcher.Resolved(tool, null)));
         when(dispatcher.invoke(eq(name), any(), any(), any())).thenReturn(result);
     }
 
@@ -74,8 +79,7 @@ class ContextToolsApiClonePreservesHooksTest {
     void narrowTo_keepsOutputTruncation() {
         stubTool("doc_read", Map.of("stdout", "x".repeat(4096)));
 
-        ContextToolsApi narrowed = api(Set.of("doc_read", "doc_write"))
-                .narrowTo(Set.of("doc_read"));
+        ContextToolsApi narrowed = api(Set.of("doc_read", "doc_write")).narrowTo(Set.of("doc_read"));
         Map<String, Object> seenByLlm = narrowed.invoke("doc_read", Map.of());
 
         assertThat(seenByLlm).containsEntry(ToolResultStorage.STUB_TRUNCATED_KEY, true);

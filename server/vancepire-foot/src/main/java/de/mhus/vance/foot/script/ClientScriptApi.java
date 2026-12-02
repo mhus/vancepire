@@ -59,8 +59,7 @@ public final class ClientScriptApi {
                 Map<String, Object> result = invoker.invoke(name, params);
                 return result == null ? Map.of() : result;
             } catch (RuntimeException e) {
-                throw new ScriptHostException(
-                        "Client tool '" + name + "' failed: " + e.getMessage(), e);
+                throw new ScriptHostException("Client tool '" + name + "' failed: " + e.getMessage(), e);
             }
         }
     }
@@ -95,22 +94,31 @@ public final class ClientScriptApi {
 
         @HostAccess.Export
         public void info(String message, @Nullable Map<String, Object> fields) {
-            LOG.info("[client-script] req={} session={} {} {}",
-                    ctx.requestId(), ctx.sessionId(), message,
+            LOG.info(
+                    "[client-script] req={} session={} {} {}",
+                    ctx.requestId(),
+                    ctx.sessionId(),
+                    message,
                     fields == null ? Map.of() : fields);
         }
 
         @HostAccess.Export
         public void warn(String message, @Nullable Map<String, Object> fields) {
-            LOG.warn("[client-script] req={} session={} {} {}",
-                    ctx.requestId(), ctx.sessionId(), message,
+            LOG.warn(
+                    "[client-script] req={} session={} {} {}",
+                    ctx.requestId(),
+                    ctx.sessionId(),
+                    message,
                     fields == null ? Map.of() : fields);
         }
 
         @HostAccess.Export
         public void error(String message, @Nullable Map<String, Object> fields) {
-            LOG.error("[client-script] req={} session={} {} {}",
-                    ctx.requestId(), ctx.sessionId(), message,
+            LOG.error(
+                    "[client-script] req={} session={} {} {}",
+                    ctx.requestId(),
+                    ctx.sessionId(),
+                    message,
                     fields == null ? Map.of() : fields);
         }
     }

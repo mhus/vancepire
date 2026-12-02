@@ -48,8 +48,11 @@ public class ProjectGroupService {
                 .enabled(true)
                 .build();
         ProjectGroupDocument saved = repository.save(group);
-        log.info("Created project group tenantId='{}' name='{}' id='{}'",
-                saved.getTenantId(), saved.getName(), saved.getId());
+        log.info(
+                "Created project group tenantId='{}' name='{}' id='{}'",
+                saved.getTenantId(),
+                saved.getName(),
+                saved.getId());
         return saved;
     }
 
@@ -63,7 +66,8 @@ public class ProjectGroupService {
      * land so the editor can group them visually.
      */
     public ProjectGroupDocument ensureArchivedGroup(String tenantId) {
-        return repository.findByTenantIdAndName(tenantId, ARCHIVED_GROUP_NAME)
+        return repository
+                .findByTenantIdAndName(tenantId, ARCHIVED_GROUP_NAME)
                 .orElseGet(() -> create(tenantId, ARCHIVED_GROUP_NAME, "Archived"));
     }
 
@@ -75,7 +79,8 @@ public class ProjectGroupService {
      */
     public ProjectGroupDocument update(
             String tenantId, String name, @Nullable String title, @Nullable Boolean enabled) {
-        ProjectGroupDocument group = repository.findByTenantIdAndName(tenantId, name)
+        ProjectGroupDocument group = repository
+                .findByTenantIdAndName(tenantId, name)
                 .orElseThrow(() -> new ProjectGroupNotFoundException(
                         "Project group '" + name + "' not found in tenant '" + tenantId + "'"));
         if (title != null) {
@@ -85,8 +90,12 @@ public class ProjectGroupService {
             group.setEnabled(enabled);
         }
         ProjectGroupDocument saved = repository.save(group);
-        log.info("Updated project group tenantId='{}' name='{}' title='{}' enabled={}",
-                saved.getTenantId(), saved.getName(), saved.getTitle(), saved.isEnabled());
+        log.info(
+                "Updated project group tenantId='{}' name='{}' title='{}' enabled={}",
+                saved.getTenantId(),
+                saved.getName(),
+                saved.getTitle(),
+                saved.isEnabled());
         return saved;
     }
 
@@ -98,15 +107,14 @@ public class ProjectGroupService {
      */
     public void delete(String tenantId, String name) {
         if (ARCHIVED_GROUP_NAME.equals(name)) {
-            throw new ProjectGroupReservedException(
-                    "Project group '" + name + "' is reserved and cannot be deleted");
+            throw new ProjectGroupReservedException("Project group '" + name + "' is reserved and cannot be deleted");
         }
-        ProjectGroupDocument group = repository.findByTenantIdAndName(tenantId, name)
+        ProjectGroupDocument group = repository
+                .findByTenantIdAndName(tenantId, name)
                 .orElseThrow(() -> new ProjectGroupNotFoundException(
                         "Project group '" + name + "' not found in tenant '" + tenantId + "'"));
         if (projectService.existsByGroup(tenantId, name)) {
-            throw new ProjectGroupNotEmptyException(
-                    "Project group '" + name + "' still has projects assigned");
+            throw new ProjectGroupNotEmptyException("Project group '" + name + "' still has projects assigned");
         }
         repository.delete(group);
         log.info("Deleted project group tenantId='{}' name='{}'", tenantId, name);

@@ -56,29 +56,38 @@ class VanceWebSocketHandlerBindLapseTest {
         session.setTenantId("acme");
         session.setProjectId("proj");
 
-        ctx = new ConnectionContext(
-                "acme", "alice", null, "default", "1.0", "vance-foot",
-                "editor-1", "10.0.0.1");
+        ctx = new ConnectionContext("acme", "alice", null, "default", "1.0", "vance-foot", "editor-1", "10.0.0.1");
         ctx.bindSession(session);
 
         wsSession = mock(WebSocketSession.class);
-        when(wsSession.getAttributes()).thenReturn(java.util.Map.of(
-                VanceHandshakeInterceptor.ATTR_CONNECTION, ctx));
+        when(wsSession.getAttributes()).thenReturn(java.util.Map.of(VanceHandshakeInterceptor.ATTR_CONNECTION, ctx));
 
         WsHandler counting = new WsHandler() {
-            @Override public String type() { return "counted.message"; }
-            @Override public boolean canExecute(ConnectionContext c) { return true; }
+            @Override
+            public String type() {
+                return "counted.message";
+            }
+
+            @Override
+            public boolean canExecute(ConnectionContext c) {
+                return true;
+            }
+
             @Override
             public void handle(ConnectionContext c, WebSocketSession s, WebSocketEnvelope e) {
                 handled.incrementAndGet();
             }
         };
         dispatcher = new VanceWebSocketHandler(
-                sessionService, mock(SessionLifecycleService.class),
-                new VanceBrainProperties(), objectMapper, sender,
+                sessionService,
+                mock(SessionLifecycleService.class),
+                new VanceBrainProperties(),
+                objectMapper,
+                sender,
                 mock(ClientToolRegistry.class),
                 mock(de.mhus.vance.shared.toolhealth.ToolHealthService.class),
-                mock(SessionConnectionRegistry.class), new ExecutionRegistryService(),
+                mock(SessionConnectionRegistry.class),
+                new ExecutionRegistryService(),
                 mock(de.mhus.vance.brain.script.cortex.ScriptExecutionWsRegistry.class),
                 new de.mhus.vance.brain.daemon.DaemonRegistry(),
                 emptyServerToolRegistryProvider(),
@@ -123,20 +132,26 @@ class VanceWebSocketHandlerBindLapseTest {
         return new TextMessage(objectMapper.writeValueAsString(env));
     }
 
-    private static org.springframework.beans.factory.ObjectProvider<
-            de.mhus.vance.brain.servertool.ServerToolRegistry>
+    private static org.springframework.beans.factory.ObjectProvider<de.mhus.vance.brain.servertool.ServerToolRegistry>
             emptyServerToolRegistryProvider() {
         return new org.springframework.beans.factory.ObjectProvider<>() {
-            @Override public de.mhus.vance.brain.servertool.ServerToolRegistry getObject() {
+            @Override
+            public de.mhus.vance.brain.servertool.ServerToolRegistry getObject() {
                 throw new UnsupportedOperationException();
             }
-            @Override public de.mhus.vance.brain.servertool.ServerToolRegistry getObject(Object... args) {
+
+            @Override
+            public de.mhus.vance.brain.servertool.ServerToolRegistry getObject(Object... args) {
                 throw new UnsupportedOperationException();
             }
-            @Override public de.mhus.vance.brain.servertool.ServerToolRegistry getIfAvailable() {
+
+            @Override
+            public de.mhus.vance.brain.servertool.ServerToolRegistry getIfAvailable() {
                 return null;
             }
-            @Override public de.mhus.vance.brain.servertool.ServerToolRegistry getIfUnique() {
+
+            @Override
+            public de.mhus.vance.brain.servertool.ServerToolRegistry getIfUnique() {
                 return null;
             }
         };

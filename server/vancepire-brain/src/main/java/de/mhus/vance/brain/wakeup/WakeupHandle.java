@@ -12,5 +12,4 @@ import java.time.Instant;
  * @param label         caller-supplied human-readable hint
  * @param fireAt        absolute wall-clock instant the wakeup will fire
  */
-public record WakeupHandle(String correlationId, String label, Instant fireAt) {
-}
+public record WakeupHandle(String correlationId, String label, Instant fireAt) {}

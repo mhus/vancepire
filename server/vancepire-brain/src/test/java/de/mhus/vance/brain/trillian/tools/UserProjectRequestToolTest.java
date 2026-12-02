@@ -73,8 +73,7 @@ class UserProjectRequestToolTest {
                         "control-proc",
                         null,
                         RoleRequestOperation.GRANT,
-                        RoleRequestService.Target.projectGrant(
-                                "test1", WORKER, ProjectRole.MEMBER),
+                        RoleRequestService.Target.projectGrant("test1", WORKER, ProjectRole.MEMBER),
                         "worker needs to count documents there");
     }
 

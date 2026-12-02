@@ -53,9 +53,7 @@ public class PromptDateContextResolver {
      * recipe opted out of date injection (see {@link PromptDateBlock}).
      */
     public void appendDynamicMessage(
-            List<ChatMessage> messages,
-            ThinkProcessDocument process,
-            @Nullable ModelSize tier) {
+            List<ChatMessage> messages, ThinkProcessDocument process, @Nullable ModelSize tier) {
         PromptDateBlock.appendDynamicMessage(messages, process, tier, resolveZone(process));
     }
 
@@ -70,7 +68,8 @@ public class PromptDateContextResolver {
     private @Nullable String resolveUserId(ThinkProcessDocument process) {
         String sessionId = process.getSessionId();
         if (sessionId == null || sessionId.isBlank()) return null;
-        return sessionService.findBySessionId(sessionId)
+        return sessionService
+                .findBySessionId(sessionId)
                 .map(SessionDocument::getUserId)
                 .orElse(null);
     }
@@ -94,7 +93,8 @@ public class PromptDateContextResolver {
     private @Nullable ClientContext resolveClientContext(ThinkProcessDocument process) {
         String sessionId = process.getSessionId();
         if (sessionId == null || sessionId.isBlank()) return null;
-        WebSocketSession wsSession = clientToolRegistry.entry(sessionId)
+        WebSocketSession wsSession = clientToolRegistry
+                .entry(sessionId)
                 .map(ClientToolRegistry.Entry::wsSession)
                 .orElse(null);
         if (wsSession == null) return null;

@@ -71,8 +71,7 @@ class ScriptGuardScratchApiTest {
     @Test
     void set_blankKey_throws() {
         ScriptGuardScratchApi s = scratch(new LinkedHashMap<>());
-        assertThatThrownBy(() -> s.set("  ", "v"))
-                .isInstanceOf(ScriptHostException.class);
+        assertThatThrownBy(() -> s.set("  ", "v")).isInstanceOf(ScriptHostException.class);
     }
 
     @Test

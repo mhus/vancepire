@@ -55,8 +55,7 @@ class ResearchSearchPressureHandlerTest {
     void onlyResearchToolsCount_otherToolResultsIgnored() {
         List<ChatMessage> messages = new ArrayList<>(researchResults(3));
         for (int i = 0; i < 20; i++) {
-            messages.add(ToolExecutionResultMessage.from(
-                    "c-other-" + i, "file_read", "{}"));
+            messages.add(ToolExecutionResultMessage.from("c-other-" + i, "file_read", "{}"));
         }
 
         List<ChatMessage> out = handler.apply(messages, null, process);
@@ -69,8 +68,7 @@ class ResearchSearchPressureHandlerTest {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(UserMessage.from("research philosophical works on E=mc2"));
         for (int i = 0; i < n; i++) {
-            messages.add(ToolExecutionResultMessage.from(
-                    "call-" + i, "research_search", "{\"results\":[]}"));
+            messages.add(ToolExecutionResultMessage.from("call-" + i, "research_search", "{\"results\":[]}"));
         }
         return messages;
     }

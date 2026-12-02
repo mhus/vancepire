@@ -25,37 +25,30 @@ class XlsxFromRecordsToolTest {
 
     @Test
     void sanitizeSheetName_nullOrBlankFallsBackToDefault() {
-        assertThat(XlsxFromRecordsTool.sanitizeSheetName(null))
-                .isEqualTo("Sheet1");
-        assertThat(XlsxFromRecordsTool.sanitizeSheetName(""))
-                .isEqualTo("Sheet1");
-        assertThat(XlsxFromRecordsTool.sanitizeSheetName("   "))
-                .isEqualTo("Sheet1");
+        assertThat(XlsxFromRecordsTool.sanitizeSheetName(null)).isEqualTo("Sheet1");
+        assertThat(XlsxFromRecordsTool.sanitizeSheetName("")).isEqualTo("Sheet1");
+        assertThat(XlsxFromRecordsTool.sanitizeSheetName("   ")).isEqualTo("Sheet1");
     }
 
     @Test
     void sanitizeSheetName_forbiddenCharsReplacedWithDash() {
-        assertThat(XlsxFromRecordsTool.sanitizeSheetName("A/B:C\\D?E*F[G]H"))
-                .isEqualTo("A-B-C-D-E-F-G-H");
+        assertThat(XlsxFromRecordsTool.sanitizeSheetName("A/B:C\\D?E*F[G]H")).isEqualTo("A-B-C-D-E-F-G-H");
     }
 
     @Test
     void sanitizeSheetName_keepsAcceptableChars() {
-        assertThat(XlsxFromRecordsTool.sanitizeSheetName("Sales Q3 2026"))
-                .isEqualTo("Sales Q3 2026");
+        assertThat(XlsxFromRecordsTool.sanitizeSheetName("Sales Q3 2026")).isEqualTo("Sales Q3 2026");
     }
 
     @Test
     void sanitizeSheetName_truncatesAt31() {
         String long_ = "x".repeat(40);
-        assertThat(XlsxFromRecordsTool.sanitizeSheetName(long_))
-                .hasSize(31);
+        assertThat(XlsxFromRecordsTool.sanitizeSheetName(long_)).hasSize(31);
     }
 
     @Test
     void sanitizeSheetName_emptyAfterStripFallsBack() {
-        assertThat(XlsxFromRecordsTool.sanitizeSheetName("   "))
-                .isEqualTo("Sheet1");
+        assertThat(XlsxFromRecordsTool.sanitizeSheetName("   ")).isEqualTo("Sheet1");
     }
 
     // ─── defaultOutputPath ─────────────────────────────────────────
@@ -84,7 +77,8 @@ class XlsxFromRecordsToolTest {
 
     @Test
     void render_producesValidXlsxBytes() throws Exception {
-        RecordsDocument doc = new RecordsDocument("records",
+        RecordsDocument doc = new RecordsDocument(
+                "records",
                 List.of("name", "qty", "price"),
                 List.of(
                         item("name", "Apple", "qty", "3", "price", "1.20"),
@@ -100,11 +94,10 @@ class XlsxFromRecordsToolTest {
 
     @Test
     void render_writesHeaderAndBodyInCorrectShape() throws Exception {
-        RecordsDocument doc = new RecordsDocument("records",
+        RecordsDocument doc = new RecordsDocument(
+                "records",
                 List.of("name", "qty"),
-                List.of(
-                        item("name", "Apple", "qty", "3"),
-                        item("name", "Banana", "qty", "5")),
+                List.of(item("name", "Apple", "qty", "3"), item("name", "Banana", "qty", "5")),
                 new LinkedHashMap<>());
         byte[] bytes = XlsxFromRecordsTool.render(doc, "Stock");
 
@@ -129,9 +122,10 @@ class XlsxFromRecordsToolTest {
 
     @Test
     void render_missingFieldsLeaveCellsBlank() throws Exception {
-        RecordsDocument doc = new RecordsDocument("records",
+        RecordsDocument doc = new RecordsDocument(
+                "records",
                 List.of("a", "b", "c"),
-                List.of(item("a", "x", "c", "z")),  // b is missing
+                List.of(item("a", "x", "c", "z")), // b is missing
                 new LinkedHashMap<>());
         byte[] bytes = XlsxFromRecordsTool.render(doc, "T");
 
@@ -149,14 +143,9 @@ class XlsxFromRecordsToolTest {
         List<String> ov = new ArrayList<>();
         ov.add("extra1");
         ov.add("extra2");
-        RecordsItem withOverflow = new RecordsItem(
-                Map.of("a", "x"),
-                new LinkedHashMap<>(),
-                ov);
-        RecordsDocument doc = new RecordsDocument("records",
-                List.of("a"),
-                List.of(withOverflow),
-                new LinkedHashMap<>());
+        RecordsItem withOverflow = new RecordsItem(Map.of("a", "x"), new LinkedHashMap<>(), ov);
+        RecordsDocument doc =
+                new RecordsDocument("records", List.of("a"), List.of(withOverflow), new LinkedHashMap<>());
 
         byte[] bytes = XlsxFromRecordsTool.render(doc, "T");
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
@@ -164,10 +153,8 @@ class XlsxFromRecordsToolTest {
             // Header row should have 3 cells: 1 schema + 2 overflow
             Row header = sheet.getRow(0);
             assertThat(header.getCell(0).getStringCellValue()).isEqualTo("a");
-            assertThat(header.getCell(1).getStringCellValue())
-                    .isEqualTo("(overflow 1)");
-            assertThat(header.getCell(2).getStringCellValue())
-                    .isEqualTo("(overflow 2)");
+            assertThat(header.getCell(1).getStringCellValue()).isEqualTo("(overflow 1)");
+            assertThat(header.getCell(2).getStringCellValue()).isEqualTo("(overflow 2)");
             // Body
             Row r1 = sheet.getRow(1);
             assertThat(r1.getCell(0).getStringCellValue()).isEqualTo("x");
@@ -178,15 +165,11 @@ class XlsxFromRecordsToolTest {
 
     @Test
     void render_emptyItemsStillProducesHeaderRow() throws Exception {
-        RecordsDocument doc = new RecordsDocument("records",
-                List.of("a", "b"),
-                List.of(),
-                new LinkedHashMap<>());
+        RecordsDocument doc = new RecordsDocument("records", List.of("a", "b"), List.of(), new LinkedHashMap<>());
         byte[] bytes = XlsxFromRecordsTool.render(doc, "Empty");
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             Sheet sheet = wb.getSheetAt(0);
-            assertThat(sheet.getRow(0).getCell(0).getStringCellValue())
-                    .isEqualTo("a");
+            assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).isEqualTo("a");
             assertThat(sheet.getRow(1)).isNull();
         }
     }

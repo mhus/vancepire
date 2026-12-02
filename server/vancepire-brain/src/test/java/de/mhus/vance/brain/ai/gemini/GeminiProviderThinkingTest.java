@@ -15,17 +15,22 @@ import org.junit.jupiter.api.Test;
 class GeminiProviderThinkingTest {
 
     private static ModelInfo modelWith(ModelCapability... caps) {
-        Set<ModelCapability> set = caps.length == 0
-                ? Set.of()
-                : EnumSet.copyOf(java.util.Arrays.asList(caps));
-        return new ModelInfo("gemini", "test-model", 1_000_000, 8192, ModelSize.LARGE, set,
+        Set<ModelCapability> set = caps.length == 0 ? Set.of() : EnumSet.copyOf(java.util.Arrays.asList(caps));
+        return new ModelInfo(
+                "gemini",
+                "test-model",
+                1_000_000,
+                8192,
+                ModelSize.LARGE,
+                set,
                 ModelInfo.DEFAULT_TIMEOUT_SECONDS,
                 ModelInfo.DEFAULT_ACTION_LOOP_CORRECTIONS,
                 false,
                 /*messageParser*/ null,
                 /*pricing*/ null,
                 OutputTokenParam.MAX_TOKENS,
-                java.util.Set.of(), null);
+                java.util.Set.of(),
+                null);
     }
 
     @Test
@@ -35,9 +40,10 @@ class GeminiProviderThinkingTest {
 
     @Test
     void mapThinking_each_level_emitsConfig() {
-        for (ThinkingLevel level : new ThinkingLevel[]{
-                ThinkingLevel.MINIMAL, ThinkingLevel.LOW,
-                ThinkingLevel.MEDIUM, ThinkingLevel.HIGH}) {
+        for (ThinkingLevel level : new ThinkingLevel[] {
+            ThinkingLevel.MINIMAL, ThinkingLevel.LOW,
+            ThinkingLevel.MEDIUM, ThinkingLevel.HIGH
+        }) {
             GeminiThinkingConfig config = GeminiProvider.mapThinking(level);
             assertThat(config)
                     .as("ThinkingLevel.%s must yield a non-null GeminiThinkingConfig", level)

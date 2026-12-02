@@ -237,9 +237,7 @@ public class ProjectCopyService {
 
     /** Whether a source path is one the copy deliberately passes over. */
     private static boolean isExcluded(@Nullable String path) {
-        return path == null
-                || DocumentService.isTrash(path)
-                || path.startsWith(LOGS_PREFIX);
+        return path == null || DocumentService.isTrash(path) || path.startsWith(LOGS_PREFIX);
     }
 
     // ─── Settings ──────────────────────────────────────────────────────────

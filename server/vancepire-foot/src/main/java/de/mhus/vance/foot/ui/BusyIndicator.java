@@ -158,8 +158,7 @@ public class BusyIndicator {
                     l.onBusyEnd();
                 }
             } catch (RuntimeException e) {
-                log.trace("BusyListener {} failed on {}", l.getClass().getSimpleName(),
-                        started ? "start" : "end", e);
+                log.trace("BusyListener {} failed on {}", l.getClass().getSimpleName(), started ? "start" : "end", e);
             }
         }
     }

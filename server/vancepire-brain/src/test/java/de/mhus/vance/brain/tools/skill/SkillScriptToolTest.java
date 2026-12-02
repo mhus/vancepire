@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 class SkillScriptToolTest {
 
     private static SkillScriptTool toolFor(List<ResolvedSkill.Script.ScriptParam> params) {
-        ResolvedSkill.Script script = new ResolvedSkill.Script(
-                "greet", ScriptTarget.BRAIN, "desc", params, "return {};");
+        ResolvedSkill.Script script =
+                new ResolvedSkill.Script("greet", ScriptTarget.BRAIN, "desc", params, "return {};");
         return new SkillScriptTool("hello-script", script, null);
     }
 
@@ -40,8 +40,7 @@ class SkillScriptToolTest {
         assertThat((Map<String, Object>) properties.get("loud"))
                 .containsEntry("type", "boolean")
                 .doesNotContainKey("description");
-        assertThat((List<String>) schema.get("required"))
-                .containsExactly("name");
+        assertThat((List<String>) schema.get("required")).containsExactly("name");
         // Undeclared optional args stay allowed.
         assertThat(schema).containsEntry("additionalProperties", true);
     }
@@ -49,8 +48,7 @@ class SkillScriptToolTest {
     @Test
     @SuppressWarnings("unchecked")
     void paramsSchema_noRequiredParams_omitsRequiredKey() {
-        SkillScriptTool tool = toolFor(List.of(
-                new ResolvedSkill.Script.ScriptParam("name", "string", null, false)));
+        SkillScriptTool tool = toolFor(List.of(new ResolvedSkill.Script.ScriptParam("name", "string", null, false)));
 
         Map<String, Object> schema = tool.paramsSchema();
 

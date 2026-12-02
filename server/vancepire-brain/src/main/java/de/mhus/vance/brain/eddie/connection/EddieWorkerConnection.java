@@ -105,8 +105,7 @@ public class EddieWorkerConnection implements AutoCloseable {
         String tenant = link.getWorkerTenantId();
         if (tenant == null || tenant.isBlank()) {
             throw new EddieWorkerConnectException(
-                    "Worker link is missing workerTenantId — cannot build Working-WS URL",
-                    null);
+                    "Worker link is missing workerTenantId — cannot build Working-WS URL", null);
         }
         URI uri = URI.create("ws://" + link.getWorkerAddress()
                 + "/brain/" + tenant + "/ws"
@@ -116,9 +115,9 @@ public class EddieWorkerConnection implements AutoCloseable {
         ReceiveListener listener = new ReceiveListener();
         WebSocket ws;
         try {
-            ws = httpClient.newWebSocketBuilder()
-                    .header(HandshakeHeaders.AUTHORIZATION,
-                            HandshakeHeaders.BEARER_PREFIX + userJwt)
+            ws = httpClient
+                    .newWebSocketBuilder()
+                    .header(HandshakeHeaders.AUTHORIZATION, HandshakeHeaders.BEARER_PREFIX + userJwt)
                     .header(HandshakeHeaders.PROFILE, Profiles.EDDIE)
                     .header(HandshakeHeaders.CLIENT_VERSION, CLIENT_VERSION)
                     .header(HandshakeHeaders.CLIENT_NAME, CLIENT_NAME)
@@ -133,19 +132,18 @@ public class EddieWorkerConnection implements AutoCloseable {
             throw new EddieWorkerConnectException(
                     "Cannot open Working-WS to " + link.getWorkerAddress()
                             + " for worker=" + link.getWorkerProcessId()
-                            + " — " + rootCauseMessage(e), e);
+                            + " — " + rootCauseMessage(e),
+                    e);
         }
         this.socket = ws;
-        log.debug("Eddie working-ws opened to {} for worker={}",
-                link.getWorkerAddress(), link.getWorkerProcessId());
+        log.debug("Eddie working-ws opened to {} for worker={}", link.getWorkerAddress(), link.getWorkerProcessId());
 
         // Wait for welcome frame so we know the handshake completed.
         try {
             listener.welcomeFuture.get(BIND_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
         } catch (Exception e) {
             close();
-            throw new EddieWorkerConnectException(
-                    "Welcome frame not received from " + link.getWorkerAddress(), e);
+            throw new EddieWorkerConnectException("Welcome frame not received from " + link.getWorkerAddress(), e);
         }
 
         // Bind the WS to the worker session. This is an internal machine-to-
@@ -160,13 +158,11 @@ public class EddieWorkerConnection implements AutoCloseable {
             reply = sendRequest(MessageType.SESSION_RESUME, req, BIND_TIMEOUT);
         } catch (Exception e) {
             close();
-            throw new EddieWorkerConnectException(
-                    "session-resume failed for worker=" + link.getWorkerProcessId(), e);
+            throw new EddieWorkerConnectException("session-resume failed for worker=" + link.getWorkerProcessId(), e);
         }
         if (MessageType.ERROR.equals(reply.getType())) {
             close();
-            throw new EddieWorkerConnectException(
-                    "Worker rejected session-resume: " + reply.getData());
+            throw new EddieWorkerConnectException("Worker rejected session-resume: " + reply.getData());
         }
         link.setLastSeen(Instant.now());
     }
@@ -181,9 +177,7 @@ public class EddieWorkerConnection implements AutoCloseable {
         // The wire frame for client-side chat-input is process-steer with
         // role=USER. Reusing the existing protocol path keeps the worker
         // unchanged — Eddie is just another client.
-        Map<String, Object> payload = Map.of(
-                "thinkProcessId", link.getWorkerProcessId(),
-                "content", content);
+        Map<String, Object> payload = Map.of("thinkProcessId", link.getWorkerProcessId(), "content", content);
         sendNotification(MessageType.PROCESS_STEER, payload);
     }
 
@@ -198,24 +192,20 @@ public class EddieWorkerConnection implements AutoCloseable {
     private void sendNotification(String type, @Nullable Object data) {
         WebSocket ws = socket;
         if (ws == null) {
-            throw new IllegalStateException(
-                    "Eddie working-ws not connected for worker=" + link.getWorkerProcessId());
+            throw new IllegalStateException("Eddie working-ws not connected for worker=" + link.getWorkerProcessId());
         }
         WebSocketEnvelope env = WebSocketEnvelope.notification(type, data);
         try {
             ws.sendText(wrapAsLive(env), true).get(5, TimeUnit.SECONDS);
         } catch (Exception e) {
-            throw new RuntimeException(
-                    "Send '" + type + "' failed to worker=" + link.getWorkerProcessId(), e);
+            throw new RuntimeException("Send '" + type + "' failed to worker=" + link.getWorkerProcessId(), e);
         }
     }
 
-    private WebSocketEnvelope sendRequest(String type, @Nullable Object data, Duration timeout)
-            throws Exception {
+    private WebSocketEnvelope sendRequest(String type, @Nullable Object data, Duration timeout) throws Exception {
         WebSocket ws = socket;
         if (ws == null) {
-            throw new IllegalStateException(
-                    "Eddie working-ws not connected for worker=" + link.getWorkerProcessId());
+            throw new IllegalStateException("Eddie working-ws not connected for worker=" + link.getWorkerProcessId());
         }
         String requestId = UUID.randomUUID().toString();
         CompletableFuture<WebSocketEnvelope> future = new CompletableFuture<>();
@@ -275,16 +265,14 @@ public class EddieWorkerConnection implements AutoCloseable {
                 try {
                     LiveEnvelope outer = objectMapper.readValue(json, LiveEnvelope.class);
                     if (!"session".equals(outer.getChannel()) || outer.getPayload() == null) {
-                        log.debug("Eddie working-ws: non-session live frame discarded (channel={})",
-                                outer.getChannel());
+                        log.debug(
+                                "Eddie working-ws: non-session live frame discarded (channel={})", outer.getChannel());
                     } else {
-                        WebSocketEnvelope env = objectMapper.convertValue(
-                                outer.getPayload(), WebSocketEnvelope.class);
+                        WebSocketEnvelope env = objectMapper.convertValue(outer.getPayload(), WebSocketEnvelope.class);
                         dispatch(env);
                     }
                 } catch (RuntimeException e) {
-                    log.warn("Eddie working-ws: malformed frame from {}: {}",
-                            link.getWorkerAddress(), e.toString());
+                    log.warn("Eddie working-ws: malformed frame from {}: {}", link.getWorkerAddress(), e.toString());
                 }
             }
             webSocket.request(1);
@@ -302,8 +290,7 @@ public class EddieWorkerConnection implements AutoCloseable {
                     pending.complete(env);
                     return;
                 }
-                log.debug("Eddie working-ws: unmatched reply id={} type={}",
-                        replyTo, env.getType());
+                log.debug("Eddie working-ws: unmatched reply id={} type={}", replyTo, env.getType());
                 return;
             }
 
@@ -320,12 +307,14 @@ public class EddieWorkerConnection implements AutoCloseable {
         public CompletableFuture<?> onClose(WebSocket webSocket, int statusCode, String reason) {
             socket = null;
             for (CompletableFuture<WebSocketEnvelope> f : pendingReplies.values()) {
-                f.completeExceptionally(new IllegalStateException(
-                        "Worker closed: " + statusCode + " " + reason));
+                f.completeExceptionally(new IllegalStateException("Worker closed: " + statusCode + " " + reason));
             }
             pendingReplies.clear();
-            log.debug("Eddie working-ws closed by peer {} (status={} reason={})",
-                    link.getWorkerAddress(), statusCode, reason);
+            log.debug(
+                    "Eddie working-ws closed by peer {} (status={} reason={})",
+                    link.getWorkerAddress(),
+                    statusCode,
+                    reason);
             return null;
         }
 
@@ -336,8 +325,7 @@ public class EddieWorkerConnection implements AutoCloseable {
                 f.completeExceptionally(error);
             }
             pendingReplies.clear();
-            log.warn("Eddie working-ws error to {}: {}",
-                    link.getWorkerAddress(), error.toString());
+            log.warn("Eddie working-ws error to {}: {}", link.getWorkerAddress(), error.toString());
         }
     }
 

@@ -64,7 +64,8 @@ public final class SpawnToolRegistry {
             }
         }
         this.spawnToolNames = Set.copyOf(names);
-        log.debug("SpawnToolRegistry: {} spawn tool(s) found: {}",
+        log.debug(
+                "SpawnToolRegistry: {} spawn tool(s) found: {}",
                 spawnToolNames.size(),
                 spawnToolNames.stream().sorted().toList());
     }

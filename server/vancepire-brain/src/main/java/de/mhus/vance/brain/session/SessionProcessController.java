@@ -95,12 +95,13 @@ public class SessionProcessController {
             HttpServletRequest request) {
         requireReadableSession(tenant, sessionId, request);
 
-        ThinkProcessDocument process = thinkProcessService.findByName(tenant, sessionId, name)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Process '" + name + "' not found in session '" + sessionId + "'"));
+        ThinkProcessDocument process = thinkProcessService
+                .findByName(tenant, sessionId, name)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Process '" + name + "' not found in session '" + sessionId + "'"));
 
-        List<ChatMessageDocument> messages = chatMessageService.activeHistoryWithInterim(
-                tenant, sessionId, process.getId());
+        List<ChatMessageDocument> messages =
+                chatMessageService.activeHistoryWithInterim(tenant, sessionId, process.getId());
         int cap = limit != null && limit > 0 ? limit : DEFAULT_LIMIT;
         Integer olderTruncated = null;
         if (messages.size() > cap) {
@@ -137,19 +138,18 @@ public class SessionProcessController {
      * business learning it exists. A session they may not read answers 403,
      * matching {@code ChatHistoryController} on the same data.
      */
-    private void requireReadableSession(
-            String tenant, String sessionId, HttpServletRequest request) {
-        SessionDocument session = sessionService.findBySessionId(sessionId)
+    private void requireReadableSession(String tenant, String sessionId, HttpServletRequest request) {
+        SessionDocument session = sessionService
+                .findBySessionId(sessionId)
                 .filter(s -> tenant.equals(s.getTenantId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Session '" + sessionId + "' not found"));
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Session '" + sessionId + "' not found"));
         if (!SessionAccess.mayAccess(session, currentUser(request))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Session '" + sessionId + "' belongs to another user");
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Session '" + sessionId + "' belongs to another user");
         }
-        authority.enforce(request,
-                new Resource.Session(tenant, session.getProjectId(), session.getSessionId()),
-                Action.READ);
+        authority.enforce(
+                request, new Resource.Session(tenant, session.getProjectId(), session.getSessionId()), Action.READ);
     }
 
     /** The authenticated caller, as the access filter left it on the request. */

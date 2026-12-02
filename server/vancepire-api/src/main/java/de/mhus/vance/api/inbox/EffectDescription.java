@@ -1,7 +1,6 @@
 package de.mhus.vance.api.inbox;
 
 import de.mhus.vance.api.annotations.GenerateTypeScript;
-
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -25,8 +24,4 @@ import org.jspecify.annotations.Nullable;
  * @param facts        ordered label/value pairs describing the mutation
  */
 @GenerateTypeScript("inbox")
-public record EffectDescription(
-        String status,
-        @Nullable String statusDetail,
-        List<EffectFact> facts) {
-}
+public record EffectDescription(String status, @Nullable String statusDetail, List<EffectFact> facts) {}

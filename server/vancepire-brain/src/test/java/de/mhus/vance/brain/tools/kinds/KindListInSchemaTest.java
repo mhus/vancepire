@@ -38,16 +38,14 @@ class KindListInSchemaTest {
 
     @Test
     void docWrite_namesAnAddonKind() {
-        DocWriteTool tool = new DocWriteTool(null, null,
-                registryWith("text", "records", "app-view"), null);
+        DocWriteTool tool = new DocWriteTool(null, null, registryWith("text", "records", "app-view"), null);
 
         assertThat(kindDescription(tool.paramsSchema())).contains("app-view");
     }
 
     @Test
     void docCreateKind_namesAnAddonKind() {
-        DocCreateKindTool tool = new DocCreateKindTool(null, null,
-                registryWith("text", "records", "finance-tree"));
+        DocCreateKindTool tool = new DocCreateKindTool(null, null, registryWith("text", "records", "finance-tree"));
 
         assertThat(kindDescription(tool.paramsSchema())).contains("finance-tree");
     }

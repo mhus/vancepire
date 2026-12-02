@@ -26,10 +26,7 @@ public class ProcessCompactCommand implements SlashCommand {
     private final SessionService sessions;
     private final ChatTerminal terminal;
 
-    public ProcessCompactCommand(
-            ConnectionService connection,
-            SessionService sessions,
-            ChatTerminal terminal) {
+    public ProcessCompactCommand(ConnectionService connection, SessionService sessions, ChatTerminal terminal) {
         this.connection = connection;
         this.sessions = sessions;
         this.terminal = terminal;
@@ -72,8 +69,7 @@ public class ProcessCompactCommand implements SlashCommand {
                     + response.getSummaryChars() + " chars (memory="
                     + response.getMemoryId() + ")");
         } else {
-            terminal.info("→ compact " + response.getProcessName()
-                    + " skipped: " + response.getReason());
+            terminal.info("→ compact " + response.getProcessName() + " skipped: " + response.getReason());
         }
     }
 }

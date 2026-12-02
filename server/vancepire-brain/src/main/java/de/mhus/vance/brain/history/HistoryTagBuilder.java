@@ -39,12 +39,14 @@ public class HistoryTagBuilder {
 
     /** Resource-type label values understood by this builder. */
     public static final String LABEL_WRITE = "write";
+
     public static final String LABEL_CLIENT_FILE = "client-file";
     public static final String LABEL_WORKSPACE = "workspace";
     public static final String LABEL_DOCUMENT = "document";
 
     /** Tag prefixes (constants for cross-component reuse). */
     public static final String TAG_TOOL_CALL_PREFIX = "TOOL_CALL:";
+
     public static final String TAG_RESOURCE_PREFIX = "RESOURCE:";
     public static final String TAG_FILE_EDIT = "FILE_EDIT";
     public static final String TAG_DOC_EDIT = "DOC_EDIT";
@@ -149,8 +151,7 @@ public class HistoryTagBuilder {
         return tags;
     }
 
-    private static @Nullable String stringFrom(
-            @Nullable Map<String, Object> map, String key) {
+    private static @Nullable String stringFrom(@Nullable Map<String, Object> map, String key) {
         if (map == null) return null;
         Object v = map.get(key);
         if (v instanceof String s && !s.isBlank()) return s;

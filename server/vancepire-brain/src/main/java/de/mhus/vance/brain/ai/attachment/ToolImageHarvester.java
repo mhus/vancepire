@@ -1,9 +1,9 @@
 package de.mhus.vance.brain.ai.attachment;
 
 import de.mhus.vance.api.attachment.AttachmentRef;
+import de.mhus.vance.brain.permission.SecurityContextFactory;
 import de.mhus.vance.shared.document.DocumentDocument;
 import de.mhus.vance.shared.document.DocumentService;
-import de.mhus.vance.brain.permission.SecurityContextFactory;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -88,8 +88,7 @@ public class ToolImageHarvester {
      */
     @SuppressWarnings("unchecked")
     public Harvest harvest(
-            Map<String, Object> result, String tenantId, String projectId,
-            String toolName, @Nullable String userId) {
+            Map<String, Object> result, String tenantId, String projectId, String toolName, @Nullable String userId) {
         if (result == null || !(result.get("content") instanceof List<?> content)) {
             return new Harvest(result, List.of());
         }
@@ -114,12 +113,10 @@ public class ToolImageHarvester {
             }
             Map<String, Object> image = (Map<String, Object>) block;
             if (harvested >= MAX_IMAGES_PER_RESULT) {
-                rewritten.add(dropped(image, "image limit of "
-                        + MAX_IMAGES_PER_RESULT + " per tool result reached"));
+                rewritten.add(dropped(image, "image limit of " + MAX_IMAGES_PER_RESULT + " per tool result reached"));
                 continue;
             }
-            Map<String, Object> replacement =
-                    store(image, tenantId, projectId, toolName, userId, refs);
+            Map<String, Object> replacement = store(image, tenantId, projectId, toolName, userId, refs);
             rewritten.add(replacement);
             harvested++;
         }
@@ -129,10 +126,13 @@ public class ToolImageHarvester {
     }
 
     private Map<String, Object> store(
-            Map<String, Object> image, String tenantId, String projectId,
-            String toolName, @Nullable String userId, List<AttachmentRef> refs) {
-        String mimeType = image.get("mimeType") instanceof String m && !m.isBlank()
-                ? m.trim() : DEFAULT_MIME;
+            Map<String, Object> image,
+            String tenantId,
+            String projectId,
+            String toolName,
+            @Nullable String userId,
+            List<AttachmentRef> refs) {
+        String mimeType = image.get("mimeType") instanceof String m && !m.isBlank() ? m.trim() : DEFAULT_MIME;
         String encoded = String.valueOf(image.get("data"));
         // Size gate on the *encoded* string, before decoding. Checking the
         // decoded array would bound nothing: the allocation has already
@@ -140,26 +140,37 @@ public class ToolImageHarvester {
         // pack's response (only PackHttpLimits does, and only for HTTP).
         long decodedBytes = decodedLength(encoded);
         if (decodedBytes > maxBytesPerImage) {
-            log.warn("ToolImageHarvester: image from tool '{}' is ~{} bytes, over the "
-                    + "{} byte attachment limit — dropping it",
-                    toolName, decodedBytes, maxBytesPerImage);
-            return dropped(image, "image of ~" + decodedBytes + " bytes exceeds the "
-                    + maxBytesPerImage + " byte attachment limit");
+            log.warn(
+                    "ToolImageHarvester: image from tool '{}' is ~{} bytes, over the "
+                            + "{} byte attachment limit — dropping it",
+                    toolName,
+                    decodedBytes,
+                    maxBytesPerImage);
+            return dropped(
+                    image,
+                    "image of ~" + decodedBytes + " bytes exceeds the " + maxBytesPerImage + " byte attachment limit");
         }
         byte[] bytes;
         try {
             bytes = Base64.getDecoder().decode(encoded);
         } catch (IllegalArgumentException e) {
-            log.warn("ToolImageHarvester: tool '{}' returned an image block that is not "
-                    + "valid base64 — leaving it in the result", toolName);
+            log.warn(
+                    "ToolImageHarvester: tool '{}' returned an image block that is not "
+                            + "valid base64 — leaving it in the result",
+                    toolName);
             return image;
         }
-        String path = FOLDER + "/" + slug(toolName) + "-" + System.nanoTime()
-                + extensionFor(mimeType);
+        String path = FOLDER + "/" + slug(toolName) + "-" + System.nanoTime() + extensionFor(mimeType);
         try {
             DocumentDocument doc = documentService.createOrReplaceBinary(
-                    tenantId, projectId, path, bytes, mimeType,
-                    /*title*/ toolName + " output", /*tags*/ null, /*headers*/ null,
+                    tenantId,
+                    projectId,
+                    path,
+                    bytes,
+                    mimeType,
+                    /*title*/ toolName + " output", /*tags*/
+                    null, /*headers*/
+                    null,
                     /*createdBy*/ userId,
                     contextFactory.writeActor(tenantId, userId, path));
             refs.add(new AttachmentRef(doc.getId()));
@@ -168,12 +179,18 @@ public class ToolImageHarvester {
             ref.put("path", doc.getPath());
             ref.put("mimeType", mimeType);
             ref.put("sizeBytes", bytes.length);
-            ref.put("note", "Stored as a document and attached to your next turn — "
-                    + "you will see the image itself, no need to read this file.");
+            ref.put(
+                    "note",
+                    "Stored as a document and attached to your next turn — "
+                            + "you will see the image itself, no need to read this file.");
             return ref;
         } catch (RuntimeException e) {
-            log.warn("ToolImageHarvester: cannot store image from tool '{}' at {}: {} — "
-                    + "leaving the block in the result", toolName, path, e.toString());
+            log.warn(
+                    "ToolImageHarvester: cannot store image from tool '{}' at {}: {} — "
+                            + "leaving the block in the result",
+                    toolName,
+                    path,
+                    e.toString());
             return image;
         }
     }

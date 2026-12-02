@@ -86,7 +86,8 @@ public abstract class MappedProjectDataHandler implements ProjectDataHandler {
         Update update = new Update().set(projectField(), newProjectId);
         long total = 0;
         for (Class<?> type : entityTypes()) {
-            total += mongoTemplate.updateMulti(scope(tenantId, projectId), update, type)
+            total += mongoTemplate
+                    .updateMulti(scope(tenantId, projectId), update, type)
                     .getModifiedCount();
         }
         return total;
@@ -98,7 +99,7 @@ public abstract class MappedProjectDataHandler implements ProjectDataHandler {
      * project-only match would reach into a neighbour with the same name.
      */
     protected Query scope(String tenantId, String projectId) {
-        return new Query(Criteria.where(tenantField()).is(tenantId)
-                .and(projectField()).is(projectId));
+        return new Query(
+                Criteria.where(tenantField()).is(tenantId).and(projectField()).is(projectId));
     }
 }

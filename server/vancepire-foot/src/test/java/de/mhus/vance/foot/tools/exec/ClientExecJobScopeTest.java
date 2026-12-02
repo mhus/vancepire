@@ -9,8 +9,7 @@ class ClientExecJobScopeTest {
 
     @Test
     void scopelessConstructor_leavesFieldsNull() {
-        ClientExecJob job = new ClientExecJob(
-                "id", "true", Path.of("o.log"), Path.of("e.log"));
+        ClientExecJob job = new ClientExecJob("id", "true", Path.of("o.log"), Path.of("e.log"));
 
         assertThat(job.sessionId()).isNull();
         assertThat(job.projectId()).isNull();
@@ -18,9 +17,7 @@ class ClientExecJobScopeTest {
 
     @Test
     void scopedConstructor_keepsSessionAndProject() {
-        ClientExecJob job = new ClientExecJob(
-                "id", "true", Path.of("o.log"), Path.of("e.log"),
-                "sess-1", "proj-x");
+        ClientExecJob job = new ClientExecJob("id", "true", Path.of("o.log"), Path.of("e.log"), "sess-1", "proj-x");
 
         assertThat(job.sessionId()).isEqualTo("sess-1");
         assertThat(job.projectId()).isEqualTo("proj-x");
@@ -28,9 +25,7 @@ class ClientExecJobScopeTest {
 
     @Test
     void renderer_emitsScopeFieldsWhenSet() {
-        ClientExecJob job = new ClientExecJob(
-                "id", "true", Path.of("o.log"), Path.of("e.log"),
-                "sess-1", "proj-x");
+        ClientExecJob job = new ClientExecJob("id", "true", Path.of("o.log"), Path.of("e.log"), "sess-1", "proj-x");
 
         var rendered = ClientExecJobRenderer.render(job);
 
@@ -40,8 +35,7 @@ class ClientExecJobScopeTest {
 
     @Test
     void renderer_omitsScopeFieldsWhenNull() {
-        ClientExecJob job = new ClientExecJob(
-                "id", "true", Path.of("o.log"), Path.of("e.log"));
+        ClientExecJob job = new ClientExecJob("id", "true", Path.of("o.log"), Path.of("e.log"));
 
         var rendered = ClientExecJobRenderer.render(job);
 

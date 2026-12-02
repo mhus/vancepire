@@ -34,7 +34,9 @@ class NotificationServiceTest {
     private static final String PROCESS_NAME = "worker-1";
     private static final String PROCESS_TITLE = "Batch importer";
 
-    @Mock ClientEventPublisher events;
+    @Mock
+    ClientEventPublisher events;
+
     NotificationService service;
 
     @BeforeEach
@@ -85,14 +87,10 @@ class NotificationServiceTest {
         }
 
         ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(events, org.mockito.Mockito.times(3))
-                .publish(eq(SESSION_ID), eq(MessageType.NOTIFY), captor.capture());
+        verify(events, org.mockito.Mockito.times(3)).publish(eq(SESSION_ID), eq(MessageType.NOTIFY), captor.capture());
         assertThat(captor.getAllValues())
                 .extracting(o -> ((NotificationDto) o).getSeverity())
-                .containsExactly(
-                        NotificationSeverity.INFO,
-                        NotificationSeverity.WARN,
-                        NotificationSeverity.ERROR);
+                .containsExactly(NotificationSeverity.INFO, NotificationSeverity.WARN, NotificationSeverity.ERROR);
     }
 
     @Test
@@ -130,8 +128,7 @@ class NotificationServiceTest {
                 .hasMessageContaining("text");
     }
 
-    private static ThinkProcessDocument process(
-            String sessionId, String processId, String name, String title) {
+    private static ThinkProcessDocument process(String sessionId, String processId, String name, String title) {
         ThinkProcessDocument p = new ThinkProcessDocument();
         p.setId(processId);
         p.setName(name);

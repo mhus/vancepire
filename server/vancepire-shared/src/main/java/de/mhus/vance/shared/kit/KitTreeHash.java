@@ -102,9 +102,9 @@ public final class KitTreeHash {
      * suggestion. Everything the delivery asserts has to be inside the
      * signature or it asserts nothing.
      */
-    public static byte[] signedPayload(
-            String treeHash, String licensedTo, String purchaseId, String licenseExpiresAt) {
-        String payload = String.join("\n",
+    public static byte[] signedPayload(String treeHash, String licensedTo, String purchaseId, String licenseExpiresAt) {
+        String payload = String.join(
+                "\n",
                 "vancepire-kit-signature/1",
                 "tree=" + treeHash,
                 "licensedTo=" + licensedTo,

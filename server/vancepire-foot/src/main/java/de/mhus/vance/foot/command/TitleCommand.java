@@ -24,10 +24,7 @@ public class TitleCommand implements SlashCommand {
     private final SessionService sessionService;
     private final ChatTerminal terminal;
 
-    public TitleCommand(
-            ConnectionService connection,
-            SessionService sessionService,
-            ChatTerminal terminal) {
+    public TitleCommand(ConnectionService connection, SessionService sessionService, ChatTerminal terminal) {
         this.connection = connection;
         this.sessionService = sessionService;
         this.terminal = terminal;
@@ -70,9 +67,7 @@ public class TitleCommand implements SlashCommand {
         // immediately. Icon stays whatever it was before.
         sessionService.setMetadata(bound.sessionId(), reply.getTitle(), reply.getIcon());
 
-        String shown = reply.getTitle() == null || reply.getTitle().isBlank()
-                ? "(cleared)"
-                : reply.getTitle();
+        String shown = reply.getTitle() == null || reply.getTitle().isBlank() ? "(cleared)" : reply.getTitle();
         terminal.info("Title: " + shown);
     }
 }

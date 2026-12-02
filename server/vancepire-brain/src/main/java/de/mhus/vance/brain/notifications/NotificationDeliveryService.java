@@ -1,7 +1,6 @@
 package de.mhus.vance.brain.notifications;
 
 import de.mhus.vance.shared.notifications.NotificationDeliveryDocument;
-
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,8 +30,11 @@ public class NotificationDeliveryService {
             repository.save(entry);
         } catch (RuntimeException re) {
             // Audit-log failure should never break the delivery path.
-            log.warn("Delivery-log write failed (item='{}' channel='{}'): {}",
-                    event.inboxItemId(), channel, re.toString());
+            log.warn(
+                    "Delivery-log write failed (item='{}' channel='{}'): {}",
+                    event.inboxItemId(),
+                    channel,
+                    re.toString());
         }
     }
 }

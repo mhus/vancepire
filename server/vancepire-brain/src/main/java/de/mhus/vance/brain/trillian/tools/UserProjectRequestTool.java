@@ -112,8 +112,7 @@ public class UserProjectRequestTool implements Tool {
                 ctx.processId(),
                 ctx.sessionId(),
                 RoleRequestOperation.GRANT,
-                RoleRequestService.Target.projectGrant(
-                        projectId, trillianUser, ProjectRole.MEMBER),
+                RoleRequestService.Target.projectGrant(projectId, trillianUser, ProjectRole.MEMBER),
                 str(params, "reason"));
 
         Map<String, Object> out = new LinkedHashMap<>();

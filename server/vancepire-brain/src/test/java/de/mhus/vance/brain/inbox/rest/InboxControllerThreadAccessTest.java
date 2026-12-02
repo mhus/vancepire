@@ -49,8 +49,12 @@ class InboxControllerThreadAccessTest {
         teamService = mock(TeamService.class);
         when(teamService.byMember(any(), any())).thenReturn(List.of());
         controller = new InboxController(
-                service, new InboxEffectRegistry(List.of()), teamService,
-                mock(ProjectService.class), authority, new InboxAuthz(teamService),
+                service,
+                new InboxEffectRegistry(List.of()),
+                teamService,
+                mock(ProjectService.class),
+                authority,
+                new InboxAuthz(teamService),
                 mock(de.mhus.vance.shared.document.DocumentService.class),
                 mock(de.mhus.vance.shared.user.UserService.class));
     }
@@ -64,8 +68,8 @@ class InboxControllerThreadAccessTest {
     void findOne_participantWithoutPermission_isAllowed() {
         MaximegalonDocument doc = thread("cecilia");
         when(service.findById("acme", "t1")).thenReturn(Optional.of(doc));
-        when(authority.check(any(HttpServletRequest.class), any(Resource.class),
-                any(Action.class))).thenReturn(false);
+        when(authority.check(any(HttpServletRequest.class), any(Resource.class), any(Action.class)))
+                .thenReturn(false);
 
         assertThat(controller.findOne("acme", "t1", request("cecilia")).getId()).isEqualTo("t1");
     }
@@ -75,8 +79,8 @@ class InboxControllerThreadAccessTest {
     void findOne_strangerToTheThread_is404() {
         MaximegalonDocument doc = thread("cecilia");
         when(service.findById("acme", "t1")).thenReturn(Optional.of(doc));
-        when(authority.check(any(HttpServletRequest.class), any(Resource.class),
-                any(Action.class))).thenReturn(false);
+        when(authority.check(any(HttpServletRequest.class), any(Resource.class), any(Action.class)))
+                .thenReturn(false);
 
         assertThatThrownBy(() -> controller.findOne("acme", "t1", request("eve")))
                 .isInstanceOf(ResponseStatusException.class)
@@ -91,8 +95,8 @@ class InboxControllerThreadAccessTest {
     void findOne_permissionGrantsIt_needsNoParticipation() {
         MaximegalonDocument doc = thread();
         when(service.findById("acme", "t1")).thenReturn(Optional.of(doc));
-        when(authority.check(any(HttpServletRequest.class), any(Resource.class),
-                any(Action.class))).thenReturn(true);
+        when(authority.check(any(HttpServletRequest.class), any(Resource.class), any(Action.class)))
+                .thenReturn(true);
 
         assertThat(controller.findOne("acme", "t1", request("dave")).getId()).isEqualTo("t1");
     }
@@ -106,14 +110,16 @@ class InboxControllerThreadAccessTest {
     void answer_byParticipantWhoCannotDecide_is404() {
         MaximegalonDocument doc = thread("cecilia");
         when(service.findById("acme", "t1")).thenReturn(Optional.of(doc));
-        when(authority.check(any(HttpServletRequest.class), any(Resource.class),
-                any(Action.class))).thenReturn(false);
+        when(authority.check(any(HttpServletRequest.class), any(Resource.class), any(Action.class)))
+                .thenReturn(false);
 
-        assertThatThrownBy(() -> controller.answer("acme", "t1",
-                de.mhus.vance.api.inbox.InboxAnswerRequest.builder()
-                        .outcome(de.mhus.vance.api.inbox.AnswerOutcome.DECIDED)
-                        .build(),
-                request("cecilia")))
+        assertThatThrownBy(() -> controller.answer(
+                        "acme",
+                        "t1",
+                        de.mhus.vance.api.inbox.InboxAnswerRequest.builder()
+                                .outcome(de.mhus.vance.api.inbox.AnswerOutcome.DECIDED)
+                                .build(),
+                        request("cecilia")))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("404");
     }
@@ -123,15 +129,22 @@ class InboxControllerThreadAccessTest {
     void postMessage_byParticipant_isAllowed() {
         MaximegalonDocument doc = thread("cecilia");
         when(service.findById("acme", "t1")).thenReturn(Optional.of(doc));
-        when(authority.check(any(HttpServletRequest.class), any(Resource.class),
-                any(Action.class))).thenReturn(false);
+        when(authority.check(any(HttpServletRequest.class), any(Resource.class), any(Action.class)))
+                .thenReturn(false);
         when(service.postMessage("acme", "t1", "cecilia", "here is the number", null))
                 .thenReturn(Optional.of(doc));
 
-        assertThat(controller.postMessage("acme", "t1",
-                de.mhus.vance.api.inbox.InboxMessagePostRequest.builder()
-                        .body("here is the number").build(),
-                request("cecilia")).getStatusCode().value()).isEqualTo(200);
+        assertThat(controller
+                        .postMessage(
+                                "acme",
+                                "t1",
+                                de.mhus.vance.api.inbox.InboxMessagePostRequest.builder()
+                                        .body("here is the number")
+                                        .build(),
+                                request("cecilia"))
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(200);
     }
 
     // ──── helpers ───────────────────────────────────────────────────────

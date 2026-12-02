@@ -18,5 +18,4 @@ import org.jspecify.annotations.Nullable;
 public record SelectionChanged(
         @Nullable String filePath,
         @Nullable Range selection,
-        @Nullable String text) {
-}
+        @Nullable String text) {}

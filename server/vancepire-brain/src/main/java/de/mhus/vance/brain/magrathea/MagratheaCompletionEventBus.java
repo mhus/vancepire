@@ -16,10 +16,7 @@ import org.springframework.stereotype.Component;
  * which we deliberately don't (the project lane already serialises).
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 public class MagratheaCompletionEventBus {
 

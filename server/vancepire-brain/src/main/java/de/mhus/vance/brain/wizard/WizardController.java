@@ -139,19 +139,15 @@ public class WizardController {
         } catch (PromptTemplateException e) {
             log.warn("Wizard '{}' render failed: {}", w.name(), e.getMessage());
             throw new ResponseStatusException(
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Wizard prompt-template render failed: " + e.getMessage(), e);
+                    HttpStatus.INTERNAL_SERVER_ERROR, "Wizard prompt-template render failed: " + e.getMessage(), e);
         }
         String main = rendered == null ? "" : rendered;
         String suffix = followUpRenderer.render(w.name(), w.followUps(), ctx, lang);
         String full = suffix.isEmpty() ? main : main + suffix;
-        return WizardRenderResponseDto.builder()
-                .prompt(full)
-                .build();
+        return WizardRenderResponseDto.builder().prompt(full).build();
     }
 
-    private SecurityContext enforceRead(
-            HttpServletRequest request, String tenant, @Nullable String projectId) {
+    private SecurityContext enforceRead(HttpServletRequest request, String tenant, @Nullable String projectId) {
         Resource resource = (projectId == null || projectId.isBlank())
                 ? new Resource.Tenant(tenant)
                 : new Resource.Project(tenant, projectId);
@@ -172,12 +168,10 @@ public class WizardController {
         } catch (WizardParseException e) {
             log.warn("Wizard '{}' parse error: {}", name, e.getMessage());
             throw new ResponseStatusException(
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Wizard parse error: " + e.getMessage(), e);
+                    HttpStatus.INTERNAL_SERVER_ERROR, "Wizard parse error: " + e.getMessage(), e);
         }
         if (hit.isEmpty()) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Wizard not found: " + name);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Wizard not found: " + name);
         }
         return hit;
     }

@@ -47,6 +47,7 @@ public class UrsaHookDto {
     private @Nullable String description;
     /** Wall-clock timeout in milliseconds. */
     private long timeoutMs;
+
     private @Nullable List<String> tags;
 
     // ─── Action variant — exactly one is set ───

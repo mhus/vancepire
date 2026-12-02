@@ -53,9 +53,7 @@ public class SearchProviderFactory implements SourceConfigCache {
     private final Cache<ScopeKey, Providers> cache;
 
     public SearchProviderFactory(
-            SourceConfigLoader configLoader,
-            SecretResolver secretResolver,
-            List<SearchProtocol> protocols) {
+            SourceConfigLoader configLoader, SecretResolver secretResolver, List<SearchProtocol> protocols) {
         this.configLoader = configLoader;
         this.secretResolver = secretResolver;
         Map<String, SearchProtocol> byId = new LinkedHashMap<>();

@@ -53,8 +53,7 @@ class ProcessCountsStateTest {
         assertThat(state.countsFor(null)).isNull();
     }
 
-    private static ProcessCountsNotification counts(
-            String sessionId, int running, int waiting, int blocked) {
+    private static ProcessCountsNotification counts(String sessionId, int running, int waiting, int blocked) {
         return ProcessCountsNotification.builder()
                 .sessionId(sessionId)
                 .running(running)

@@ -20,10 +20,7 @@ import org.springframework.stereotype.Service;
  * process sees a runnable session.
  */
 @Service
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class MagratheaSessionResolver {
@@ -38,16 +35,15 @@ public class MagratheaSessionResolver {
      * inbox-routing and notifications go to the right user; falls back
      * to {@code "@system"} when null.
      */
-    public SessionDocument resolve(
-            String tenantId, String projectId, String workflowRunId, String startedBy) {
+    public SessionDocument resolve(String tenantId, String projectId, String workflowRunId, String startedBy) {
         String displayName = displayNameFor(workflowRunId);
-        return sessionService.findSystemSession(tenantId, projectId, displayName)
-                .orElseGet(() -> createFresh(tenantId, projectId,
-                        startedBy == null ? "@system" : startedBy, displayName));
+        return sessionService
+                .findSystemSession(tenantId, projectId, displayName)
+                .orElseGet(
+                        () -> createFresh(tenantId, projectId, startedBy == null ? "@system" : startedBy, displayName));
     }
 
-    private SessionDocument createFresh(
-            String tenantId, String projectId, String runAs, String displayName) {
+    private SessionDocument createFresh(String tenantId, String projectId, String runAs, String displayName) {
         SessionDocument created = sessionService.create(
                 tenantId,
                 runAs,
@@ -58,8 +54,12 @@ public class MagratheaSessionResolver {
                 /*clientName*/ null,
                 /*system*/ true);
         sessionService.markBootstrapped(created.getSessionId());
-        log.info("Magrathea system-session created project='{}' name='{}' sessionId='{}' runAs='{}'",
-                projectId, displayName, created.getSessionId(), runAs);
+        log.info(
+                "Magrathea system-session created project='{}' name='{}' sessionId='{}' runAs='{}'",
+                projectId,
+                displayName,
+                created.getSessionId(),
+                runAs);
         return created;
     }
 

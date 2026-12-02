@@ -34,10 +34,9 @@ public interface SerperPdfHeadProbe {
 
     Verdict head(URI uri, Duration timeout) throws Exception;
 
-    String BROWSER_USER_AGENT =
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                    + "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    + "Chrome/124.0.0.0 Safari/537.36";
+    String BROWSER_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            + "AppleWebKit/537.36 (KHTML, like Gecko) "
+            + "Chrome/124.0.0.0 Safari/537.36";
 
     /** Production wiring using the JDK HttpClient. */
     final class JdkPdfHeadProbe implements SerperPdfHeadProbe {
@@ -58,8 +57,7 @@ public interface SerperPdfHeadProbe {
                     .header("Accept", "application/pdf,*/*;q=0.5")
                     .timeout(timeout)
                     .build();
-            HttpResponse<Void> response = SsrfGuard.sendGuarded(
-                    http, request, HttpResponse.BodyHandlers.discarding());
+            HttpResponse<Void> response = SsrfGuard.sendGuarded(http, request, HttpResponse.BodyHandlers.discarding());
             int status = response.statusCode();
             if (status >= 400) {
                 return Verdict.fail("status_" + status);

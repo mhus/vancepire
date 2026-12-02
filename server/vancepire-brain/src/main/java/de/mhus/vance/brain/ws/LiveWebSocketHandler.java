@@ -124,20 +124,17 @@ public class LiveWebSocketHandler extends TextWebSocketHandler {
         inbound.submit(wsSession, () -> handleFrame(wsSession, message));
     }
 
-    private void handleFrame(WebSocketSession wsSession, TextMessage message)
-            throws Exception {
+    private void handleFrame(WebSocketSession wsSession, TextMessage message) throws Exception {
         ConnectionContext ctx = resolveContext(wsSession);
         // Raw inbound frame — every Live-WS message (the web-UI path),
         // plain, at TRACE. Primary lens for "did the client actually
         // send X?" without inferring from parsed side-effects.
-        log.trace("WS inbound [editor={} session={}]: {}",
-                ctx.getEditorId(), ctx.getSessionId(), message.getPayload());
+        log.trace("WS inbound [editor={} session={}]: {}", ctx.getEditorId(), ctx.getSessionId(), message.getPayload());
         LiveEnvelope live;
         try {
             live = objectMapper.readValue(message.getPayload(), LiveEnvelope.class);
         } catch (Exception parseError) {
-            sender.sendError(wsSession, null, 400,
-                    "Invalid live envelope: " + parseError.getMessage());
+            sender.sendError(wsSession, null, 400, "Invalid live envelope: " + parseError.getMessage());
             return;
         }
 
@@ -152,24 +149,21 @@ public class LiveWebSocketHandler extends TextWebSocketHandler {
             case CHANNEL_POINTERS -> pointerChannelHandler.handle(wsSession, ctx, live);
             case CHANNEL_SIGNALS -> signalChannelHandler.handle(wsSession, ctx, live);
             case CHANNEL_CLIENTS -> remoteClientChannelHandler.handle(wsSession, ctx, live);
-            default -> sender.sendError(wsSession, null, 400,
-                    "Channel not supported in v1: '" + channel + "'");
+            default -> sender.sendError(wsSession, null, 400, "Channel not supported in v1: '" + channel + "'");
         }
     }
 
     private void handleSessionChannel(WebSocketSession wsSession, ConnectionContext ctx, LiveEnvelope live)
             throws Exception {
         if (live.getPayload() == null) {
-            sender.sendError(wsSession, null, 400,
-                    "session-channel frame missing 'payload'");
+            sender.sendError(wsSession, null, 400, "session-channel frame missing 'payload'");
             return;
         }
         WebSocketEnvelope inner;
         try {
             inner = objectMapper.convertValue(live.getPayload(), WebSocketEnvelope.class);
         } catch (Exception convertError) {
-            sender.sendError(wsSession, null, 400,
-                    "Invalid session-channel payload: " + convertError.getMessage());
+            sender.sendError(wsSession, null, 400, "Invalid session-channel payload: " + convertError.getMessage());
             return;
         }
 
@@ -186,21 +180,18 @@ public class LiveWebSocketHandler extends TextWebSocketHandler {
         try {
             documentSubscriberRegistry.unsubscribeAll(wsSession);
         } catch (RuntimeException e) {
-            log.warn("documents.unsubscribeAll for external='{}' failed: {}",
-                    wsSession.getId(), e.toString());
+            log.warn("documents.unsubscribeAll for external='{}' failed: {}", wsSession.getId(), e.toString());
         }
         try {
             pointerBroadcaster.unsubscribeAll(wsSession);
             pointerChannelHandler.forgetConnection(wsSession);
         } catch (RuntimeException e) {
-            log.warn("pointers.unsubscribeAll for external='{}' failed: {}",
-                    wsSession.getId(), e.toString());
+            log.warn("pointers.unsubscribeAll for external='{}' failed: {}", wsSession.getId(), e.toString());
         }
         try {
             signalBroadcaster.unsubscribeAll(wsSession);
         } catch (RuntimeException e) {
-            log.warn("signals.unsubscribeAll for external='{}' failed: {}",
-                    wsSession.getId(), e.toString());
+            log.warn("signals.unsubscribeAll for external='{}' failed: {}", wsSession.getId(), e.toString());
         }
         try {
             // Both roles at once: this connection may have been a CLI client
@@ -208,8 +199,7 @@ public class LiveWebSocketHandler extends TextWebSocketHandler {
             // tell the client it lost one so it stops streaming).
             remoteClientChannelHandler.forgetConnection(wsSession);
         } catch (RuntimeException e) {
-            log.warn("clients.forgetConnection for external='{}' failed: {}",
-                    wsSession.getId(), e.toString());
+            log.warn("clients.forgetConnection for external='{}' failed: {}", wsSession.getId(), e.toString());
         }
         chatHandler.afterConnectionClosed(wsSession, status);
     }
@@ -217,8 +207,7 @@ public class LiveWebSocketHandler extends TextWebSocketHandler {
     private static ConnectionContext resolveContext(WebSocketSession wsSession) {
         Object attr = wsSession.getAttributes().get(VanceHandshakeInterceptor.ATTR_CONNECTION);
         if (!(attr instanceof ConnectionContext ctx)) {
-            throw new IllegalStateException(
-                    "No ConnectionContext attached — handshake interceptor did not run");
+            throw new IllegalStateException("No ConnectionContext attached — handshake interceptor did not run");
         }
         return ctx;
     }

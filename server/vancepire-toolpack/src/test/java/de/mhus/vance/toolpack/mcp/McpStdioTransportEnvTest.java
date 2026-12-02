@@ -24,16 +24,15 @@ class McpStdioTransportEnvTest {
         Map<String, String> child = McpStdioTransport.childEnv(inherited, Map.of());
 
         assertThat(child).containsEntry("PATH", "/usr/bin").containsEntry("HOME", "/home/vance");
-        assertThat(child).doesNotContainKeys(
-                "VANCE_ENCRYPTION_PASSWORD", "VANCE_MONGODB_URI", "VANCE_INTERNAL_TOKEN");
+        assertThat(child).doesNotContainKeys("VANCE_ENCRYPTION_PASSWORD", "VANCE_MONGODB_URI", "VANCE_INTERNAL_TOKEN");
     }
 
     @Test
     void childEnv_packEnvIsApplied_andMayOverride() {
         Map<String, String> inherited = Map.of("PATH", "/usr/bin");
 
-        Map<String, String> child = McpStdioTransport.childEnv(
-                inherited, Map.of("PATH", "/opt/bin", "MCP_API_KEY", "k"));
+        Map<String, String> child =
+                McpStdioTransport.childEnv(inherited, Map.of("PATH", "/opt/bin", "MCP_API_KEY", "k"));
 
         assertThat(child).containsEntry("PATH", "/opt/bin").containsEntry("MCP_API_KEY", "k");
     }

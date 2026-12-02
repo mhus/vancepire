@@ -34,15 +34,13 @@ class ClearCommandTest {
         process.setName("worker");
         process.getParams().put("model", "configured-model");
         config.getBootstrap().setProcesses(List.of(process));
-        when(sessions.current()).thenReturn(
-                new SessionService.BoundSession("bound-session", "current-project", "chat", "chat"));
+        when(sessions.current())
+                .thenReturn(new SessionService.BoundSession("bound-session", "current-project", "chat", "chat"));
 
-        new ClearCommand(terminal, connection, sessions, config, autoBootstrap)
-                .execute(List.of());
+        new ClearCommand(terminal, connection, sessions, config, autoBootstrap).execute(List.of());
 
         verify(terminal).clearScreen();
-        verify(connection).request(
-                eq(MessageType.SESSION_UNBIND), eq(null), eq(Void.class), any(Duration.class));
+        verify(connection).request(eq(MessageType.SESSION_UNBIND), eq(null), eq(Void.class), any(Duration.class));
         verify(sessions).clear();
         assertThat(config.getBootstrap().getProjectId()).isEqualTo("current-project");
         assertThat(config.getBootstrap().getSessionId()).isNull();

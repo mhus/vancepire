@@ -5,7 +5,6 @@ import de.mhus.vance.shared.home.HomeBootstrapService;
 import de.mhus.vance.shared.runner.RunnerBinding;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -642,8 +641,8 @@ public class ProjectService {
                                 .is(LifecycleType.AUTO)
                                 .and(F_OWNER_REQUIRED)
                                 .is(true));
-        Query query = new Query(
-                new Criteria().andOperator(Criteria.where(F_STATUS).in(WANTS_TO_RUN), needsStart));
+        Query query =
+                new Query(new Criteria().andOperator(Criteria.where(F_STATUS).in(WANTS_TO_RUN), needsStart));
         return mongoTemplate.find(query, ProjectDocument.class);
     }
 

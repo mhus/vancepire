@@ -39,10 +39,7 @@ public class TimezoneSlashCommand implements SlashCommand {
     private final FootConfig config;
     private final ChatTerminal terminal;
 
-    public TimezoneSlashCommand(
-            BrainRestClientService rest,
-            FootConfig config,
-            ChatTerminal terminal) {
+    public TimezoneSlashCommand(BrainRestClientService rest, FootConfig config, ChatTerminal terminal) {
         this.rest = rest;
         this.config = config;
         this.terminal = terminal;
@@ -79,8 +76,7 @@ public class TimezoneSlashCommand implements SlashCommand {
                 // reject typos before they reach the server.
                 zone = ZoneId.of(arg).getId();
             } catch (DateTimeException e) {
-                terminal.error("Unknown timezone '" + arg
-                        + "' — use an IANA id like 'Europe/Berlin', or 'auto'.");
+                terminal.error("Unknown timezone '" + arg + "' — use an IANA id like 'Europe/Berlin', or 'auto'.");
                 return;
             }
         }
@@ -92,8 +88,8 @@ public class TimezoneSlashCommand implements SlashCommand {
         String current = currentTimezone();
         String machine = ZoneId.systemDefault().getId();
         if (current == null || current.isBlank()) {
-            terminal.info("Timezone: not set (server falls back to the tenant default or UTC). "
-                    + "This machine: " + machine + ". Use '/timezone auto' to adopt it.");
+            terminal.info("Timezone: not set (server falls back to the tenant default or UTC). " + "This machine: "
+                    + machine + ". Use '/timezone auto' to adopt it.");
         } else {
             terminal.info("Timezone: " + current + ". This machine: " + machine + ".");
         }
@@ -106,7 +102,8 @@ public class TimezoneSlashCommand implements SlashCommand {
     }
 
     private void setTimezone(String zone) throws Exception {
-        rest.put(profilePath() + "/settings/" + TIMEZONE_KEY,
+        rest.put(
+                profilePath() + "/settings/" + TIMEZONE_KEY,
                 ProfileSettingWriteRequest.builder().value(zone).build(),
                 ProfileDto.class);
     }

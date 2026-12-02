@@ -56,8 +56,8 @@ import org.junit.jupiter.api.Test;
 class ConfigPlaceholderNamingTest {
 
     /** Only our own namespaces — a third-party default is not ours to spell. */
-    private static final Pattern OURS = Pattern.compile(
-            "\\$\\{((?:vance|spring|server|management)\\.[A-Za-z0-9_.\\-]+)");
+    private static final Pattern OURS =
+            Pattern.compile("\\$\\{((?:vance|spring|server|management)\\.[A-Za-z0-9_.\\-]+)");
 
     /**
      * {@code @ConditionalOnProperty} names, which are not placeholders but go
@@ -72,8 +72,7 @@ class ConfigPlaceholderNamingTest {
      * the attributes span several lines, and the only thing that matters here
      * is whether a property name in that region carries an upper-case letter.
      */
-    private static final Pattern CONDITIONAL_BLOCK =
-            Pattern.compile("@ConditionalOnProperty\\s*\\(", Pattern.DOTALL);
+    private static final Pattern CONDITIONAL_BLOCK = Pattern.compile("@ConditionalOnProperty\\s*\\(", Pattern.DOTALL);
 
     private static final Pattern CONDITIONAL_KEY =
             Pattern.compile("\"((?:vance|spring|server|management)\\.[A-Za-z0-9_.\\-]+)\"");
@@ -99,8 +98,7 @@ class ConfigPlaceholderNamingTest {
         Scan scan = scanTree();
 
         assertThat(scan.filesScanned)
-                .as("the scan has to actually reach the source tree — "
-                        + "an empty scan is not compliance")
+                .as("the scan has to actually reach the source tree — " + "an empty scan is not compliance")
                 .isGreaterThanOrEqualTo(MINIMUM_FILES_SCANNED);
         assertThat(scan.placeholdersFound)
                 .as("the placeholder pattern has to actually match something")
@@ -127,7 +125,8 @@ class ConfigPlaceholderNamingTest {
                 continue;
             }
             try (Stream<Path> walk = Files.walk(sources)) {
-                for (Path file : walk.filter(p -> p.toString().endsWith(".java")).toList()) {
+                for (Path file :
+                        walk.filter(p -> p.toString().endsWith(".java")).toList()) {
                     files++;
                     String text = read(file);
                     String where = module.getFileName() + "/" + file.getFileName();

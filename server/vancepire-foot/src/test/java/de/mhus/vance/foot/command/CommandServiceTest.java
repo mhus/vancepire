@@ -74,7 +74,8 @@ class CommandServiceTest {
     void execute_swallowsCommandException_andReportsToTerminal() {
         ChatTerminal terminal = mock(ChatTerminal.class);
         FakeCommand boom = new FakeCommand("boom") {
-            @Override public void execute(List<String> args) {
+            @Override
+            public void execute(List<String> args) {
                 throw new IllegalStateException("kaboom");
             }
         };
@@ -92,8 +93,7 @@ class CommandServiceTest {
         FakeCommand a = new FakeCommand("dup");
         FakeCommand b = new FakeCommand("dup");
 
-        assertThatThrownBy(() ->
-                new CommandService(List.of(a, b), mock(ChatTerminal.class)))
+        assertThatThrownBy(() -> new CommandService(List.of(a, b), mock(ChatTerminal.class)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("dup");
     }
@@ -113,13 +113,10 @@ class CommandServiceTest {
     @Test
     void all_returnsCommandsSortedByName() {
         CommandService svc = new CommandService(
-                List.of(new FakeCommand("zebra"),
-                        new FakeCommand("alpha"),
-                        new FakeCommand("mike")),
+                List.of(new FakeCommand("zebra"), new FakeCommand("alpha"), new FakeCommand("mike")),
                 mock(ChatTerminal.class));
 
-        assertThat(svc.all().stream().map(SlashCommand::name).toList())
-                .containsExactly("alpha", "mike", "zebra");
+        assertThat(svc.all().stream().map(SlashCommand::name).toList()).containsExactly("alpha", "mike", "zebra");
     }
 
     @Test
@@ -143,8 +140,7 @@ class CommandServiceTest {
     @Test
     void names_includeCanonicalNamesAndAliases() {
         CommandService svc = new CommandService(
-                List.of(new FakeCommand("quit", "exit"), new FakeCommand("help")),
-                mock(ChatTerminal.class));
+                List.of(new FakeCommand("quit", "exit"), new FakeCommand("help")), mock(ChatTerminal.class));
 
         assertThat(svc.names()).containsExactly("exit", "help", "quit");
     }
@@ -154,8 +150,7 @@ class CommandServiceTest {
         FakeCommand quit = new FakeCommand("quit", "exit");
         FakeCommand other = new FakeCommand("exit");
 
-        assertThatThrownBy(() ->
-                new CommandService(List.of(quit, other), mock(ChatTerminal.class)))
+        assertThatThrownBy(() -> new CommandService(List.of(quit, other), mock(ChatTerminal.class)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("exit");
     }
@@ -171,10 +166,23 @@ class CommandServiceTest {
             this.aliases = List.of(aliases);
         }
 
-        @Override public String name() { return name; }
-        @Override public String description() { return "fake " + name; }
-        @Override public List<String> aliases() { return aliases; }
-        @Override public void execute(List<String> args) {
+        @Override
+        public String name() {
+            return name;
+        }
+
+        @Override
+        public String description() {
+            return "fake " + name;
+        }
+
+        @Override
+        public List<String> aliases() {
+            return aliases;
+        }
+
+        @Override
+        public void execute(List<String> args) {
             invocations++;
             lastArgs = new ArrayList<>(args);
         }

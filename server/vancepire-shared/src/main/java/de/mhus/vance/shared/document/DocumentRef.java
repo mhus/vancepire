@@ -17,7 +17,8 @@ import org.jspecify.annotations.Nullable;
  * @param path      canonical document path within {@link #projectId}
  * @param query     raw query string without the leading {@code ?}, or null
  */
-public record DocumentRef(String projectId, String path, @Nullable String query) {
+public record DocumentRef(
+        String projectId, String path, @Nullable String query) {
 
     /** Same-project resolved ref without a query. */
     public static DocumentRef of(String projectId, String path) {

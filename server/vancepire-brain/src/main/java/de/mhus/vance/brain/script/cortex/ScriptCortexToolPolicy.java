@@ -56,11 +56,7 @@ public class ScriptCortexToolPolicy {
      * think-process is bound to the editor surface).
      */
     public List<String> availableTools(
-            String tenantId,
-            @Nullable String projectId,
-            @Nullable String sessionId,
-            @Nullable String userId) {
-        return availableTools(new ToolInvocationContext(
-                tenantId, projectId, sessionId, /*processId*/ null, userId));
+            String tenantId, @Nullable String projectId, @Nullable String sessionId, @Nullable String userId) {
+        return availableTools(new ToolInvocationContext(tenantId, projectId, sessionId, /*processId*/ null, userId));
     }
 }

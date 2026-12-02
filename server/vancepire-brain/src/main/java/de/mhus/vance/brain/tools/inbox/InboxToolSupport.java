@@ -39,9 +39,8 @@ public class InboxToolSupport {
      * what is true (there is no inbox here) rather than what failed, because a
      * model that reads "denied" looks for another way in.
      */
-    static final String NO_OWNER =
-            "inbox tools act as the process owner, and this process has no user "
-                    + "bound — there is no inbox to read.";
+    static final String NO_OWNER = "inbox tools act as the process owner, and this process has no user "
+            + "bound — there is no inbox to read.";
 
     private final MaximegalonService threads;
     private final PermissionService permissionService;
@@ -78,12 +77,11 @@ public class InboxToolSupport {
      */
     MaximegalonDocument loadVisible(String tenantId, String threadId, ToolInvocationContext ctx) {
         String owner = ownerOrThrow(ctx);
-        MaximegalonDocument doc = threads.findById(tenantId, threadId)
-                .orElseThrow(() -> notVisible(threadId));
+        MaximegalonDocument doc = threads.findById(tenantId, threadId).orElseThrow(() -> notVisible(threadId));
         boolean allowed = permissionService.check(
                 contextFactory.forToolSubject(tenantId, owner),
-                new Resource.InboxItem(tenantId, threadId,
-                        doc.getAssignedToUserId() == null ? "" : doc.getAssignedToUserId()),
+                new Resource.InboxItem(
+                        tenantId, threadId, doc.getAssignedToUserId() == null ? "" : doc.getAssignedToUserId()),
                 Action.READ);
         if (!allowed && !authz.maySee(tenantId, owner, doc)) {
             throw notVisible(threadId);
@@ -99,7 +97,8 @@ public class InboxToolSupport {
     void enforceWrite(String tenantId, String owner, MaximegalonDocument doc) {
         permissionService.enforce(
                 contextFactory.forToolSubject(tenantId, owner),
-                new Resource.InboxItem(tenantId,
+                new Resource.InboxItem(
+                        tenantId,
                         doc.getId() == null ? "" : doc.getId(),
                         doc.getAssignedToUserId() == null ? "" : doc.getAssignedToUserId()),
                 Action.WRITE);
@@ -133,8 +132,7 @@ public class InboxToolSupport {
      * turn for something unambiguous.
      */
     static java.util.List<String> idList(
-            @org.jspecify.annotations.Nullable Map<String, Object> params,
-            String key, int max) {
+            @org.jspecify.annotations.Nullable Map<String, Object> params, String key, int max) {
         Object raw = params == null ? null : params.get(key);
         java.util.List<String> ids = new java.util.ArrayList<>();
         if (raw instanceof java.util.List<?> list) {
@@ -145,12 +143,10 @@ public class InboxToolSupport {
             ids.add(s.trim());
         }
         if (ids.isEmpty()) {
-            throw new ToolException("'" + key + "' is required — name at least one thread "
-                    + "id from inbox_list.");
+            throw new ToolException("'" + key + "' is required — name at least one thread " + "id from inbox_list.");
         }
         if (ids.size() > max) {
-            throw new ToolException("at most " + max
-                    + " threads per call — name them in batches.");
+            throw new ToolException("at most " + max + " threads per call — name them in batches.");
         }
         return ids;
     }

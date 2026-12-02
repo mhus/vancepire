@@ -106,8 +106,11 @@ public class ProcessEventEmitter {
         // wakeup that the parent's server would never see.
         boolean ok = messageRouterProvider.getObject().dispatch(sourceProcessId, parentProcessId, doc);
         if (!ok) {
-            log.warn("Parent notify dropped — parent process not found / cross-process push failed id='{}' (child='{}', event={})",
-                    parentProcessId, sourceProcessId, type);
+            log.warn(
+                    "Parent notify dropped — parent process not found / cross-process push failed id='{}' (child='{}', event={})",
+                    parentProcessId,
+                    sourceProcessId,
+                    type);
             return false;
         }
         return true;
@@ -162,13 +165,11 @@ public class ProcessEventEmitter {
         // Engine-lifecycle ping — turn boundaries on the user-progress
         // side-channel so the user sees "[engine_turn_start] ..." in
         // the foot client, parallel to [tool_start] / [tool_end].
-        progressEmitter.emitStatus(process, StatusTag.ENGINE_TURN_START,
-                process.getName() + " turn start");
+        progressEmitter.emitStatus(process, StatusTag.ENGINE_TURN_START, process.getName() + " turn start");
         try {
             thinkEngineServiceProvider.getObject().runTurn(process);
         } finally {
-            progressEmitter.emitStatus(process, StatusTag.ENGINE_TURN_END,
-                    process.getName() + " turn end");
+            progressEmitter.emitStatus(process, StatusTag.ENGINE_TURN_END, process.getName() + " turn end");
         }
     }
 }

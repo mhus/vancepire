@@ -96,10 +96,7 @@ public class YamlHeaderStrategy implements HeaderStrategy {
         }
 
         if (kind == null) return Optional.empty();
-        return Optional.of(DocumentHeader.builder()
-                .kind(kind)
-                .values(values)
-                .build());
+        return Optional.of(DocumentHeader.builder().kind(kind).values(values).build());
     }
 
     /**
@@ -189,10 +186,7 @@ public class YamlHeaderStrategy implements HeaderStrategy {
             }
         }
         if (kind == null) return Optional.empty();
-        return Optional.of(DocumentHeader.builder()
-                .kind(kind)
-                .values(values)
-                .build());
+        return Optional.of(DocumentHeader.builder().kind(kind).values(values).build());
     }
 
     /**

@@ -25,8 +25,11 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "keystore_keys")
 @CompoundIndexes({
-        @CompoundIndex(name = "tenant_purpose_kind_idx", def = "{ 'tenantId': 1, 'purpose': 1, 'kind': 1 }"),
-        @CompoundIndex(name = "tenant_purpose_kind_keyId_idx", def = "{ 'tenantId': 1, 'purpose': 1, 'kind': 1, 'keyId': 1 }", unique = true)
+    @CompoundIndex(name = "tenant_purpose_kind_idx", def = "{ 'tenantId': 1, 'purpose': 1, 'kind': 1 }"),
+    @CompoundIndex(
+            name = "tenant_purpose_kind_keyId_idx",
+            def = "{ 'tenantId': 1, 'purpose': 1, 'kind': 1, 'keyId': 1 }",
+            unique = true)
 })
 @Data
 @Builder

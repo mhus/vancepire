@@ -58,18 +58,27 @@ class RemoteClientChannelHandlerTest {
     }
 
     private static ConnectionContext ctx(String user) {
-        return new ConnectionContext("acme", user, null, "default", "1.0", "vance-foot",
-                "editor-" + user, "10.0.0.1");
+        return new ConnectionContext("acme", user, null, "default", "1.0", "vance-foot", "editor-" + user, "10.0.0.1");
     }
 
     private LiveEnvelope frame(String type, Object data) {
-        return new LiveEnvelope(LiveChannels.CLIENTS, null,
+        return new LiveEnvelope(
+                LiveChannels.CLIENTS,
+                null,
                 objectMapper.convertValue(WebSocketEnvelope.notification(type, data), Object.class));
     }
 
     private void announceAlice(WebSocketSession session) throws Exception {
-        handler.handle(session, ctx("alice"), frame(MessageType.CLIENT_ANNOUNCE,
-                RemoteClientAnnounce.builder().clientId("fc_1").label("mba").pid(1).build()));
+        handler.handle(
+                session,
+                ctx("alice"),
+                frame(
+                        MessageType.CLIENT_ANNOUNCE,
+                        RemoteClientAnnounce.builder()
+                                .clientId("fc_1")
+                                .label("mba")
+                                .pid(1)
+                                .build()));
     }
 
     @Test
@@ -81,8 +90,12 @@ class RemoteClientChannelHandlerTest {
 
     @Test
     void announce_withoutClientId_isRejected() throws Exception {
-        handler.handle(ws("c1"), ctx("alice"), frame(MessageType.CLIENT_ANNOUNCE,
-                RemoteClientAnnounce.builder().label("no id").build()));
+        handler.handle(
+                ws("c1"),
+                ctx("alice"),
+                frame(
+                        MessageType.CLIENT_ANNOUNCE,
+                        RemoteClientAnnounce.builder().label("no id").build()));
 
         assertThat(errorCode()).isEqualTo(400);
     }
@@ -95,8 +108,15 @@ class RemoteClientChannelHandlerTest {
         // Payload claims a different client — the relay must still be told the
         // id bound to this socket, or output could be forged onto another
         // client's watchers.
-        handler.handle(client, ctx("alice"), frame(MessageType.CLIENT_OUTPUT,
-                RemoteOutputBatch.builder().clientId("fc_impostor").lines(java.util.List.of()).build()));
+        handler.handle(
+                client,
+                ctx("alice"),
+                frame(
+                        MessageType.CLIENT_OUTPUT,
+                        RemoteOutputBatch.builder()
+                                .clientId("fc_impostor")
+                                .lines(java.util.List.of())
+                                .build()));
 
         verify(relay).toWatchers(eq("acme"), eq("alice"), eq("fc_1"), any());
         verify(relay, never()).toWatchers(any(), any(), eq("fc_impostor"), any());
@@ -104,8 +124,15 @@ class RemoteClientChannelHandlerTest {
 
     @Test
     void clientOutput_fromAnUnannouncedConnectionIsDropped() throws Exception {
-        handler.handle(ws("stranger"), ctx("alice"), frame(MessageType.CLIENT_OUTPUT,
-                RemoteOutputBatch.builder().clientId("fc_1").lines(java.util.List.of()).build()));
+        handler.handle(
+                ws("stranger"),
+                ctx("alice"),
+                frame(
+                        MessageType.CLIENT_OUTPUT,
+                        RemoteOutputBatch.builder()
+                                .clientId("fc_1")
+                                .lines(java.util.List.of())
+                                .build()));
 
         verify(relay, never()).toWatchers(any(), any(), any(), any());
     }
@@ -125,9 +152,15 @@ class RemoteClientChannelHandlerTest {
         announceAlice(ws("c1"));
         WebSocketSession watcher = ws("watcher");
 
-        handler.handle(watcher, ctx("alice"),
-                frame(MessageType.CLIENT_ATTACH,
-                        RemoteAttachRequest.builder().clientId("fc_1").sinceSeq(7).build()));
+        handler.handle(
+                watcher,
+                ctx("alice"),
+                frame(
+                        MessageType.CLIENT_ATTACH,
+                        RemoteAttachRequest.builder()
+                                .clientId("fc_1")
+                                .sinceSeq(7)
+                                .build()));
 
         verify(relay).attachWatcher(eq(watcher), any(), eq("fc_1"));
         verify(relay).toClient(eq("acme"), eq("alice"), eq("fc_1"), any());
@@ -137,8 +170,11 @@ class RemoteClientChannelHandlerTest {
     void attach_onForeignClient_isRefusedAsNotFound() throws Exception {
         announceAlice(ws("c1"));
 
-        handler.handle(ws("watcher"), ctx("bob"),
-                frame(MessageType.CLIENT_ATTACH,
+        handler.handle(
+                ws("watcher"),
+                ctx("bob"),
+                frame(
+                        MessageType.CLIENT_ATTACH,
                         RemoteAttachRequest.builder().clientId("fc_1").build()));
 
         // 404, not 403: the existence of someone else's machine is not
@@ -152,8 +188,15 @@ class RemoteClientChannelHandlerTest {
     void input_onForeignClient_isRefused() throws Exception {
         announceAlice(ws("c1"));
 
-        handler.handle(ws("watcher"), ctx("bob"), frame(MessageType.CLIENT_INPUT,
-                RemoteInputRequest.builder().clientId("fc_1").line("rm -rf /").build()));
+        handler.handle(
+                ws("watcher"),
+                ctx("bob"),
+                frame(
+                        MessageType.CLIENT_INPUT,
+                        RemoteInputRequest.builder()
+                                .clientId("fc_1")
+                                .line("rm -rf /")
+                                .build()));
 
         assertThat(errorCode()).isEqualTo(404);
         verify(relay, never()).toClient(any(), any(), any(), any());
@@ -163,8 +206,15 @@ class RemoteClientChannelHandlerTest {
     void input_onOwnClient_isForwarded() throws Exception {
         announceAlice(ws("c1"));
 
-        handler.handle(ws("watcher"), ctx("alice"), frame(MessageType.CLIENT_INPUT,
-                RemoteInputRequest.builder().clientId("fc_1").line("/status").build()));
+        handler.handle(
+                ws("watcher"),
+                ctx("alice"),
+                frame(
+                        MessageType.CLIENT_INPUT,
+                        RemoteInputRequest.builder()
+                                .clientId("fc_1")
+                                .line("/status")
+                                .build()));
 
         verify(relay).toClient(eq("acme"), eq("alice"), eq("fc_1"), any());
     }
@@ -173,8 +223,11 @@ class RemoteClientChannelHandlerTest {
     void detach_onForeignClient_isRefused() throws Exception {
         announceAlice(ws("c1"));
 
-        handler.handle(ws("watcher"), ctx("bob"),
-                frame(MessageType.CLIENT_DETACH,
+        handler.handle(
+                ws("watcher"),
+                ctx("bob"),
+                frame(
+                        MessageType.CLIENT_DETACH,
                         RemoteAttachRequest.builder().clientId("fc_1").build()));
 
         // Detach is a watcher frame like any other: without the check, knowing
@@ -188,15 +241,21 @@ class RemoteClientChannelHandlerTest {
     void attach_stampsTheWatcherIdentityFromTheConnection() throws Exception {
         announceAlice(ws("c1"));
 
-        handler.handle(ws("watcher"), ctx("alice"),
-                frame(MessageType.CLIENT_ATTACH,
+        handler.handle(
+                ws("watcher"),
+                ctx("alice"),
+                frame(
+                        MessageType.CLIENT_ATTACH,
                         RemoteAttachRequest.builder()
-                                .clientId("fc_1").sinceSeq(7).watcherId("spoofed").build()));
+                                .clientId("fc_1")
+                                .sinceSeq(7)
+                                .watcherId("spoofed")
+                                .build()));
 
         ArgumentCaptor<WebSocketEnvelope> captor = ArgumentCaptor.forClass(WebSocketEnvelope.class);
         verify(relay).toClient(any(), any(), eq("fc_1"), captor.capture());
-        RemoteAttachRequest relayed = objectMapper.convertValue(
-                captor.getValue().getData(), RemoteAttachRequest.class);
+        RemoteAttachRequest relayed =
+                objectMapper.convertValue(captor.getValue().getData(), RemoteAttachRequest.class);
 
         // The client counts watchers by this value; a sender-supplied one would
         // let a watcher unsubscribe another (or collapse both into one entry).
@@ -208,8 +267,15 @@ class RemoteClientChannelHandlerTest {
     void announce_ofAForeignClientId_isRejectedAsConflict() throws Exception {
         announceAlice(ws("c1"));
 
-        handler.handle(ws("c2"), ctx("bob"), frame(MessageType.CLIENT_ANNOUNCE,
-                RemoteClientAnnounce.builder().clientId("fc_1").label("impostor").build()));
+        handler.handle(
+                ws("c2"),
+                ctx("bob"),
+                frame(
+                        MessageType.CLIENT_ANNOUNCE,
+                        RemoteClientAnnounce.builder()
+                                .clientId("fc_1")
+                                .label("impostor")
+                                .build()));
 
         assertThat(errorCode()).isEqualTo(409);
         assertThat(registry.owns("acme", "alice", "fc_1")).isTrue();

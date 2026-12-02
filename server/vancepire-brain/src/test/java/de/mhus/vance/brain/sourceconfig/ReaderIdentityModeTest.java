@@ -9,8 +9,7 @@ class ReaderIdentityModeTest {
 
     @Test
     void parse_absentValue_fallsBack() {
-        assertThat(ReaderIdentityMode.parse(null, ReaderIdentityMode.NONE))
-                .isEqualTo(ReaderIdentityMode.NONE);
+        assertThat(ReaderIdentityMode.parse(null, ReaderIdentityMode.NONE)).isEqualTo(ReaderIdentityMode.NONE);
     }
 
     @Test
@@ -38,8 +37,7 @@ class ReaderIdentityModeTest {
     void atMost_capsDownwardsAndNeverWidens() {
         assertThat(ReaderIdentityMode.IDENTITY.atMost(ReaderIdentityMode.PSEUDONYM))
                 .isEqualTo(ReaderIdentityMode.PSEUDONYM);
-        assertThat(ReaderIdentityMode.NONE.atMost(ReaderIdentityMode.IDENTITY))
-                .isEqualTo(ReaderIdentityMode.NONE);
+        assertThat(ReaderIdentityMode.NONE.atMost(ReaderIdentityMode.IDENTITY)).isEqualTo(ReaderIdentityMode.NONE);
         assertThat(ReaderIdentityMode.PSEUDONYM.atMost(ReaderIdentityMode.PSEUDONYM))
                 .isEqualTo(ReaderIdentityMode.PSEUDONYM);
     }
@@ -48,10 +46,8 @@ class ReaderIdentityModeTest {
     void declarationOrder_isMonotoneInWhatLeavesTheHouse() {
         // atMost is a plain minimum only as long as this holds; a value
         // inserted in the wrong place would silently invert a ceiling.
-        assertThat(ReaderIdentityMode.values()).containsExactly(
-                ReaderIdentityMode.NONE,
-                ReaderIdentityMode.PSEUDONYM,
-                ReaderIdentityMode.IDENTITY);
+        assertThat(ReaderIdentityMode.values())
+                .containsExactly(ReaderIdentityMode.NONE, ReaderIdentityMode.PSEUDONYM, ReaderIdentityMode.IDENTITY);
     }
 
     @Test
@@ -70,8 +66,8 @@ class ReaderIdentityModeTest {
 
     @Test
     void sourceConfig_withReaderIdentity_roundTripsThroughWith() {
-        SourceConfig capped = config(Map.of(ReaderIdentityMode.FIELD, "identity"))
-                .withReaderIdentity(ReaderIdentityMode.PSEUDONYM);
+        SourceConfig capped =
+                config(Map.of(ReaderIdentityMode.FIELD, "identity")).withReaderIdentity(ReaderIdentityMode.PSEUDONYM);
 
         assertThat(capped.readerIdentity()).isEqualTo(ReaderIdentityMode.PSEUDONYM);
         assertThat(capped.name()).isEqualTo("alpha");
@@ -80,12 +76,12 @@ class ReaderIdentityModeTest {
     @Test
     void sourceConfig_cacheDefaultsToAllowed() {
         assertThat(config(Map.of()).cacheAllowed()).isTrue();
-        assertThat(config(Map.of(SourceConfig.FIELD_CACHE, false)).cacheAllowed()).isFalse();
+        assertThat(config(Map.of(SourceConfig.FIELD_CACHE, false)).cacheAllowed())
+                .isFalse();
     }
 
     private static SourceConfig config(Map<String, Object> extras) {
         return new SourceConfig(
-                "alpha", "_vance/config/mounts/alpha.yaml", "ode",
-                "https://alpha.test/", null, true, extras);
+                "alpha", "_vance/config/mounts/alpha.yaml", "ode", "https://alpha.test/", null, true, extras);
     }
 }

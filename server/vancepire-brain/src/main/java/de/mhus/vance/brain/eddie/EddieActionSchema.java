@@ -57,24 +57,23 @@ public final class EddieActionSchema {
 
     public static final String TOOL_NAME = "eddie_action";
 
-    public static final String TOOL_DESCRIPTION =
-            "Final structured action for this turn. Call this exactly once "
-                    + "per turn (after any read-only tool calls). The 'type' "
-                    + "picks the branch, 'reason' explains the choice, and "
-                    + "per-type fields carry the content. Replaces the "
-                    + "free-form combination of project_create / "
-                    + "project_chat_send / inbox_post / respond.";
+    public static final String TOOL_DESCRIPTION = "Final structured action for this turn. Call this exactly once "
+            + "per turn (after any read-only tool calls). The 'type' "
+            + "picks the branch, 'reason' explains the choice, and "
+            + "per-type fields carry the content. Replaces the "
+            + "free-form combination of project_create / "
+            + "project_chat_send / inbox_post / respond.";
 
-    public static final String TYPE_ANSWER           = "ANSWER";
-    public static final String TYPE_ASK_USER         = "ASK_USER";
+    public static final String TYPE_ANSWER = "ANSWER";
+    public static final String TYPE_ASK_USER = "ASK_USER";
     public static final String TYPE_DELEGATE_PROJECT = "DELEGATE_PROJECT";
-    public static final String TYPE_STEER_PROJECT    = "STEER_PROJECT";
-    public static final String TYPE_RELAY            = "RELAY";
-    public static final String TYPE_RELAY_INBOX      = "RELAY_INBOX";
-    public static final String TYPE_LEARN            = "LEARN";
-    public static final String TYPE_MEDIATE          = "MEDIATE";
-    public static final String TYPE_WAIT             = "WAIT";
-    public static final String TYPE_REJECT           = "REJECT";
+    public static final String TYPE_STEER_PROJECT = "STEER_PROJECT";
+    public static final String TYPE_RELAY = "RELAY";
+    public static final String TYPE_RELAY_INBOX = "RELAY_INBOX";
+    public static final String TYPE_LEARN = "LEARN";
+    public static final String TYPE_MEDIATE = "MEDIATE";
+    public static final String TYPE_WAIT = "WAIT";
+    public static final String TYPE_REJECT = "REJECT";
 
     /**
      * Sends a short attention signal to the user on the current session
@@ -88,7 +87,7 @@ public final class EddieActionSchema {
      * {@code NotificationService} ({@code NOTIFY} frame); delivery is
      * best-effort (dropped when no client is connected).
      */
-    public static final String TYPE_NOTIFY_USER      = "NOTIFY_USER";
+    public static final String TYPE_NOTIFY_USER = "NOTIFY_USER";
 
     /**
      * Looks up a user-mentioned term / intent in the Vance knowledge
@@ -102,7 +101,7 @@ public final class EddieActionSchema {
      * read-only {@code how_do_i} tool stays available for proactive
      * mid-turn syntax / capability lookups.
      */
-    public static final String TYPE_DISCOVER         = "DISCOVER";
+    public static final String TYPE_DISCOVER = "DISCOVER";
 
     /**
      * Eddie's own action types — used for the schema enum and the
@@ -140,10 +139,9 @@ public final class EddieActionSchema {
     /** LEARN scope: factual journal entry, appended with timestamp. */
     public static final String LEARN_SCOPE_FACT = "fact";
 
-    public static final Set<String> LEARN_SCOPES = Set.of(
-            LEARN_SCOPE_PERSONA, LEARN_SCOPE_FACT);
+    public static final Set<String> LEARN_SCOPES = Set.of(LEARN_SCOPE_PERSONA, LEARN_SCOPE_FACT);
 
-    public static final String LEARN_MODE_APPEND  = "append";
+    public static final String LEARN_MODE_APPEND = "append";
     public static final String LEARN_MODE_REPLACE = "replace";
 
     // ─────────────────────────────────────────────
@@ -151,7 +149,7 @@ public final class EddieActionSchema {
     // ─────────────────────────────────────────────
 
     /** User-facing message text (ANSWER / ASK_USER / REJECT / WAIT-with-note). */
-    public static final String PARAM_MESSAGE      = "message";
+    public static final String PARAM_MESSAGE = "message";
 
     /** Project name to create (DELEGATE_PROJECT) — should be a slug-style identifier. */
     public static final String PARAM_PROJECT_NAME = "projectName";
@@ -166,10 +164,10 @@ public final class EddieActionSchema {
     public static final String PARAM_KIT_NAME = "kitName";
 
     /** Existing project to steer (STEER_PROJECT) — name or id. */
-    public static final String PARAM_PROJECT      = "project";
+    public static final String PARAM_PROJECT = "project";
 
     /** Content to send to the existing project's Arthur (STEER_PROJECT). */
-    public static final String PARAM_CONTENT      = "content";
+    public static final String PARAM_CONTENT = "content";
 
     /**
      * RELAY / RELAY_INBOX: stable handle of the {@code <process-event>}
@@ -181,10 +179,10 @@ public final class EddieActionSchema {
      * be relayed as if it were fresh. See
      * {@code planning/archive/arthur-process-event-attribution.md}.
      */
-    public static final String PARAM_EVENT_REF    = "eventRef";
+    public static final String PARAM_EVENT_REF = "eventRef";
 
     /** Worker process name (or id) to mediate to (MEDIATE). */
-    public static final String PARAM_TARGET       = "target";
+    public static final String PARAM_TARGET = "target";
 
     /** Optional short spoken sentence Eddie says to the user immediately
      *  before the WS-rebind to the worker session (MEDIATE). Tells the
@@ -193,16 +191,16 @@ public final class EddieActionSchema {
     public static final String PARAM_VOICE_ANNOUNCEMENT = "voiceAnnouncement";
 
     /** Inbox item title (RELAY_INBOX) — what the user sees in the inbox list. */
-    public static final String PARAM_INBOX_TITLE  = "inboxTitle";
+    public static final String PARAM_INBOX_TITLE = "inboxTitle";
 
     /** Short spoken-style chat message that announces the inbox item (RELAY_INBOX). */
-    public static final String PARAM_SPOKEN       = "spoken";
+    public static final String PARAM_SPOKEN = "spoken";
 
     /** LEARN scope discriminator: {@code persona} or {@code fact}. */
-    public static final String PARAM_SCOPE        = "scope";
+    public static final String PARAM_SCOPE = "scope";
 
     /** LEARN persona-update mode: {@code append} or {@code replace} (default). */
-    public static final String PARAM_MODE         = "mode";
+    public static final String PARAM_MODE = "mode";
 
     /**
      * ASK_USER optional structured options. Each entry is
@@ -213,11 +211,11 @@ public final class EddieActionSchema {
      * types something else). Leave unset for open-ended free-text
      * questions — the default.
      */
-    public static final String PARAM_OPTIONS      = "options";
+    public static final String PARAM_OPTIONS = "options";
 
     /** DISCOVER intent — the user-mentioned term / question / phrase
      *  Eddie doesn't recognise. Passed to {@code DiscoveryService.discover}. */
-    public static final String PARAM_INTENT       = "intent";
+    public static final String PARAM_INTENT = "intent";
 
     /**
      * Optional severity for {@link #TYPE_NOTIFY_USER}. One of the
@@ -226,7 +224,7 @@ public final class EddieActionSchema {
      * alert loudness (bell tone, toast colour, OS interruption level).
      * Absent → {@code INFO}.
      */
-    public static final String PARAM_SEVERITY     = "severity";
+    public static final String PARAM_SEVERITY = "severity";
 
     /**
      * Schema (flat) covering all action types. Per-type required-field
@@ -240,19 +238,28 @@ public final class EddieActionSchema {
     public static Map<String, Object> schema() {
         Map<String, Object> typeProp = new LinkedHashMap<>();
         typeProp.put("type", "string");
-        typeProp.put("enum", List.of(
-                TYPE_ANSWER, TYPE_ASK_USER,
-                TYPE_DELEGATE_PROJECT, TYPE_STEER_PROJECT,
-                TYPE_RELAY, TYPE_RELAY_INBOX,
-                TYPE_LEARN, TYPE_DISCOVER,
-                TYPE_MEDIATE, TYPE_NOTIFY_USER,
-                TYPE_WAIT, TYPE_REJECT,
-                // Plan-Mode types — handled by the shared PlanModeService.
-                PlanModeActionSchema.TYPE_START_PLAN,
-                PlanModeActionSchema.TYPE_PROPOSE_PLAN,
-                PlanModeActionSchema.TYPE_START_EXECUTION,
-                PlanModeActionSchema.TYPE_TODO_UPDATE));
-        typeProp.put("description",
+        typeProp.put(
+                "enum",
+                List.of(
+                        TYPE_ANSWER,
+                        TYPE_ASK_USER,
+                        TYPE_DELEGATE_PROJECT,
+                        TYPE_STEER_PROJECT,
+                        TYPE_RELAY,
+                        TYPE_RELAY_INBOX,
+                        TYPE_LEARN,
+                        TYPE_DISCOVER,
+                        TYPE_MEDIATE,
+                        TYPE_NOTIFY_USER,
+                        TYPE_WAIT,
+                        TYPE_REJECT,
+                        // Plan-Mode types — handled by the shared PlanModeService.
+                        PlanModeActionSchema.TYPE_START_PLAN,
+                        PlanModeActionSchema.TYPE_PROPOSE_PLAN,
+                        PlanModeActionSchema.TYPE_START_EXECUTION,
+                        PlanModeActionSchema.TYPE_TODO_UPDATE));
+        typeProp.put(
+                "description",
                 "Which branch this turn takes. ANSWER = direct spoken "
                         + "reply. ASK_USER = clarification question. "
                         + "DELEGATE_PROJECT = create a fresh worker project "
@@ -288,13 +295,15 @@ public final class EddieActionSchema {
 
         Map<String, Object> reasonProp = new LinkedHashMap<>();
         reasonProp.put("type", "string");
-        reasonProp.put("description",
+        reasonProp.put(
+                "description",
                 "One short sentence explaining why this action was chosen. "
                         + "Required for audit and to force deliberate decisions.");
 
         Map<String, Object> messageProp = new LinkedHashMap<>();
         messageProp.put("type", "string");
-        messageProp.put("description",
+        messageProp.put(
+                "description",
                 "User-facing chat text (spoken-friendly). Required for "
                         + "ANSWER, ASK_USER, REJECT, NOTIFY_USER. Optional "
                         + "for WAIT (only when you have something to say). "
@@ -303,25 +312,26 @@ public final class EddieActionSchema {
 
         Map<String, Object> projectNameProp = new LinkedHashMap<>();
         projectNameProp.put("type", "string");
-        projectNameProp.put("description",
-                "Project name to create (slug-style, lowercase, hyphenated). "
-                        + "Required for DELEGATE_PROJECT.");
+        projectNameProp.put(
+                "description",
+                "Project name to create (slug-style, lowercase, hyphenated). " + "Required for DELEGATE_PROJECT.");
 
         Map<String, Object> projectTitleProp = new LinkedHashMap<>();
         projectTitleProp.put("type", "string");
-        projectTitleProp.put("description",
-                "Optional human-readable project title. DELEGATE_PROJECT only.");
+        projectTitleProp.put("description", "Optional human-readable project title. DELEGATE_PROJECT only.");
 
         Map<String, Object> projectGoalProp = new LinkedHashMap<>();
         projectGoalProp.put("type", "string");
-        projectGoalProp.put("description",
+        projectGoalProp.put(
+                "description",
                 "Initial instruction handed to the worker project's Arthur "
                         + "on spawn — self-contained, the worker doesn't see "
                         + "your chat history. Required for DELEGATE_PROJECT.");
 
         Map<String, Object> kitNameProp = new LinkedHashMap<>();
         kitNameProp.put("type", "string");
-        kitNameProp.put("description",
+        kitNameProp.put(
+                "description",
                 "Optional kit to install into the freshly created project "
                         + "(DELEGATE_PROJECT only). Must be a name from the "
                         + "tenant project-kits catalog — call kit_list first "
@@ -333,14 +343,16 @@ public final class EddieActionSchema {
 
         Map<String, Object> projectProp = new LinkedHashMap<>();
         projectProp.put("type", "string");
-        projectProp.put("description",
+        projectProp.put(
+                "description",
                 "Existing project name (or id) to steer. Required for "
                         + "STEER_PROJECT. Use the name from project_list, "
                         + "not a guess.");
 
         Map<String, Object> contentProp = new LinkedHashMap<>();
         contentProp.put("type", "string");
-        contentProp.put("description",
+        contentProp.put(
+                "description",
                 "For STEER_PROJECT: chat-input to send to the existing "
                         + "project's Arthur. For LEARN: the persona "
                         + "update or factual entry to persist. Required "
@@ -348,7 +360,8 @@ public final class EddieActionSchema {
 
         Map<String, Object> eventRefProp = new LinkedHashMap<>();
         eventRefProp.put("type", "string");
-        eventRefProp.put("description",
+        eventRefProp.put(
+                "description",
                 "Stable handle of the <process-event> to relay — copy "
                         + "the `eventId` attribute verbatim from one of the "
                         + "<process-event> markers in your current inbox. "
@@ -361,7 +374,8 @@ public final class EddieActionSchema {
 
         Map<String, Object> targetProp = new LinkedHashMap<>();
         targetProp.put("type", "string");
-        targetProp.put("description",
+        targetProp.put(
+                "description",
                 "Worker process name (or id) to mediate to. Required for "
                         + "MEDIATE. Hands the user-WS directly to the named "
                         + "worker's session for a pass-through conversation; "
@@ -371,7 +385,8 @@ public final class EddieActionSchema {
 
         Map<String, Object> voiceAnnouncementProp = new LinkedHashMap<>();
         voiceAnnouncementProp.put("type", "string");
-        voiceAnnouncementProp.put("description",
+        voiceAnnouncementProp.put(
+                "description",
                 "Optional short spoken sentence Eddie says immediately "
                         + "before the rebind (MEDIATE only). Should tell "
                         + "the user what's about to happen and remind them "
@@ -380,13 +395,15 @@ public final class EddieActionSchema {
 
         Map<String, Object> inboxTitleProp = new LinkedHashMap<>();
         inboxTitleProp.put("type", "string");
-        inboxTitleProp.put("description",
+        inboxTitleProp.put(
+                "description",
                 "Title for the inbox item — what the user sees in the list. "
                         + "Required for RELAY_INBOX. Short and descriptive.");
 
         Map<String, Object> spokenProp = new LinkedHashMap<>();
         spokenProp.put("type", "string");
-        spokenProp.put("description",
+        spokenProp.put(
+                "description",
                 "Short voice-friendly chat message announcing that the "
                         + "content has been put in the inbox. One or two "
                         + "sentences, prose, no Markdown. Required for "
@@ -396,7 +413,8 @@ public final class EddieActionSchema {
         Map<String, Object> scopeProp = new LinkedHashMap<>();
         scopeProp.put("type", "string");
         scopeProp.put("enum", List.of(LEARN_SCOPE_PERSONA, LEARN_SCOPE_FACT));
-        scopeProp.put("description",
+        scopeProp.put(
+                "description",
                 "LEARN scope. 'persona' = how-to-talk-to-this-user "
                         + "summary, always loaded into Eddie's prompt "
                         + "(use for persona traits, communication style, "
@@ -408,7 +426,8 @@ public final class EddieActionSchema {
         Map<String, Object> modeProp = new LinkedHashMap<>();
         modeProp.put("type", "string");
         modeProp.put("enum", List.of(LEARN_MODE_APPEND, LEARN_MODE_REPLACE));
-        modeProp.put("description",
+        modeProp.put(
+                "description",
                 "LEARN persona update mode. 'replace' (default) overwrites "
                         + "the entire persona summary — use when you want "
                         + "a clean rewrite. 'append' adds to the end — use "
@@ -423,18 +442,15 @@ public final class EddieActionSchema {
         // few bytes to the LLM's tool spec.
         Map<String, Object> planGoalProp = new LinkedHashMap<>();
         planGoalProp.put("type", "string");
-        planGoalProp.put("description",
-                "Optional one-liner restating the task. Used for START_PLAN.");
+        planGoalProp.put("description", "Optional one-liner restating the task. Used for START_PLAN.");
 
         Map<String, Object> planProp = new LinkedHashMap<>();
         planProp.put("type", "string");
-        planProp.put("description",
-                "Markdown plan text. Required for PROPOSE_PLAN.");
+        planProp.put("description", "Markdown plan text. Required for PROPOSE_PLAN.");
 
         Map<String, Object> planSummaryProp = new LinkedHashMap<>();
         planSummaryProp.put("type", "string");
-        planSummaryProp.put("description",
-                "One-line summary of the plan. Required for PROPOSE_PLAN.");
+        planSummaryProp.put("description", "One-line summary of the plan. Required for PROPOSE_PLAN.");
 
         Map<String, Object> todoItemSchema = new LinkedHashMap<>();
         todoItemSchema.put("type", "object");
@@ -457,14 +473,12 @@ public final class EddieActionSchema {
         Map<String, Object> todosProp = new LinkedHashMap<>();
         todosProp.put("type", "array");
         todosProp.put("items", todoItemSchema);
-        todosProp.put("description",
-                "TodoList: 3–8 plan steps. Required for PROPOSE_PLAN.");
+        todosProp.put("description", "TodoList: 3–8 plan steps. Required for PROPOSE_PLAN.");
 
         Map<String, Object> planNotesProp = new LinkedHashMap<>();
         planNotesProp.put("type", "string");
-        planNotesProp.put("description",
-                "Optional extra context from the user's approval. "
-                        + "Used for START_EXECUTION.");
+        planNotesProp.put(
+                "description", "Optional extra context from the user's approval. " + "Used for START_EXECUTION.");
 
         Map<String, Object> updateItemSchema = new LinkedHashMap<>();
         updateItemSchema.put("type", "object");
@@ -484,8 +498,7 @@ public final class EddieActionSchema {
         Map<String, Object> updatesProp = new LinkedHashMap<>();
         updatesProp.put("type", "array");
         updatesProp.put("items", updateItemSchema);
-        updatesProp.put("description",
-                "TodoItem status updates. Required for TODO_UPDATE.");
+        updatesProp.put("description", "TodoItem status updates. Required for TODO_UPDATE.");
 
         // ASK_USER options — optional structured picker. Each entry
         // is {label, description?}. Empty / null → free-text question.
@@ -494,13 +507,15 @@ public final class EddieActionSchema {
         Map<String, Object> optionItemProps = new LinkedHashMap<>();
         Map<String, Object> optionLabelProp = new LinkedHashMap<>();
         optionLabelProp.put("type", "string");
-        optionLabelProp.put("description",
+        optionLabelProp.put(
+                "description",
                 "Short, spoken-friendly label the user picks. 1-5 words "
                         + "ideal — this is what the user reads (and the "
                         + "voice channel says aloud) as the choice text.");
         Map<String, Object> optionDescProp = new LinkedHashMap<>();
         optionDescProp.put("type", "string");
-        optionDescProp.put("description",
+        optionDescProp.put(
+                "description",
                 "Optional one-line clarification of what this option "
                         + "means / what happens when picked. Skipped when "
                         + "the label is already self-explanatory.");
@@ -512,7 +527,8 @@ public final class EddieActionSchema {
         Map<String, Object> optionsProp = new LinkedHashMap<>();
         optionsProp.put("type", "array");
         optionsProp.put("items", optionItemSchema);
-        optionsProp.put("description",
+        optionsProp.put(
+                "description",
                 "ASK_USER-only: structured options for a multiple-choice "
                         + "question. Use when the answer set is small "
                         + "(2-4) and discrete (yes/no, A/B/C, a fixed "
@@ -523,7 +539,8 @@ public final class EddieActionSchema {
 
         Map<String, Object> intentProp = new LinkedHashMap<>();
         intentProp.put("type", "string");
-        intentProp.put("description",
+        intentProp.put(
+                "description",
                 "DISCOVER-only: the user-mentioned term / phrase / "
                         + "intent to look up in the Vancepire knowledge "
                         + "surface (manuals, skills, server tools, "
@@ -538,7 +555,8 @@ public final class EddieActionSchema {
         Map<String, Object> severityProp = new LinkedHashMap<>();
         severityProp.put("type", "string");
         severityProp.put("enum", List.of("INFO", "WARN", "ERROR"));
-        severityProp.put("description",
+        severityProp.put(
+                "description",
                 "NOTIFY_USER-only: how loud the wake signal should be. "
                         + "'INFO' (default) = heads-up, task finished. "
                         + "'WARN' = needs attention soon (blocked, awaiting "

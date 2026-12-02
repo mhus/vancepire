@@ -15,11 +15,9 @@ import de.mhus.vance.foot.ide.dto.SelectionChanged;
  */
 public interface IdeBridgeListener {
 
-    default void onAtMentioned(AtMentioned mention) {
-    }
+    default void onAtMentioned(AtMentioned mention) {}
 
-    default void onSelectionChanged(SelectionChanged selection) {
-    }
+    default void onSelectionChanged(SelectionChanged selection) {}
 
     /**
      * Connection-state hook. {@code true} when the handshake completed,
@@ -27,6 +25,5 @@ public interface IdeBridgeListener {
      * idle timeout). Listeners that mirror connection state to the UI
      * subscribe here instead of polling {@link IdeBridgeService#isConnected()}.
      */
-    default void onConnectionStateChanged(boolean connected) {
-    }
+    default void onConnectionStateChanged(boolean connected) {}
 }

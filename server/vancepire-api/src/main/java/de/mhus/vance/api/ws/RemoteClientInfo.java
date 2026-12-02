@@ -38,6 +38,7 @@ public class RemoteClientInfo {
 
     /** Bound session of that client, if any. */
     private @Nullable String sessionId;
+
     private @Nullable String projectId;
 
     /** {@code CHAT} or {@code FULLSCREEN}. */

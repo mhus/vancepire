@@ -3,16 +3,15 @@ package de.mhus.vance.brain.zarniwoop;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.mhus.vance.brain.project.ProjectEnginesStopRequested;
-import de.mhus.vance.brain.zarniwoop.ZarniwoopGateService.ManualState;
 import de.mhus.vance.brain.sourceconfig.SourceConfig;
-import java.util.Map;
 import de.mhus.vance.brain.sourceconfig.SourceConfigPaths;
+import de.mhus.vance.brain.zarniwoop.ZarniwoopGateService.ManualState;
 import de.mhus.vance.toolpack.research.SearchScope;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -38,9 +37,15 @@ class ZarniwoopGateServiceTest {
     }
 
     private void givenConfigured(boolean enabled) {
-        when(providerFactory.config(any(), any())).thenReturn(new SourceConfig(
-                INSTANCE, SourceConfigPaths.pathFor(SourceConfigPaths.RESEARCH, INSTANCE),
-                "serper", "https://google.serper.dev", null, enabled, Map.of()));
+        when(providerFactory.config(any(), any()))
+                .thenReturn(new SourceConfig(
+                        INSTANCE,
+                        SourceConfigPaths.pathFor(SourceConfigPaths.RESEARCH, INSTANCE),
+                        "serper",
+                        "https://google.serper.dev",
+                        null,
+                        enabled,
+                        Map.of()));
     }
 
     @Test
@@ -102,19 +107,16 @@ class ZarniwoopGateServiceTest {
         gate.onProjectStop(new ProjectEnginesStopRequested(TENANT, PROJECT));
 
         assertThat(gate.currentOverride(SCOPE, INSTANCE)).isEmpty();
-        assertThat(gate.currentOverride(otherProject, INSTANCE))
-                .contains(ManualState.DISABLED);
+        assertThat(gate.currentOverride(otherProject, INSTANCE)).contains(ManualState.DISABLED);
     }
 
     @Test
     void setOverride_rejects_missing_project_or_instance() {
         givenConfigured();
         SearchScope noProject = new SearchScope(TENANT, "", null, null);
-        assertThatThrownBy(() ->
-                gate.setOverride(noProject, INSTANCE, ManualState.DISABLED))
+        assertThatThrownBy(() -> gate.setOverride(noProject, INSTANCE, ManualState.DISABLED))
                 .isInstanceOf(ZarniwoopException.class);
-        assertThatThrownBy(() ->
-                gate.setOverride(SCOPE, "", ManualState.DISABLED))
+        assertThatThrownBy(() -> gate.setOverride(SCOPE, "", ManualState.DISABLED))
                 .isInstanceOf(ZarniwoopException.class);
     }
 }

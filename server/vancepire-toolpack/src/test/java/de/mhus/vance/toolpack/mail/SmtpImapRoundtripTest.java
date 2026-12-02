@@ -21,8 +21,8 @@ class SmtpImapRoundtripTest {
 
     @RegisterExtension
     static final GreenMailExtension mail = new GreenMailExtension(ServerSetupTest.SMTP_IMAP)
-            .withConfiguration(com.icegreen.greenmail.configuration.GreenMailConfiguration
-                    .aConfig().withUser("alice@example.com", "alice", "secret"));
+            .withConfiguration(com.icegreen.greenmail.configuration.GreenMailConfiguration.aConfig()
+                    .withUser("alice@example.com", "alice", "secret"));
 
     @Test
     void send_then_list_then_get_roundtrip() {
@@ -37,33 +37,41 @@ class SmtpImapRoundtripTest {
 
         Map<String, Object> sendResult = sender.send(new MailMessage(
                 List.of("alice@example.com"),
-                /*cc*/ null, /*bcc*/ null,
+                /*cc*/ null, /*bcc*/
+                null,
                 "Hello from Vance",
                 "This is a plain-text body.\nLine two.",
-                /*html*/ null, /*from*/ null, /*replyTo*/ null));
+                /*html*/ null, /*from*/
+                null, /*replyTo*/
+                null));
 
         assertThat(sendResult).containsEntry("subject", "Hello from Vance");
         assertThat((String) sendResult.get("messageId")).isNotBlank();
 
         // Wait briefly for GreenMail to dispatch.
-        GreenMailUtil.sendTextEmailTest(/*to*/ "noop@example.com",
-                /*from*/ "x@example.com", "noop", "noop");
+        GreenMailUtil.sendTextEmailTest(/*to*/ "noop@example.com", /*from*/ "x@example.com", "noop", "noop");
         assertThat(mail.waitForIncomingEmail(3000, 1)).isTrue();
 
         ImapClient imap = new ImapClient(ImapConfig.fromParameters(Map.of(
-                "host", "127.0.0.1",
-                "port", ServerSetupTest.IMAP.getPort(),
-                "tls", false,
-                "starttls", false,
-                "user", "alice",
-                "password", "secret")));
+                "host",
+                "127.0.0.1",
+                "port",
+                ServerSetupTest.IMAP.getPort(),
+                "tls",
+                false,
+                "starttls",
+                false,
+                "user",
+                "alice",
+                "password",
+                "secret")));
 
         List<String> folders = imap.listFolders();
         assertThat(folders).contains("INBOX");
 
         List<Map<String, Object>> msgs = imap.listMessages("INBOX", 10, false, null);
         assertThat(msgs).hasSizeGreaterThanOrEqualTo(1);
-        Map<String, Object> first = msgs.get(msgs.size() - 1);   // newest at end
+        Map<String, Object> first = msgs.get(msgs.size() - 1); // newest at end
         assertThat((String) first.get("subject")).isEqualTo("Hello from Vance");
 
         // Fetch full body
@@ -84,27 +92,36 @@ class SmtpImapRoundtripTest {
                 "from", "alice@example.com")));
 
         sender.send(new MailMessage(
-                List.of("alice@example.com"), null, null,
+                List.of("alice@example.com"),
+                null,
+                null,
                 "Rich mail",
                 "Plain version",
                 "<p>HTML version</p>",
-                null, null));
+                null,
+                null));
 
         assertThat(mail.waitForIncomingEmail(3000, 1)).isTrue();
 
         ImapClient imap = new ImapClient(ImapConfig.fromParameters(Map.of(
-                "host", "127.0.0.1",
-                "port", ServerSetupTest.IMAP.getPort(),
-                "tls", false,
-                "starttls", false,
-                "user", "alice",
-                "password", "secret")));
+                "host",
+                "127.0.0.1",
+                "port",
+                ServerSetupTest.IMAP.getPort(),
+                "tls",
+                false,
+                "starttls",
+                false,
+                "user",
+                "alice",
+                "password",
+                "secret")));
         List<Map<String, Object>> msgs = imap.listMessages("INBOX", 10, false, null);
         Map<String, Object> first = msgs.stream()
                 .filter(m -> "Rich mail".equals(m.get("subject")))
-                .findFirst().orElseThrow();
-        Map<String, Object> full = imap.getMessage("INBOX",
-                String.valueOf((int) first.get("messageNumber")));
+                .findFirst()
+                .orElseThrow();
+        Map<String, Object> full = imap.getMessage("INBOX", String.valueOf((int) first.get("messageNumber")));
         // Body extraction prefers text/plain — so we get the plain version.
         assertThat((String) full.get("body")).contains("Plain version");
     }

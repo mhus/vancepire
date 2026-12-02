@@ -43,8 +43,7 @@ import tools.jackson.databind.ObjectMapper;
 public final class ListCodec {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP =
-            new TypeReference<>() {};
+    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP = new TypeReference<>() {};
 
     private ListCodec() {
         // utility class
@@ -189,20 +188,22 @@ public final class ListCodec {
         return -1;
     }
 
-    private static List<ListItem> flushItem(
-            @Nullable StringBuilder text,
-            @Nullable Map<String, Object> extra) {
+    private static List<ListItem> flushItem(@Nullable StringBuilder text, @Nullable Map<String, Object> extra) {
         if (text == null) return List.of();
-        return List.of(new ListItem(text.toString(),
-                extra == null ? new LinkedHashMap<>() : extra));
+        return List.of(new ListItem(text.toString(), extra == null ? new LinkedHashMap<>() : extra));
     }
 
     private static String serializeMarkdown(ListDocument doc) {
         StringBuilder out = new StringBuilder();
         out.append(MD_FENCE).append('\n');
-        out.append("kind: ").append(doc.kind() == null || doc.kind().isBlank() ? "list" : doc.kind()).append('\n');
+        out.append("kind: ")
+                .append(doc.kind() == null || doc.kind().isBlank() ? "list" : doc.kind())
+                .append('\n');
         for (Map.Entry<String, Object> e : doc.extra().entrySet()) {
-            out.append(e.getKey()).append(": ").append(stringifyMdExtra(e.getValue())).append('\n');
+            out.append(e.getKey())
+                    .append(": ")
+                    .append(stringifyMdExtra(e.getValue()))
+                    .append('\n');
         }
         out.append(MD_FENCE).append('\n');
         for (ListItem item : doc.items()) {

@@ -38,16 +38,14 @@ class ListCodecParityTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** From module basedir {@code server/vance-shared} the repo root is {@code ../..}. */
-    private static final File FIXTURE_DIR =
-            new File("../test-fixtures/kind-codecs/list");
+    private static final File FIXTURE_DIR = new File("../test-fixtures/kind-codecs/list");
 
     @TestFactory
     List<DynamicTest> listParityCorpus() throws IOException {
         if (!FIXTURE_DIR.isDirectory()) {
-            throw new IllegalStateException(
-                    "Shared fixture corpus not found at "
-                            + FIXTURE_DIR.getCanonicalPath()
-                            + " — expected repo-root test-fixtures/kind-codecs/list");
+            throw new IllegalStateException("Shared fixture corpus not found at "
+                    + FIXTURE_DIR.getCanonicalPath()
+                    + " — expected repo-root test-fixtures/kind-codecs/list");
         }
         File[] files = FIXTURE_DIR.listFiles((d, n) -> n.endsWith(".json"));
         if (files == null || files.length == 0) {
@@ -70,8 +68,7 @@ class ListCodecParityTest {
         // corpus without breaking the build.
         boolean knownDrift = fixture.path("knownJavaDrift").asBoolean(false);
         Assumptions.assumeFalse(
-                knownDrift,
-                "known Java↔TS drift: " + fixture.path("driftNote").asString(""));
+                knownDrift, "known Java↔TS drift: " + fixture.path("driftNote").asString(""));
 
         String input = fixture.get("input").asString();
         String mime = fixture.get("mime").asString();
@@ -81,6 +78,8 @@ class ListCodecParityTest {
         String json = ListCodec.serialize(doc, "application/json");
         JsonNode actual = MAPPER.readTree(json);
 
-        assertThat(ParityJson.equivalent(actual, expected)).as("JSON parity mismatch: expected=" + expected + " actual=" + actual).isTrue();
+        assertThat(ParityJson.equivalent(actual, expected))
+                .as("JSON parity mismatch: expected=" + expected + " actual=" + actual)
+                .isTrue();
     }
 }

@@ -39,25 +39,31 @@ public class SessionMetadataSuggester {
 
     /** Reply field names — match the schema enforced below. */
     static final String FIELD_TITLE = "title";
+
     static final String FIELD_ICON = "icon";
     static final String FIELD_COLOR = "color";
 
     /** Schema enforced on the LightLlm reply. */
     static final Map<String, Object> METADATA_SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    FIELD_TITLE, Map.of(
-                            "type", "string",
-                            "description", "Max 60 chars, specific, no quotes."),
-                    FIELD_ICON, Map.of(
-                            "type", "string",
-                            "description", "SINGLE emoji codepoint or ZWJ sequence."),
-                    FIELD_COLOR, Map.of(
-                            "type", "string",
-                            "enum", List.of(
-                                    "SLATE", "RED", "ORANGE", "AMBER", "GREEN", "TEAL",
-                                    "CYAN", "BLUE", "INDIGO", "PURPLE", "PINK", "ROSE"),
-                            "description", "Mood-matched session colour.")),
+            "properties",
+                    Map.of(
+                            FIELD_TITLE,
+                                    Map.of(
+                                            "type", "string",
+                                            "description", "Max 60 chars, specific, no quotes."),
+                            FIELD_ICON,
+                                    Map.of(
+                                            "type", "string",
+                                            "description", "SINGLE emoji codepoint or ZWJ sequence."),
+                            FIELD_COLOR,
+                                    Map.of(
+                                            "type", "string",
+                                            "enum",
+                                                    List.of(
+                                                            "SLATE", "RED", "ORANGE", "AMBER", "GREEN", "TEAL", "CYAN",
+                                                            "BLUE", "INDIGO", "PURPLE", "PINK", "ROSE"),
+                                            "description", "Mood-matched session colour.")),
             "required", List.of(FIELD_TITLE, FIELD_ICON, FIELD_COLOR));
 
     private static final int MAX_OPENING_MESSAGES = 6;
@@ -105,22 +111,20 @@ public class SessionMetadataSuggester {
             if (parsed == null) return;
 
             sessionService.applyAutoSuggestedMetadata(
+                    session.getSessionId(), parsed.title(), parsed.icon(), parsed.color());
+            log.info(
+                    "Auto-suggested metadata session='{}' title='{}' icon='{}' color={}",
                     session.getSessionId(),
                     parsed.title(),
                     parsed.icon(),
                     parsed.color());
-            log.info("Auto-suggested metadata session='{}' title='{}' icon='{}' color={}",
-                    session.getSessionId(), parsed.title(), parsed.icon(), parsed.color());
         } catch (RuntimeException e) {
-            log.warn("Metadata suggester failed for session='{}': {}",
-                    session.getSessionId(), e.toString());
+            log.warn("Metadata suggester failed for session='{}': {}", session.getSessionId(), e.toString());
         }
     }
 
     private static boolean allMetadataFilled(SessionDocument session) {
-        return session.getTitle() != null
-                && session.getIcon() != null
-                && session.getColor() != null;
+        return session.getTitle() != null && session.getIcon() != null && session.getColor() != null;
     }
 
     static String renderOpening(List<ChatMessageDocument> messages) {
@@ -164,6 +168,5 @@ public class SessionMetadataSuggester {
     record Suggestion(
             @Nullable String title,
             @Nullable String icon,
-            @Nullable AccentColor color) {
-    }
+            @Nullable AccentColor color) {}
 }

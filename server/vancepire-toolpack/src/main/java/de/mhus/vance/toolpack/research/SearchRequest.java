@@ -46,8 +46,7 @@ public record SearchRequest(
             @Nullable Locale locale,
             @Nullable String pinnedProviderId,
             Map<String, Object> expertParams) {
-        this(query, modality, tier, maxResults, locale, pinnedProviderId, expertParams,
-                FacetSelection.none());
+        this(query, modality, tier, maxResults, locale, pinnedProviderId, expertParams, FacetSelection.none());
     }
 
     public SearchRequest {
@@ -68,10 +67,7 @@ public record SearchRequest(
     }
 
     /** Convenience for NORMAL tier without expert filters. */
-    public static SearchRequest normal(
-            String query, SearchModality modality, int maxResults) {
-        return new SearchRequest(
-                query, modality, SearchTier.NORMAL, maxResults,
-                null, null, Map.of());
+    public static SearchRequest normal(String query, SearchModality modality, int maxResults) {
+        return new SearchRequest(query, modality, SearchTier.NORMAL, maxResults, null, null, Map.of());
     }
 }

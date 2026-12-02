@@ -27,5 +27,4 @@ public record ToolResultPayload(
         Map<String, Object> result,
         boolean truncated,
         long originalSizeBytes,
-        java.lang.@org.jspecify.annotations.Nullable String storagePath) {
-}
+        java.lang.@org.jspecify.annotations.Nullable String storagePath) {}

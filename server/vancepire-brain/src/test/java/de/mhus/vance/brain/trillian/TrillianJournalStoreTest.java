@@ -53,8 +53,7 @@ class TrillianJournalStoreTest {
         store().append(TENANT, PROJECT, ACCOUNT, "- second lesson");
 
         assertThat(written()).contains("- first lesson").contains("second lesson");
-        assertThat(written().indexOf("- first lesson"))
-                .isLessThan(written().indexOf("second lesson"));
+        assertThat(written().indexOf("- first lesson")).isLessThan(written().indexOf("second lesson"));
     }
 
     @Test
@@ -79,8 +78,8 @@ class TrillianJournalStoreTest {
     void anEmptyEntry_isNotWritten() {
         store().append(TENANT, PROJECT, ACCOUNT, "   ");
 
-        verify(documentService, never()).upsertText(anyString(), anyString(), anyString(),
-                any(), any(), anyString(), any(), any());
+        verify(documentService, never())
+                .upsertText(anyString(), anyString(), anyString(), any(), any(), anyString(), any(), any());
     }
 
     @Test
@@ -98,8 +97,7 @@ class TrillianJournalStoreTest {
     void anAbsentJournal_hasNoTail() {
         // null rather than "", so the caller omits the whole section
         // instead of rendering an empty heading.
-        when(documentService.findByPath(anyString(), anyString(), anyString()))
-                .thenReturn(Optional.empty());
+        when(documentService.findByPath(anyString(), anyString(), anyString())).thenReturn(Optional.empty());
 
         assertThat(store().tail(TENANT, PROJECT, ACCOUNT)).isNull();
     }
@@ -134,8 +132,8 @@ class TrillianJournalStoreTest {
     void discardingRemovesTheFile() {
         DocumentDocument doc = new DocumentDocument();
         doc.setId("doc-1");
-        when(documentService.findByPath(TENANT, PROJECT,
-                TrillianJournalStore.pathFor(ACCOUNT))).thenReturn(Optional.of(doc));
+        when(documentService.findByPath(TENANT, PROJECT, TrillianJournalStore.pathFor(ACCOUNT)))
+                .thenReturn(Optional.of(doc));
 
         store().discard(TENANT, PROJECT, ACCOUNT);
 
@@ -144,8 +142,7 @@ class TrillianJournalStoreTest {
 
     @Test
     void thePath_sitsBesideTheAttributes() {
-        assertThat(TrillianJournalStore.pathFor(ACCOUNT))
-                .isEqualTo("_vance/trillian/_trillian-adam-4711.journal.md");
+        assertThat(TrillianJournalStore.pathFor(ACCOUNT)).isEqualTo("_vance/trillian/_trillian-adam-4711.journal.md");
     }
 
     // ──── helpers ───────────────────────────────────────────────────────
@@ -192,8 +189,7 @@ class TrillianJournalStoreTest {
         // continuation line may not shift the positions.
         givenStored(headerPlus("- one\n  continued\n- two\n"));
 
-        assertThat(store().entries(TENANT, PROJECT, ACCOUNT))
-                .containsExactly("- one\n  continued", "- two");
+        assertThat(store().entries(TENANT, PROJECT, ACCOUNT)).containsExactly("- one\n  continued", "- two");
     }
 
     @Test
@@ -202,8 +198,8 @@ class TrillianJournalStoreTest {
 
         store().removeEntries(TENANT, PROJECT, ACCOUNT, java.util.List.of(7));
 
-        verify(documentService, never()).upsertText(anyString(), anyString(), anyString(),
-                any(), any(), anyString(), any(), any());
+        verify(documentService, never())
+                .upsertText(anyString(), anyString(), anyString(), any(), any(), anyString(), any(), any());
     }
 
     /** Uses the store's own header — a copy here broke the moment it changed. */
@@ -213,15 +209,15 @@ class TrillianJournalStoreTest {
 
     private void givenStored(String text) {
         DocumentDocument doc = new DocumentDocument();
-        when(documentService.findByPath(TENANT, PROJECT,
-                TrillianJournalStore.pathFor(ACCOUNT))).thenReturn(Optional.of(doc));
+        when(documentService.findByPath(TENANT, PROJECT, TrillianJournalStore.pathFor(ACCOUNT)))
+                .thenReturn(Optional.of(doc));
         when(documentService.readContent(doc)).thenReturn(text);
     }
 
     private String written() {
         ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
-        verify(documentService).upsertText(eq(TENANT), eq(PROJECT), anyString(), any(), any(),
-                text.capture(), any(), any());
+        verify(documentService)
+                .upsertText(eq(TENANT), eq(PROJECT), anyString(), any(), any(), text.capture(), any(), any());
         return text.getValue();
     }
 }

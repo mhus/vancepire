@@ -24,38 +24,32 @@ class PdfReadToolTest {
 
     @Test
     void parsePages_emptyStringUsesWholeDocument() {
-        assertThat(PdfReadTool.parsePages("  ", 5))
-                .isEqualTo(new PdfReadTool.PageRange(1, 5));
+        assertThat(PdfReadTool.parsePages("  ", 5)).isEqualTo(new PdfReadTool.PageRange(1, 5));
     }
 
     @Test
     void parsePages_singlePage() {
-        assertThat(PdfReadTool.parsePages("3", 10))
-                .isEqualTo(new PdfReadTool.PageRange(3, 3));
+        assertThat(PdfReadTool.parsePages("3", 10)).isEqualTo(new PdfReadTool.PageRange(3, 3));
     }
 
     @Test
     void parsePages_inclusiveRange() {
-        assertThat(PdfReadTool.parsePages("2-5", 10))
-                .isEqualTo(new PdfReadTool.PageRange(2, 5));
+        assertThat(PdfReadTool.parsePages("2-5", 10)).isEqualTo(new PdfReadTool.PageRange(2, 5));
     }
 
     @Test
     void parsePages_openEndedRightToEnd() {
-        assertThat(PdfReadTool.parsePages("7-", 10))
-                .isEqualTo(new PdfReadTool.PageRange(7, 10));
+        assertThat(PdfReadTool.parsePages("7-", 10)).isEqualTo(new PdfReadTool.PageRange(7, 10));
     }
 
     @Test
     void parsePages_openEndedLeftFromStart() {
-        assertThat(PdfReadTool.parsePages("-4", 10))
-                .isEqualTo(new PdfReadTool.PageRange(1, 4));
+        assertThat(PdfReadTool.parsePages("-4", 10)).isEqualTo(new PdfReadTool.PageRange(1, 4));
     }
 
     @Test
     void parsePages_endBeyondCountIsSilentlyClamped() {
-        assertThat(PdfReadTool.parsePages("1-100", 10))
-                .isEqualTo(new PdfReadTool.PageRange(1, 10));
+        assertThat(PdfReadTool.parsePages("1-100", 10)).isEqualTo(new PdfReadTool.PageRange(1, 10));
     }
 
     @Test

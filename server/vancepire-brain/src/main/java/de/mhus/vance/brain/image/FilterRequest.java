@@ -17,11 +17,20 @@ import org.jspecify.annotations.Nullable;
 public class FilterRequest {
 
     String tenantId;
-    @Nullable String userId;
-    @Nullable String projectId;
-    @Nullable String processId;
+
+    @Nullable
+    String userId;
+
+    @Nullable
+    String projectId;
+
+    @Nullable
+    String processId;
+
     String path;
-    @Nullable String targetPath;
+
+    @Nullable
+    String targetPath;
 
     FilterName filter;
 

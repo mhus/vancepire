@@ -36,8 +36,7 @@ class OutputSchemaTypeAliasTest {
                 .userDescription("write me a story")
                 .outputSchemaType(OutputSchemaType.VOGON_PLAN)
                 .build();
-        Map<String, Object> persisted =
-                new LinkedHashMap<>(mapper.convertValue(state, Map.class));
+        Map<String, Object> persisted = new LinkedHashMap<>(mapper.convertValue(state, Map.class));
         persisted.put("outputSchemaType", "VOGON_STRATEGY");
 
         ArchitectState back = mapper.convertValue(persisted, ArchitectState.class);
@@ -48,7 +47,6 @@ class OutputSchemaTypeAliasTest {
 
     @Test
     void theCurrentNameIsTheOneWrittenBack() {
-        assertThat(mapper.writeValueAsString(OutputSchemaType.VOGON_PLAN))
-                .isEqualTo("\"VOGON_PLAN\"");
+        assertThat(mapper.writeValueAsString(OutputSchemaType.VOGON_PLAN)).isEqualTo("\"VOGON_PLAN\"");
     }
 }

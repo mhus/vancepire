@@ -32,11 +32,9 @@ import org.junit.jupiter.api.Test;
  */
 class BundledPromptManualHookTest {
 
-    private static final List<String> CHAT_PROMPTS =
-            List.of("arthur-prompt.md", "eddie-prompt.md");
+    private static final List<String> CHAT_PROMPTS = List.of("arthur-prompt.md", "eddie-prompt.md");
 
-    private static final Pattern HOOK =
-            Pattern.compile("manual_read\\(\\s*'([^']+)'\\s*\\)");
+    private static final Pattern HOOK = Pattern.compile("manual_read\\(\\s*'([^']+)'\\s*\\)");
 
     @Test
     void everyHookedManualExists() {
@@ -94,8 +92,11 @@ class BundledPromptManualHookTest {
     private static Path resource(String classpathDir) {
         Path testClasses;
         try {
-            testClasses = Path.of(BundledPromptManualHookTest.class.getProtectionDomain()
-                    .getCodeSource().getLocation().toURI());
+            testClasses = Path.of(BundledPromptManualHookTest.class
+                    .getProtectionDomain()
+                    .getCodeSource()
+                    .getLocation()
+                    .toURI());
         } catch (URISyntaxException e) {
             throw new IllegalStateException("cannot locate target/test-classes", e);
         }

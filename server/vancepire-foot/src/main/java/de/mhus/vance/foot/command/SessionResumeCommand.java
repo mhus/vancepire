@@ -48,8 +48,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class SessionResumeCommand implements SlashCommand {
 
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm")
-            .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter TIME =
+            DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     private final ConnectionService connection;
     private final SessionService sessions;
@@ -57,11 +57,12 @@ public class SessionResumeCommand implements SlashCommand {
     private final InterfaceService ui;
     private final FootConfig config;
 
-    public SessionResumeCommand(ConnectionService connection,
-                                SessionService sessions,
-                                ChatTerminal terminal,
-                                InterfaceService ui,
-                                FootConfig config) {
+    public SessionResumeCommand(
+            ConnectionService connection,
+            SessionService sessions,
+            ChatTerminal terminal,
+            InterfaceService ui,
+            FootConfig config) {
         this.connection = connection;
         this.sessions = sessions;
         this.terminal = terminal;
@@ -83,17 +84,13 @@ public class SessionResumeCommand implements SlashCommand {
 
     @Override
     public List<ArgSpec> argSpec() {
-        return List.of(
-                ArgSpec.of("sessionId", ArgKind.SESSION),
-                ArgSpec.enumOf("takeover", List.of("--takeover")));
+        return List.of(ArgSpec.of("sessionId", ArgKind.SESSION), ArgSpec.enumOf("takeover", List.of("--takeover")));
     }
 
     @Override
     public void execute(List<String> args) throws Exception {
         boolean takeoverFlag = args.stream().anyMatch(SessionResumeCommand::isTakeoverToken);
-        List<String> positional = args.stream()
-                .filter(a -> !isTakeoverToken(a))
-                .toList();
+        List<String> positional = args.stream().filter(a -> !isTakeoverToken(a)).toList();
         if (positional.size() > 1) {
             terminal.error("Usage: /session-resume [sessionId] [--takeover]");
             return;
@@ -111,12 +108,14 @@ public class SessionResumeCommand implements SlashCommand {
         try {
             response = connection.request(
                     MessageType.SESSION_RESUME,
-                    SessionResumeRequest.builder().sessionId(sessionId).takeover(takeover).build(),
+                    SessionResumeRequest.builder()
+                            .sessionId(sessionId)
+                            .takeover(takeover)
+                            .build(),
                     SessionResumeResponse.class,
                     Duration.ofSeconds(10));
         } catch (BrainException e) {
-            if (e.getErrorCode() == 409
-                    && ErrorData.REASON_SESSION_BOUND_ELSEWHERE.equals(e.getReason())) {
+            if (e.getErrorCode() == 409 && ErrorData.REASON_SESSION_BOUND_ELSEWHERE.equals(e.getReason())) {
                 // Held by another live connection of the same user. Never
                 // auto-steal — tell the user to opt in explicitly. That
                 // manual step is what prevents two clients fighting over
@@ -130,7 +129,8 @@ public class SessionResumeCommand implements SlashCommand {
         }
 
         sessions.bind(response.getSessionId(), response.getProjectId());
-        if (response.getChatProcessName() != null && !response.getChatProcessName().isBlank()) {
+        if (response.getChatProcessName() != null
+                && !response.getChatProcessName().isBlank()) {
             sessions.setActiveProcess(response.getChatProcessName());
         }
         // Pull title + icon into the status-bar cache; best-effort.
@@ -151,8 +151,7 @@ public class SessionResumeCommand implements SlashCommand {
         } catch (Exception ignored) {
             // Status-bar prefix stays empty — not worth blocking the resume.
         }
-        terminal.info("Session resumed: " + response.getSessionId()
-                + " (project=" + response.getProjectId() + ")");
+        terminal.info("Session resumed: " + response.getSessionId() + " (project=" + response.getProjectId() + ")");
     }
 
     /**
@@ -178,7 +177,8 @@ public class SessionResumeCommand implements SlashCommand {
         List<SessionSummary> available = all.stream()
                 .filter(s -> !s.isBound())
                 .filter(s -> Profiles.FOOT.equals(s.getProfile()) || s.getProfile() == null)
-                .sorted(Comparator.comparingLong(SessionSummary::getLastActivityAt).reversed())
+                .sorted(Comparator.comparingLong(SessionSummary::getLastActivityAt)
+                        .reversed())
                 .toList();
         int hiddenBound = (int) all.stream().filter(SessionSummary::isBound).count();
         int hiddenProfile = (int) all.stream()
@@ -216,19 +216,16 @@ public class SessionResumeCommand implements SlashCommand {
 
             Panel content = new Panel();
             content.setLayoutManager(new LinearLayout(Direction.VERTICAL));
-            content.addComponent(new Label(
-                    "Select a session — Enter to resume, Esc/Cancel to keep current."));
+            content.addComponent(new Label("Select a session — Enter to resume, Esc/Cancel to keep current."));
             if (hiddenBound > 0) {
-                content.addComponent(new Label(
-                        "(" + hiddenBound + " bound session"
-                                + (hiddenBound == 1 ? "" : "s")
-                                + " hidden — not resumable.)"));
+                content.addComponent(new Label("(" + hiddenBound + " bound session"
+                        + (hiddenBound == 1 ? "" : "s")
+                        + " hidden — not resumable.)"));
             }
             if (hiddenProfile > 0) {
-                content.addComponent(new Label(
-                        "(" + hiddenProfile + " session"
-                                + (hiddenProfile == 1 ? "" : "s")
-                                + " with a different profile hidden.)"));
+                content.addComponent(new Label("(" + hiddenProfile + " session"
+                        + (hiddenProfile == 1 ? "" : "s")
+                        + " with a different profile hidden.)"));
             }
             content.addComponent(listBox.withBorder(Borders.singleLine()));
             content.addComponent(new Button("Cancel", window::close));
@@ -243,7 +240,8 @@ public class SessionResumeCommand implements SlashCommand {
     private static String formatRow(SessionSummary s) {
         String displayName = Objects.toString(s.getDisplayName(), "");
         String profile = Objects.toString(s.getProfile(), "");
-        return String.format("%-9s  %-20s  %-8s  %-11s  %-20s  %s",
+        return String.format(
+                "%-9s  %-20s  %-8s  %-11s  %-20s  %s",
                 truncate(Objects.toString(s.getStatus(), ""), 9),
                 truncate(Objects.toString(s.getProjectId(), ""), 20),
                 truncate(profile, 8),

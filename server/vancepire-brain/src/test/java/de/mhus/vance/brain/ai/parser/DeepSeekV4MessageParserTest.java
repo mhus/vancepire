@@ -24,17 +24,18 @@ class DeepSeekV4MessageParserTest {
 
     @Test
     void cleanResponse_passesThroughUnchanged() {
-        ChatResponse raw = ChatResponse.builder()
-                .aiMessage(AiMessage.from("plain answer"))
-                .build();
+        ChatResponse raw =
+                ChatResponse.builder().aiMessage(AiMessage.from("plain answer")).build();
         assertThat(parser.parse(raw)).isSameAs(raw);
     }
 
     @Test
     void trimsTrailingGarbageInToolArguments() {
         ToolExecutionRequest dirty = ToolExecutionRequest.builder()
-                .id("c1").name("manual_list")
-                .arguments("{} \"manual_list\"").build();
+                .id("c1")
+                .name("manual_list")
+                .arguments("{} \"manual_list\"")
+                .build();
         ChatResponse raw = ChatResponse.builder()
                 .aiMessage(AiMessage.from("ok", List.of(dirty)))
                 .build();
@@ -42,8 +43,7 @@ class DeepSeekV4MessageParserTest {
         ChatResponse out = parser.parse(raw);
 
         assertThat(out.aiMessage().toolExecutionRequests()).hasSize(1);
-        assertThat(out.aiMessage().toolExecutionRequests().get(0).arguments())
-                .isEqualTo("{}");
+        assertThat(out.aiMessage().toolExecutionRequests().get(0).arguments()).isEqualTo("{}");
         assertThat(out.aiMessage().toolExecutionRequests().get(0).id()).isEqualTo("c1");
     }
 }

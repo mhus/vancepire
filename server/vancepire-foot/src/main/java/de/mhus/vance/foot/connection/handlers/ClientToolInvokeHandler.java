@@ -55,8 +55,7 @@ public class ClientToolInvokeHandler implements MessageHandler {
     });
 
     public ClientToolInvokeHandler(
-            ClientToolService clientTools,
-            ObjectProvider<ConnectionService> connectionProvider) {
+            ClientToolService clientTools, ObjectProvider<ConnectionService> connectionProvider) {
         this.clientTools = clientTools;
         this.connectionProvider = connectionProvider;
     }
@@ -80,13 +79,11 @@ public class ClientToolInvokeHandler implements MessageHandler {
             log.warn("client-tool-invoke: bad payload: {}", e.toString());
             return;
         }
-        if (request == null || request.getCorrelationId() == null
-                || request.getName() == null) {
+        if (request == null || request.getCorrelationId() == null || request.getName() == null) {
             log.warn("client-tool-invoke: missing correlationId or name");
             return;
         }
-        log.info("client-tool-invoke recv tool='{}' correlation='{}'",
-                request.getName(), request.getCorrelationId());
+        log.info("client-tool-invoke recv tool='{}' correlation='{}'", request.getName(), request.getCorrelationId());
         // Return immediately so the WS receive thread frees up; the tool
         // runs on the executor and ships its result when done.
         executor.submit(() -> runAndReply(request));
@@ -96,28 +93,35 @@ public class ClientToolInvokeHandler implements MessageHandler {
         long t0 = System.currentTimeMillis();
         ClientToolInvokeResponse response;
         try {
-            response = clientTools.dispatch(
-                    request.getCorrelationId(), request.getName(), request.getParams());
+            response = clientTools.dispatch(request.getCorrelationId(), request.getName(), request.getParams());
         } catch (RuntimeException e) {
             // dispatch is expected to fold failures into the response, but
             // stay defensive so a bug can't kill the worker thread silently
             // (the brain's tool loop would then hang until its own timeout).
-            log.warn("client-tool dispatch threw tool='{}' correlation='{}': {}",
-                    request.getName(), request.getCorrelationId(), e.toString());
+            log.warn(
+                    "client-tool dispatch threw tool='{}' correlation='{}': {}",
+                    request.getName(),
+                    request.getCorrelationId(),
+                    e.toString());
             return;
         }
         long elapsed = System.currentTimeMillis() - t0;
         ConnectionService connection = connectionProvider.getIfAvailable();
         if (connection == null) {
-            log.warn("client-tool-invoke: no ConnectionService available "
-                    + "— result for correlation='{}' dropped after {}ms",
-                    request.getCorrelationId(), elapsed);
+            log.warn(
+                    "client-tool-invoke: no ConnectionService available "
+                            + "— result for correlation='{}' dropped after {}ms",
+                    request.getCorrelationId(),
+                    elapsed);
             return;
         }
-        boolean sent = connection.send(WebSocketEnvelope.notification(
-                MessageType.CLIENT_TOOL_RESULT, response));
-        log.info("client-tool-result send tool='{}' correlation='{}' sent={} elapsed={}ms{}",
-                request.getName(), request.getCorrelationId(), sent, elapsed,
+        boolean sent = connection.send(WebSocketEnvelope.notification(MessageType.CLIENT_TOOL_RESULT, response));
+        log.info(
+                "client-tool-result send tool='{}' correlation='{}' sent={} elapsed={}ms{}",
+                request.getName(),
+                request.getCorrelationId(),
+                sent,
+                elapsed,
                 response.getError() == null ? "" : " error='" + response.getError() + "'");
     }
 }

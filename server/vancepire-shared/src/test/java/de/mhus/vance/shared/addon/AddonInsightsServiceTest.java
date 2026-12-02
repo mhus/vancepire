@@ -32,7 +32,6 @@ class AddonInsightsServiceTest {
 
         assertThat(rows)
                 .containsExactly(
-                        new AddonInsightDto("alpha", "Alpha", "running"),
-                        new AddonInsightDto("zeta", "zeta", null));
+                        new AddonInsightDto("alpha", "Alpha", "running"), new AddonInsightDto("zeta", "zeta", null));
     }
 }

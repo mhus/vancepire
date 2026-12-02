@@ -50,16 +50,13 @@ public class ClientAgentUploadHandler implements WsHandler {
     }
 
     @Override
-    public void handle(
-            ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
             throws IOException {
         ClientAgentUploadRequest request;
         try {
-            request = objectMapper.convertValue(
-                    envelope.getData(), ClientAgentUploadRequest.class);
+            request = objectMapper.convertValue(envelope.getData(), ClientAgentUploadRequest.class);
         } catch (RuntimeException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid client-agent-upload payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid client-agent-upload payload: " + e.getMessage());
             return;
         }
         if (request == null) {
@@ -72,8 +69,7 @@ public class ClientAgentUploadHandler implements WsHandler {
             return;
         }
         if (content.length() > MAX_DOC_BYTES) {
-            sender.sendError(wsSession, envelope, 413,
-                    "agent doc exceeds size limit of " + MAX_DOC_BYTES + " chars");
+            sender.sendError(wsSession, envelope, 413, "agent doc exceeds size limit of " + MAX_DOC_BYTES + " chars");
             return;
         }
         String sessionId = ctx.getSessionId();
@@ -81,15 +77,19 @@ public class ClientAgentUploadHandler implements WsHandler {
             sender.sendError(wsSession, envelope, 500, "Session bound but sessionId missing");
             return;
         }
-        authority.enforce(ctx,
-                new Resource.Session(ctx.getTenantId(),
-                        ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
+        authority.enforce(
+                ctx,
+                new Resource.Session(
+                        ctx.getTenantId(), ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
                 Action.WRITE);
         // Empty content clears the stored doc — same wire shape, different intent.
-        sessionService.setClientAgentDoc(
-                sessionId, request.getPath(), content.isEmpty() ? null : content);
-        log.debug("client-agent-upload: tenant='{}' session='{}' path='{}' chars={}",
-                ctx.getTenantId(), sessionId, request.getPath(), content.length());
+        sessionService.setClientAgentDoc(sessionId, request.getPath(), content.isEmpty() ? null : content);
+        log.debug(
+                "client-agent-upload: tenant='{}' session='{}' path='{}' chars={}",
+                ctx.getTenantId(),
+                sessionId,
+                request.getPath(),
+                content.length());
         sender.sendReply(wsSession, envelope, MessageType.CLIENT_AGENT_UPLOAD, null);
     }
 }

@@ -44,8 +44,7 @@ class RoleAssignmentServiceTest {
                 .thenReturn(List.of());
         service.forScope("acme", RoleScopeType.PROJECT, "proj");
 
-        RoleAssignmentDocument saved =
-                service.setProjectRole("acme", "proj", "alice", ProjectRole.MEMBER, "root");
+        RoleAssignmentDocument saved = service.setProjectRole("acme", "proj", "alice", ProjectRole.MEMBER, "root");
 
         assertThat(saved.getProjectRole()).isEqualTo(ProjectRole.MEMBER);
         assertThat(saved.getTenantRole()).isNull();
@@ -64,8 +63,7 @@ class RoleAssignmentServiceTest {
                 .thenReturn(Optional.of(existing));
         when(repo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        RoleAssignmentDocument saved =
-                service.setProjectRole("acme", "proj", "alice", ProjectRole.ADMIN, "marvin");
+        RoleAssignmentDocument saved = service.setProjectRole("acme", "proj", "alice", ProjectRole.ADMIN, "marvin");
 
         assertThat(saved.getId()).isEqualTo("r1");
         assertThat(saved.getProjectRole()).isEqualTo(ProjectRole.ADMIN);
@@ -83,8 +81,7 @@ class RoleAssignmentServiceTest {
                 .subjectId("alice")
                 .tenantRole(TenantRole.ADMIN)
                 .build();
-        when(repo.findByTenantIdAndScopeTypeAndScopeIdAndSubjectId(
-                        "acme", RoleScopeType.TENANT, "acme", "alice"))
+        when(repo.findByTenantIdAndScopeTypeAndScopeIdAndSubjectId("acme", RoleScopeType.TENANT, "acme", "alice"))
                 .thenReturn(Optional.of(stored));
 
         service.setTenantRole("acme", "alice", TenantRole.USER, "root");
@@ -133,8 +130,8 @@ class RoleAssignmentServiceTest {
                 .thenThrow(new DuplicateKeyException("role_key_idx"))
                 .thenAnswer(inv -> inv.getArgument(0));
 
-        RoleAssignmentDocument result = service.setProjectRole(
-                "acme", "proj", "alice", ProjectRole.ADMIN, RoleBootstrap.CREATED_BY);
+        RoleAssignmentDocument result =
+                service.setProjectRole("acme", "proj", "alice", ProjectRole.ADMIN, RoleBootstrap.CREATED_BY);
 
         assertThat(result.getId()).isEqualTo("existing-id");
         assertThat(result.getProjectRole()).isEqualTo(ProjectRole.ADMIN);
@@ -146,8 +143,8 @@ class RoleAssignmentServiceTest {
                 .thenReturn(Optional.empty());
         when(repo.save(any())).thenThrow(new DuplicateKeyException("role_key_idx"));
 
-        assertThatThrownBy(() -> service.setProjectRole(
-                        "acme", "proj", "alice", ProjectRole.ADMIN, RoleBootstrap.CREATED_BY))
+        assertThatThrownBy(() ->
+                        service.setProjectRole("acme", "proj", "alice", ProjectRole.ADMIN, RoleBootstrap.CREATED_BY))
                 .isInstanceOf(DuplicateKeyException.class);
     }
 

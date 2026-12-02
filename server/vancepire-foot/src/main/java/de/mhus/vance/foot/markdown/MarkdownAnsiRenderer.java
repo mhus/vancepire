@@ -66,8 +66,8 @@ public class MarkdownAnsiRenderer {
     private final int wrapWidth;
 
     private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s+(.+?)\\s*#*\\s*$");
-    private static final Pattern TABLE_SEP = Pattern.compile(
-            "^\\s*\\|?\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?\\s*$");
+    private static final Pattern TABLE_SEP =
+            Pattern.compile("^\\s*\\|?\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?\\s*$");
     private static final Pattern FENCE = Pattern.compile("^\\s*```.*$");
     private static final Pattern BLOCKQUOTE = Pattern.compile("^>\\s?(.*)$");
 
@@ -124,9 +124,10 @@ public class MarkdownAnsiRenderer {
                         i++;
                         break;
                     }
-                    out.add(language == null
-                            ? styled(body, codeStyle)
-                            : syntaxHighlighter.highlight(body, language, syntaxState));
+                    out.add(
+                            language == null
+                                    ? styled(body, codeStyle)
+                                    : syntaxHighlighter.highlight(body, language, syntaxState));
                     i++;
                 }
                 continue;
@@ -279,7 +280,9 @@ public class MarkdownAnsiRenderer {
             // `chrome__take_screenshot` rendered as `chrome_takescreenshot`
             // with "take" in italics, which reads like a different tool
             // name and sent a user hunting for a tool that never existed.
-            if ((c == '*' || c == '_') && i + 1 < n && text.charAt(i + 1) != c
+            if ((c == '*' || c == '_')
+                    && i + 1 < n
+                    && text.charAt(i + 1) != c
                     && (c == '*' || !isWordChar(prevChar(text, i)))) {
                 // Pick matching closing marker not preceded by a space
                 char marker = c;
@@ -386,7 +389,7 @@ public class MarkdownAnsiRenderer {
         shrinkToFit(widths, terminalWidth);
         List<AttributedString> out = new ArrayList<>();
         out.add(borderLine(widths, '┌', '┬', '┐'));
-        out.addAll(dataRow(rows.get(0), widths, /*header=*/true));
+        out.addAll(dataRow(rows.get(0), widths, /*header=*/ true));
         out.add(borderLine(widths, '├', '┼', '┤'));
         for (int r = 1; r < rows.size(); r++) {
             out.addAll(dataRow(rows.get(r), widths, false));
@@ -484,9 +487,7 @@ public class MarkdownAnsiRenderer {
                 sb.append(c == 0 ? "│ " : " │ ");
                 sb.style(AttributedStyle.DEFAULT);
                 List<AttributedString> wrapped = perCell.get(c);
-                AttributedString piece = line < wrapped.size()
-                        ? wrapped.get(line)
-                        : AttributedString.EMPTY;
+                AttributedString piece = line < wrapped.size() ? wrapped.get(line) : AttributedString.EMPTY;
                 sb.append(piece);
                 int pad = widths[c] - piece.length();
                 if (pad > 0) sb.append(" ".repeat(pad));
@@ -504,10 +505,7 @@ public class MarkdownAnsiRenderer {
      * source ({@code **Bold**} renders 4 cols, not 8).
      */
     static int displayWidth(String cell) {
-        String stripped = cell
-                .replace("**", "")
-                .replaceAll("(?<!\\\\)`", "")
-                .replaceAll("(?<![*_])[*_](?![*_])", "");
+        String stripped = cell.replace("**", "").replaceAll("(?<!\\\\)`", "").replaceAll("(?<![*_])[*_](?![*_])", "");
         return stripped.length();
     }
 

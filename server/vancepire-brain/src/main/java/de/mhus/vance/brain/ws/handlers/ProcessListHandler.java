@@ -52,35 +52,32 @@ public class ProcessListHandler implements WsHandler {
     }
 
     @Override
-    public void handle(
-            ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
             throws IOException {
         String sessionId = ctx.getSessionId();
         if (sessionId == null) {
             sender.sendError(wsSession, envelope, 500, "Session bound but sessionId missing");
             return;
         }
-        authority.enforce(ctx,
-                new Resource.Session(ctx.getTenantId(),
-                        ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
+        authority.enforce(
+                ctx,
+                new Resource.Session(
+                        ctx.getTenantId(), ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
                 Action.READ);
         boolean includeTerminated = false;
         if (envelope.getData() != null) {
             try {
-                ProcessListRequest req = objectMapper.convertValue(
-                        envelope.getData(), ProcessListRequest.class);
+                ProcessListRequest req = objectMapper.convertValue(envelope.getData(), ProcessListRequest.class);
                 if (req != null) {
                     includeTerminated = req.isIncludeTerminated();
                 }
             } catch (IllegalArgumentException e) {
-                sender.sendError(wsSession, envelope, 400,
-                        "Invalid process-list payload: " + e.getMessage());
+                sender.sendError(wsSession, envelope, 400, "Invalid process-list payload: " + e.getMessage());
                 return;
             }
         }
 
-        List<ThinkProcessDocument> docs = thinkProcessService.findBySession(
-                ctx.getTenantId(), sessionId);
+        List<ThinkProcessDocument> docs = thinkProcessService.findBySession(ctx.getTenantId(), sessionId);
         List<ProcessSummary> rows = new ArrayList<>(docs.size());
         int hidden = 0;
         for (ThinkProcessDocument doc : docs) {

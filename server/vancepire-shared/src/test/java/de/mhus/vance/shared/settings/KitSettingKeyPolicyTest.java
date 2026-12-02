@@ -38,8 +38,8 @@ class KitSettingKeyPolicyTest {
         // be odd but not a privilege escalation, whereas an agent writing it
         // would choose where a project gets its tool definitions.
         assertThat(withDefaults().isDenied("kit.token.acme")).isFalse();
-        assertThat(new AgentSettingKeyPolicy("ai.provider.*,vault.*,store.*,kit.*")
-                .isDenied("kit.token.acme")).isTrue();
+        assertThat(new AgentSettingKeyPolicy("ai.provider.*,vault.*,store.*,kit.*").isDenied("kit.token.acme"))
+                .isTrue();
     }
 
     @Test
@@ -48,14 +48,15 @@ class KitSettingKeyPolicyTest {
         // through {{secret:project:kit.token.<id>}}. Denying it on the read side
         // would break the feature that introduced it — which is why the write
         // list and the reference list are separate.
-        assertThat(new SecretReferenceKeyPolicy("ai.provider.*,vault.*")
-                .isDenied("kit.token.acme")).isFalse();
+        assertThat(new SecretReferenceKeyPolicy("ai.provider.*,vault.*").isDenied("kit.token.acme"))
+                .isFalse();
     }
 
     @Test
     void emptyConfiguration_deniesNothing() {
         // An operator who trusts kits in their deployment shortens the list;
         // that is the only override there is (see the class javadoc).
-        assertThat(new KitSettingKeyPolicy("").isDenied("ai.provider.openai.apiKey")).isFalse();
+        assertThat(new KitSettingKeyPolicy("").isDenied("ai.provider.openai.apiKey"))
+                .isFalse();
     }
 }

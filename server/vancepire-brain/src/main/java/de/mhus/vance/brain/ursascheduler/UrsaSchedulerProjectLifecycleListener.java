@@ -32,8 +32,12 @@ public class UrsaSchedulerProjectLifecycleListener {
         try {
             schedulerService.bootstrapProject(event.tenantId(), event.projectName());
         } catch (RuntimeException ex) {
-            log.error("Scheduler bootstrap failed for project '{}/{}': {}",
-                    event.tenantId(), event.projectName(), ex.toString(), ex);
+            log.error(
+                    "Scheduler bootstrap failed for project '{}/{}': {}",
+                    event.tenantId(),
+                    event.projectName(),
+                    ex.toString(),
+                    ex);
         }
     }
 
@@ -42,8 +46,12 @@ public class UrsaSchedulerProjectLifecycleListener {
         try {
             schedulerService.unloadProject(event.tenantId(), event.projectName());
         } catch (RuntimeException ex) {
-            log.error("Scheduler unload failed for project '{}/{}': {}",
-                    event.tenantId(), event.projectName(), ex.toString(), ex);
+            log.error(
+                    "Scheduler unload failed for project '{}/{}': {}",
+                    event.tenantId(),
+                    event.projectName(),
+                    ex.toString(),
+                    ex);
         }
     }
 }

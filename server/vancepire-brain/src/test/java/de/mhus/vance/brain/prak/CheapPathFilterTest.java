@@ -9,8 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class CheapPathFilterTest {
 
-    private final CheapPathFilter filter =
-            new CheapPathFilter(new HotPathMarkerDetector(), new TrivialPatterns());
+    private final CheapPathFilter filter = new CheapPathFilter(new HotPathMarkerDetector(), new TrivialPatterns());
 
     // ---- skip decisions ----
 
@@ -24,9 +23,7 @@ class CheapPathFilterTest {
 
     @Test
     void profile_shortSpanBelowTokenThresholdIsSkippable() {
-        var profile = filter.profile(List.of(
-                user("kurz"),
-                assistant("ok")), "de");
+        var profile = filter.profile(List.of(user("kurz"), assistant("ok")), "de");
 
         assertThat(profile.isSkippable()).isTrue();
         assertThat(profile.skipReason()).isEqualTo("below-token-threshold");
@@ -35,9 +32,7 @@ class CheapPathFilterTest {
     @Test
     void profile_skipsSpanWithoutMarkersAndWithoutSubstantialUserTurns() {
         // 50+ tokens but all assistant filler and short user
-        var profile = filter.profile(List.of(
-                user("Hi"),
-                assistant(repeat("filler ", 60))), "de");
+        var profile = filter.profile(List.of(user("Hi"), assistant(repeat("filler ", 60))), "de");
 
         assertThat(profile.isSkippable()).isTrue();
         assertThat(profile.skipReason()).isEqualTo("no-substance");
@@ -47,15 +42,17 @@ class CheapPathFilterTest {
     void profile_skipsAckAndNarrationOnlySpan() {
         // 50+ total tokens, but every message is either a short ack
         // or assistant self-narration — nothing memorable.
-        var profile = filter.profile(List.of(
-                user("ok"),
-                assistant("Ich werde jetzt foo.java lesen und schauen was da los ist "
-                        + "in der Klasse die du gerade erwähnt hast und dann mal sehen "
-                        + "ob wir da gleich etwas finden was uns weiterhilft im Code"),
-                user("ja"),
-                assistant("Lass mich kurz überlegen wie wir das am besten machen können "
-                        + "und dann komme ich gleich darauf zurück mit einem Vorschlag "
-                        + "den wir dann gemeinsam diskutieren können bevor du etwas tust")), "de");
+        var profile = filter.profile(
+                List.of(
+                        user("ok"),
+                        assistant("Ich werde jetzt foo.java lesen und schauen was da los ist "
+                                + "in der Klasse die du gerade erwähnt hast und dann mal sehen "
+                                + "ob wir da gleich etwas finden was uns weiterhilft im Code"),
+                        user("ja"),
+                        assistant("Lass mich kurz überlegen wie wir das am besten machen können "
+                                + "und dann komme ich gleich darauf zurück mit einem Vorschlag "
+                                + "den wir dann gemeinsam diskutieren können bevor du etwas tust")),
+                "de");
 
         assertThat(profile.isSkippable()).isTrue();
         assertThat(profile.skipReason()).isEqualTo("only-ack-or-narration");
@@ -69,8 +66,7 @@ class CheapPathFilterTest {
         // synchronously, but the filter is for the analyzer-call gate.
         // For now, the token threshold dominates — there's a separate
         // hot-path entrypoint that bypasses this filter (§4a.3).
-        var profile = filter.profile(List.of(
-                user("ab jetzt")), "de");
+        var profile = filter.profile(List.of(user("ab jetzt")), "de");
 
         assertThat(profile.isSkippable()).isTrue();
         assertThat(profile.skipReason()).isEqualTo("below-token-threshold");
@@ -80,14 +76,16 @@ class CheapPathFilterTest {
     @Test
     void profile_keepsSubstantialUserTurnSpan() {
         // 50+ total tokens, no markers, but one substantial user turn
-        var profile = filter.profile(List.of(
-                user("Ich habe gerade festgestellt dass unsere Codebase "
-                        + "fast überall JSpecify nutzt aber an drei Stellen "
-                        + "im Workflow-Code noch javax.annotation hängengeblieben "
-                        + "ist und das sollten wir aufräumen damit das konsistent "
-                        + "ist und niemand sich wundert woher die Unterschiede kommen"),
-                assistant("Verstanden, ich gehe das mit dir durch und wir räumen "
-                        + "die drei Stellen einzeln auf damit nichts schiefgeht.")), "de");
+        var profile = filter.profile(
+                List.of(
+                        user("Ich habe gerade festgestellt dass unsere Codebase "
+                                + "fast überall JSpecify nutzt aber an drei Stellen "
+                                + "im Workflow-Code noch javax.annotation hängengeblieben "
+                                + "ist und das sollten wir aufräumen damit das konsistent "
+                                + "ist und niemand sich wundert woher die Unterschiede kommen"),
+                        assistant("Verstanden, ich gehe das mit dir durch und wir räumen "
+                                + "die drei Stellen einzeln auf damit nichts schiefgeht.")),
+                "de");
 
         assertThat(profile.isSkippable()).isFalse();
         assertThat(profile.substantialUserTurnCount()).isEqualTo(1);
@@ -95,13 +93,15 @@ class CheapPathFilterTest {
 
     @Test
     void profile_keepsSpanWithMarkerAndSubstance() {
-        var profile = filter.profile(List.of(
-                user("Ab jetzt committen wir nur noch wenn ich explizit darum "
-                        + "bitte das ist mir wichtig weil ich sonst durcheinander "
-                        + "komme bei den verschiedenen Branches die wir parallel "
-                        + "haben und manche davon noch nicht reif für Push sind"),
-                assistant("Verstanden, vermerke ich für diese Session und das ganze "
-                        + "Projekt damit das konsistent bleibt.")), "de");
+        var profile = filter.profile(
+                List.of(
+                        user("Ab jetzt committen wir nur noch wenn ich explizit darum "
+                                + "bitte das ist mir wichtig weil ich sonst durcheinander "
+                                + "komme bei den verschiedenen Branches die wir parallel "
+                                + "haben und manche davon noch nicht reif für Push sind"),
+                        assistant("Verstanden, vermerke ich für diese Session und das ganze "
+                                + "Projekt damit das konsistent bleibt.")),
+                "de");
 
         assertThat(profile.isSkippable()).isFalse();
         assertThat(profile.markerHits()).isGreaterThanOrEqualTo(1);
@@ -111,9 +111,10 @@ class CheapPathFilterTest {
 
     @Test
     void expectation_markerRichWhenMarkersPresent() {
-        var profile = filter.profile(List.of(
-                user("Ab jetzt nur committen wenn ich frage. Und vergiss die "
-                        + "alte Regel mit dem Push-Verhalten — merk dir das gut.")), "de");
+        var profile = filter.profile(
+                List.of(user("Ab jetzt nur committen wenn ich frage. Und vergiss die "
+                        + "alte Regel mit dem Push-Verhalten — merk dir das gut.")),
+                "de");
 
         assertThat(profile.markerHits()).isGreaterThanOrEqualTo(2);
         assertThat(profile.expectation()).isEqualTo(ItemCountExpectation.MARKER_RICH);
@@ -121,11 +122,8 @@ class CheapPathFilterTest {
 
     @Test
     void expectation_ackOnlyWhenNoSubstantialUserTurns() {
-        var profile = filter.profile(List.of(
-                user("ok"),
-                assistant("alles klar"),
-                user("ja"),
-                assistant(repeat("filler ", 50))), "de");
+        var profile = filter.profile(
+                List.of(user("ok"), assistant("alles klar"), user("ja"), assistant(repeat("filler ", 50))), "de");
 
         assertThat(profile.substantialUserTurnCount()).isZero();
         // even though this span is skippable, the expectation is still queryable
@@ -134,14 +132,16 @@ class CheapPathFilterTest {
 
     @Test
     void expectation_normalForSubstantiveSpanWithoutMarkers() {
-        var profile = filter.profile(List.of(
-                user("Ich habe gerade festgestellt dass unsere Codebase fast "
-                        + "überall JSpecify nutzt aber an drei Stellen im "
-                        + "Workflow-Code noch javax.annotation hängengeblieben "
-                        + "ist und das sollten wir bei Gelegenheit aufräumen "
-                        + "damit das konsistent bleibt und niemand sich wundert "
-                        + "woher dieser Unterschied kommt zwischen den Modulen"),
-                assistant("verstanden ich räume das mit dir zusammen auf")), "de");
+        var profile = filter.profile(
+                List.of(
+                        user("Ich habe gerade festgestellt dass unsere Codebase fast "
+                                + "überall JSpecify nutzt aber an drei Stellen im "
+                                + "Workflow-Code noch javax.annotation hängengeblieben "
+                                + "ist und das sollten wir bei Gelegenheit aufräumen "
+                                + "damit das konsistent bleibt und niemand sich wundert "
+                                + "woher dieser Unterschied kommt zwischen den Modulen"),
+                        assistant("verstanden ich räume das mit dir zusammen auf")),
+                "de");
 
         assertThat(profile.substantialUserTurnCount()).isEqualTo(1);
         assertThat(profile.markerHits()).isZero();
@@ -178,20 +178,15 @@ class CheapPathFilterTest {
     void isSelfNarration_matchesAssistantPrefixes() {
         assertThat(filter.isSelfNarration("Ich werde jetzt foo.java lesen", "de"))
                 .isTrue();
-        assertThat(filter.isSelfNarration("Lass mich kurz überlegen", "de"))
-                .isTrue();
-        assertThat(filter.isSelfNarration("Let me check that", "de"))
-                .isTrue();
-        assertThat(filter.isSelfNarration("I'll now read the file", "de"))
-                .isTrue();
+        assertThat(filter.isSelfNarration("Lass mich kurz überlegen", "de")).isTrue();
+        assertThat(filter.isSelfNarration("Let me check that", "de")).isTrue();
+        assertThat(filter.isSelfNarration("I'll now read the file", "de")).isTrue();
     }
 
     @Test
     void isSelfNarration_rejectsRealStatements() {
-        assertThat(filter.isSelfNarration("Der Code verwendet JSpecify", "de"))
-                .isFalse();
-        assertThat(filter.isSelfNarration("Die Codebase ist konsistent", "de"))
-                .isFalse();
+        assertThat(filter.isSelfNarration("Der Code verwendet JSpecify", "de")).isFalse();
+        assertThat(filter.isSelfNarration("Die Codebase ist konsistent", "de")).isFalse();
     }
 
     // ---- factories ----

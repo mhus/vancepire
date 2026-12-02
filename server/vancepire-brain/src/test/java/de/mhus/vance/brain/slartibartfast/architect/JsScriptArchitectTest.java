@@ -90,12 +90,10 @@ class JsScriptArchitectTest {
     void validate_delegatesToHactarService_passingCorrectScope() {
         RecipeDraft draft = scriptDraft("mailbot", "var x = 1;");
         when(hactarService.validate(any(ValidationRequest.class)))
-                .thenReturn(new HactarService.ValidationResult(
-                        true, List.of(), Duration.ZERO));
+                .thenReturn(new HactarService.ValidationResult(true, List.of(), Duration.ZERO));
         List<ValidationCheck> report = new ArrayList<>();
 
-        ValidationCheck firstFail = architect.validateDraftShape(
-                draft, /*recipeMap*/ null, process, report);
+        ValidationCheck firstFail = architect.validateDraftShape(draft, /*recipeMap*/ null, process, report);
 
         ArgumentCaptor<ValidationRequest> req = ArgumentCaptor.forClass(ValidationRequest.class);
         verify(hactarService).validate(req.capture());
@@ -106,13 +104,10 @@ class JsScriptArchitectTest {
         assertThat(req.getValue().projectId()).isEqualTo("test-project");
         assertThat(req.getValue().processId()).isEqualTo("proc-1");
         assertThat(firstFail).isNull();
-        assertThat(report)
-                .singleElement()
-                .satisfies(c -> {
-                    assertThat(c.isPassed()).isTrue();
-                    assertThat(c.getRule()).isEqualTo(
-                            JsScriptArchitect.RULE_SCRIPT_JS_VALID);
-                });
+        assertThat(report).singleElement().satisfies(c -> {
+            assertThat(c.isPassed()).isTrue();
+            assertThat(c.getRule()).isEqualTo(JsScriptArchitect.RULE_SCRIPT_JS_VALID);
+        });
     }
 
     @Test
@@ -121,24 +116,21 @@ class JsScriptArchitectTest {
         when(hactarService.validate(any(ValidationRequest.class)))
                 .thenReturn(HactarService.ValidationResult.fail(
                         List.of(
+                                new ValidationIssue(Severity.ERROR, "syntax", "Unexpected end of input", 3, 12),
                                 new ValidationIssue(
-                                        Severity.ERROR, "syntax",
-                                        "Unexpected end of input",
-                                        3, 12),
-                                new ValidationIssue(
-                                        Severity.ERROR, "missing_required_tool",
+                                        Severity.ERROR,
+                                        "missing_required_tool",
                                         "@requiresTools declares 'mail_send' but caller lacks it",
-                                        null, null)),
+                                        null,
+                                        null)),
                         Duration.ZERO));
         List<ValidationCheck> report = new ArrayList<>();
 
-        ValidationCheck firstFail = architect.validateDraftShape(
-                draft, null, process, report);
+        ValidationCheck firstFail = architect.validateDraftShape(draft, null, process, report);
 
         assertThat(firstFail).isNotNull();
         assertThat(firstFail.isPassed()).isFalse();
-        assertThat(firstFail.getRule())
-                .isEqualTo(JsScriptArchitect.RULE_SCRIPT_JS_VALID);
+        assertThat(firstFail.getRule()).isEqualTo(JsScriptArchitect.RULE_SCRIPT_JS_VALID);
         assertThat(firstFail.getMessage())
                 .contains("syntax")
                 .contains("missing_required_tool")
@@ -154,8 +146,7 @@ class JsScriptArchitectTest {
                 .thenThrow(new RuntimeException("LightLlm provider down"));
         List<ValidationCheck> report = new ArrayList<>();
 
-        ValidationCheck firstFail = architect.validateDraftShape(
-                draft, null, process, report);
+        ValidationCheck firstFail = architect.validateDraftShape(draft, null, process, report);
 
         assertThat(firstFail).isNotNull();
         assertThat(firstFail.isPassed()).isFalse();
@@ -172,8 +163,7 @@ class JsScriptArchitectTest {
                 .outputSchemaType(OutputSchemaType.SCRIPT_JS)
                 .build();
         when(hactarService.validate(any(ValidationRequest.class)))
-                .thenReturn(new HactarService.ValidationResult(
-                        true, List.of(), Duration.ZERO));
+                .thenReturn(new HactarService.ValidationResult(true, List.of(), Duration.ZERO));
 
         architect.validateDraftShape(draft, null, process, new ArrayList<>());
 

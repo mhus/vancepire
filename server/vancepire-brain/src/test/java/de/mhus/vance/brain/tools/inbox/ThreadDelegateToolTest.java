@@ -53,15 +53,17 @@ class ThreadDelegateToolTest {
         authz = mock(InboxAuthz.class);
         permissionService = mock(PermissionService.class);
         SecurityContextFactory contextFactory = mock(SecurityContextFactory.class);
-        when(contextFactory.forToolSubject(any(), any()))
-                .thenReturn(SecurityContext.user(OWNER, TENANT, List.of()));
+        when(contextFactory.forToolSubject(any(), any())).thenReturn(SecurityContext.user(OWNER, TENANT, List.of()));
         when(permissionService.check(any(), any(), any())).thenReturn(true);
-        tool = new ThreadDelegateTool(threads,
+        tool = new ThreadDelegateTool(
+                threads,
                 new InboxToolSupport(threads, permissionService, contextFactory, authz),
-                permissionService, contextFactory);
+                permissionService,
+                contextFactory);
 
         MaximegalonDocument doc = MaximegalonDocument.builder()
-                .id("t1").tenantId(TENANT)
+                .id("t1")
+                .tenantId(TENANT)
                 .type(MaximegalonType.APPROVAL)
                 .status(MaximegalonStatus.PENDING)
                 .assignedToUserId(OWNER)
@@ -86,10 +88,12 @@ class ThreadDelegateToolTest {
     void delegate_handsTheThreadOverAndSaysItIsStillOpen() {
         when(threads.delegate(TENANT, "t1", TARGET, OWNER, "yours"))
                 .thenReturn(Optional.of(MaximegalonDocument.builder()
-                        .id("t1").assignedToUserId(TARGET).requiresAction(true).build()));
+                        .id("t1")
+                        .assignedToUserId(TARGET)
+                        .requiresAction(true)
+                        .build()));
 
-        Map<String, Object> out = tool.invoke(
-                Map.of("threadId", "t1", "toUserId", TARGET, "note", "yours"), ctx());
+        Map<String, Object> out = tool.invoke(Map.of("threadId", "t1", "toUserId", TARGET, "note", "yours"), ctx());
 
         assertThat(out.get("assignedToUserId")).isEqualTo(TARGET);
         // "delegated" reads like "dealt with"; it is not.
@@ -99,12 +103,11 @@ class ThreadDelegateToolTest {
     @Test
     void delegate_withoutWriteOnTheTargetInbox_isRefusedBeforeTheWrite() {
         doThrow(new PermissionDeniedException(
-                        SecurityContext.user(OWNER, TENANT, List.of()),
-                        targetInbox(), Action.WRITE))
-                .when(permissionService).enforce(any(), eq(targetInbox()), eq(Action.WRITE));
+                        SecurityContext.user(OWNER, TENANT, List.of()), targetInbox(), Action.WRITE))
+                .when(permissionService)
+                .enforce(any(), eq(targetInbox()), eq(Action.WRITE));
 
-        assertThatThrownBy(() -> tool.invoke(
-                Map.of("threadId", "t1", "toUserId", TARGET), ctx()))
+        assertThatThrownBy(() -> tool.invoke(Map.of("threadId", "t1", "toUserId", TARGET), ctx()))
                 .isInstanceOf(PermissionDeniedException.class);
 
         verify(threads, never()).delegate(any(), any(), any(), any(), any());
@@ -114,7 +117,9 @@ class ThreadDelegateToolTest {
     void delegate_authorizesTheRecipientsInboxSeparately() {
         when(threads.delegate(any(), any(), any(), any(), any()))
                 .thenReturn(Optional.of(MaximegalonDocument.builder()
-                        .id("t1").assignedToUserId(TARGET).build()));
+                        .id("t1")
+                        .assignedToUserId(TARGET)
+                        .build()));
 
         tool.invoke(Map.of("threadId", "t1", "toUserId", TARGET), ctx());
 
@@ -123,8 +128,7 @@ class ThreadDelegateToolTest {
 
     @Test
     void delegate_toYourself_isRefusedAsANoOp() {
-        assertThatThrownBy(() -> tool.invoke(
-                Map.of("threadId", "t1", "toUserId", OWNER), ctx()))
+        assertThatThrownBy(() -> tool.invoke(Map.of("threadId", "t1", "toUserId", OWNER), ctx()))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("already on your desk");
 
@@ -135,8 +139,7 @@ class ThreadDelegateToolTest {
     void delegate_readerWhoMayNotSettle_cannotHandItOnEither() {
         when(authz.mayDecide(TENANT, OWNER, OWNER)).thenReturn(false);
 
-        assertThatThrownBy(() -> tool.invoke(
-                Map.of("threadId", "t1", "toUserId", TARGET), ctx()))
+        assertThatThrownBy(() -> tool.invoke(Map.of("threadId", "t1", "toUserId", TARGET), ctx()))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("not hand it on");
 
@@ -149,8 +152,7 @@ class ThreadDelegateToolTest {
         when(headless.tenantId()).thenReturn(TENANT);
         when(headless.userId()).thenReturn(null);
 
-        assertThatThrownBy(() -> tool.invoke(
-                Map.of("threadId", "t1", "toUserId", TARGET), headless))
+        assertThatThrownBy(() -> tool.invoke(Map.of("threadId", "t1", "toUserId", TARGET), headless))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("no user bound");
     }

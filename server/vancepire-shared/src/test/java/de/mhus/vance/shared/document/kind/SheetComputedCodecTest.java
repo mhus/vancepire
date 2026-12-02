@@ -9,17 +9,21 @@ import org.junit.jupiter.api.Test;
 class SheetComputedCodecTest {
 
     private static SheetDocument sheet() {
-        return new SheetDocument("sheet", List.of("A", "B"), 3,
+        return new SheetDocument(
+                "sheet",
+                List.of("A", "B"),
+                3,
                 new java.util.ArrayList<>(List.of(
                         new SheetCell("A1", "10", null, null, new LinkedHashMap<>()),
                         new SheetCell("B1", "=A1*2", null, null, new LinkedHashMap<>()))),
-                new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
                 new LinkedHashMap<>());
     }
 
     private static SheetComputed computed() {
-        return new SheetComputed("2026-07-25T10:00:00Z",
-                List.of(new SheetComputed.Value("B1", "20", "number", null)));
+        return new SheetComputed("2026-07-25T10:00:00Z", List.of(new SheetComputed.Value("B1", "20", "number", null)));
     }
 
     @Test
@@ -52,8 +56,8 @@ class SheetComputedCodecTest {
 
     @Test
     void serialize_emptyComputed_omitsOverlay() {
-        String json = SheetCodec.serialize(sheet(),
-                new SheetComputed("2026-07-25T10:00:00Z", List.of()), "application/json");
+        String json =
+                SheetCodec.serialize(sheet(), new SheetComputed("2026-07-25T10:00:00Z", List.of()), "application/json");
         assertThat(json).doesNotContain("$computed");
     }
 
@@ -62,8 +66,14 @@ class SheetComputedCodecTest {
         java.util.Map<String, SheetColumn> cols = new LinkedHashMap<>();
         cols.put("A", new SheetColumn(140, null));
         cols.put("B", new SheetColumn(null, "right"));
-        SheetDocument doc = new SheetDocument("sheet", List.of("A", "B"), 3,
-                new java.util.ArrayList<>(), cols, new LinkedHashMap<>(), new LinkedHashMap<>(),
+        SheetDocument doc = new SheetDocument(
+                "sheet",
+                List.of("A", "B"),
+                3,
+                new java.util.ArrayList<>(),
+                cols,
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
                 new LinkedHashMap<>());
 
         String json = SheetCodec.serialize(doc, "application/json");
@@ -81,8 +91,14 @@ class SheetComputedCodecTest {
         java.util.Map<String, Integer> heights = new LinkedHashMap<>();
         heights.put("1", 40);
         heights.put("3", 64);
-        SheetDocument doc = new SheetDocument("sheet", List.of("A"), 3,
-                new java.util.ArrayList<>(), new LinkedHashMap<>(), heights, new LinkedHashMap<>(),
+        SheetDocument doc = new SheetDocument(
+                "sheet",
+                List.of("A"),
+                3,
+                new java.util.ArrayList<>(),
+                new LinkedHashMap<>(),
+                heights,
+                new LinkedHashMap<>(),
                 new LinkedHashMap<>());
 
         String json = SheetCodec.serialize(doc, "application/json");
@@ -94,8 +110,8 @@ class SheetComputedCodecTest {
 
         // invalid keys/values dropped
         SheetDocument bad = SheetCodec.parse(
-                "{\"$meta\":{\"kind\":\"sheet\"},\"rowHeights\":{\"1\":-5,\"x\":30,\"2\":48},"
-                        + "\"cells\":[]}", "application/json");
+                "{\"$meta\":{\"kind\":\"sheet\"},\"rowHeights\":{\"1\":-5,\"x\":30,\"2\":48}," + "\"cells\":[]}",
+                "application/json");
         assertThat(bad.rowHeights()).containsOnlyKeys("2");
         assertThat(bad.rowHeights().get("2")).isEqualTo(48);
     }

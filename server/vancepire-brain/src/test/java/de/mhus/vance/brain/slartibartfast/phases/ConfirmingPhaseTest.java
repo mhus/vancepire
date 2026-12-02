@@ -29,8 +29,7 @@ class ConfirmingPhaseTest {
 
     @BeforeEach
     void setUp() {
-        phase = new ConfirmingPhase(
-                mock(de.mhus.vance.shared.inbox.MaximegalonService.class));
+        phase = new ConfirmingPhase(mock(de.mhus.vance.shared.inbox.MaximegalonService.class));
         process = new ThinkProcessDocument();
         process.setId("proc-1");
         process.setTenantId("acme");
@@ -46,9 +45,7 @@ class ConfirmingPhaseTest {
                 .confirmationThreshold(0.85)
                 .goal(FramedGoal.builder()
                         .framed("essay")
-                        .statedCriteria(List.of(
-                                stated("cr1", "essay must exist"),
-                                stated("cr2", "in adams style")))
+                        .statedCriteria(List.of(stated("cr1", "essay must exist"), stated("cr2", "in adams style")))
                         .assumedCriteria(List.of(
                                 assumed("cr3", "german language", 0.95, "rt1"),
                                 assumed("cr4", "saved as document", 0.90, "rt2")))
@@ -82,9 +79,7 @@ class ConfirmingPhaseTest {
 
         phase.execute(state, process, ctx);
 
-        assertThat(state.getAcceptanceCriteria())
-                .extracting(Criterion::getId)
-                .containsExactly("cr1", "cr2");
+        assertThat(state.getAcceptanceCriteria()).extracting(Criterion::getId).containsExactly("cr1", "cr2");
         assertThat(state.getValidationReport())
                 .filteredOn(c -> "low-confidence-criterion-dropped".equals(c.getRule()))
                 .extracting(ValidationCheck::getOffendingId)
@@ -103,7 +98,8 @@ class ConfirmingPhaseTest {
                         .framed("essay")
                         .statedCriteria(List.of())
                         .assumedCriteria(List.of(Criterion.builder()
-                                .id("cr1").text("user-confirmed weak guess")
+                                .id("cr1")
+                                .text("user-confirmed weak guess")
                                 .origin(CriterionOrigin.USER_CONFIRMED)
                                 .confidence(0.40)
                                 .rationaleId("rt1")
@@ -113,9 +109,7 @@ class ConfirmingPhaseTest {
 
         phase.execute(state, process, ctx);
 
-        assertThat(state.getAcceptanceCriteria())
-                .extracting(Criterion::getId)
-                .containsExactly("cr1");
+        assertThat(state.getAcceptanceCriteria()).extracting(Criterion::getId).containsExactly("cr1");
     }
 
     @Test
@@ -135,9 +129,7 @@ class ConfirmingPhaseTest {
 
         phase.execute(state, process, ctx);
 
-        assertThat(state.getAcceptanceCriteria())
-                .extracting(Criterion::getId)
-                .containsExactly("cr1", "cr2", "cr3");
+        assertThat(state.getAcceptanceCriteria()).extracting(Criterion::getId).containsExactly("cr1", "cr2", "cr3");
         assertThat(state.getValidationReport())
                 .filteredOn(c -> "low-confidence-criterion-dropped".equals(c.getRule()))
                 .isEmpty();
@@ -150,9 +142,7 @@ class ConfirmingPhaseTest {
                 .confirmationThreshold(0.85)
                 .goal(FramedGoal.builder()
                         .framed("essay")
-                        .statedCriteria(List.of(
-                                stated("cr1", "a"),
-                                stated("cr2", "b")))
+                        .statedCriteria(List.of(stated("cr1", "a"), stated("cr2", "b")))
                         .assumedCriteria(List.of())
                         .build())
                 .build();
@@ -167,15 +157,11 @@ class ConfirmingPhaseTest {
 
     @Test
     void missingGoal_failsWithFailureReason() {
-        ArchitectState state = ArchitectState.builder()
-                .runId("run1")
-                .goal(null)
-                .build();
+        ArchitectState state = ArchitectState.builder().runId("run1").goal(null).build();
 
         phase.execute(state, process, ctx);
 
-        assertThat(state.getFailureReason())
-                .contains("CONFIRMING entered without a FramedGoal");
+        assertThat(state.getFailureReason()).contains("CONFIRMING entered without a FramedGoal");
         assertThat(state.getAcceptanceCriteria()).isEmpty();
     }
 
@@ -223,27 +209,25 @@ class ConfirmingPhaseTest {
 
         // Mutate the goal as if FRAMING re-prompted with a new
         // shape, then re-run CONFIRMING.
-        state.getGoal().setStatedCriteria(List.of(
-                stated("cr2", "different"), stated("cr3", "another")));
+        state.getGoal().setStatedCriteria(List.of(stated("cr2", "different"), stated("cr3", "another")));
         phase.execute(state, process, ctx);
 
-        assertThat(state.getAcceptanceCriteria())
-                .extracting(Criterion::getId)
-                .containsExactly("cr2", "cr3");
+        assertThat(state.getAcceptanceCriteria()).extracting(Criterion::getId).containsExactly("cr2", "cr3");
     }
 
     private static Criterion stated(String id, String text) {
         return Criterion.builder()
-                .id(id).text(text)
+                .id(id)
+                .text(text)
                 .origin(CriterionOrigin.USER_STATED)
                 .confidence(1.0)
                 .build();
     }
 
-    private static Criterion assumed(
-            String id, String text, double conf, String rationaleId) {
+    private static Criterion assumed(String id, String text, double conf, String rationaleId) {
         return Criterion.builder()
-                .id(id).text(text)
+                .id(id)
+                .text(text)
                 .origin(CriterionOrigin.INFERRED_CONVENTION)
                 .confidence(conf)
                 .rationaleId(rationaleId)

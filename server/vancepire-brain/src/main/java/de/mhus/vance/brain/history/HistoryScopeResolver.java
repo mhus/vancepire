@@ -26,9 +26,7 @@ public final class HistoryScopeResolver {
     private HistoryScopeResolver() {}
 
     public static Set<String> resolve(
-            String scope,
-            ToolInvocationContext ctx,
-            ThinkProcessService thinkProcessService) {
+            String scope, ToolInvocationContext ctx, ThinkProcessService thinkProcessService) {
         if (ctx.processId() == null || ctx.processId().isBlank()) {
             return Set.of();
         }
@@ -36,8 +34,7 @@ public final class HistoryScopeResolver {
             case HistorySearchTool.SCOPE_PROCESS:
                 return Set.of(ctx.processId());
             case HistorySearchTool.SCOPE_CHILDREN:
-                Set<String> descendants =
-                        thinkProcessService.findDescendantIds(ctx.processId());
+                Set<String> descendants = thinkProcessService.findDescendantIds(ctx.processId());
                 if (descendants.isEmpty()) {
                     // Process row vanished mid-call — fall back to self
                     // so the caller still sees its own history.
@@ -65,8 +62,7 @@ public final class HistoryScopeResolver {
                     return Set.of(ctx.processId());
                 }
                 Set<String> sessionIds = new LinkedHashSet<>();
-                for (ThinkProcessDocument p :
-                        thinkProcessService.findBySession(ctx.tenantId(), ctx.sessionId())) {
+                for (ThinkProcessDocument p : thinkProcessService.findBySession(ctx.tenantId(), ctx.sessionId())) {
                     if (p.getId() != null) sessionIds.add(p.getId());
                 }
                 // Always include caller, even if the lookup returned an

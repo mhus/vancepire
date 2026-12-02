@@ -32,7 +32,8 @@ class ProcessSteerHandlerIdeContextTest {
 
         String rendered = ProcessSteerHandler.renderIdeContext(ctx);
 
-        assertThat(rendered).contains("<ide-at-mention file=\"/abs/Foo.java\"")
+        assertThat(rendered)
+                .contains("<ide-at-mention file=\"/abs/Foo.java\"")
                 .contains("lineStart=\"5\"")
                 .contains("lineEnd=\"13\"")
                 .endsWith("\n");
@@ -46,27 +47,41 @@ class ProcessSteerHandlerIdeContextTest {
 
         String rendered = ProcessSteerHandler.renderIdeContext(ctx);
 
-        assertThat(rendered).contains("<ide-at-mention file=\"/abs/Foo.java\"/>")
+        assertThat(rendered)
+                .contains("<ide-at-mention file=\"/abs/Foo.java\"/>")
                 .doesNotContain("lineStart");
     }
 
     @Test
     void renderIdeContext_bothFieldsSet_rendersBothTags() {
         IdeContext ctx = IdeContext.builder()
-                .atMention(IdeFileRange.builder().filePath("/abs/Foo.java").lineStart(1).lineEnd(2).build())
-                .currentSelection(IdeFileRange.builder().filePath("/abs/Bar.java").lineStart(7).lineEnd(7).build())
+                .atMention(IdeFileRange.builder()
+                        .filePath("/abs/Foo.java")
+                        .lineStart(1)
+                        .lineEnd(2)
+                        .build())
+                .currentSelection(IdeFileRange.builder()
+                        .filePath("/abs/Bar.java")
+                        .lineStart(7)
+                        .lineEnd(7)
+                        .build())
                 .build();
 
         String rendered = ProcessSteerHandler.renderIdeContext(ctx);
 
-        assertThat(rendered).contains("<ide-at-mention file=\"/abs/Foo.java\"")
+        assertThat(rendered)
+                .contains("<ide-at-mention file=\"/abs/Foo.java\"")
                 .contains("<ide-selection file=\"/abs/Bar.java\"");
     }
 
     @Test
     void renderIdeContext_blankFilePath_skipped() {
         IdeContext ctx = IdeContext.builder()
-                .currentSelection(IdeFileRange.builder().filePath("").lineStart(1).lineEnd(2).build())
+                .currentSelection(IdeFileRange.builder()
+                        .filePath("")
+                        .lineStart(1)
+                        .lineEnd(2)
+                        .build())
                 .build();
 
         assertThat(ProcessSteerHandler.renderIdeContext(ctx)).isEmpty();
@@ -75,7 +90,9 @@ class ProcessSteerHandlerIdeContextTest {
     @Test
     void renderIdeContext_filePathWithSpecialChars_escapesAttr() {
         IdeContext ctx = IdeContext.builder()
-                .atMention(IdeFileRange.builder().filePath("/x/<weird>&\"quoted\".md").build())
+                .atMention(IdeFileRange.builder()
+                        .filePath("/x/<weird>&\"quoted\".md")
+                        .build())
                 .build();
 
         String rendered = ProcessSteerHandler.renderIdeContext(ctx);

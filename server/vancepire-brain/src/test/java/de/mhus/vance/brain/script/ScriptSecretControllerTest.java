@@ -35,8 +35,7 @@ class ScriptSecretControllerTest {
 
     private static VanceJwtClaims scriptRunClaims() {
         return VanceJwtClaims.scriptRun(
-                "wile.coyote", "acme", Instant.now(), Instant.now().plusSeconds(3600),
-                RUN, "instant-hole", "s-1");
+                "wile.coyote", "acme", Instant.now(), Instant.now().plusSeconds(3600), RUN, "instant-hole", "s-1");
     }
 
     @BeforeEach
@@ -77,7 +76,8 @@ class ScriptSecretControllerTest {
     @Test
     void getSecret_blankRef_isBadRequest() {
         assertThatThrownBy(() -> controller.getSecret("acme", "  ", request))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
+                .isInstanceOfSatisfying(
+                        ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     }
 
@@ -86,7 +86,8 @@ class ScriptSecretControllerTest {
         when(request.getAttribute(AccessFilterBase.ATTR_CLAIMS)).thenReturn(null);
 
         assertThatThrownBy(() -> controller.getSecret("acme", "vault:k", request))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
+                .isInstanceOfSatisfying(
+                        ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
 }

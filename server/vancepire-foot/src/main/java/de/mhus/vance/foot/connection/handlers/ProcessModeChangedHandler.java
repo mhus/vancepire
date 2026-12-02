@@ -10,7 +10,6 @@ import de.mhus.vance.foot.ui.PlanModeState;
 import de.mhus.vance.foot.ui.StreamingDisplay;
 import de.mhus.vance.foot.ui.Verbosity;
 import org.jline.utils.AttributedString;
-import org.jline.utils.AttributedStringBuilder;
 import org.jline.utils.AttributedStyle;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -38,10 +37,8 @@ public class ProcessModeChangedHandler implements MessageHandler {
     private final PlanModeState planMode;
     private final ObjectMapper json = JsonMapper.builder().build();
 
-    public ProcessModeChangedHandler(ChatTerminal terminal,
-                                     StreamingDisplay streaming,
-                                     PlanModeState planMode,
-                                     ColorResolver colorResolver) {
+    public ProcessModeChangedHandler(
+            ChatTerminal terminal, StreamingDisplay streaming, PlanModeState planMode, ColorResolver colorResolver) {
         this.terminal = terminal;
         this.streaming = streaming;
         this.planMode = planMode;
@@ -55,31 +52,26 @@ public class ProcessModeChangedHandler implements MessageHandler {
 
     @Override
     public void handle(WebSocketEnvelope envelope) {
-        ProcessModeChangedNotification msg = json.convertValue(
-                envelope.getData(), ProcessModeChangedNotification.class);
+        ProcessModeChangedNotification msg =
+                json.convertValue(envelope.getData(), ProcessModeChangedNotification.class);
         if (msg == null || msg.getNewMode() == null) return;
 
         // Don't render the no-op transitions (NORMAL ↔ NORMAL) — only
         // the actual mode-change lines.
         if (msg.getOldMode() == msg.getNewMode()) return;
 
-        String name = msg.getProcessName() == null || msg.getProcessName().isBlank()
-                ? "process"
-                : msg.getProcessName();
+        String name = msg.getProcessName() == null || msg.getProcessName().isBlank() ? "process" : msg.getProcessName();
         // State update first so the StatusBar repaint that lands inside
         // setMode() reflects the new mode (and clears todos when we hit
         // NORMAL) before the audit-trail line is written.
         planMode.setMode(name, msg.getNewMode());
 
         streaming.suspend();
-        String text = String.format("[mode] %s · %s → %s",
-                name, msg.getOldMode(), msg.getNewMode());
+        String text = String.format("[mode] %s · %s → %s", name, msg.getOldMode(), msg.getNewMode());
         terminal.printlnStyled(Verbosity.INFO, dim(text));
     }
 
     private AttributedString dim(String text) {
-        return ColorResolver.styled(dimStyle)
-                .append(text)
-                .toAttributedString();
+        return ColorResolver.styled(dimStyle).append(text).toAttributedString();
     }
 }

@@ -113,8 +113,7 @@ class RoleRequestToolsTest {
                 .request(
                         TENANT,
                         RoleRequestOperation.GRANT,
-                        RoleRequestService.Target.projectGrant(
-                                "test1", SUBJECT, ProjectRole.MEMBER),
+                        RoleRequestService.Target.projectGrant("test1", SUBJECT, ProjectRole.MEMBER),
                         "worker needs access",
                         "road.runner",
                         "proc-1");
@@ -235,8 +234,7 @@ class RoleRequestToolsTest {
                 .request(
                         eq(TENANT),
                         eq(RoleRequestOperation.REVOKE),
-                        eq(RoleRequestService.Target.revoke(
-                                RoleScopeType.PROJECT, "test1", SUBJECT)),
+                        eq(RoleRequestService.Target.revoke(RoleScopeType.PROJECT, "test1", SUBJECT)),
                         any(),
                         any(),
                         any());

@@ -84,11 +84,9 @@ final class DeferredOutput {
      */
     static String marker(int count, int dropped) {
         StringBuilder sb = new StringBuilder("— ");
-        sb.append(count).append(count == 1 ? " line" : " lines")
-          .append(" arrived while the fullscreen UI was open");
+        sb.append(count).append(count == 1 ? " line" : " lines").append(" arrived while the fullscreen UI was open");
         if (dropped > 0) {
-            sb.append(" (").append(dropped)
-              .append(dropped == 1 ? " older line dropped)" : " older lines dropped)");
+            sb.append(" (").append(dropped).append(dropped == 1 ? " older line dropped)" : " older lines dropped)");
         }
         return sb.append(" —").toString();
     }

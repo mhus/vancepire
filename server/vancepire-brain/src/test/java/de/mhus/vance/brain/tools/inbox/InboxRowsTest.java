@@ -35,15 +35,18 @@ class InboxRowsTest {
 
     private static MaximegalonMessage message(String id, String body) {
         return MaximegalonMessage.builder()
-                .id(id).authorUserId("road.runner").body(body).build();
+                .id(id)
+                .authorUserId("road.runner")
+                .body(body)
+                .build();
     }
 
     @Test
     void thread_effectType_isReducedToABoolean() {
         // The type name of a server effect is, to a model, an invitation to
         // trigger it — and there is no tool that could.
-        Map<String, Object> out = InboxRows.thread(
-                thread().effectType("permission-request").build(), List.of(), 0, 0);
+        Map<String, Object> out =
+                InboxRows.thread(thread().effectType("permission-request").build(), List.of(), 0, 0);
 
         assertThat(out.get("hasEffect")).isEqualTo(true);
         assertThat(out).doesNotContainKey("effectType");
@@ -79,8 +82,8 @@ class InboxRowsTest {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("title", "raw\n\nfrom payload");
 
-        Map<String, Object> out = InboxRows.thread(
-                thread().title("Deploy?").payload(payload).build(), List.of(), 0, 0);
+        Map<String, Object> out =
+                InboxRows.thread(thread().title("Deploy?").payload(payload).build(), List.of(), 0, 0);
 
         assertThat(out.get("title")).isEqualTo("Deploy?");
     }
@@ -90,8 +93,7 @@ class InboxRowsTest {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("proposed", "x".repeat(5000));
 
-        Map<String, Object> out = InboxRows.thread(
-                thread().payload(payload).build(), List.of(), 0, 0);
+        Map<String, Object> out = InboxRows.thread(thread().payload(payload).build(), List.of(), 0, 0);
 
         @SuppressWarnings("unchecked")
         Map<String, Object> shaped = (Map<String, Object>) out.get("payload");
@@ -102,8 +104,7 @@ class InboxRowsTest {
     void clamp_collapsesWhitespaceAndMarksTheCut() {
         String body = "line one\n\n\nline two " + "y".repeat(6000);
 
-        Map<String, Object> out = InboxRows.thread(
-                thread().body(body).build(), List.of(), 0, 0);
+        Map<String, Object> out = InboxRows.thread(thread().body(body).build(), List.of(), 0, 0);
 
         String shaped = (String) out.get("body");
         assertThat(shaped).doesNotContain("\n").endsWith("…");
@@ -112,8 +113,8 @@ class InboxRowsTest {
 
     @Test
     void listRow_carriesUnreadAndMessageCount_butNoBody() {
-        Map<String, Object> row = InboxRows.listRow(
-                thread().body("the long question").build(), true, 3);
+        Map<String, Object> row =
+                InboxRows.listRow(thread().body("the long question").build(), true, 3);
 
         assertThat(row.get("unread")).isEqualTo(true);
         assertThat(row.get("messageCount")).isEqualTo(3);

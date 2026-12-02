@@ -89,15 +89,7 @@ public final class RestApiPackBuilder {
             String desc = pickDescription(op);
             String hint = op.summary() != null && !op.summary().isBlank() ? op.summary() : desc;
             out.add(new RestEndpointTool(
-                    fullName,
-                    desc,
-                    labels,
-                    deferred,
-                    input.primary(),
-                    hint,
-                    op,
-                    invoker,
-                    input.name()));
+                    fullName, desc, labels, deferred, input.primary(), hint, op, invoker, input.name()));
         }
         return List.copyOf(out);
     }

@@ -13,8 +13,7 @@ import org.junit.jupiter.api.Test;
  */
 class SecretReferenceKeyPolicyTest {
 
-    private final SecretReferenceKeyPolicy policy =
-            new SecretReferenceKeyPolicy("ai.provider.*,vault.*");
+    private final SecretReferenceKeyPolicy policy = new SecretReferenceKeyPolicy("ai.provider.*,vault.*");
 
     @Test
     void defaultPatterns_coverTheKeysCompiledCodeOwns() {
@@ -38,8 +37,7 @@ class SecretReferenceKeyPolicyTest {
                 .isInstanceOf(SecretAccessDeniedException.class)
                 .hasMessageContaining("ai.provider.openai.apiKey");
 
-        assertThatCode(() -> policy.requireReferenceReadable("smtp.password"))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> policy.requireReferenceReadable("smtp.password")).doesNotThrowAnyException();
     }
 
     @Test

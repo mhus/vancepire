@@ -93,8 +93,7 @@ public class SleepInhibitor implements BusyListener {
     }
 
     /** Test seam: inject a fake {@link Hold} and a deterministic scheduler. */
-    SleepInhibitor(boolean enabled, long lingerMillis, Hold hold,
-                   ScheduledExecutorService scheduler) {
+    SleepInhibitor(boolean enabled, long lingerMillis, Hold hold, ScheduledExecutorService scheduler) {
         this.enabled = enabled;
         this.lingerMillis = lingerMillis;
         this.hold = hold;
@@ -104,15 +103,15 @@ public class SleepInhibitor implements BusyListener {
     @Override
     public synchronized void onBusyStart() {
         if (!enabled) return;
-        cancelPendingRelease();   // work resumed inside the linger window — keep the inhibitor
-        hold.acquire();           // no-op if already held
+        cancelPendingRelease(); // work resumed inside the linger window — keep the inhibitor
+        hold.acquire(); // no-op if already held
     }
 
     @Override
     public synchronized void onBusyEnd() {
         if (!enabled) return;
         if (!hold.isHeld()) return;
-        scheduleRelease();        // linger before actually letting go
+        scheduleRelease(); // linger before actually letting go
     }
 
     @PreDestroy
@@ -125,19 +124,18 @@ public class SleepInhibitor implements BusyListener {
     private synchronized void scheduleRelease() {
         long seq = ++releaseSeq;
         if (pendingRelease != null) pendingRelease.cancel(false);
-        pendingRelease = scheduler.schedule(
-                () -> lingerElapsed(seq), lingerMillis, TimeUnit.MILLISECONDS);
+        pendingRelease = scheduler.schedule(() -> lingerElapsed(seq), lingerMillis, TimeUnit.MILLISECONDS);
         log.trace("sleep-guard: release scheduled in {}ms", lingerMillis);
     }
 
     private synchronized void lingerElapsed(long seq) {
-        if (seq != releaseSeq) return;   // superseded by newer activity
+        if (seq != releaseSeq) return; // superseded by newer activity
         pendingRelease = null;
         hold.release();
     }
 
     private synchronized void cancelPendingRelease() {
-        releaseSeq++;                    // invalidate any in-flight release task
+        releaseSeq++; // invalidate any in-flight release task
         if (pendingRelease != null) {
             pendingRelease.cancel(false);
             pendingRelease = null;
@@ -221,12 +219,16 @@ public class SleepInhibitor implements BusyListener {
         if (os.contains("nux") || os.contains("nix")) {
             // Hold an idle:sleep lock for as long as the child lives; the
             // child ends the instant foot's pid disappears.
-            return List.of("systemd-inhibit",
+            return List.of(
+                    "systemd-inhibit",
                     "--what=idle:sleep",
                     "--who=vance-foot",
                     "--why=Vancepire agent is working",
                     "--mode=block",
-                    "tail", "--pid=" + pid, "-f", "/dev/null");
+                    "tail",
+                    "--pid=" + pid,
+                    "-f",
+                    "/dev/null");
         }
         if (os.contains("win")) {
             // Set the ES_SYSTEM_REQUIRED flag (kernel resets it when this
@@ -238,8 +240,7 @@ public class SleepInhibitor implements BusyListener {
                     + "$s::SetThreadExecutionState(0x80000001);"
                     + "while(Get-Process -Id " + pid + " -ErrorAction SilentlyContinue)"
                     + "{Start-Sleep -Seconds 5}";
-            return List.of("powershell", "-NoProfile", "-NonInteractive",
-                    "-WindowStyle", "Hidden", "-Command", ps);
+            return List.of("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps);
         }
         return null;
     }

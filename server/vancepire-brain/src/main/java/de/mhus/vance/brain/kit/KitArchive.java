@@ -15,8 +15,7 @@ import java.util.zip.ZipInputStream;
  */
 final class KitArchive {
 
-    private KitArchive() {
-    }
+    private KitArchive() {}
 
     /**
      * Ceiling on what one kit archive may expand to. A kit is a bundle of
@@ -50,8 +49,7 @@ final class KitArchive {
         while ((entry = zip.getNextEntry()) != null) {
             if (entry.isDirectory()) continue;
             if (++entries > MAX_ENTRIES) {
-                throw new IOException("kit archive has more than " + MAX_ENTRIES
-                        + " entries — refusing to unpack it");
+                throw new IOException("kit archive has more than " + MAX_ENTRIES + " entries — refusing to unpack it");
             }
             Path destination = resolveInside(root, entry.getName());
             Files.createDirectories(destination.getParent());
@@ -60,8 +58,8 @@ final class KitArchive {
                 while ((read = zip.read(buffer)) > 0) {
                     written += read;
                     if (written > MAX_UNPACKED_BYTES) {
-                        throw new IOException("kit archive expands beyond "
-                                + MAX_UNPACKED_BYTES + " bytes — refusing to unpack it");
+                        throw new IOException(
+                                "kit archive expands beyond " + MAX_UNPACKED_BYTES + " bytes — refusing to unpack it");
                     }
                     out.write(buffer, 0, read);
                 }
@@ -81,8 +79,7 @@ final class KitArchive {
         Path base = root.toAbsolutePath().normalize();
         Path resolved = base.resolve(relative).normalize();
         if (!resolved.startsWith(base)) {
-            throw new IOException("'" + relative
-                    + "' would be written outside the target directory");
+            throw new IOException("'" + relative + "' would be written outside the target directory");
         }
         return resolved;
     }

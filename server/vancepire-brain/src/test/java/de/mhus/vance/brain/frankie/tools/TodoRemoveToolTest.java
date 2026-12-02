@@ -43,12 +43,14 @@ class TodoRemoveToolTest {
         when(thinkProcessService.removeTodos(eq(PROC_ID), any())).thenReturn(2);
         ThinkProcessDocument refreshed = new ThinkProcessDocument();
         refreshed.setId(PROC_ID);
-        refreshed.setTodos(List.of(
-                TodoItem.builder().id("1").status(TodoStatus.PENDING).content("a").build()));
+        refreshed.setTodos(List.of(TodoItem.builder()
+                .id("1")
+                .status(TodoStatus.PENDING)
+                .content("a")
+                .build()));
         when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(refreshed));
 
-        Map<String, Object> out = tool.invoke(Map.of(
-                "ids", List.of("3", "5")), ctxFor(PROC_ID));
+        Map<String, Object> out = tool.invoke(Map.of("ids", List.of("3", "5")), ctxFor(PROC_ID));
 
         assertThat(out).containsEntry("ok", true);
         assertThat(out).containsEntry("removed", 2);
@@ -61,8 +63,7 @@ class TodoRemoveToolTest {
     @Test
     void skipsNonStringEntries() {
         when(thinkProcessService.removeTodos(eq(PROC_ID), any())).thenReturn(1);
-        when(thinkProcessService.findById(PROC_ID))
-                .thenReturn(Optional.of(new ThinkProcessDocument()));
+        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(new ThinkProcessDocument()));
 
         tool.invoke(Map.of("ids", List.of("3", 42, "", "5")), ctxFor(PROC_ID));
 
@@ -75,8 +76,7 @@ class TodoRemoveToolTest {
     void zeroRemoved_skipsEmit() {
         when(thinkProcessService.removeTodos(eq(PROC_ID), any())).thenReturn(0);
 
-        Map<String, Object> out = tool.invoke(Map.of(
-                "ids", List.of("nope")), ctxFor(PROC_ID));
+        Map<String, Object> out = tool.invoke(Map.of("ids", List.of("nope")), ctxFor(PROC_ID));
 
         assertThat(out).containsEntry("removed", 0);
         verify(emitter, never()).emitTodosUpdated(any(), any());
@@ -84,8 +84,7 @@ class TodoRemoveToolTest {
 
     @Test
     void requiresProcessScope() {
-        ToolInvocationContext noProc = new ToolInvocationContext(
-                "t", "p", "s", null, "u");
+        ToolInvocationContext noProc = new ToolInvocationContext("t", "p", "s", null, "u");
 
         assertThatThrownBy(() -> tool.invoke(Map.of("ids", List.of()), noProc))
                 .isInstanceOf(ToolException.class)

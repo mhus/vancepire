@@ -2,8 +2,8 @@ package de.mhus.vance.brain.eddie.plan;
 
 import de.mhus.vance.api.thinkprocess.TodoItem;
 import de.mhus.vance.api.thinkprocess.TodosUpdatedNotification;
-import de.mhus.vance.shared.thinkprocess.WorkerLinkSnapshot;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
+import de.mhus.vance.shared.thinkprocess.WorkerLinkSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;

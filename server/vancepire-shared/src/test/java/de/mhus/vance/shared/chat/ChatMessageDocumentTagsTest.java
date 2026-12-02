@@ -57,20 +57,23 @@ class ChatMessageDocumentTagsTest {
                 .build();
 
         assertThat(doc.getTags())
-                .containsExactly(
-                        "TOOL_CALL:client_file_edit",
-                        "FILE_EDIT",
-                        "RESOURCE:CLIENT_FILE:/abs/path/Foo.java");
+                .containsExactly("TOOL_CALL:client_file_edit", "FILE_EDIT", "RESOURCE:CLIENT_FILE:/abs/path/Foo.java");
     }
 
     @Test
     void instancesWithDifferentTagSets_areNotEqual() {
         ChatMessageDocument a = ChatMessageDocument.builder()
-                .tenantId("t").sessionId("s").thinkProcessId("p").content("hi")
+                .tenantId("t")
+                .sessionId("s")
+                .thinkProcessId("p")
+                .content("hi")
                 .tags(new LinkedHashSet<>(Set.of("FILE_EDIT")))
                 .build();
         ChatMessageDocument b = ChatMessageDocument.builder()
-                .tenantId("t").sessionId("s").thinkProcessId("p").content("hi")
+                .tenantId("t")
+                .sessionId("s")
+                .thinkProcessId("p")
+                .content("hi")
                 .tags(new LinkedHashSet<>(Set.of("DOC_EDIT")))
                 .build();
 

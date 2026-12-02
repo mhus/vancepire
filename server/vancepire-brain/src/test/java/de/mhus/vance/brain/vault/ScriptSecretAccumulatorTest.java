@@ -18,8 +18,7 @@ class ScriptSecretAccumulatorTest {
         ScriptSecretAccumulator.record("r1", "s3cr3t");
         ScriptSecretAccumulator.record("r1", "other-value");
 
-        assertThat(ScriptSecretAccumulator.peek("r1"))
-                .containsExactlyInAnyOrder("s3cr3t", "other-value");
+        assertThat(ScriptSecretAccumulator.peek("r1")).containsExactlyInAnyOrder("s3cr3t", "other-value");
     }
 
     @Test

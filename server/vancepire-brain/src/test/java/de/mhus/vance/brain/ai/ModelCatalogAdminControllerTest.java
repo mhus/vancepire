@@ -42,8 +42,7 @@ class ModelCatalogAdminControllerTest {
         discoveryService = mock(ModelDiscoveryService.class);
         authority = mock(RequestAuthority.class);
         observedToolLimits = new de.mhus.vance.brain.tools.budget.ObservedToolLimitRegistry();
-        controller = new ModelCatalogAdminController(
-                catalog, discoveryService, observedToolLimits, authority);
+        controller = new ModelCatalogAdminController(catalog, discoveryService, observedToolLimits, authority);
         request = mock(HttpServletRequest.class);
     }
 
@@ -51,9 +50,7 @@ class ModelCatalogAdminControllerTest {
     void refresh_enforces_admin_authority_on_tenant() {
         controller.refresh(TENANT, request);
 
-        verify(authority).enforce(eq(request),
-                eq(new Resource.Tenant(TENANT)),
-                eq(Action.ADMIN));
+        verify(authority).enforce(eq(request), eq(new Resource.Tenant(TENANT)), eq(Action.ADMIN));
     }
 
     @Test
@@ -63,14 +60,11 @@ class ModelCatalogAdminControllerTest {
         // server restarts. This is the way back.
         observedToolLimits.learnFrom("openai:gpt-x", "maximum length 128", 163);
 
-        ModelCatalogAdminController.ForgetToolLimitsResult result =
-                controller.forgetToolLimits(TENANT, request);
+        ModelCatalogAdminController.ForgetToolLimitsResult result = controller.forgetToolLimits(TENANT, request);
 
         assertThat(result.forgotten()).isEqualTo(1);
         assertThat(observedToolLimits.observedFor("openai:gpt-x")).isEmpty();
-        verify(authority).enforce(eq(request),
-                eq(new Resource.Tenant(TENANT)),
-                eq(Action.ADMIN));
+        verify(authority).enforce(eq(request), eq(new Resource.Tenant(TENANT)), eq(Action.ADMIN));
     }
 
     @Test

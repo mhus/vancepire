@@ -36,13 +36,13 @@ class VogonIntakeTest {
 
     @SuppressWarnings("unchecked")
     private final ObjectProvider<LightLlmService> lightLlmProvider = mock(ObjectProvider.class);
+
     private final LightLlmService lightLlm = mock(LightLlmService.class);
     private final MagratheaWorkflowLoader workflowLoader = mock(MagratheaWorkflowLoader.class);
     private final de.mhus.vance.shared.document.DocumentService documentService =
             mock(de.mhus.vance.shared.document.DocumentService.class);
 
-    private final VogonIntake intake =
-            new VogonIntake(lightLlmProvider, workflowLoader, documentService);
+    private final VogonIntake intake = new VogonIntake(lightLlmProvider, workflowLoader, documentService);
 
     private static ResolvedMagratheaWorkflow plan() {
         return MagratheaWorkflowLoader.parseYaml("release", PLAN_YAML);
@@ -59,8 +59,8 @@ class VogonIntakeTest {
     void allRequiredParamsGiven_noModelCall() {
         when(lightLlmProvider.getIfAvailable()).thenReturn(lightLlm);
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", plan(), "release",
-                Map.of("version", "1.0.0"), "release version 1.0.0", null);
+        VogonIntake.Outcome out =
+                intake.resolve("t", "p", plan(), "release", Map.of("version", "1.0.0"), "release version 1.0.0", null);
 
         assertThat(out.params()).containsEntry("version", "1.0.0");
         assertThat(out.derivedKeys()).isEmpty();
@@ -71,8 +71,7 @@ class VogonIntakeTest {
     void missingRequiredParam_isReadOutOfTheText() {
         llmAvailable(Map.of("version", "1.0.0"));
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", plan(), "release",
-                Map.of(), "release version 1.0.0", null);
+        VogonIntake.Outcome out = intake.resolve("t", "p", plan(), "release", Map.of(), "release version 1.0.0", null);
 
         assertThat(out.params()).containsEntry("version", "1.0.0");
         assertThat(out.derivedKeys()).containsExactly("version");
@@ -84,8 +83,8 @@ class VogonIntakeTest {
         // The caller was specific; a reading of prose must not override it.
         llmAvailable(Map.of("version", "9.9.9"));
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", plan(), "release",
-                Map.of("version", "1.0.0"), "release version 9.9.9", null);
+        VogonIntake.Outcome out =
+                intake.resolve("t", "p", plan(), "release", Map.of("version", "1.0.0"), "release version 9.9.9", null);
 
         assertThat(out.params()).containsEntry("version", "1.0.0");
     }
@@ -94,8 +93,8 @@ class VogonIntakeTest {
     void intakeNone_neverCallsTheModel() {
         when(lightLlmProvider.getIfAvailable()).thenReturn(lightLlm);
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", plan(), "release",
-                Map.of(), "release version 1.0.0", VogonIntake.INTAKE_NONE);
+        VogonIntake.Outcome out =
+                intake.resolve("t", "p", plan(), "release", Map.of(), "release version 1.0.0", VogonIntake.INTAKE_NONE);
 
         assertThat(out.params()).isEmpty();
         verify(lightLlm, never()).callForJson(any());
@@ -105,8 +104,7 @@ class VogonIntakeTest {
     void noTaskText_leavesTheGapForTheStartPathToReport() {
         when(lightLlmProvider.getIfAvailable()).thenReturn(lightLlm);
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", plan(), "release",
-                Map.of(), null, null);
+        VogonIntake.Outcome out = intake.resolve("t", "p", plan(), "release", Map.of(), null, null);
 
         assertThat(out.params()).isEmpty();
         verify(lightLlm, never()).callForJson(any());
@@ -117,8 +115,7 @@ class VogonIntakeTest {
         when(lightLlmProvider.getIfAvailable()).thenReturn(lightLlm);
         when(lightLlm.callForJson(any())).thenThrow(new IllegalStateException("model down"));
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", plan(), "release",
-                Map.of(), "release version 1.0.0", null);
+        VogonIntake.Outcome out = intake.resolve("t", "p", plan(), "release", Map.of(), "release version 1.0.0", null);
 
         // Nothing derived — the start path reports the missing field by name,
         // which is a better error than "the model was unavailable".
@@ -134,17 +131,13 @@ class VogonIntakeTest {
         // the plan the first call picks. Without the second, naming the
         // plan in prose — what the bare vogon recipe asks people to do —
         // resolves the plan and then fails the start on 'version'.
-        when(workflowLoader.listAll(any(), any())).thenReturn(List.of(
-                MagratheaWorkflowLoader.parseYaml("release", PLAN_YAML)));
-        when(workflowLoader.load("t", "p", "release"))
-                .thenReturn(java.util.Optional.of(plan()));
+        when(workflowLoader.listAll(any(), any()))
+                .thenReturn(List.of(MagratheaWorkflowLoader.parseYaml("release", PLAN_YAML)));
+        when(workflowLoader.load("t", "p", "release")).thenReturn(java.util.Optional.of(plan()));
         when(lightLlmProvider.getIfAvailable()).thenReturn(lightLlm);
-        when(lightLlm.callForJson(any()))
-                .thenReturn(Map.of("plan", "release"))
-                .thenReturn(Map.of("version", "1.0.0"));
+        when(lightLlm.callForJson(any())).thenReturn(Map.of("plan", "release")).thenReturn(Map.of("version", "1.0.0"));
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", null, null,
-                Map.of(), "please release 1.0.0", null);
+        VogonIntake.Outcome out = intake.resolve("t", "p", null, null, Map.of(), "please release 1.0.0", null);
 
         assertThat(out.planName()).isEqualTo("release");
         assertThat(out.params()).containsEntry("version", "1.0.0");
@@ -153,14 +146,13 @@ class VogonIntakeTest {
 
     @Test
     void aPlanThatNeedsNothing_costsNoSecondCall() {
-        when(workflowLoader.listAll(any(), any())).thenReturn(List.of(
-                MagratheaWorkflowLoader.parseYaml("release", PLAN_YAML)));
-        when(workflowLoader.load("t", "p", "release"))
-                .thenReturn(java.util.Optional.of(plan()));
+        when(workflowLoader.listAll(any(), any()))
+                .thenReturn(List.of(MagratheaWorkflowLoader.parseYaml("release", PLAN_YAML)));
+        when(workflowLoader.load("t", "p", "release")).thenReturn(java.util.Optional.of(plan()));
         llmAvailable(Map.of("plan", "release"));
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", null, null,
-                Map.of("version", "1.0.0"), "please do a release", null);
+        VogonIntake.Outcome out =
+                intake.resolve("t", "p", null, null, Map.of("version", "1.0.0"), "please do a release", null);
 
         assertThat(out.planName()).isEqualTo("release");
         verify(lightLlm, org.mockito.Mockito.times(1)).callForJson(any());
@@ -170,13 +162,13 @@ class VogonIntakeTest {
 
     @Test
     void whenNoPlanIsNamed_theChoiceIsAnEnumOverPlansThatExist() {
-        when(workflowLoader.listAll(any(), any())).thenReturn(List.of(
-                MagratheaWorkflowLoader.parseYaml("release", PLAN_YAML),
-                MagratheaWorkflowLoader.parseYaml("deploy", PLAN_YAML)));
+        when(workflowLoader.listAll(any(), any()))
+                .thenReturn(List.of(
+                        MagratheaWorkflowLoader.parseYaml("release", PLAN_YAML),
+                        MagratheaWorkflowLoader.parseYaml("deploy", PLAN_YAML)));
         llmAvailable(Map.of("plan", "release"));
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", null, null,
-                Map.of(), "please do a release", null);
+        VogonIntake.Outcome out = intake.resolve("t", "p", null, null, Map.of(), "please do a release", null);
 
         assertThat(out.planName()).isEqualTo("release");
         assertThat(out.derivedKeys()).contains("plan");
@@ -204,8 +196,7 @@ class VogonIntakeTest {
         when(lightLlmProvider.getIfAvailable()).thenReturn(lightLlm);
         when(workflowLoader.listAll(any(), any())).thenReturn(List.of(plan()));
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", null, "relase",
-                Map.of(), "please do a release", null);
+        VogonIntake.Outcome out = intake.resolve("t", "p", null, "relase", Map.of(), "please do a release", null);
 
         assertThat(out.planName()).isEqualTo("relase");
         assertThat(out.planPath()).isNull();
@@ -217,8 +208,7 @@ class VogonIntakeTest {
         when(workflowLoader.listAll(any(), any())).thenReturn(List.of());
         when(lightLlmProvider.getIfAvailable()).thenReturn(lightLlm);
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", null, null,
-                Map.of(), "please do a release", null);
+        VogonIntake.Outcome out = intake.resolve("t", "p", null, null, Map.of(), "please do a release", null);
 
         assertThat(out.planName()).isNull();
         verify(lightLlm, never()).callForJson(any());
@@ -232,8 +222,8 @@ class VogonIntakeTest {
         // get it less right, and it would cost a call to do so.
         when(lightLlmProvider.getIfAvailable()).thenReturn(lightLlm);
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", null, null,
-                Map.of(), "starte mal vogon mit dem workflow workflows/helloworld.yaml", null);
+        VogonIntake.Outcome out = intake.resolve(
+                "t", "p", null, null, Map.of(), "starte mal vogon mit dem workflow workflows/helloworld.yaml", null);
 
         assertThat(out.planPath()).isEqualTo("workflows/helloworld.yaml");
         assertThat(out.planName()).isNull();
@@ -244,20 +234,20 @@ class VogonIntakeTest {
     void sentencePunctuationAroundAPathIsTrimmed() {
         when(lightLlmProvider.getIfAvailable()).thenReturn(lightLlm);
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", null, null,
-                Map.of(), "run _vance/workflows/hello.yaml.", null);
+        VogonIntake.Outcome out =
+                intake.resolve("t", "p", null, null, Map.of(), "run _vance/workflows/hello.yaml.", null);
 
         assertThat(out.planPath()).isEqualTo("_vance/workflows/hello.yaml");
     }
 
     @Test
     void aBareNameStillGoesThroughTheEnum() {
-        when(workflowLoader.listAll(any(), any())).thenReturn(List.of(
-                MagratheaWorkflowLoader.parseYaml("helloworld", PLAN_YAML)));
+        when(workflowLoader.listAll(any(), any()))
+                .thenReturn(List.of(MagratheaWorkflowLoader.parseYaml("helloworld", PLAN_YAML)));
         llmAvailable(Map.of("plan", "helloworld"));
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", null, null,
-                Map.of(), "starte mal den workflow helloworld", null);
+        VogonIntake.Outcome out =
+                intake.resolve("t", "p", null, null, Map.of(), "starte mal den workflow helloworld", null);
 
         assertThat(out.planName()).isEqualTo("helloworld");
         assertThat(out.planPath()).isNull();
@@ -267,12 +257,11 @@ class VogonIntakeTest {
     @Test
     void aModelThatAnswersWithAPathIsUnderstoodAnyway() {
         // Right about the plan, wrong about the field — not worth failing on.
-        when(workflowLoader.listAll(any(), any())).thenReturn(List.of(
-                MagratheaWorkflowLoader.parseYaml("helloworld", PLAN_YAML)));
+        when(workflowLoader.listAll(any(), any()))
+                .thenReturn(List.of(MagratheaWorkflowLoader.parseYaml("helloworld", PLAN_YAML)));
         llmAvailable(Map.of("plan", "docs/helloworld.yaml"));
 
-        VogonIntake.Outcome out = intake.resolve("t", "p", null, null,
-                Map.of(), "starte den hello-plan", null);
+        VogonIntake.Outcome out = intake.resolve("t", "p", null, null, Map.of(), "starte den hello-plan", null);
 
         assertThat(out.planPath()).isEqualTo("docs/helloworld.yaml");
         assertThat(out.planName()).isNull();
@@ -292,8 +281,7 @@ class VogonIntakeTest {
 
     @Test
     void missingRequired_ignoresOptionalAndDefaulted() {
-        assertThat(VogonIntake.missingRequired(plan(), Map.of()))
-                .containsExactly("version");
+        assertThat(VogonIntake.missingRequired(plan(), Map.of())).containsExactly("version");
         assertThat(VogonIntake.missingRequired(plan(), Map.of("version", "1.0.0")))
                 .isEmpty();
     }

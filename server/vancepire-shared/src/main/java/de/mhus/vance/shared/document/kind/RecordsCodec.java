@@ -31,8 +31,7 @@ import tools.jackson.databind.ObjectMapper;
 public final class RecordsCodec {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP =
-            new TypeReference<>() {};
+    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP = new TypeReference<>() {};
 
     private RecordsCodec() {
         // utility class
@@ -61,9 +60,11 @@ public final class RecordsCodec {
     private static boolean isMarkdown(@Nullable String mime) {
         return "text/markdown".equals(mime) || "text/x-markdown".equals(mime);
     }
+
     private static boolean isJson(@Nullable String mime) {
         return "application/json".equals(mime);
     }
+
     private static boolean isYaml(@Nullable String mime) {
         return "application/yaml".equals(mime)
                 || "application/x-yaml".equals(mime)
@@ -119,9 +120,8 @@ public final class RecordsCodec {
         }
 
         if (schema.isEmpty()) {
-            throw new KindCodecException(
-                    "Missing or empty schema — `kind: records` requires either a front-matter "
-                            + "`schema: field1, field2, ...` line or a Markdown-table header row.");
+            throw new KindCodecException("Missing or empty schema — `kind: records` requires either a front-matter "
+                    + "`schema: field1, field2, ...` line or a Markdown-table header row.");
         }
 
         return new RecordsDocument(kind.isEmpty() ? "records" : kind, schema, items, extra);
@@ -244,7 +244,10 @@ public final class RecordsCodec {
         out.append("kind: ").append(canonicalKind(doc)).append('\n');
         out.append("schema: ").append(String.join(", ", doc.schema())).append('\n');
         for (Map.Entry<String, Object> e : doc.extra().entrySet()) {
-            out.append(e.getKey()).append(": ").append(stringifyMdExtra(e.getValue())).append('\n');
+            out.append(e.getKey())
+                    .append(": ")
+                    .append(stringifyMdExtra(e.getValue()))
+                    .append('\n');
         }
         out.append(MD_FENCE).append('\n');
         for (RecordsItem item : doc.items()) {
@@ -266,14 +269,15 @@ public final class RecordsCodec {
 
     private static String encodeCsvValue(String value, String fieldHint) {
         if (value.contains("\n") || value.contains("\r")) {
-            throw new KindCodecException(
-                    "Value for \"" + fieldHint + "\" contains a newline — markdown form is single-line per bullet. Use json or yaml instead.");
+            throw new KindCodecException("Value for \"" + fieldHint
+                    + "\" contains a newline — markdown form is single-line per bullet. Use json or yaml instead.");
         }
         if (value.isEmpty()) return "";
         boolean needsQuote = value.indexOf(',') >= 0
                 || value.indexOf('"') >= 0
-                || (!value.isEmpty() && (Character.isWhitespace(value.charAt(0))
-                        || Character.isWhitespace(value.charAt(value.length() - 1))));
+                || (!value.isEmpty()
+                        && (Character.isWhitespace(value.charAt(0))
+                                || Character.isWhitespace(value.charAt(value.length() - 1))));
         if (!needsQuote) return value;
         return "\"" + value.replace("\"", "\"\"") + "\"";
     }
@@ -315,16 +319,20 @@ public final class RecordsCodec {
                 }
                 out.add(buf.toString());
                 while (i < n && line.charAt(i) == ' ') i++;
-                if (i < n && line.charAt(i) == ',') { i++; lastWasComma = true; }
-                else lastWasComma = false;
+                if (i < n && line.charAt(i) == ',') {
+                    i++;
+                    lastWasComma = true;
+                } else lastWasComma = false;
             } else {
                 StringBuilder buf = new StringBuilder();
                 while (i < n && line.charAt(i) != ',') {
                     buf.append(line.charAt(i));
                     i++;
                 }
-                if (i < n && line.charAt(i) == ',') { i++; lastWasComma = true; }
-                else lastWasComma = false;
+                if (i < n && line.charAt(i) == ',') {
+                    i++;
+                    lastWasComma = true;
+                } else lastWasComma = false;
                 out.add(stripTrailingSpaces(buf.toString()));
             }
         }
@@ -419,8 +427,7 @@ public final class RecordsCodec {
         String kind = (kindRaw instanceof String s) ? s : "";
         List<String> schema = promoteSchema(obj.get("schema"));
         if (schema.isEmpty()) {
-            throw new KindCodecException(
-                    "Missing or empty schema — `kind: records` requires a `schema: [...]`");
+            throw new KindCodecException("Missing or empty schema — `kind: records` requires a `schema: [...]`");
         }
         List<RecordsItem> items = promoteItems(obj.get("items"), schema);
         Map<String, Object> extra = new LinkedHashMap<>(obj);

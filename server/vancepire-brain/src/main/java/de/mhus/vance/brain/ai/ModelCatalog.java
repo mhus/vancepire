@@ -139,10 +139,7 @@ public class ModelCatalog {
     }
 
     @Autowired
-    public ModelCatalog(
-            DocumentService documentService,
-            ModelQuirks modelQuirks,
-            TenantModelSource tenantSource) {
+    public ModelCatalog(DocumentService documentService, ModelQuirks modelQuirks, TenantModelSource tenantSource) {
         this.documentService = documentService;
         this.modelQuirks = modelQuirks;
         this.tenantSource = tenantSource;

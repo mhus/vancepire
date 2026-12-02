@@ -39,8 +39,7 @@ class DocumentLockTest {
 
     @Test
     void normalize_multipleRoles_preservedAsIs() {
-        Set<WriterRole> out = DocumentService.normalizeLockedFor(
-                EnumSet.of(WriterRole.USER, WriterRole.KIT));
+        Set<WriterRole> out = DocumentService.normalizeLockedFor(EnumSet.of(WriterRole.USER, WriterRole.KIT));
         assertThat(out).containsExactlyInAnyOrder(WriterRole.USER, WriterRole.KIT);
     }
 
@@ -64,8 +63,7 @@ class DocumentLockTest {
 
     @Test
     void parseInitial_singleValue() {
-        assertThat(DocumentService.parseLockedForInitial("AI"))
-                .containsExactly(WriterRole.AI);
+        assertThat(DocumentService.parseLockedForInitial("AI")).containsExactly(WriterRole.AI);
     }
 
     @Test
@@ -117,15 +115,13 @@ class DocumentLockTest {
 
     @Test
     void writerRoleOf_nullEditorId_mapsToAi() {
-        DocumentService.WriterIdentity id =
-                DocumentService.WriterIdentity.of(null, null, null);
+        DocumentService.WriterIdentity id = DocumentService.WriterIdentity.of(null, null, null);
         assertThat(DocumentService.writerRoleOf(id)).isEqualTo(WriterRole.AI);
     }
 
     @Test
     void writerRoleOf_clientUuid_mapsToUser() {
-        DocumentService.WriterIdentity id =
-                DocumentService.WriterIdentity.of("c0ffee-1234", "alice", "Alice");
+        DocumentService.WriterIdentity id = DocumentService.WriterIdentity.of("c0ffee-1234", "alice", "Alice");
         assertThat(DocumentService.writerRoleOf(id)).isEqualTo(WriterRole.USER);
     }
 
@@ -145,8 +141,7 @@ class DocumentLockTest {
                 new DocumentService.DocumentLockedException(WriterRole.KIT, locked);
 
         assertThat(ex.getBlockedRole()).isEqualTo(WriterRole.KIT);
-        assertThat(ex.getLockedFor())
-                .containsExactlyInAnyOrder(WriterRole.AI, WriterRole.KIT);
+        assertThat(ex.getLockedFor()).containsExactlyInAnyOrder(WriterRole.AI, WriterRole.KIT);
 
         // The exception copies the set defensively — mutating the
         // caller's collection must not change the exception's view.

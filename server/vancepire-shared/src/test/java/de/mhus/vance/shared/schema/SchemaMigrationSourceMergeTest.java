@@ -31,8 +31,7 @@ class SchemaMigrationSourceMergeTest {
                 source("brain", entry("2026-08-12_001"), entry("2026-09-01_001")),
                 source("store", entry("2026-08-20_001")));
 
-        assertThat(service.declaredIds())
-                .containsExactly("2026-08-12_001", "2026-08-20_001", "2026-09-01_001");
+        assertThat(service.declaredIds()).containsExactly("2026-08-12_001", "2026-08-20_001", "2026-09-01_001");
     }
 
     @Test
@@ -56,9 +55,8 @@ class SchemaMigrationSourceMergeTest {
     void theSameIdFromTwoSources_namesBothAndRefuses() {
         // Ids are the version scale. Letting the first one win would mean
         // the other migration never runs and never shows up as pending.
-        assertThatThrownBy(() -> build(
-                source("brain", entry("2026-08-12_001")),
-                source("store", entry("2026-08-12_001"))))
+        assertThatThrownBy(
+                        () -> build(source("brain", entry("2026-08-12_001")), source("store", entry("2026-08-12_001"))))
                 .isInstanceOf(SchemaMigrationException.class)
                 .hasMessageContaining("brain")
                 .hasMessageContaining("store");

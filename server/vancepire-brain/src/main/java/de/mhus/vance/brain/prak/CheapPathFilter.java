@@ -38,9 +38,7 @@ public class CheapPathFilter {
     private final HotPathMarkerDetector markerDetector;
     private final TrivialPatterns trivialPatterns;
 
-    public SpanProfile profile(
-            List<SpanMessage> messages,
-            @org.jspecify.annotations.Nullable String lang) {
+    public SpanProfile profile(List<SpanMessage> messages, @org.jspecify.annotations.Nullable String lang) {
         if (messages.isEmpty()) {
             return new SpanProfile(0, 0, 0, 0, 0, 0, "empty");
         }
@@ -76,8 +74,7 @@ public class CheapPathFilter {
         }
 
         String skipReason = computeSkipReason(
-                messages.size(), approxTokens, substantialUserTurns,
-                markerHits, trivialAcks, selfNarrations);
+                messages.size(), approxTokens, substantialUserTurns, markerHits, trivialAcks, selfNarrations);
 
         return new SpanProfile(
                 messages.size(),
@@ -90,8 +87,12 @@ public class CheapPathFilter {
     }
 
     private static @org.jspecify.annotations.Nullable String computeSkipReason(
-            int messageCount, int approxTokens, int substantialUserTurns,
-            int markerHits, int trivialAcks, int selfNarrations) {
+            int messageCount,
+            int approxTokens,
+            int substantialUserTurns,
+            int markerHits,
+            int trivialAcks,
+            int selfNarrations) {
 
         if (approxTokens < SpanProfile.MIN_TOKEN_COUNT) {
             return "below-token-threshold";
@@ -99,8 +100,7 @@ public class CheapPathFilter {
         // Most specific reason first — every message identifiably ack or
         // self-narration is stronger evidence of "nothing to extract"
         // than the general no-substance case.
-        if (markerHits == 0
-                && (trivialAcks + selfNarrations) == messageCount) {
+        if (markerHits == 0 && (trivialAcks + selfNarrations) == messageCount) {
             return "only-ack-or-narration";
         }
         if (markerHits == 0 && substantialUserTurns == 0) {

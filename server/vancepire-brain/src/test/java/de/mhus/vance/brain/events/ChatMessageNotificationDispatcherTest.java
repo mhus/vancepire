@@ -46,8 +46,7 @@ class ChatMessageNotificationDispatcherTest {
         thinkProcessService = mock(ThinkProcessService.class);
         sender = mock(WebSocketSender.class);
         when(thinkProcessService.findById(any())).thenReturn(Optional.empty());
-        dispatcher = new ChatMessageNotificationDispatcher(
-                registry, thinkProcessService, sender);
+        dispatcher = new ChatMessageNotificationDispatcher(registry, thinkProcessService, sender);
     }
 
     @Test
@@ -55,8 +54,7 @@ class ChatMessageNotificationDispatcherTest {
         WebSocketSession ws = mock(WebSocketSession.class);
         registry.register("s1", "alice", "ed-1", ws, false);
 
-        dispatcher.onChatMessageAppended(new ChatMessageAppendedEvent(
-                userMessage("s1", "alice")));
+        dispatcher.onChatMessageAppended(new ChatMessageAppendedEvent(userMessage("s1", "alice")));
 
         verify(sender, never()).sendNotification(any(), any(), any());
     }
@@ -68,13 +66,10 @@ class ChatMessageNotificationDispatcherTest {
         registry.register("s1", "alice", "ed-1", aliceWs, true);
         registry.register("s1", "bob", "ed-2", bobWs, true);
 
-        dispatcher.onChatMessageAppended(new ChatMessageAppendedEvent(
-                userMessage("s1", "alice")));
+        dispatcher.onChatMessageAppended(new ChatMessageAppendedEvent(userMessage("s1", "alice")));
 
-        verify(sender).sendNotification(eq(aliceWs),
-                eq(MessageType.CHAT_MESSAGE_APPENDED), any());
-        verify(sender).sendNotification(eq(bobWs),
-                eq(MessageType.CHAT_MESSAGE_APPENDED), any());
+        verify(sender).sendNotification(eq(aliceWs), eq(MessageType.CHAT_MESSAGE_APPENDED), any());
+        verify(sender).sendNotification(eq(bobWs), eq(MessageType.CHAT_MESSAGE_APPENDED), any());
     }
 
     @Test
@@ -82,11 +77,9 @@ class ChatMessageNotificationDispatcherTest {
         WebSocketSession ws = mock(WebSocketSession.class);
         registry.register("s1", "alice", "ed-1", ws, false);
 
-        dispatcher.onChatMessageAppended(new ChatMessageAppendedEvent(
-                assistantMessage("s1")));
+        dispatcher.onChatMessageAppended(new ChatMessageAppendedEvent(assistantMessage("s1")));
 
-        verify(sender).sendNotification(eq(ws),
-                eq(MessageType.CHAT_MESSAGE_APPENDED), any());
+        verify(sender).sendNotification(eq(ws), eq(MessageType.CHAT_MESSAGE_APPENDED), any());
     }
 
     @Test
@@ -96,17 +89,14 @@ class ChatMessageNotificationDispatcherTest {
         registry.register("s1", "alice", "ed-1", aliceWs, true);
         registry.register("s1", "bob", "ed-2", bobWs, true);
 
-        dispatcher.onChatMessageAppended(new ChatMessageAppendedEvent(
-                assistantMessage("s1")));
+        dispatcher.onChatMessageAppended(new ChatMessageAppendedEvent(assistantMessage("s1")));
 
-        verify(sender, times(2)).sendNotification(any(),
-                eq(MessageType.CHAT_MESSAGE_APPENDED), any());
+        verify(sender, times(2)).sendNotification(any(), eq(MessageType.CHAT_MESSAGE_APPENDED), any());
     }
 
     @Test
     void noConnections_isNoop() throws Exception {
-        dispatcher.onChatMessageAppended(new ChatMessageAppendedEvent(
-                assistantMessage("s1")));
+        dispatcher.onChatMessageAppended(new ChatMessageAppendedEvent(assistantMessage("s1")));
 
         verify(sender, never()).sendNotification(any(), any(), any());
     }

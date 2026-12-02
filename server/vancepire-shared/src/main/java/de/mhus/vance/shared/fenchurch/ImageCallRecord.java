@@ -24,12 +24,9 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "image_call_records")
 @CompoundIndexes({
-        @CompoundIndex(name = "tenant_at_idx",
-                def = "{ 'tenantId': 1, 'at': -1 }"),
-        @CompoundIndex(name = "tenant_user_at_idx",
-                def = "{ 'tenantId': 1, 'accountId': 1, 'at': -1 }"),
-        @CompoundIndex(name = "tenant_project_at_idx",
-                def = "{ 'tenantId': 1, 'projectId': 1, 'at': -1 }")
+    @CompoundIndex(name = "tenant_at_idx", def = "{ 'tenantId': 1, 'at': -1 }"),
+    @CompoundIndex(name = "tenant_user_at_idx", def = "{ 'tenantId': 1, 'accountId': 1, 'at': -1 }"),
+    @CompoundIndex(name = "tenant_project_at_idx", def = "{ 'tenantId': 1, 'projectId': 1, 'at': -1 }")
 })
 @Data
 @Builder

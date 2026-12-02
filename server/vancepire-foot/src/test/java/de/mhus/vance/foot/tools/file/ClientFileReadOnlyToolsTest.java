@@ -49,8 +49,12 @@ class ClientFileReadOnlyToolsTest {
     void tearDown() throws IOException {
         if (root != null && Files.exists(root)) {
             try (Stream<Path> walk = Files.walk(root)) {
-                walk.sorted(Comparator.reverseOrder())
-                        .forEach(p -> { try { Files.delete(p); } catch (IOException ignored) {} });
+                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                    try {
+                        Files.delete(p);
+                    } catch (IOException ignored) {
+                    }
+                });
             }
         }
     }
@@ -81,7 +85,8 @@ class ClientFileReadOnlyToolsTest {
         assertThat(matches).hasSize(2);
         // Emitted paths must be usable as input for the other file tools —
         // the temp root is outside the working directory, so absolute.
-        assertThat(matches).extracting(m -> m.get("path"))
+        assertThat(matches)
+                .extracting(m -> m.get("path"))
                 .containsExactlyInAnyOrder(
                         root.resolve("docs/notes.md").toString(),
                         root.resolve("docs/nested/sub.md").toString());
@@ -94,26 +99,30 @@ class ClientFileReadOnlyToolsTest {
 
         ClientFileGrepTool tool = new ClientFileGrepTool(security);
         Map<String, Object> result = tool.invoke(Map.of(
-                "pattern", "gamma",
-                "path", root.toString(),
-                "caseInsensitive", true,
-                "contextBefore", 1,
-                "contextAfter", 1));
+                "pattern",
+                "gamma",
+                "path",
+                root.toString(),
+                "caseInsensitive",
+                true,
+                "contextBefore",
+                1,
+                "contextAfter",
+                1));
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> matches = (List<Map<String, Object>>) result.get("matches");
         assertThat(matches).hasSize(1);
         @SuppressWarnings("unchecked")
-        List<Map<String, Object>> ctx = (List<Map<String, Object>>) matches.get(0).get("context");
+        List<Map<String, Object>> ctx =
+                (List<Map<String, Object>>) matches.get(0).get("context");
         assertThat(ctx).hasSize(2);
     }
 
     @Test
     void grep_invalidRegex_throwsIllegalArg() {
         ClientFileGrepTool tool = new ClientFileGrepTool(security);
-        assertThatThrownBy(() -> tool.invoke(Map.of(
-                "pattern", "[unclosed",
-                "path", root.toString())))
+        assertThatThrownBy(() -> tool.invoke(Map.of("pattern", "[unclosed", "path", root.toString())))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid regex");
     }
@@ -128,19 +137,19 @@ class ClientFileReadOnlyToolsTest {
 
     @Test
     void find_byGlob_andSizeRange() throws IOException {
-        writeFile("docs/small.md", "x\n");                  // 2 bytes
-        writeFile("docs/big.md", "x".repeat(500) + "\n");   // 501 bytes
+        writeFile("docs/small.md", "x\n"); // 2 bytes
+        writeFile("docs/big.md", "x".repeat(500) + "\n"); // 501 bytes
         writeFile("docs/ignore.txt", "x\n");
 
         ClientFileFindTool tool = new ClientFileFindTool(security);
-        Map<String, Object> result = tool.invoke(Map.of(
-                "path", root.toString(),
-                "pathGlob", "**/*.md",
-                "minSizeBytes", 100));
+        Map<String, Object> result =
+                tool.invoke(Map.of("path", root.toString(), "pathGlob", "**/*.md", "minSizeBytes", 100));
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> entries = (List<Map<String, Object>>) result.get("entries");
-        assertThat(entries).hasSize(1).first()
+        assertThat(entries)
+                .hasSize(1)
+                .first()
                 .extracting(e -> e.get("path"))
                 .isEqualTo(root.resolve("docs/big.md").toString());
     }
@@ -153,9 +162,7 @@ class ClientFileReadOnlyToolsTest {
         Files.setLastModifiedTime(b, FileTime.from(Instant.parse("2026-05-01T00:00:00Z")));
 
         ClientFileFindTool tool = new ClientFileFindTool(security);
-        Map<String, Object> result = tool.invoke(Map.of(
-                "path", root.toString(),
-                "sortBy", "mtime"));
+        Map<String, Object> result = tool.invoke(Map.of("path", root.toString(), "sortBy", "mtime"));
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> entries = (List<Map<String, Object>>) result.get("entries");
@@ -166,9 +173,7 @@ class ClientFileReadOnlyToolsTest {
     @Test
     void find_invalidInstant_throws() {
         ClientFileFindTool tool = new ClientFileFindTool(security);
-        assertThatThrownBy(() -> tool.invoke(Map.of(
-                "path", root.toString(),
-                "modifiedAfter", "yesterday")))
+        assertThatThrownBy(() -> tool.invoke(Map.of("path", root.toString(), "modifiedAfter", "yesterday")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("ISO-8601");
     }
@@ -199,8 +204,8 @@ class ClientFileReadOnlyToolsTest {
     void headTail_neitherZero_rejected() throws IOException {
         writeFile("file.txt", "x\n");
         ClientFileHeadTailTool tool = new ClientFileHeadTailTool();
-        assertThatThrownBy(() -> tool.invoke(Map.of(
-                "path", root.resolve("file.txt").toString())))
+        assertThatThrownBy(() ->
+                        tool.invoke(Map.of("path", root.resolve("file.txt").toString())))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("head");
     }
@@ -208,9 +213,8 @@ class ClientFileReadOnlyToolsTest {
     @Test
     void headTail_missingFile_throws() {
         ClientFileHeadTailTool tool = new ClientFileHeadTailTool();
-        assertThatThrownBy(() -> tool.invoke(Map.of(
-                "path", root.resolve("nope.txt").toString(),
-                "head", 5)))
+        assertThatThrownBy(() ->
+                        tool.invoke(Map.of("path", root.resolve("nope.txt").toString(), "head", 5)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("No such file");
     }
@@ -222,8 +226,8 @@ class ClientFileReadOnlyToolsTest {
         writeFile("a.txt", "hello\nworld\n");
         ClientFileCountTool tool = new ClientFileCountTool(security);
 
-        Map<String, Object> result = tool.invoke(Map.of(
-                "path", root.resolve("a.txt").toString()));
+        Map<String, Object> result =
+                tool.invoke(Map.of("path", root.resolve("a.txt").toString()));
 
         assertThat(result).containsEntry("filesCounted", 1);
         // wc -l semantics: 2 newline-terminated lines.
@@ -238,10 +242,8 @@ class ClientFileReadOnlyToolsTest {
         writeFile("b.md", "todo lowercase\n");
 
         ClientFileCountTool tool = new ClientFileCountTool(security);
-        Map<String, Object> result = tool.invoke(Map.of(
-                "path", root.toString(),
-                "pattern", "TODO",
-                "caseInsensitive", true));
+        Map<String, Object> result =
+                tool.invoke(Map.of("path", root.toString(), "pattern", "TODO", "caseInsensitive", true));
 
         // a.md has 2 TODO matches, b.md has 1 → 3 matching lines total.
         assertThat(((Number) result.get("lines")).longValue()).isEqualTo(3L);

@@ -35,16 +35,13 @@ class HactarRunToolTest {
         ObjectProvider<ProcessSpawnTool> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(processCreate);
         tool = new HactarRunTool(provider);
-        ctx = new ToolInvocationContext("acme", "proj-1", "sess-1",
-                "proc-1", "u-1");
-        when(processCreate.invoke(any(), any())).thenReturn(Map.of(
-                "thinkProcessId", "child-1"));
+        ctx = new ToolInvocationContext("acme", "proj-1", "sess-1", "proc-1", "u-1");
+        when(processCreate.invoke(any(), any())).thenReturn(Map.of("thinkProcessId", "child-1"));
     }
 
     @Test
     void invoke_buildsHactarRunParamsFromScriptRefOnly() {
-        Map<String, Object> result = tool.invoke(
-                Map.of("scriptRef", "scripts/mailbot.js"), ctx);
+        Map<String, Object> result = tool.invoke(Map.of("scriptRef", "scripts/mailbot.js"), ctx);
 
         assertThat(result).containsEntry("thinkProcessId", "child-1");
         Map<String, Object> forwarded = capturedProcessCreateParams();
@@ -53,8 +50,7 @@ class HactarRunToolTest {
         assertThat(forwarded.get("name")).asString().startsWith("hactar-mailbot-");
         @SuppressWarnings("unchecked")
         Map<String, Object> engineParams = (Map<String, Object>) forwarded.get("params");
-        assertThat(engineParams).containsEntry(
-                HactarEngine.SCRIPT_REF_KEY, "scripts/mailbot.js");
+        assertThat(engineParams).containsEntry(HactarEngine.SCRIPT_REF_KEY, "scripts/mailbot.js");
         assertThat(engineParams).doesNotContainKey(HactarEngine.VALIDATE_BEFORE_RUN_KEY);
     }
 
@@ -70,24 +66,24 @@ class HactarRunToolTest {
         tool.invoke(in, ctx);
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> engineParams = (Map<String, Object>)
-                capturedProcessCreateParams().get("params");
+        Map<String, Object> engineParams =
+                (Map<String, Object>) capturedProcessCreateParams().get("params");
         assertThat(engineParams)
                 .containsEntry(HactarEngine.VALIDATE_BEFORE_RUN_KEY, Boolean.TRUE)
-                .containsEntry(HactarEngine.SCRIPT_ALLOWED_TOOLS_KEY,
-                        List.of("doc_write", "doc_read"))
+                .containsEntry(HactarEngine.SCRIPT_ALLOWED_TOOLS_KEY, List.of("doc_write", "doc_read"))
                 .containsEntry(HactarEngine.SCRIPT_PARAMS_KEY, Map.of("k", "v"))
                 .containsEntry(HactarEngine.TIMEOUT_KEY, 600);
     }
 
     @Test
     void invoke_acceptsCallerSuppliedName() {
-        tool.invoke(Map.of(
-                "scriptRef", "scripts/x.js",
-                "name", "mailbot-2026-06-16-08"), ctx);
+        tool.invoke(
+                Map.of(
+                        "scriptRef", "scripts/x.js",
+                        "name", "mailbot-2026-06-16-08"),
+                ctx);
 
-        assertThat(capturedProcessCreateParams())
-                .containsEntry("name", "mailbot-2026-06-16-08");
+        assertThat(capturedProcessCreateParams()).containsEntry("name", "mailbot-2026-06-16-08");
     }
 
     @Test
@@ -99,8 +95,7 @@ class HactarRunToolTest {
 
     @Test
     void invoke_derivedNameSanitizesPath() {
-        tool.invoke(Map.of(
-                "scriptRef", "scripts/sub-dir/mail.bot.js"), ctx);
+        tool.invoke(Map.of("scriptRef", "scripts/sub-dir/mail.bot.js"), ctx);
 
         // Basename without extension, lowercase + hyphenated, + uuid suffix.
         assertThat(capturedProcessCreateParams().get("name").toString())
@@ -112,8 +107,7 @@ class HactarRunToolTest {
 
     private Map<String, Object> capturedProcessCreateParams() {
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<Map<String, Object>> captor =
-                ArgumentCaptor.forClass(Map.class);
+        ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
         org.mockito.Mockito.verify(processCreate).invoke(captor.capture(), any());
         return captor.getValue();
     }

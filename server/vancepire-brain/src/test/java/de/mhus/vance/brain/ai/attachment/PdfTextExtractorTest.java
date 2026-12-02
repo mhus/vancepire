@@ -44,7 +44,7 @@ class PdfTextExtractorTest {
 
     private static byte[] buildPdf(String body) throws IOException {
         try (PDDocument doc = new PDDocument();
-             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage page = new PDPage();
             doc.addPage(page);
             try (PDPageContentStream stream = new PDPageContentStream(doc, page)) {

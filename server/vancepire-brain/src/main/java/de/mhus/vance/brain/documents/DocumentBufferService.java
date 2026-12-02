@@ -5,7 +5,6 @@ import de.mhus.vance.shared.document.DocumentDocument;
 import de.mhus.vance.shared.document.DocumentService;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessStatusChangedEvent;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -94,8 +93,7 @@ public class DocumentBufferService {
         }
         DocumentDocument fresh = documentService.findById(documentId).orElse(null);
         if (fresh == null) return null;
-        entries.put(key, new BufferedEntry(
-                fresh, documentService.readContent(fresh), false, 0L));
+        entries.put(key, new BufferedEntry(fresh, documentService.readContent(fresh), false, 0L));
         return fresh;
     }
 
@@ -116,24 +114,17 @@ public class DocumentBufferService {
             // The buffer is a trusted write-behind persister; the tool that
             // filled it already authorized the write at its own source
             // (KindToolSupport.enforceDocWrite). Persist as SYSTEM. (F1)
-            documentService.update(documentId, null, null, newBody, null,
-                    de.mhus.vance.shared.permission.WriteActor.SYSTEM);
+            documentService.update(
+                    documentId, null, null, newBody, null, de.mhus.vance.shared.permission.WriteActor.SYSTEM);
             return;
         }
         BufferKey key = new BufferKey(processId, documentId);
         entries.compute(key, (k, existing) -> {
-            BufferedEntry base = existing != null
-                    ? existing
-                    : loadIntoBuffer(documentId);
+            BufferedEntry base = existing != null ? existing : loadIntoBuffer(documentId);
             if (base == null) {
-                throw new IllegalStateException(
-                        "Document not found for buffer write: " + documentId);
+                throw new IllegalStateException("Document not found for buffer write: " + documentId);
             }
-            return new BufferedEntry(
-                    base.original(),
-                    newBody,
-                    true,
-                    System.currentTimeMillis() + idleFlushMillis);
+            return new BufferedEntry(base.original(), newBody, true, System.currentTimeMillis() + idleFlushMillis);
         });
     }
 
@@ -216,7 +207,12 @@ public class DocumentBufferService {
     private void flushEntry(BufferKey key, BufferedEntry entry) {
         try {
             // Write-behind flush of already-authorized content → SYSTEM. (F1)
-            documentService.update(key.documentId(), null, null, entry.currentBody(), null,
+            documentService.update(
+                    key.documentId(),
+                    null,
+                    null,
+                    entry.currentBody(),
+                    null,
                     de.mhus.vance.shared.permission.WriteActor.SYSTEM);
             // Mark clean by replacing in the map; concurrent writers
             // who dirty between our compute and the put will get
@@ -259,8 +255,5 @@ public class DocumentBufferService {
     /** Buffered entry — original baseline + current (possibly
      *  modified) body + dirty flag + flush deadline. */
     private record BufferedEntry(
-            DocumentDocument original,
-            String currentBody,
-            boolean dirty,
-            long flushDeadlineMillis) {}
+            DocumentDocument original, String currentBody, boolean dirty, long flushDeadlineMillis) {}
 }

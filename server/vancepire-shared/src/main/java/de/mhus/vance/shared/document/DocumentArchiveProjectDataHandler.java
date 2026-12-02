@@ -60,14 +60,19 @@ public class DocumentArchiveProjectDataHandler implements ProjectDataHandler {
         long removed = mongoTemplate
                 .remove(scope(tenantId, projectId), DocumentArchiveDocument.class)
                 .getDeletedCount();
-        log.info("Project '{}/{}': removed {} archive(s), scheduled {} blob(s) for deletion",
-                tenantId, projectId, removed, blobs);
+        log.info(
+                "Project '{}/{}': removed {} archive(s), scheduled {} blob(s) for deletion",
+                tenantId,
+                projectId,
+                removed,
+                blobs);
         return removed;
     }
 
     @Override
     public long rename(String tenantId, String projectId, String newProjectId) {
-        return mongoTemplate.updateMulti(
+        return mongoTemplate
+                .updateMulti(
                         scope(tenantId, projectId),
                         new Update().set("projectId", newProjectId),
                         DocumentArchiveDocument.class)
@@ -77,8 +82,7 @@ public class DocumentArchiveProjectDataHandler implements ProjectDataHandler {
     private int scheduleBlobDeletion(String tenantId, String projectId) {
         Query query = scope(tenantId, projectId);
         query.fields().include("storageId");
-        List<DocumentArchiveDocument> rows =
-                mongoTemplate.find(query, DocumentArchiveDocument.class);
+        List<DocumentArchiveDocument> rows = mongoTemplate.find(query, DocumentArchiveDocument.class);
         int scheduled = 0;
         for (DocumentArchiveDocument row : rows) {
             String storageId = row.getStorageId();
@@ -92,7 +96,7 @@ public class DocumentArchiveProjectDataHandler implements ProjectDataHandler {
     }
 
     private Query scope(String tenantId, String projectId) {
-        return new Query(Criteria.where("tenantId").is(tenantId)
-                .and("projectId").is(projectId));
+        return new Query(
+                Criteria.where("tenantId").is(tenantId).and("projectId").is(projectId));
     }
 }

@@ -74,25 +74,30 @@ public class PrakSideChannelRunner {
             return false;
         }
         long startMs = System.currentTimeMillis();
-        String runId = triggerLabelPrefix(triggerLabel) + "-"
-                + process.getId() + "-" + Instant.now();
+        String runId = triggerLabelPrefix(triggerLabel) + "-" + process.getId() + "-" + Instant.now();
         try {
-            String resolvedProjectId =
-                    projectId == null || projectId.isBlank() ? null : projectId;
+            String resolvedProjectId = projectId == null || projectId.isBlank() ? null : projectId;
             String chatLang = resolveChatLanguage(process, resolvedProjectId);
             List<SpanMessage> span = projectToSpan(spanDocs);
             SpanProfile profile = cheapPathFilter.profile(span, chatLang);
             if (profile.isSkippable()) {
-                log.debug("Side-channel skipped for process='{}' trigger='{}' reason='{}'",
-                        process.getId(), triggerLabel, profile.skipReason());
+                log.debug(
+                        "Side-channel skipped for process='{}' trigger='{}' reason='{}'",
+                        process.getId(),
+                        triggerLabel,
+                        profile.skipReason());
                 // Tag set must be consistent across all increments of the
                 // same meter — Prometheus rejects mismatched key sets.
                 // Always emit (outcome, reason); reason="n/a" for the
                 // non-skip paths.
-                metricService.counter("vance.prak.sideChannel",
-                        "outcome", "skipped",
-                        "reason", profile.skipReason() == null
-                                ? "unknown" : profile.skipReason()).increment();
+                metricService
+                        .counter(
+                                "vance.prak.sideChannel",
+                                "outcome",
+                                "skipped",
+                                "reason",
+                                profile.skipReason() == null ? "unknown" : profile.skipReason())
+                        .increment();
                 return false;
             }
 
@@ -110,14 +115,14 @@ public class PrakSideChannelRunner {
                     existingTurnIds.add(m.getId());
                 }
             }
-            int substantialCount = profile.substantialUserTurnCount()
-                    + profile.markerHits();
-            SanitizeContext ctx = new SanitizeContext(
-                    existingTurnIds, substantialCount, profile.expectation());
+            int substantialCount = profile.substantialUserTurnCount() + profile.markerHits();
+            SanitizeContext ctx = new SanitizeContext(existingTurnIds, substantialCount, profile.expectation());
 
             SanitizeResult sanitized = prakSanitizer.sanitize(raw, ctx);
-            log.info("Side-channel process='{}' trigger='{}' raw={} final={} dropped(noEv={}, lowConf={}, sup={}) merged={} hardCap={} coverage={}",
-                    process.getId(), triggerLabel,
+            log.info(
+                    "Side-channel process='{}' trigger='{}' raw={} final={} dropped(noEv={}, lowConf={}, sup={}) merged={} hardCap={} coverage={}",
+                    process.getId(),
+                    triggerLabel,
                     sanitized.metrics().rawItemCount(),
                     sanitized.metrics().finalItemCount(),
                     sanitized.metrics().droppedNoEvidence(),
@@ -127,20 +132,24 @@ public class PrakSideChannelRunner {
                     sanitized.metrics().hardCapTriggered(),
                     String.format("%.2f", sanitized.metrics().evidenceCoverage()));
 
-            metricService.counter("vance.prak.sideChannel",
-                    "outcome", "success",
-                    "reason", "n/a").increment();
-            metricService.summary("vance.prak.items.final")
+            metricService
+                    .counter("vance.prak.sideChannel", "outcome", "success", "reason", "n/a")
+                    .increment();
+            metricService
+                    .summary("vance.prak.items.final")
                     .record(sanitized.metrics().finalItemCount());
 
-            StrengthDerivation derivation =
-                    spanStrengthDeriver.derive(span, sanitized.output(), chatLang);
+            StrengthDerivation derivation = spanStrengthDeriver.derive(span, sanitized.output(), chatLang);
             long strengthModified = spanStrengthDeriver.persist(span, derivation);
-            metricService.summary("vance.prak.strength.overrides")
+            metricService
+                    .summary("vance.prak.strength.overrides")
                     .record(derivation.overrides().size());
             if (strengthModified > 0) {
-                log.debug("Side-channel process='{}' trigger='{}' strength-tags-written: {} (overrides={})",
-                        process.getId(), triggerLabel, strengthModified,
+                log.debug(
+                        "Side-channel process='{}' trigger='{}' strength-tags-written: {} (overrides={})",
+                        process.getId(),
+                        triggerLabel,
+                        strengthModified,
                         derivation.overrides().size());
             }
 
@@ -159,11 +168,14 @@ public class PrakSideChannelRunner {
             Set<String> spanToolLabels = collectToolLabels(spanDocs);
             PromotionResult promotionResult =
                     prakPromotionService.promote(sanitized.output(), promoteCtx, spanToolLabels);
-            metricService.summary("vance.prak.promotion.persisted")
+            metricService
+                    .summary("vance.prak.promotion.persisted")
                     .record(promotionResult.persistedMemoryIds().size());
             if (promotionResult.promoted() > 0 || promotionResult.inboxOffered() > 0) {
-                log.info("Side-channel process='{}' trigger='{}' promoted={} inboxOffered={} skipped={} affectsDeferred={}",
-                        process.getId(), triggerLabel,
+                log.info(
+                        "Side-channel process='{}' trigger='{}' promoted={} inboxOffered={} skipped={} affectsDeferred={}",
+                        process.getId(),
+                        triggerLabel,
                         promotionResult.promoted(),
                         promotionResult.inboxOffered(),
                         promotionResult.skipped(),
@@ -171,18 +183,27 @@ public class PrakSideChannelRunner {
             }
 
             persistRunRecord(
-                    process, projectId, runId, triggerLabel,
-                    raw.windowSpan(), span.size(),
-                    sanitized.metrics(), derivation.overrides().size(),
-                    strengthModified, promotionResult,
+                    process,
+                    projectId,
+                    runId,
+                    triggerLabel,
+                    raw.windowSpan(),
+                    span.size(),
+                    sanitized.metrics(),
+                    derivation.overrides().size(),
+                    strengthModified,
+                    promotionResult,
                     System.currentTimeMillis() - startMs);
             return true;
         } catch (RuntimeException e) {
-            log.warn("Side-channel failed for process='{}' trigger='{}': {}",
-                    process.getId(), triggerLabel, e.toString());
-            metricService.counter("vance.prak.sideChannel",
-                    "outcome", "error",
-                    "reason", "n/a").increment();
+            log.warn(
+                    "Side-channel failed for process='{}' trigger='{}': {}",
+                    process.getId(),
+                    triggerLabel,
+                    e.toString());
+            metricService
+                    .counter("vance.prak.sideChannel", "outcome", "error", "reason", "n/a")
+                    .increment();
             return false;
         }
     }
@@ -197,11 +218,9 @@ public class PrakSideChannelRunner {
      * sets a language — so a {@code de}-defaulted local install matches
      * the German markers without per-user configuration.
      */
-    private String resolveChatLanguage(
-            ThinkProcessDocument process, @Nullable String projectId) {
+    private String resolveChatLanguage(ThinkProcessDocument process, @Nullable String projectId) {
         String userId = resolveUserId(process);
-        return languageResolver.chatLanguage(
-                process.getTenantId(), userId, projectId, process.getId());
+        return languageResolver.chatLanguage(process.getTenantId(), userId, projectId, process.getId());
     }
 
     private @Nullable String resolveUserId(ThinkProcessDocument process) {
@@ -209,7 +228,8 @@ public class PrakSideChannelRunner {
         if (sessionId == null || sessionId.isBlank()) {
             return null;
         }
-        return sessionService.findBySessionId(sessionId)
+        return sessionService
+                .findBySessionId(sessionId)
                 .map(SessionDocument::getUserId)
                 .orElse(null);
     }

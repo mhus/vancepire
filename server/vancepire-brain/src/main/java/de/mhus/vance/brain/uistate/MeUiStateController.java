@@ -47,22 +47,17 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 public class MeUiStateController {
 
-    static final String KEY_SIDEBAR_COLLAPSED_GROUPS =
-            "webui.sidebar.collapsedProjectGroups";
+    static final String KEY_SIDEBAR_COLLAPSED_GROUPS = "webui.sidebar.collapsedProjectGroups";
 
-    static final String KEY_SESSION_GROUPS_COLLAPSED =
-            "webui.sessionGroups.collapsed";
+    static final String KEY_SESSION_GROUPS_COLLAPSED = "webui.sessionGroups.collapsed";
 
     private final SettingService settingService;
     private final ObjectMapper objectMapper;
 
     @GetMapping("/sidebar")
-    public SidebarUiStateDto getSidebar(
-            @PathVariable("tenant") String tenant,
-            HttpServletRequest httpRequest) {
+    public SidebarUiStateDto getSidebar(@PathVariable("tenant") String tenant, HttpServletRequest httpRequest) {
         String username = currentUser(httpRequest);
-        String raw = settingService.getUserStringValue(
-                tenant, username, KEY_SIDEBAR_COLLAPSED_GROUPS);
+        String raw = settingService.getUserStringValue(tenant, username, KEY_SIDEBAR_COLLAPSED_GROUPS);
         return SidebarUiStateDto.builder()
                 .collapsedProjectGroups(parseGroupList(raw))
                 .build();
@@ -82,8 +77,8 @@ public class MeUiStateController {
             // The list contains only strings supplied by the caller — Jackson
             // serialising a List<String> to JSON should never fail. If it
             // does, it's a server bug, not a client bug.
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Failed to serialise sidebar UI state", e);
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "Failed to serialise sidebar UI state", e);
         }
         settingService.setStringValue(
                 tenant,
@@ -91,18 +86,14 @@ public class MeUiStateController {
                 HomeBootstrapService.HUB_PROJECT_NAME_PREFIX + username,
                 KEY_SIDEBAR_COLLAPSED_GROUPS,
                 value);
-        return SidebarUiStateDto.builder()
-                .collapsedProjectGroups(normalised)
-                .build();
+        return SidebarUiStateDto.builder().collapsedProjectGroups(normalised).build();
     }
 
     @GetMapping("/session-groups")
     public SessionGroupsUiStateDto getSessionGroups(
-            @PathVariable("tenant") String tenant,
-            HttpServletRequest httpRequest) {
+            @PathVariable("tenant") String tenant, HttpServletRequest httpRequest) {
         String username = currentUser(httpRequest);
-        String raw = settingService.getUserStringValue(
-                tenant, username, KEY_SESSION_GROUPS_COLLAPSED);
+        String raw = settingService.getUserStringValue(tenant, username, KEY_SESSION_GROUPS_COLLAPSED);
         return SessionGroupsUiStateDto.builder()
                 .collapsedKeys(parseGroupList(raw))
                 .build();
@@ -119,8 +110,8 @@ public class MeUiStateController {
         try {
             value = objectMapper.writeValueAsString(normalised);
         } catch (JacksonException e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Failed to serialise session-group UI state", e);
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "Failed to serialise session-group UI state", e);
         }
         settingService.setStringValue(
                 tenant,
@@ -128,9 +119,7 @@ public class MeUiStateController {
                 HomeBootstrapService.HUB_PROJECT_NAME_PREFIX + username,
                 KEY_SESSION_GROUPS_COLLAPSED,
                 value);
-        return SessionGroupsUiStateDto.builder()
-                .collapsedKeys(normalised)
-                .build();
+        return SessionGroupsUiStateDto.builder().collapsedKeys(normalised).build();
     }
 
     private List<String> parseGroupList(String raw) {
@@ -165,8 +154,7 @@ public class MeUiStateController {
     private static String currentUser(HttpServletRequest req) {
         Object u = req.getAttribute(AccessFilterBase.ATTR_USERNAME);
         if (!(u instanceof String s) || s.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                    "No authenticated user");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No authenticated user");
         }
         return s;
     }

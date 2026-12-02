@@ -59,11 +59,9 @@ class SettingsReadControllerTest {
 
     @Test
     void read_takesAPrefixFamily() {
-        when(settings.findByPrefixCascade("acme", "p", null, "myapp."))
-                .thenReturn(Map.of("myapp.size", "20"));
+        when(settings.findByPrefixCascade("acme", "p", null, "myapp.")).thenReturn(Map.of("myapp.size", "20"));
 
-        assertThat(controller.read("acme", "p", null, "myapp.", request))
-                .containsEntry("myapp.size", "20");
+        assertThat(controller.read("acme", "p", null, "myapp.", request)).containsEntry("myapp.size", "20");
     }
 
     @Test
@@ -92,7 +90,6 @@ class SettingsReadControllerTest {
     void read_ignoresEmptyEntriesInTheKeyList() {
         when(settings.getStringValueCascade("acme", "p", null, "a")).thenReturn("1");
 
-        assertThat(controller.read("acme", "p", "a,,  ,", null, request))
-                .containsExactly(Map.entry("a", "1"));
+        assertThat(controller.read("acme", "p", "a,,  ,", null, request)).containsExactly(Map.entry("a", "1"));
     }
 }

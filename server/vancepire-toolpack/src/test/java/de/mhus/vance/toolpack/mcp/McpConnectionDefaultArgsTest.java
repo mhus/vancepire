@@ -31,14 +31,12 @@ class McpConnectionDefaultArgsTest {
                 "url", "http://x/mcp",
                 "defaultArgs", Map.of("cloudId", "FIXED-CLOUD")));
         McpConnection conn = new McpConnection(cfg, transport, CTX, SecretResolver.PASSTHROUGH);
-        conn.listTools(CTX);  // warm schema cache — production path always does this first
+        conn.listTools(CTX); // warm schema cache — production path always does this first
 
         conn.callTool("jira.search", Map.of("jql", "project = FOO"), CTX);
 
         Map<String, Object> args = transport.lastArguments();
-        assertThat(args)
-                .containsEntry("jql", "project = FOO")
-                .containsEntry("cloudId", "FIXED-CLOUD");
+        assertThat(args).containsEntry("jql", "project = FOO").containsEntry("cloudId", "FIXED-CLOUD");
     }
 
     @Test
@@ -69,10 +67,10 @@ class McpConnectionDefaultArgsTest {
                 "url", "http://x/mcp",
                 "defaultArgs", Map.of("cloudId", "{{secret:user:atlassian.cloud_id}}")));
         // Stub resolver returns the literal cloudId we expect on the wire.
-        SecretResolver resolver = (input, ctx) ->
-                "{{secret:user:atlassian.cloud_id}}".equals(input) ? "abc-123" : input;
+        SecretResolver resolver =
+                (input, ctx) -> "{{secret:user:atlassian.cloud_id}}".equals(input) ? "abc-123" : input;
         McpConnection conn = new McpConnection(cfg, transport, CTX, resolver);
-        conn.listTools(CTX);  // warm schema cache
+        conn.listTools(CTX); // warm schema cache
 
         conn.callTool("jira.search", Map.of("jql", "x"), CTX);
 
@@ -90,16 +88,14 @@ class McpConnectionDefaultArgsTest {
                 "transport", "http",
                 "url", "http://x/mcp",
                 "defaultArgs", Map.of("cloudId", "{{secret:user:atlassian.cloud_id}}")));
-        SecretResolver resolver = (input, ctx) -> "";  // simulates no setting found
+        SecretResolver resolver = (input, ctx) -> ""; // simulates no setting found
 
         McpConnection conn = new McpConnection(cfg, transport, CTX, resolver);
-        conn.listTools(CTX);  // warm schema cache
+        conn.listTools(CTX); // warm schema cache
 
         conn.callTool("jira.search", Map.of("jql", "x"), CTX);
 
-        assertThat(transport.lastArguments())
-                .containsEntry("jql", "x")
-                .doesNotContainKey("cloudId");
+        assertThat(transport.lastArguments()).containsEntry("jql", "x").doesNotContainKey("cloudId");
     }
 
     @Test
@@ -109,11 +105,10 @@ class McpConnectionDefaultArgsTest {
         // this action" error in production. Schema-aware filtering means
         // a defaultArgs entry only flows into tools that actually accept it.
         RecordingTransport transport = new RecordingTransport();
-        transport.setCatalog(java.util.List.of(
-                Map.of(
-                        "name", "getAccessibleAtlassianResources",
-                        "description", "discovery",
-                        "inputSchema", Map.of("type", "object", "properties", Map.of()))));
+        transport.setCatalog(java.util.List.of(Map.of(
+                "name", "getAccessibleAtlassianResources",
+                "description", "discovery",
+                "inputSchema", Map.of("type", "object", "properties", Map.of()))));
         McpConfig cfg = McpConfig.fromParameters(Map.of(
                 "transport", "http",
                 "url", "http://x/mcp",
@@ -136,13 +131,11 @@ class McpConnectionDefaultArgsTest {
                 "transport", "http",
                 "url", "http://x/mcp"));
         McpConnection conn = new McpConnection(cfg, transport, CTX, SecretResolver.PASSTHROUGH);
-        conn.listTools(CTX);  // warm schema cache — production path always does this first
+        conn.listTools(CTX); // warm schema cache — production path always does this first
 
         conn.callTool("jira.search", Map.of("jql", "issue=1"), CTX);
 
-        assertThat(transport.lastArguments())
-                .hasSize(1)
-                .containsEntry("jql", "issue=1");
+        assertThat(transport.lastArguments()).hasSize(1).containsEntry("jql", "issue=1");
     }
 
     // ───── Helpers ─────
@@ -156,13 +149,15 @@ class McpConnectionDefaultArgsTest {
         private @Nullable Map<String, Object> lastArguments;
         private boolean open;
         /** tools/list response — defaults to one tool whose schema accepts cloudId+jql. */
-        private List<Map<String, Object>> toolsCatalog = List.of(
-                Map.of(
-                        "name", "jira.search",
-                        "description", "search",
-                        "inputSchema", Map.of(
-                                "type", "object",
-                                "properties", Map.of(
+        private List<Map<String, Object>> toolsCatalog = List.of(Map.of(
+                "name", "jira.search",
+                "description", "search",
+                "inputSchema",
+                        Map.of(
+                                "type",
+                                "object",
+                                "properties",
+                                Map.of(
                                         "cloudId", Map.of("type", "string"),
                                         "jql", Map.of("type", "string")))));
 
@@ -174,14 +169,25 @@ class McpConnectionDefaultArgsTest {
             this.toolsCatalog = tools;
         }
 
-        @Override public void open() { open = true; }
-        @Override public void close() { open = false; }
-        @Override public boolean isOpen() { return open; }
+        @Override
+        public void open() {
+            open = true;
+        }
+
+        @Override
+        public void close() {
+            open = false;
+        }
+
+        @Override
+        public boolean isOpen() {
+            return open;
+        }
 
         @Override
         @SuppressWarnings("unchecked")
-        public Object sendRequest(String method, @Nullable Map<String, Object> params,
-                                  Duration timeout, ToolInvocationContext ctx) {
+        public Object sendRequest(
+                String method, @Nullable Map<String, Object> params, Duration timeout, ToolInvocationContext ctx) {
             if ("tools/call".equals(method) && params != null) {
                 Object args = params.get("arguments");
                 if (args instanceof Map<?, ?> m) {
@@ -198,8 +204,7 @@ class McpConnectionDefaultArgsTest {
         }
 
         @Override
-        public void sendNotification(String method, @Nullable Map<String, Object> params,
-                                     ToolInvocationContext ctx) {
+        public void sendNotification(String method, @Nullable Map<String, Object> params, ToolInvocationContext ctx) {
             // no-op
         }
 

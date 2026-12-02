@@ -37,16 +37,21 @@ class ToolHealthServiceLegacyVersionTest {
     void setUp() {
         repository = mock(ToolHealthRepository.class);
         mongoTemplate = mock(MongoTemplate.class);
-        service = new ToolHealthService(mongoTemplate, repository, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
+        service = new ToolHealthService(
+                mongoTemplate, repository, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private void givenStoredDocument(String id, Long version) {
         when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(any(), any(), any(), any()))
                 .thenAnswer(inv -> Optional.of(ToolHealthDocument.builder()
-                        .id(id).version(version)
-                        .tenantId("acme").scope(ToolHealthScope.PROJECT)
-                        .scopeId("proj").toolName("doc_edit").build()));
+                        .id(id)
+                        .version(version)
+                        .tenantId("acme")
+                        .scope(ToolHealthScope.PROJECT)
+                        .scopeId("proj")
+                        .toolName("doc_edit")
+                        .build()));
     }
 
     @Test
@@ -54,12 +59,17 @@ class ToolHealthServiceLegacyVersionTest {
         givenStoredDocument("6a3aa1c4e1ec6b03c8376838", null);
 
         service.setCooldown(
-                "acme", ToolHealthScope.PROJECT, "proj", "doc_edit",
-                "sig-1", "alice", ToolHealthClassification.UNCLEAR,
-                Duration.ofMinutes(5), "note");
+                "acme",
+                ToolHealthScope.PROJECT,
+                "proj",
+                "doc_edit",
+                "sig-1",
+                "alice",
+                ToolHealthClassification.UNCLEAR,
+                Duration.ofMinutes(5),
+                "note");
 
-        verify(mongoTemplate).updateFirst(
-                any(Query.class), any(Update.class), eq(ToolHealthDocument.class));
+        verify(mongoTemplate).updateFirst(any(Query.class), any(Update.class), eq(ToolHealthDocument.class));
 
         ArgumentCaptor<ToolHealthDocument> saved = ArgumentCaptor.forClass(ToolHealthDocument.class);
         verify(repository).save(saved.capture());
@@ -72,12 +82,17 @@ class ToolHealthServiceLegacyVersionTest {
         givenStoredDocument("6a3aa1c4e1ec6b03c8376838", 7L);
 
         service.setCooldown(
-                "acme", ToolHealthScope.PROJECT, "proj", "doc_edit",
-                "sig-1", "alice", ToolHealthClassification.UNCLEAR,
-                Duration.ofMinutes(5), "note");
+                "acme",
+                ToolHealthScope.PROJECT,
+                "proj",
+                "doc_edit",
+                "sig-1",
+                "alice",
+                ToolHealthClassification.UNCLEAR,
+                Duration.ofMinutes(5),
+                "note");
 
-        verify(mongoTemplate, never()).updateFirst(
-                any(Query.class), any(Update.class), eq(ToolHealthDocument.class));
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(ToolHealthDocument.class));
         ArgumentCaptor<ToolHealthDocument> saved = ArgumentCaptor.forClass(ToolHealthDocument.class);
         verify(repository).save(saved.capture());
         assertThat(saved.getValue().getVersion()).isEqualTo(7L);
@@ -91,9 +106,12 @@ class ToolHealthServiceLegacyVersionTest {
         when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(any(), any(), any(), any()))
                 .thenAnswer(inv -> ToolHealthScope.PROJECT.equals(inv.getArgument(1))
                         ? Optional.of(ToolHealthDocument.builder()
-                                .id("6a3aa1c4e1ec6b03c8376838").version(null)
-                                .tenantId("acme").scope(ToolHealthScope.PROJECT)
-                                .scopeId("proj").toolName("doc_edit")
+                                .id("6a3aa1c4e1ec6b03c8376838")
+                                .version(null)
+                                .tenantId("acme")
+                                .scope(ToolHealthScope.PROJECT)
+                                .scopeId("proj")
+                                .toolName("doc_edit")
                                 .status(de.mhus.vance.api.toolhealth.ToolHealthStatus.DEGRADED)
                                 .build())
                         : Optional.empty());
@@ -102,8 +120,7 @@ class ToolHealthServiceLegacyVersionTest {
 
         ArgumentCaptor<ToolHealthDocument> saved = ArgumentCaptor.forClass(ToolHealthDocument.class);
         verify(repository, times(1)).save(saved.capture());
-        assertThat(saved.getValue().getStatus())
-                .isEqualTo(de.mhus.vance.api.toolhealth.ToolHealthStatus.OK);
+        assertThat(saved.getValue().getStatus()).isEqualTo(de.mhus.vance.api.toolhealth.ToolHealthStatus.OK);
         assertThat(saved.getValue().getVersion()).isEqualTo(0L);
     }
 }

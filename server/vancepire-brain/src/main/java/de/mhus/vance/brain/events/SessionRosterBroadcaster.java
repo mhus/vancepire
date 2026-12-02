@@ -51,8 +51,7 @@ public class SessionRosterBroadcaster {
             try {
                 sender.sendNotification(ws, MessageType.SESSION_ROSTER, payload);
             } catch (IOException e) {
-                log.debug("Roster push to session='{}' ws='{}' failed: {}",
-                        sessionId, ws.getId(), e.toString());
+                log.debug("Roster push to session='{}' ws='{}' failed: {}", sessionId, ws.getId(), e.toString());
             }
         }
     }
@@ -75,8 +74,7 @@ public class SessionRosterBroadcaster {
         try {
             sender.sendNotification(ws, MessageType.SESSION_ROSTER, payload);
         } catch (IOException e) {
-            log.debug("Initial roster push to session='{}' ws='{}' failed: {}",
-                    sessionId, ws.getId(), e.toString());
+            log.debug("Initial roster push to session='{}' ws='{}' failed: {}", sessionId, ws.getId(), e.toString());
         }
     }
 

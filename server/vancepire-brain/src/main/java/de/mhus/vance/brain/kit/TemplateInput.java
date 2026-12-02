@@ -41,8 +41,7 @@ public record TemplateInput(
             throw new IllegalArgumentException("template input: 'name' is required");
         }
         if (type == null) {
-            throw new IllegalArgumentException(
-                    "template input '" + name + "': 'type' is required");
+            throw new IllegalArgumentException("template input '" + name + "': 'type' is required");
         }
         if (label == null || label.isBlank()) label = name;
         choices = choices == null ? List.of() : List.copyOf(choices);
@@ -50,28 +49,23 @@ public record TemplateInput(
         // Security invariant: PASSWORD must never flow into document-
         // inline substitution — a secret in a YAML document on disk
         // is the bug we want to make structurally impossible.
-        if (type == TemplateInputType.PASSWORD
-                && target.kind() != TemplateInputTarget.Kind.SETTING) {
+        if (type == TemplateInputType.PASSWORD && target.kind() != TemplateInputTarget.Kind.SETTING) {
             throw new IllegalArgumentException(
                     "template input '" + name + "': type=password requires target.kind=setting "
                             + "(secrets must not be substituted inline into documents)");
         }
-        if ((type == TemplateInputType.SELECT || type == TemplateInputType.MULTI_SELECT)
-                && choices.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "template input '" + name + "': type=" + type.name().toLowerCase()
-                            + " requires non-empty 'choices'");
+        if ((type == TemplateInputType.SELECT || type == TemplateInputType.MULTI_SELECT) && choices.isEmpty()) {
+            throw new IllegalArgumentException("template input '" + name + "': type="
+                    + type.name().toLowerCase() + " requires non-empty 'choices'");
         }
         // Multi-select with target=setting would land a JSON-array string
         // in a setting cell — fine technically, but probably not what the
         // author meant. Reject loudly until a concrete use-case forces it.
-        if (type == TemplateInputType.MULTI_SELECT
-                && target.kind() == TemplateInputTarget.Kind.SETTING) {
-            throw new IllegalArgumentException(
-                    "template input '" + name + "': type=multi_select cannot use "
-                            + "target.kind=setting — multi-select values are intended for "
-                            + "inline substitution (or for driving the documents-overlay "
-                            + "and derived blocks)");
+        if (type == TemplateInputType.MULTI_SELECT && target.kind() == TemplateInputTarget.Kind.SETTING) {
+            throw new IllegalArgumentException("template input '" + name + "': type=multi_select cannot use "
+                    + "target.kind=setting — multi-select values are intended for "
+                    + "inline substitution (or for driving the documents-overlay "
+                    + "and derived blocks)");
         }
         // Reject duplicate choice values up front — would silently win/lose
         // in lookup tables.
@@ -80,8 +74,7 @@ public record TemplateInput(
             for (TemplateChoice c : choices) {
                 if (!seen.add(c.value())) {
                     throw new IllegalArgumentException(
-                            "template input '" + name + "': duplicate choice value '"
-                                    + c.value() + "'");
+                            "template input '" + name + "': duplicate choice value '" + c.value() + "'");
                 }
             }
         }

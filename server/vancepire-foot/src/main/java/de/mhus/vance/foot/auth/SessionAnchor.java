@@ -78,10 +78,11 @@ public class SessionAnchor {
 
         public SessionEntry() {}
 
-        public SessionEntry(@Nullable String sessionId,
-                            @Nullable String projectId,
-                            @Nullable String name,
-                            @Nullable Long updatedAt) {
+        public SessionEntry(
+                @Nullable String sessionId,
+                @Nullable String projectId,
+                @Nullable String name,
+                @Nullable Long updatedAt) {
             this.sessionId = sessionId;
             this.projectId = projectId;
             this.name = name;

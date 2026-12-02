@@ -48,12 +48,9 @@ public class HotPathMarkerDetector {
 
     private static final String CLASSPATH = "keywords/markers.yaml";
 
-    private static final int PATTERN_FLAGS =
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS;
+    private static final int PATTERN_FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS;
 
-    private record CompiledMarker(
-            String marker, MarkerCategory category, Pattern pattern) {
-    }
+    private record CompiledMarker(String marker, MarkerCategory category, Pattern pattern) {}
 
     /** Compiled markers keyed by lowercase language code. */
     private final Map<String, List<CompiledMarker>> byLang;
@@ -65,8 +62,7 @@ public class HotPathMarkerDetector {
     /** Test-friendly constructor. */
     HotPathMarkerDetector(Resource resource) {
         this.byLang = load(resource);
-        log.info("HotPathMarkerDetector: loaded {} language(s) from {}",
-                byLang.size(), resource);
+        log.info("HotPathMarkerDetector: loaded {} language(s) from {}", byLang.size(), resource);
     }
 
     /**
@@ -159,28 +155,21 @@ public class HotPathMarkerDetector {
      */
     private static Map<String, List<CompiledMarker>> load(Resource resource) {
         if (!resource.exists()) {
-            throw new IllegalStateException(
-                    "HotPathMarkerDetector: marker catalogue not found: " + resource);
+            throw new IllegalStateException("HotPathMarkerDetector: marker catalogue not found: " + resource);
         }
         Object parsed;
         try (InputStream in = resource.getInputStream()) {
-            parsed = new Yaml().load(
-                    new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            parsed = new Yaml().load(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException(
-                    "HotPathMarkerDetector: failed to read marker catalogue "
-                            + resource, e);
+            throw new IllegalStateException("HotPathMarkerDetector: failed to read marker catalogue " + resource, e);
         }
         if (!(parsed instanceof Map<?, ?> root)) {
-            throw new IllegalStateException(
-                    "HotPathMarkerDetector: marker catalogue root is not a map: "
-                            + resource);
+            throw new IllegalStateException("HotPathMarkerDetector: marker catalogue root is not a map: " + resource);
         }
         Object markersNode = root.get("markers");
         if (!(markersNode instanceof Map<?, ?> categories)) {
             throw new IllegalStateException(
-                    "HotPathMarkerDetector: marker catalogue has no 'markers' map: "
-                            + resource);
+                    "HotPathMarkerDetector: marker catalogue has no 'markers' map: " + resource);
         }
 
         // Accumulate per-language marker lists across all categories.
@@ -190,27 +179,22 @@ public class HotPathMarkerDetector {
             MarkerCategory category = parseCategory(categoryName, resource);
             if (!(catEntry.getValue() instanceof Map<?, ?> langs)) {
                 throw new IllegalStateException(
-                        "HotPathMarkerDetector: category '" + categoryName
-                                + "' is not a language map in " + resource);
+                        "HotPathMarkerDetector: category '" + categoryName + "' is not a language map in " + resource);
             }
             for (Map.Entry<?, ?> langEntry : langs.entrySet()) {
-                String lang = String.valueOf(langEntry.getKey())
-                        .trim().toLowerCase(Locale.ROOT);
+                String lang = String.valueOf(langEntry.getKey()).trim().toLowerCase(Locale.ROOT);
                 if (!(langEntry.getValue() instanceof List<?> phrases)) {
-                    throw new IllegalStateException(
-                            "HotPathMarkerDetector: category '" + categoryName
-                                    + "' language '" + lang
-                                    + "' is not a list in " + resource);
+                    throw new IllegalStateException("HotPathMarkerDetector: category '" + categoryName
+                            + "' language '" + lang
+                            + "' is not a list in " + resource);
                 }
-                List<CompiledMarker> target =
-                        acc.computeIfAbsent(lang, k -> new ArrayList<>());
+                List<CompiledMarker> target = acc.computeIfAbsent(lang, k -> new ArrayList<>());
                 for (Object phraseRaw : phrases) {
                     String phrase = String.valueOf(phraseRaw).trim();
                     if (phrase.isEmpty()) {
-                        throw new IllegalStateException(
-                                "HotPathMarkerDetector: blank phrase in category '"
-                                        + categoryName + "' language '" + lang
-                                        + "' of " + resource);
+                        throw new IllegalStateException("HotPathMarkerDetector: blank phrase in category '"
+                                + categoryName + "' language '" + lang
+                                + "' of " + resource);
                     }
                     target.add(new CompiledMarker(phrase, category, compile(phrase)));
                 }
@@ -223,9 +207,8 @@ public class HotPathMarkerDetector {
             frozen.put(e.getKey(), List.copyOf(e.getValue()));
         }
         if (!frozen.containsKey(BASELINE_LANG)) {
-            throw new IllegalStateException(
-                    "HotPathMarkerDetector: marker catalogue has no baseline '"
-                            + BASELINE_LANG + "' entries in " + resource);
+            throw new IllegalStateException("HotPathMarkerDetector: marker catalogue has no baseline '" + BASELINE_LANG
+                    + "' entries in " + resource);
         }
         return Map.copyOf(frozen);
     }
@@ -235,8 +218,7 @@ public class HotPathMarkerDetector {
             return MarkerCategory.valueOf(name);
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException(
-                    "HotPathMarkerDetector: unknown marker category '" + name
-                            + "' in " + resource, e);
+                    "HotPathMarkerDetector: unknown marker category '" + name + "' in " + resource, e);
         }
     }
 

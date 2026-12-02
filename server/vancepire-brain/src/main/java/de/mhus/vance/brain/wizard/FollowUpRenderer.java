@@ -43,11 +43,7 @@ public class FollowUpRenderer {
      *                    (form values + lang / user / project)
      * @param lang        resolved language for the intro line
      */
-    public String render(
-            String wizardName,
-            List<WizardFollowUp> followUps,
-            Map<String, Object> ctx,
-            String lang) {
+    public String render(String wizardName, List<WizardFollowUp> followUps, Map<String, Object> ctx, String lang) {
         if (followUps == null || followUps.isEmpty()) return "";
         List<String> bullets = new ArrayList<>();
         for (WizardFollowUp fu : followUps) {
@@ -76,16 +72,14 @@ public class FollowUpRenderer {
         }
     }
 
-    private Map<String, String> renderPrefill(
-            WizardFollowUp fu, Map<String, Object> ctx, String wizardName) {
+    private Map<String, String> renderPrefill(WizardFollowUp fu, Map<String, Object> ctx, String wizardName) {
         Map<String, String> out = new LinkedHashMap<>();
         for (Map.Entry<String, String> e : fu.prefill().entrySet()) {
             try {
                 String val = templateRenderer.render(e.getValue(), ctx);
                 out.put(e.getKey(), val == null ? "" : val);
             } catch (PromptTemplateException ex) {
-                log.warn("Wizard '{}' follow-up prefill '{}' failed: {}",
-                        wizardName, e.getKey(), ex.getMessage());
+                log.warn("Wizard '{}' follow-up prefill '{}' failed: {}", wizardName, e.getKey(), ex.getMessage());
                 out.put(e.getKey(), "");
             }
         }
@@ -93,12 +87,10 @@ public class FollowUpRenderer {
     }
 
     private static String buildWizardUri(String wizard, Map<String, String> prefill) {
-        StringBuilder sb = new StringBuilder("vance:/wizards/")
-                .append(urlEncode(wizard))
-                .append("?kind=wizard");
+        StringBuilder sb =
+                new StringBuilder("vance:/wizards/").append(urlEncode(wizard)).append("?kind=wizard");
         for (Map.Entry<String, String> e : prefill.entrySet()) {
-            sb.append('&').append(urlEncode(e.getKey()))
-              .append('=').append(urlEncode(e.getValue()));
+            sb.append('&').append(urlEncode(e.getKey())).append('=').append(urlEncode(e.getValue()));
         }
         return sb.toString();
     }
@@ -109,7 +101,8 @@ public class FollowUpRenderer {
 
     private static String intro(String lang) {
         return switch (lang) {
-            case "de" -> "Wenn das erfolgreich erledigt ist, biete dem User folgende Folge-Aktion(en) als Markdown-Link an:";
+            case "de" ->
+                "Wenn das erfolgreich erledigt ist, biete dem User folgende Folge-Aktion(en) als Markdown-Link an:";
             default -> "If this succeeded, offer the user the following follow-up action(s) as a markdown link:";
         };
     }

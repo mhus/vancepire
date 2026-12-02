@@ -41,8 +41,11 @@ public class TemplateDescribeService {
      *                      or the file is invalid
      */
     public ToolTemplateDescriptorDto describe(
-            String tenantId, @Nullable String projectId, @Nullable String actor,
-            KitInheritDto source, @Nullable String token) {
+            String tenantId,
+            @Nullable String projectId,
+            @Nullable String actor,
+            KitInheritDto source,
+            @Nullable String token) {
         KitResolver.ResolvedKit resolved = null;
         try {
             // Resolved like every other entry point. Building the access by
@@ -50,9 +53,8 @@ public class TemplateDescribeService {
             // template failed at the licence gate with "not signed in to any
             // store account" on an installation that plainly was — while
             // installing the same template worked.
-            resolved = resolver.resolve(
-                    credentials.resolve(tenantId, projectId, actor, source.getUrl(), token),
-                    source);
+            resolved =
+                    resolver.resolve(credentials.resolve(tenantId, projectId, actor, source.getUrl(), token), source);
             Path templatePath = resolved.buildRoot().resolve(TemplateApplier.TEMPLATE_FILENAME);
             if (!Files.isRegularFile(templatePath)) {
                 throw new KitException("kit at " + source.getUrl()
@@ -91,8 +93,7 @@ public class TemplateDescribeService {
                     .required(in.required())
                     .defaultValue(in.defaultValue())
                     .choices(choiceDtos)
-                    .target(in.target().kind() == TemplateInputTarget.Kind.SETTING
-                            ? "setting" : "document-inline")
+                    .target(in.target().kind() == TemplateInputTarget.Kind.SETTING ? "setting" : "document-inline")
                     .build());
         }
         ToolTemplatePostInstallDto pi = null;

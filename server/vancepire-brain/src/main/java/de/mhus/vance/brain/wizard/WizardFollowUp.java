@@ -25,5 +25,4 @@ public record WizardFollowUp(
         String wizard,
         Map<String, String> label,
         Map<String, String> prefill,
-        @Nullable String condition) {
-}
+        @Nullable String condition) {}

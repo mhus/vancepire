@@ -26,25 +26,44 @@ public class ClientFileHeadTailTool implements ClientTool {
 
     private static final Map<String, Object> SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    "path", Map.of("type", "string",
-                            "description",
-                                    "File path on the foot host. Supports a leading '~/' for home."),
-                    "head", Map.of("type", "integer",
-                            "description",
-                                    "Lines from the top. 0 / omitted = none. Capped at " + MAX_LINES + "."),
-                    "tail", Map.of("type", "integer",
-                            "description",
-                                    "Lines from the bottom. Capped at " + MAX_LINES + ".")),
+            "properties",
+                    Map.of(
+                            "path",
+                                    Map.of(
+                                            "type",
+                                            "string",
+                                            "description",
+                                            "File path on the foot host. Supports a leading '~/' for home."),
+                            "head",
+                                    Map.of(
+                                            "type",
+                                            "integer",
+                                            "description",
+                                            "Lines from the top. 0 / omitted = none. Capped at " + MAX_LINES + "."),
+                            "tail",
+                                    Map.of(
+                                            "type",
+                                            "integer",
+                                            "description",
+                                            "Lines from the bottom. Capped at " + MAX_LINES + ".")),
             "required", List.of("path"));
 
-    @Override public String name() { return "client_file_head_tail"; }
-    @Override public String description() {
+    @Override
+    public String name() {
+        return "client_file_head_tail";
+    }
+
+    @Override
+    public String description() {
         return "Return the first N lines (head) and / or last N lines (tail) of "
                 + "a file on the user's machine. At least one of head / tail "
                 + "must be > 0. Lines carry 1-based numbers.";
     }
-    @Override public boolean primary() { return false; }
+
+    @Override
+    public boolean primary() {
+        return false;
+    }
 
     @Override
     public boolean deferred() {
@@ -55,7 +74,11 @@ public class ClientFileHeadTailTool implements ClientTool {
     public String searchHint() {
         return "Explicit CLIENT variant of file_head_tail — targets the user's machine (foot host) regardless of the work target. Prefer file_head_tail.";
     }
-    @Override public java.util.Set<String> labels() { return java.util.Set.of("read-only"); }
+
+    @Override
+    public java.util.Set<String> labels() {
+        return java.util.Set.of("read-only");
+    }
 
     @Override
     public @org.jspecify.annotations.Nullable String troubleshootingHint() {
@@ -67,7 +90,10 @@ public class ClientFileHeadTailTool implements ClientTool {
         return java.util.Set.of("filesystem", "client");
     }
 
-    @Override public Map<String, Object> paramsSchema() { return SCHEMA; }
+    @Override
+    public Map<String, Object> paramsSchema() {
+        return SCHEMA;
+    }
 
     @Override
     public Map<String, Object> invoke(Map<String, Object> params) {
@@ -80,8 +106,7 @@ public class ClientFileHeadTailTool implements ClientTool {
 
         Path file = ClientFilePaths.resolve(pathRaw);
         if (!Files.exists(file)) {
-            throw new IllegalArgumentException(
-                    ClientFilePaths.describeFailure(file, new NoSuchFileException(pathRaw)));
+            throw new IllegalArgumentException(ClientFilePaths.describeFailure(file, new NoSuchFileException(pathRaw)));
         }
         if (!Files.isRegularFile(file)) {
             throw new IllegalArgumentException(

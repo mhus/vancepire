@@ -50,21 +50,17 @@ public class ClientToolResultHandler implements WsHandler {
     }
 
     @Override
-    public void handle(
-            ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
             throws IOException {
         ClientToolInvokeResponse response;
         try {
-            response = objectMapper.convertValue(
-                    envelope.getData(), ClientToolInvokeResponse.class);
+            response = objectMapper.convertValue(envelope.getData(), ClientToolInvokeResponse.class);
         } catch (RuntimeException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid client-tool-result payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid client-tool-result payload: " + e.getMessage());
             return;
         }
         if (response == null || response.getCorrelationId() == null) {
-            sender.sendError(wsSession, envelope, 400,
-                    "correlationId is required");
+            sender.sendError(wsSession, envelope, 400, "correlationId is required");
             return;
         }
         // The correlation id was minted by either the session-keyed
@@ -73,25 +69,27 @@ public class ClientToolResultHandler implements WsHandler {
         // both; the namespaces are disjoint by prefix (ct-* vs dt-*) so
         // at most one will match.
         boolean matched = registry.completeInvocation(
-                response.getCorrelationId(),
-                ctx.getSessionId(),
-                ctx.getEditorId(),
-                response.getResult(),
-                response.getError()).isPresent();
+                        response.getCorrelationId(),
+                        ctx.getSessionId(),
+                        ctx.getEditorId(),
+                        response.getResult(),
+                        response.getError())
+                .isPresent();
         if (!matched) {
-            matched = daemonRegistry.completeInvocation(
-                    response.getCorrelationId(),
-                    wsSession,
-                    response.getResult(),
-                    response.getError()).isPresent();
+            matched = daemonRegistry
+                    .completeInvocation(
+                            response.getCorrelationId(), wsSession, response.getResult(), response.getError())
+                    .isPresent();
         }
         if (!matched) {
             // INFO not DEBUG: a late result is exactly the "ghost reply
             // after timeout / disconnect" signal we want surfaced.
-            log.info("client-tool-result: no pending for correlation='{}' (late or unknown)",
+            log.info(
+                    "client-tool-result: no pending for correlation='{}' (late or unknown)",
                     response.getCorrelationId());
         } else {
-            log.info("client-tool-result: matched correlation='{}'{}",
+            log.info(
+                    "client-tool-result: matched correlation='{}'{}",
                     response.getCorrelationId(),
                     response.getError() == null ? "" : " error='" + response.getError() + "'");
         }

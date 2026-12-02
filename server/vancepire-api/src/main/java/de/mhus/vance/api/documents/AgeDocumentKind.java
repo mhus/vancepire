@@ -36,8 +36,7 @@ public final class AgeDocumentKind {
     /** Longest prefix worth inspecting for the armor begin line. */
     private static final int ARMOR_PROBE_LIMIT = 128;
 
-    private AgeDocumentKind() {
-    }
+    private AgeDocumentKind() {}
 
     /**
      * Whether a document with this {@code kind} / MIME pair is age-encrypted.
@@ -72,8 +71,7 @@ public final class AgeDocumentKind {
      */
     public static boolean looksArmored(@Nullable String content) {
         if (content == null) return false;
-        String head = content.length() > ARMOR_PROBE_LIMIT
-                ? content.substring(0, ARMOR_PROBE_LIMIT) : content;
+        String head = content.length() > ARMOR_PROBE_LIMIT ? content.substring(0, ARMOR_PROBE_LIMIT) : content;
         return head.trim().startsWith(ARMOR_BEGIN);
     }
 

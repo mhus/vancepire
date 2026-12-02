@@ -49,8 +49,7 @@ public class SessionUnbindHandler implements WsHandler {
     }
 
     @Override
-    public void handle(
-            ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
             throws IOException {
         String sessionId = ctx.getSessionId();
         String editorId = ctx.getEditorId();
@@ -59,9 +58,10 @@ public class SessionUnbindHandler implements WsHandler {
             sender.sendError(wsSession, envelope, 409, "No session bound");
             return;
         }
-        authority.enforce(ctx,
-                new Resource.Session(ctx.getTenantId(),
-                        ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
+        authority.enforce(
+                ctx,
+                new Resource.Session(
+                        ctx.getTenantId(), ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
                 Action.EXECUTE);
         sessionService.unbind(sessionId, editorId);
         // Editor-scoped: in multi-user sessions, only the owner's

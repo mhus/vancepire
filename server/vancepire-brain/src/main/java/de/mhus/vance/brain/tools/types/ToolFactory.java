@@ -1,8 +1,8 @@
 package de.mhus.vance.brain.tools.types;
 
+import de.mhus.vance.shared.servertool.ServerToolDocument;
 import de.mhus.vance.toolpack.Tool;
 import de.mhus.vance.toolpack.ToolInvocationContext;
-import de.mhus.vance.shared.servertool.ServerToolDocument;
 import java.util.Collection;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -72,8 +72,7 @@ public interface ToolFactory {
      * requires user scope and {@code ctx} is missing, throwing
      * {@link IllegalStateException} surfaces clearly.
      */
-    default Collection<Tool> create(
-            ServerToolDocument document, @Nullable ToolInvocationContext ctx) {
+    default Collection<Tool> create(ServerToolDocument document, @Nullable ToolInvocationContext ctx) {
         return create(document);
     }
 

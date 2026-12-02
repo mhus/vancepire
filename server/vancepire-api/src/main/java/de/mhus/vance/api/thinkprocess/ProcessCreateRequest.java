@@ -10,7 +10,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
-
 /**
  * Body of {@code process-create} — client spawns a think-process in its
  * currently bound session.

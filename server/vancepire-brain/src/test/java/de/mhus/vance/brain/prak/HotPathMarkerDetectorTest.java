@@ -89,8 +89,7 @@ class HotPathMarkerDetectorTest {
 
     @Test
     void detect_findsMultipleMarkersInPositionOrder() {
-        var matches = detector.detect(
-                "Vergiss die alte Regel — ab jetzt machen wir das anders", "de");
+        var matches = detector.detect("Vergiss die alte Regel — ab jetzt machen wir das anders", "de");
 
         assertThat(matches).hasSize(2);
         assertThat(matches.get(0).marker()).isEqualTo("vergiss");

@@ -25,9 +25,8 @@ public class OpenAiEmbeddingProvider implements EmbeddingProvider {
 
     @Override
     public EmbeddingModel createEmbeddingModel(EmbeddingConfig config) {
-        OpenAiEmbeddingModel.OpenAiEmbeddingModelBuilder builder = OpenAiEmbeddingModel.builder()
-                .apiKey(config.apiKey())
-                .modelName(config.modelName());
+        OpenAiEmbeddingModel.OpenAiEmbeddingModelBuilder builder =
+                OpenAiEmbeddingModel.builder().apiKey(config.apiKey()).modelName(config.modelName());
         if (config.baseUrl() != null) {
             builder.baseUrl(config.baseUrl());
         }

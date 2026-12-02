@@ -39,15 +39,13 @@ public class InboxEffectRegistry {
         for (InboxEffect effect : effects) {
             InboxEffect clash = index.put(effect.effectType(), effect);
             if (clash != null) {
-                throw new IllegalStateException(
-                        "Duplicate InboxEffect for type '" + effect.effectType()
-                                + "': " + clash.getClass().getName()
-                                + " and " + effect.getClass().getName());
+                throw new IllegalStateException("Duplicate InboxEffect for type '" + effect.effectType()
+                        + "': " + clash.getClass().getName()
+                        + " and " + effect.getClass().getName());
             }
         }
         this.byType = Map.copyOf(index);
-        log.info("InboxEffectRegistry: {} effect(s) registered: {}",
-                byType.size(), byType.keySet());
+        log.info("InboxEffectRegistry: {} effect(s) registered: {}", byType.size(), byType.keySet());
     }
 
     /**
@@ -79,19 +77,23 @@ public class InboxEffectRegistry {
         if (effect == null) {
             // Fail-closed: an item may outlive the release that knew its
             // effect. Refusing beats guessing.
-            log.warn("Inbox item '{}' declares unknown effect type '{}' — no effect run",
-                    item.getId(), type);
+            log.warn("Inbox item '{}' declares unknown effect type '{}' — no effect run", item.getId(), type);
             return false;
         }
         if (answer.getOutcome() != AnswerOutcome.DECIDED) {
-            log.info("Inbox item '{}' answered {} — abstention is not consent, no effect run",
-                    item.getId(), answer.getOutcome());
+            log.info(
+                    "Inbox item '{}' answered {} — abstention is not consent, no effect run",
+                    item.getId(),
+                    answer.getOutcome());
             return false;
         }
         if (item.getType() != MaximegalonType.APPROVAL) {
-            log.warn("Inbox item '{}' has effect type '{}' but item type {} carries no "
+            log.warn(
+                    "Inbox item '{}' has effect type '{}' but item type {} carries no "
                             + "approve/reject answer — no effect run",
-                    item.getId(), type, item.getType());
+                    item.getId(),
+                    type,
+                    item.getType());
             return false;
         }
         boolean approved = readApproved(answer);
@@ -105,8 +107,12 @@ public class InboxEffectRegistry {
             throw new InboxEffectFailedException(
                     "Inbox effect '" + type + "' failed for item '" + item.getId() + "'", e);
         }
-        log.info("Inbox effect '{}' ran for item '{}' — approved={} by='{}'",
-                type, item.getId(), approved, answer.getAnsweredBy());
+        log.info(
+                "Inbox effect '{}' ran for item '{}' — approved={} by='{}'",
+                type,
+                item.getId(),
+                approved,
+                answer.getAnsweredBy());
         return true;
     }
 
@@ -129,8 +135,7 @@ public class InboxEffectRegistry {
         } catch (RuntimeException e) {
             // Describing is a read for display — it must never break the
             // inbox listing.
-            log.warn("Inbox effect '{}' failed to describe item '{}': {}",
-                    type, item.getId(), e.toString());
+            log.warn("Inbox effect '{}' failed to describe item '{}': {}", type, item.getId(), e.toString());
             return Optional.empty();
         }
     }

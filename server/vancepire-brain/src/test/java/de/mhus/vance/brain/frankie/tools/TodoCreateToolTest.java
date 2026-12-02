@@ -47,19 +47,31 @@ class TodoCreateToolTest {
         when(thinkProcessService.findById(PROC_ID))
                 .thenReturn(Optional.of(empty))
                 .thenReturn(Optional.of(withTodos(
-                        TodoItem.builder().id("1").status(TodoStatus.PENDING)
-                                .content("a").build(),
-                        TodoItem.builder().id("2").status(TodoStatus.PENDING)
-                                .content("b").build())));
-        when(thinkProcessService.addTodos(eq(PROC_ID), any())).thenReturn(List.of(
-                TodoItem.builder().id("1").status(TodoStatus.PENDING).content("a").build(),
-                TodoItem.builder().id("2").status(TodoStatus.PENDING).content("b").build()));
+                        TodoItem.builder()
+                                .id("1")
+                                .status(TodoStatus.PENDING)
+                                .content("a")
+                                .build(),
+                        TodoItem.builder()
+                                .id("2")
+                                .status(TodoStatus.PENDING)
+                                .content("b")
+                                .build())));
+        when(thinkProcessService.addTodos(eq(PROC_ID), any()))
+                .thenReturn(List.of(
+                        TodoItem.builder()
+                                .id("1")
+                                .status(TodoStatus.PENDING)
+                                .content("a")
+                                .build(),
+                        TodoItem.builder()
+                                .id("2")
+                                .status(TodoStatus.PENDING)
+                                .content("b")
+                                .build()));
 
-        Map<String, Object> out = tool.invoke(Map.of(
-                "items", List.of(
-                        Map.of("content", "a"),
-                        Map.of("content", "b"))),
-                ctxFor(PROC_ID));
+        Map<String, Object> out =
+                tool.invoke(Map.of("items", List.of(Map.of("content", "a"), Map.of("content", "b"))), ctxFor(PROC_ID));
 
         assertThat(out).containsEntry("ok", true);
         @SuppressWarnings("unchecked")
@@ -77,15 +89,30 @@ class TodoCreateToolTest {
 
     @Test
     void create_intoNonEmptyList_emitsOnlyTodosUpdated() {
-        ThinkProcessDocument existing = withTodos(
-                TodoItem.builder().id("1").status(TodoStatus.PENDING).content("a").build());
+        ThinkProcessDocument existing = withTodos(TodoItem.builder()
+                .id("1")
+                .status(TodoStatus.PENDING)
+                .content("a")
+                .build());
         when(thinkProcessService.findById(PROC_ID))
                 .thenReturn(Optional.of(existing))
                 .thenReturn(Optional.of(withTodos(
-                        TodoItem.builder().id("1").status(TodoStatus.PENDING).content("a").build(),
-                        TodoItem.builder().id("2").status(TodoStatus.PENDING).content("b").build())));
-        when(thinkProcessService.addTodos(eq(PROC_ID), any())).thenReturn(List.of(
-                TodoItem.builder().id("2").status(TodoStatus.PENDING).content("b").build()));
+                        TodoItem.builder()
+                                .id("1")
+                                .status(TodoStatus.PENDING)
+                                .content("a")
+                                .build(),
+                        TodoItem.builder()
+                                .id("2")
+                                .status(TodoStatus.PENDING)
+                                .content("b")
+                                .build())));
+        when(thinkProcessService.addTodos(eq(PROC_ID), any()))
+                .thenReturn(List.of(TodoItem.builder()
+                        .id("2")
+                        .status(TodoStatus.PENDING)
+                        .content("b")
+                        .build()));
 
         tool.invoke(Map.of("items", List.of(Map.of("content", "b"))), ctxFor(PROC_ID));
 
@@ -95,16 +122,22 @@ class TodoCreateToolTest {
 
     @Test
     void create_skipsItemsWithoutContent() {
-        when(thinkProcessService.findById(PROC_ID))
-                .thenReturn(Optional.of(new ThinkProcessDocument()));
-        when(thinkProcessService.addTodos(eq(PROC_ID), any())).thenReturn(List.of(
-                TodoItem.builder().id("1").status(TodoStatus.PENDING).content("good").build()));
+        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(new ThinkProcessDocument()));
+        when(thinkProcessService.addTodos(eq(PROC_ID), any()))
+                .thenReturn(List.of(TodoItem.builder()
+                        .id("1")
+                        .status(TodoStatus.PENDING)
+                        .content("good")
+                        .build()));
 
-        tool.invoke(Map.of("items", List.of(
-                        Map.of("content", "good"),
-                        Map.of("content", ""),       // blank
-                        Map.of("activeForm", "no content"),  // missing content
-                        "not a map")),               // wrong shape
+        tool.invoke(
+                Map.of(
+                        "items",
+                        List.of(
+                                Map.of("content", "good"),
+                                Map.of("content", ""), // blank
+                                Map.of("activeForm", "no content"), // missing content
+                                "not a map")), // wrong shape
                 ctxFor(PROC_ID));
 
         ArgumentCaptor<List<TodoItem>> captor = ArgumentCaptor.forClass(List.class);
@@ -115,9 +148,8 @@ class TodoCreateToolTest {
 
     @Test
     void create_zeroParseableItems_skipsServiceCall() {
-        Map<String, Object> out = tool.invoke(Map.of(
-                "items", List.of(Map.of("activeForm", "no content"))),
-                ctxFor(PROC_ID));
+        Map<String, Object> out =
+                tool.invoke(Map.of("items", List.of(Map.of("activeForm", "no content"))), ctxFor(PROC_ID));
 
         assertThat(out).containsEntry("ok", true);
         assertThat(out).containsKey("note");
@@ -126,24 +158,19 @@ class TodoCreateToolTest {
 
     @Test
     void create_serviceReturnsNull_throws() {
-        when(thinkProcessService.findById(PROC_ID))
-                .thenReturn(Optional.of(new ThinkProcessDocument()));
+        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(new ThinkProcessDocument()));
         when(thinkProcessService.addTodos(eq(PROC_ID), any())).thenReturn(null);
 
-        assertThatThrownBy(() ->
-                tool.invoke(Map.of("items", List.of(Map.of("content", "x"))),
-                        ctxFor(PROC_ID)))
+        assertThatThrownBy(() -> tool.invoke(Map.of("items", List.of(Map.of("content", "x"))), ctxFor(PROC_ID)))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("not found");
     }
 
     @Test
     void requiresProcessScope() {
-        ToolInvocationContext noProc = new ToolInvocationContext(
-                "t", "p", "s", null, "u");
+        ToolInvocationContext noProc = new ToolInvocationContext("t", "p", "s", null, "u");
 
-        assertThatThrownBy(() ->
-                tool.invoke(Map.of("items", List.of(Map.of("content", "x"))), noProc))
+        assertThatThrownBy(() -> tool.invoke(Map.of("items", List.of(Map.of("content", "x"))), noProc))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("process scope");
     }
@@ -157,13 +184,15 @@ class TodoCreateToolTest {
 
     @Test
     void dedup_existingContent_isSkippedNotAppended() {
-        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(withTodos(
-                TodoItem.builder().id("1").status(TodoStatus.PENDING)
-                        .content("Add toAnsi() helper").build())));
+        when(thinkProcessService.findById(PROC_ID))
+                .thenReturn(Optional.of(withTodos(TodoItem.builder()
+                        .id("1")
+                        .status(TodoStatus.PENDING)
+                        .content("Add toAnsi() helper")
+                        .build())));
 
-        Map<String, Object> out = tool.invoke(
-                Map.of("items", List.of(Map.of("content", "Add toAnsi() helper"))),
-                ctxFor(PROC_ID));
+        Map<String, Object> out =
+                tool.invoke(Map.of("items", List.of(Map.of("content", "Add toAnsi() helper"))), ctxFor(PROC_ID));
 
         assertThat(out).containsEntry("created", List.of());
         assertThat(out).containsEntry("skipped", 1);
@@ -175,16 +204,21 @@ class TodoCreateToolTest {
         // The TodoWrite habit: model re-sends the whole plan (incl. a
         // COMPLETED item) every update. Dedup must match all statuses so
         // nothing is re-appended.
-        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(withTodos(
-                TodoItem.builder().id("1").status(TodoStatus.PENDING)
-                        .content("Refactor StatusBar").build(),
-                TodoItem.builder().id("2").status(TodoStatus.COMPLETED)
-                        .content("Write tests").build())));
+        when(thinkProcessService.findById(PROC_ID))
+                .thenReturn(Optional.of(withTodos(
+                        TodoItem.builder()
+                                .id("1")
+                                .status(TodoStatus.PENDING)
+                                .content("Refactor StatusBar")
+                                .build(),
+                        TodoItem.builder()
+                                .id("2")
+                                .status(TodoStatus.COMPLETED)
+                                .content("Write tests")
+                                .build())));
 
         Map<String, Object> out = tool.invoke(
-                Map.of("items", List.of(
-                        Map.of("content", "Refactor StatusBar"),
-                        Map.of("content", "Write tests"))),
+                Map.of("items", List.of(Map.of("content", "Refactor StatusBar"), Map.of("content", "Write tests"))),
                 ctxFor(PROC_ID));
 
         assertThat(out).containsEntry("skipped", 2);

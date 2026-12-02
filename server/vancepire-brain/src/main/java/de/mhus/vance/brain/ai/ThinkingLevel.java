@@ -30,7 +30,6 @@ import java.util.Optional;
  * non-{@link #OFF} as {@code think: true}.
  */
 public enum ThinkingLevel {
-
     OFF,
     MINIMAL,
     LOW,

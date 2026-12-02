@@ -55,16 +55,16 @@ public class TrillianNatureRegistry {
             requireUsableId(id, n);
             TrillianNature prev = byId.put(id, n);
             if (prev != null) {
-                log.warn("TrillianNature id='{}' provided by multiple beans: '{}' and '{}'. "
-                                + "Last one wins.",
-                        id, prev.getClass().getSimpleName(),
+                log.warn(
+                        "TrillianNature id='{}' provided by multiple beans: '{}' and '{}'. " + "Last one wins.",
+                        id,
+                        prev.getClass().getSimpleName(),
                         n.getClass().getSimpleName());
             }
         }
         TrillianNature zero = byId.get(TrillianNatureVoid.ID);
         this.fallback = zero != null ? zero : natures.stream().findFirst().orElse(null);
-        log.info("TrillianNatureRegistry initialised with {} nature(s): {}",
-                byId.size(), byId.keySet());
+        log.info("TrillianNatureRegistry initialised with {} nature(s): {}", byId.size(), byId.keySet());
     }
 
     /**
@@ -76,22 +76,19 @@ public class TrillianNatureRegistry {
     private static void requireUsableId(@Nullable String id, TrillianNature nature) {
         String bean = nature.getClass().getSimpleName();
         if (id == null || id.isBlank()) {
-            throw new IllegalStateException(
-                    "TrillianNature '" + bean + "' has an empty id");
+            throw new IllegalStateException("TrillianNature '" + bean + "' has an empty id");
         }
         if (!VALID_ID.matcher(id).matches()) {
-            throw new IllegalStateException(
-                    "TrillianNature '" + bean + "' has id '" + id
-                            + "' — only lower-case letters and digits are allowed, "
-                            + "because the id becomes part of the service-account name "
-                            + "_trillian-<nature>-<instance> and of the recipe names");
+            throw new IllegalStateException("TrillianNature '" + bean + "' has id '" + id
+                    + "' — only lower-case letters and digits are allowed, "
+                    + "because the id becomes part of the service-account name "
+                    + "_trillian-<nature>-<instance> and of the recipe names");
         }
         if (RESERVED_IDS.contains(id)) {
-            throw new IllegalStateException(
-                    "TrillianNature '" + bean + "' uses the reserved id '" + id
-                            + "' — its control recipe 'trillian-" + id
-                            + "' would collide with the trillian-user-* / "
-                            + "trillian-worker-* recipe families");
+            throw new IllegalStateException("TrillianNature '" + bean + "' uses the reserved id '" + id
+                    + "' — its control recipe 'trillian-" + id
+                    + "' would collide with the trillian-user-* / "
+                    + "trillian-worker-* recipe families");
         }
     }
 
@@ -111,8 +108,10 @@ public class TrillianNatureRegistry {
         if (hit != null) {
             return hit;
         }
-        log.warn("TrillianNature id='{}' not registered — falling back to '{}'",
-                id, fallback == null ? "<none>" : fallback.id());
+        log.warn(
+                "TrillianNature id='{}' not registered — falling back to '{}'",
+                id,
+                fallback == null ? "<none>" : fallback.id());
         return fallback;
     }
 

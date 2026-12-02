@@ -15,10 +15,7 @@ import java.util.Set;
  * @param backoffSeconds Constant delay between attempts (no exponential
  *                       backoff in v1).
  */
-public record MagratheaRetrySpec(
-        int maxAttempts,
-        Set<MagratheaErrorKind> onErrorKinds,
-        int backoffSeconds) {
+public record MagratheaRetrySpec(int maxAttempts, Set<MagratheaErrorKind> onErrorKinds, int backoffSeconds) {
 
     public static MagratheaRetrySpec none() {
         return new MagratheaRetrySpec(1, Set.of(), 30);

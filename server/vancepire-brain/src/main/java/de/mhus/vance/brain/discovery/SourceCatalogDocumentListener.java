@@ -43,11 +43,15 @@ public class SourceCatalogDocumentListener {
         }
         try {
             catalogService.invalidate(event.tenantId());
-            log.debug("SourceCatalogDocumentListener: catalog invalidated for tenant '{}' "
-                    + "after change to '{}'", event.tenantId(), path);
+            log.debug(
+                    "SourceCatalogDocumentListener: catalog invalidated for tenant '{}' " + "after change to '{}'",
+                    event.tenantId(),
+                    path);
         } catch (RuntimeException ex) {
-            log.warn("SourceCatalogDocumentListener: invalidate failed for tenant '{}': {}",
-                    event.tenantId(), ex.toString());
+            log.warn(
+                    "SourceCatalogDocumentListener: invalidate failed for tenant '{}': {}",
+                    event.tenantId(),
+                    ex.toString());
         }
     }
 }

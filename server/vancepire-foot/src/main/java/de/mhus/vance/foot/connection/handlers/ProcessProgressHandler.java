@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jline.utils.AttributedString;
-import org.jline.utils.AttributedStringBuilder;
 import org.jline.utils.AttributedStyle;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -84,8 +83,7 @@ public class ProcessProgressHandler implements MessageHandler {
 
     @Override
     public void handle(WebSocketEnvelope envelope) {
-        ProcessProgressNotification msg = json.convertValue(
-                envelope.getData(), ProcessProgressNotification.class);
+        ProcessProgressNotification msg = json.convertValue(envelope.getData(), ProcessProgressNotification.class);
         if (msg == null || msg.getKind() == null) return;
         // Spinner tracking runs UNCONDITIONALLY — the user's verbosity
         // filter only controls visible rendering, not the busy state.
@@ -115,7 +113,8 @@ public class ProcessProgressHandler implements MessageHandler {
         // per-turn — see StreamingDisplay#flushBuffered). Gated to
         // TOOL_START only: metrics / status pings fire per-second and
         // would otherwise fragment the narration into per-ping blocks.
-        if (msg.getKind() == ProgressKind.STATUS && msg.getStatus() != null
+        if (msg.getKind() == ProgressKind.STATUS
+                && msg.getStatus() != null
                 && msg.getStatus().getTag() == StatusTag.TOOL_START
                 && msg.getProcessId() != null) {
             streaming.flushBuffered(msg.getProcessId());
@@ -133,7 +132,9 @@ public class ProcessProgressHandler implements MessageHandler {
             // streams in via CHAT_MESSAGE_STREAM_CHUNK / appended events.
             // Don't double-render in the CLI; we treat it as informational
             // only. The parent-routing leg of emitReply still fires.
-            case REPLY -> { /* no-op in foot rendering */ }
+            case REPLY -> {
+                /* no-op in foot rendering */
+            }
         }
     }
 
@@ -157,11 +158,11 @@ public class ProcessProgressHandler implements MessageHandler {
         String processId = msg.getProcessId();
         if (processId == null || processId.isBlank()) return;
         switch (tag) {
-            case ENGINE_TURN_START ->
-                    busyIndicator.enterKeyed(processId, "engine_turn_start:" + safeName(msg));
-            case ENGINE_TURN_END ->
-                    busyIndicator.exitKeyed(processId, "engine_turn_end:" + safeName(msg));
-            default -> { /* tool_start/end, plan tags etc. don't affect busy */ }
+            case ENGINE_TURN_START -> busyIndicator.enterKeyed(processId, "engine_turn_start:" + safeName(msg));
+            case ENGINE_TURN_END -> busyIndicator.exitKeyed(processId, "engine_turn_end:" + safeName(msg));
+            default -> {
+                /* tool_start/end, plan tags etc. don't affect busy */
+            }
         }
     }
 
@@ -218,11 +219,7 @@ public class ProcessProgressHandler implements MessageHandler {
             return "";
         }
         double pct = 100.0 * lastIn / window;
-        return String.format(
-                " · ctx %s/%s (%.0f%%)",
-                formatTokens(lastIn),
-                formatTokens(window),
-                pct);
+        return String.format(" · ctx %s/%s (%.0f%%)", formatTokens(lastIn), formatTokens(window), pct);
     }
 
     private void renderPlan(String src, @Nullable PlanPayload p) {
@@ -230,9 +227,13 @@ public class ProcessProgressHandler implements MessageHandler {
         Map<String, Integer> counts = new HashMap<>();
         countByStatus(p.getRootNode(), counts);
         StringBuilder sb = new StringBuilder();
-        sb.append("[plan] ").append(src)
-                .append(" · ").append(p.getRootNode().getTitle())
-                .append(" [").append(p.getRootNode().getStatus()).append("]");
+        sb.append("[plan] ")
+                .append(src)
+                .append(" · ")
+                .append(p.getRootNode().getTitle())
+                .append(" [")
+                .append(p.getRootNode().getStatus())
+                .append("]");
         boolean first = true;
         for (Map.Entry<String, Integer> e : counts.entrySet()) {
             sb.append(first ? " — " : ", ");
@@ -249,7 +250,9 @@ public class ProcessProgressHandler implements MessageHandler {
         Duration wallClock = trackOperation(tag, operationId);
 
         StringBuilder line = new StringBuilder();
-        line.append('[').append(tag == null ? "?" : tag.name().toLowerCase()).append("] ")
+        line.append('[')
+                .append(tag == null ? "?" : tag.name().toLowerCase())
+                .append("] ")
                 .append(src)
                 .append(" · ")
                 .append(s.getText() == null ? "" : s.getText());
@@ -288,9 +291,7 @@ public class ProcessProgressHandler implements MessageHandler {
     }
 
     private static boolean isCloseTag(StatusTag tag) {
-        return tag == StatusTag.TOOL_END
-                || tag == StatusTag.NODE_DONE
-                || tag == StatusTag.PHASE_DONE;
+        return tag == StatusTag.TOOL_END || tag == StatusTag.NODE_DONE || tag == StatusTag.PHASE_DONE;
     }
 
     private static void appendUsage(StringBuilder line, @Nullable UsageDelta u) {
@@ -299,12 +300,16 @@ public class ProcessProgressHandler implements MessageHandler {
         // the zero counts add noise (filesystem tools etc.).
         if (u.getLlmCalls() > 0 || u.getTokensIn() > 0 || u.getTokensOut() > 0) {
             line.append(" · ")
-                    .append(formatTokens(u.getTokensIn())).append(" in / ")
-                    .append(formatTokens(u.getTokensOut())).append(" out tokens");
+                    .append(formatTokens(u.getTokensIn()))
+                    .append(" in / ")
+                    .append(formatTokens(u.getTokensOut()))
+                    .append(" out tokens");
             if (u.getCharsIn() > 0 || u.getCharsOut() > 0) {
                 line.append(" · ")
-                        .append(formatTokens(u.getCharsIn())).append(" in / ")
-                        .append(formatTokens(u.getCharsOut())).append(" out chars");
+                        .append(formatTokens(u.getCharsIn()))
+                        .append(" in / ")
+                        .append(formatTokens(u.getCharsOut()))
+                        .append(" out chars");
             }
             if (u.getLlmCalls() > 1) {
                 line.append(" · ").append(u.getLlmCalls()).append(" calls");
@@ -332,9 +337,7 @@ public class ProcessProgressHandler implements MessageHandler {
     }
 
     private AttributedString dim(String text) {
-        return ColorResolver.styled(dimStyle)
-                .append(text)
-                .toAttributedString();
+        return ColorResolver.styled(dimStyle).append(text).toAttributedString();
     }
 
     private static String formatSource(ProcessProgressNotification msg) {

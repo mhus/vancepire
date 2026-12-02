@@ -68,8 +68,7 @@ public class ProjectKitSourceLoader implements KitSourceLoader {
     }
 
     @Override
-    public KitRepoLoader.LoadedKit load(
-            KitInheritDto source, KitSourceDto config, KitAccess access, Path target) {
+    public KitRepoLoader.LoadedKit load(KitInheritDto source, KitSourceDto config, KitAccess access, Path target) {
 
         String sourceProject = projectNameOf(source.getUrl());
         // A project holds exactly one kit, so there is no sub-path to address
@@ -77,8 +76,8 @@ public class ProjectKitSourceLoader implements KitSourceLoader {
         // the identity of an installation, so a silently-dropped path would
         // make two installs of the same thing look like two different kits.
         if (source.getPath() != null && !source.getPath().isBlank()) {
-            throw new KitException("a project source takes no path — '" + source.getUrl()
-                    + "' already names exactly one kit");
+            throw new KitException(
+                    "a project source takes no path — '" + source.getUrl() + "' already names exactly one kit");
         }
         // A commit is ignored rather than refused, unlike the path above, and
         // the difference is what the field would mean. A path changes *which*
@@ -90,17 +89,16 @@ public class ProjectKitSourceLoader implements KitSourceLoader {
         // than asking for anything newer. Folder sources have the same property
         // and KitRepoLoader ignores their commit for the same reason.
         if (sourceProject.equals(access.projectId())) {
-            throw new KitException("project '" + sourceProject
-                    + "' cannot install its own kit into itself");
+            throw new KitException("project '" + sourceProject + "' cannot install its own kit into itself");
         }
 
         ProjectDocument project = projectService
                 .findByTenantAndName(access.tenantId(), sourceProject)
-                .orElseThrow(() -> new KitException("project '" + sourceProject
-                        + "' not found in tenant '" + access.tenantId() + "'"));
+                .orElseThrow(() -> new KitException(
+                        "project '" + sourceProject + "' not found in tenant '" + access.tenantId() + "'"));
         if (project.getKind() == ProjectKind.SYSTEM) {
-            throw new KitException("project '" + sourceProject
-                    + "' is a SYSTEM project and cannot serve as a kit source");
+            throw new KitException(
+                    "project '" + sourceProject + "' is a SYSTEM project and cannot serve as a kit source");
         }
         permissionService.enforce(
                 contextFactory.forToolSubject(access.tenantId(), access.actor()),
@@ -114,27 +112,31 @@ public class ProjectKitSourceLoader implements KitSourceLoader {
                     + " there, or install into it with writeManifest, before using it as one");
         }
 
-        KitTreeWriter.SecretMode secretMode = access.copySecrets()
-                ? KitTreeWriter.SecretMode.SERVER
-                : KitTreeWriter.SecretMode.SKIP;
+        KitTreeWriter.SecretMode secretMode =
+                access.copySecrets() ? KitTreeWriter.SecretMode.SERVER : KitTreeWriter.SecretMode.SKIP;
         KitTreeWriter.Written written = treeWriter.write(
-                access.tenantId(), project.getName(), manifest, target, secretMode,
-                /*vaultPassword*/ null);
+                access.tenantId(), project.getName(), manifest, target, secretMode, /*vaultPassword*/ null);
         if (!written.skippedSettings().isEmpty()) {
-            log.info("Kit from project '{}/{}' ships without {} credential(s) on request: {}",
-                    access.tenantId(), project.getName(),
-                    written.skippedSettings().size(), written.skippedSettings());
+            log.info(
+                    "Kit from project '{}/{}' ships without {} credential(s) on request: {}",
+                    access.tenantId(),
+                    project.getName(),
+                    written.skippedSettings().size(),
+                    written.skippedSettings());
         }
 
         // The descriptor as the tree states it, read back rather than passed
         // through: the writer lays the manifest's fields over the authored
         // kit.yaml, and everything downstream must see the same file the
         // install will consume.
-        KitRepoLoader.LoadedKit loaded = KitRepoLoader.readTree(
-                target, target, treeHash(target), /*fromFolder*/ true);
-        log.info("Loaded kit '{}' from project '{}/{}' ({} document(s), {} setting(s))",
-                loaded.descriptor().getName(), access.tenantId(), project.getName(),
-                written.documents().size(), written.settings().size());
+        KitRepoLoader.LoadedKit loaded = KitRepoLoader.readTree(target, target, treeHash(target), /*fromFolder*/ true);
+        log.info(
+                "Loaded kit '{}' from project '{}/{}' ({} document(s), {} setting(s))",
+                loaded.descriptor().getName(),
+                access.tenantId(),
+                project.getName(),
+                written.documents().size(),
+                written.settings().size());
         return loaded;
     }
 

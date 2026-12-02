@@ -5,7 +5,6 @@ import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.api.ws.WebSocketEnvelope;
 import de.mhus.vance.foot.connection.MessageHandler;
 import de.mhus.vance.foot.ui.ChatTerminal;
-import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -33,17 +32,15 @@ public class InboxPendingSummaryHandler implements MessageHandler {
 
     @Override
     public void handle(WebSocketEnvelope envelope) {
-        InboxPendingSummaryData data = json.convertValue(
-                envelope.getData(), InboxPendingSummaryData.class);
+        InboxPendingSummaryData data = json.convertValue(envelope.getData(), InboxPendingSummaryData.class);
         if (data == null || data.getTotalPending() <= 0) return;
         String breakdown = data.getByCriticality() == null
                 ? ""
-                : "  " + data.getByCriticality().entrySet().stream()
-                        .filter(e -> e.getValue() != null && e.getValue() > 0)
-                        .map(e -> e.getValue() + " " + e.getKey().name())
-                        .collect(Collectors.joining(", "));
-        terminal.info("[*] inbox: " + data.getTotalPending()
-                + " pending item(s)" + breakdown
-                + "  → /inbox");
+                : "  "
+                        + data.getByCriticality().entrySet().stream()
+                                .filter(e -> e.getValue() != null && e.getValue() > 0)
+                                .map(e -> e.getValue() + " " + e.getKey().name())
+                                .collect(Collectors.joining(", "));
+        terminal.info("[*] inbox: " + data.getTotalPending() + " pending item(s)" + breakdown + "  → /inbox");
     }
 }

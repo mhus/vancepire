@@ -40,9 +40,7 @@ public class ProcessSteerCommand implements SlashCommand {
 
     @Override
     public List<ArgSpec> argSpec() {
-        return List.of(
-                ArgSpec.of("processName", ArgKind.PROCESS),
-                ArgSpec.free("message"));
+        return List.of(ArgSpec.of("processName", ArgKind.PROCESS), ArgSpec.free("message"));
     }
 
     @Override
@@ -63,7 +61,6 @@ public class ProcessSteerCommand implements SlashCommand {
                 ProcessSteerResponse.class,
                 Duration.ofSeconds(30));
 
-        terminal.info("→ steered " + response.getProcessName()
-                + " (status=" + response.getStatus() + ")");
+        terminal.info("→ steered " + response.getProcessName() + " (status=" + response.getStatus() + ")");
     }
 }

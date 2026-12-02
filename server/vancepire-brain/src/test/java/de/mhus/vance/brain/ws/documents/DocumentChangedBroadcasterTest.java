@@ -40,7 +40,9 @@ class DocumentChangedBroadcasterTest {
         sender = mock(WebSocketSender.class);
         messaging = mock(MessagingService.class);
         when(messaging.hashGetAll(anyString(), anyString())).thenReturn(java.util.Map.of());
-        doAnswer(inv -> null).when(messaging).hashPut(anyString(), anyString(), anyString(), anyString(), any(Duration.class));
+        doAnswer(inv -> null)
+                .when(messaging)
+                .hashPut(anyString(), anyString(), anyString(), anyString(), any(Duration.class));
 
         registry = new DocumentSubscriberRegistry(sender, messaging, new ObjectMapper());
         registry.start();
@@ -56,9 +58,13 @@ class DocumentChangedBroadcasterTest {
         org.mockito.Mockito.reset(sender);
 
         broadcaster.onLocalChanged(new DocumentLiveChangedEvent(
-                "acme", "_user_alice", "documents/notes.md",
+                "acme",
+                "_user_alice",
+                "documents/notes.md",
                 DocumentLiveChangedEvent.Kind.UPSERTED,
-                /* editorId */ null, /* userId */ null, /* displayName */ null));
+                /* editorId */ null, /* userId */
+                null, /* displayName */
+                null));
 
         // Wire payload (variable-length, up to 6 parts):
         // "{instanceId}|{base64(path)}|{kind}|{editorId?}|{base64(displayName)?}|{userId?}"
@@ -87,9 +93,13 @@ class DocumentChangedBroadcasterTest {
         org.mockito.Mockito.reset(sender);
 
         broadcaster.onLocalChanged(new DocumentLiveChangedEvent(
-                "acme", "_user_alice", "documents/notes.md",
+                "acme",
+                "_user_alice",
+                "documents/notes.md",
                 DocumentLiveChangedEvent.Kind.UPSERTED,
-                "ed-writer", "alice", "Alice"));
+                "ed-writer",
+                "alice",
+                "Alice"));
 
         // Writer identity on the wire — 6 parts.
         ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
@@ -112,9 +122,13 @@ class DocumentChangedBroadcasterTest {
     @Test
     void localEvent_withNoLocalSubscribers_stillPublishesToRedis() throws IOException {
         broadcaster.onLocalChanged(new DocumentLiveChangedEvent(
-                "acme", "_tenant", "_vance/setting_forms/foo.yaml",
+                "acme",
+                "_tenant",
+                "_vance/setting_forms/foo.yaml",
                 DocumentLiveChangedEvent.Kind.UPSERTED,
-                null, null, null));
+                null,
+                null,
+                null));
 
         verify(messaging).publish(eq("acme"), eq("documents.changed"), anyString());
         verify(sender, never()).sendOnChannel(any(), eq("documents"), any());
@@ -127,9 +141,7 @@ class DocumentChangedBroadcasterTest {
         org.mockito.Mockito.reset(sender);
 
         broadcaster.onLocalChanged(new DocumentLiveChangedEvent(
-                "acme", "_user_alice", "documents/old.md",
-                DocumentLiveChangedEvent.Kind.DELETED,
-                null, null, null));
+                "acme", "_user_alice", "documents/old.md", DocumentLiveChangedEvent.Kind.DELETED, null, null, null));
 
         DocumentChangedNotification pushed = captureChanged(ws);
         assertThat(pushed.getKind()).isEqualTo("deleted");
@@ -144,8 +156,7 @@ class DocumentChangedBroadcasterTest {
         org.mockito.Mockito.reset(sender);
 
         BiConsumer<String, String> handler = captureRemoteHandler();
-        handler.accept("vance:acme:documents.changed",
-                "server-other|" + encodeUrl("shared.md") + "|upserted|||");
+        handler.accept("vance:acme:documents.changed", "server-other|" + encodeUrl("shared.md") + "|upserted|||");
 
         DocumentChangedNotification pushed = captureChanged(ws);
         assertThat(pushed.getPath()).isEqualTo("shared.md");
@@ -161,9 +172,9 @@ class DocumentChangedBroadcasterTest {
         org.mockito.Mockito.reset(sender);
 
         BiConsumer<String, String> handler = captureRemoteHandler();
-        handler.accept("vance:acme:documents.changed",
-                "server-other|" + encodeUrl("shared.md") + "|upserted|ed-writer|"
-                        + encodeUrl("Alice") + "|alice");
+        handler.accept(
+                "vance:acme:documents.changed",
+                "server-other|" + encodeUrl("shared.md") + "|upserted|ed-writer|" + encodeUrl("Alice") + "|alice");
 
         verify(sender, never()).sendOnChannel(eq(wsWriter), eq("documents"), any());
         DocumentChangedNotification toOther = captureChanged(wsOther);
@@ -178,7 +189,8 @@ class DocumentChangedBroadcasterTest {
         org.mockito.Mockito.reset(sender);
 
         BiConsumer<String, String> handler = captureRemoteHandler();
-        handler.accept("vance:acme:documents.changed",
+        handler.accept(
+                "vance:acme:documents.changed",
                 broadcaster.instanceIdForTests() + "|" + encodeUrl("notes.md") + "|upserted|||");
 
         verify(sender, never()).sendOnChannel(any(), eq("documents"), any());
@@ -187,8 +199,7 @@ class DocumentChangedBroadcasterTest {
     @Test
     void remoteChanged_noLocalSubscribers_isNoOp() throws IOException {
         BiConsumer<String, String> handler = captureRemoteHandler();
-        handler.accept("vance:acme:documents.changed",
-                "server-other|" + encodeUrl("nobody-here.md") + "|upserted|||");
+        handler.accept("vance:acme:documents.changed", "server-other|" + encodeUrl("nobody-here.md") + "|upserted|||");
 
         verify(sender, never()).sendOnChannel(any(), eq("documents"), any());
     }
@@ -200,8 +211,7 @@ class DocumentChangedBroadcasterTest {
         org.mockito.Mockito.reset(sender);
 
         BiConsumer<String, String> handler = captureRemoteHandler();
-        handler.accept("vance:acme:documents.changed",
-                "server-old|" + encodeUrl("shared.md") + "|upserted");
+        handler.accept("vance:acme:documents.changed", "server-old|" + encodeUrl("shared.md") + "|upserted");
 
         DocumentChangedNotification pushed = captureChanged(ws);
         assertThat(pushed.getPath()).isEqualTo("shared.md");
@@ -226,9 +236,13 @@ class DocumentChangedBroadcasterTest {
         org.mockito.Mockito.reset(sender);
 
         broadcaster.onLocalChanged(new DocumentLiveChangedEvent(
-                "acme", "_user_alice", "calendars/q3/lane-design/work.yaml",
+                "acme",
+                "_user_alice",
+                "calendars/q3/lane-design/work.yaml",
                 DocumentLiveChangedEvent.Kind.UPSERTED,
-                "ed-other", "bob", "Bob"));
+                "ed-other",
+                "bob",
+                "Bob"));
 
         DocumentChangedNotification pushed = captureChanged(ws);
         assertThat(pushed.getPath()).isEqualTo("calendars/q3/lane-design/work.yaml");
@@ -242,9 +256,13 @@ class DocumentChangedBroadcasterTest {
         org.mockito.Mockito.reset(sender);
 
         broadcaster.onLocalChanged(new DocumentLiveChangedEvent(
-                "acme", "_user_alice", "calendars/q4/work.yaml",
+                "acme",
+                "_user_alice",
+                "calendars/q4/work.yaml",
                 DocumentLiveChangedEvent.Kind.UPSERTED,
-                "ed-other", "bob", "Bob"));
+                "ed-other",
+                "bob",
+                "Bob"));
 
         verify(sender, never()).sendOnChannel(eq(ws), eq("documents"), any());
     }
@@ -258,9 +276,13 @@ class DocumentChangedBroadcasterTest {
         // The very same connection just wrote the doc — Brain knows from
         // the X-Editor-Id header carried into DocumentLiveChangedEvent.
         broadcaster.onLocalChanged(new DocumentLiveChangedEvent(
-                "acme", "_user_alice", "calendars/q3/lane-design/work.yaml",
+                "acme",
+                "_user_alice",
+                "calendars/q3/lane-design/work.yaml",
                 DocumentLiveChangedEvent.Kind.UPSERTED,
-                "ed-self", "alice", "Alice"));
+                "ed-self",
+                "alice",
+                "Alice"));
 
         verify(sender, never()).sendOnChannel(eq(ws), eq("documents"), any());
     }
@@ -277,13 +299,16 @@ class DocumentChangedBroadcasterTest {
         org.mockito.Mockito.reset(sender);
 
         broadcaster.onLocalChanged(new DocumentLiveChangedEvent(
-                "acme", "_user_alice", "calendars/q3/_app.yaml",
+                "acme",
+                "_user_alice",
+                "calendars/q3/_app.yaml",
                 DocumentLiveChangedEvent.Kind.UPSERTED,
-                "ed-other", "bob", "Bob"));
+                "ed-other",
+                "bob",
+                "Bob"));
 
         ArgumentCaptor<WebSocketEnvelope> cap = ArgumentCaptor.forClass(WebSocketEnvelope.class);
-        verify(sender, org.mockito.Mockito.atLeastOnce())
-                .sendOnChannel(eq(ws), eq("documents"), cap.capture());
+        verify(sender, org.mockito.Mockito.atLeastOnce()).sendOnChannel(eq(ws), eq("documents"), cap.capture());
         long changedFrames = cap.getAllValues().stream()
                 .filter(e -> MessageType.DOCUMENT_CHANGED.equals(e.getType()))
                 .count();
@@ -299,14 +324,11 @@ class DocumentChangedBroadcasterTest {
     }
 
     private static ConnectionContext contextFor(String editorId, String userId, String displayName) {
-        return new ConnectionContext(
-                "acme", userId, displayName, "web", "1.0", null,
-                editorId, "10.0.0.1");
+        return new ConnectionContext("acme", userId, displayName, "web", "1.0", null, editorId, "10.0.0.1");
     }
 
     private static String encodeUrl(String s) {
-        return Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(s.getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(s.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String decodeUrl(String s) {
@@ -315,8 +337,7 @@ class DocumentChangedBroadcasterTest {
 
     private DocumentChangedNotification captureChanged(WebSocketSession ws) throws IOException {
         ArgumentCaptor<WebSocketEnvelope> cap = ArgumentCaptor.forClass(WebSocketEnvelope.class);
-        verify(sender, org.mockito.Mockito.atLeastOnce())
-                .sendOnChannel(eq(ws), eq("documents"), cap.capture());
+        verify(sender, org.mockito.Mockito.atLeastOnce()).sendOnChannel(eq(ws), eq("documents"), cap.capture());
         WebSocketEnvelope match = null;
         for (WebSocketEnvelope env : cap.getAllValues()) {
             if (MessageType.DOCUMENT_CHANGED.equals(env.getType())) match = env;
@@ -327,8 +348,7 @@ class DocumentChangedBroadcasterTest {
 
     @SuppressWarnings("unchecked")
     private BiConsumer<String, String> captureRemoteHandler() {
-        ArgumentCaptor<BiConsumer<String, String>> cap =
-                ArgumentCaptor.forClass(BiConsumer.class);
+        ArgumentCaptor<BiConsumer<String, String>> cap = ArgumentCaptor.forClass(BiConsumer.class);
         verify(messaging, org.mockito.Mockito.atLeastOnce())
                 .subscribeAcrossTenants(eq("documents.changed"), cap.capture());
         return cap.getValue();

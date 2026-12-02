@@ -77,19 +77,22 @@ public class PrakPeriodicTrigger {
             if (unrated.isEmpty()) return;
 
             int approxTokens = countTokens(unrated);
-            int effectiveTokenBudget = computeEffectiveTokenBudget(
-                    process, projectId, absoluteTokenBudget);
+            int effectiveTokenBudget = computeEffectiveTokenBudget(process, projectId, absoluteTokenBudget);
             boolean countCrosses = turnsThreshold > 0 && unrated.size() >= turnsThreshold;
             boolean tokensCross = effectiveTokenBudget > 0 && approxTokens >= effectiveTokenBudget;
             if (!countCrosses && !tokensCross) {
                 return;
             }
 
-            log.debug("Periodic Prak fires for process='{}' unrated={} tokens~{} budget={} (countCrosses={}, tokensCross={})",
-                    process.getId(), unrated.size(), approxTokens,
-                    effectiveTokenBudget, countCrosses, tokensCross);
-            metricService.counter("vance.prak.periodicTrigger",
-                    "fire", "true").increment();
+            log.debug(
+                    "Periodic Prak fires for process='{}' unrated={} tokens~{} budget={} (countCrosses={}, tokensCross={})",
+                    process.getId(),
+                    unrated.size(),
+                    approxTokens,
+                    effectiveTokenBudget,
+                    countCrosses,
+                    tokensCross);
+            metricService.counter("vance.prak.periodicTrigger", "fire", "true").increment();
 
             boolean ran = runner.run(process, projectId, unrated, "periodic");
             // Advance cursor to the latest message we just handed in, so
@@ -99,10 +102,8 @@ public class PrakPeriodicTrigger {
                 thinkProcessService.updateLastPrakAt(process.getId(), latest);
             }
         } catch (RuntimeException e) {
-            log.warn("Periodic Prak failed for process='{}': {}",
-                    process.getId(), e.toString());
-            metricService.counter("vance.prak.periodicTrigger",
-                    "fire", "error").increment();
+            log.warn("Periodic Prak failed for process='{}': {}", process.getId(), e.toString());
+            metricService.counter("vance.prak.periodicTrigger", "fire", "error").increment();
         }
     }
 
@@ -113,8 +114,7 @@ public class PrakPeriodicTrigger {
      * standard setting cascade, same path engines use to resolve the
      * AI config.
      */
-    int computeEffectiveTokenBudget(
-            ThinkProcessDocument process, @Nullable String projectId, int absoluteBudget) {
+    int computeEffectiveTokenBudget(ThinkProcessDocument process, @Nullable String projectId, int absoluteBudget) {
         double fraction = props.getPeriodicTriggerTokenFraction();
         if (fraction <= 0.0) return Math.max(0, absoluteBudget);
         try {
@@ -126,9 +126,7 @@ public class PrakPeriodicTrigger {
                 return Math.max(0, absoluteBudget);
             }
             ModelInfo info = modelCatalog.lookupOrDefault(
-                    process.getTenantId(),
-                    projectId == null ? "" : projectId,
-                    provider, model);
+                    process.getTenantId(), projectId == null ? "" : projectId, provider, model);
             int contextWindow = info.contextWindowTokens();
             if (contextWindow <= 0) return Math.max(0, absoluteBudget);
             int fractionBudget = (int) Math.round(contextWindow * fraction);
@@ -143,10 +141,8 @@ public class PrakPeriodicTrigger {
      * the cursor is null, every active message counts as unrated.
      */
     private List<ChatMessageDocument> loadUnrated(ThinkProcessDocument process) {
-        List<ChatMessageDocument> active = chatMessageService.activeHistory(
-                process.getTenantId(),
-                process.getSessionId(),
-                process.getId());
+        List<ChatMessageDocument> active =
+                chatMessageService.activeHistory(process.getTenantId(), process.getSessionId(), process.getId());
         Instant cursor = process.getLastPrakAt();
         if (cursor == null) {
             return active;

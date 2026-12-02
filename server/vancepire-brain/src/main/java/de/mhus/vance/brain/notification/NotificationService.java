@@ -43,10 +43,7 @@ public class NotificationService {
      * @param severity {@code null} → defaults to {@link NotificationSeverity#INFO}
      * @return true if the frame reached at least one connection
      */
-    public boolean publish(
-            ThinkProcessDocument process,
-            String text,
-            @Nullable NotificationSeverity severity) {
+    public boolean publish(ThinkProcessDocument process, String text, @Nullable NotificationSeverity severity) {
         if (process == null) {
             throw new IllegalArgumentException("process must not be null");
         }
@@ -56,8 +53,7 @@ public class NotificationService {
         String sessionId = process.getSessionId();
         if (sessionId == null || sessionId.isBlank()) {
             // No session anchor — nowhere to route. Log and drop.
-            log.debug("notify: dropping notification — process '{}' has no sessionId",
-                    process.getId());
+            log.debug("notify: dropping notification — process '{}' has no sessionId", process.getId());
             return false;
         }
         NotificationDto dto = NotificationDto.builder()

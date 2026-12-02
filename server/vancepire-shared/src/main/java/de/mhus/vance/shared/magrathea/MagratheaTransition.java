@@ -12,9 +12,7 @@ import org.jspecify.annotations.Nullable;
  * @param condition SpEL expression text — null for the {@code else:} branch.
  * @param target State name to enter on match.
  */
-public record MagratheaTransition(
-        @Nullable String condition,
-        String target) {
+public record MagratheaTransition(@Nullable String condition, String target) {
 
     public boolean isElse() {
         return condition == null;

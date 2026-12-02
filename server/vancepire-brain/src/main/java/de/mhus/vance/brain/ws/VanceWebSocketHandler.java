@@ -1,8 +1,8 @@
 package de.mhus.vance.brain.ws;
 
-import de.mhus.vance.api.tools.ToolSpec;
 import de.mhus.vance.api.toolhealth.ToolHealthClassification;
 import de.mhus.vance.api.toolhealth.ToolHealthScope;
+import de.mhus.vance.api.tools.ToolSpec;
 import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.api.ws.ServerInfo;
 import de.mhus.vance.api.ws.WebSocketEnvelope;
@@ -56,11 +56,10 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
     private final ToolHealthService toolHealthService;
     private final SessionConnectionRegistry connectionRegistry;
     private final ExecutionRegistryService executionRegistry;
-    private final de.mhus.vance.brain.script.cortex.ScriptExecutionWsRegistry
-            scriptExecutionWsRegistry;
+    private final de.mhus.vance.brain.script.cortex.ScriptExecutionWsRegistry scriptExecutionWsRegistry;
     private final de.mhus.vance.brain.daemon.DaemonRegistry daemonRegistry;
-    private final org.springframework.beans.factory.ObjectProvider<
-            de.mhus.vance.brain.servertool.ServerToolRegistry> serverToolRegistryProvider;
+    private final org.springframework.beans.factory.ObjectProvider<de.mhus.vance.brain.servertool.ServerToolRegistry>
+            serverToolRegistryProvider;
     private final WsInboundExecutor inbound;
     private final Map<String, WsHandler> handlers;
 
@@ -76,8 +75,8 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
             ExecutionRegistryService executionRegistry,
             de.mhus.vance.brain.script.cortex.ScriptExecutionWsRegistry scriptExecutionWsRegistry,
             de.mhus.vance.brain.daemon.DaemonRegistry daemonRegistry,
-            org.springframework.beans.factory.ObjectProvider<
-                    de.mhus.vance.brain.servertool.ServerToolRegistry> serverToolRegistryProvider,
+            org.springframework.beans.factory.ObjectProvider<de.mhus.vance.brain.servertool.ServerToolRegistry>
+                    serverToolRegistryProvider,
             WsInboundExecutor inbound,
             List<WsHandler> handlers) {
         this.sessionService = sessionService;
@@ -115,10 +114,9 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
         for (WsHandler handler : handlers) {
             WsHandler previous = index.putIfAbsent(handler.type(), handler);
             if (previous != null) {
-                throw new IllegalStateException(
-                        "Duplicate WsHandler for type '" + handler.type() + "': "
-                                + previous.getClass().getName() + " vs. "
-                                + handler.getClass().getName());
+                throw new IllegalStateException("Duplicate WsHandler for type '" + handler.type() + "': "
+                        + previous.getClass().getName() + " vs. "
+                        + handler.getClass().getName());
             }
         }
         return Map.copyOf(index);
@@ -161,14 +159,12 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
         // Raw inbound frame — every WS message, plain, at TRACE. The
         // single most useful thing when debugging "did the client send
         // X?" without guessing from parsed side-effects.
-        log.trace("WS inbound [editor={} session={}]: {}",
-                ctx.getEditorId(), ctx.getSessionId(), message.getPayload());
+        log.trace("WS inbound [editor={} session={}]: {}", ctx.getEditorId(), ctx.getSessionId(), message.getPayload());
         WebSocketEnvelope envelope;
         try {
             envelope = objectMapper.readValue(message.getPayload(), WebSocketEnvelope.class);
         } catch (Exception parseError) {
-            sender.sendError(wsSession, null, 400,
-                    "Invalid message envelope: " + parseError.getMessage());
+            sender.sendError(wsSession, null, 400, "Invalid message envelope: " + parseError.getMessage());
             return;
         }
         dispatch(wsSession, ctx, envelope);
@@ -212,14 +208,15 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
         if (sessionId == null) return false;
         boolean reclaimed = sessionService.tryBind(sessionId, ctx.getEditorId());
         if (reclaimed) {
-            log.info("Re-bound live connection to session '{}' after lease lapse (editor='{}')",
-                    sessionId, ctx.getEditorId());
+            log.info(
+                    "Re-bound live connection to session '{}' after lease lapse (editor='{}')",
+                    sessionId,
+                    ctx.getEditorId());
         }
         return reclaimed;
     }
 
-    private void dispatchToHandler(
-            WebSocketSession wsSession, ConnectionContext ctx, WebSocketEnvelope envelope)
+    private void dispatchToHandler(WebSocketSession wsSession, ConnectionContext ctx, WebSocketEnvelope envelope)
             throws Exception {
         String type = envelope.getType();
         WsHandler handler = handlers.get(type);
@@ -228,7 +225,10 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         if (!handler.canExecute(ctx)) {
-            sender.sendError(wsSession, envelope, 403,
+            sender.sendError(
+                    wsSession,
+                    envelope,
+                    403,
                     ctx.hasSession()
                             ? "Message type '" + type + "' not allowed in current state"
                             : "Message type '" + type + "' requires a bound session");
@@ -260,14 +260,12 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
         // tool scope so the now-orphan foot_daemon sub-tools disappear
         // from the registry without waiting for the next discovery pass.
         daemonRegistry.unregister(wsSession).ifPresent(key -> {
-            de.mhus.vance.brain.servertool.ServerToolRegistry serverTools =
-                    serverToolRegistryProvider.getIfAvailable();
+            de.mhus.vance.brain.servertool.ServerToolRegistry serverTools = serverToolRegistryProvider.getIfAvailable();
             if (serverTools != null) {
                 try {
                     serverTools.refreshProject(key.tenantId(), key.projectId());
                 } catch (RuntimeException e) {
-                    log.warn("daemon disconnect: refreshProject for {} failed: {}",
-                            key, e.toString());
+                    log.warn("daemon disconnect: refreshProject for {} failed: {}", key, e.toString());
                 }
             }
         });
@@ -297,9 +295,7 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
                     connectionRegistry.firstEntry(sessionId);
             if (survivor.isPresent()
                     && sessionService.tryEscalateBind(
-                            sessionId,
-                            ctx.getEditorId(),
-                            survivor.get().editorId())) {
+                            sessionId, ctx.getEditorId(), survivor.get().editorId())) {
                 log.debug("Connection close: bind escalated for session='{}'", sessionId);
             } else {
                 sessionService.unbind(sessionId, ctx.getEditorId());
@@ -316,8 +312,7 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    private void markClientToolsUnavailable(
-            String tenantId, String sessionId, List<ToolSpec> tools) {
+    private void markClientToolsUnavailable(String tenantId, String sessionId, List<ToolSpec> tools) {
         if (tools.isEmpty()) return;
         for (ToolSpec spec : tools) {
             try {
@@ -331,8 +326,11 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
                         "Client disconnected — tool reachable again on next bind",
                         "ws-disconnect");
             } catch (RuntimeException e) {
-                log.warn("markUnavailable for client tool '{}' on session '{}' failed: {}",
-                        spec.getName(), sessionId, e.toString());
+                log.warn(
+                        "markUnavailable for client tool '{}' on session '{}' failed: {}",
+                        spec.getName(),
+                        sessionId,
+                        e.toString());
             }
         }
     }
@@ -340,8 +338,7 @@ public class VanceWebSocketHandler extends TextWebSocketHandler {
     private static ConnectionContext resolveContext(WebSocketSession wsSession) {
         Object attr = wsSession.getAttributes().get(VanceHandshakeInterceptor.ATTR_CONNECTION);
         if (!(attr instanceof ConnectionContext ctx)) {
-            throw new IllegalStateException(
-                    "No ConnectionContext attached — handshake interceptor did not run");
+            throw new IllegalStateException("No ConnectionContext attached — handshake interceptor did not run");
         }
         return ctx;
     }

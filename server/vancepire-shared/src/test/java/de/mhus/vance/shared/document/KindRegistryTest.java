@@ -22,13 +22,8 @@ class KindRegistryTest {
     }
 
     /** The same handlers {@link BuiltInKindHandlers} registers as @Beans. */
-    private static final List<KindHandler> BUILT_INS = List.of(
-            name("text"),
-            name("slides"),
-            name("schema"),
-            name("application"),
-            name("formula"),
-            name("qrcode"));
+    private static final List<KindHandler> BUILT_INS =
+            List.of(name("text"), name("slides"), name("schema"), name("application"), name("formula"), name("qrcode"));
 
     @Test
     void formulaKind_isRegistered() {

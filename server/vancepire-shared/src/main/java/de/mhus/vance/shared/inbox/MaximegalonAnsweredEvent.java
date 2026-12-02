@@ -7,5 +7,4 @@ package de.mhus.vance.shared.inbox;
  * {@code SteerMessage.InboxAnswer} and append it to the originating
  * process's pending queue, waking its lane.
  */
-public record MaximegalonAnsweredEvent(MaximegalonDocument item) {
-}
+public record MaximegalonAnsweredEvent(MaximegalonDocument item) {}

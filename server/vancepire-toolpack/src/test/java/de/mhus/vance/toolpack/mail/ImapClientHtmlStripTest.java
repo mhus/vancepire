@@ -37,8 +37,7 @@ class ImapClientHtmlStripTest {
 
     @Test
     void htmlToText_drops_inline_image_cid_references() {
-        String html = "<p>Look at this:</p><img src=\"cid:logo.png\" alt=\"logo\"/>"
-                + "<p>End.</p>";
+        String html = "<p>Look at this:</p><img src=\"cid:logo.png\" alt=\"logo\"/>" + "<p>End.</p>";
         String text = ImapClient.htmlToText(html);
         assertThat(text).doesNotContain("cid:", "logo.png");
         assertThat(text).contains("Look at this").contains("End.");

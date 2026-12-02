@@ -46,16 +46,14 @@ class AgeDocumentGuardTest {
     void requireReadable_ageMime_refuses() {
         // Uploaded .age without a stamped kind — the mime alone must be
         // enough for every guard.
-        assertThatThrownBy(() -> AgeDocumentGuard.requireReadable(
-                doc(null, AgeDocumentKind.MIME_TYPE)))
+        assertThatThrownBy(() -> AgeDocumentGuard.requireReadable(doc(null, AgeDocumentKind.MIME_TYPE)))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("age-encrypted");
     }
 
     @Test
     void requireReadable_plainDoc_passes() {
-        assertThatCode(() -> AgeDocumentGuard.requireReadable(
-                doc("workpage", "text/markdown")))
+        assertThatCode(() -> AgeDocumentGuard.requireReadable(doc("workpage", "text/markdown")))
                 .doesNotThrowAnyException();
     }
 
@@ -63,16 +61,14 @@ class AgeDocumentGuardTest {
 
     @Test
     void requireWritable_ageDoc_refuses() {
-        assertThatThrownBy(() -> AgeDocumentGuard.requireWritable(
-                doc("age", AgeDocumentKind.MIME_TYPE)))
+        assertThatThrownBy(() -> AgeDocumentGuard.requireWritable(doc("age", AgeDocumentKind.MIME_TYPE)))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("destroy the document");
     }
 
     @Test
     void requireWritable_plainDoc_passes() {
-        assertThatCode(() -> AgeDocumentGuard.requireWritable(
-                doc("text", "text/plain")))
+        assertThatCode(() -> AgeDocumentGuard.requireWritable(doc("text", "text/plain")))
                 .doesNotThrowAnyException();
     }
 
@@ -89,8 +85,7 @@ class AgeDocumentGuardTest {
     void requireCreatable_kindAgeWithArmoredBody_passes() {
         // Moving real ciphertext (e.g. from a workspace file) is exactly
         // what age documents are for — the guard must not block it.
-        assertThatCode(() -> AgeDocumentGuard.requireCreatable("age", ARMOR))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> AgeDocumentGuard.requireCreatable("age", ARMOR)).doesNotThrowAnyException();
     }
 
     @Test

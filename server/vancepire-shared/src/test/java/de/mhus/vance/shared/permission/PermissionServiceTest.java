@@ -57,9 +57,8 @@ class PermissionServiceTest {
 
     @Test
     void member_writesTheirProject() {
-        PermissionService service = new FakeRoles()
-                .member("proj", "alice", ProjectRole.MEMBER)
-                .service();
+        PermissionService service =
+                new FakeRoles().member("proj", "alice", ProjectRole.MEMBER).service();
 
         assertThat(service.check(user("alice"), new Resource.Project("acme", "proj"), Action.WRITE))
                 .isTrue();
@@ -79,9 +78,8 @@ class PermissionServiceTest {
 
     @Test
     void crossTenant_isDenied_evenForATenantAdmin() {
-        PermissionService service = new FakeRoles()
-                .tenant("alice", TenantRole.TENANT_ADMIN)
-                .service();
+        PermissionService service =
+                new FakeRoles().tenant("alice", TenantRole.TENANT_ADMIN).service();
 
         assertThat(service.check(user("alice"), new Resource.Project("other", "proj"), Action.READ))
                 .isFalse();
@@ -196,9 +194,8 @@ class PermissionServiceTest {
 
     @Test
     void enforceMayActAs_throwsAsImpersonationOfTheTarget() {
-        PermissionService service = new FakeRoles()
-                .tenant("root", TenantRole.TENANT_ADMIN)
-                .service();
+        PermissionService service =
+                new FakeRoles().tenant("root", TenantRole.TENANT_ADMIN).service();
 
         assertThatThrownBy(() -> service.enforceMayActAs(user("bob"), "root"))
                 .isInstanceOfSatisfying(PermissionDeniedException.class, ex -> {

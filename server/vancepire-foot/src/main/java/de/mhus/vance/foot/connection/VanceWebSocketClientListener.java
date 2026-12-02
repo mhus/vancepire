@@ -12,8 +12,7 @@ import org.jspecify.annotations.Nullable;
 public interface VanceWebSocketClientListener {
 
     /** Called once the TCP/HTTP handshake has succeeded and the channel is open. */
-    default void onOpen() {
-    }
+    default void onOpen() {}
 
     /**
      * Called for every fully-assembled text frame received from the server.
@@ -21,8 +20,7 @@ public interface VanceWebSocketClientListener {
      * that the caller should {@code convertValue(...)} to the typed DTO matching
      * {@code envelope.getType()}.
      */
-    default void onMessage(WebSocketEnvelope envelope) {
-    }
+    default void onMessage(WebSocketEnvelope envelope) {}
 
     /**
      * Called for a frame that arrived on a channel other than {@code session}.
@@ -33,8 +31,7 @@ public interface VanceWebSocketClientListener {
      * pending-reply table and make an unknown channel look like a stale reply.
      * Default is a no-op, so a channel nobody claims is simply dropped.
      */
-    default void onChannelMessage(String channel, WebSocketEnvelope envelope) {
-    }
+    default void onChannelMessage(String channel, WebSocketEnvelope envelope) {}
 
     /**
      * Called when the connection closes, whether by local request, peer close,
@@ -43,10 +40,8 @@ public interface VanceWebSocketClientListener {
      * @param statusCode WebSocket close code (1000 = normal, 1006 = abnormal)
      * @param reason     Optional close reason from the peer
      */
-    default void onClose(int statusCode, @Nullable String reason) {
-    }
+    default void onClose(int statusCode, @Nullable String reason) {}
 
     /** Called on any transport or parsing error. */
-    default void onError(Throwable error) {
-    }
+    default void onError(Throwable error) {}
 }

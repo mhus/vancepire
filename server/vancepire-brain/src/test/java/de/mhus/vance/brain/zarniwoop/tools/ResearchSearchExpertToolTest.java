@@ -21,8 +21,7 @@ import org.mockito.ArgumentCaptor;
 
 class ResearchSearchExpertToolTest {
 
-    private static final ToolInvocationContext CTX =
-            new ToolInvocationContext("acme", "alpha", null, null, null);
+    private static final ToolInvocationContext CTX = new ToolInvocationContext("acme", "alpha", null, null, null);
 
     private ZarniwoopService service;
     private ResearchSearchExpertTool tool;
@@ -33,15 +32,13 @@ class ResearchSearchExpertToolTest {
         tool = new ResearchSearchExpertTool(service);
         when(service.search(any(SearchRequest.class), any(SearchScope.class), any()))
                 .thenReturn(new SearchResult(
-                        "q", SearchModality.WEB, "ode-news", SearchTier.EXPERT,
-                        List.of(), 0, 0, null, null, Map.of()));
+                        "q", SearchModality.WEB, "ode-news", SearchTier.EXPERT, List.of(), 0, 0, null, null, Map.of()));
     }
 
     private SearchRequest capturedRequest(Map<String, Object> params) {
         tool.invoke(params, CTX);
         ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
-        org.mockito.Mockito.verify(service)
-                .search(captor.capture(), any(SearchScope.class), any());
+        org.mockito.Mockito.verify(service).search(captor.capture(), any(SearchScope.class), any());
         return captor.getValue();
     }
 
@@ -73,8 +70,7 @@ class ResearchSearchExpertToolTest {
         nested.put("includeArchived", true);
         nested.put("bbox", List.of(1, 2, 3, 4));
 
-        SearchRequest req = capturedRequest(Map.of(
-                "query", "quakes", "modality", "news", "params", nested));
+        SearchRequest req = capturedRequest(Map.of("query", "quakes", "modality", "news", "params", nested));
 
         assertThat(req.expertParams())
                 .containsEntry("radiusKm", 50)
@@ -84,8 +80,8 @@ class ResearchSearchExpertToolTest {
 
     @Test
     void invoke_ignoresAMalformedParamsBlock() {
-        SearchRequest req = capturedRequest(Map.of(
-                "query", "tariffs", "modality", "news", "params", "originPlace=m49:142"));
+        SearchRequest req =
+                capturedRequest(Map.of("query", "tariffs", "modality", "news", "params", "originPlace=m49:142"));
 
         assertThat(req.expertParams()).isEmpty();
     }

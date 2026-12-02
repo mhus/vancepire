@@ -43,10 +43,9 @@ public class CommandService {
     private static void register(Map<String, SlashCommand> registry, String name, SlashCommand command) {
         SlashCommand previous = registry.put(name, command);
         if (previous != null && previous != command) {
-            throw new IllegalStateException(
-                    "Duplicate SlashCommand name/alias '" + name + "': "
-                            + previous.getClass().getName() + " and "
-                            + command.getClass().getName());
+            throw new IllegalStateException("Duplicate SlashCommand name/alias '" + name + "': "
+                    + previous.getClass().getName() + " and "
+                    + command.getClass().getName());
         }
     }
 

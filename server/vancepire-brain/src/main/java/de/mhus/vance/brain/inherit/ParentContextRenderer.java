@@ -40,11 +40,10 @@ import org.springframework.stereotype.Component;
 public class ParentContextRenderer {
 
     private static final DateTimeFormatter STAMP =
-            DateTimeFormatter.ofPattern("HH:mm:ss").withLocale(Locale.ROOT)
-                    .withZone(java.time.ZoneId.systemDefault());
-    private static final DateTimeFormatter DAY_STAMP =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withLocale(Locale.ROOT)
-                    .withZone(java.time.ZoneId.systemDefault());
+            DateTimeFormatter.ofPattern("HH:mm:ss").withLocale(Locale.ROOT).withZone(java.time.ZoneId.systemDefault());
+    private static final DateTimeFormatter DAY_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+            .withLocale(Locale.ROOT)
+            .withZone(java.time.ZoneId.systemDefault());
 
     /** Per-message body cap before inline truncation marker. */
     private static final int CONTENT_TRIM = 4_000;
@@ -67,35 +66,34 @@ public class ParentContextRenderer {
      *                        Pass &lt;=0 to disable the cap.
      */
     public @Nullable String render(
-            String parentProcessId,
-            String tenantId,
-            String sessionId,
-            InheritLevel level,
-            int maxChars) {
+            String parentProcessId, String tenantId, String sessionId, InheritLevel level, int maxChars) {
         if (level instanceof InheritLevel.None) return null;
         if (parentProcessId == null || parentProcessId.isBlank()) return null;
         if (tenantId == null || sessionId == null) return null;
 
         @Nullable String summary = loadActiveSummary(tenantId, parentProcessId);
-        List<ChatMessageDocument> active = chatMessageService
-                .activeHistory(tenantId, sessionId, parentProcessId);
+        List<ChatMessageDocument> active = chatMessageService.activeHistory(tenantId, sessionId, parentProcessId);
         List<ChatMessageDocument> filtered = filter(active, level);
 
         if ((summary == null || summary.isBlank()) && filtered.isEmpty()) {
             return null;
         }
 
-        ThinkProcessDocument parent = thinkProcessService.findById(parentProcessId).orElse(null);
+        ThinkProcessDocument parent =
+                thinkProcessService.findById(parentProcessId).orElse(null);
         String parentName = parent == null ? parentProcessId : parent.getName();
         String parentEngine = parent == null ? "?" : parent.getThinkEngine();
 
         StringBuilder sb = new StringBuilder();
-        sb.append("## Parent context (from `").append(parentName)
-                .append("`, engine=").append(parentEngine)
-                .append(", level=").append(describe(level)).append(")\n\n");
+        sb.append("## Parent context (from `")
+                .append(parentName)
+                .append("`, engine=")
+                .append(parentEngine)
+                .append(", level=")
+                .append(describe(level))
+                .append(")\n\n");
 
-        if (summary != null && !summary.isBlank()
-                && !(level instanceof InheritLevel.Last)) {
+        if (summary != null && !summary.isBlank() && !(level instanceof InheritLevel.Last)) {
             sb.append("### Earlier conversation (compacted summary)\n\n");
             sb.append(summary.trim()).append("\n\n");
         }
@@ -108,7 +106,8 @@ public class ParentContextRenderer {
         sb.append("---\n");
         sb.append("Need more parent context (older turns, raw archive, ")
                 .append("other strength bands)? Call:\n")
-                .append("  process_history_text(name=\"").append(parentName)
+                .append("  process_history_text(name=\"")
+                .append(parentName)
                 .append("\", includeArchived=true)\n");
 
         return applyBudget(sb.toString(), maxChars);
@@ -117,8 +116,8 @@ public class ParentContextRenderer {
     // ─────────────── filter / load helpers ───────────────
 
     private @Nullable String loadActiveSummary(String tenantId, String processId) {
-        List<MemoryDocument> summaries = memoryService.activeByProcessAndKind(
-                tenantId, processId, MemoryKind.ARCHIVED_CHAT);
+        List<MemoryDocument> summaries =
+                memoryService.activeByProcessAndKind(tenantId, processId, MemoryKind.ARCHIVED_CHAT);
         if (summaries.isEmpty()) return null;
         // activeByProcessAndKind returns ordered by createdAt; the
         // newest active summary is what mirrors the parent's own
@@ -127,8 +126,7 @@ public class ParentContextRenderer {
         return summaries.get(summaries.size() - 1).getContent();
     }
 
-    private List<ChatMessageDocument> filter(
-            List<ChatMessageDocument> msgs, InheritLevel level) {
+    private List<ChatMessageDocument> filter(List<ChatMessageDocument> msgs, InheritLevel level) {
         if (msgs == null || msgs.isEmpty()) return List.of();
         if (level instanceof InheritLevel.SummaryOnly) return List.of();
         if (level instanceof InheritLevel.All) return msgs;
@@ -172,8 +170,7 @@ public class ParentContextRenderer {
     private static void renderMessages(StringBuilder sb, List<ChatMessageDocument> msgs) {
         for (ChatMessageDocument m : msgs) {
             sb.append('[');
-            sb.append(m.getCreatedAt() != null
-                    ? STAMP.format(m.getCreatedAt()) : "--:--:--");
+            sb.append(m.getCreatedAt() != null ? STAMP.format(m.getCreatedAt()) : "--:--:--");
             sb.append("] ");
             sb.append(m.getRole() == null ? ChatRole.USER.name() : m.getRole().name());
             sb.append(":\n");
@@ -200,9 +197,8 @@ public class ParentContextRenderer {
     private static String applyBudget(String full, int maxChars) {
         if (maxChars <= 0 || full.length() <= maxChars) return full;
         int dropped = full.length() - maxChars;
-        String marker = "[… " + dropped
-                + " chars of older context truncated; full access via "
-                + "process_history_text …]\n\n";
+        String marker =
+                "[… " + dropped + " chars of older context truncated; full access via " + "process_history_text …]\n\n";
         // Drop from the front (oldest material is at the top of the
         // active-history section). Keep the header line so the worker
         // still sees the context-source label.

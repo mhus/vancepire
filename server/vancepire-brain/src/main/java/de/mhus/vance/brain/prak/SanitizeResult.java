@@ -8,7 +8,4 @@ import de.mhus.vance.shared.prak.EvaluationOutput;
  * Micrometer counters and the run-metadata audit collection (planned
  * for §4c.9).
  */
-public record SanitizeResult(
-        EvaluationOutput output,
-        SanitizeMetrics metrics) {
-}
+public record SanitizeResult(EvaluationOutput output, SanitizeMetrics metrics) {}

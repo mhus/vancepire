@@ -24,8 +24,9 @@ class IdeNotificationDispatcherTest {
             }
         });
 
-        JsonNode params = JsonMapper.builder().build().readTree(
-                "{ \"filePath\": \"/abs/Foo.java\", \"lineStart\": 41, \"lineEnd\": 57 }");
+        JsonNode params = JsonMapper.builder()
+                .build()
+                .readTree("{ \"filePath\": \"/abs/Foo.java\", \"lineStart\": 41, \"lineEnd\": 57 }");
         dispatcher.dispatch(new IdeMcpClient.Notification("at_mentioned", params));
 
         assertThat(received).hasSize(1);
@@ -45,8 +46,7 @@ class IdeNotificationDispatcherTest {
             }
         });
 
-        JsonNode params = JsonMapper.builder().build().readTree(
-                "{ \"filePath\": \"/abs/Foo.java\" }");
+        JsonNode params = JsonMapper.builder().build().readTree("{ \"filePath\": \"/abs/Foo.java\" }");
         dispatcher.dispatch(new IdeMcpClient.Notification("at_mentioned", params));
 
         assertThat(received).hasSize(1);
@@ -80,8 +80,7 @@ class IdeNotificationDispatcherTest {
             }
         });
 
-        JsonNode params = JsonMapper.builder().build().readTree(
-                """
+        JsonNode params = JsonMapper.builder().build().readTree("""
                 { "filePath": "/abs/Bar.java",
                   "selection": { "start": { "line": 10, "character": 0 },
                                  "end":   { "line": 12, "character": 5 } },
@@ -107,8 +106,7 @@ class IdeNotificationDispatcherTest {
             }
         });
 
-        JsonNode params = JsonMapper.builder().build().readTree(
-                "{ \"filePath\": \"/abs/Bar.java\" }");
+        JsonNode params = JsonMapper.builder().build().readTree("{ \"filePath\": \"/abs/Bar.java\" }");
         dispatcher.dispatch(new IdeMcpClient.Notification("selection_changed", params));
 
         assertThat(received).hasSize(1);
@@ -171,8 +169,8 @@ class IdeNotificationDispatcherTest {
             }
         });
 
-        JsonNode params = JsonMapper.builder().build().readTree(
-                "{ \"filePath\": \"/x\", \"lineStart\": 0, \"lineEnd\": 0 }");
+        JsonNode params =
+                JsonMapper.builder().build().readTree("{ \"filePath\": \"/x\", \"lineStart\": 0, \"lineEnd\": 0 }");
         dispatcher.dispatch(new IdeMcpClient.Notification("at_mentioned", params));
 
         assertThat(received).hasSize(1);

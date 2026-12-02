@@ -67,7 +67,8 @@ public class IdeSlashCommand implements SlashCommand {
                 terminal.info("IDE bridge: disabled or no Claude Code IDE plugin found "
                         + "(start with --intellij-claude to enable).");
             } else {
-                terminal.warn("IDE bridge: not connected — last lockfile " + lf.get().path());
+                terminal.warn(
+                        "IDE bridge: not connected — last lockfile " + lf.get().path());
             }
             return;
         }

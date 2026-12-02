@@ -14,8 +14,4 @@ import org.jspecify.annotations.Nullable;
  * <p>{@link #messageId()} flows through as the candidate {@code turnId}
  * for evidence pointers later in the pipeline.
  */
-public record SpanMessage(
-        @Nullable String messageId,
-        ChatRole role,
-        String content) {
-}
+public record SpanMessage(@Nullable String messageId, ChatRole role, String content) {}

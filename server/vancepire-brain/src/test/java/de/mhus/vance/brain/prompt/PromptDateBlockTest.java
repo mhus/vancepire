@@ -72,7 +72,8 @@ class PromptDateBlockTest {
 
     @Test
     void render_none_returnsEmpty() {
-        assertThat(PromptDateBlock.render(Granularity.NONE, fixedAt("2026-06-24T14:35:00Z"))).isEmpty();
+        assertThat(PromptDateBlock.render(Granularity.NONE, fixedAt("2026-06-24T14:35:00Z")))
+                .isEmpty();
     }
 
     @Test
@@ -95,9 +96,7 @@ class PromptDateBlockTest {
 
     @Test
     void render_hour_emitsOffsetForNonUtcZone() {
-        Clock berlinClock = Clock.fixed(
-                Instant.parse("2026-06-24T12:35:00Z"),
-                java.time.ZoneId.of("Europe/Berlin"));
+        Clock berlinClock = Clock.fixed(Instant.parse("2026-06-24T12:35:00Z"), java.time.ZoneId.of("Europe/Berlin"));
         assertThat(PromptDateBlock.render(Granularity.HOUR, berlinClock))
                 .isEqualTo("Current date: 2026-06-24 14h +02:00");
     }

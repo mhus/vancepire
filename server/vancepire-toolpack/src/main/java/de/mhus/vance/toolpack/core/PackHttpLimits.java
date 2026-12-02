@@ -34,8 +34,7 @@ public final class PackHttpLimits {
      */
     public static HttpResponse.BodyHandler<String> cappedString(long maxBytes) {
         return info -> new LimitingSubscriber<>(
-                HttpResponse.BodySubscribers.ofString(java.nio.charset.StandardCharsets.UTF_8),
-                maxBytes);
+                HttpResponse.BodySubscribers.ofString(java.nio.charset.StandardCharsets.UTF_8), maxBytes);
     }
 
     /** Read {@code in} fully into a byte[] but abort if it exceeds {@code maxBytes}. */
@@ -92,8 +91,7 @@ public final class PackHttpLimits {
                 if (subscription != null) {
                     subscription.cancel();
                 }
-                downstream.onError(new IOException(
-                        "response body exceeds " + maxBytes + " bytes"));
+                downstream.onError(new IOException("response body exceeds " + maxBytes + " bytes"));
                 return;
             }
             downstream.onNext(item);

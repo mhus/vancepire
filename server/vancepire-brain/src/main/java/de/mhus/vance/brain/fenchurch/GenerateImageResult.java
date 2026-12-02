@@ -30,5 +30,6 @@ public class GenerateImageResult {
     long durationMs;
 
     /** Auto-generated or caller-supplied title attached to the document. */
-    @Nullable String title;
+    @Nullable
+    String title;
 }

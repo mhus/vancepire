@@ -6,8 +6,8 @@ import de.mhus.vance.shared.magrathea.MagratheaTimerService;
 import java.time.Duration;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -39,10 +39,7 @@ import org.springframework.stereotype.Component;
  * routing, so the workflow gets to react rather than just die.
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class MagratheaTimeoutScheduler {
@@ -78,12 +75,16 @@ public class MagratheaTimeoutScheduler {
                 .build();
         try {
             timerService.insert(timer);
-            log.debug("Magrathea '{}' timeout timer armed fireAt={} ({}declared)",
-                    state.name(), timer.getFireAt(),
+            log.debug(
+                    "Magrathea '{}' timeout timer armed fireAt={} ({}declared)",
+                    state.name(),
+                    timer.getFireAt(),
                     isDeclared(state) ? "" : "un");
         } catch (RuntimeException ex) {
-            log.warn("Magrathea '{}' timeout timer insert failed: {} — task continues without deadline",
-                    state.name(), ex.getMessage());
+            log.warn(
+                    "Magrathea '{}' timeout timer insert failed: {} — task continues without deadline",
+                    state.name(),
+                    ex.getMessage());
         }
     }
 
@@ -95,7 +96,8 @@ public class MagratheaTimeoutScheduler {
      * only ones that reach here, and inventing a deadline for a future
      * fourth would guess at a semantic nobody has written yet.
      */
-    @Nullable Duration effectiveTimeout(MagratheaStateSpec state) {
+    @Nullable
+    Duration effectiveTimeout(MagratheaStateSpec state) {
         if (state.timeoutSeconds() != null) return Duration.ofSeconds(state.timeoutSeconds());
         if (state.type() == null) return null;
         return switch (state.type()) {

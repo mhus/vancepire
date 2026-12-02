@@ -57,8 +57,10 @@ public class DaemonAdminController {
                     .status(ref.stale() ? "stale" : "online")
                     .registeredAt(ref.registeredAt().toString())
                     .lastSeenAt(ref.lastSeenAt().toString())
-                    .disconnectedAt(ref.disconnectedAt() == null
-                            ? null : ref.disconnectedAt().toString())
+                    .disconnectedAt(
+                            ref.disconnectedAt() == null
+                                    ? null
+                                    : ref.disconnectedAt().toString())
                     .tools(new ArrayList<>(ref.manifest().keySet()))
                     .build());
         }

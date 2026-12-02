@@ -56,6 +56,7 @@ public final class DataCodec {
     private static boolean isJson(@Nullable String mime) {
         return "application/json".equals(mime);
     }
+
     private static boolean isYaml(@Nullable String mime) {
         return "application/yaml".equals(mime)
                 || "application/x-yaml".equals(mime)
@@ -145,8 +146,7 @@ public final class DataCodec {
         }
         // Array or scalar: kind defaults to "data", body is the
         // value verbatim, meta empty.
-        return new DataDocument("data", parsed == null ? new LinkedHashMap<>() : parsed,
-                new LinkedHashMap<>());
+        return new DataDocument("data", parsed == null ? new LinkedHashMap<>() : parsed, new LinkedHashMap<>());
     }
 
     /**

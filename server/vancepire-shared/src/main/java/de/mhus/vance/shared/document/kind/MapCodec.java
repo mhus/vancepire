@@ -25,8 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 public final class MapCodec {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP =
-            new TypeReference<>() {};
+    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP = new TypeReference<>() {};
 
     private MapCodec() {
         // utility class
@@ -231,9 +230,8 @@ public final class MapCodec {
      */
     private static String autoName(String kind, @Nullable String title, int oneBasedIndex) {
         if (title != null && !title.isBlank()) {
-            String slug = title.trim().toLowerCase()
-                    .replaceAll("[^a-z0-9]+", "-")
-                    .replaceAll("^-+|-+$", "");
+            String slug =
+                    title.trim().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
             if (!slug.isEmpty()) return slug;
         }
         return kind + "_" + oneBasedIndex;

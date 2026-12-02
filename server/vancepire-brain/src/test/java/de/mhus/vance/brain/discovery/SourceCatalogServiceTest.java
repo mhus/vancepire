@@ -29,8 +29,7 @@ class SourceCatalogServiceTest {
 
     @Test
     void second_call_for_same_tenant_hits_cache() {
-        when(builder.build(eq("acme"), any()))
-                .thenReturn(new CatalogSnapshot("first", "hash-1"));
+        when(builder.build(eq("acme"), any())).thenReturn(new CatalogSnapshot("first", "hash-1"));
 
         String s1 = service.renderForTenant("acme", null);
         String s2 = service.renderForTenant("acme", null);
@@ -42,10 +41,8 @@ class SourceCatalogServiceTest {
 
     @Test
     void different_projects_get_separate_cache_entries() {
-        when(builder.build(eq("acme"), eq("proj-a")))
-                .thenReturn(new CatalogSnapshot("a", "hA"));
-        when(builder.build(eq("acme"), eq("proj-b")))
-                .thenReturn(new CatalogSnapshot("b", "hB"));
+        when(builder.build(eq("acme"), eq("proj-a"))).thenReturn(new CatalogSnapshot("a", "hA"));
+        when(builder.build(eq("acme"), eq("proj-b"))).thenReturn(new CatalogSnapshot("b", "hB"));
 
         assertThat(service.renderForTenant("acme", "proj-a")).isEqualTo("a");
         assertThat(service.renderForTenant("acme", "proj-b")).isEqualTo("b");
@@ -69,10 +66,8 @@ class SourceCatalogServiceTest {
 
     @Test
     void invalidate_does_not_touch_other_tenants() {
-        when(builder.build(eq("acme"), any()))
-                .thenReturn(new CatalogSnapshot("acme-1", "h"));
-        when(builder.build(eq("globex"), any()))
-                .thenReturn(new CatalogSnapshot("globex-1", "h"));
+        when(builder.build(eq("acme"), any())).thenReturn(new CatalogSnapshot("acme-1", "h"));
+        when(builder.build(eq("globex"), any())).thenReturn(new CatalogSnapshot("globex-1", "h"));
 
         service.renderForTenant("acme", null);
         service.renderForTenant("globex", null);
@@ -85,8 +80,7 @@ class SourceCatalogServiceTest {
 
     @Test
     void snapshotFor_returns_full_record_with_hash() {
-        when(builder.build(eq("acme"), any()))
-                .thenReturn(new CatalogSnapshot("body", "deadbeef"));
+        when(builder.build(eq("acme"), any())).thenReturn(new CatalogSnapshot("body", "deadbeef"));
 
         CatalogSnapshot snap = service.snapshotFor("acme", null);
         assertThat(snap.markdown()).isEqualTo("body");
@@ -95,9 +89,7 @@ class SourceCatalogServiceTest {
 
     @Test
     void render_throws_when_tenantId_missing() {
-        assertThatThrownBy(() -> service.renderForTenant(null, null))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.renderForTenant("", null))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.renderForTenant(null, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.renderForTenant("", null)).isInstanceOf(IllegalArgumentException.class);
     }
 }

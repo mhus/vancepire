@@ -61,31 +61,26 @@ class PlanModeServiceRecompactionHookTest {
         eventEmitter = mock(PlanModeEventEmitter.class);
         chatMessageService = mock(ChatMessageService.class);
         inboxItemService = mock(MaximegalonService.class);
-        MetricService metricService = new MetricService(
-                new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+        MetricService metricService = new MetricService(new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
         service = new PlanModeService(
-                thinkProcessService, eventEmitter,
-                chatMessageService, inboxItemService, metricService);
+                thinkProcessService, eventEmitter, chatMessageService, inboxItemService, metricService);
 
         // Default: enough pre-plan USER turns. Individual tests override.
-        when(chatMessageService.findActiveInRange(
-                eq("t"), eq("p-1"), eq(null), any(Instant.class)))
+        when(chatMessageService.findActiveInRange(eq("t"), eq("p-1"), eq(null), any(Instant.class)))
                 .thenReturn(List.of(
                         msg(ChatRole.USER, planStart.minusSeconds(120)),
                         msg(ChatRole.ASSISTANT, planStart.minusSeconds(100)),
                         msg(ChatRole.USER, planStart.minusSeconds(60))));
-        when(chatMessageService.findLatestCreatedAtForTag(
-                eq("t"), eq(Set.of("p-1")), eq("MODE:plan")))
+        when(chatMessageService.findLatestCreatedAtForTag(eq("t"), eq(Set.of("p-1")), eq("MODE:plan")))
                 .thenReturn(Optional.of(planStart));
 
         // create() returns the persisted doc with an id — we don't pin the
         // value, only that getId() doesn't NPE on the log line in the hook.
-        when(inboxItemService.create(any(MaximegalonDocument.class)))
-                .thenAnswer(inv -> {
-                    MaximegalonDocument arg = inv.getArgument(0);
-                    arg.setId("inbox-99");
-                    return arg;
-                });
+        when(inboxItemService.create(any(MaximegalonDocument.class))).thenAnswer(inv -> {
+            MaximegalonDocument arg = inv.getArgument(0);
+            arg.setId("inbox-99");
+            return arg;
+        });
     }
 
     private ThinkProcessDocument processWithTodos(TodoStatus... statuses) {
@@ -95,25 +90,27 @@ class PlanModeServiceRecompactionHookTest {
         p.setSessionId("s");
         p.setTodos(java.util.stream.IntStream.range(0, statuses.length)
                 .mapToObj(i -> TodoItem.builder()
-                        .id("todo-" + i).content("c" + i).status(statuses[i]).build())
+                        .id("todo-" + i)
+                        .content("c" + i)
+                        .status(statuses[i])
+                        .build())
                 .toList());
         return p;
     }
 
     private ChatMessageDocument msg(ChatRole role, Instant at) {
-        ChatMessageDocument m = ChatMessageDocument.builder()
-                .role(role).content("x").build();
+        ChatMessageDocument m =
+                ChatMessageDocument.builder().role(role).content("x").build();
         m.setCreatedAt(at);
         return m;
     }
 
     @Test
     void allCompleted_withSufficientPrePlan_postsOffer() {
-        service.maybeOfferRecompaction(processWithTodos(
-                TodoStatus.COMPLETED, TodoStatus.COMPLETED, TodoStatus.COMPLETED));
+        service.maybeOfferRecompaction(
+                processWithTodos(TodoStatus.COMPLETED, TodoStatus.COMPLETED, TodoStatus.COMPLETED));
 
-        ArgumentCaptor<MaximegalonDocument> cap =
-                ArgumentCaptor.forClass(MaximegalonDocument.class);
+        ArgumentCaptor<MaximegalonDocument> cap = ArgumentCaptor.forClass(MaximegalonDocument.class);
         verify(inboxItemService).create(cap.capture());
         MaximegalonDocument offer = cap.getValue();
 
@@ -128,53 +125,43 @@ class PlanModeServiceRecompactionHookTest {
 
         // Payload carries the range coordinates the listener needs back.
         assertThat(offer.getPayload())
-                .containsEntry(RecompactionTags.PAYLOAD_RANGE_START_AT,
-                        planStart.toString())
+                .containsEntry(RecompactionTags.PAYLOAD_RANGE_START_AT, planStart.toString())
                 .containsEntry(RecompactionTags.PAYLOAD_TODO_COUNT, 3)
                 .containsKey(RecompactionTags.PAYLOAD_RANGE_END_AT)
-                .containsEntry(RecompactionTags.PAYLOAD_TOPIC_LABEL,
-                        "plan-p-1-" + planStart.toEpochMilli());
+                .containsEntry(RecompactionTags.PAYLOAD_TOPIC_LABEL, "plan-p-1-" + planStart.toEpochMilli());
     }
 
     @Test
     void anyTodoNotCompleted_doesNotPostOffer() {
-        service.maybeOfferRecompaction(processWithTodos(
-                TodoStatus.COMPLETED, TodoStatus.IN_PROGRESS));
+        service.maybeOfferRecompaction(processWithTodos(TodoStatus.COMPLETED, TodoStatus.IN_PROGRESS));
 
         verify(inboxItemService, never()).create(any());
         // Pre-plan history isn't even consulted — short-circuit on the
         // todo check, not on the history shape.
-        verify(chatMessageService, never()).findLatestCreatedAtForTag(
-                anyString(), any(), anyString());
+        verify(chatMessageService, never()).findLatestCreatedAtForTag(anyString(), any(), anyString());
     }
 
     @Test
     void insufficientPrePlanHistory_doesNotPostOffer() {
         // Only one USER turn before planStart — below the threshold of 2.
-        when(chatMessageService.findActiveInRange(
-                eq("t"), eq("p-1"), eq(null), any(Instant.class)))
-                .thenReturn(List.of(
-                        msg(ChatRole.USER, planStart.minusSeconds(60))));
+        when(chatMessageService.findActiveInRange(eq("t"), eq("p-1"), eq(null), any(Instant.class)))
+                .thenReturn(List.of(msg(ChatRole.USER, planStart.minusSeconds(60))));
 
-        service.maybeOfferRecompaction(processWithTodos(
-                TodoStatus.COMPLETED, TodoStatus.COMPLETED));
+        service.maybeOfferRecompaction(processWithTodos(TodoStatus.COMPLETED, TodoStatus.COMPLETED));
 
         verify(inboxItemService, never()).create(any());
     }
 
     @Test
     void noPlanStartMarker_doesNotPostOffer() {
-        when(chatMessageService.findLatestCreatedAtForTag(
-                anyString(), any(), eq("MODE:plan")))
+        when(chatMessageService.findLatestCreatedAtForTag(anyString(), any(), eq("MODE:plan")))
                 .thenReturn(Optional.empty());
 
-        service.maybeOfferRecompaction(processWithTodos(
-                TodoStatus.COMPLETED, TodoStatus.COMPLETED));
+        service.maybeOfferRecompaction(processWithTodos(TodoStatus.COMPLETED, TodoStatus.COMPLETED));
 
         verify(inboxItemService, never()).create(any());
         // Pre-plan history isn't fetched without a plan-start to anchor on.
-        verify(chatMessageService, never()).findActiveInRange(
-                anyString(), anyString(), any(), any());
+        verify(chatMessageService, never()).findActiveInRange(anyString(), anyString(), any(), any());
     }
 
     @Test
@@ -183,7 +170,9 @@ class PlanModeServiceRecompactionHookTest {
         // wrapper at the call-site already short-circuits, but the
         // helper has to be safe by itself).
         ThinkProcessDocument empty = new ThinkProcessDocument();
-        empty.setId("p-1"); empty.setTenantId("t"); empty.setSessionId("s");
+        empty.setId("p-1");
+        empty.setTenantId("t");
+        empty.setSessionId("s");
 
         service.maybeOfferRecompaction(empty);
 

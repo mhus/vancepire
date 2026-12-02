@@ -43,8 +43,7 @@ public class ZarniwoopUsageCounter {
     }
 
     /** Record one hard upstream failure. */
-    public void recordError(SearchScope scope, String instanceId,
-                            SearchModality modality, @Nullable String message) {
+    public void recordError(SearchScope scope, String instanceId, SearchModality modality, @Nullable String message) {
         Entry e = entryFor(scope, instanceId);
         if (e == null) return;
         e.totalCalls.incrementAndGet();
@@ -72,25 +71,21 @@ public class ZarniwoopUsageCounter {
 
     @EventListener
     public void onProjectStop(ProjectEnginesStopRequested event) {
-        if (event == null || StringUtils.isBlank(event.tenantId())
-                || StringUtils.isBlank(event.projectName())) {
+        if (event == null || StringUtils.isBlank(event.tenantId()) || StringUtils.isBlank(event.projectName())) {
             return;
         }
-        entries.keySet().removeIf(k ->
-                k.tenantId.equals(event.tenantId())
-                        && k.projectId.equals(event.projectName()));
-        log.debug("ZarniwoopUsageCounter: cleared entries for '{}/{}' on project stop",
-                event.tenantId(), event.projectName());
+        entries.keySet().removeIf(k -> k.tenantId.equals(event.tenantId()) && k.projectId.equals(event.projectName()));
+        log.debug(
+                "ZarniwoopUsageCounter: cleared entries for '{}/{}' on project stop",
+                event.tenantId(),
+                event.projectName());
     }
 
     private @Nullable Entry entryFor(SearchScope scope, String instanceId) {
-        if (scope == null || StringUtils.isBlank(scope.projectId())
-                || StringUtils.isBlank(instanceId)) {
+        if (scope == null || StringUtils.isBlank(scope.projectId()) || StringUtils.isBlank(instanceId)) {
             return null;
         }
-        return entries.computeIfAbsent(
-                new Key(scope.tenantId(), scope.projectId(), instanceId),
-                k -> new Entry());
+        return entries.computeIfAbsent(new Key(scope.tenantId(), scope.projectId(), instanceId), k -> new Entry());
     }
 
     public record Snapshot(
@@ -100,9 +95,9 @@ public class ZarniwoopUsageCounter {
             @Nullable Instant lastUsedAt,
             @Nullable Instant lastErrorAt,
             @Nullable String lastErrorMessage,
-            List<String> modalitiesSeen) { }
+            List<String> modalitiesSeen) {}
 
-    private record Key(String tenantId, String projectId, String instanceId) { }
+    private record Key(String tenantId, String projectId, String instanceId) {}
 
     private static final class Entry {
         final AtomicLong totalCalls = new AtomicLong();
@@ -112,8 +107,7 @@ public class ZarniwoopUsageCounter {
         volatile @Nullable Instant lastErrorAt;
         volatile @Nullable String lastErrorMessage;
         // ConcurrentHashMap.newKeySet() — we only need contains+add+iterate
-        final java.util.Set<String> modalitiesSeen =
-                java.util.concurrent.ConcurrentHashMap.newKeySet();
+        final java.util.Set<String> modalitiesSeen = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         void touchModality(SearchModality modality) {
             if (modality != null) modalitiesSeen.add(modality.name());

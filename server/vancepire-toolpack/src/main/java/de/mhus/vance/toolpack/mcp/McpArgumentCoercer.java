@@ -51,8 +51,7 @@ public final class McpArgumentCoercer {
      * scalar coerced to that type. Returns the very same instance when
      * nothing needed changing, so callers can skip the copy.
      */
-    public static Map<String, Object> coerce(
-            Map<String, Object> arguments, @Nullable Map<String, Object> inputSchema) {
+    public static Map<String, Object> coerce(Map<String, Object> arguments, @Nullable Map<String, Object> inputSchema) {
         if (arguments == null || arguments.isEmpty() || inputSchema == null) {
             return arguments;
         }
@@ -81,8 +80,7 @@ public final class McpArgumentCoercer {
      * identical reference when no coercion applies — the caller's
      * change detection relies on that.
      */
-    private static Object coerceValue(
-            @Nullable Object value, Map<String, Object> propSchema) {
+    private static Object coerceValue(@Nullable Object value, Map<String, Object> propSchema) {
         if (value == null) {
             return value;
         }
@@ -213,9 +211,7 @@ public final class McpArgumentCoercer {
     }
 
     private static Map<String, Object> propertiesOf(Map<String, Object> schema) {
-        return schema.get("properties") instanceof Map<?, ?> p
-                ? asStringKeyed(p)
-                : Map.of();
+        return schema.get("properties") instanceof Map<?, ?> p ? asStringKeyed(p) : Map.of();
     }
 
     /** Parses {@code s} as a JSON number; {@code null} when it isn't one. */

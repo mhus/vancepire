@@ -32,8 +32,8 @@ public class VerbosityCommand implements SlashCommand {
 
     @Override
     public List<ArgSpec> argSpec() {
-        return List.of(ArgSpec.enumOf("level",
-                Arrays.stream(Verbosity.values()).map(Enum::name).toList()));
+        return List.of(ArgSpec.enumOf(
+                "level", Arrays.stream(Verbosity.values()).map(Enum::name).toList()));
     }
 
     @Override
@@ -41,9 +41,7 @@ public class VerbosityCommand implements SlashCommand {
         if (args.isEmpty()) {
             terminal.info("Current verbosity: " + terminal.threshold()
                     + " — choices: "
-                    + Arrays.stream(Verbosity.values())
-                            .map(Enum::name)
-                            .collect(Collectors.joining(", ")));
+                    + Arrays.stream(Verbosity.values()).map(Enum::name).collect(Collectors.joining(", ")));
             return;
         }
         Verbosity next;

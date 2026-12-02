@@ -31,12 +31,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "prak_runs")
 @CompoundIndexes({
-        @CompoundIndex(
-                name = "tenant_project_time_idx",
-                def = "{ 'tenantId': 1, 'projectId': 1, 'createdAt': -1 }"),
-        @CompoundIndex(
-                name = "runId_idx",
-                def = "{ 'runId': 1 }")
+    @CompoundIndex(name = "tenant_project_time_idx", def = "{ 'tenantId': 1, 'projectId': 1, 'createdAt': -1 }"),
+    @CompoundIndex(name = "runId_idx", def = "{ 'runId': 1 }")
 })
 @Data
 @Builder

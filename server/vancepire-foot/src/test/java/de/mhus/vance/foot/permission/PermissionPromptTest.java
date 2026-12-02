@@ -10,8 +10,8 @@ import de.mhus.vance.foot.ui.ColorResolver;
 import de.mhus.vance.foot.ui.LiveRegion;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class PermissionPromptTest {
 
@@ -20,10 +20,11 @@ class PermissionPromptTest {
     private final ChatTerminal terminal = mock(ChatTerminal.class);
     private final LiveRegion liveRegion = mock(LiveRegion.class);
 
-    private record Stack(PermissionPrompt prompt,
-                         PendingPermissionPrompt pending,
-                         PermissionConfigLoader loader,
-                         PermissionService permissions) {}
+    private record Stack(
+            PermissionPrompt prompt,
+            PendingPermissionPrompt pending,
+            PermissionConfigLoader loader,
+            PermissionService permissions) {}
 
     private Stack stack(Path dir, boolean attached) {
         when(liveRegion.isAttached()).thenReturn(attached);
@@ -31,12 +32,16 @@ class PermissionPromptTest {
                 new PermissionConfigLoader(dir.resolve("permissions.yaml").toString(), "");
         PermissionService permissions = new PermissionService(loader);
         PendingPermissionPrompt pending = new PendingPermissionPrompt(terminal);
-        PermissionPrompt prompt =
-                new PermissionPrompt(pending, terminal, liveRegion, loader, permissions,
-                        mock(ColorResolver.class),
-                        new de.mhus.vance.foot.remote.RemoteWatcherState(),
-                        new de.mhus.vance.foot.remote.RemoteClientIdentity(new FootConfig()),
-                        new FootConfig());
+        PermissionPrompt prompt = new PermissionPrompt(
+                pending,
+                terminal,
+                liveRegion,
+                loader,
+                permissions,
+                mock(ColorResolver.class),
+                new de.mhus.vance.foot.remote.RemoteWatcherState(),
+                new de.mhus.vance.foot.remote.RemoteClientIdentity(new FootConfig()),
+                new FootConfig());
         return new Stack(prompt, pending, loader, permissions);
     }
 
@@ -54,8 +59,7 @@ class PermissionPromptTest {
     void resolve_headless_deniesWithoutPrompting(@TempDir Path dir) {
         Stack s = stack(dir, false);
 
-        PermissionDecision decision =
-                s.prompt().resolve("client_file_read", PermissionDomain.PATHS, PATH);
+        PermissionDecision decision = s.prompt().resolve("client_file_read", PermissionDomain.PATHS, PATH);
 
         assertThat(decision).isEqualTo(PermissionDecision.DENY);
         assertThat(s.pending().hasActive()).isFalse();
@@ -66,8 +70,7 @@ class PermissionPromptTest {
         Stack s = stack(dir, true); // REPL attached …
         s.permissions().setInteractive(false); // … but running headless (daemon / --no-ui)
 
-        PermissionDecision decision =
-                s.prompt().resolve("client_exec_run", PermissionDomain.COMMANDS, "ls");
+        PermissionDecision decision = s.prompt().resolve("client_exec_run", PermissionDomain.COMMANDS, "ls");
 
         assertThat(decision).isEqualTo(PermissionDecision.DENY);
         assertThat(s.pending().hasActive()).isFalse();
@@ -104,8 +107,7 @@ class PermissionPromptTest {
         s.pending().offerAnswer("4"); // deny always
 
         assertThat(result.join()).isEqualTo(PermissionDecision.DENY);
-        assertThat(s.loader().load().getCommands().getDeny())
-                .anyMatch(r -> r.contains("make evil"));
+        assertThat(s.loader().load().getCommands().getDeny()).anyMatch(r -> r.contains("make evil"));
     }
 
     @Test

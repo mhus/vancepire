@@ -32,10 +32,10 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "settings")
 @CompoundIndexes({
-        @CompoundIndex(
-                name = "tenant_ref_key_idx",
-                def = "{ 'tenantId': 1, 'referenceType': 1, 'referenceId': 1, 'key': 1 }",
-                unique = true)
+    @CompoundIndex(
+            name = "tenant_ref_key_idx",
+            def = "{ 'tenantId': 1, 'referenceType': 1, 'referenceId': 1, 'key': 1 }",
+            unique = true)
 })
 @Data
 @Builder

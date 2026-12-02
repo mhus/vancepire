@@ -12,7 +12,6 @@ import de.mhus.vance.api.chat.ChatRole;
 import de.mhus.vance.shared.prak.SpanStrength;
 import de.mhus.vance.shared.session.SessionService;
 import java.util.LinkedHashSet;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -47,8 +46,7 @@ class ChatMessageServiceAutoPinTest {
         service = new ChatMessageService(repository, mongoTemplate, sessionService, eventPublisher);
         // save returns the same message — tests inspect its tag set
         // after append() runs.
-        when(repository.save(any(ChatMessageDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(ChatMessageDocument.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
@@ -70,8 +68,7 @@ class ChatMessageServiceAutoPinTest {
 
         service.append(message);
 
-        assertThat(message.getTags())
-                .doesNotContain(SpanStrength.PINNED.tag());
+        assertThat(message.getTags()).doesNotContain(SpanStrength.PINNED.tag());
     }
 
     @Test
@@ -83,9 +80,7 @@ class ChatMessageServiceAutoPinTest {
 
         service.append(message);
 
-        assertThat(message.getTags())
-                .contains(SpanStrength.WEAK.tag())
-                .doesNotContain(SpanStrength.PINNED.tag());
+        assertThat(message.getTags()).contains(SpanStrength.WEAK.tag()).doesNotContain(SpanStrength.PINNED.tag());
         // exists() was never queried — the strength-tag short-circuit
         // happens before the Mongo round-trip, which keeps the hot path
         // cheap for any caller that already classified the message.
@@ -117,8 +112,7 @@ class ChatMessageServiceAutoPinTest {
 
         service.append(message);
 
-        assertThat(message.getTags())
-                .doesNotContain(SpanStrength.PINNED.tag());
+        assertThat(message.getTags()).doesNotContain(SpanStrength.PINNED.tag());
         // Non-USER short-circuits before the exists() round-trip.
         verify(mongoTemplate, never()).exists(any(Query.class), eq(ChatMessageDocument.class));
     }
@@ -131,8 +125,7 @@ class ChatMessageServiceAutoPinTest {
 
         service.append(message);
 
-        assertThat(message.getTags())
-                .doesNotContain(SpanStrength.PINNED.tag());
+        assertThat(message.getTags()).doesNotContain(SpanStrength.PINNED.tag());
     }
 
     @Test
@@ -146,8 +139,7 @@ class ChatMessageServiceAutoPinTest {
 
         service.append(message);
 
-        assertThat(message.getTags())
-                .doesNotContain(SpanStrength.PINNED.tag());
+        assertThat(message.getTags()).doesNotContain(SpanStrength.PINNED.tag());
         verify(mongoTemplate, never()).exists(any(Query.class), eq(ChatMessageDocument.class));
     }
 
@@ -162,8 +154,7 @@ class ChatMessageServiceAutoPinTest {
 
         service.append(message);
 
-        assertThat(message.getTags())
-                .doesNotContain(SpanStrength.PINNED.tag());
+        assertThat(message.getTags()).doesNotContain(SpanStrength.PINNED.tag());
         verify(mongoTemplate, never()).exists(any(Query.class), eq(ChatMessageDocument.class));
     }
 
@@ -183,9 +174,7 @@ class ChatMessageServiceAutoPinTest {
 
         service.append(message);
 
-        assertThat(message.getTags())
-                .isNotNull()
-                .contains(SpanStrength.PINNED.tag());
+        assertThat(message.getTags()).isNotNull().contains(SpanStrength.PINNED.tag());
     }
 
     // ─── helpers ────────────────────────────────────────────────────────

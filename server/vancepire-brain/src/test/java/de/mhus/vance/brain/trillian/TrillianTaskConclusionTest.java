@@ -62,16 +62,24 @@ class TrillianTaskConclusionTest {
     void aDoneTask_reachesTheNature() {
         dispatch(TrillianInternalApi.TASK_EVENT_DONE, "task-1", "Task done: counted 17");
 
-        verify(nature).taskConcluded(any(ThinkProcessDocument.class), eq("task-1"),
-                eq(TrillianNature.TaskOutcome.DONE), anyString());
+        verify(nature)
+                .taskConcluded(
+                        any(ThinkProcessDocument.class),
+                        eq("task-1"),
+                        eq(TrillianNature.TaskOutcome.DONE),
+                        anyString());
     }
 
     @Test
     void aFailedTask_reachesTheNature() {
         dispatch(TrillianInternalApi.TASK_EVENT_FAILED, "task-2", "Task failed: no access");
 
-        verify(nature).taskConcluded(any(ThinkProcessDocument.class), eq("task-2"),
-                eq(TrillianNature.TaskOutcome.FAILED), anyString());
+        verify(nature)
+                .taskConcluded(
+                        any(ThinkProcessDocument.class),
+                        eq("task-2"),
+                        eq(TrillianNature.TaskOutcome.FAILED),
+                        anyString());
     }
 
     @Test
@@ -98,10 +106,10 @@ class TrillianTaskConclusionTest {
     @Test
     void aThrowingNature_doesNotCostTheEvent() {
         org.mockito.Mockito.doThrow(new IllegalStateException("model down"))
-                .when(nature).taskConcluded(any(), any(), any(), any());
+                .when(nature)
+                .taskConcluded(any(), any(), any(), any());
 
-        Optional<String> eventId =
-                dispatch(TrillianInternalApi.TASK_EVENT_DONE, "task-5", "Task done: x");
+        Optional<String> eventId = dispatch(TrillianInternalApi.TASK_EVENT_DONE, "task-5", "Task done: x");
 
         // The tool call that reports the result must still succeed.
         org.assertj.core.api.Assertions.assertThat(eventId).isPresent();

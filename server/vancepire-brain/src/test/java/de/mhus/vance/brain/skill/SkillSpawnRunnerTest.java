@@ -12,12 +12,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.mhus.vance.api.action.TriggerAction;
+import de.mhus.vance.api.action.TriggerKind;
 import de.mhus.vance.api.skills.SkillScope;
 import de.mhus.vance.brain.action.ActionExecutorRegistry;
 import de.mhus.vance.brain.action.ActionOutcome;
 import de.mhus.vance.brain.action.ActionResult;
 import de.mhus.vance.brain.action.TriggerContext;
-import de.mhus.vance.api.action.TriggerKind;
 import de.mhus.vance.brain.scheduling.LaneScheduler;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
@@ -37,11 +37,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class SkillSpawnRunnerTest {
 
-    @Mock private ActionExecutorRegistry actionRegistry;
-    @Mock private LaneScheduler laneScheduler;
-    @Mock private ThinkProcessService thinkProcessService;
+    @Mock
+    private ActionExecutorRegistry actionRegistry;
 
-    @Captor private ArgumentCaptor<TriggerAction> actionCaptor;
+    @Mock
+    private LaneScheduler laneScheduler;
+
+    @Mock
+    private ThinkProcessService thinkProcessService;
+
+    @Captor
+    private ArgumentCaptor<TriggerAction> actionCaptor;
 
     private SkillSpawnRunner runner;
     private final List<String> activated = new ArrayList<>();
@@ -54,25 +60,45 @@ class SkillSpawnRunnerTest {
 
     private ThinkProcessDocument parent() {
         return ThinkProcessDocument.builder()
-                .id("p1").tenantId("acme").projectId("proj").sessionId("s1")
+                .id("p1")
+                .tenantId("acme")
+                .projectId("proj")
+                .sessionId("s1")
                 .name("chat")
                 .build();
     }
 
     private ResolvedSkill skill() {
         return new ResolvedSkill(
-                "code-review", "Code Review", "Review the changes", "1.0.0",
-                List.of(), "Body.", List.of(), List.of(), List.of(), List.of(),
-                List.of(), true, SkillScope.VANCE, List.of(), List.of(),
-                SkillLifecycle.STICKY, false, List.of(), "Review now.",
+                "code-review",
+                "Code Review",
+                "Review the changes",
+                "1.0.0",
+                List.of(),
+                "Body.",
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                true,
+                SkillScope.VANCE,
+                List.of(),
+                List.of(),
+                SkillLifecycle.STICKY,
+                false,
+                List.of(),
+                "Review now.",
                 new SkillRun(SkillRun.Target.SPAWN, "code-review", "none"));
     }
 
     private void runLaneTasksInline() {
         doAnswer(inv -> {
-            ((Runnable) inv.getArgument(1)).run();
-            return CompletableFuture.completedFuture(null);
-        }).when(laneScheduler).submit(anyString(), any(Runnable.class));
+                    ((Runnable) inv.getArgument(1)).run();
+                    return CompletableFuture.completedFuture(null);
+                })
+                .when(laneScheduler)
+                .submit(anyString(), any(Runnable.class));
     }
 
     private static ActionResult alreadyExists(String name) {
@@ -91,8 +117,7 @@ class SkillSpawnRunnerTest {
         String childId = runner.spawn(parent(), skill(), child -> activated.add(child.getId()));
 
         assertThat(childId).isEqualTo("c1");
-        verify(actionRegistry).execute(
-                actionCaptor.capture(), any(TriggerContext.class), eq(TriggerKind.TOOL));
+        verify(actionRegistry).execute(actionCaptor.capture(), any(TriggerContext.class), eq(TriggerKind.TOOL));
         TriggerAction.Recipe action = (TriggerAction.Recipe) actionCaptor.getValue();
         assertThat(action.recipe()).isEqualTo("code-review");
         assertThat(action.processName()).isEqualTo("code-review-1");
@@ -106,11 +131,21 @@ class SkillSpawnRunnerTest {
 
     @Test
     void spawn_picksNextFreeIndexAfterExistingWorkers() {
-        when(thinkProcessService.findBySession(eq("acme"), eq("s1"))).thenReturn(List.of(
-                ThinkProcessDocument.builder().id("a").name("code-review-1").build(),
-                ThinkProcessDocument.builder().id("b").name("code-review-7").build(),
-                ThinkProcessDocument.builder().id("c").name("code-review-of-tuesday").build(),
-                ThinkProcessDocument.builder().id("d").name("chat").build()));
+        when(thinkProcessService.findBySession(eq("acme"), eq("s1")))
+                .thenReturn(List.of(
+                        ThinkProcessDocument.builder()
+                                .id("a")
+                                .name("code-review-1")
+                                .build(),
+                        ThinkProcessDocument.builder()
+                                .id("b")
+                                .name("code-review-7")
+                                .build(),
+                        ThinkProcessDocument.builder()
+                                .id("c")
+                                .name("code-review-of-tuesday")
+                                .build(),
+                        ThinkProcessDocument.builder().id("d").name("chat").build()));
         when(actionRegistry.execute(any(), any(), any()))
                 .thenReturn(ActionResult.scheduled("c1", Map.of("processId", "c1")));
         runLaneTasksInline();
@@ -119,8 +154,7 @@ class SkillSpawnRunnerTest {
 
         runner.spawn(parent(), skill(), child -> activated.add(child.getId()));
 
-        verify(actionRegistry).execute(
-                actionCaptor.capture(), any(TriggerContext.class), any());
+        verify(actionRegistry).execute(actionCaptor.capture(), any(TriggerContext.class), any());
         assertThat(((TriggerAction.Recipe) actionCaptor.getValue()).processName())
                 .isEqualTo("code-review-8");
     }
@@ -141,8 +175,7 @@ class SkillSpawnRunnerTest {
         String childId = runner.spawn(parent(), skill(), child -> activated.add(child.getId()));
 
         assertThat(childId).isEqualTo("c2");
-        verify(actionRegistry, times(2)).execute(
-                actionCaptor.capture(), any(TriggerContext.class), any());
+        verify(actionRegistry, times(2)).execute(actionCaptor.capture(), any(TriggerContext.class), any());
         assertThat(actionCaptor.getAllValues())
                 .extracting(a -> ((TriggerAction.Recipe) a).processName())
                 .containsExactly("code-review-1", "code-review-2");
@@ -151,8 +184,7 @@ class SkillSpawnRunnerTest {
     @Test
     void spawn_whenEveryNameIsTaken_fails() {
         when(thinkProcessService.findBySession(eq("acme"), eq("s1"))).thenReturn(List.of());
-        when(actionRegistry.execute(any(), any(), any()))
-                .thenReturn(alreadyExists("code-review-1"));
+        when(actionRegistry.execute(any(), any(), any())).thenReturn(alreadyExists("code-review-1"));
         ThinkProcessDocument p = parent();
         ResolvedSkill s = skill();
 
@@ -160,16 +192,15 @@ class SkillSpawnRunnerTest {
                 .isInstanceOf(SkillSpawnException.class)
                 .hasMessageContaining("no free process name");
 
-        verify(actionRegistry, times(SkillSpawnRunner.MAX_NAME_ATTEMPTS))
-                .execute(any(), any(), any());
+        verify(actionRegistry, times(SkillSpawnRunner.MAX_NAME_ATTEMPTS)).execute(any(), any(), any());
         assertThat(activated).isEmpty();
     }
 
     @Test
     void spawn_executorFailure_failsLoudly() {
         when(thinkProcessService.findBySession(eq("acme"), eq("s1"))).thenReturn(List.of());
-        when(actionRegistry.execute(any(), any(), any())).thenReturn(
-                ActionResult.failure(ActionOutcome.TECHNICAL_ERROR, "unknown recipe", null));
+        when(actionRegistry.execute(any(), any(), any()))
+                .thenReturn(ActionResult.failure(ActionOutcome.TECHNICAL_ERROR, "unknown recipe", null));
         ThinkProcessDocument p = parent();
         ResolvedSkill s = skill();
 
@@ -194,7 +225,6 @@ class SkillSpawnRunnerTest {
         });
 
         // A worker without its skill has no task and would idle forever.
-        verify(thinkProcessService).closeProcess(
-                eq("c1"), eq(de.mhus.vance.api.thinkprocess.CloseReason.ABANDONED));
+        verify(thinkProcessService).closeProcess(eq("c1"), eq(de.mhus.vance.api.thinkprocess.CloseReason.ABANDONED));
     }
 }

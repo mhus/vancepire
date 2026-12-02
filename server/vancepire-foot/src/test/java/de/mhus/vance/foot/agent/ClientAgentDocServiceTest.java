@@ -26,15 +26,13 @@ import org.springframework.beans.factory.ObjectProvider;
 class ClientAgentDocServiceTest {
 
     @SuppressWarnings("unchecked")
-    private final ObjectProvider<de.mhus.vance.foot.connection.ConnectionService> noConn =
-            mock(ObjectProvider.class);
+    private final ObjectProvider<de.mhus.vance.foot.connection.ConnectionService> noConn = mock(ObjectProvider.class);
 
     @SuppressWarnings("unchecked")
-    private final ObjectProvider<de.mhus.vance.foot.ui.ChatTerminal> noTerminal =
-            mock(ObjectProvider.class);
+    private final ObjectProvider<de.mhus.vance.foot.ui.ChatTerminal> noTerminal = mock(ObjectProvider.class);
 
-    private final ClientAgentDocService service = new ClientAgentDocService(
-            noConn, noTerminal, new ClientAgentDocProperties());
+    private final ClientAgentDocService service =
+            new ClientAgentDocService(noConn, noTerminal, new ClientAgentDocProperties());
 
     @Test
     void resolveIn_returnsNullWhenNothingPresent(@TempDir Path tmp) {
@@ -116,8 +114,7 @@ class ClientAgentDocServiceTest {
     }
 
     @Test
-    void uploadIfPresent_overWarnButUnderTruncate_uploadsFullAndWarns(@TempDir Path tmp)
-            throws Exception {
+    void uploadIfPresent_overWarnButUnderTruncate_uploadsFullAndWarns(@TempDir Path tmp) throws Exception {
         Harness h = new Harness(tmp, 1000, 5000);
         Files.writeString(tmp.resolve("AGENT.md"), "x".repeat(2500));
 
@@ -144,8 +141,7 @@ class ClientAgentDocServiceTest {
         assertThat(sent).contains("[truncated]");
         assertThat(sent).startsWith("x".repeat(2000));
         // truncateBytes + marker length.
-        assertThat(sent.length())
-                .isEqualTo(2000 + ClientAgentDocService.TRUNCATION_MARKER.length());
+        assertThat(sent.length()).isEqualTo(2000 + ClientAgentDocService.TRUNCATION_MARKER.length());
     }
 
     @Test
@@ -177,8 +173,7 @@ class ClientAgentDocServiceTest {
             terminal = mock(ChatTerminal.class);
             connection = mock(ConnectionService.class);
             lenient().when(connection.isOpen()).thenReturn(true);
-            lenient().when(connection.request(any(), any(), any(), any()))
-                    .thenReturn(new Object());
+            lenient().when(connection.request(any(), any(), any(), any())).thenReturn(new Object());
 
             ObjectProvider<ConnectionService> connProv = mock(ObjectProvider.class);
             when(connProv.getIfAvailable()).thenReturn(connection);
@@ -193,13 +188,9 @@ class ClientAgentDocServiceTest {
         }
 
         String captureSentContent() throws Exception {
-            ArgumentCaptor<ClientAgentUploadRequest> captor =
-                    ArgumentCaptor.forClass(ClientAgentUploadRequest.class);
-            verify(connection).request(
-                    eq(MessageType.CLIENT_AGENT_UPLOAD),
-                    captor.capture(),
-                    any(),
-                    any(Duration.class));
+            ArgumentCaptor<ClientAgentUploadRequest> captor = ArgumentCaptor.forClass(ClientAgentUploadRequest.class);
+            verify(connection)
+                    .request(eq(MessageType.CLIENT_AGENT_UPLOAD), captor.capture(), any(), any(Duration.class));
             return captor.getValue().getContent();
         }
     }

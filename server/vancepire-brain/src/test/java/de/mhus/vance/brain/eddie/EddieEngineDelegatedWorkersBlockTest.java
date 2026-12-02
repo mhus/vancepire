@@ -58,17 +58,23 @@ class EddieEngineDelegatedWorkersBlockTest {
     @Test
     void includesPlanModeWhenNotNormal_omitsWhenNormal() {
         var planning = WorkerLinkSnapshot.builder()
-                .workerProcessId("w-1").workerProcessName("arthur").workerProjectName("p")
+                .workerProcessId("w-1")
+                .workerProcessName("arthur")
+                .workerProjectName("p")
                 .workerStatus(ThinkProcessStatus.RUNNING)
                 .workerMode(ProcessMode.PLANNING)
                 .lastSeen(NOW)
-                .triageSummary("waiting for approval").build();
+                .triageSummary("waiting for approval")
+                .build();
         var normal = WorkerLinkSnapshot.builder()
-                .workerProcessId("w-2").workerProcessName("ford").workerProjectName("p")
+                .workerProcessId("w-2")
+                .workerProcessName("ford")
+                .workerProjectName("p")
                 .workerStatus(ThinkProcessStatus.RUNNING)
                 .workerMode(ProcessMode.NORMAL)
                 .lastSeen(NOW)
-                .triageSummary("running tests").build();
+                .triageSummary("running tests")
+                .build();
 
         String block = EddieEngine.renderDelegatedWorkersBlock(List.of(planning, normal), 10, NOW);
 
@@ -80,15 +86,21 @@ class EddieEngineDelegatedWorkersBlockTest {
     @Test
     void sortsByLastSeenDesc_andRespectsLimit() {
         var older = WorkerLinkSnapshot.builder()
-                .workerProcessId("w-old").workerProcessName("ford").workerProjectName("p")
+                .workerProcessId("w-old")
+                .workerProcessName("ford")
+                .workerProjectName("p")
                 .workerStatus(ThinkProcessStatus.RUNNING)
                 .lastSeen(NOW.minusSeconds(600))
-                .triageSummary("old").build();
+                .triageSummary("old")
+                .build();
         var newer = WorkerLinkSnapshot.builder()
-                .workerProcessId("w-new").workerProcessName("arthur").workerProjectName("p")
+                .workerProcessId("w-new")
+                .workerProcessName("arthur")
+                .workerProjectName("p")
                 .workerStatus(ThinkProcessStatus.RUNNING)
                 .lastSeen(NOW.minusSeconds(5))
-                .triageSummary("new").build();
+                .triageSummary("new")
+                .build();
 
         String block = EddieEngine.renderDelegatedWorkersBlock(List.of(older, newer), /*limit=*/ 1, NOW);
 
@@ -102,7 +114,8 @@ class EddieEngineDelegatedWorkersBlockTest {
         assertThat(EddieEngine.relativeAge(NOW.minusSeconds(45), NOW)).isEqualTo("45s ago");
         assertThat(EddieEngine.relativeAge(NOW.minusSeconds(60 * 5), NOW)).isEqualTo("5min ago");
         assertThat(EddieEngine.relativeAge(NOW.minusSeconds(3600 * 3), NOW)).isEqualTo("3h ago");
-        assertThat(EddieEngine.relativeAge(NOW.minusSeconds(3600 * 24 * 3), NOW)).isEqualTo("3d ago");
+        assertThat(EddieEngine.relativeAge(NOW.minusSeconds(3600 * 24 * 3), NOW))
+                .isEqualTo("3d ago");
         // Future timestamps clamp to "0s ago" rather than going negative.
         assertThat(EddieEngine.relativeAge(NOW.plusSeconds(10), NOW)).isEqualTo("0s ago");
     }
@@ -110,14 +123,18 @@ class EddieEngineDelegatedWorkersBlockTest {
     @Test
     void workerLabel_fallsBackThroughTheKnownFields() {
         assertThat(EddieEngine.workerLabel(WorkerLinkSnapshot.builder()
-                .workerProcessId("id").workerProcessName("arthur").workerProjectName("proj")
-                .build()))
+                        .workerProcessId("id")
+                        .workerProcessName("arthur")
+                        .workerProjectName("proj")
+                        .build()))
                 .isEqualTo("arthur-proj");
         assertThat(EddieEngine.workerLabel(WorkerLinkSnapshot.builder()
-                .workerProcessId("id").workerProcessName("ford").build()))
+                        .workerProcessId("id")
+                        .workerProcessName("ford")
+                        .build()))
                 .isEqualTo("ford");
-        assertThat(EddieEngine.workerLabel(WorkerLinkSnapshot.builder()
-                .workerProcessId("id-only").build()))
+        assertThat(EddieEngine.workerLabel(
+                        WorkerLinkSnapshot.builder().workerProcessId("id-only").build()))
                 .isEqualTo("id-only");
     }
 }

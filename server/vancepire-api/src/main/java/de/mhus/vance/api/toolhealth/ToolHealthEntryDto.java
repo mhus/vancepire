@@ -20,7 +20,8 @@ import org.jspecify.annotations.Nullable;
 public class ToolHealthEntryDto {
 
     /** Mongo document id — opaque to the UI; useful for direct API ops. */
-    @Nullable String id;
+    @Nullable
+    String id;
 
     /** Scope of the health record (PROJECT / SESSION / USER / TENANT / GLOBAL). */
     ToolHealthScope scope;
@@ -35,16 +36,20 @@ public class ToolHealthEntryDto {
     ToolHealthStatus status;
 
     /** Classification that produced the current status (may be older than the cooldowns). */
-    @Nullable ToolHealthClassification classification;
+    @Nullable
+    ToolHealthClassification classification;
 
     /** When the current status was first observed / last changed (ISO-8601 instant). */
-    @Nullable String statusSince;
+    @Nullable
+    String statusSince;
 
     /** Operator-readable estimate when the tool is expected to recover (ISO-8601 instant). */
-    @Nullable String expectedRecoveryAt;
+    @Nullable
+    String expectedRecoveryAt;
 
     /** Free-text note attached to the latest status change. */
-    @Nullable String note;
+    @Nullable
+    String note;
 
     /** Only cooldowns whose {@code nextSpawnAllowedAt} is in the future. */
     List<ToolHealthCooldownDto> activeCooldowns;

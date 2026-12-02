@@ -34,5 +34,4 @@ public record ResolvedMagratheaWorkflow(
         Map<String, MagratheaStateSpec> states,
         MagratheaBoundsSpec bounds,
         List<String> allowedTools,
-        List<String> tags) {
-}
+        List<String> tags) {}

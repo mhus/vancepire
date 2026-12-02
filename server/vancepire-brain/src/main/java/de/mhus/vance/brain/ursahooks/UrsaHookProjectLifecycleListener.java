@@ -24,8 +24,12 @@ public class UrsaHookProjectLifecycleListener {
         try {
             ursaHookService.bootstrapProject(event.tenantId(), event.projectName());
         } catch (RuntimeException ex) {
-            log.error("Hook bootstrap failed for project '{}/{}': {}",
-                    event.tenantId(), event.projectName(), ex.toString(), ex);
+            log.error(
+                    "Hook bootstrap failed for project '{}/{}': {}",
+                    event.tenantId(),
+                    event.projectName(),
+                    ex.toString(),
+                    ex);
         }
     }
 
@@ -34,8 +38,12 @@ public class UrsaHookProjectLifecycleListener {
         try {
             ursaHookService.unloadProject(event.tenantId(), event.projectName());
         } catch (RuntimeException ex) {
-            log.error("Hook unload failed for project '{}/{}': {}",
-                    event.tenantId(), event.projectName(), ex.toString(), ex);
+            log.error(
+                    "Hook unload failed for project '{}/{}': {}",
+                    event.tenantId(),
+                    event.projectName(),
+                    ex.toString(),
+                    ex);
         }
     }
 }

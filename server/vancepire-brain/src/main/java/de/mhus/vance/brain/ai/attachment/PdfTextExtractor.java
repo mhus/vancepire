@@ -42,14 +42,13 @@ public final class PdfTextExtractor {
             return "";
         }
         try (RandomAccessReadBuffer source = new RandomAccessReadBuffer(pdfBytes);
-             PDDocument doc = Loader.loadPDF(source)) {
+                PDDocument doc = Loader.loadPDF(source)) {
             PDFTextStripper stripper = new PDFTextStripper();
             stripper.setSortByPosition(true);
             String text = stripper.getText(doc);
             return text == null ? "" : text;
         } catch (IOException e) {
-            throw new AttachmentException(
-                    "PDF text extraction failed: " + e.getMessage(), e);
+            throw new AttachmentException("PDF text extraction failed: " + e.getMessage(), e);
         }
     }
 }

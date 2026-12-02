@@ -80,8 +80,7 @@ public class ToolHealthService {
         orClauses.add(scopeMatch(ToolHealthScope.TENANT, tenantId));
         orClauses.add(scopeMatch(ToolHealthScope.GLOBAL, ""));
 
-        Criteria base = Criteria.where(F_TENANT).is(tenantId)
-                .and(F_TOOL).is(toolName);
+        Criteria base = Criteria.where(F_TENANT).is(tenantId).and(F_TOOL).is(toolName);
         Criteria or = new Criteria().orOperator(orClauses.toArray(new Criteria[0]));
         Query q = new Query(new Criteria().andOperator(base, or));
         List<ToolHealthDocument> hits = mongoTemplate.find(q, ToolHealthDocument.class);
@@ -96,10 +95,8 @@ public class ToolHealthService {
      * a per-project / per-session health summary with cooldowns.
      * Returns an empty list when nothing is recorded.
      */
-    public List<ToolHealthDocument> listForScope(
-            String tenantId, ToolHealthScope scope, String scopeId) {
-        return repository.findByTenantIdAndScopeAndScopeId(
-                tenantId, scope, nullToEmpty(scopeId));
+    public List<ToolHealthDocument> listForScope(String tenantId, ToolHealthScope scope, String scopeId) {
+        return repository.findByTenantIdAndScopeAndScopeId(tenantId, scope, nullToEmpty(scopeId));
     }
 
     /**
@@ -116,9 +113,8 @@ public class ToolHealthService {
             @Nullable String errorSignature,
             @Nullable String userId,
             Instant now) {
-        Optional<ToolHealthDocument> doc = repository
-                .findByTenantIdAndScopeAndScopeIdAndToolName(
-                        tenantId, scope, nullToEmpty(scopeId), toolName);
+        Optional<ToolHealthDocument> doc =
+                repository.findByTenantIdAndScopeAndScopeIdAndToolName(tenantId, scope, nullToEmpty(scopeId), toolName);
         if (doc.isEmpty()) return Optional.empty();
         for (ToolHealthCooldown c : doc.get().getCooldowns()) {
             if (matches(c, errorSignature, userId)
@@ -147,8 +143,15 @@ public class ToolHealthService {
             @Nullable String note,
             String by) {
         return changeStatus(
-                tenantId, scope, scopeId, toolName,
-                ToolHealthStatus.DOWN, classification, expectedRecoveryAt, note, by);
+                tenantId,
+                scope,
+                scopeId,
+                toolName,
+                ToolHealthStatus.DOWN,
+                classification,
+                expectedRecoveryAt,
+                note,
+                by);
     }
 
     /**
@@ -165,8 +168,15 @@ public class ToolHealthService {
             @Nullable String note,
             String by) {
         return changeStatus(
-                tenantId, scope, scopeId, toolName,
-                ToolHealthStatus.DEGRADED, classification, expectedRecoveryAt, note, by);
+                tenantId,
+                scope,
+                scopeId,
+                toolName,
+                ToolHealthStatus.DEGRADED,
+                classification,
+                expectedRecoveryAt,
+                note,
+                by);
     }
 
     /**
@@ -175,16 +185,17 @@ public class ToolHealthService {
      * or a successful real tool invocation that proves the tool is back.
      */
     public ToolHealthDocument markAvailable(
-            String tenantId,
-            ToolHealthScope scope,
-            String scopeId,
-            String toolName,
-            @Nullable String note,
-            String by) {
+            String tenantId, ToolHealthScope scope, String scopeId, String toolName, @Nullable String note, String by) {
         return changeStatus(
-                tenantId, scope, scopeId, toolName,
-                ToolHealthStatus.OK, ToolHealthClassification.WORKING,
-                null, note, by);
+                tenantId,
+                scope,
+                scopeId,
+                toolName,
+                ToolHealthStatus.OK,
+                ToolHealthClassification.WORKING,
+                null,
+                note,
+                by);
     }
 
     private ToolHealthDocument changeStatus(
@@ -212,18 +223,26 @@ public class ToolHealthService {
             doc.setLastClassification(classification);
             doc.setUpdatedAt(now);
 
-            appendHistory(doc, ToolHealthHistoryEntry.builder()
-                    .at(now)
-                    .status(newStatus)
-                    .classification(classification)
-                    .note(note)
-                    .by(by)
-                    .expectedRecoveryAt(expectedRecoveryAt)
-                    .build());
+            appendHistory(
+                    doc,
+                    ToolHealthHistoryEntry.builder()
+                            .at(now)
+                            .status(newStatus)
+                            .classification(classification)
+                            .note(note)
+                            .by(by)
+                            .expectedRecoveryAt(expectedRecoveryAt)
+                            .build());
 
-            log.info("ToolHealth {} {} '{}' {} → {} by={} expectedRecoveryAt={}",
-                    scope, nullToEmpty(scopeId), toolName,
-                    classification, newStatus, by, expectedRecoveryAt);
+            log.info(
+                    "ToolHealth {} {} '{}' {} → {} by={} expectedRecoveryAt={}",
+                    scope,
+                    nullToEmpty(scopeId),
+                    toolName,
+                    classification,
+                    newStatus,
+                    by,
+                    expectedRecoveryAt);
             ToolHealthDocument persisted = repository.save(doc);
             if (statusChanged) {
                 // Only transitions reach the feed. Repeating "still down"
@@ -244,8 +263,7 @@ public class ToolHealthService {
      * plus whatever note the caller left. This is the line a project owner
      * reads to decide whether they have to do something.
      */
-    private static @Nullable String feedDetail(
-            ToolHealthClassification classification, @Nullable String note) {
+    private static @Nullable String feedDetail(ToolHealthClassification classification, @Nullable String note) {
         String cls = classification == null ? null : classification.name().toLowerCase();
         if (note == null || note.isBlank()) return cls;
         return cls == null ? note.trim() : cls + " — " + note.trim();
@@ -351,15 +369,16 @@ public class ToolHealthService {
             }
             Instant newDeadline = now.plus(duration);
             if (existing == null) {
-                doc.getCooldowns().add(ToolHealthCooldown.builder()
-                        .errorSignature(errorSignature)
-                        .userId(userId)
-                        .nextSpawnAllowedAt(newDeadline)
-                        .hits(1)
-                        .lastClassification(classification)
-                        .lastTriggeredAt(now)
-                        .note(note)
-                        .build());
+                doc.getCooldowns()
+                        .add(ToolHealthCooldown.builder()
+                                .errorSignature(errorSignature)
+                                .userId(userId)
+                                .nextSpawnAllowedAt(newDeadline)
+                                .hits(1)
+                                .lastClassification(classification)
+                                .lastTriggeredAt(now)
+                                .note(note)
+                                .build());
             } else {
                 // Expired entry — reclaim it.
                 existing.setNextSpawnAllowedAt(newDeadline);
@@ -387,14 +406,13 @@ public class ToolHealthService {
             String errorSignature,
             @Nullable String userId) {
         withOptimisticRetry(() -> {
-            findForUpdate(tenantId, scope, scopeId, toolName)
-                    .ifPresent(doc -> {
-                        boolean removed = removeMatching(doc, errorSignature, userId);
-                        if (removed) {
-                            doc.setUpdatedAt(Instant.now());
-                            repository.save(doc);
-                        }
-                    });
+            findForUpdate(tenantId, scope, scopeId, toolName).ifPresent(doc -> {
+                boolean removed = removeMatching(doc, errorSignature, userId);
+                if (removed) {
+                    doc.setUpdatedAt(Instant.now());
+                    repository.save(doc);
+                }
+            });
             return null;
         });
     }
@@ -414,7 +432,7 @@ public class ToolHealthService {
         Instant now = Instant.now();
         Map<ToolHealthScope, String> scopes = new LinkedHashMap<>();
         if (sessionId != null && !sessionId.isBlank()) scopes.put(ToolHealthScope.SESSION, sessionId);
-        if (userId != null    && !userId.isBlank())    scopes.put(ToolHealthScope.USER, userId);
+        if (userId != null && !userId.isBlank()) scopes.put(ToolHealthScope.USER, userId);
         if (projectId != null && !projectId.isBlank()) scopes.put(ToolHealthScope.PROJECT, projectId);
         scopes.put(ToolHealthScope.TENANT, tenantId);
         scopes.put(ToolHealthScope.GLOBAL, "");
@@ -422,8 +440,8 @@ public class ToolHealthService {
         boolean okFlipped = false;
         for (Map.Entry<ToolHealthScope, String> e : scopes.entrySet()) {
             final boolean flipAllowed = !okFlipped;
-            boolean flipped = withOptimisticRetry(() -> noteScopeSuccessOnce(
-                    tenantId, e.getKey(), e.getValue(), userId, toolName, flipAllowed, now));
+            boolean flipped = withOptimisticRetry(
+                    () -> noteScopeSuccessOnce(tenantId, e.getKey(), e.getValue(), userId, toolName, flipAllowed, now));
             if (flipped) okFlipped = true;
         }
     }
@@ -443,8 +461,7 @@ public class ToolHealthService {
             String toolName,
             boolean flipAllowed,
             Instant now) {
-        Optional<ToolHealthDocument> maybe =
-                findForUpdate(tenantId, scope, scopeId, toolName);
+        Optional<ToolHealthDocument> maybe = findForUpdate(tenantId, scope, scopeId, toolName);
         if (maybe.isEmpty()) return false;
         ToolHealthDocument doc = maybe.get();
         boolean changed = false;
@@ -455,13 +472,15 @@ public class ToolHealthService {
             doc.setLastClassification(ToolHealthClassification.WORKING);
             doc.setExpectedRecoveryAt(null);
             doc.setLastCheckedAt(now);
-            appendHistory(doc, ToolHealthHistoryEntry.builder()
-                    .at(now)
-                    .status(ToolHealthStatus.OK)
-                    .classification(ToolHealthClassification.WORKING)
-                    .by("auto-clear")
-                    .note("Auto-cleared by successful invocation")
-                    .build());
+            appendHistory(
+                    doc,
+                    ToolHealthHistoryEntry.builder()
+                            .at(now)
+                            .status(ToolHealthStatus.OK)
+                            .classification(ToolHealthClassification.WORKING)
+                            .by("auto-clear")
+                            .note("Auto-cleared by successful invocation")
+                            .build());
             flipped = true;
             changed = true;
         }
@@ -469,8 +488,7 @@ public class ToolHealthService {
         Iterator<ToolHealthCooldown> it = doc.getCooldowns().iterator();
         while (it.hasNext()) {
             ToolHealthCooldown c = it.next();
-            if (c.getUserId() == null
-                    || (userId != null && c.getUserId().equals(userId))) {
+            if (c.getUserId() == null || (userId != null && c.getUserId().equals(userId))) {
                 it.remove();
                 changed = true;
             }
@@ -532,8 +550,10 @@ public class ToolHealthService {
                 new Update().set(F_VERSION, 0L),
                 ToolHealthDocument.class);
         doc.setVersion(0L);
-        log.debug("ToolHealth backfilled missing 'version' on legacy row id='{}' tool='{}'",
-                doc.getId(), doc.getToolName());
+        log.debug(
+                "ToolHealth backfilled missing 'version' on legacy row id='{}' tool='{}'",
+                doc.getId(),
+                doc.getToolName());
         return doc;
     }
 
@@ -544,17 +564,12 @@ public class ToolHealthService {
     private Optional<ToolHealthDocument> findForUpdate(
             String tenantId, ToolHealthScope scope, @Nullable String scopeId, String toolName) {
         return repository
-                .findByTenantIdAndScopeAndScopeIdAndToolName(
-                        tenantId, scope, nullToEmpty(scopeId), toolName)
+                .findByTenantIdAndScopeAndScopeIdAndToolName(tenantId, scope, nullToEmpty(scopeId), toolName)
                 .map(this::ensureVersioned);
     }
 
     private ToolHealthDocument fetchOrCreate(
-            String tenantId,
-            ToolHealthScope scope,
-            String scopeId,
-            String toolName,
-            Instant now) {
+            String tenantId, ToolHealthScope scope, String scopeId, String toolName, Instant now) {
         String key = nullToEmpty(scopeId);
         return findForUpdate(tenantId, scope, key, toolName)
                 .orElseGet(() -> ToolHealthDocument.builder()
@@ -577,8 +592,7 @@ public class ToolHealthService {
     }
 
     private static Criteria scopeMatch(ToolHealthScope scope, String scopeId) {
-        return Criteria.where(F_SCOPE).is(scope)
-                .and(F_SCOPE_ID).is(nullToEmpty(scopeId));
+        return Criteria.where(F_SCOPE).is(scope).and(F_SCOPE_ID).is(nullToEmpty(scopeId));
     }
 
     private static int scopeRank(ToolHealthScope scope) {
@@ -591,8 +605,7 @@ public class ToolHealthService {
         };
     }
 
-    private static boolean matches(
-            ToolHealthCooldown c, @Nullable String signature, @Nullable String userId) {
+    private static boolean matches(ToolHealthCooldown c, @Nullable String signature, @Nullable String userId) {
         // A null signature is a match-any probe ("is this subject cooled down at
         // all?") — callers like ZarniwoopService.isUsable pass null. A non-null
         // NPE'd here before the guard, aborting the whole caller.
@@ -601,8 +614,7 @@ public class ToolHealthService {
         return c.getUserId().equals(userId);
     }
 
-    private static boolean removeMatching(
-            ToolHealthDocument doc, String signature, @Nullable String userId) {
+    private static boolean removeMatching(ToolHealthDocument doc, String signature, @Nullable String userId) {
         boolean removed = false;
         Iterator<ToolHealthCooldown> it = doc.getCooldowns().iterator();
         while (it.hasNext()) {

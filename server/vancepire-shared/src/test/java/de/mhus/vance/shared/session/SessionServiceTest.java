@@ -37,25 +37,27 @@ class SessionServiceTest {
     void setUp() {
         repository = mock(SessionRepository.class);
         mongoTemplate = mock(MongoTemplate.class);
-        service = new SessionService(repository, mongoTemplate, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
+        service = new SessionService(
+                repository, mongoTemplate, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
     }
 
     @Test
     void suspend_guardsWriteOnObservedStatus() {
         SessionDocument s = SessionDocument.builder()
-                .sessionId("s-1").status(SessionStatus.IDLE)
-                .onSuspend(SuspendPolicy.KEEP).build();
+                .sessionId("s-1")
+                .status(SessionStatus.IDLE)
+                .onSuspend(SuspendPolicy.KEEP)
+                .build();
         when(repository.findBySessionId("s-1")).thenReturn(Optional.of(s));
         UpdateResult res = mock(UpdateResult.class);
         when(res.getModifiedCount()).thenReturn(1L);
-        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class),
-                eq(SessionDocument.class))).thenReturn(res);
+        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(SessionDocument.class)))
+                .thenReturn(res);
 
         service.suspend("s-1", SuspendCause.IDLE, 5_000);
 
         ArgumentCaptor<Query> captor = ArgumentCaptor.forClass(Query.class);
-        verify(mongoTemplate).updateFirst(captor.capture(), any(Update.class),
-                eq(SessionDocument.class));
+        verify(mongoTemplate).updateFirst(captor.capture(), any(Update.class), eq(SessionDocument.class));
         org.bson.Document q = captor.getValue().getQueryObject();
         // Guarded on both sessionId AND the observed status (IDLE) — a
         // concurrent transition away from IDLE makes the write no-op.
@@ -66,13 +68,14 @@ class SessionServiceTest {
     @Test
     void suspend_alreadySuspended_isNoOp_noWrite() {
         SessionDocument s = SessionDocument.builder()
-                .sessionId("s-1").status(SessionStatus.SUSPENDED).build();
+                .sessionId("s-1")
+                .status(SessionStatus.SUSPENDED)
+                .build();
         when(repository.findBySessionId("s-1")).thenReturn(Optional.of(s));
 
         service.suspend("s-1", SuspendCause.IDLE, 0);
 
-        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class),
-                eq(SessionDocument.class));
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(SessionDocument.class));
     }
 
     @Test
@@ -81,34 +84,34 @@ class SessionServiceTest {
 
         service.suspend("ghost", SuspendCause.IDLE, 0);
 
-        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class),
-                eq(SessionDocument.class));
+        verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(SessionDocument.class));
     }
 
     @Test
     void setProjectId_writesProjectIdBySessionId_andReportsModified() {
         UpdateResult res = mock(UpdateResult.class);
         when(res.getModifiedCount()).thenReturn(1L);
-        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class),
-                eq(SessionDocument.class))).thenReturn(res);
+        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(SessionDocument.class)))
+                .thenReturn(res);
 
         boolean ok = service.setProjectId("s-1", "projB");
 
         assertThat(ok).isTrue();
         ArgumentCaptor<Query> query = ArgumentCaptor.forClass(Query.class);
         ArgumentCaptor<Update> update = ArgumentCaptor.forClass(Update.class);
-        verify(mongoTemplate).updateFirst(query.capture(), update.capture(),
-                eq(SessionDocument.class));
+        verify(mongoTemplate).updateFirst(query.capture(), update.capture(), eq(SessionDocument.class));
         assertThat(query.getValue().getQueryObject().toJson()).contains("s-1");
-        assertThat(update.getValue().getUpdateObject().toJson()).contains("projectId").contains("projB");
+        assertThat(update.getValue().getUpdateObject().toJson())
+                .contains("projectId")
+                .contains("projB");
     }
 
     @Test
     void setProjectId_unknownSession_returnsFalse() {
         UpdateResult res = mock(UpdateResult.class);
         when(res.getModifiedCount()).thenReturn(0L);
-        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class),
-                eq(SessionDocument.class))).thenReturn(res);
+        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(SessionDocument.class)))
+                .thenReturn(res);
 
         assertThat(service.setProjectId("ghost", "projB")).isFalse();
     }

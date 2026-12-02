@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jline.utils.AttributedString;
-import org.jline.utils.AttributedStringBuilder;
 import org.jline.utils.AttributedStyle;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -51,13 +50,14 @@ public class StreamingDisplay {
     private final Map<String, ProcessStream> streams = new ConcurrentHashMap<>();
     private final Map<String, ThinkingStream> thinkingStreams = new ConcurrentHashMap<>();
 
-    public StreamingDisplay(ChatTerminal terminal,
-                            PromptGate promptGate,
-                            SessionService sessions,
-                            MarkdownRenderState markdownState,
-                            FootConfig config,
-                            ThinkingVisibility thinkingVisibility,
-                            ColorResolver colorResolver) {
+    public StreamingDisplay(
+            ChatTerminal terminal,
+            PromptGate promptGate,
+            SessionService sessions,
+            MarkdownRenderState markdownState,
+            FootConfig config,
+            ThinkingVisibility thinkingVisibility,
+            ColorResolver colorResolver) {
         this.terminal = terminal;
         this.promptGate = promptGate;
         this.sessions = sessions;
@@ -78,16 +78,11 @@ public class StreamingDisplay {
      * printAbove} path — safe whether or not the user is at the prompt).
      * The trailing partial line is flushed by {@link #finalizeThinking}.
      */
-    public void onThinkingChunk(
-            String processId,
-            @Nullable String processName,
-            @Nullable ChatRole role,
-            String delta) {
+    public void onThinkingChunk(String processId, @Nullable String processName, @Nullable ChatRole role, String delta) {
         if (processId == null || delta == null || delta.isEmpty()) return;
         if (!thinkingVisibility.isShowing()) return;
         if (!isMainProcess(processName)) return;
-        ThinkingStream state = thinkingStreams.computeIfAbsent(
-                processId, k -> new ThinkingStream());
+        ThinkingStream state = thinkingStreams.computeIfAbsent(processId, k -> new ThinkingStream());
         synchronized (state) {
             state.streamedLive = true;
             if (!state.headerEmitted) {
@@ -138,24 +133,17 @@ public class StreamingDisplay {
     }
 
     private AttributedString dim(String text) {
-        return ColorResolver.styled(thoughtsStyle)
-                .append(text)
-                .toAttributedString();
+        return ColorResolver.styled(thoughtsStyle).append(text).toAttributedString();
     }
 
     /** Append a delta to the per-process stream. */
-    public void onChunk(
-            String processId,
-            @Nullable String processName,
-            @Nullable ChatRole role,
-            String chunk) {
+    public void onChunk(String processId, @Nullable String processName, @Nullable ChatRole role, String chunk) {
         if (processId == null || chunk == null || chunk.isEmpty()) return;
         // The reasoning phase precedes the answer; close out any live
         // reasoning line before the first answer chunk lands so the two
         // don't fuse on one terminal line.
         finalizeThinking(processId);
-        ProcessStream state = streams.computeIfAbsent(
-                processId, k -> new ProcessStream(processName, role));
+        ProcessStream state = streams.computeIfAbsent(processId, k -> new ProcessStream(processName, role));
         synchronized (state) {
             if (processName != null) state.processName = processName;
             if (role != null) state.role = role;
@@ -238,8 +226,7 @@ public class StreamingDisplay {
                 // Mirror the assembled line into the scrollback so
                 // /debug/output reflects what the user just saw.
                 if (state.buffered.length() > 0) {
-                    terminal.recordChat(
-                            header(state.processName, state.role) + state.buffered);
+                    terminal.recordChat(header(state.processName, state.role) + state.buffered);
                 }
                 return true;
             }
@@ -305,8 +292,12 @@ public class StreamingDisplay {
 
     /** Per-process accumulation state. */
     private static final class ProcessStream {
-        @Nullable String processName;
-        @Nullable ChatRole role;
+        @Nullable
+        String processName;
+
+        @Nullable
+        ChatRole role;
+
         boolean headerEmitted = false;
         final StringBuilder buffered = new StringBuilder();
 

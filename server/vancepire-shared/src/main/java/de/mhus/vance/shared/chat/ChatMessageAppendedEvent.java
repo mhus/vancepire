@@ -15,5 +15,4 @@ package de.mhus.vance.shared.chat;
  * makes the path uniform: every persisted chat-message goes through
  * the same dispatcher.
  */
-public record ChatMessageAppendedEvent(ChatMessageDocument message) {
-}
+public record ChatMessageAppendedEvent(ChatMessageDocument message) {}

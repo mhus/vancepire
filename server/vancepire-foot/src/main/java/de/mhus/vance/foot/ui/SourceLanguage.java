@@ -15,13 +15,18 @@ public enum SourceLanguage {
         String lower = path.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".java")) return JAVA;
         if (lower.endsWith(".py") || lower.endsWith(".pyw")) return PYTHON;
-        if (lower.endsWith(".sh") || lower.endsWith(".bash") || lower.endsWith(".zsh")
-                || lower.endsWith(".ksh")) return SHELL;
+        if (lower.endsWith(".sh") || lower.endsWith(".bash") || lower.endsWith(".zsh") || lower.endsWith(".ksh"))
+            return SHELL;
         int slash = Math.max(lower.lastIndexOf('/'), lower.lastIndexOf('\\'));
         String name = lower.substring(slash + 1);
-        if (name.equals("bashrc") || name.equals(".bashrc") || name.equals("bash_profile")
-                || name.equals(".bash_profile") || name.equals("zshrc") || name.equals(".zshrc")
-                || name.equals("profile") || name.equals(".profile")) return SHELL;
+        if (name.equals("bashrc")
+                || name.equals(".bashrc")
+                || name.equals("bash_profile")
+                || name.equals(".bash_profile")
+                || name.equals("zshrc")
+                || name.equals(".zshrc")
+                || name.equals("profile")
+                || name.equals(".profile")) return SHELL;
         return null;
     }
 

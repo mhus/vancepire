@@ -40,8 +40,7 @@ class SettingsSecretResolverTest {
     void setUp() {
         settings = mock(SettingService.class);
         vault = mock(VaultService.class);
-        resolver = new SettingsSecretResolver(
-                settings, vault, new SecretReferenceKeyPolicy("ai.provider.*,vault.*"));
+        resolver = new SettingsSecretResolver(settings, vault, new SecretReferenceKeyPolicy("ai.provider.*,vault.*"));
     }
 
     // ─────── No-op paths ───────

@@ -31,17 +31,17 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "magrathea_journal")
 @CompoundIndexes({
-        @CompoundIndex(
-                name = "scope_run_created_idx",
-                def = "{ 'tenantId': 1, 'projectId': 1, 'workflowRunId': 1, 'createdAt': 1 }"),
-        @CompoundIndex(
-                name = "tenant_project_status_idx",
-                def = "{ 'tenantId': 1, 'projectId': 1, 'type': 1, 'createdAt': -1 }"),
-        @CompoundIndex(
-                name = "scope_run_task_result_unique_idx",
-                def = "{ 'tenantId': 1, 'projectId': 1, 'workflowRunId': 1, 'taskId': 1, 'type': 1 }",
-                unique = true,
-                partialFilter = "{ 'type': 'de.mhus.vance.shared.magrathea.journal.TaskResultRecord' }")
+    @CompoundIndex(
+            name = "scope_run_created_idx",
+            def = "{ 'tenantId': 1, 'projectId': 1, 'workflowRunId': 1, 'createdAt': 1 }"),
+    @CompoundIndex(
+            name = "tenant_project_status_idx",
+            def = "{ 'tenantId': 1, 'projectId': 1, 'type': 1, 'createdAt': -1 }"),
+    @CompoundIndex(
+            name = "scope_run_task_result_unique_idx",
+            def = "{ 'tenantId': 1, 'projectId': 1, 'workflowRunId': 1, 'taskId': 1, 'type': 1 }",
+            unique = true,
+            partialFilter = "{ 'type': 'de.mhus.vance.shared.magrathea.journal.TaskResultRecord' }")
 })
 @Data
 @Builder

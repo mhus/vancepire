@@ -30,8 +30,8 @@ class MagratheaWatchdogScannerTest {
     private final MagratheaProperties properties = new MagratheaProperties();
     private final MagratheaJournalService journalService = mock(MagratheaJournalService.class);
     private final MagratheaWorkflowLoader workflowLoader = mock(MagratheaWorkflowLoader.class);
-    private final MagratheaWatchdogScanner scanner = new MagratheaWatchdogScanner(
-            taskService, workflowService, properties, journalService, workflowLoader);
+    private final MagratheaWatchdogScanner scanner =
+            new MagratheaWatchdogScanner(taskService, workflowService, properties, journalService, workflowLoader);
 
     {
     }

@@ -54,8 +54,7 @@ public class StrengthAwareSelector {
      *     English baseline only.
      */
     public List<ChatMessageDocument> selectForCompaction(
-            List<ChatMessageDocument> active, CompactionMode mode,
-            @Nullable String lang) {
+            List<ChatMessageDocument> active, CompactionMode mode, @Nullable String lang) {
         if (active == null || active.isEmpty()) return List.of();
         int anchor = anchorForMode(mode);
         int total = active.size();
@@ -74,14 +73,13 @@ public class StrengthAwareSelector {
     public int anchorForMode(CompactionMode mode) {
         return switch (mode) {
             case EMERGENCY -> Math.max(1, prakProperties.getEmergencyAnchor());
-            case HARD      -> Math.max(1, prakProperties.getHardAnchor());
-            case SOFT      -> Math.max(1, prakProperties.getSoftAnchor());
-            case NONE      -> Integer.MAX_VALUE;
+            case HARD -> Math.max(1, prakProperties.getHardAnchor());
+            case SOFT -> Math.max(1, prakProperties.getSoftAnchor());
+            case NONE -> Integer.MAX_VALUE;
         };
     }
 
-    private boolean shouldCompact(
-            ChatMessageDocument m, CompactionMode mode, @Nullable String lang) {
+    private boolean shouldCompact(ChatMessageDocument m, CompactionMode mode, @Nullable String lang) {
         @Nullable SpanStrength s = readStrength(m);
 
         // PINNED is sacrosanct in every mode.
@@ -96,9 +94,8 @@ public class StrengthAwareSelector {
         if (s == SpanStrength.NORMAL) return mode == CompactionMode.HARD;
         // Unrated: optimistic-fallback heuristic.
         String content = m.getContent() == null ? "" : m.getContent();
-        boolean trivial = trivialPatterns.isAck(content, lang)
-                || trivialPatterns.isSelfNarration(content, lang);
-        if (trivial) return true;          // unrated-trivial = treat as WEAK
+        boolean trivial = trivialPatterns.isAck(content, lang) || trivialPatterns.isSelfNarration(content, lang);
+        if (trivial) return true; // unrated-trivial = treat as WEAK
         return mode == CompactionMode.HARD; // unrated-substantive: HARD compacts, SOFT keeps
     }
 

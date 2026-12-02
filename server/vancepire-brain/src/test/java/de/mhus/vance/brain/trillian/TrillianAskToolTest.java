@@ -39,8 +39,7 @@ class TrillianAskToolTest {
     void itMarksTheProcess_soTheEngineParksInsteadOfClosing() {
         ask("Which destination should I use?");
 
-        verify(processes).setEngineParamOverride(
-                PROC, TrillianWorkerEngine.PARAM_ASK_PENDING, true);
+        verify(processes).setEngineParamOverride(PROC, TrillianWorkerEngine.PARAM_ASK_PENDING, true);
     }
 
     @Test
@@ -49,16 +48,15 @@ class TrillianAskToolTest {
         // natural-stop path only, and this exit is not that path.
         ask("Which destination should I use?");
 
-        verify(progress).emitReply(any(), org.mockito.ArgumentMatchers.eq(
-                "Which destination should I use?"), any(), any());
+        verify(progress)
+                .emitReply(any(), org.mockito.ArgumentMatchers.eq("Which destination should I use?"), any(), any());
     }
 
     @Test
     void itLeavesAReceipt_soTheNextTurnKnowsItAlreadyAsked() {
         ask("Which destination should I use?");
 
-        ArgumentCaptor<ChatMessageDocument> messages =
-                ArgumentCaptor.forClass(ChatMessageDocument.class);
+        ArgumentCaptor<ChatMessageDocument> messages = ArgumentCaptor.forClass(ChatMessageDocument.class);
         verify(chat, org.mockito.Mockito.times(2)).append(messages.capture());
         List<ChatMessageDocument> written = messages.getAllValues();
 
@@ -85,8 +83,7 @@ class TrillianAskToolTest {
         ThinkProcessDocument worker = worker();
         ask(worker, "The database is locked — should I wait?");
         worker.getEngineParamOverrides().put(TrillianAskTool.PARAM_ASK_PROBES, 3);
-        worker.getEngineParamOverrides().put(
-                TrillianAskTool.PARAM_ASK_OPENED_AT, 1_700_000_000_000L);
+        worker.getEngineParamOverrides().put(TrillianAskTool.PARAM_ASK_OPENED_AT, 1_700_000_000_000L);
         org.mockito.Mockito.clearInvocations(processes);
 
         ask(worker, "The export directory does not exist — create it?");
@@ -128,17 +125,19 @@ class TrillianAskToolTest {
         process.setSessionId("sess-1");
         process.setEngineParamOverrides(new java.util.LinkedHashMap<>());
         org.mockito.Mockito.doAnswer(inv -> {
-            Object value = inv.getArgument(2);
-            if (value == null) {
-                process.getEngineParamOverrides().remove(inv.<String>getArgument(1));
-            } else {
-                process.getEngineParamOverrides().put(inv.getArgument(1), value);
-            }
-            return true;
-        }).when(processes).setEngineParamOverride(
-                org.mockito.ArgumentMatchers.eq(PROC),
-                org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.any());
+                    Object value = inv.getArgument(2);
+                    if (value == null) {
+                        process.getEngineParamOverrides().remove(inv.<String>getArgument(1));
+                    } else {
+                        process.getEngineParamOverrides().put(inv.getArgument(1), value);
+                    }
+                    return true;
+                })
+                .when(processes)
+                .setEngineParamOverride(
+                        org.mockito.ArgumentMatchers.eq(PROC),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any());
         return process;
     }
 
@@ -146,7 +145,6 @@ class TrillianAskToolTest {
         when(processes.findById(PROC)).thenReturn(Optional.of(process));
         ToolInvocationContext ctx = mock(ToolInvocationContext.class);
         when(ctx.processId()).thenReturn(PROC);
-        return new TrillianAskTool(processes, chat, progress)
-                .invoke(Map.of("question", question), ctx);
+        return new TrillianAskTool(processes, chat, progress).invoke(Map.of("question", question), ctx);
     }
 }

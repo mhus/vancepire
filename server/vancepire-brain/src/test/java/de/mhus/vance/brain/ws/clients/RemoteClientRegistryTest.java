@@ -54,7 +54,8 @@ class RemoteClientRegistryTest {
         assertThat(registry.findLocal("fc_1")).isNotNull();
         assertThat(registry.owns("acme", "alice", "fc_1")).isTrue();
         assertThat(registry.listFor("acme", "alice"))
-                .extracting(i -> i.getClientId()).containsExactly("fc_1");
+                .extracting(i -> i.getClientId())
+                .containsExactly("fc_1");
     }
 
     @Test
@@ -79,7 +80,8 @@ class RemoteClientRegistryTest {
         registry.announce(ws("c2"), "acme", "bob", announce("fc_bob"));
 
         assertThat(registry.listFor("acme", "alice"))
-                .extracting(i -> i.getClientId()).containsExactly("fc_alice");
+                .extracting(i -> i.getClientId())
+                .containsExactly("fc_alice");
     }
 
     @Test
@@ -130,7 +132,8 @@ class RemoteClientRegistryTest {
 
         // Payload claims somebody else's id — it must be ignored entirely,
         // otherwise any connection could rewrite a foreign roster row.
-        RemoteClientRegistry.LocalClient updated = registry.heartbeat(session,
+        RemoteClientRegistry.LocalClient updated = registry.heartbeat(
+                session,
                 RemoteClientState.builder()
                         .clientId("fc_somebody_else")
                         .sessionId("sess-9")
@@ -171,7 +174,9 @@ class RemoteClientRegistryTest {
 
     @Test
     void heartbeat_fromAnUnannouncedConnectionIsIgnored() {
-        assertThat(registry.heartbeat(ws("stranger"),
-                RemoteClientState.builder().clientId("fc_1").build())).isNull();
+        assertThat(registry.heartbeat(
+                        ws("stranger"),
+                        RemoteClientState.builder().clientId("fc_1").build()))
+                .isNull();
     }
 }

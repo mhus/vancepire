@@ -55,7 +55,8 @@ final class InboxRows {
         row.put("threadId", doc.getId());
         row.put("type", doc.getType() == null ? null : doc.getType().name());
         row.put("status", doc.getStatus() == null ? null : doc.getStatus().name());
-        row.put("criticality",
+        row.put(
+                "criticality",
                 doc.getCriticality() == null ? null : doc.getCriticality().name());
         row.put("requiresAction", doc.isRequiresAction());
         row.put("unread", unreadForOwner);
@@ -82,15 +83,13 @@ final class InboxRows {
      * no unread and sort nothing, so in a prompt they are pure cost.
      */
     static Map<String, Object> thread(
-            MaximegalonDocument doc,
-            List<MaximegalonMessage> page,
-            int messageOffset,
-            int totalMessages) {
+            MaximegalonDocument doc, List<MaximegalonMessage> page, int messageOffset, int totalMessages) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("threadId", doc.getId());
         out.put("type", doc.getType() == null ? null : doc.getType().name());
         out.put("status", doc.getStatus() == null ? null : doc.getStatus().name());
-        out.put("criticality",
+        out.put(
+                "criticality",
                 doc.getCriticality() == null ? null : doc.getCriticality().name());
         out.put("requiresAction", doc.isRequiresAction());
         out.put("hasEffect", doc.getEffectType() != null);
@@ -126,7 +125,9 @@ final class InboxRows {
         Map<String, Object> a = new LinkedHashMap<>();
         var payload = doc.getAnswer();
         if (payload != null) {
-            a.put("outcome", payload.getOutcome() == null ? null : payload.getOutcome().name());
+            a.put(
+                    "outcome",
+                    payload.getOutcome() == null ? null : payload.getOutcome().name());
             if (payload.getReason() != null) {
                 a.put("reason", clamp(payload.getReason(), MESSAGE_BODY_MAX));
             }
@@ -165,9 +166,11 @@ final class InboxRows {
             // Replaced, not truncated. 400 characters of a proposed document are
             // neither usable (you cannot act on a fragment) nor honest (they look
             // like the whole value). The size says "there is a document here".
-            out.put(e.getKey(), rendered.length() <= PAYLOAD_VALUE_MAX
-                    ? UntrustedContent.collapseWhitespace(rendered)
-                    : "…(" + rendered.length() + " chars, read the referenced document)");
+            out.put(
+                    e.getKey(),
+                    rendered.length() <= PAYLOAD_VALUE_MAX
+                            ? UntrustedContent.collapseWhitespace(rendered)
+                            : "…(" + rendered.length() + " chars, read the referenced document)");
         }
         return out;
     }

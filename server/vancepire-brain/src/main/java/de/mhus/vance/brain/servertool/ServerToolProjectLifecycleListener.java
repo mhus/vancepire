@@ -24,8 +24,12 @@ public class ServerToolProjectLifecycleListener {
         try {
             registry.bootstrapProject(event.tenantId(), event.projectName());
         } catch (RuntimeException ex) {
-            log.error("ServerToolRegistry bootstrap failed for project '{}/{}': {}",
-                    event.tenantId(), event.projectName(), ex.toString(), ex);
+            log.error(
+                    "ServerToolRegistry bootstrap failed for project '{}/{}': {}",
+                    event.tenantId(),
+                    event.projectName(),
+                    ex.toString(),
+                    ex);
         }
     }
 
@@ -34,8 +38,12 @@ public class ServerToolProjectLifecycleListener {
         try {
             registry.unloadProject(event.tenantId(), event.projectName());
         } catch (RuntimeException ex) {
-            log.error("ServerToolRegistry unload failed for project '{}/{}': {}",
-                    event.tenantId(), event.projectName(), ex.toString(), ex);
+            log.error(
+                    "ServerToolRegistry unload failed for project '{}/{}': {}",
+                    event.tenantId(),
+                    event.projectName(),
+                    ex.toString(),
+                    ex);
         }
     }
 }

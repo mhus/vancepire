@@ -25,8 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
  * a file a human may open and edit. Both directions have to hold.
  */
 @ExtendWith(MockitoExtension.class)
-@org.mockito.junit.jupiter.MockitoSettings(
-        strictness = org.mockito.quality.Strictness.LENIENT)
+@org.mockito.junit.jupiter.MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
 class TrillianAttributeStoreTest {
 
     private static final String TENANT = "acme";
@@ -77,11 +76,10 @@ class TrillianAttributeStoreTest {
 
     @Test
     void anAbsentDocument_isNoAttributes() {
-        when(documentService.findByPath(anyString(), anyString(), anyString()))
-                .thenReturn(Optional.empty());
+        when(documentService.findByPath(anyString(), anyString(), anyString())).thenReturn(Optional.empty());
 
-        assertThat(new TrillianAttributeStore(documentService)
-                .load(TENANT, PROJECT, ACCOUNT)).isEmpty();
+        assertThat(new TrillianAttributeStore(documentService).load(TENANT, PROJECT, ACCOUNT))
+                .isEmpty();
     }
 
     @Test
@@ -90,36 +88,34 @@ class TrillianAttributeStoreTest {
         // when. Starting with no attributes beats not starting.
         givenStoredText("persona: [unclosed");
 
-        assertThat(new TrillianAttributeStore(documentService)
-                .load(TENANT, PROJECT, ACCOUNT)).isEmpty();
+        assertThat(new TrillianAttributeStore(documentService).load(TENANT, PROJECT, ACCOUNT))
+                .isEmpty();
     }
 
     @Test
     void aFileThatIsNotAMap_isIgnored() {
         givenStoredText("just a sentence someone typed");
 
-        assertThat(new TrillianAttributeStore(documentService)
-                .load(TENANT, PROJECT, ACCOUNT)).isEmpty();
+        assertThat(new TrillianAttributeStore(documentService).load(TENANT, PROJECT, ACCOUNT))
+                .isEmpty();
     }
 
     @Test
     void aFailingWrite_doesNotEscape() {
         // engineParams already carry the authoritative value at this
         // point — losing the mirror must not fail the attribute set.
-        when(documentService.upsertText(anyString(), anyString(), anyString(), any(), any(),
-                anyString(), any(), any()))
+        when(documentService.upsertText(anyString(), anyString(), anyString(), any(), any(), anyString(), any(), any()))
                 .thenThrow(new IllegalStateException("mongo down"));
 
-        new TrillianAttributeStore(documentService)
-                .save(TENANT, PROJECT, ACCOUNT, Map.of("a", "b"));
+        new TrillianAttributeStore(documentService).save(TENANT, PROJECT, ACCOUNT, Map.of("a", "b"));
     }
 
     @Test
     void discardingRemovesTheFile() {
         DocumentDocument doc = new DocumentDocument();
         doc.setId("doc-1");
-        when(documentService.findByPath(TENANT, PROJECT,
-                TrillianAttributeStore.pathFor(ACCOUNT))).thenReturn(Optional.of(doc));
+        when(documentService.findByPath(TENANT, PROJECT, TrillianAttributeStore.pathFor(ACCOUNT)))
+                .thenReturn(Optional.of(doc));
 
         new TrillianAttributeStore(documentService).discard(TENANT, PROJECT, ACCOUNT);
 
@@ -130,8 +126,7 @@ class TrillianAttributeStoreTest {
     void discardingSomethingAbsent_isQuiet() {
         // Nature void sessions never wrote a file, and a human may have
         // deleted it. Neither is an error at teardown time.
-        when(documentService.findByPath(anyString(), anyString(), anyString()))
-                .thenReturn(Optional.empty());
+        when(documentService.findByPath(anyString(), anyString(), anyString())).thenReturn(Optional.empty());
 
         new TrillianAttributeStore(documentService).discard(TENANT, PROJECT, ACCOUNT);
 
@@ -142,8 +137,7 @@ class TrillianAttributeStoreTest {
     void thePath_isKeyedByAccount() {
         // The account name is the one identifier that survives archive
         // and reactivate, which is exactly the span the file must cover.
-        assertThat(TrillianAttributeStore.pathFor(ACCOUNT))
-                .isEqualTo("_vance/trillian/_trillian-adam-4711.yaml");
+        assertThat(TrillianAttributeStore.pathFor(ACCOUNT)).isEqualTo("_vance/trillian/_trillian-adam-4711.yaml");
     }
 
     // ──── helpers ───────────────────────────────────────────────────────
@@ -155,29 +149,28 @@ class TrillianAttributeStoreTest {
      */
     private TrillianAttributeStore roundTrippingStore() {
         DocumentDocument doc = new DocumentDocument();
-        when(documentService.upsertText(anyString(), anyString(), anyString(), any(), any(),
-                anyString(), any(), any()))
+        when(documentService.upsertText(anyString(), anyString(), anyString(), any(), any(), anyString(), any(), any()))
                 .thenAnswer(inv -> {
                     when(documentService.readContent(doc)).thenReturn(inv.getArgument(5));
                     return doc;
                 });
-        when(documentService.findByPath(TENANT, PROJECT,
-                TrillianAttributeStore.pathFor(ACCOUNT))).thenReturn(Optional.of(doc));
+        when(documentService.findByPath(TENANT, PROJECT, TrillianAttributeStore.pathFor(ACCOUNT)))
+                .thenReturn(Optional.of(doc));
         return new TrillianAttributeStore(documentService);
     }
 
     /** The text handed to upsertText, then fed back to findByPath/readContent. */
     private String writtenText() {
         ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
-        verify(documentService).upsertText(eq(TENANT), eq(PROJECT), anyString(), any(), any(),
-                text.capture(), any(), any());
+        verify(documentService)
+                .upsertText(eq(TENANT), eq(PROJECT), anyString(), any(), any(), text.capture(), any(), any());
         return text.getValue();
     }
 
     private void givenStoredText(String text) {
         DocumentDocument doc = new DocumentDocument();
-        when(documentService.findByPath(TENANT, PROJECT,
-                TrillianAttributeStore.pathFor(ACCOUNT))).thenReturn(Optional.of(doc));
+        when(documentService.findByPath(TENANT, PROJECT, TrillianAttributeStore.pathFor(ACCOUNT)))
+                .thenReturn(Optional.of(doc));
         when(documentService.readContent(doc)).thenReturn(text);
     }
 }

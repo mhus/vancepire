@@ -168,8 +168,7 @@ class ServerToolLoaderTest {
 
     @Test
     void path_for_uses_prefix_and_suffix() {
-        assertThat(ServerToolLoader.pathFor("Slack-Bot"))
-                .isEqualTo("_vance/server-tools/slack-bot.yaml");
+        assertThat(ServerToolLoader.pathFor("Slack-Bot")).isEqualTo("_vance/server-tools/slack-bot.yaml");
     }
 
     @Test
@@ -195,8 +194,7 @@ class ServerToolLoaderTest {
                 promptHint: |
                   cloudId is auto-injected — don't set it yourself.
                 """);
-        assertThat(cfg.promptHint())
-                .contains("cloudId is auto-injected");
+        assertThat(cfg.promptHint()).contains("cloudId is auto-injected");
     }
 
     @Test

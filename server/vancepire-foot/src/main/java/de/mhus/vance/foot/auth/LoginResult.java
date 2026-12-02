@@ -8,8 +8,4 @@ import java.nio.file.Path;
  * were written to (for the git-ignore check and user feedback), the minted
  * token, and the binding that was persisted + applied to the running config.
  */
-public record LoginResult(
-        Path dir,
-        AccessTokenResponse token,
-        ProjectBinding binding) {
-}
+public record LoginResult(Path dir, AccessTokenResponse token, ProjectBinding binding) {}

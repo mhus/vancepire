@@ -40,8 +40,7 @@ public class ChatMessageChunkHandler implements MessageHandler {
 
     @Override
     public void handle(WebSocketEnvelope envelope) {
-        ChatMessageChunkData data = json.convertValue(
-                envelope.getData(), ChatMessageChunkData.class);
+        ChatMessageChunkData data = json.convertValue(envelope.getData(), ChatMessageChunkData.class);
         if (data == null || data.getThinkProcessId() == null) {
             return;
         }
@@ -51,7 +50,8 @@ public class ChatMessageChunkHandler implements MessageHandler {
                 data.getRole(),
                 data.getChunk() == null ? "" : data.getChunk());
         if (terminal.threshold().shows(Verbosity.DEBUG)) {
-            terminal.println(Verbosity.DEBUG,
+            terminal.println(
+                    Verbosity.DEBUG,
                     "chunk[%s/%s]: %s",
                     data.getProcessName(),
                     data.getRole() == null ? "?" : data.getRole().name().toLowerCase(),

@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.jline.utils.AttributedStyle;
-import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
@@ -45,15 +44,16 @@ public class PermissionPrompt implements InteractivePermissionResolver {
     private final RemoteClientIdentity identity;
     private final FootConfig config;
 
-    public PermissionPrompt(PendingPermissionPrompt pending,
-                            ChatTerminal terminal,
-                            @Lazy LiveRegion liveRegion,
-                            PermissionConfigLoader loader,
-                            PermissionService permissions,
-                            ColorResolver colorResolver,
-                            RemoteWatcherState watchers,
-                            RemoteClientIdentity identity,
-                            FootConfig config) {
+    public PermissionPrompt(
+            PendingPermissionPrompt pending,
+            ChatTerminal terminal,
+            @Lazy LiveRegion liveRegion,
+            PermissionConfigLoader loader,
+            PermissionService permissions,
+            ColorResolver colorResolver,
+            RemoteWatcherState watchers,
+            RemoteClientIdentity identity,
+            FootConfig config) {
         this.pending = pending;
         this.terminal = terminal;
         this.liveRegion = liveRegion;
@@ -74,8 +74,7 @@ public class PermissionPrompt implements InteractivePermissionResolver {
     @Override
     public PermissionDecision resolve(String toolName, PermissionDomain domain, String subject) {
         if (!permissions.isInteractive()) {
-            log.warn("permission DENY (headless/daemon, no user to ask): tool='{}' {}",
-                    toolName, subject);
+            log.warn("permission DENY (headless/daemon, no user to ask): tool='{}' {}", toolName, subject);
             return PermissionDecision.DENY;
         }
         // A remote watcher is an answering surface too: it feeds lines through
@@ -84,8 +83,7 @@ public class PermissionPrompt implements InteractivePermissionResolver {
         // without a live region could never be unblocked from the road.
         boolean remote = watchers.hasWatchers();
         if (!liveRegion.isAttached() && !remote) {
-            log.warn("permission DENY (no interactive REPL attached): tool='{}' {}",
-                    toolName, subject);
+            log.warn("permission DENY (no interactive REPL attached): tool='{}' {}", toolName, subject);
             return PermissionDecision.DENY;
         }
 
@@ -112,12 +110,10 @@ public class PermissionPrompt implements InteractivePermissionResolver {
             persist(domain, choice.isAllow(), subject);
         }
         if (choice.isAllow()) {
-            terminal.info("✓ allowed: " + toolName + " on " + subject
-                    + (choice.isAlways() ? " (saved)" : ""));
+            terminal.info("✓ allowed: " + toolName + " on " + subject + (choice.isAlways() ? " (saved)" : ""));
             return PermissionDecision.ALLOW;
         }
-        terminal.info("✗ denied: " + toolName + " on " + subject
-                + (choice.isAlways() ? " (saved)" : ""));
+        terminal.info("✗ denied: " + toolName + " on " + subject + (choice.isAlways() ? " (saved)" : ""));
         return PermissionDecision.DENY;
     }
 
@@ -127,8 +123,7 @@ public class PermissionPrompt implements InteractivePermissionResolver {
      * answer then travels the exact path a typed answer would, and there is no
      * second answer protocol to keep in sync with this menu.
      */
-    private void publishPrompt(String toolName, PermissionDomain domain, String subject,
-                               boolean open, long timeoutMs) {
+    private void publishPrompt(String toolName, PermissionDomain domain, String subject, boolean open, long timeoutMs) {
         watchers.publishPrompt(RemoteClientPrompt.builder()
                 .clientId(identity.clientId())
                 .kind("permission")
@@ -159,11 +154,12 @@ public class PermissionPrompt implements InteractivePermissionResolver {
     private void printMenu(String toolName, PermissionDomain domain, String subject) {
         // The DELETE label spells out what an "always" answer widens, so
         // the user does not read it as a general path grant.
-        String label = switch (domain) {
-            case COMMANDS -> "command";
-            case DELETE -> "delete path";
-            case PATHS -> "path";
-        };
+        String label =
+                switch (domain) {
+                    case COMMANDS -> "command";
+                    case DELETE -> "delete path";
+                    case PATHS -> "path";
+                };
         AttributedStyle warnStyle = colorResolver.permissionWarn();
         if (warnStyle == null) warnStyle = AttributedStyle.DEFAULT;
         terminal.printBoxed(
@@ -172,8 +168,7 @@ public class PermissionPrompt implements InteractivePermissionResolver {
                 List.of(
                         "🔒 Permission required: " + toolName,
                         "   " + label + ": " + subject,
-                        "   [1] allow once   [2] allow always   "
-                                + "[3] deny once   [4] deny always"));
+                        "   [1] allow once   [2] allow always   " + "[3] deny once   [4] deny always"));
     }
 
     /** Builds and stores an exact-match rule, then refreshes the live policy. */

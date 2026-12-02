@@ -20,9 +20,7 @@ class MarkdownAnsiRendererTest {
 
     /** Convenience — render and return the plain (style-stripped) lines. */
     private List<String> plainLines(String md) {
-        return renderer.render(md).stream()
-                .map(AttributedString::toString)
-                .collect(Collectors.toList());
+        return renderer.render(md).stream().map(AttributedString::toString).collect(Collectors.toList());
     }
 
     @Test
@@ -84,8 +82,7 @@ class MarkdownAnsiRendererTest {
     void asteriskEmphasis_stillWorksInsideAWord() {
         // CommonMark keeps intraword emphasis for '*' — only '_' is
         // restricted, so this must not regress along with the fix.
-        assertThat(plainLines("un*frigging*believable"))
-                .containsExactly("unfriggingbelievable");
+        assertThat(plainLines("un*frigging*believable")).containsExactly("unfriggingbelievable");
     }
 
     @Test
@@ -155,8 +152,7 @@ class MarkdownAnsiRendererTest {
 
     @Test
     void plain_text_passes_through() {
-        assertThat(plainLines("Just one line.\nAnd another."))
-                .containsExactly("Just one line.", "And another.");
+        assertThat(plainLines("Just one line.\nAnd another.")).containsExactly("Just one line.", "And another.");
     }
 
     @Test
@@ -165,10 +161,10 @@ class MarkdownAnsiRendererTest {
         config.getUi().getMarkdown().setWrapWidth(40);
         MarkdownAnsiRenderer narrow = new MarkdownAnsiRenderer(config);
         // 120 chars, no markdown — should split at word boundaries to fit 40.
-        String md = "The find function works again now and I am verifying the v2 spec against the actual implementation in code.";
-        List<String> out = narrow.render(md).stream()
-                .map(AttributedString::toString)
-                .collect(Collectors.toList());
+        String md =
+                "The find function works again now and I am verifying the v2 spec against the actual implementation in code.";
+        List<String> out =
+                narrow.render(md).stream().map(AttributedString::toString).collect(Collectors.toList());
         assertThat(out.size()).isGreaterThan(1);
         for (String line : out) {
             assertThat(line.length()).isLessThanOrEqualTo(40);
@@ -193,13 +189,11 @@ class MarkdownAnsiRendererTest {
         config.getUi().getMarkdown().setWrapWidth(20);
         MarkdownAnsiRenderer narrow = new MarkdownAnsiRenderer(config);
         String md = "| col1 | col2 |\n|---|---|\n| this cell content is well past twenty cols | second |";
-        List<String> out = narrow.render(md).stream()
-                .map(AttributedString::toString)
-                .collect(Collectors.toList());
+        List<String> out =
+                narrow.render(md).stream().map(AttributedString::toString).collect(Collectors.toList());
         // The body data row keeps its full cell content despite the
         // narrow wrap width — tables manage their own layout.
-        assertThat(out).anySatisfy(line ->
-                assertThat(line).contains("this cell content is well past twenty cols"));
+        assertThat(out).anySatisfy(line -> assertThat(line).contains("this cell content is well past twenty cols"));
     }
 
     @Test
@@ -209,9 +203,8 @@ class MarkdownAnsiRendererTest {
         MarkdownAnsiRenderer narrow = new MarkdownAnsiRenderer(config);
         String longCode = "very-long-identifier-that-would-otherwise-wrap-into-pieces();";
         String md = "```\n" + longCode + "\n```";
-        List<String> out = narrow.render(md).stream()
-                .map(AttributedString::toString)
-                .collect(Collectors.toList());
+        List<String> out =
+                narrow.render(md).stream().map(AttributedString::toString).collect(Collectors.toList());
         assertThat(out).contains(longCode);
     }
 
@@ -221,9 +214,8 @@ class MarkdownAnsiRendererTest {
         config.getUi().getMarkdown().setWrapWidth(30);
         MarkdownAnsiRenderer narrow = new MarkdownAnsiRenderer(config);
         String md = "> the quote is long enough that it must wrap across multiple lines";
-        List<String> out = narrow.render(md).stream()
-                .map(AttributedString::toString)
-                .collect(Collectors.toList());
+        List<String> out =
+                narrow.render(md).stream().map(AttributedString::toString).collect(Collectors.toList());
         assertThat(out.size()).isGreaterThan(1);
         for (String line : out) {
             assertThat(line).startsWith("│ ");
@@ -237,24 +229,24 @@ class MarkdownAnsiRendererTest {
                 + "| TexComposeManifestTest | 8 | "
                 + "Default-Engine (pdflatex), Default-Output (main.pdf), Trim, "
                 + ".tex-Stripping, Nested-Path |";
-        List<String> out = renderer.render(md, 80).stream()
-                .map(AttributedString::toString)
-                .collect(Collectors.toList());
+        List<String> out =
+                renderer.render(md, 80).stream().map(AttributedString::toString).collect(Collectors.toList());
         for (String line : out) {
             assertThat(line.length()).isLessThanOrEqualTo(80);
         }
         // The data row content must still appear, possibly split across
         // multiple physical rows.
         String joined = String.join("", out);
-        assertThat(joined).contains("TexComposeManifestTest")
+        assertThat(joined)
+                .contains("TexComposeManifestTest")
                 .contains("Default-Engine")
                 .contains("Nested-Path");
     }
 
     @Test
     void wrapped_table_body_keeps_borders_aligned() {
-        String md = "| A | B |\n|---|---|\n| short | "
-                + "this cell is significantly longer than the column will allow |";
+        String md =
+                "| A | B |\n|---|---|\n| short | " + "this cell is significantly longer than the column will allow |";
         List<AttributedString> out = renderer.render(md, 40);
         // Every physical line must have identical length (borders align).
         int len = out.get(0).length();
@@ -269,8 +261,7 @@ class MarkdownAnsiRendererTest {
         // Calling render(String) (no width) must not start wrapping a
         // table that previously rendered untouched.
         String md = "| A | B |\n|---|---|\n| one | two |";
-        assertThat(renderer.render(md))
-                .containsExactlyElementsOf(renderer.render(md, Integer.MAX_VALUE));
+        assertThat(renderer.render(md)).containsExactlyElementsOf(renderer.render(md, Integer.MAX_VALUE));
     }
 
     @Test
@@ -281,9 +272,8 @@ class MarkdownAnsiRendererTest {
         // URL-like token longer than the budget — we'd rather emit it
         // as one over-long line than mid-cut it.
         String url = "https://example.com/this/is/a/very/long/path";
-        List<String> out = narrow.render(url).stream()
-                .map(AttributedString::toString)
-                .collect(Collectors.toList());
+        List<String> out =
+                narrow.render(url).stream().map(AttributedString::toString).collect(Collectors.toList());
         assertThat(out).hasSize(1);
         assertThat(out.get(0)).isEqualTo(url);
     }

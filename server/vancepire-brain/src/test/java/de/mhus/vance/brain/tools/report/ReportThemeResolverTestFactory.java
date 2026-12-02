@@ -28,8 +28,7 @@ final class ReportThemeResolverTestFactory {
     }
 
     static ReportThemeResolver withDefaultClasspath(
-            DocumentService documentService,
-            DocumentRefResolver documentRefResolver) {
+            DocumentService documentService, DocumentRefResolver documentRefResolver) {
         return withDefaultClasspath(documentService, documentRefResolver, permissive());
     }
 
@@ -38,9 +37,6 @@ final class ReportThemeResolverTestFactory {
             DocumentRefResolver documentRefResolver,
             PermissionService permissionService) {
         return new ReportThemeResolver(
-                documentService,
-                documentRefResolver,
-                new PathMatchingResourcePatternResolver(),
-                permissionService);
+                documentService, documentRefResolver, new PathMatchingResourcePatternResolver(), permissionService);
     }
 }

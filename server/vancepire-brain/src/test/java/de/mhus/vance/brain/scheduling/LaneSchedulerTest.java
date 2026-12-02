@@ -52,8 +52,7 @@ class LaneSchedulerTest {
                 inFlight.decrementAndGet();
             }));
         }
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
-                .get(10, TimeUnit.SECONDS);
+        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(10, TimeUnit.SECONDS);
 
         assertThat(maxInFlight.get())
                 .as("Same lane must never have >1 task running at the same time")
@@ -101,10 +100,11 @@ class LaneSchedulerTest {
         List<CompletableFuture<Void>> futures = new ArrayList<>();
         for (int i = 0; i < taskCount; i++) {
             int n = i;
-            futures.add(scheduler.submit("lane-1", () -> { order.add(n); }));
+            futures.add(scheduler.submit("lane-1", () -> {
+                order.add(n);
+            }));
         }
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
-                .get(10, TimeUnit.SECONDS);
+        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(10, TimeUnit.SECONDS);
 
         for (int i = 0; i < taskCount; i++) {
             assertThat(order.get(i)).as("FIFO position %d", i).isEqualTo(i);
@@ -182,8 +182,7 @@ class LaneSchedulerTest {
     @Test
     void runnableOverload_completesSuccessfully() throws Exception {
         AtomicInteger ran = new AtomicInteger();
-        scheduler.submit("lane-1", (Runnable) ran::incrementAndGet)
-                .get(5, TimeUnit.SECONDS);
+        scheduler.submit("lane-1", (Runnable) ran::incrementAndGet).get(5, TimeUnit.SECONDS);
         assertThat(ran.get()).isEqualTo(1);
     }
 }

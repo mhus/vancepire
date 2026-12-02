@@ -48,9 +48,7 @@ class FootToolPackLoaderLayerTest {
     private static void deleteRecursively(Path root) throws IOException {
         if (root == null || !Files.exists(root)) return;
         try (var stream = Files.walk(root)) {
-            stream.sorted(Comparator.reverseOrder())
-                    .map(Path::toFile)
-                    .forEach(java.io.File::delete);
+            stream.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(java.io.File::delete);
         }
     }
 
@@ -71,8 +69,7 @@ class FootToolPackLoaderLayerTest {
         writePack(homePacks, "atlassian", "http://home/mcp");
         writePack(projectPacks, "projectdb", "http://project/mcp");
 
-        assertThat(loader.loadAll()).extracting(LoadedPack::name)
-                .containsExactlyInAnyOrder("atlassian", "projectdb");
+        assertThat(loader.loadAll()).extracting(LoadedPack::name).containsExactlyInAnyOrder("atlassian", "projectdb");
     }
 
     @Test
@@ -158,8 +155,7 @@ class FootToolPackLoaderLayerTest {
     void reachDescription_fallsBackToTheEndpoint() throws IOException {
         writePack(projectPacks, "remote", "https://mcp.example.com/mcp");
 
-        assertThat(loadByName().get("remote").reachDescription())
-                .isEqualTo("https://mcp.example.com/mcp");
+        assertThat(loadByName().get("remote").reachDescription()).isEqualTo("https://mcp.example.com/mcp");
     }
 
     @Test
@@ -170,7 +166,8 @@ class FootToolPackLoaderLayerTest {
         List<LoadedPack> first = loader.loadAll();
         List<LoadedPack> second = loader.loadAll();
 
-        assertThat(second).extracting(LoadedPack::name)
+        assertThat(second)
+                .extracting(LoadedPack::name)
                 .containsExactlyElementsOf(first.stream().map(LoadedPack::name).toList());
     }
 }

@@ -45,8 +45,7 @@ class MaximegalonServiceTest {
         repository = mock(MaximegalonRepository.class);
         mongoTemplate = mock(MongoTemplate.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
-        service = new MaximegalonService(repository, mongoTemplate, eventPublisher,
-                new InboxEffectRegistry(List.of()));
+        service = new MaximegalonService(repository, mongoTemplate, eventPublisher, new InboxEffectRegistry(List.of()));
     }
 
     // ──── Auto-default on LOW criticality ───────────────────────────────
@@ -118,15 +117,18 @@ class MaximegalonServiceTest {
     void answer_pendingItem_recordsAnswerAndFiresEvent() {
         MaximegalonDocument pending = pending("item-1", "acme", "alice");
         when(repository.findByIdAndTenantId("item-1", "acme"))
-                .thenReturn(Optional.of(pending),
-                        Optional.of(answered(pending, "alice")));
+                .thenReturn(Optional.of(pending), Optional.of(answered(pending, "alice")));
         when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(MaximegalonDocument.class)))
                 .thenReturn(UpdateResult.acknowledged(1, 1L, null));
 
         Optional<MaximegalonDocument> result = service.answer(
-                "acme", "item-1",
-                AnswerPayload.builder().outcome(AnswerOutcome.DECIDED)
-                        .value(Map.of("v", "yes")).answeredBy("alice").build(),
+                "acme",
+                "item-1",
+                AnswerPayload.builder()
+                        .outcome(AnswerOutcome.DECIDED)
+                        .value(Map.of("v", "yes"))
+                        .answeredBy("alice")
+                        .build(),
                 ResolvedBy.USER);
 
         assertThat(result).isPresent();
@@ -141,9 +143,12 @@ class MaximegalonServiceTest {
         when(repository.findByIdAndTenantId("item-1", "acme")).thenReturn(Optional.of(already));
 
         Optional<MaximegalonDocument> result = service.answer(
-                "acme", "item-1",
-                AnswerPayload.builder().outcome(AnswerOutcome.DECIDED)
-                        .answeredBy("bob").build(),
+                "acme",
+                "item-1",
+                AnswerPayload.builder()
+                        .outcome(AnswerOutcome.DECIDED)
+                        .answeredBy("bob")
+                        .build(),
                 ResolvedBy.USER);
 
         assertThat(result).isPresent();
@@ -157,9 +162,15 @@ class MaximegalonServiceTest {
     void answer_unknownItem_returnsEmpty() {
         when(repository.findByIdAndTenantId("ghost", "acme")).thenReturn(Optional.empty());
 
-        assertThat(service.answer("acme", "ghost",
-                AnswerPayload.builder().outcome(AnswerOutcome.DECIDED).answeredBy("x").build(),
-                ResolvedBy.USER)).isEmpty();
+        assertThat(service.answer(
+                        "acme",
+                        "ghost",
+                        AnswerPayload.builder()
+                                .outcome(AnswerOutcome.DECIDED)
+                                .answeredBy("x")
+                                .build(),
+                        ResolvedBy.USER))
+                .isEmpty();
     }
 
     // ──── archive() / unarchive() ───────────────────────────────────────
@@ -231,8 +242,7 @@ class MaximegalonServiceTest {
         MaximegalonDocument doc = pending("item-1", "acme", "alice");
         when(repository.findByIdAndTenantId("item-1", "acme")).thenReturn(Optional.of(doc));
 
-        Optional<MaximegalonDocument> result = service.delegate(
-                "acme", "item-1", "alice", "alice", null);
+        Optional<MaximegalonDocument> result = service.delegate("acme", "item-1", "alice", "alice", null);
 
         assertThat(result).isPresent();
         verify(mongoTemplate, never()).updateFirst(any(Query.class), any(Update.class), eq(MaximegalonDocument.class));
@@ -243,11 +253,9 @@ class MaximegalonServiceTest {
     void delegate_toDifferentUser_recordsTransitionAndFiresEvent() {
         MaximegalonDocument doc = pending("item-1", "acme", "alice");
         MaximegalonDocument afterDelegate = pending("item-1", "acme", "bob");
-        when(repository.findByIdAndTenantId("item-1", "acme"))
-                .thenReturn(Optional.of(doc), Optional.of(afterDelegate));
+        when(repository.findByIdAndTenantId("item-1", "acme")).thenReturn(Optional.of(doc), Optional.of(afterDelegate));
 
-        Optional<MaximegalonDocument> result = service.delegate(
-                "acme", "item-1", "bob", "alice", "fyi");
+        Optional<MaximegalonDocument> result = service.delegate("acme", "item-1", "bob", "alice", "fyi");
 
         assertThat(result).isPresent();
         assertThat(result.get().getAssignedToUserId()).isEqualTo("bob");
@@ -261,8 +269,7 @@ class MaximegalonServiceTest {
         when(mongoTemplate.count(any(Query.class), eq(MaximegalonDocument.class)))
                 .thenReturn(7L, 3L);
 
-        MaximegalonService.PendingCounts counts =
-                service.countPending("acme", List.of("alice"));
+        MaximegalonService.PendingCounts counts = service.countPending("acme", List.of("alice"));
 
         assertThat(counts.total()).isEqualTo(7L);
         assertThat(counts.requiresAction()).isEqualTo(3L);
@@ -299,7 +306,8 @@ class MaximegalonServiceTest {
         verify(mongoTemplate).find(query.capture(), eq(MaximegalonDocument.class));
         assertThat(query.getValue().getLimit()).isEqualTo(41);
         assertThat(query.getValue().getQueryObject().toJson())
-                .contains("documentRef.documentId").contains("doc-1");
+                .contains("documentRef.documentId")
+                .contains("doc-1");
         // Messages stay behind: a discussion list wants titles.
         assertThat(query.getValue().getFieldsObject().toJson()).contains("messages");
     }

@@ -56,8 +56,7 @@ public class TrivialPatterns {
 
     private static final String CLASSPATH = "keywords/trivial-patterns.yaml";
 
-    private static final int FLAGS =
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS;
+    private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS;
 
     /** The trivial-pattern families, each with its own match semantics. */
     private enum Key {
@@ -77,8 +76,7 @@ public class TrivialPatterns {
     /** Test-friendly constructor. */
     TrivialPatterns(Resource resource) {
         this.patterns = load(resource);
-        log.info("TrivialPatterns: loaded {} pattern family(ies) from {}",
-                patterns.size(), resource);
+        log.info("TrivialPatterns: loaded {} pattern family(ies) from {}", patterns.size(), resource);
     }
 
     /**
@@ -158,25 +156,20 @@ public class TrivialPatterns {
      */
     private static Map<Key, Map<String, Pattern>> load(Resource resource) {
         if (!resource.exists()) {
-            throw new IllegalStateException(
-                    "TrivialPatterns: catalogue not found: " + resource);
+            throw new IllegalStateException("TrivialPatterns: catalogue not found: " + resource);
         }
         Object parsed;
         try (InputStream in = resource.getInputStream()) {
-            parsed = new Yaml().load(
-                    new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            parsed = new Yaml().load(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException(
-                    "TrivialPatterns: failed to read catalogue " + resource, e);
+            throw new IllegalStateException("TrivialPatterns: failed to read catalogue " + resource, e);
         }
         if (!(parsed instanceof Map<?, ?> root)) {
-            throw new IllegalStateException(
-                    "TrivialPatterns: catalogue root is not a map: " + resource);
+            throw new IllegalStateException("TrivialPatterns: catalogue root is not a map: " + resource);
         }
         Object patternsNode = root.get("patterns");
         if (!(patternsNode instanceof Map<?, ?> families)) {
-            throw new IllegalStateException(
-                    "TrivialPatterns: catalogue has no 'patterns' map: " + resource);
+            throw new IllegalStateException("TrivialPatterns: catalogue has no 'patterns' map: " + resource);
         }
 
         Map<Key, Map<String, Pattern>> acc = new EnumMap<>(Key.class);
@@ -185,34 +178,29 @@ public class TrivialPatterns {
             Key key = parseKey(keyName, resource);
             if (!(famEntry.getValue() instanceof Map<?, ?> langs)) {
                 throw new IllegalStateException(
-                        "TrivialPatterns: family '" + keyName
-                                + "' is not a language map in " + resource);
+                        "TrivialPatterns: family '" + keyName + "' is not a language map in " + resource);
             }
             Map<String, Pattern> byLang = new LinkedHashMap<>();
             for (Map.Entry<?, ?> langEntry : langs.entrySet()) {
-                String lang = String.valueOf(langEntry.getKey())
-                        .trim().toLowerCase(Locale.ROOT);
+                String lang = String.valueOf(langEntry.getKey()).trim().toLowerCase(Locale.ROOT);
                 if (!(langEntry.getValue() instanceof List<?> phrases)) {
-                    throw new IllegalStateException(
-                            "TrivialPatterns: family '" + keyName + "' language '"
-                                    + lang + "' is not a list in " + resource);
+                    throw new IllegalStateException("TrivialPatterns: family '" + keyName + "' language '" + lang
+                            + "' is not a list in " + resource);
                 }
                 List<String> cleaned = new ArrayList<>(phrases.size());
                 for (Object phraseRaw : phrases) {
                     String phrase = String.valueOf(phraseRaw).trim();
                     if (phrase.isEmpty()) {
-                        throw new IllegalStateException(
-                                "TrivialPatterns: blank phrase in family '" + keyName
-                                        + "' language '" + lang + "' of " + resource);
+                        throw new IllegalStateException("TrivialPatterns: blank phrase in family '" + keyName
+                                + "' language '" + lang + "' of " + resource);
                     }
                     cleaned.add(phrase);
                 }
                 byLang.put(lang, compile(key, cleaned));
             }
             if (!byLang.containsKey(BASELINE_LANG)) {
-                throw new IllegalStateException(
-                        "TrivialPatterns: family '" + keyName + "' has no baseline '"
-                                + BASELINE_LANG + "' entries in " + resource);
+                throw new IllegalStateException("TrivialPatterns: family '" + keyName + "' has no baseline '"
+                        + BASELINE_LANG + "' entries in " + resource);
             }
             acc.put(key, Map.copyOf(byLang));
         }
@@ -220,8 +208,7 @@ public class TrivialPatterns {
         for (Key key : Key.values()) {
             if (!acc.containsKey(key)) {
                 throw new IllegalStateException(
-                        "TrivialPatterns: catalogue is missing family '" + key
-                                + "' in " + resource);
+                        "TrivialPatterns: catalogue is missing family '" + key + "' in " + resource);
             }
         }
         return acc;
@@ -231,9 +218,7 @@ public class TrivialPatterns {
         try {
             return Key.valueOf(name);
         } catch (IllegalArgumentException e) {
-            throw new IllegalStateException(
-                    "TrivialPatterns: unknown pattern family '" + name
-                            + "' in " + resource, e);
+            throw new IllegalStateException("TrivialPatterns: unknown pattern family '" + name + "' in " + resource, e);
         }
     }
 
@@ -243,13 +228,12 @@ public class TrivialPatterns {
      * joined with {@code |}; the family decides the surrounding anchors.
      */
     private static Pattern compile(Key key, List<String> phrases) {
-        String alt = phrases.stream()
-                .map(Pattern::quote)
-                .collect(Collectors.joining("|"));
-        String regex = switch (key) {
-            case ACK -> "^\\s*(" + alt + ")\\s*[.!]*\\s*$";
-            case SELF_NARRATION -> "^\\s*(" + alt + ")\\b";
-        };
+        String alt = phrases.stream().map(Pattern::quote).collect(Collectors.joining("|"));
+        String regex =
+                switch (key) {
+                    case ACK -> "^\\s*(" + alt + ")\\s*[.!]*\\s*$";
+                    case SELF_NARRATION -> "^\\s*(" + alt + ")\\b";
+                };
         return Pattern.compile(regex, FLAGS);
     }
 }

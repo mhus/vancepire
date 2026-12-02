@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 
 import de.mhus.vance.api.thinkprocess.ProcessListResponse;
 import de.mhus.vance.api.thinkprocess.ProcessSummary;
-import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.foot.connection.ConnectionService;
 import java.time.Duration;
 import java.util.List;
@@ -52,8 +51,7 @@ class SuggestionCacheTest {
         // The fetch fires asynchronously and lands the values for the
         // next Tab.
         ProcessListResponse response = ProcessListResponse.builder()
-                .processes(List.of(
-                        ProcessSummary.builder().name("from-fetch").build()))
+                .processes(List.of(ProcessSummary.builder().name("from-fetch").build()))
                 .build();
         when(connection.request(any(), any(), any(), any())).thenReturn(response);
 
@@ -61,7 +59,8 @@ class SuggestionCacheTest {
         assertThat(cache.processes()).isEmpty();
 
         // Subsequent read: the async fetch has populated the bucket.
-        Awaitility.await().atMost(2, TimeUnit.SECONDS)
+        Awaitility.await()
+                .atMost(2, TimeUnit.SECONDS)
                 .until(() -> !cache.processes().isEmpty());
         assertThat(cache.processes()).containsExactly("from-fetch");
     }

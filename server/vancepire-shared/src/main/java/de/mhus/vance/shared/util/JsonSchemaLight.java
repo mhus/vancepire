@@ -36,13 +36,18 @@ public final class JsonSchemaLight {
 
     /** Parse-and-validate result. */
     public record Result(boolean valid, List<String> errors) {
-        public static Result ok() { return new Result(true, List.of()); }
+        public static Result ok() {
+            return new Result(true, List.of());
+        }
+
         public static Result fail(List<String> errs) {
             return new Result(false, List.copyOf(errs));
         }
+
         public String firstError() {
             return errors.isEmpty() ? "" : errors.get(0);
         }
+
         public String errorsJoined() {
             return String.join("; ", errors);
         }
@@ -60,13 +65,11 @@ public final class JsonSchemaLight {
 
     @SuppressWarnings("unchecked")
     private static void validateAt(
-            @Nullable Object value, Map<String, Object> schema, String path,
-            List<String> errors) {
+            @Nullable Object value, Map<String, Object> schema, String path, List<String> errors) {
         Object typeRaw = schema.get("type");
         if (typeRaw instanceof String type) {
             if (!matchesType(value, type)) {
-                errors.add(path + ": expected type '" + type
-                        + "' but got " + describeType(value));
+                errors.add(path + ": expected type '" + type + "' but got " + describeType(value));
                 return;
             }
         }
@@ -91,8 +94,7 @@ public final class JsonSchemaLight {
                     if (!obj.containsKey(propName)) continue;
                     if (e.getValue() instanceof Map<?, ?> subSchemaRaw) {
                         Map<String, Object> subSchema = (Map<String, Object>) subSchemaRaw;
-                        validateAt(obj.get(propName), subSchema,
-                                path + "." + propName, errors);
+                        validateAt(obj.get(propName), subSchema, path + "." + propName, errors);
                     }
                 }
             }
@@ -102,31 +104,26 @@ public final class JsonSchemaLight {
             if (itemsRaw instanceof Map<?, ?> itemsSchemaRaw) {
                 Map<String, Object> itemsSchema = (Map<String, Object>) itemsSchemaRaw;
                 for (int i = 0; i < arrayValue.size(); i++) {
-                    validateAt(arrayValue.get(i), itemsSchema,
-                            path + "[" + i + "]", errors);
+                    validateAt(arrayValue.get(i), itemsSchema, path + "[" + i + "]", errors);
                 }
             }
         } else if (value instanceof String s) {
             Object minLen = schema.get("minLength");
             if (minLen instanceof Number n && s.length() < n.intValue()) {
-                errors.add(path + ": string length " + s.length()
-                        + " is below minLength " + n.intValue());
+                errors.add(path + ": string length " + s.length() + " is below minLength " + n.intValue());
             }
             Object maxLen = schema.get("maxLength");
             if (maxLen instanceof Number n && s.length() > n.intValue()) {
-                errors.add(path + ": string length " + s.length()
-                        + " exceeds maxLength " + n.intValue());
+                errors.add(path + ": string length " + s.length() + " exceeds maxLength " + n.intValue());
             }
             Object patternRaw = schema.get("pattern");
             if (patternRaw instanceof String pat) {
                 try {
                     if (!Pattern.compile(pat).matcher(s).matches()) {
-                        errors.add(path + ": string '" + abbrev(s)
-                                + "' does not match pattern /" + pat + "/");
+                        errors.add(path + ": string '" + abbrev(s) + "' does not match pattern /" + pat + "/");
                     }
                 } catch (PatternSyntaxException pse) {
-                    errors.add(path + ": schema pattern is invalid regex: "
-                            + pse.getMessage());
+                    errors.add(path + ": schema pattern is invalid regex: " + pse.getMessage());
                 }
             }
         } else if (value instanceof Number num) {
@@ -146,12 +143,17 @@ public final class JsonSchemaLight {
         if (enumRaw instanceof List<?> enumList) {
             boolean match = false;
             for (Object allowed : enumList) {
-                if (allowed == null && value == null) { match = true; break; }
-                if (allowed != null && allowed.equals(value)) { match = true; break; }
+                if (allowed == null && value == null) {
+                    match = true;
+                    break;
+                }
+                if (allowed != null && allowed.equals(value)) {
+                    match = true;
+                    break;
+                }
             }
             if (!match) {
-                errors.add(path + ": value '" + abbrev(String.valueOf(value))
-                        + "' not in enum " + enumList);
+                errors.add(path + ": value '" + abbrev(String.valueOf(value)) + "' not in enum " + enumList);
             }
         }
     }
@@ -159,12 +161,15 @@ public final class JsonSchemaLight {
     private static boolean matchesType(@Nullable Object value, String type) {
         return switch (type.toLowerCase()) {
             case "object" -> value instanceof Map<?, ?>;
-            case "array"  -> value instanceof List<?>;
+            case "array" -> value instanceof List<?>;
             case "string" -> value instanceof String;
             case "number" -> value instanceof Number;
-            case "integer" -> value instanceof Integer || value instanceof Long
-                    || value instanceof Short || value instanceof Byte
-                    || (value instanceof Number n && n.doubleValue() == Math.floor(n.doubleValue()));
+            case "integer" ->
+                value instanceof Integer
+                        || value instanceof Long
+                        || value instanceof Short
+                        || value instanceof Byte
+                        || (value instanceof Number n && n.doubleValue() == Math.floor(n.doubleValue()));
             case "boolean" -> value instanceof Boolean;
             case "null" -> value == null;
             default -> true; // Unknown type → permissive (don't reject silently-typo'd schemas)

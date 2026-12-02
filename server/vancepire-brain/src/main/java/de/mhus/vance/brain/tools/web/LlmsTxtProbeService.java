@@ -46,20 +46,20 @@ public class LlmsTxtProbeService {
 
     /** Setting keys (project cascade, defaults below). */
     public static final String SETTING_AUTO_PROBE = "web.llms_txt.auto_probe";
+
     public static final String SETTING_TTL_HOURS = "web.llms_txt.ttl_hours";
     public static final String SETTING_NEGATIVE_TTL_HOURS = "web.llms_txt.negative_ttl_hours";
     public static final String SETTING_ERROR_TTL_MINUTES = "web.llms_txt.error_ttl_minutes";
     public static final String SETTING_MAX_CONTENT_CHARS = "web.llms_txt.max_content_chars";
 
     static final boolean DEFAULT_AUTO_PROBE = true;
-    static final long DEFAULT_TTL_HOURS = 168;            // 7 days for OK
-    static final long DEFAULT_NEGATIVE_TTL_HOURS = 24;    // 1 day for confirmed-absent
-    static final long DEFAULT_ERROR_TTL_MINUTES = 60;     // 1 hour for transient failures
+    static final long DEFAULT_TTL_HOURS = 168; // 7 days for OK
+    static final long DEFAULT_NEGATIVE_TTL_HOURS = 24; // 1 day for confirmed-absent
+    static final long DEFAULT_ERROR_TTL_MINUTES = 60; // 1 hour for transient failures
     static final int DEFAULT_MAX_CONTENT_CHARS = 50_000;
 
     private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(5);
-    private static final String USER_AGENT =
-            "Vancepire-Brain/0.1 (+https://github.com/mhus/vancepire) llms.txt-probe";
+    private static final String USER_AGENT = "Vancepire-Brain/0.1 (+https://github.com/mhus/vancepire) llms.txt-probe";
     private static final String LLMS_TXT_PATH = "/llms.txt";
 
     private final WebOriginOverviewService cache;
@@ -67,20 +67,19 @@ public class LlmsTxtProbeService {
     private final HttpClient http;
 
     @Autowired
-    public LlmsTxtProbeService(
-            WebOriginOverviewService cache, SettingService settings) {
+    public LlmsTxtProbeService(WebOriginOverviewService cache, SettingService settings) {
         // Route through the SSRF guard like every other tools/web fetch:
         // guardedClientBuilder() is Redirect.NEVER so sendGuarded re-checks each
         // hop. A page's /llms.txt could otherwise 302 into the internal network.
-        this(cache, settings, de.mhus.vance.shared.net.SsrfGuard.guardedClientBuilder()
-                .connectTimeout(PROBE_TIMEOUT)
-                .build());
+        this(
+                cache,
+                settings,
+                de.mhus.vance.shared.net.SsrfGuard.guardedClientBuilder()
+                        .connectTimeout(PROBE_TIMEOUT)
+                        .build());
     }
 
-    LlmsTxtProbeService(
-            WebOriginOverviewService cache,
-            SettingService settings,
-            HttpClient http) {
+    LlmsTxtProbeService(WebOriginOverviewService cache, SettingService settings, HttpClient http) {
         this.cache = cache;
         this.settings = settings;
         this.http = http;
@@ -105,9 +104,7 @@ public class LlmsTxtProbeService {
         Optional<WebOriginOverviewDocument> cached = cache.findByOrigin(origin);
         if (cached.isPresent()) {
             WebOriginOverviewDocument doc = cached.get();
-            return doc.getStatus() == OverviewStatus.OK
-                    ? Optional.ofNullable(doc.getContent())
-                    : Optional.empty();
+            return doc.getStatus() == OverviewStatus.OK ? Optional.ofNullable(doc.getContent()) : Optional.empty();
         }
 
         return fetchAndCache(origin, ctx);
@@ -117,8 +114,8 @@ public class LlmsTxtProbeService {
         if (ctx.tenantId() == null || ctx.tenantId().isBlank()) {
             return DEFAULT_AUTO_PROBE;
         }
-        String raw = settings.getStringValueCascade(
-                ctx.tenantId(), ctx.projectId(), ctx.processId(), SETTING_AUTO_PROBE);
+        String raw =
+                settings.getStringValueCascade(ctx.tenantId(), ctx.projectId(), ctx.processId(), SETTING_AUTO_PROBE);
         if (raw == null || raw.isBlank()) {
             return DEFAULT_AUTO_PROBE;
         }
@@ -136,12 +133,11 @@ public class LlmsTxtProbeService {
         }
 
         int maxChars = readIntSetting(ctx, SETTING_MAX_CONTENT_CHARS, DEFAULT_MAX_CONTENT_CHARS);
-        Duration okTtl = Duration.ofHours(readLongSetting(
-                ctx, SETTING_TTL_HOURS, DEFAULT_TTL_HOURS));
-        Duration absentTtl = Duration.ofHours(readLongSetting(
-                ctx, SETTING_NEGATIVE_TTL_HOURS, DEFAULT_NEGATIVE_TTL_HOURS));
-        Duration errorTtl = Duration.ofMinutes(readLongSetting(
-                ctx, SETTING_ERROR_TTL_MINUTES, DEFAULT_ERROR_TTL_MINUTES));
+        Duration okTtl = Duration.ofHours(readLongSetting(ctx, SETTING_TTL_HOURS, DEFAULT_TTL_HOURS));
+        Duration absentTtl =
+                Duration.ofHours(readLongSetting(ctx, SETTING_NEGATIVE_TTL_HOURS, DEFAULT_NEGATIVE_TTL_HOURS));
+        Duration errorTtl =
+                Duration.ofMinutes(readLongSetting(ctx, SETTING_ERROR_TTL_MINUTES, DEFAULT_ERROR_TTL_MINUTES));
 
         try {
             HttpRequest request = HttpRequest.newBuilder()
@@ -152,45 +148,46 @@ public class LlmsTxtProbeService {
                     .GET()
                     .build();
             HttpResponse<String> response = de.mhus.vance.shared.net.SsrfGuard.sendGuarded(
-                    http, request,
-                    de.mhus.vance.shared.net.SsrfGuard.capped(HttpResponse.BodyHandlers.ofString()));
+                    http, request, de.mhus.vance.shared.net.SsrfGuard.capped(HttpResponse.BodyHandlers.ofString()));
 
             int status = response.statusCode();
             if (status == 200) {
                 String body = response.body() == null ? "" : response.body();
                 int fullLength = body.length();
-                String content = fullLength > maxChars
-                        ? body.substring(0, maxChars) : body;
+                String content = fullLength > maxChars ? body.substring(0, maxChars) : body;
                 cache.record(origin, OverviewStatus.OK, content, fullLength, okTtl);
-                log.debug("llms.txt probe origin='{}' OK bytes={} cached={}h",
-                        origin, fullLength, okTtl.toHours());
+                log.debug("llms.txt probe origin='{}' OK bytes={} cached={}h", origin, fullLength, okTtl.toHours());
                 return Optional.of(content);
             }
             if (status == 404 || status == 410 || status == 451) {
                 cache.record(origin, OverviewStatus.NOT_FOUND, null, 0, absentTtl);
-                log.debug("llms.txt probe origin='{}' NOT_FOUND status={} cached={}h",
-                        origin, status, absentTtl.toHours());
+                log.debug(
+                        "llms.txt probe origin='{}' NOT_FOUND status={} cached={}h",
+                        origin,
+                        status,
+                        absentTtl.toHours());
                 return Optional.empty();
             }
             cache.record(origin, OverviewStatus.ERROR, null, 0, errorTtl);
-            log.debug("llms.txt probe origin='{}' ERROR status={} cached={}m",
-                    origin, status, errorTtl.toMinutes());
+            log.debug("llms.txt probe origin='{}' ERROR status={} cached={}m", origin, status, errorTtl.toMinutes());
             return Optional.empty();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Optional.empty();
         } catch (Exception e) {
             cache.record(origin, OverviewStatus.ERROR, null, 0, errorTtl);
-            log.debug("llms.txt probe origin='{}' transport-error={} cached={}m",
-                    origin, e.toString(), errorTtl.toMinutes());
+            log.debug(
+                    "llms.txt probe origin='{}' transport-error={} cached={}m",
+                    origin,
+                    e.toString(),
+                    errorTtl.toMinutes());
             return Optional.empty();
         }
     }
 
     private long readLongSetting(ToolInvocationContext ctx, String key, long defaultValue) {
         if (ctx.tenantId() == null || ctx.tenantId().isBlank()) return defaultValue;
-        String raw = settings.getStringValueCascade(
-                ctx.tenantId(), ctx.projectId(), ctx.processId(), key);
+        String raw = settings.getStringValueCascade(ctx.tenantId(), ctx.projectId(), ctx.processId(), key);
         if (raw == null || raw.isBlank()) return defaultValue;
         try {
             return Long.parseLong(raw.trim());

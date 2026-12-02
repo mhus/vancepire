@@ -54,8 +54,7 @@ public class ProjectRagIndexScheduler {
             initialDelayString = "${vance.rag.indexer.initial-delay-ms:60000}")
     public void tick() {
         String instanceId = locationService.getServerAddress();
-        List<ProjectDocument> projects =
-                new ArrayList<>(projectService.findRunning());
+        List<ProjectDocument> projects = new ArrayList<>(projectService.findRunning());
         projects.addAll(projectService.findHomelessActive());
         if (projects.isEmpty()) return;
 

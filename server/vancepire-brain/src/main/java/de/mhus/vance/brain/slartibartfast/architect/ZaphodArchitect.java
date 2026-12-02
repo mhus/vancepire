@@ -33,8 +33,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class ZaphodArchitect implements SchemaArchitect {
 
-    public static final String RULE_ZAPHOD_RECIPE_PARSES =
-            "zaphod-recipe-heads-parse";
+    public static final String RULE_ZAPHOD_RECIPE_PARSES = "zaphod-recipe-heads-parse";
 
     private static final String SYSTEM_PROMPT = """
             You are the PROPOSING node of the Slartibartfast engine.
@@ -357,9 +356,7 @@ public class ZaphodArchitect implements SchemaArchitect {
     }
 
     @Override
-    public void appendProposingContext(
-            StringBuilder sb, ArchitectState state,
-            List<ResolvedRecipe> availableRecipes) {
+    public void appendProposingContext(StringBuilder sb, ArchitectState state, List<ResolvedRecipe> availableRecipes) {
         sb.append("Available head recipes in the project (each "
                 + "head's `recipe` field must reference one of "
                 + "these — typically `ford` or a ford-style "
@@ -373,8 +370,10 @@ public class ZaphodArchitect implements SchemaArchitect {
                     + "available)\n\n");
         } else {
             for (ResolvedRecipe r : availableRecipes) {
-                sb.append("  - ").append(r.name())
-                        .append(" [engine=").append(r.engine())
+                sb.append("  - ")
+                        .append(r.name())
+                        .append(" [engine=")
+                        .append(r.engine())
                         .append("]: ")
                         .append(abbrev(r.description(), 100))
                         .append("\n");
@@ -394,21 +393,23 @@ public class ZaphodArchitect implements SchemaArchitect {
 
     @Override
     public @Nullable ValidationCheck validateDraftShape(
-            RecipeDraft draft, Map<String, Object> recipeMap,
-            ThinkProcessDocument process, List<ValidationCheck> report) {
+            RecipeDraft draft,
+            Map<String, Object> recipeMap,
+            ThinkProcessDocument process,
+            List<ValidationCheck> report) {
         try {
-            ZaphodHeadsParser.parseRecipe(draft.getYaml(),
-                    "slartibartfast/" + draft.getName());
+            ZaphodHeadsParser.parseRecipe(draft.getYaml(), "slartibartfast/" + draft.getName());
             report.add(ValidationCheck.builder()
-                    .rule(RULE_ZAPHOD_RECIPE_PARSES).passed(true)
+                    .rule(RULE_ZAPHOD_RECIPE_PARSES)
+                    .passed(true)
                     .message("Zaphod council recipe parses cleanly")
                     .build());
             return null;
         } catch (RuntimeException e) {
             ValidationCheck v = ValidationCheck.builder()
-                    .rule(RULE_ZAPHOD_RECIPE_PARSES).passed(false)
-                    .message("ZaphodHeadsParser rejected the recipe: "
-                            + e.getMessage())
+                    .rule(RULE_ZAPHOD_RECIPE_PARSES)
+                    .passed(false)
+                    .message("ZaphodHeadsParser rejected the recipe: " + e.getMessage())
                     .build();
             report.add(v);
             return v;

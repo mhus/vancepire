@@ -131,8 +131,7 @@ public class ResearchDocumentService {
 
         DocumentDocument doc;
         try {
-            doc = documentService.createText(
-                    tenantId, projectName, path, title, tags, body, createdBy, actor);
+            doc = documentService.createText(tenantId, projectName, path, title, tags, body, createdBy, actor);
         } catch (DocumentService.DocumentAlreadyExistsException e) {
             // Lost a race between uniquePath() and create — surface cleanly.
             metricService.counter(METRIC, "outcome", "path_conflict").increment();
@@ -146,8 +145,11 @@ public class ResearchDocumentService {
         int noteCount = attachSourceNotes(doc.getId(), hits.keptHits(), ctx.userId(), actor);
 
         metricService.counter(METRIC, "outcome", "success").increment();
-        log.trace("research_document created path='{}' sources={} notes={}",
-                doc.getPath(), hits.keptHits().size(), noteCount);
+        log.trace(
+                "research_document created path='{}' sources={} notes={}",
+                doc.getPath(),
+                hits.keptHits().size(),
+                noteCount);
 
         return new ResearchDocumentResult(
                 doc.getId(),
@@ -163,8 +165,7 @@ public class ResearchDocumentService {
     // ── Synthesis ─────────────────────────────────────────────────
 
     private Map<String, Object> synthesize(
-            String question, RankedHitSet hits, String tenantId,
-            String projectName, @Nullable String processId) {
+            String question, RankedHitSet hits, String tenantId, String projectName, @Nullable String processId) {
 
         List<Map<String, Object>> sources = new ArrayList<>();
         int index = 1;
@@ -208,8 +209,7 @@ public class ResearchDocumentService {
 
     // ── Source notes ──────────────────────────────────────────────
 
-    private int attachSourceNotes(
-            String docId, List<RankedHit> keptHits, @Nullable String userId, WriteActor actor) {
+    private int attachSourceNotes(String docId, List<RankedHit> keptHits, @Nullable String userId, WriteActor actor) {
         String author = userId != null ? userId : NOTE_AUTHOR_FALLBACK;
         int count = 0;
         for (RankedHit hit : keptHits) {
@@ -229,7 +229,11 @@ public class ResearchDocumentService {
 
     private static String noteText(RankedHit hit) {
         StringBuilder sb = new StringBuilder();
-        sb.append('[').append(sanitizeLinkText(hit.title())).append("](").append(hit.url()).append(')');
+        sb.append('[')
+                .append(sanitizeLinkText(hit.title()))
+                .append("](")
+                .append(hit.url())
+                .append(')');
         if (!StringUtils.isBlank(hit.relevanceNote())) {
             sb.append(" — ").append(hit.relevanceNote().strip());
         }
@@ -254,9 +258,7 @@ public class ResearchDocumentService {
     }
 
     private static String slugify(String s) {
-        String slug = s.toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]+", "-")
-                .replaceAll("(^-+|-+$)", "");
+        String slug = s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-+|-+$)", "");
         if (slug.length() > 60) {
             slug = slug.substring(0, 60).replaceAll("-+$", "");
         }

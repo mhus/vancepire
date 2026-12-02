@@ -15,84 +15,78 @@ class YouTubeValidatorServiceTest {
 
     @Test
     void extractVideoId_recognisesYoutubeShortUrl() {
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://youtu.be/dQw4w9WgXcQ")).isEqualTo("dQw4w9WgXcQ");
+        assertThat(YouTubeValidatorService.extractVideoId("https://youtu.be/dQw4w9WgXcQ"))
+                .isEqualTo("dQw4w9WgXcQ");
     }
 
     @Test
     void extractVideoId_recognisesWatchUrl() {
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertThat(YouTubeValidatorService.extractVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
                 .isEqualTo("dQw4w9WgXcQ");
     }
 
     @Test
     void extractVideoId_watchUrl_withExtraParams() {
         assertThat(YouTubeValidatorService.extractVideoId(
-                "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=120s&list=PLabc"))
+                        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=120s&list=PLabc"))
                 .isEqualTo("dQw4w9WgXcQ");
     }
 
     @Test
     void extractVideoId_embedUrl() {
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://www.youtube.com/embed/dQw4w9WgXcQ"))
+        assertThat(YouTubeValidatorService.extractVideoId("https://www.youtube.com/embed/dQw4w9WgXcQ"))
                 .isEqualTo("dQw4w9WgXcQ");
     }
 
     @Test
     void extractVideoId_shortsUrl() {
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://www.youtube.com/shorts/dQw4w9WgXcQ?feature=share"))
+        assertThat(YouTubeValidatorService.extractVideoId("https://www.youtube.com/shorts/dQw4w9WgXcQ?feature=share"))
                 .isEqualTo("dQw4w9WgXcQ");
     }
 
     @Test
     void extractVideoId_mobileUrl() {
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://m.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertThat(YouTubeValidatorService.extractVideoId("https://m.youtube.com/watch?v=dQw4w9WgXcQ"))
                 .isEqualTo("dQw4w9WgXcQ");
     }
 
     @Test
     void extractVideoId_nocookieEmbedUrl() {
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"))
+        assertThat(YouTubeValidatorService.extractVideoId("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"))
                 .isEqualTo("dQw4w9WgXcQ");
     }
 
     @Test
     void extractVideoId_bareEleven_charIdentifier() {
-        assertThat(YouTubeValidatorService.extractVideoId("dQw4w9WgXcQ"))
-                .isEqualTo("dQw4w9WgXcQ");
+        assertThat(YouTubeValidatorService.extractVideoId("dQw4w9WgXcQ")).isEqualTo("dQw4w9WgXcQ");
     }
 
     @Test
     void extractVideoId_idWithUnderscoreAndDash() {
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://youtu.be/abc_def-XYZ")).isEqualTo("abc_def-XYZ");
+        assertThat(YouTubeValidatorService.extractVideoId("https://youtu.be/abc_def-XYZ"))
+                .isEqualTo("abc_def-XYZ");
     }
 
     @Test
     void extractVideoId_nonYouTubeHost_returnsNull() {
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://vimeo.com/123456789")).isNull();
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://example.com/watch?v=dQw4w9WgXcQ")).isNull();
+        assertThat(YouTubeValidatorService.extractVideoId("https://vimeo.com/123456789"))
+                .isNull();
+        assertThat(YouTubeValidatorService.extractVideoId("https://example.com/watch?v=dQw4w9WgXcQ"))
+                .isNull();
     }
 
     @Test
     void extractVideoId_invalidLength_returnsNull() {
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://youtu.be/toolong-id-here-fail")).isNull();
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://youtu.be/short")).isNull();
+        assertThat(YouTubeValidatorService.extractVideoId("https://youtu.be/toolong-id-here-fail"))
+                .isNull();
+        assertThat(YouTubeValidatorService.extractVideoId("https://youtu.be/short"))
+                .isNull();
     }
 
     @Test
     void extractVideoId_invalidChars_returnsNull() {
-        assertThat(YouTubeValidatorService.extractVideoId(
-                "https://youtu.be/abc!def@xyz")).isNull();
+        assertThat(YouTubeValidatorService.extractVideoId("https://youtu.be/abc!def@xyz"))
+                .isNull();
     }
 
     @Test

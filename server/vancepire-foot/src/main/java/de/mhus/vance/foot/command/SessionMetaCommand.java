@@ -55,10 +55,7 @@ public class SessionMetaCommand implements SlashCommand {
     private final InterfaceService ui;
 
     public SessionMetaCommand(
-            ConnectionService connection,
-            SessionService sessions,
-            ChatTerminal terminal,
-            InterfaceService ui) {
+            ConnectionService connection, SessionService sessions, ChatTerminal terminal, InterfaceService ui) {
         this.connection = connection;
         this.sessions = sessions;
         this.terminal = terminal;
@@ -111,14 +108,12 @@ public class SessionMetaCommand implements SlashCommand {
         }
 
         SessionMetadataDto reply = connection.request(
-                MessageType.SESSION_METADATA_PATCH,
-                builder.build(),
-                SessionMetadataDto.class,
-                Duration.ofSeconds(10));
+                MessageType.SESSION_METADATA_PATCH, builder.build(), SessionMetadataDto.class, Duration.ofSeconds(10));
         sessions.setMetadata(bound.sessionId(), reply.getTitle(), reply.getIcon());
         terminal.info("Updated: title='" + nullToEmpty(reply.getTitle())
                 + "' icon='" + nullToEmpty(reply.getIcon())
-                + "' color=" + (reply.getColor() == null ? "—" : reply.getColor().name())
+                + "' color="
+                + (reply.getColor() == null ? "—" : reply.getColor().name())
                 + " tags=" + reply.getTags()
                 + " pinned=" + reply.isPinned());
     }
@@ -142,9 +137,7 @@ public class SessionMetaCommand implements SlashCommand {
         draft.title = current.getTitle();
         draft.icon = current.getIcon();
         draft.color = current.getColor();
-        draft.tags = current.getTags() == null
-                ? new ArrayList<>()
-                : new ArrayList<>(current.getTags());
+        draft.tags = current.getTags() == null ? new ArrayList<>() : new ArrayList<>(current.getTags());
         draft.pinned = current.isPinned();
 
         ui.runFullscreen(session -> {
@@ -153,20 +146,14 @@ public class SessionMetaCommand implements SlashCommand {
             window.setCloseWindowWithEscape(true);
 
             Panel grid = new Panel();
-            grid.setLayoutManager(new GridLayout(2)
-                    .setHorizontalSpacing(2)
-                    .setVerticalSpacing(1));
+            grid.setLayoutManager(new GridLayout(2).setHorizontalSpacing(2).setVerticalSpacing(1));
 
             grid.addComponent(new Label("Title"));
-            TextBox titleBox = new TextBox(
-                    new TerminalSize(40, 1),
-                    draft.title == null ? "" : draft.title);
+            TextBox titleBox = new TextBox(new TerminalSize(40, 1), draft.title == null ? "" : draft.title);
             grid.addComponent(titleBox);
 
             grid.addComponent(new Label("Icon (emoji)"));
-            TextBox iconBox = new TextBox(
-                    new TerminalSize(8, 1),
-                    draft.icon == null ? "" : draft.icon);
+            TextBox iconBox = new TextBox(new TerminalSize(8, 1), draft.icon == null ? "" : draft.icon);
             grid.addComponent(iconBox);
 
             grid.addComponent(new Label("Color"));
@@ -179,9 +166,7 @@ public class SessionMetaCommand implements SlashCommand {
             grid.addComponent(colorBox);
 
             grid.addComponent(new Label("Tags (comma-sep)"));
-            TextBox tagsBox = new TextBox(
-                    new TerminalSize(40, 1),
-                    String.join(", ", draft.tags));
+            TextBox tagsBox = new TextBox(new TerminalSize(40, 1), String.join(", ", draft.tags));
             grid.addComponent(tagsBox);
 
             grid.addComponent(new Label("Pinned"));
@@ -207,10 +192,8 @@ public class SessionMetaCommand implements SlashCommand {
 
             Panel content = new Panel();
             content.setLayoutManager(new LinearLayout(Direction.VERTICAL));
-            content.addComponent(new Label(
-                    "Edit metadata for session " + current.getSessionId()));
-            content.addComponent(new Label(
-                    "Tab to move, Enter on Save / Cancel, Esc to cancel."));
+            content.addComponent(new Label("Edit metadata for session " + current.getSessionId()));
+            content.addComponent(new Label("Tab to move, Enter on Save / Cancel, Esc to cancel."));
             content.addComponent(grid.withBorder(Borders.singleLine()));
             content.addComponent(buttons);
             window.setComponent(content);
@@ -253,9 +236,15 @@ public class SessionMetaCommand implements SlashCommand {
 
     /** Mutable draft passed through the Lanterna closure. */
     private static final class FormResult {
-        @Nullable String title;
-        @Nullable String icon;
-        @Nullable AccentColor color;
+        @Nullable
+        String title;
+
+        @Nullable
+        String icon;
+
+        @Nullable
+        AccentColor color;
+
         List<String> tags = new ArrayList<>();
         boolean pinned;
     }

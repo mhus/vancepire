@@ -31,8 +31,7 @@ class PromptTemplateRendererStructuredTest {
 
     @Test
     void renderStructured_keepsYamlIndentationIntact() {
-        String out = renderer.renderStructured(
-                "a:\n  b: {{ v }}\n  c: 2\n", Map.of("v", "1"));
+        String out = renderer.renderStructured("a:\n  b: {{ v }}\n  c: 2\n", Map.of("v", "1"));
         assertThat(out).isEqualTo("a:\n  b: 1\n  c: 2\n");
     }
 
@@ -41,8 +40,7 @@ class PromptTemplateRendererStructuredTest {
         // The cost of keeping newlines: a block tag on its own line leaves a
         // blank one. Harmless in YAML / markdown — asserted so the trade-off
         // stays visible rather than being discovered later as a surprise.
-        String out = renderer.renderStructured(
-                "a: 1\n{% if true %}\nb: 2\n{% endif %}\n", Map.of());
+        String out = renderer.renderStructured("a: 1\n{% if true %}\nb: 2\n{% endif %}\n", Map.of());
         assertThat(out).isEqualTo("a: 1\n\nb: 2\n\n");
     }
 }

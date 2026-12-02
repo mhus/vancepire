@@ -89,9 +89,7 @@ public class KitAdminController {
         } catch (KitException e) {
             throw kitError(e);
         }
-        return manifest == null
-                ? ResponseEntity.noContent().build()
-                : ResponseEntity.ok(manifest);
+        return manifest == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(manifest);
     }
 
     @PostMapping("/{projectId}/install")
@@ -130,9 +128,15 @@ public class KitAdminController {
         authority.enforce(request, new Resource.Project(tenant, projectId), Action.ADMIN);
         KitImportRequestDto options = body == null ? new KitImportRequestDto() : body;
         try {
-            return kitService.updateInstalled(tenant, projectId, kitId, options.isPrune(),
-                    options.getToken(), options.getVaultPassword(),
-                    actor(request), SettingWriteOrigin.USER);
+            return kitService.updateInstalled(
+                    tenant,
+                    projectId,
+                    kitId,
+                    options.isPrune(),
+                    options.getToken(),
+                    options.getVaultPassword(),
+                    actor(request),
+                    SettingWriteOrigin.USER);
         } catch (KitException e) {
             throw kitError(e);
         }
@@ -148,9 +152,14 @@ public class KitAdminController {
         authority.enforce(request, new Resource.Project(tenant, projectId), Action.ADMIN);
         KitImportRequestDto options = body == null ? new KitImportRequestDto() : body;
         try {
-            return kitService.updateAllInstalled(tenant, projectId, options.isPrune(),
-                    options.getToken(), options.getVaultPassword(),
-                    actor(request), SettingWriteOrigin.USER);
+            return kitService.updateAllInstalled(
+                    tenant,
+                    projectId,
+                    options.isPrune(),
+                    options.getToken(),
+                    options.getVaultPassword(),
+                    actor(request),
+                    SettingWriteOrigin.USER);
         } catch (KitException e) {
             throw kitError(e);
         }
@@ -169,8 +178,13 @@ public class KitAdminController {
         authority.enforce(request, new Resource.Project(tenant, projectId), Action.ADMIN);
         KitImportRequestDto options = body == null ? new KitImportRequestDto() : body;
         try {
-            return kitService.reapplyAll(tenant, projectId, options.getToken(),
-                    options.getVaultPassword(), actor(request), SettingWriteOrigin.USER);
+            return kitService.reapplyAll(
+                    tenant,
+                    projectId,
+                    options.getToken(),
+                    options.getVaultPassword(),
+                    actor(request),
+                    SettingWriteOrigin.USER);
         } catch (KitException e) {
             throw kitError(e);
         }
@@ -211,9 +225,7 @@ public class KitAdminController {
      * can be started from is a kit that can be installed.
      */
     @GetMapping("/source-projects")
-    public List<KitSourceProjectDto> sourceProjects(
-            @PathVariable("tenant") String tenant,
-            HttpServletRequest request) {
+    public List<KitSourceProjectDto> sourceProjects(@PathVariable("tenant") String tenant, HttpServletRequest request) {
         authority.enforce(request, new Resource.Tenant(tenant), Action.READ);
         return sourceProjectService.list(tenant, authority.contextOf(request));
     }
@@ -340,14 +352,11 @@ public class KitAdminController {
     // ──────────────────── helpers ────────────────────
 
     private KitOperationResultDto runImport(
-            String tenant, String projectId,
-            KitImportRequestDto body, KitImportMode mode,
-            HttpServletRequest request) {
+            String tenant, String projectId, KitImportRequestDto body, KitImportMode mode, HttpServletRequest request) {
         body.setProjectId(projectId);
         body.setMode(mode);
         try {
-            return kitService.importKit(tenant, body, actor(request),
-                    SettingWriteOrigin.USER);
+            return kitService.importKit(tenant, body, actor(request), SettingWriteOrigin.USER);
         } catch (KitException e) {
             throw kitError(e);
         }

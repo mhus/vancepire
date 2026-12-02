@@ -11,8 +11,7 @@ class PasswordPolicyServiceTest {
 
     @Test
     void validate_acceptsAStrongUncommonPassword() {
-        assertThatCode(() -> policy.validate("Tr0ub4dor-and-3-horses"))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> policy.validate("Tr0ub4dor-and-3-horses")).doesNotThrowAnyException();
     }
 
     @Test
@@ -25,8 +24,7 @@ class PasswordPolicyServiceTest {
     @Test
     void validate_acceptsExactlyMinLength() {
         // 10 uncommon chars — right at the boundary.
-        assertThatCode(() -> policy.validate("Zx9-Qp2-Lm"))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> policy.validate("Zx9-Qp2-Lm")).doesNotThrowAnyException();
     }
 
     @Test

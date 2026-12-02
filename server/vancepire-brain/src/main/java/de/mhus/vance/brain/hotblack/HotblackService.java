@@ -971,7 +971,8 @@ public class HotblackService {
         if (chosen == null) {
             throw new HotblackException(
                     HotblackException.Reason.UNSUPPORTED_FORMAT,
-                    "Model " + modelLabel + " serves no output format Vancepire can commit — it serves " + modelFormats);
+                    "Model " + modelLabel + " serves no output format Vancepire can commit — it serves "
+                            + modelFormats);
         }
         return chosen;
     }

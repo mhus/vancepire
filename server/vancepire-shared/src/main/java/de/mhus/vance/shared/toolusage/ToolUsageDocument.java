@@ -44,13 +44,13 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "tool_usage_stats")
 @CompoundIndexes({
-        @CompoundIndex(
-                name = "tenant_project_recipe_tool_uidx",
-                def = "{ 'tenantId': 1, 'projectId': 1, 'recipeName': 1, 'toolName': 1 }",
-                unique = true),
-        @CompoundIndex(
-                name = "tenant_project_recipe_family_idx",
-                def = "{ 'tenantId': 1, 'projectId': 1, 'recipeName': 1, 'family': 1 }")
+    @CompoundIndex(
+            name = "tenant_project_recipe_tool_uidx",
+            def = "{ 'tenantId': 1, 'projectId': 1, 'recipeName': 1, 'toolName': 1 }",
+            unique = true),
+    @CompoundIndex(
+            name = "tenant_project_recipe_family_idx",
+            def = "{ 'tenantId': 1, 'projectId': 1, 'recipeName': 1, 'family': 1 }")
 })
 @Data
 @Builder(toBuilder = true)

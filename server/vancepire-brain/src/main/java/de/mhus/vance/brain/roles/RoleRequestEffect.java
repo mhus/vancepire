@@ -129,8 +129,7 @@ public class RoleRequestEffect implements InboxEffect {
             return;
         }
         if (request.getOperation() == RoleRequestOperation.REVOKE) {
-            administration.removeProjectRole(
-                    responder, tenantId, request.getScopeId(), request.getSubjectId());
+            administration.removeProjectRole(responder, tenantId, request.getScopeId(), request.getSubjectId());
             return;
         }
         administration.assignProjectRole(

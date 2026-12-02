@@ -45,8 +45,14 @@ class SessionResumeFlowNoSurfaceTest {
         interfaceService = mock(InterfaceService.class);
         bootstrap = mock(AutoBootstrapService.class);
         config = new FootConfig();
-        flow = new SessionResumeFlow(connection, terminal, interfaceService, config, bootstrap,
-                mock(BrainRestClientService.class), mock(ColorResolver.class));
+        flow = new SessionResumeFlow(
+                connection,
+                terminal,
+                interfaceService,
+                config,
+                bootstrap,
+                mock(BrainRestClientService.class),
+                mock(ColorResolver.class));
         when(interfaceService.isFullscreenAvailable()).thenReturn(false);
     }
 
@@ -73,9 +79,11 @@ class SessionResumeFlowNoSurfaceTest {
                 .bound(false)
                 .lastActivityAt(1L)
                 .build();
-        when(connection.request(eq(MessageType.SESSION_LIST), any(),
-                eq(SessionListResponse.class), any(Duration.class)))
-                .thenReturn(SessionListResponse.builder().sessions(List.of(candidate)).build());
+        when(connection.request(
+                        eq(MessageType.SESSION_LIST), any(), eq(SessionListResponse.class), any(Duration.class)))
+                .thenReturn(SessionListResponse.builder()
+                        .sessions(List.of(candidate))
+                        .build());
 
         SessionResumeFlow.Outcome outcome = flow.run(false, null, false);
 
@@ -93,9 +101,11 @@ class SessionResumeFlowNoSurfaceTest {
                 .bound(false)
                 .lastActivityAt(1L)
                 .build();
-        when(connection.request(eq(MessageType.SESSION_LIST), any(),
-                eq(SessionListResponse.class), any(Duration.class)))
-                .thenReturn(SessionListResponse.builder().sessions(List.of(candidate)).build());
+        when(connection.request(
+                        eq(MessageType.SESSION_LIST), any(), eq(SessionListResponse.class), any(Duration.class)))
+                .thenReturn(SessionListResponse.builder()
+                        .sessions(List.of(candidate))
+                        .build());
         config.getBootstrap().setReplayMessages(0);
 
         SessionResumeFlow.Outcome outcome = flow.run(false, null, true);

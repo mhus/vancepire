@@ -17,11 +17,7 @@ interface RoleRequestRepository extends MongoRepository<RoleRequestDocument, Str
      * query beats several derived methods.
      */
     List<RoleRequestDocument> findByTenantIdAndStatusAndScopeTypeAndScopeIdAndSubjectId(
-            String tenantId,
-            RoleRequestStatus status,
-            RoleScopeType scopeType,
-            String scopeId,
-            String subjectId);
+            String tenantId, RoleRequestStatus status, RoleScopeType scopeType, String scopeId, String subjectId);
 
     List<RoleRequestDocument> findByTenantIdAndSubjectIdAndStatus(
             String tenantId, String subjectId, RoleRequestStatus status);

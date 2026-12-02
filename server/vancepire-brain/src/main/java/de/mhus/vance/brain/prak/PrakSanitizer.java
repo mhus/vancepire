@@ -1,6 +1,5 @@
 package de.mhus.vance.brain.prak;
 
-import de.mhus.vance.shared.prak.AffectsExisting;
 import de.mhus.vance.shared.prak.CrossItemRelation;
 import de.mhus.vance.shared.prak.CrossItemRelationType;
 import de.mhus.vance.shared.prak.EvaluationOutput;
@@ -73,8 +72,7 @@ public class PrakSanitizer {
             if (item.importance() == ExtractedItem.IMPORTANCE_SKIP
                     && item.longTermMemory().action() != LongTermMemoryAction.SKIP) {
                 step2.add(item.withLongTermMemory(
-                        LongTermMemoryDecision.skip(
-                                "Importance 0 — forced to SKIP by sanitizer")));
+                        LongTermMemoryDecision.skip("Importance 0 — forced to SKIP by sanitizer")));
             } else {
                 step2.add(item);
             }
@@ -102,10 +100,8 @@ public class PrakSanitizer {
             }
             if (valid.size() < item.evidence().size()) {
                 confidencePenalised++;
-                step3.add(item
-                        .withEvidence(valid)
-                        .withConfidence(item.confidence()
-                                * props.getPartialEvidenceConfidencePenalty()));
+                step3.add(item.withEvidence(valid)
+                        .withConfidence(item.confidence() * props.getPartialEvidenceConfidencePenalty()));
             } else {
                 step3.add(item);
             }
@@ -130,25 +126,23 @@ public class PrakSanitizer {
         boolean hardCapTriggered = dedup.items().size() > hardCap;
         List<ExtractedItem> step6;
         if (hardCapTriggered) {
-            log.warn("Item-flood: {} items after dedup for range max {} → hard cap {} — downgrading PROMOTE/REFRESH to INBOX_OFFER",
-                    dedup.items().size(), ctx.expectedRange().max(), hardCap);
-            step6 = downgradePromoteToInboxOffer(dedup.items(),
-                    "Hard cap exceeded — auto-downgrade by sanitizer");
+            log.warn(
+                    "Item-flood: {} items after dedup for range max {} → hard cap {} — downgrading PROMOTE/REFRESH to INBOX_OFFER",
+                    dedup.items().size(),
+                    ctx.expectedRange().max(),
+                    hardCap);
+            step6 = downgradePromoteToInboxOffer(dedup.items(), "Hard cap exceeded — auto-downgrade by sanitizer");
         } else {
             step6 = dedup.items();
         }
 
         // 7. Coverage.
         double coverage = computeCoverage(step6, ctx.substantialMessageCount());
-        boolean lowCoverage =
-                ctx.substantialMessageCount() >= props.getCoverageMinWindowSize()
+        boolean lowCoverage = ctx.substantialMessageCount() >= props.getCoverageMinWindowSize()
                 && coverage < props.getCoverageLowThreshold();
 
         // Resolved cross-item relations stop being meaningful after step 1.
-        EvaluationOutput cleaned = new EvaluationOutput(
-                raw.windowSpan(),
-                List.copyOf(step6),
-                List.of());
+        EvaluationOutput cleaned = new EvaluationOutput(raw.windowSpan(), List.copyOf(step6), List.of());
 
         SanitizeMetrics metrics = new SanitizeMetrics(
                 rawCount,
@@ -180,15 +174,12 @@ public class PrakSanitizer {
         return Math.max(props.getHardCapAbsoluteFloor(), derived);
     }
 
-    private static List<ExtractedItem> downgradePromoteToInboxOffer(
-            List<ExtractedItem> items, String rationale) {
+    private static List<ExtractedItem> downgradePromoteToInboxOffer(List<ExtractedItem> items, String rationale) {
         List<ExtractedItem> out = new ArrayList<>(items.size());
         for (ExtractedItem item : items) {
             LongTermMemoryAction action = item.longTermMemory().action();
-            if (action == LongTermMemoryAction.PROMOTE
-                    || action == LongTermMemoryAction.REFRESH) {
-                out.add(item.withLongTermMemory(
-                        LongTermMemoryDecision.inboxOffer(rationale)));
+            if (action == LongTermMemoryAction.PROMOTE || action == LongTermMemoryAction.REFRESH) {
+                out.add(item.withLongTermMemory(LongTermMemoryDecision.inboxOffer(rationale)));
             } else {
                 out.add(item);
             }
@@ -211,8 +202,7 @@ public class PrakSanitizer {
 
     // ---- Dedup ----
 
-    private record DedupResult(List<ExtractedItem> items, int duplicatesMerged) {
-    }
+    private record DedupResult(List<ExtractedItem> items, int duplicatesMerged) {}
 
     private DedupResult dedupPairwise(List<ExtractedItem> items) {
         if (items.size() < 2) {
@@ -221,9 +211,8 @@ public class PrakSanitizer {
         // Sort by confidence descending — the high-confidence item wins
         // when two are deemed duplicates. Tiebreak on item id for stability.
         List<ExtractedItem> sorted = new ArrayList<>(items);
-        sorted.sort(Comparator
-                .comparingDouble(ExtractedItem::confidence).reversed()
-                .thenComparing(ExtractedItem::id));
+        sorted.sort(
+                Comparator.comparingDouble(ExtractedItem::confidence).reversed().thenComparing(ExtractedItem::id));
 
         List<ExtractedItem> kept = new ArrayList<>();
         int merged = 0;

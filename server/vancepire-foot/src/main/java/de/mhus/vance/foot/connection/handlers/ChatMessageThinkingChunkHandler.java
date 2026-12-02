@@ -39,16 +39,12 @@ public class ChatMessageThinkingChunkHandler implements MessageHandler {
 
     @Override
     public void handle(WebSocketEnvelope envelope) {
-        ChatMessageChunkData data = json.convertValue(
-                envelope.getData(), ChatMessageChunkData.class);
+        ChatMessageChunkData data = json.convertValue(envelope.getData(), ChatMessageChunkData.class);
         if (data == null || data.getThinkProcessId() == null) {
             return;
         }
         if (terminal.threshold().shows(Verbosity.DEBUG)) {
-            terminal.println(Verbosity.DEBUG,
-                    "thinking-chunk[%s]: %s",
-                    data.getProcessName(),
-                    data.getChunk());
+            terminal.println(Verbosity.DEBUG, "thinking-chunk[%s]: %s", data.getProcessName(), data.getChunk());
         }
         streaming.onThinkingChunk(
                 data.getThinkProcessId(),

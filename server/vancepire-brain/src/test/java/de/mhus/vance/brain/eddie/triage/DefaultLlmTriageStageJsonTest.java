@@ -15,15 +15,13 @@ class DefaultLlmTriageStageJsonTest {
     @Test
     void stripCodeFences_removesJsonFence() {
         String fenced = "```json\n{\"decision\":\"INBOX\"}\n```";
-        assertThat(DefaultLlmTriageStage.stripCodeFences(fenced))
-                .isEqualTo("{\"decision\":\"INBOX\"}");
+        assertThat(DefaultLlmTriageStage.stripCodeFences(fenced)).isEqualTo("{\"decision\":\"INBOX\"}");
     }
 
     @Test
     void stripCodeFences_removesPlainFence() {
         String fenced = "```\n{\"decision\":\"VERBATIM\"}\n```";
-        assertThat(DefaultLlmTriageStage.stripCodeFences(fenced))
-                .isEqualTo("{\"decision\":\"VERBATIM\"}");
+        assertThat(DefaultLlmTriageStage.stripCodeFences(fenced)).isEqualTo("{\"decision\":\"VERBATIM\"}");
     }
 
     @Test

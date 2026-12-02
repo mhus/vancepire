@@ -27,8 +27,7 @@ public class SessionGroupService {
 
     /** All groups of the user in the project, ordered by {@code sortIndex}. */
     public List<SessionGroupDocument> list(String tenantId, String projectId, String userId) {
-        return repository.findByTenantIdAndProjectIdAndUserIdOrderBySortIndexAsc(
-                tenantId, projectId, userId);
+        return repository.findByTenantIdAndProjectIdAndUserIdOrderBySortIndexAsc(tenantId, projectId, userId);
     }
 
     /**
@@ -39,14 +38,14 @@ public class SessionGroupService {
     public SessionGroupDocument create(
             String tenantId, String projectId, String userId, String name, @Nullable String title) {
         if (repository.existsByTenantIdAndProjectIdAndUserIdAndName(tenantId, projectId, userId, name)) {
-            throw new SessionGroupAlreadyExistsException(
-                    "Session group '" + name + "' already exists for user '" + userId
-                            + "' in project '" + projectId + "'");
+            throw new SessionGroupAlreadyExistsException("Session group '" + name + "' already exists for user '"
+                    + userId + "' in project '" + projectId + "'");
         }
         int nextIndex = list(tenantId, projectId, userId).stream()
-                .mapToInt(SessionGroupDocument::getSortIndex)
-                .max()
-                .orElse(-1) + 1;
+                        .mapToInt(SessionGroupDocument::getSortIndex)
+                        .max()
+                        .orElse(-1)
+                + 1;
         SessionGroupDocument group = SessionGroupDocument.builder()
                 .tenantId(tenantId)
                 .projectId(projectId)
@@ -56,8 +55,12 @@ public class SessionGroupService {
                 .sortIndex(nextIndex)
                 .build();
         SessionGroupDocument saved = repository.save(group);
-        log.info("Created session group tenantId='{}' projectId='{}' userId='{}' name='{}'",
-                tenantId, projectId, userId, name);
+        log.info(
+                "Created session group tenantId='{}' projectId='{}' userId='{}' name='{}'",
+                tenantId,
+                projectId,
+                userId,
+                name);
         return saved;
     }
 
@@ -71,8 +74,13 @@ public class SessionGroupService {
         SessionGroupDocument group = require(tenantId, projectId, userId, name);
         group.setTitle(title);
         SessionGroupDocument saved = repository.save(group);
-        log.info("Renamed session group tenantId='{}' projectId='{}' userId='{}' name='{}' title='{}'",
-                tenantId, projectId, userId, name, title);
+        log.info(
+                "Renamed session group tenantId='{}' projectId='{}' userId='{}' name='{}' title='{}'",
+                tenantId,
+                projectId,
+                userId,
+                name,
+                title);
         return saved;
     }
 
@@ -86,8 +94,12 @@ public class SessionGroupService {
     public void delete(String tenantId, String projectId, String userId, String name) {
         SessionGroupDocument group = require(tenantId, projectId, userId, name);
         repository.delete(group);
-        log.info("Deleted session group tenantId='{}' projectId='{}' userId='{}' name='{}'",
-                tenantId, projectId, userId, name);
+        log.info(
+                "Deleted session group tenantId='{}' projectId='{}' userId='{}' name='{}'",
+                tenantId,
+                projectId,
+                userId,
+                name);
     }
 
     /**
@@ -108,8 +120,12 @@ public class SessionGroupService {
                 repository.save(g);
             }
         }
-        log.info("Reordered {} session groups tenantId='{}' projectId='{}' userId='{}'",
-                index, tenantId, projectId, userId);
+        log.info(
+                "Reordered {} session groups tenantId='{}' projectId='{}' userId='{}'",
+                index,
+                tenantId,
+                projectId,
+                userId);
     }
 
     /**
@@ -119,9 +135,7 @@ public class SessionGroupService {
      *
      * @throws SessionGroupNotFoundException if the target group does not exist
      */
-    public void assign(
-            String tenantId, String projectId, String userId,
-            String sessionId, @Nullable String groupName) {
+    public void assign(String tenantId, String projectId, String userId, String sessionId, @Nullable String groupName) {
         if (groupName == null) {
             unassign(tenantId, projectId, userId, sessionId);
             return;
@@ -130,18 +144,28 @@ public class SessionGroupService {
         // Remove from every group in scope, then add to the target — atomic per op.
         pullFromAll(tenantId, projectId, userId, sessionId);
         mongoTemplate.updateFirst(
-                scopedQuery(tenantId, projectId, userId).addCriteria(Criteria.where("name").is(groupName)),
+                scopedQuery(tenantId, projectId, userId)
+                        .addCriteria(Criteria.where("name").is(groupName)),
                 new Update().addToSet("sessionIds", sessionId),
                 SessionGroupDocument.class);
-        log.info("Assigned session '{}' to group '{}' tenantId='{}' projectId='{}' userId='{}'",
-                sessionId, groupName, tenantId, projectId, userId);
+        log.info(
+                "Assigned session '{}' to group '{}' tenantId='{}' projectId='{}' userId='{}'",
+                sessionId,
+                groupName,
+                tenantId,
+                projectId,
+                userId);
     }
 
     /** Removes a session from all of the user's groups in the project. */
     public void unassign(String tenantId, String projectId, String userId, String sessionId) {
         pullFromAll(tenantId, projectId, userId, sessionId);
-        log.info("Unassigned session '{}' tenantId='{}' projectId='{}' userId='{}'",
-                sessionId, tenantId, projectId, userId);
+        log.info(
+                "Unassigned session '{}' tenantId='{}' projectId='{}' userId='{}'",
+                sessionId,
+                tenantId,
+                projectId,
+                userId);
     }
 
     /**
@@ -154,14 +178,22 @@ public class SessionGroupService {
      * @return number of group documents that were modified
      */
     public long removeSessionFromProject(String tenantId, String projectId, String sessionId) {
-        long n = mongoTemplate.updateMulti(
-                new Query(Criteria.where("tenantId").is(tenantId)
-                        .and("projectId").is(projectId)),
-                new Update().pull("sessionIds", sessionId),
-                SessionGroupDocument.class).getModifiedCount();
+        long n = mongoTemplate
+                .updateMulti(
+                        new Query(Criteria.where("tenantId")
+                                .is(tenantId)
+                                .and("projectId")
+                                .is(projectId)),
+                        new Update().pull("sessionIds", sessionId),
+                        SessionGroupDocument.class)
+                .getModifiedCount();
         if (n > 0) {
-            log.info("Removed session '{}' from {} group(s) in tenantId='{}' projectId='{}'",
-                    sessionId, n, tenantId, projectId);
+            log.info(
+                    "Removed session '{}' from {} group(s) in tenantId='{}' projectId='{}'",
+                    sessionId,
+                    n,
+                    tenantId,
+                    projectId);
         }
         return n;
     }
@@ -173,18 +205,20 @@ public class SessionGroupService {
                 SessionGroupDocument.class);
     }
 
-    private SessionGroupDocument require(
-            String tenantId, String projectId, String userId, String name) {
-        return repository.findByTenantIdAndProjectIdAndUserIdAndName(tenantId, projectId, userId, name)
-                .orElseThrow(() -> new SessionGroupNotFoundException(
-                        "Session group '" + name + "' not found for user '" + userId
-                                + "' in project '" + projectId + "'"));
+    private SessionGroupDocument require(String tenantId, String projectId, String userId, String name) {
+        return repository
+                .findByTenantIdAndProjectIdAndUserIdAndName(tenantId, projectId, userId, name)
+                .orElseThrow(() -> new SessionGroupNotFoundException("Session group '" + name + "' not found for user '"
+                        + userId + "' in project '" + projectId + "'"));
     }
 
     private Query scopedQuery(String tenantId, String projectId, String userId) {
-        return new Query(Criteria.where("tenantId").is(tenantId)
-                .and("projectId").is(projectId)
-                .and("userId").is(userId));
+        return new Query(Criteria.where("tenantId")
+                .is(tenantId)
+                .and("projectId")
+                .is(projectId)
+                .and("userId")
+                .is(userId));
     }
 
     public static class SessionGroupAlreadyExistsException extends RuntimeException {

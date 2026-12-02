@@ -43,9 +43,8 @@ public class DemoCommand implements SlashCommand {
 
             Panel content = new Panel();
             content.setLayoutManager(new LinearLayout(com.googlecode.lanterna.gui2.Direction.VERTICAL));
-            content.addComponent(new Label(
-                    "JLine is paused. Lanterna owns the screen.\n"
-                            + "Press <Close> or Esc to return to the chat REPL."));
+            content.addComponent(new Label("JLine is paused. Lanterna owns the screen.\n"
+                    + "Press <Close> or Esc to return to the chat REPL."));
             content.addComponent(new Button("Close", window::close));
             window.setComponent(content);
 

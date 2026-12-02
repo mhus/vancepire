@@ -117,8 +117,7 @@ public final class ScratchpadPromptBlock {
             body.append(line);
         }
         if (notShown > 0) {
-            body.append("- … ").append(notShown)
-                    .append(" further slot(s) not shown — `scratchpad_list()`\n");
+            body.append("- … ").append(notShown).append(" further slot(s) not shown — `scratchpad_list()`\n");
         }
         // Parts were neutralized per line so the budget was measured on the
         // final text; wrap's own neutralize pass is idempotent and adds
@@ -150,9 +149,7 @@ public final class ScratchpadPromptBlock {
                 continue;
             }
             String content = slot.getContent() == null ? "" : slot.getContent();
-            bySlot.putIfAbsent(
-                    UntrustedContent.neutralize(title, TAG),
-                    UntrustedContent.neutralize(content, TAG));
+            bySlot.putIfAbsent(UntrustedContent.neutralize(title, TAG), UntrustedContent.neutralize(content, TAG));
         }
         return bySlot;
     }
@@ -169,9 +166,13 @@ public final class ScratchpadPromptBlock {
     private static boolean hasLineBreak(String s) {
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
-            if (c == '\n' || c == '\r' || c == '\f'
-                    || c == '\u000B' || c == '\u0085'
-                    || c == '\u2028' || c == '\u2029') {
+            if (c == '\n'
+                    || c == '\r'
+                    || c == '\f'
+                    || c == '\u000B'
+                    || c == '\u0085'
+                    || c == '\u2028'
+                    || c == '\u2029') {
                 return true;
             }
         }
@@ -191,7 +192,6 @@ public final class ScratchpadPromptBlock {
     }
 
     private static String hintLine(String title, String content) {
-        return "- `" + title + "` — " + content.length()
-                + " chars, read with `scratchpad_get('" + title + "')`\n";
+        return "- `" + title + "` — " + content.length() + " chars, read with `scratchpad_get('" + title + "')`\n";
     }
 }

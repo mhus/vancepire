@@ -1,10 +1,10 @@
 package de.mhus.vance.brain.skill;
 
 import de.mhus.vance.api.action.TriggerAction;
+import de.mhus.vance.api.action.TriggerKind;
 import de.mhus.vance.brain.action.ActionExecutorRegistry;
 import de.mhus.vance.brain.action.ActionResult;
 import de.mhus.vance.brain.action.TriggerContext;
-import de.mhus.vance.api.action.TriggerKind;
 import de.mhus.vance.brain.scheduling.LaneScheduler;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
@@ -66,9 +66,7 @@ public class SkillSpawnRunner {
      *     Runs on the child's lane, never on the caller's.
      */
     public String spawn(
-            ThinkProcessDocument parent,
-            ResolvedSkill skill,
-            Consumer<ThinkProcessDocument> childActivation) {
+            ThinkProcessDocument parent, ResolvedSkill skill, Consumer<ThinkProcessDocument> childActivation) {
         SkillRun run = skill.run();
         if (!run.spawns() || run.recipe() == null) {
             throw new SkillSpawnException(skill.name(), "skill does not declare run.target: spawn");
@@ -78,9 +76,9 @@ public class SkillSpawnRunner {
             String childName = skill.name() + "-" + index;
             ActionResult result = execute(parent, skill, childName);
             if (result.outcome().isFailure()) {
-                throw new SkillSpawnException(skill.name(),
-                        "recipe '" + run.recipe() + "' → " + result.outcome()
-                                + ": " + result.errorMessage());
+                throw new SkillSpawnException(
+                        skill.name(),
+                        "recipe '" + run.recipe() + "' → " + result.outcome() + ": " + result.errorMessage());
             }
             if (isAlreadyExists(result)) {
                 log.debug("Skill spawn name='{}' already taken — trying next index", childName);
@@ -88,22 +86,26 @@ public class SkillSpawnRunner {
             }
             String childId = result.spawnedId();
             if (childId == null || childId.isBlank()) {
-                throw new SkillSpawnException(skill.name(),
-                        "spawn returned " + result.outcome() + " without a process id");
+                throw new SkillSpawnException(
+                        skill.name(), "spawn returned " + result.outcome() + " without a process id");
             }
-            log.info("Skill spawn id='{}' name='{}' → child='{}' id='{}' recipe='{}' inherit='{}'",
-                    parent.getId(), skill.name(), childName, childId,
-                    run.recipe(), run.inherit());
+            log.info(
+                    "Skill spawn id='{}' name='{}' → child='{}' id='{}' recipe='{}' inherit='{}'",
+                    parent.getId(),
+                    skill.name(),
+                    childName,
+                    childId,
+                    run.recipe(),
+                    run.inherit());
             scheduleActivation(childId, childName, skill, childActivation);
             return childId;
         }
-        throw new SkillSpawnException(skill.name(),
-                "no free process name after " + MAX_NAME_ATTEMPTS + " attempts (base '"
-                        + skill.name() + "')");
+        throw new SkillSpawnException(
+                skill.name(),
+                "no free process name after " + MAX_NAME_ATTEMPTS + " attempts (base '" + skill.name() + "')");
     }
 
-    private ActionResult execute(
-            ThinkProcessDocument parent, ResolvedSkill skill, String childName) {
+    private ActionResult execute(ThinkProcessDocument parent, ResolvedSkill skill, String childName) {
         SkillRun run = skill.run();
         // No initialMessage: the executor would wrap it with the parent's
         // chat history and push it before the skill is on the child. The
@@ -133,8 +135,7 @@ public class SkillSpawnRunner {
         try {
             return actionRegistry.execute(action, ctx, TriggerKind.TOOL);
         } catch (RuntimeException e) {
-            throw new SkillSpawnException(skill.name(),
-                    "recipe '" + run.recipe() + "' → " + e, e);
+            throw new SkillSpawnException(skill.name(), "recipe '" + run.recipe() + "' → " + e, e);
         }
     }
 
@@ -145,15 +146,15 @@ public class SkillSpawnRunner {
      * task so the activation writes against current state.
      */
     private void scheduleActivation(
-            String childId,
-            String childName,
-            ResolvedSkill skill,
-            Consumer<ThinkProcessDocument> childActivation) {
+            String childId, String childName, ResolvedSkill skill, Consumer<ThinkProcessDocument> childActivation) {
         laneScheduler.submit(childId, () -> {
             ThinkProcessDocument child = thinkProcessService.findById(childId).orElse(null);
             if (child == null) {
-                log.warn("Skill spawn: child '{}' (id='{}') disappeared before activation "
-                        + "of skill '{}'", childName, childId, skill.name());
+                log.warn(
+                        "Skill spawn: child '{}' (id='{}') disappeared before activation " + "of skill '{}'",
+                        childName,
+                        childId,
+                        skill.name());
                 return;
             }
             try {
@@ -162,8 +163,12 @@ public class SkillSpawnRunner {
                 // The worker exists but has no skill and no task — it would
                 // sit idle forever. Loud log, and close it so it does not
                 // linger in the session listing as a mystery.
-                log.warn("Skill spawn: activating '{}' on child '{}' failed: {}",
-                        skill.name(), childName, e.toString(), e);
+                log.warn(
+                        "Skill spawn: activating '{}' on child '{}' failed: {}",
+                        skill.name(),
+                        childName,
+                        e.toString(),
+                        e);
                 closeOrphan(childId);
             }
         });
@@ -171,11 +176,9 @@ public class SkillSpawnRunner {
 
     private void closeOrphan(String childId) {
         try {
-            thinkProcessService.closeProcess(
-                    childId, de.mhus.vance.api.thinkprocess.CloseReason.ABANDONED);
+            thinkProcessService.closeProcess(childId, de.mhus.vance.api.thinkprocess.CloseReason.ABANDONED);
         } catch (RuntimeException e) {
-            log.warn("Skill spawn: could not close orphaned child id='{}': {}",
-                    childId, e.toString());
+            log.warn("Skill spawn: could not close orphaned child id='{}': {}", childId, e.toString());
         }
     }
 

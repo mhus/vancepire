@@ -67,8 +67,8 @@ public class DocumentHeaderParser {
         return false;
     }
 
-    public Optional<DocumentHeader> parseStream(
-            @Nullable String mimeType, @Nullable InputStream body) throws IOException {
+    public Optional<DocumentHeader> parseStream(@Nullable String mimeType, @Nullable InputStream body)
+            throws IOException {
         if (body == null) return Optional.empty();
         for (HeaderStrategy strategy : strategies) {
             if (strategy.supports(mimeType)) {

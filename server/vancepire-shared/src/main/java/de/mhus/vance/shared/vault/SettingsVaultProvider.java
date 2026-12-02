@@ -85,8 +85,7 @@ public class SettingsVaultProvider implements VaultProvider {
         // key names one of ours, so a reserved name is off-limits here just as it
         // is through {{secret:project:…}}.
         referenceKeyPolicy.requireReferenceReadable(key);
-        log.trace("Settings vault read: key='{}' tenant='{}' project='{}'",
-                key, scope.tenantId(), scope.projectId());
+        log.trace("Settings vault read: key='{}' tenant='{}' project='{}'", key, scope.tenantId(), scope.projectId());
         return settingService.getReferenceSecretCascade(
                 scope.tenantId(), scope.projectId(), /*thinkProcessId*/ null, key);
     }
@@ -95,17 +94,14 @@ public class SettingsVaultProvider implements VaultProvider {
     public void writeSecret(VaultBinding binding, VaultScope scope, String key, String value) {
         String projectId = scope.projectId();
         if (projectId == null || projectId.isBlank()) {
-            throw new VaultException(
-                    "settings vault: writing '" + key + "' requires a project scope — "
-                            + "a tenant-wide secret has to be set by a human in the settings editor");
+            throw new VaultException("settings vault: writing '" + key + "' requires a project scope — "
+                    + "a tenant-wide secret has to be set by a human in the settings editor");
         }
-        log.trace("Settings vault write: key='{}' tenant='{}' project='{}'",
-                key, scope.tenantId(), projectId);
+        log.trace("Settings vault write: key='{}' tenant='{}' project='{}'", key, scope.tenantId(), projectId);
         // HIDDEN: a vault secret exists to be resolved by the very agents and
         // scripts that write it (vault_secret_generate → {{secret:vault:…}}).
         // That is the use, so that is the type.
         settingService.setAgentSecret(
-                scope.tenantId(), SettingService.SCOPE_PROJECT, projectId, key,
-                value, SettingType.HIDDEN);
+                scope.tenantId(), SettingService.SCOPE_PROJECT, projectId, key, value, SettingType.HIDDEN);
     }
 }

@@ -62,8 +62,7 @@ public class SlashCompleter implements Completer {
             // descr shows the one-line description in JLine's menu view
             // when multiple completions are listed; complete=true so JLine
             // appends a space after the name (ready for arg input).
-            candidates.add(new Candidate(
-                    full, full, null, cmd.description(), null, null, true));
+            candidates.add(new Candidate(full, full, null, cmd.description(), null, null, true));
         }
     }
 

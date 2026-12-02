@@ -177,7 +177,8 @@ class PromptTemplateRendererTest {
 
     @Test
     void render_activeInboxBlock_rendersWhenMapPresent() {
-        String tpl = "{% if activeInbox is not null %}App: {{ activeInbox.app }}" + " @ {{ activeInbox.folder }}{% endif %}";
+        String tpl =
+                "{% if activeInbox is not null %}App: {{ activeInbox.app }}" + " @ {{ activeInbox.folder }}{% endif %}";
         Map<String, Object> ctx = Map.of("activeInbox", Map.of("app", "calendar", "folder", "calendars/q3"));
 
         assertThat(renderer.render(tpl, ctx)).isEqualTo("App: calendar @ calendars/q3");

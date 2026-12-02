@@ -5,9 +5,9 @@ import de.mhus.vance.api.slartibartfast.OutputSchemaType;
 import de.mhus.vance.api.slartibartfast.RecipeDraft;
 import de.mhus.vance.api.slartibartfast.ValidationCheck;
 import de.mhus.vance.brain.prompt.PromptTemplateException;
-import de.mhus.vance.brain.thinkengine.SystemPromptComposer;
 import de.mhus.vance.brain.recipe.RecipeLoader;
 import de.mhus.vance.brain.recipe.ResolvedRecipe;
+import de.mhus.vance.brain.thinkengine.SystemPromptComposer;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import java.io.IOException;
 import java.io.InputStream;
@@ -44,31 +44,30 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class MarvinArchitect implements SchemaArchitect {
 
-    public static final String RULE_MARVIN_RECIPE_SHAPE =
-            "marvin-recipe-shape";
-    public static final String RULE_MARVIN_PROMPT_PREFIX =
-            "marvin-recipe-prompt-prefix-present";
-    public static final String RULE_PROMPT_PREFIX_TEMPLATE_VALID =
-            "recipe-prompt-prefix-pebble-template-valid";
-    public static final String RULE_MARVIN_RECIPES_EXIST =
-            "marvin-recipe-available-recipes-exist";
-    public static final String RULE_MARVIN_POSTACTION_VARS =
-            "marvin-recipe-postaction-variables-valid";
+    public static final String RULE_MARVIN_RECIPE_SHAPE = "marvin-recipe-shape";
+    public static final String RULE_MARVIN_PROMPT_PREFIX = "marvin-recipe-prompt-prefix-present";
+    public static final String RULE_PROMPT_PREFIX_TEMPLATE_VALID = "recipe-prompt-prefix-pebble-template-valid";
+    public static final String RULE_MARVIN_RECIPES_EXIST = "marvin-recipe-available-recipes-exist";
+    public static final String RULE_MARVIN_POSTACTION_VARS = "marvin-recipe-postaction-variables-valid";
 
     /** Classpath location of the bundled Marvin recipe templates. */
     private static final String TEMPLATE_PREFIX =
             "vance-defaults/_vance/manuals/slartibartfast/marvin-architect/templates/";
 
     /** Whitelist of supported template IDs. */
-    private static final Set<String> SUPPORTED_TEMPLATE_IDS = Set.of(
-            "research-aggregate-write",
-            "doc-driven-chapters",
-            "decide-with-user-input");
+    private static final Set<String> SUPPORTED_TEMPLATE_IDS =
+            Set.of("research-aggregate-write", "doc-driven-chapters", "decide-with-user-input");
 
     /** Path segments that postAction args.path must NEVER target. */
     private static final List<String> RESERVED_PATH_PREFIXES = List.of(
-            "recipes/", "_user/", "_vance/", "_slart/", "_tenant/",
-            "_zaphod-drafts/", "_vogon-drafts/", "_marvin-drafts/");
+            "recipes/",
+            "_user/",
+            "_vance/",
+            "_slart/",
+            "_tenant/",
+            "_zaphod-drafts/",
+            "_vogon-drafts/",
+            "_marvin-drafts/");
 
     private final Map<String, String> templateSourceCache = new ConcurrentHashMap<>();
 
@@ -196,11 +195,8 @@ public class MarvinArchitect implements SchemaArchitect {
     }
 
     @Override
-    public void appendProposingContext(
-            StringBuilder sb, ArchitectState state,
-            List<ResolvedRecipe> availableRecipes) {
-        sb.append("Available sub-recipes in the project (excluding "
-                + "your own _slart/* generated bucket):\n");
+    public void appendProposingContext(StringBuilder sb, ArchitectState state, List<ResolvedRecipe> availableRecipes) {
+        sb.append("Available sub-recipes in the project (excluding " + "your own _slart/* generated bucket):\n");
         if (availableRecipes.isEmpty()) {
             sb.append("  (none)\n\n")
                     .append("Because there are NO project sub-recipes:\n")
@@ -209,8 +205,10 @@ public class MarvinArchitect implements SchemaArchitect {
                             + "via PROCEED_TO_CONCLUDE without CALL_RECIPE.\n");
         } else {
             for (ResolvedRecipe r : availableRecipes) {
-                sb.append("  - ").append(r.name())
-                        .append(" [engine=").append(r.engine())
+                sb.append("  - ")
+                        .append(r.name())
+                        .append(" [engine=")
+                        .append(r.engine())
                         .append("]: ")
                         .append(abbrev(r.description(), 100))
                         .append("\n");
@@ -229,12 +227,15 @@ public class MarvinArchitect implements SchemaArchitect {
 
     @Override
     public @Nullable ValidationCheck validateDraftShape(
-            RecipeDraft draft, Map<String, Object> recipeMap,
-            ThinkProcessDocument process, List<ValidationCheck> report) {
+            RecipeDraft draft,
+            Map<String, Object> recipeMap,
+            ThinkProcessDocument process,
+            List<ValidationCheck> report) {
         Object pp = recipeMap.get("promptPrefix");
         if (!(pp instanceof String ppStr) || ppStr.isBlank()) {
             ValidationCheck v = ValidationCheck.builder()
-                    .rule(RULE_MARVIN_PROMPT_PREFIX).passed(false)
+                    .rule(RULE_MARVIN_PROMPT_PREFIX)
+                    .passed(false)
                     .message("MARVIN_RECIPE must declare a non-blank "
                             + "top-level 'promptPrefix' (narrative goal "
                             + "context for the root worker)")
@@ -243,21 +244,23 @@ public class MarvinArchitect implements SchemaArchitect {
             return v;
         }
         report.add(ValidationCheck.builder()
-                .rule(RULE_MARVIN_PROMPT_PREFIX).passed(true)
-                .message("promptPrefix present (" + ppStr.length()
-                        + " chars)").build());
+                .rule(RULE_MARVIN_PROMPT_PREFIX)
+                .passed(true)
+                .message("promptPrefix present (" + ppStr.length() + " chars)")
+                .build());
 
         try {
             composer.compile(ppStr);
             report.add(ValidationCheck.builder()
-                    .rule(RULE_PROMPT_PREFIX_TEMPLATE_VALID).passed(true)
+                    .rule(RULE_PROMPT_PREFIX_TEMPLATE_VALID)
+                    .passed(true)
                     .message("promptPrefix is a valid Pebble template")
                     .build());
         } catch (PromptTemplateException e) {
             ValidationCheck v = ValidationCheck.builder()
-                    .rule(RULE_PROMPT_PREFIX_TEMPLATE_VALID).passed(false)
-                    .message("promptPrefix is not a valid Pebble template: "
-                            + e.getMessage())
+                    .rule(RULE_PROMPT_PREFIX_TEMPLATE_VALID)
+                    .passed(false)
+                    .message("promptPrefix is not a valid Pebble template: " + e.getMessage())
                     .build();
             report.add(v);
             return v;
@@ -266,15 +269,18 @@ public class MarvinArchitect implements SchemaArchitect {
         Object params = recipeMap.get("params");
         if (!(params instanceof Map<?, ?>)) {
             ValidationCheck v = ValidationCheck.builder()
-                    .rule(RULE_MARVIN_RECIPE_SHAPE).passed(false)
+                    .rule(RULE_MARVIN_RECIPE_SHAPE)
+                    .passed(false)
                     .message("MARVIN_RECIPE must declare a 'params' map")
                     .build();
             report.add(v);
             return v;
         }
         report.add(ValidationCheck.builder()
-                .rule(RULE_MARVIN_RECIPE_SHAPE).passed(true)
-                .message("params block present").build());
+                .rule(RULE_MARVIN_RECIPE_SHAPE)
+                .passed(true)
+                .message("params block present")
+                .build());
 
         // Validate Pebble template variables embedded in the prompt
         // (postActions blocks reference {{ node.result }} etc.).
@@ -283,27 +289,34 @@ public class MarvinArchitect implements SchemaArchitect {
         if (!postActionVarCheck.isPassed()) return postActionVarCheck;
 
         @SuppressWarnings("unchecked")
-        ValidationCheck recipeCheck = checkAvailableRecipes(
-                (Map<String, Object>) params, process);
+        ValidationCheck recipeCheck = checkAvailableRecipes((Map<String, Object>) params, process);
         report.add(recipeCheck);
         return recipeCheck.isPassed() ? null : recipeCheck;
     }
 
     private static ValidationCheck checkPostActionVariables(String promptPrefix) {
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile(
-                "\\{\\{\\s*([A-Za-z_][A-Za-z0-9_]*)"
-                        + "(?:\\.[A-Za-z_][A-Za-z0-9_]*)*"
-                        + "(?:\\s*\\|\\s*[A-Za-z_][A-Za-z0-9_]*)?"
-                        + "\\s*\\}\\}");
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\\{\\{\\s*([A-Za-z_][A-Za-z0-9_]*)"
+                + "(?:\\.[A-Za-z_][A-Za-z0-9_]*)*"
+                + "(?:\\s*\\|\\s*[A-Za-z_][A-Za-z0-9_]*)?"
+                + "\\s*\\}\\}");
         java.util.regex.Matcher m = p.matcher(promptPrefix);
         Set<String> allowedRoots = Set.of(
-                "node", "result", "process", "item",
-                "tier", "model", "provider", "mode", "profile",
-                "recipe", "engine", "lang", "params");
+                "node",
+                "result",
+                "process",
+                "item",
+                "tier",
+                "model",
+                "provider",
+                "mode",
+                "profile",
+                "recipe",
+                "engine",
+                "lang",
+                "params");
         Set<String> bad = new LinkedHashSet<>();
         Map<String, String> badFullRef = new LinkedHashMap<>();
-        java.util.regex.Pattern fullRefP = java.util.regex.Pattern.compile(
-                "\\{\\{\\s*([A-Za-z_][A-Za-z0-9_.]*)");
+        java.util.regex.Pattern fullRefP = java.util.regex.Pattern.compile("\\{\\{\\s*([A-Za-z_][A-Za-z0-9_.]*)");
         while (m.find()) {
             String root = m.group(1);
             if (!allowedRoots.contains(root)) {
@@ -315,12 +328,12 @@ public class MarvinArchitect implements SchemaArchitect {
         }
         if (bad.isEmpty()) {
             return ValidationCheck.builder()
-                    .rule(RULE_MARVIN_POSTACTION_VARS).passed(true)
+                    .rule(RULE_MARVIN_POSTACTION_VARS)
+                    .passed(true)
                     .message("template variables look ok")
                     .build();
         }
-        StringBuilder msg = new StringBuilder(
-                "promptPrefix references unknown template root(s): ");
+        StringBuilder msg = new StringBuilder("promptPrefix references unknown template root(s): ");
         boolean first = true;
         for (String r : bad) {
             if (!first) msg.append(", ");
@@ -332,7 +345,8 @@ public class MarvinArchitect implements SchemaArchitect {
                 + "process.recipe.<x>, aggregate.<x>, worker.<x> "
                 + "(do not exist).");
         return ValidationCheck.builder()
-                .rule(RULE_MARVIN_POSTACTION_VARS).passed(false)
+                .rule(RULE_MARVIN_POSTACTION_VARS)
+                .passed(false)
                 .message(msg.toString())
                 .build();
     }
@@ -341,8 +355,7 @@ public class MarvinArchitect implements SchemaArchitect {
     public String recoveryHintTail(ThinkProcessDocument process) {
         List<String> available = listAvailableRecipeNames(process);
         StringBuilder sb = new StringBuilder();
-        sb.append("\nValid recipe names for params.availableRecipes "
-                + "(use ONLY these, never invent): ");
+        sb.append("\nValid recipe names for params.availableRecipes " + "(use ONLY these, never invent): ");
         if (available.isEmpty()) {
             sb.append("(none — leave availableRecipes empty).\n");
         } else {
@@ -352,12 +365,12 @@ public class MarvinArchitect implements SchemaArchitect {
         return sb.toString();
     }
 
-    private ValidationCheck checkAvailableRecipes(
-            Map<String, Object> params, ThinkProcessDocument process) {
+    private ValidationCheck checkAvailableRecipes(Map<String, Object> params, ThinkProcessDocument process) {
         List<String> declared = readStringList(params.get("availableRecipes"));
         if (declared.isEmpty()) {
             return ValidationCheck.builder()
-                    .rule(RULE_MARVIN_RECIPES_EXIST).passed(true)
+                    .rule(RULE_MARVIN_RECIPES_EXIST)
+                    .passed(true)
                     .message("availableRecipes is empty — no names to validate")
                     .build();
         }
@@ -365,16 +378,14 @@ public class MarvinArchitect implements SchemaArchitect {
         Set<String> available = new LinkedHashSet<>();
         Map<String, String> engineOfRecipe = new LinkedHashMap<>();
         try {
-            for (ResolvedRecipe r : recipeLoader.listAll(
-                    process.getTenantId(), process.getProjectId())) {
+            for (ResolvedRecipe r : recipeLoader.listAll(process.getTenantId(), process.getProjectId())) {
                 if (!r.name().startsWith("_slart/")) {
                     available.add(r.name());
                     engineOfRecipe.put(r.name(), r.engine());
                 }
             }
         } catch (RuntimeException e) {
-            log.warn("Slartibartfast id='{}' VALIDATING failed listing recipes: {}",
-                    process.getId(), e.toString());
+            log.warn("Slartibartfast id='{}' VALIDATING failed listing recipes: {}", process.getId(), e.toString());
         }
 
         List<String> unknown = new ArrayList<>();
@@ -400,44 +411,43 @@ public class MarvinArchitect implements SchemaArchitect {
             StringBuilder msg = new StringBuilder();
             if (!unknown.isEmpty()) {
                 msg.append("recipe(s) not found in project: ")
-                        .append(String.join(", ", unknown)).append(". ");
+                        .append(String.join(", ", unknown))
+                        .append(". ");
             }
             if (!dupes.isEmpty()) {
                 msg.append("duplicate name(s) in availableRecipes: ")
-                        .append(String.join(", ", dupes)).append(". ");
+                        .append(String.join(", ", dupes))
+                        .append(". ");
             }
             if (!marvinTargets.isEmpty()) {
-                msg.append("recipe(s) use engine=marvin (not allowed as "
-                                + "CALL_RECIPE target in v1): ")
-                        .append(String.join(", ", marvinTargets)).append(". ");
+                msg.append("recipe(s) use engine=marvin (not allowed as " + "CALL_RECIPE target in v1): ")
+                        .append(String.join(", ", marvinTargets))
+                        .append(". ");
             }
             if (available.isEmpty()) {
-                msg.append("Project has no available recipes — set "
-                        + "availableRecipes to []. ");
+                msg.append("Project has no available recipes — set " + "availableRecipes to []. ");
             } else {
-                msg.append("Available: ")
-                        .append(String.join(", ", available)).append(".");
+                msg.append("Available: ").append(String.join(", ", available)).append(".");
             }
             return ValidationCheck.builder()
-                    .rule(RULE_MARVIN_RECIPES_EXIST).passed(false)
+                    .rule(RULE_MARVIN_RECIPES_EXIST)
+                    .passed(false)
                     .message(msg.toString().trim())
                     .build();
         }
 
         return ValidationCheck.builder()
-                .rule(RULE_MARVIN_RECIPES_EXIST).passed(true)
-                .message("all " + declared.size()
-                        + " recipe name(s) resolve to non-marvin project recipes")
+                .rule(RULE_MARVIN_RECIPES_EXIST)
+                .passed(true)
+                .message("all " + declared.size() + " recipe name(s) resolve to non-marvin project recipes")
                 .build();
     }
 
     private List<String> listAvailableRecipeNames(ThinkProcessDocument process) {
         try {
             List<String> names = new ArrayList<>();
-            for (ResolvedRecipe r : recipeLoader.listAll(
-                    process.getTenantId(), process.getProjectId())) {
-                if (!r.name().startsWith("_slart/")
-                        && !"marvin".equalsIgnoreCase(r.engine())) {
+            for (ResolvedRecipe r : recipeLoader.listAll(process.getTenantId(), process.getProjectId())) {
+                if (!r.name().startsWith("_slart/") && !"marvin".equalsIgnoreCase(r.engine())) {
                     names.add(r.name());
                 }
             }
@@ -471,13 +481,11 @@ public class MarvinArchitect implements SchemaArchitect {
     public String extractRecipeName(Map<String, Object> jsonRoot) {
         Object paramsObj = jsonRoot.get("params");
         if (!(paramsObj instanceof Map<?, ?> paramsRaw)) {
-            throw new IllegalArgumentException(
-                    "required field 'params' missing or not an object");
+            throw new IllegalArgumentException("required field 'params' missing or not an object");
         }
         Object n = paramsRaw.get("name");
         if (!(n instanceof String name) || name.isBlank()) {
-            throw new IllegalArgumentException(
-                    "required field 'params.name' missing or blank");
+            throw new IllegalArgumentException("required field 'params.name' missing or blank");
         }
         return name;
     }
@@ -485,23 +493,19 @@ public class MarvinArchitect implements SchemaArchitect {
     @Override
     public String extractRecipeYaml(Map<String, Object> jsonRoot) {
         Object templateIdObj = jsonRoot.get("templateId");
-        if (!(templateIdObj instanceof String templateId)
-                || templateId.isBlank()) {
+        if (!(templateIdObj instanceof String templateId) || templateId.isBlank()) {
             throw new IllegalArgumentException(
-                    "required field 'templateId' missing or blank. "
-                            + "Pick one of: " + SUPPORTED_TEMPLATE_IDS);
+                    "required field 'templateId' missing or blank. " + "Pick one of: " + SUPPORTED_TEMPLATE_IDS);
         }
         String tplId = templateId.trim();
         if (!SUPPORTED_TEMPLATE_IDS.contains(tplId)) {
             throw new IllegalArgumentException(
-                    "templateId '" + tplId + "' is not supported. "
-                            + "Pick one of: " + SUPPORTED_TEMPLATE_IDS);
+                    "templateId '" + tplId + "' is not supported. " + "Pick one of: " + SUPPORTED_TEMPLATE_IDS);
         }
 
         Object paramsObj = jsonRoot.get("params");
         if (!(paramsObj instanceof Map<?, ?> paramsRaw)) {
-            throw new IllegalArgumentException(
-                    "required field 'params' missing or not an object");
+            throw new IllegalArgumentException("required field 'params' missing or not an object");
         }
         @SuppressWarnings("unchecked")
         Map<String, Object> params = (Map<String, Object>) paramsRaw;
@@ -513,36 +517,26 @@ public class MarvinArchitect implements SchemaArchitect {
         validateAvailableRecipesShape(params);
 
         switch (tplId) {
-            case "research-aggregate-write" ->
-                    validateResearchAggregateWriteParams(params);
-            case "doc-driven-chapters" ->
-                    validateDocDrivenChaptersParams(params);
-            case "decide-with-user-input" ->
-                    validateDecideWithUserInputParams(params);
-            default ->
-                    throw new IllegalArgumentException(
-                            "no validator wired for templateId '" + tplId + "'");
+            case "research-aggregate-write" -> validateResearchAggregateWriteParams(params);
+            case "doc-driven-chapters" -> validateDocDrivenChaptersParams(params);
+            case "decide-with-user-input" -> validateDecideWithUserInputParams(params);
+            default -> throw new IllegalArgumentException("no validator wired for templateId '" + tplId + "'");
         }
 
         String templateSource = loadTemplate(tplId);
         Map<String, Object> renderCtx = new LinkedHashMap<>();
         renderCtx.put("params", params);
         try {
-            io.pebbletemplates.pebble.template.PebbleTemplate compiled =
-                    templateEngine.getTemplate(templateSource);
-            java.io.StringWriter out =
-                    new java.io.StringWriter(templateSource.length() + 256);
+            io.pebbletemplates.pebble.template.PebbleTemplate compiled = templateEngine.getTemplate(templateSource);
+            java.io.StringWriter out = new java.io.StringWriter(templateSource.length() + 256);
             compiled.evaluate(out, renderCtx);
             String yaml = out.toString();
             if (yaml.isBlank()) {
-                throw new IllegalStateException(
-                        "template '" + tplId + "' rendered to empty output");
+                throw new IllegalStateException("template '" + tplId + "' rendered to empty output");
             }
             return yaml;
-        } catch (io.pebbletemplates.pebble.error.PebbleException
-                | java.io.IOException e) {
-            throw new IllegalStateException(
-                    "template '" + tplId + "' render failed: " + e.getMessage(), e);
+        } catch (io.pebbletemplates.pebble.error.PebbleException | java.io.IOException e) {
+            throw new IllegalStateException("template '" + tplId + "' render failed: " + e.getMessage(), e);
         }
     }
 
@@ -555,58 +549,47 @@ public class MarvinArchitect implements SchemaArchitect {
             return;
         }
         if (!(ar instanceof List<?> list)) {
-            throw new IllegalArgumentException(
-                    "params.availableRecipes must be a list of recipe names");
+            throw new IllegalArgumentException("params.availableRecipes must be a list of recipe names");
         }
         for (int i = 0; i < list.size(); i++) {
             if (!(list.get(i) instanceof String s) || s.isBlank()) {
-                throw new IllegalArgumentException(
-                        "params.availableRecipes[" + i + "] must be a non-blank string");
+                throw new IllegalArgumentException("params.availableRecipes[" + i + "] must be a non-blank string");
             }
         }
     }
 
     @SuppressWarnings("unchecked")
-    private static void validateResearchAggregateWriteParams(
-            Map<String, Object> params) {
+    private static void validateResearchAggregateWriteParams(Map<String, Object> params) {
         requireNonBlankString(params, "synthesisPrompt");
         requireNonBlankString(params, "outputPathTpl");
         checkReservedPath(params, "outputPathTpl");
 
         Object aspectsObj = params.get("aspects");
-        if (!(aspectsObj instanceof List<?> aspectsList)
-                || aspectsList.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "params.aspects must be a non-empty list of "
-                            + "{role, goal} objects");
+        if (!(aspectsObj instanceof List<?> aspectsList) || aspectsList.isEmpty()) {
+            throw new IllegalArgumentException("params.aspects must be a non-empty list of " + "{role, goal} objects");
         }
         if (aspectsList.size() > 10) {
             throw new IllegalArgumentException(
-                    "params.aspects has " + aspectsList.size()
-                            + " entries — keep it to 2-7 (10 is the hard cap)");
+                    "params.aspects has " + aspectsList.size() + " entries — keep it to 2-7 (10 is the hard cap)");
         }
         for (int i = 0; i < aspectsList.size(); i++) {
             Object a = aspectsList.get(i);
             if (!(a instanceof Map<?, ?> aMap)) {
                 throw new IllegalArgumentException(
-                        "params.aspects[" + i + "] is not an object — "
-                                + "every aspect must be {role, goal}");
+                        "params.aspects[" + i + "] is not an object — " + "every aspect must be {role, goal}");
             }
             Object role = aMap.get("role");
             Object goal = aMap.get("goal");
             if (!(role instanceof String rs) || rs.isBlank()) {
-                throw new IllegalArgumentException(
-                        "params.aspects[" + i + "].role missing or blank");
+                throw new IllegalArgumentException("params.aspects[" + i + "].role missing or blank");
             }
             if (!(goal instanceof String gs) || gs.isBlank()) {
-                throw new IllegalArgumentException(
-                        "params.aspects[" + i + "].goal missing or blank");
+                throw new IllegalArgumentException("params.aspects[" + i + "].goal missing or blank");
             }
         }
     }
 
-    private static void validateDocDrivenChaptersParams(
-            Map<String, Object> params) {
+    private static void validateDocDrivenChaptersParams(Map<String, Object> params) {
         requireNonBlankString(params, "outlinePrompt");
         requireNonBlankString(params, "outlinePath");
         requireNonBlankString(params, "chaptersDir");
@@ -624,8 +607,7 @@ public class MarvinArchitect implements SchemaArchitect {
     }
 
     @SuppressWarnings("unchecked")
-    private static void validateDecideWithUserInputParams(
-            Map<String, Object> params) {
+    private static void validateDecideWithUserInputParams(Map<String, Object> params) {
         requireNonBlankString(params, "decisionPrompt");
         requireNonBlankString(params, "outputPathTpl");
         checkReservedPath(params, "outputPathTpl");
@@ -633,13 +615,11 @@ public class MarvinArchitect implements SchemaArchitect {
         Object qObj = params.get("questions");
         if (!(qObj instanceof List<?> qList) || qList.isEmpty()) {
             throw new IllegalArgumentException(
-                    "params.questions must be a non-empty list of "
-                            + "{title, body, type, ...} objects");
+                    "params.questions must be a non-empty list of " + "{title, body, type, ...} objects");
         }
         if (qList.size() > 10) {
             throw new IllegalArgumentException(
-                    "params.questions has " + qList.size()
-                            + " entries — keep it to 1-7 (10 is the hard cap)");
+                    "params.questions has " + qList.size() + " entries — keep it to 1-7 (10 is the hard cap)");
         }
         Set<String> validTypes = Set.of("DECISION", "FEEDBACK", "APPROVAL");
         Set<String> validCrit = Set.of("LOW", "NORMAL", "HIGH", "URGENT");
@@ -647,32 +627,25 @@ public class MarvinArchitect implements SchemaArchitect {
             Object q = qList.get(i);
             if (!(q instanceof Map<?, ?> qMap)) {
                 throw new IllegalArgumentException(
-                        "params.questions[" + i + "] must be an object "
-                                + "with title + body");
+                        "params.questions[" + i + "] must be an object " + "with title + body");
             }
             Object title = qMap.get("title");
             Object body = qMap.get("body");
             if (!(title instanceof String ts) || ts.isBlank()) {
-                throw new IllegalArgumentException(
-                        "params.questions[" + i + "].title missing or blank");
+                throw new IllegalArgumentException("params.questions[" + i + "].title missing or blank");
             }
             if (!(body instanceof String bs) || bs.isBlank()) {
-                throw new IllegalArgumentException(
-                        "params.questions[" + i + "].body missing or blank");
+                throw new IllegalArgumentException("params.questions[" + i + "].body missing or blank");
             }
             Object type = qMap.get("type");
-            if (type instanceof String tsv && !tsv.isBlank()
-                    && !validTypes.contains(tsv)) {
+            if (type instanceof String tsv && !tsv.isBlank() && !validTypes.contains(tsv)) {
                 throw new IllegalArgumentException(
-                        "params.questions[" + i + "].type '" + tsv
-                                + "' invalid — pick one of " + validTypes);
+                        "params.questions[" + i + "].type '" + tsv + "' invalid — pick one of " + validTypes);
             }
             Object crit = qMap.get("criticality");
-            if (crit instanceof String cs && !cs.isBlank()
-                    && !validCrit.contains(cs)) {
+            if (crit instanceof String cs && !cs.isBlank() && !validCrit.contains(cs)) {
                 throw new IllegalArgumentException(
-                        "params.questions[" + i + "].criticality '" + cs
-                                + "' invalid — pick one of " + validCrit);
+                        "params.questions[" + i + "].criticality '" + cs + "' invalid — pick one of " + validCrit);
             }
         }
     }
@@ -683,27 +656,23 @@ public class MarvinArchitect implements SchemaArchitect {
         String path = s.trim();
         for (String reserved : RESERVED_PATH_PREFIXES) {
             if (path.startsWith(reserved)) {
-                throw new IllegalArgumentException(
-                        "params." + key + " '" + path
-                                + "' starts with reserved prefix '"
-                                + reserved + "'. Use research/, essays/, "
-                                + "decisions/, reports/, documents/ instead.");
+                throw new IllegalArgumentException("params." + key + " '" + path
+                        + "' starts with reserved prefix '"
+                        + reserved + "'. Use research/, essays/, "
+                        + "decisions/, reports/, documents/ instead.");
             }
         }
     }
 
-    private static void requireNonBlankString(
-            Map<String, Object> params, String key) {
+    private static void requireNonBlankString(Map<String, Object> params, String key) {
         Object v = params.get(key);
         if (!(v instanceof String s) || s.isBlank()) {
-            throw new IllegalArgumentException(
-                    "params." + key + " missing or blank");
+            throw new IllegalArgumentException("params." + key + " missing or blank");
         }
     }
 
     private String loadTemplate(String templateId) {
-        return templateSourceCache.computeIfAbsent(
-                templateId, this::loadTemplateImpl);
+        return templateSourceCache.computeIfAbsent(templateId, this::loadTemplateImpl);
     }
 
     private String loadTemplateImpl(String templateId) {
@@ -713,9 +682,8 @@ public class MarvinArchitect implements SchemaArchitect {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new IllegalStateException(
-                    "Marvin template '" + templateId
-                            + "' could not be loaded from '" + path
-                            + "': " + e.getMessage(), e);
+                    "Marvin template '" + templateId + "' could not be loaded from '" + path + "': " + e.getMessage(),
+                    e);
         }
     }
 }

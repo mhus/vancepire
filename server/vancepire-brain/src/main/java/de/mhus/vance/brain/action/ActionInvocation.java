@@ -10,10 +10,7 @@ import de.mhus.vance.api.action.TriggerKind;
  * <p>Parametrised on the concrete {@link TriggerAction} subtype so
  * executors can declare their input type without an unchecked cast.
  */
-public record ActionInvocation<A extends TriggerAction>(
-        A action,
-        TriggerContext context,
-        TriggerKind triggerKind) {
+public record ActionInvocation<A extends TriggerAction>(A action, TriggerContext context, TriggerKind triggerKind) {
 
     public ActionInvocation {
         if (action == null) {

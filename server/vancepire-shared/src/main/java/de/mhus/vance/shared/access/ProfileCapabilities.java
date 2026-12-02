@@ -22,14 +22,9 @@ package de.mhus.vance.shared.access;
  *       carry the {@code forwardedBy} envelope tag (eddie-as-client).</li>
  * </ul>
  */
-public record ProfileCapabilities(
-        boolean clientToolsEnabled,
-        boolean canMediate,
-        boolean forwardingTagsExpected) {
+public record ProfileCapabilities(boolean clientToolsEnabled, boolean canMediate, boolean forwardingTagsExpected) {
 
     /** Most restrictive default — used for unknown / future profiles. */
     public static final ProfileCapabilities RESTRICTIVE = new ProfileCapabilities(
-            /*clientToolsEnabled=*/ false,
-            /*canMediate=*/ false,
-            /*forwardingTagsExpected=*/ false);
+            /*clientToolsEnabled=*/ false, /*canMediate=*/ false, /*forwardingTagsExpected=*/ false);
 }

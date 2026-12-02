@@ -66,6 +66,7 @@ public class WindowTitleService {
     private static final String GLYPH_BUSY_OFF = "○";
     /** Shown when the expanded title would degrade to nothing more than the glyph. */
     private static final String FALLBACK_LABEL = "[vance]";
+
     private static final long BLINK_INTERVAL_MS = 500;
 
     private final FootConfig config;
@@ -86,18 +87,16 @@ public class WindowTitleService {
         this(config, busy, WindowTitleService::writeToStdout, () -> System.console() != null, true);
     }
 
-    WindowTitleService(FootConfig config,
-                       BusyIndicator busy,
-                       Consumer<String> writer,
-                       BooleanSupplier ttyCheck) {
+    WindowTitleService(FootConfig config, BusyIndicator busy, Consumer<String> writer, BooleanSupplier ttyCheck) {
         this(config, busy, writer, ttyCheck, false);
     }
 
-    private WindowTitleService(FootConfig config,
-                               BusyIndicator busy,
-                               Consumer<String> writer,
-                               BooleanSupplier ttyCheck,
-                               boolean startBlinker) {
+    private WindowTitleService(
+            FootConfig config,
+            BusyIndicator busy,
+            Consumer<String> writer,
+            BooleanSupplier ttyCheck,
+            boolean startBlinker) {
         this.config = config;
         this.busy = busy;
         this.writer = writer;
@@ -108,8 +107,7 @@ public class WindowTitleService {
                 th.setDaemon(true);
                 return th;
             });
-            exec.scheduleAtFixedRate(this::tick,
-                    BLINK_INTERVAL_MS, BLINK_INTERVAL_MS, TimeUnit.MILLISECONDS);
+            exec.scheduleAtFixedRate(this::tick, BLINK_INTERVAL_MS, BLINK_INTERVAL_MS, TimeUnit.MILLISECONDS);
             this.blinker = exec;
         } else {
             this.blinker = null;
@@ -172,8 +170,7 @@ public class WindowTitleService {
         String s = session.get();
         String c = connection.get();
         String g = glyph.get();
-        String title = fmt
-                .replace("{glyph}", g)
+        String title = fmt.replace("{glyph}", g)
                 .replace("{session}", s == null ? "" : s.strip())
                 .replace("{connection}", c == null ? "" : c.strip())
                 .replace("{ide}", ideAttached.get() ? "[ide]" : "");

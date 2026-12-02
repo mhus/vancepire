@@ -10,8 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.mhus.vance.brain.permission.SecurityContextFactory;
-import de.mhus.vance.shared.inbox.MaximegalonService;
 import de.mhus.vance.shared.document.DocumentService;
+import de.mhus.vance.shared.inbox.MaximegalonService;
 import de.mhus.vance.shared.permission.Action;
 import de.mhus.vance.shared.permission.PermissionService;
 import de.mhus.vance.shared.permission.Resource;
@@ -32,22 +32,20 @@ class InboxPostToolTest {
     private final DocumentService documentService = mock(DocumentService.class);
     private final PermissionService permissionService = mock(PermissionService.class);
     private final SecurityContextFactory contextFactory = mock(SecurityContextFactory.class);
-    private final InboxPostTool tool = new InboxPostTool(
-            inboxItemService, documentService, permissionService, contextFactory);
+    private final InboxPostTool tool =
+            new InboxPostTool(inboxItemService, documentService, permissionService, contextFactory);
 
     @Test
     void deliveryToUnauthorizedUser_throws_andNeverCreates() {
         SecurityContext subject = SecurityContext.user("alice", "acme", List.of());
         when(contextFactory.forToolSubject("acme", "alice")).thenReturn(subject);
-        doThrow(new RuntimeException("not permitted")).when(permissionService).enforce(
-                eq(subject),
-                eq(new Resource.InboxItem("acme", null, "bob")),
-                eq(Action.WRITE));
+        doThrow(new RuntimeException("not permitted"))
+                .when(permissionService)
+                .enforce(eq(subject), eq(new Resource.InboxItem("acme", null, "bob")), eq(Action.WRITE));
 
         ToolInvocationContext ctx = new ToolInvocationContext("acme", "proj", "sess", "proc", "alice");
 
-        assertThatThrownBy(() -> tool.invoke(
-                Map.of("targetUserId", "bob", "type", "INFO", "title", "hi"), ctx))
+        assertThatThrownBy(() -> tool.invoke(Map.of("targetUserId", "bob", "type", "INFO", "title", "hi"), ctx))
                 .isInstanceOf(RuntimeException.class);
         verify(inboxItemService, never()).create(any());
     }

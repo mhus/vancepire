@@ -393,11 +393,11 @@ public class TrillianSessionBootstrapper {
             // — which is the point of not deriving the display name from
             // the account on the fly.
             UserDocument trillian = userService.createServiceAccount(
-                        controlSession.getTenantId(),
-                        trillianName,
-                        /*passwordHash*/ null,
-                        /*title*/ "Trillian " + accountSuffix(trillianName),
-                        /*email*/ null);
+                    controlSession.getTenantId(),
+                    trillianName,
+                    /*passwordHash*/ null,
+                    /*title*/ "Trillian " + accountSuffix(trillianName),
+                    /*email*/ null);
             recordAccount(controlProcess.getId(), trillianName);
             log.info(
                     "Minted Trillian service-account '{}' id='{}' for control session '{}'",

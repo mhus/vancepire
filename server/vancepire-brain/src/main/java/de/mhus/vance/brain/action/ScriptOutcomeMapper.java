@@ -51,8 +51,7 @@ public final class ScriptOutcomeMapper {
         return ActionResult.failure(
                 ActionOutcome.TECHNICAL_ERROR,
                 "non-serializable script return type: " + value.getClass().getName(),
-                Map.of("error",
-                        "non-serializable-return:" + value.getClass().getSimpleName()));
+                Map.of("error", "non-serializable-return:" + value.getClass().getSimpleName()));
     }
 
     /**
@@ -63,26 +62,23 @@ public final class ScriptOutcomeMapper {
      */
     public static ActionResult mapException(ScriptExecutionException e) {
         return switch (e.errorClass()) {
-            case GUEST_EXCEPTION -> ActionResult.failure(
-                    ActionOutcome.BUSINESS_ERROR,
-                    e.getMessage(),
-                    Map.of("error", safe(e.getMessage())));
-            case TIMEOUT -> ActionResult.failure(
-                    ActionOutcome.TIMEOUT,
-                    "script wall-clock timeout",
-                    Map.of("error", "timeout"));
-            case RESOURCE_EXHAUSTED -> ActionResult.failure(
-                    ActionOutcome.TECHNICAL_ERROR,
-                    "script resource limit exceeded: " + e.getMessage(),
-                    Map.of("error", "resource_exhausted"));
-            case CANCELLED -> ActionResult.failure(
-                    ActionOutcome.CANCELLED,
-                    "script cancelled",
-                    Map.of("error", "cancelled"));
-            case HOST_EXCEPTION, INVALID_HEADER, MISSING_CAPABILITY -> ActionResult.failure(
-                    ActionOutcome.TECHNICAL_ERROR,
-                    e.errorClass().name() + ": " + e.getMessage(),
-                    Map.of("error", e.errorClass().name().toLowerCase()));
+            case GUEST_EXCEPTION ->
+                ActionResult.failure(
+                        ActionOutcome.BUSINESS_ERROR, e.getMessage(), Map.of("error", safe(e.getMessage())));
+            case TIMEOUT ->
+                ActionResult.failure(ActionOutcome.TIMEOUT, "script wall-clock timeout", Map.of("error", "timeout"));
+            case RESOURCE_EXHAUSTED ->
+                ActionResult.failure(
+                        ActionOutcome.TECHNICAL_ERROR,
+                        "script resource limit exceeded: " + e.getMessage(),
+                        Map.of("error", "resource_exhausted"));
+            case CANCELLED ->
+                ActionResult.failure(ActionOutcome.CANCELLED, "script cancelled", Map.of("error", "cancelled"));
+            case HOST_EXCEPTION, INVALID_HEADER, MISSING_CAPABILITY ->
+                ActionResult.failure(
+                        ActionOutcome.TECHNICAL_ERROR,
+                        e.errorClass().name() + ": " + e.getMessage(),
+                        Map.of("error", e.errorClass().name().toLowerCase()));
         };
     }
 
@@ -132,8 +128,7 @@ public final class ScriptOutcomeMapper {
         }
         return ActionResult.failure(
                 ActionOutcome.BUSINESS_ERROR,
-                payload.containsKey("error") ? String.valueOf(payload.get("error"))
-                        : "script returned success:false",
+                payload.containsKey("error") ? String.valueOf(payload.get("error")) : "script returned success:false",
                 payload);
     }
 

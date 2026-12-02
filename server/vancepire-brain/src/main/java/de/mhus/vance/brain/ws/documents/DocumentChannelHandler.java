@@ -38,10 +38,8 @@ public class DocumentChannelHandler {
     private final WebSocketSender sender;
     private final ObjectMapper objectMapper;
 
-    public void handle(
-            WebSocketSession wsSession,
-            ConnectionContext ctx,
-            LiveEnvelope live) throws java.io.IOException {
+    public void handle(WebSocketSession wsSession, ConnectionContext ctx, LiveEnvelope live)
+            throws java.io.IOException {
 
         if (live.getPayload() == null) {
             sendError(wsSession, 400, "documents-channel frame missing 'payload'");
@@ -66,8 +64,7 @@ public class DocumentChannelHandler {
             case MessageType.DOCUMENT_UNSUBSCRIBE_ALL -> registry.unsubscribeAll(wsSession);
             case MessageType.DOCUMENT_SUBSCRIBE_PREFIX -> handleSubscribePrefix(wsSession, ctx, inner);
             case MessageType.DOCUMENT_UNSUBSCRIBE_PREFIX -> handleUnsubscribePrefix(wsSession, inner);
-            default -> sendError(wsSession, 400,
-                    "Unknown documents-channel type: '" + type + "'");
+            default -> sendError(wsSession, 400, "Unknown documents-channel type: '" + type + "'");
         }
     }
 
@@ -83,15 +80,13 @@ public class DocumentChannelHandler {
         // path and prefix subs (see #handleSubscribePrefix).
         if (!registry.pathsOf(wsSession).contains(req.getPath())
                 && registry.subscriptionCountOf(wsSession) >= MAX_PATHS_PER_WS) {
-            sendError(wsSession, 429,
-                    "Subscription limit reached (" + MAX_PATHS_PER_WS + " per connection)");
+            sendError(wsSession, 429, "Subscription limit reached (" + MAX_PATHS_PER_WS + " per connection)");
             return;
         }
         registry.subscribe(wsSession, ctx, req.getPath());
     }
 
-    private void handleUnsubscribe(WebSocketSession wsSession, WebSocketEnvelope inner)
-            throws java.io.IOException {
+    private void handleUnsubscribe(WebSocketSession wsSession, WebSocketEnvelope inner) throws java.io.IOException {
         DocumentSubscribeRequest req = parseSubscribeRequest(inner);
         if (req == null || isBlank(req.getPath())) {
             sendError(wsSession, 400, "documents.unsubscribe payload missing 'path'");
@@ -109,27 +104,26 @@ public class DocumentChannelHandler {
         }
         String prefix = req.getPrefix();
         if (!prefix.endsWith("/")) {
-            sendError(wsSession, 400,
-                    "documents.subscribePrefix 'prefix' must end with '/'");
+            sendError(wsSession, 400, "documents.subscribePrefix 'prefix' must end with '/'");
             return;
         }
         if (prefix.length() < 2) {
             // A single '/' would subscribe to literally every doc in the
             // tenant. That's never the intent and the resulting fan-out
             // is a footgun, not a feature.
-            sendError(wsSession, 400,
+            sendError(
+                    wsSession,
+                    400,
                     "documents.subscribePrefix 'prefix' too short (need at least 2 chars including the trailing '/')");
             return;
         }
         if (prefix.contains("..") || prefix.contains("\\")) {
-            sendError(wsSession, 400,
-                    "documents.subscribePrefix 'prefix' contains forbidden sequence");
+            sendError(wsSession, 400, "documents.subscribePrefix 'prefix' contains forbidden sequence");
             return;
         }
         if (!registry.prefixesOf(wsSession).contains(prefix)
                 && registry.subscriptionCountOf(wsSession) >= MAX_PATHS_PER_WS) {
-            sendError(wsSession, 429,
-                    "Subscription limit reached (" + MAX_PATHS_PER_WS + " per connection)");
+            sendError(wsSession, 429, "Subscription limit reached (" + MAX_PATHS_PER_WS + " per connection)");
             return;
         }
         registry.subscribePrefix(wsSession, ctx, prefix);

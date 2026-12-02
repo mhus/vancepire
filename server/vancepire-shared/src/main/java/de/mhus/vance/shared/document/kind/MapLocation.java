@@ -24,8 +24,7 @@ public record MapLocation(
         @Nullable Double lon) {
 
     public boolean hasCoords() {
-        return lat != null && lon != null
-                && Double.isFinite(lat) && Double.isFinite(lon);
+        return lat != null && lon != null && Double.isFinite(lat) && Double.isFinite(lon);
     }
 
     public boolean hasPlace() {

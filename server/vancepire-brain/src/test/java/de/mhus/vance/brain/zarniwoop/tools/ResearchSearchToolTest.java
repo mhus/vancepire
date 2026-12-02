@@ -25,8 +25,7 @@ import org.mockito.ArgumentCaptor;
 
 class ResearchSearchToolTest {
 
-    private static final ToolInvocationContext CTX =
-            new ToolInvocationContext("acme", "alpha", null, null, null);
+    private static final ToolInvocationContext CTX = new ToolInvocationContext("acme", "alpha", null, null, null);
 
     private ZarniwoopService service;
     private ResearchSearchTool tool;
@@ -57,14 +56,12 @@ class ResearchSearchToolTest {
 
     @Test
     void invoke_rejects_blank_query() {
-        assertThatThrownBy(() -> tool.invoke(Map.of("query", "   "), CTX))
-                .isInstanceOf(ToolException.class);
+        assertThatThrownBy(() -> tool.invoke(Map.of("query", "   "), CTX)).isInstanceOf(ToolException.class);
     }
 
     @Test
     void invoke_rejects_missing_project_scope() {
-        ToolInvocationContext noProject =
-                new ToolInvocationContext("acme", null, null, null, null);
+        ToolInvocationContext noProject = new ToolInvocationContext("acme", null, null, null, null);
         assertThatThrownBy(() -> tool.invoke(Map.of("query", "topic"), noProject))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("project");
@@ -79,8 +76,7 @@ class ResearchSearchToolTest {
         tool.invoke(Map.of("query", "topic"), CTX);
 
         ArgumentCaptor<SearchRequest> reqCap = ArgumentCaptor.forClass(SearchRequest.class);
-        org.mockito.Mockito.verify(service)
-                .search(reqCap.capture(), any(SearchScope.class), eq(CTX));
+        org.mockito.Mockito.verify(service).search(reqCap.capture(), any(SearchScope.class), eq(CTX));
         SearchRequest req = reqCap.getValue();
         assertThat(req.modality()).isEqualTo(SearchModality.WEB);
         assertThat(req.tier()).isEqualTo(SearchTier.NORMAL);
@@ -89,42 +85,36 @@ class ResearchSearchToolTest {
 
     @Test
     void invoke_clamps_num_to_max_10() {
-        when(service.search(any(), any(), eq(CTX)))
-                .thenReturn(okResult("topic", SearchModality.WEB, "serper-main"));
+        when(service.search(any(), any(), eq(CTX))).thenReturn(okResult("topic", SearchModality.WEB, "serper-main"));
 
         tool.invoke(Map.of("query", "topic", "num", 999), CTX);
 
         ArgumentCaptor<SearchRequest> reqCap = ArgumentCaptor.forClass(SearchRequest.class);
-        org.mockito.Mockito.verify(service)
-                .search(reqCap.capture(), any(), eq(CTX));
+        org.mockito.Mockito.verify(service).search(reqCap.capture(), any(), eq(CTX));
         assertThat(reqCap.getValue().maxResults()).isEqualTo(10);
     }
 
     @Test
     void invoke_accepts_modality_string_lowercase() {
-        when(service.search(any(), any(), eq(CTX)))
-                .thenReturn(okResult("topic", SearchModality.IMAGE, "serper-main"));
+        when(service.search(any(), any(), eq(CTX))).thenReturn(okResult("topic", SearchModality.IMAGE, "serper-main"));
 
         tool.invoke(Map.of("query", "topic", "modality", "image"), CTX);
 
         ArgumentCaptor<SearchRequest> reqCap = ArgumentCaptor.forClass(SearchRequest.class);
-        org.mockito.Mockito.verify(service)
-                .search(reqCap.capture(), any(), eq(CTX));
+        org.mockito.Mockito.verify(service).search(reqCap.capture(), any(), eq(CTX));
         assertThat(reqCap.getValue().modality()).isEqualTo(SearchModality.IMAGE);
     }
 
     @Test
     void invoke_rejects_unknown_modality_string() {
-        assertThatThrownBy(() -> tool.invoke(
-                Map.of("query", "topic", "modality", "spaceships"), CTX))
+        assertThatThrownBy(() -> tool.invoke(Map.of("query", "topic", "modality", "spaceships"), CTX))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("Unknown modality");
     }
 
     @Test
     void invoke_translates_zarniwoop_exception_to_tool_exception() {
-        when(service.search(any(), any(), eq(CTX)))
-                .thenThrow(new ZarniwoopException("scope problem"));
+        when(service.search(any(), any(), eq(CTX))).thenThrow(new ZarniwoopException("scope problem"));
 
         assertThatThrownBy(() -> tool.invoke(Map.of("query", "topic"), CTX))
                 .isInstanceOf(ToolException.class)
@@ -133,8 +123,7 @@ class ResearchSearchToolTest {
 
     @Test
     void invoke_shapes_result_into_llm_friendly_map() {
-        when(service.search(any(), any(), eq(CTX)))
-                .thenReturn(okResult("topic", SearchModality.WEB, "serper-main"));
+        when(service.search(any(), any(), eq(CTX))).thenReturn(okResult("topic", SearchModality.WEB, "serper-main"));
 
         Map<String, Object> out = tool.invoke(Map.of("query", "topic"), CTX);
 
@@ -153,8 +142,16 @@ class ResearchSearchToolTest {
     @Test
     void invoke_propagates_soft_failure_error_field() {
         SearchResult err = new SearchResult(
-                "topic", SearchModality.WEB, "(none)", SearchTier.NORMAL,
-                List.of(), 0, 0, null, "no provider available", Map.of());
+                "topic",
+                SearchModality.WEB,
+                "(none)",
+                SearchTier.NORMAL,
+                List.of(),
+                0,
+                0,
+                null,
+                "no provider available",
+                Map.of());
         when(service.search(any(), any(), eq(CTX))).thenReturn(err);
 
         Map<String, Object> out = tool.invoke(Map.of("query", "topic"), CTX);
@@ -167,13 +164,18 @@ class ResearchSearchToolTest {
 
     // ── helpers ───────────────────────────────────────────────────────
 
-    private static SearchResult okResult(String query, SearchModality modality,
-                                          String instanceId) {
+    private static SearchResult okResult(String query, SearchModality modality, String instanceId) {
         return new SearchResult(
-                query, modality, instanceId, SearchTier.NORMAL,
+                query,
+                modality,
+                instanceId,
+                SearchTier.NORMAL,
                 List.of(new SearchHit(
-                        "Some Title", "https://example/", "snippet",
-                        "example", modality, null, Map.of())),
-                1, 0, null, null, Map.of());
+                        "Some Title", "https://example/", "snippet", "example", modality, null, Map.of())),
+                1,
+                0,
+                null,
+                null,
+                Map.of());
     }
 }

@@ -119,8 +119,7 @@ public class DocumentSubscriberRegistry {
      */
     private final String instanceId = UUID.randomUUID().toString();
 
-    public DocumentSubscriberRegistry(
-            WebSocketSender sender, MessagingService messaging, ObjectMapper objectMapper) {
+    public DocumentSubscriberRegistry(WebSocketSender sender, MessagingService messaging, ObjectMapper objectMapper) {
         this.sender = sender;
         this.messaging = messaging;
         this.objectMapper = objectMapper;
@@ -143,7 +142,8 @@ public class DocumentSubscriberRegistry {
                 if (sub == null) continue;
                 try {
                     String tenantId = sub.context().getTenantId();
-                    messaging.hashDelete(tenantId, hashSubKey(path), sub.context().getEditorId());
+                    messaging.hashDelete(
+                            tenantId, hashSubKey(path), sub.context().getEditorId());
                     messaging.publish(tenantId, CHANNEL, encodeChangedPayload(path));
                 } catch (RuntimeException ex) {
                     log.debug("documents shutdown cleanup failed for ws={} path={}: {}", wsId, path, ex.toString());
@@ -209,7 +209,8 @@ public class DocumentSubscriberRegistry {
                     if (ids.isEmpty()) localSubsByPath.remove(path);
                 }
                 if (tenantId != null && sub != null) {
-                    messaging.hashDelete(tenantId, hashSubKey(path), sub.context().getEditorId());
+                    messaging.hashDelete(
+                            tenantId, hashSubKey(path), sub.context().getEditorId());
                     messaging.publish(tenantId, CHANNEL, encodeChangedPayload(path));
                     broadcastPresence(path, tenantId);
                 }

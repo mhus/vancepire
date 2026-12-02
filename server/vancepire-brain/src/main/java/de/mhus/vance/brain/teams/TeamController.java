@@ -35,9 +35,7 @@ public class TeamController {
 
     /** Teams the current user belongs to in this tenant. */
     @GetMapping("/brain/{tenant}/teams")
-    public TeamListResponse list(
-            @PathVariable("tenant") String tenant,
-            HttpServletRequest httpRequest) {
+    public TeamListResponse list(@PathVariable("tenant") String tenant, HttpServletRequest httpRequest) {
         authority.enforce(httpRequest, new Resource.Tenant(tenant), Action.READ);
         String currentUser = currentUser(httpRequest);
         List<TeamDocument> teams = teamService.byMember(tenant, currentUser);
@@ -47,8 +45,7 @@ public class TeamController {
                     .id(t.getId() == null ? "" : t.getId())
                     .name(t.getName())
                     .title(t.getTitle())
-                    .members(t.getMembers() == null ? new ArrayList<>()
-                            : new ArrayList<>(t.getMembers()))
+                    .members(t.getMembers() == null ? new ArrayList<>() : new ArrayList<>(t.getMembers()))
                     .enabled(t.isEnabled())
                     .build());
         }

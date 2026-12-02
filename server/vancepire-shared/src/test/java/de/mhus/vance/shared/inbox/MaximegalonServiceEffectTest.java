@@ -48,8 +48,8 @@ class MaximegalonServiceEffectTest {
         mongoTemplate = mock(MongoTemplate.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
         effect = new RecordingEffect();
-        service = new MaximegalonService(repository, mongoTemplate, eventPublisher,
-                new InboxEffectRegistry(List.of(effect)));
+        service = new MaximegalonService(
+                repository, mongoTemplate, eventPublisher, new InboxEffectRegistry(List.of(effect)));
     }
 
     @Test
@@ -64,8 +64,7 @@ class MaximegalonServiceEffectTest {
     @Test
     void repeatedAnswer_runsTheEffectOnlyOnce() {
         MaximegalonDocument answeredDoc = withEffect(MaximegalonStatus.ANSWERED);
-        when(repository.findByIdAndTenantId("item-1", "acme"))
-                .thenReturn(Optional.of(answeredDoc));
+        when(repository.findByIdAndTenantId("item-1", "acme")).thenReturn(Optional.of(answeredDoc));
 
         service.answer("acme", "item-1", approved(true), ResolvedBy.USER);
 
@@ -79,8 +78,7 @@ class MaximegalonServiceEffectTest {
         when(repository.findByIdAndTenantId("item-1", "acme"))
                 .thenReturn(Optional.of(withEffect(MaximegalonStatus.PENDING)));
         // Someone else answered between read and update.
-        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class),
-                eq(MaximegalonDocument.class)))
+        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(MaximegalonDocument.class)))
                 .thenReturn(UpdateResult.acknowledged(0, 0L, null));
 
         service.answer("acme", "item-1", approved(true), ResolvedBy.USER);
@@ -112,8 +110,8 @@ class MaximegalonServiceEffectTest {
         assertThat(result).isPresent();
         assertThat(result.get().getStatus()).isEqualTo(MaximegalonStatus.ANSWERED);
         // … and the mismatch is traceable rather than silent.
-        verify(mongoTemplate).updateFirst(any(Query.class),
-                argThatPushesEffectFailure(), eq(MaximegalonDocument.class));
+        verify(mongoTemplate)
+                .updateFirst(any(Query.class), argThatPushesEffectFailure(), eq(MaximegalonDocument.class));
     }
 
     @Test
@@ -133,10 +131,10 @@ class MaximegalonServiceEffectTest {
 
     private void givenPendingThenAnswered() {
         when(repository.findByIdAndTenantId("item-1", "acme"))
-                .thenReturn(Optional.of(withEffect(MaximegalonStatus.PENDING)),
+                .thenReturn(
+                        Optional.of(withEffect(MaximegalonStatus.PENDING)),
                         Optional.of(withEffect(MaximegalonStatus.ANSWERED)));
-        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class),
-                eq(MaximegalonDocument.class)))
+        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(MaximegalonDocument.class)))
                 .thenReturn(UpdateResult.acknowledged(1, 1L, null));
     }
 
@@ -163,8 +161,8 @@ class MaximegalonServiceEffectTest {
     }
 
     private static Update argThatPushesEffectFailure() {
-        return org.mockito.ArgumentMatchers.argThat(update ->
-                update != null && update.toString().contains("EFFECT_FAILED"));
+        return org.mockito.ArgumentMatchers.argThat(
+                update -> update != null && update.toString().contains("EFFECT_FAILED"));
     }
 
     private static final class RecordingEffect implements InboxEffect {

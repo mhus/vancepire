@@ -42,15 +42,13 @@ class DocumentSummaryDriverTest {
     void run_persistsSummaryAndTags_andRemarksRagDirty() {
         ProjectDocument project = project("acme", "lit-review");
         DocumentDocument doc = inlineDoc("doc-1", "notes/auth.md", "Auth notes", "JWT rotation plan.");
-        when(lightLlm.callForJson(any())).thenReturn(reply(
-                "JWT rotation policy across services.",
-                List.of("auth", "jwt", "rotation")));
+        when(lightLlm.callForJson(any()))
+                .thenReturn(reply("JWT rotation policy across services.", List.of("auth", "jwt", "rotation")));
 
         driver.run(project, doc);
 
-        verify(documentService).writeSummary("doc-1",
-                "JWT rotation policy across services.",
-                List.of("auth", "jwt", "rotation"));
+        verify(documentService)
+                .writeSummary("doc-1", "JWT rotation policy across services.", List.of("auth", "jwt", "rotation"));
         verify(documentService).markRagDirty("doc-1");
     }
 
@@ -95,22 +93,19 @@ class DocumentSummaryDriverTest {
         Map<String, Object> raw = new LinkedHashMap<>();
         raw.put(DocumentSummaryDriver.FIELD_SUMMARY, "ok.");
         // Mix valid + blank + non-string entries — only valid ones survive.
-        raw.put(DocumentSummaryDriver.FIELD_TAGS,
-                java.util.Arrays.asList("auth", " ", "", "rotation", null, 42));
+        raw.put(DocumentSummaryDriver.FIELD_TAGS, java.util.Arrays.asList("auth", " ", "", "rotation", null, 42));
         when(lightLlm.callForJson(any())).thenReturn(raw);
 
         driver.run(project, doc);
 
-        verify(documentService).writeSummary(eq("doc-3"), eq("ok."),
-                eq(List.of("auth", "rotation")));
+        verify(documentService).writeSummary(eq("doc-3"), eq("ok."), eq(List.of("auth", "rotation")));
     }
 
     @Test
     void run_schemaBudgetExhausted_throws_withDocContext() {
         ProjectDocument project = project("acme", "lit-review");
         DocumentDocument doc = inlineDoc("doc-4", "x.md", null, "y");
-        when(lightLlm.callForJson(any()))
-                .thenThrow(new SchemaValidationException(2, Map.of(), "missing 'summary'"));
+        when(lightLlm.callForJson(any())).thenThrow(new SchemaValidationException(2, Map.of(), "missing 'summary'"));
 
         assertThatThrownBy(() -> driver.run(project, doc))
                 .isInstanceOf(RuntimeException.class)
@@ -124,8 +119,7 @@ class DocumentSummaryDriverTest {
     void run_lightLlmFailure_throws_withDocContext() {
         ProjectDocument project = project("acme", "lit-review");
         DocumentDocument doc = inlineDoc("doc-5", "x.md", null, "y");
-        when(lightLlm.callForJson(any()))
-                .thenThrow(new LightLlmException("provider 503"));
+        when(lightLlm.callForJson(any())).thenThrow(new LightLlmException("provider 503"));
 
         assertThatThrownBy(() -> driver.run(project, doc))
                 .isInstanceOf(RuntimeException.class)
@@ -151,9 +145,7 @@ class DocumentSummaryDriverTest {
     void truncate_largeContent_keepsHeadAndTailWithMarker() {
         String content = "a".repeat(500_000);
         String truncated = DocumentSummaryDriver.truncate(content, 1_000);
-        assertThat(truncated)
-                .contains("[... truncated ...]")
-                .hasSizeLessThan(content.length());
+        assertThat(truncated).contains("[... truncated ...]").hasSizeLessThan(content.length());
         // Roughly head + tail + marker — never balloons past the cap by much.
         assertThat(truncated.getBytes(java.nio.charset.StandardCharsets.UTF_8).length)
                 .isLessThan(1_200);
@@ -174,8 +166,7 @@ class DocumentSummaryDriverTest {
         return p;
     }
 
-    private DocumentDocument inlineDoc(
-            String id, String path, String title, String content) {
+    private DocumentDocument inlineDoc(String id, String path, String title, String content) {
         DocumentDocument doc = DocumentDocument.builder()
                 .id(id)
                 .path(path)

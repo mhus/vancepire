@@ -37,21 +37,23 @@ public class SerperProtocol implements SearchProtocol {
     private final SerperPdfHeadProbe pdfHeadProbe;
 
     @Autowired
-    public SerperProtocol(ObjectMapper objectMapper,
-                          ImageValidatorService imageValidator,
-                          YouTubeValidatorService youtubeValidator) {
-        this(objectMapper,
+    public SerperProtocol(
+            ObjectMapper objectMapper, ImageValidatorService imageValidator, YouTubeValidatorService youtubeValidator) {
+        this(
+                objectMapper,
                 new SerperHttpClient.JdkSerperHttpClient(),
-                imageValidator, youtubeValidator,
+                imageValidator,
+                youtubeValidator,
                 new SerperPdfHeadProbe.JdkPdfHeadProbe());
     }
 
     /** Test-seam constructor — accepts a recording HTTP client + custom probe. */
-    SerperProtocol(ObjectMapper objectMapper,
-                   SerperHttpClient http,
-                   ImageValidatorService imageValidator,
-                   YouTubeValidatorService youtubeValidator,
-                   SerperPdfHeadProbe pdfHeadProbe) {
+    SerperProtocol(
+            ObjectMapper objectMapper,
+            SerperHttpClient http,
+            ImageValidatorService imageValidator,
+            YouTubeValidatorService youtubeValidator,
+            SerperPdfHeadProbe pdfHeadProbe) {
         this.objectMapper = objectMapper;
         this.http = http;
         this.imageValidator = imageValidator;
@@ -72,11 +74,7 @@ public class SerperProtocol implements SearchProtocol {
 
     @Override
     public Set<SearchModality> modalitiesSupported() {
-        return Set.of(
-                SearchModality.WEB,
-                SearchModality.IMAGE,
-                SearchModality.VIDEO,
-                SearchModality.PDF);
+        return Set.of(SearchModality.WEB, SearchModality.IMAGE, SearchModality.VIDEO, SearchModality.PDF);
     }
 
     @Override
@@ -91,10 +89,8 @@ public class SerperProtocol implements SearchProtocol {
         }
         if (!ID.equals(cfg.protocolId())) {
             throw new IllegalArgumentException(
-                    "SerperProtocol cannot instantiate config with protocol '"
-                            + cfg.protocolId() + "'");
+                    "SerperProtocol cannot instantiate config with protocol '" + cfg.protocolId() + "'");
         }
-        return new SerperInstance(cfg, objectMapper, http,
-                imageValidator, youtubeValidator, pdfHeadProbe);
+        return new SerperInstance(cfg, objectMapper, http, imageValidator, youtubeValidator, pdfHeadProbe);
     }
 }

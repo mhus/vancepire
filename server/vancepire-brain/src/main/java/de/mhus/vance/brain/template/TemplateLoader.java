@@ -60,8 +60,7 @@ public class TemplateLoader {
     private final PromptTemplateRenderer templateRenderer;
 
     /** Resolve {@code name} against the cascade. Empty when no layer carries the definition. */
-    public Optional<ResolvedTemplate> load(
-            String tenantId, @Nullable String projectId, String name) {
+    public Optional<ResolvedTemplate> load(String tenantId, @Nullable String projectId, String name) {
         if (name == null || name.isBlank()) {
             return Optional.empty();
         }
@@ -78,8 +77,9 @@ public class TemplateLoader {
             return Optional.of(buildResolved(normalizedName, def, all));
         } catch (RuntimeException e) {
             throw new TemplateParseException(
-                    "Failed to load template '" + name + "' from " + def.source()
-                            + " at '" + def.path() + "': " + e.getMessage(), e);
+                    "Failed to load template '" + name + "' from " + def.source() + " at '" + def.path() + "': "
+                            + e.getMessage(),
+                    e);
         }
     }
 
@@ -103,8 +103,11 @@ public class TemplateLoader {
             try {
                 byName.put(name, buildResolved(name, e.getValue(), all));
             } catch (RuntimeException ex) {
-                log.warn("TemplateLoader: skipping malformed template path='{}' source={}: {}",
-                        e.getKey(), e.getValue().source(), ex.getMessage());
+                log.warn(
+                        "TemplateLoader: skipping malformed template path='{}' source={}: {}",
+                        e.getKey(),
+                        e.getValue().source(),
+                        ex.getMessage());
             }
         }
 
@@ -120,8 +123,7 @@ public class TemplateLoader {
     // ──────────────────── Parsing ────────────────────
 
     @SuppressWarnings("unchecked")
-    private ResolvedTemplate buildResolved(
-            String name, LookupResult def, Map<String, LookupResult> all) {
+    private ResolvedTemplate buildResolved(String name, LookupResult def, Map<String, LookupResult> all) {
         Yaml yaml = new Yaml();
         Object parsed = yaml.load(def.content());
         if (!(parsed instanceof Map<?, ?> rawMap)) {
@@ -129,8 +131,7 @@ public class TemplateLoader {
         }
         Map<String, Object> spec = (Map<String, Object>) rawMap;
 
-        Map<String, String> title =
-                FormFieldYamlParser.requiredLocalizedText(spec.get("title"), "title");
+        Map<String, String> title = FormFieldYamlParser.requiredLocalizedText(spec.get("title"), "title");
         Map<String, String> description =
                 FormFieldYamlParser.requiredLocalizedText(spec.get("description"), "description");
         String icon = FormFieldYamlParser.optionalString(spec.get("icon"));
@@ -150,19 +151,29 @@ public class TemplateLoader {
 
         LookupResult body = findBody(all, name, bodyOverride, source);
         if (body == null) {
-            throw new IllegalStateException(
-                    "no body file found (expected '" + name + BODY_INFIX + "*'"
-                            + (bodyOverride != null ? " or override '" + bodyOverride + "'" : "") + ")");
+            throw new IllegalStateException("no body file found (expected '" + name + BODY_INFIX + "*'"
+                    + (bodyOverride != null ? " or override '" + bodyOverride + "'" : "") + ")");
         }
         // Compile the body so a broken Pebble template fails at load time,
         // not on the first apply (fail-fast, like wizard promptTemplate).
         compileTemplate(body.content(), "body");
 
         return new ResolvedTemplate(
-                name, title, description, icon, tags,
-                namePolicy.mode(), namePolicy.defaultTemplate(), namePolicy.value(),
-                folder, typeOverride, fields, availableIn, source,
-                body.path(), body.content());
+                name,
+                title,
+                description,
+                icon,
+                tags,
+                namePolicy.mode(),
+                namePolicy.defaultTemplate(),
+                namePolicy.value(),
+                folder,
+                typeOverride,
+                fields,
+                availableIn,
+                source,
+                body.path(),
+                body.content());
     }
 
     /**
@@ -172,10 +183,7 @@ public class TemplateLoader {
      * {@code bodyOverride} is set, only that exact filename matches.
      */
     private @Nullable LookupResult findBody(
-            Map<String, LookupResult> all,
-            String name,
-            @Nullable String bodyOverride,
-            TemplateSource defSource) {
+            Map<String, LookupResult> all, String name, @Nullable String bodyOverride, TemplateSource defSource) {
         List<LookupResult> matches = new ArrayList<>(2);
         for (Map.Entry<String, LookupResult> e : all.entrySet()) {
             String filename = fileName(e.getKey());
@@ -244,9 +252,7 @@ public class TemplateLoader {
         @SuppressWarnings("unchecked")
         Map<String, Object> m = (Map<String, Object>) rawMap;
         String modeRaw = FormFieldYamlParser.optionalString(m.get("mode"));
-        TemplateNameMode mode = "fixed".equalsIgnoreCase(modeRaw)
-                ? TemplateNameMode.FIXED
-                : TemplateNameMode.FREE;
+        TemplateNameMode mode = "fixed".equalsIgnoreCase(modeRaw) ? TemplateNameMode.FIXED : TemplateNameMode.FREE;
         String defaultTemplate = FormFieldYamlParser.optionalString(m.get("default"));
         String value = FormFieldYamlParser.optionalString(m.get("value"));
         if (mode == TemplateNameMode.FIXED) {
@@ -293,8 +299,7 @@ public class TemplateLoader {
         try {
             templateRenderer.compile(template);
         } catch (PromptTemplateException e) {
-            throw new IllegalStateException(
-                    "'" + fieldName + "' is not a valid Pebble template: " + e.getMessage(), e);
+            throw new IllegalStateException("'" + fieldName + "' is not a valid Pebble template: " + e.getMessage(), e);
         }
     }
 
@@ -354,9 +359,7 @@ public class TemplateLoader {
     // ──────────────────── Path helpers ────────────────────
 
     private static String effectiveProject(@Nullable String projectId) {
-        return (projectId == null || projectId.isBlank())
-                ? HomeBootstrapService.TENANT_PROJECT_NAME
-                : projectId;
+        return (projectId == null || projectId.isBlank()) ? HomeBootstrapService.TENANT_PROJECT_NAME : projectId;
     }
 
     private static String fileName(String path) {

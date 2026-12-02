@@ -16,10 +16,12 @@ public class ClientExecStatusTool implements ClientTool {
 
     private static final Map<String, Object> SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    "id", Map.of(
-                            "type", "string",
-                            "description", "Job id returned by client_exec_run.")),
+            "properties",
+                    Map.of(
+                            "id",
+                            Map.of(
+                                    "type", "string",
+                                    "description", "Job id returned by client_exec_run.")),
             "required", List.of("id"));
 
     private final ClientExecutorService executor;
@@ -72,8 +74,8 @@ public class ClientExecStatusTool implements ClientTool {
         if (!(raw instanceof String id) || id.isBlank()) {
             throw new IllegalArgumentException("'id' is required");
         }
-        ClientExecJob job = executor.get(id).orElseThrow(() ->
-                new IllegalArgumentException("Unknown client-exec job: '" + id + "'"));
+        ClientExecJob job = executor.get(id)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown client-exec job: '" + id + "'"));
         return ClientExecJobRenderer.render(job);
     }
 }

@@ -117,8 +117,7 @@ class ZaphodHeadsParserTest {
                     - { name: b, recipe: ford }
                 """;
 
-        assertThat(ZaphodHeadsParser.parseRecipe(yaml, PATH).pattern())
-                .isEqualTo(ZaphodPattern.COUNCIL);
+        assertThat(ZaphodHeadsParser.parseRecipe(yaml, PATH).pattern()).isEqualTo(ZaphodPattern.COUNCIL);
     }
 
     @Test
@@ -126,11 +125,9 @@ class ZaphodHeadsParserTest {
         // The hard cap matches ZaphodEngine.MAX_HEADS — verify we
         // accept exactly that many, only failing at MAX_HEADS+1.
         StringBuilder heads = new StringBuilder();
-        IntStream.range(0, ZaphodHeadsParser.MAX_HEADS).forEach(i ->
-                heads.append("    - { name: h").append(i)
-                        .append(", recipe: ford }\n"));
-        String yaml = "name: c\nengine: zaphod\nparams:\n  pattern: COUNCIL\n  heads:\n"
-                + heads;
+        IntStream.range(0, ZaphodHeadsParser.MAX_HEADS)
+                .forEach(i -> heads.append("    - { name: h").append(i).append(", recipe: ford }\n"));
+        String yaml = "name: c\nengine: zaphod\nparams:\n  pattern: COUNCIL\n  heads:\n" + heads;
 
         ZaphodHeadsParser.Spec spec = ZaphodHeadsParser.parseRecipe(yaml, PATH);
 
@@ -141,8 +138,7 @@ class ZaphodHeadsParserTest {
 
     @Test
     void parseRecipe_topLevelNotMap_throws() {
-        assertThatThrownBy(() ->
-                ZaphodHeadsParser.parseRecipe("- not a map", PATH))
+        assertThatThrownBy(() -> ZaphodHeadsParser.parseRecipe("- not a map", PATH))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(PATH)
                 .hasMessageContaining("top-level YAML must be a map");
@@ -267,16 +263,13 @@ class ZaphodHeadsParserTest {
     @Test
     void parseRecipe_headsExceedCap_throws() {
         StringBuilder heads = new StringBuilder();
-        IntStream.range(0, ZaphodHeadsParser.MAX_HEADS + 1).forEach(i ->
-                heads.append("    - { name: h").append(i)
-                        .append(", recipe: ford }\n"));
-        String yaml = "name: c\nengine: zaphod\nparams:\n  pattern: COUNCIL\n  heads:\n"
-                + heads;
+        IntStream.range(0, ZaphodHeadsParser.MAX_HEADS + 1)
+                .forEach(i -> heads.append("    - { name: h").append(i).append(", recipe: ford }\n"));
+        String yaml = "name: c\nengine: zaphod\nparams:\n  pattern: COUNCIL\n  heads:\n" + heads;
 
         assertThatThrownBy(() -> ZaphodHeadsParser.parseRecipe(yaml, PATH))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("entries; the soft cap is "
-                        + ZaphodHeadsParser.MAX_HEADS);
+                .hasMessageContaining("entries; the soft cap is " + ZaphodHeadsParser.MAX_HEADS);
     }
 
     @Test
@@ -362,16 +355,13 @@ class ZaphodHeadsParserTest {
         // If somebody bumps ZaphodEngine.MAX_HEADS but forgets the
         // parser, the cap-violation tests above would mask the
         // drift. This pin makes the divergence visible.
-        assertThat(ZaphodHeadsParser.MAX_HEADS)
-                .isEqualTo(ZaphodEngine.MAX_HEADS);
+        assertThat(ZaphodHeadsParser.MAX_HEADS).isEqualTo(ZaphodEngine.MAX_HEADS);
     }
 
     @Test
     void maxRoundsConstants_stayInSyncWithEngine() {
-        assertThat(ZaphodHeadsParser.MAX_ROUNDS_HARD_CAP)
-                .isEqualTo(ZaphodEngine.MAX_ROUNDS_HARD_CAP);
-        assertThat(ZaphodHeadsParser.DEFAULT_MAX_ROUNDS)
-                .isEqualTo(ZaphodEngine.DEFAULT_MAX_ROUNDS);
+        assertThat(ZaphodHeadsParser.MAX_ROUNDS_HARD_CAP).isEqualTo(ZaphodEngine.MAX_ROUNDS_HARD_CAP);
+        assertThat(ZaphodHeadsParser.DEFAULT_MAX_ROUNDS).isEqualTo(ZaphodEngine.DEFAULT_MAX_ROUNDS);
     }
 
     // ──────────────────── Debate pattern ────────────────────
@@ -483,8 +473,7 @@ class ZaphodHeadsParserTest {
         assertThatThrownBy(() -> ZaphodHeadsParser.parseRecipe(yaml, PATH))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("params.maxRounds=99")
-                .hasMessageContaining("hard cap of "
-                        + ZaphodHeadsParser.MAX_ROUNDS_HARD_CAP);
+                .hasMessageContaining("hard cap of " + ZaphodHeadsParser.MAX_ROUNDS_HARD_CAP);
     }
 
     @Test

@@ -67,20 +67,20 @@ class AgrajagEngineTest {
                 "expectedRecoveryAt", "2026-05-23T15:30:00Z",
                 "humanNote", "MCP gateway 502s since 14:00");
 
-        engine.applyForTest(process, ToolHealthScope.PROJECT, "proj-1",
-                "mcp_search", output);
+        engine.applyForTest(process, ToolHealthScope.PROJECT, "proj-1", "mcp_search", output);
 
-        verify(healthService).markUnavailable(
-                eq("acme"),
-                eq(ToolHealthScope.PROJECT),
-                eq("proj-1"),
-                eq("mcp_search"),
-                eq(ToolHealthClassification.TECHNICALLY_BROKEN),
-                eq(Instant.parse("2026-05-23T15:30:00Z")),
-                eq("MCP gateway 502s since 14:00"),
-                anyString());
-        verify(healthService, never()).markDegraded(
-                anyString(), any(), anyString(), anyString(), any(), any(), any(), anyString());
+        verify(healthService)
+                .markUnavailable(
+                        eq("acme"),
+                        eq(ToolHealthScope.PROJECT),
+                        eq("proj-1"),
+                        eq("mcp_search"),
+                        eq(ToolHealthClassification.TECHNICALLY_BROKEN),
+                        eq(Instant.parse("2026-05-23T15:30:00Z")),
+                        eq("MCP gateway 502s since 14:00"),
+                        anyString());
+        verify(healthService, never())
+                .markDegraded(anyString(), any(), anyString(), anyString(), any(), any(), any(), anyString());
     }
 
     @Test
@@ -90,18 +90,18 @@ class AgrajagEngineTest {
                 "expectedRecoveryAt", "2026-05-23T16:00:00Z",
                 "humanNote", "Alice's Atlassian token expired");
 
-        engine.applyForTest(process, ToolHealthScope.USER, "alice",
-                "jira_create_issue", output);
+        engine.applyForTest(process, ToolHealthScope.USER, "alice", "jira_create_issue", output);
 
-        verify(healthService).markUnavailable(
-                eq("acme"),
-                eq(ToolHealthScope.USER),
-                eq("alice"),
-                eq("jira_create_issue"),
-                eq(ToolHealthClassification.USER_SPECIFIC_TECHNICAL),
-                any(),
-                anyString(),
-                anyString());
+        verify(healthService)
+                .markUnavailable(
+                        eq("acme"),
+                        eq(ToolHealthScope.USER),
+                        eq("alice"),
+                        eq("jira_create_issue"),
+                        eq(ToolHealthClassification.USER_SPECIFIC_TECHNICAL),
+                        any(),
+                        anyString(),
+                        anyString());
     }
 
     @Test
@@ -111,16 +111,20 @@ class AgrajagEngineTest {
                 "expectedRecoveryAt", "2026-05-23T15:05:00Z",
                 "humanNote", "Sporadic 503s — likely rate-limited");
 
-        engine.applyForTest(process, ToolHealthScope.PROJECT, "proj-1",
-                "tool_x", output);
+        engine.applyForTest(process, ToolHealthScope.PROJECT, "proj-1", "tool_x", output);
 
-        verify(healthService).markDegraded(
-                eq("acme"), eq(ToolHealthScope.PROJECT), eq("proj-1"),
-                eq("tool_x"),
-                eq(ToolHealthClassification.INTERMITTENT),
-                any(), anyString(), anyString());
-        verify(healthService, never()).markUnavailable(
-                anyString(), any(), anyString(), anyString(), any(), any(), any(), anyString());
+        verify(healthService)
+                .markDegraded(
+                        eq("acme"),
+                        eq(ToolHealthScope.PROJECT),
+                        eq("proj-1"),
+                        eq("tool_x"),
+                        eq(ToolHealthClassification.INTERMITTENT),
+                        any(),
+                        anyString(),
+                        anyString());
+        verify(healthService, never())
+                .markUnavailable(anyString(), any(), anyString(), anyString(), any(), any(), any(), anyString());
     }
 
     @Test
@@ -129,13 +133,11 @@ class AgrajagEngineTest {
                 "classification", "WORKING",
                 "humanNote", "Probe succeeded; tool is back");
 
-        engine.applyForTest(process, ToolHealthScope.PROJECT, "proj-1",
-                "tool_x", output);
+        engine.applyForTest(process, ToolHealthScope.PROJECT, "proj-1", "tool_x", output);
 
-        verify(healthService).markAvailable(
-                eq("acme"), eq(ToolHealthScope.PROJECT), eq("proj-1"),
-                eq("tool_x"),
-                anyString(), anyString());
+        verify(healthService)
+                .markAvailable(
+                        eq("acme"), eq(ToolHealthScope.PROJECT), eq("proj-1"), eq("tool_x"), anyString(), anyString());
     }
 
     @Test
@@ -143,28 +145,31 @@ class AgrajagEngineTest {
         Map<String, Object> output = Map.of(
                 "classification", "USER_PERMISSION",
                 "humanNote", "User lacks write scope",
-                "cooldownAdjustments", List.of(Map.of(
-                        "errorSignature", "http-403",
-                        "duration", "PT24H",
-                        "userId", "alice")));
+                "cooldownAdjustments",
+                        List.of(Map.of(
+                                "errorSignature", "http-403",
+                                "duration", "PT24H",
+                                "userId", "alice")));
 
-        engine.applyForTest(process, ToolHealthScope.USER, "alice",
-                "jira_create_issue", output);
+        engine.applyForTest(process, ToolHealthScope.USER, "alice", "jira_create_issue", output);
 
-        verify(healthService, never()).markUnavailable(
-                anyString(), any(), anyString(), anyString(), any(), any(), any(), anyString());
-        verify(healthService, never()).markDegraded(
-                anyString(), any(), anyString(), anyString(), any(), any(), any(), anyString());
-        verify(healthService, never()).markAvailable(
-                anyString(), any(), anyString(), anyString(), any(), anyString());
+        verify(healthService, never())
+                .markUnavailable(anyString(), any(), anyString(), anyString(), any(), any(), any(), anyString());
+        verify(healthService, never())
+                .markDegraded(anyString(), any(), anyString(), anyString(), any(), any(), any(), anyString());
+        verify(healthService, never()).markAvailable(anyString(), any(), anyString(), anyString(), any(), anyString());
 
-        verify(healthService).setCooldown(
-                eq("acme"), eq(ToolHealthScope.USER), eq("alice"),
-                eq("jira_create_issue"),
-                eq("http-403"), eq("alice"),
-                eq(ToolHealthClassification.USER_PERMISSION),
-                eq(Duration.ofHours(24)),
-                anyString());
+        verify(healthService)
+                .setCooldown(
+                        eq("acme"),
+                        eq(ToolHealthScope.USER),
+                        eq("alice"),
+                        eq("jira_create_issue"),
+                        eq("http-403"),
+                        eq("alice"),
+                        eq(ToolHealthClassification.USER_PERMISSION),
+                        eq(Duration.ofHours(24)),
+                        anyString());
     }
 
     @Test
@@ -173,15 +178,18 @@ class AgrajagEngineTest {
                 "classification", "UNCLEAR",
                 "humanNote", "Evidence too thin");
 
-        engine.applyForTest(process, ToolHealthScope.PROJECT, "proj-1",
-                "tool_x", output);
+        engine.applyForTest(process, ToolHealthScope.PROJECT, "proj-1", "tool_x", output);
 
-        verify(healthService).markDegraded(
-                eq("acme"), eq(ToolHealthScope.PROJECT), eq("proj-1"),
-                eq("tool_x"),
-                eq(ToolHealthClassification.UNCLEAR),
-                any(),                           // recovery ETA filled by engine fallback
-                anyString(), anyString());
+        verify(healthService)
+                .markDegraded(
+                        eq("acme"),
+                        eq(ToolHealthScope.PROJECT),
+                        eq("proj-1"),
+                        eq("tool_x"),
+                        eq(ToolHealthClassification.UNCLEAR),
+                        any(), // recovery ETA filled by engine fallback
+                        anyString(),
+                        anyString());
     }
 
     @Test
@@ -205,10 +213,8 @@ class AgrajagEngineTest {
 
     @Test
     void parseClassification_unknown_defaultsToUnclear() {
-        assertThat(AgrajagEngine.parseClassification("not-a-real-value"))
-                .isEqualTo(ToolHealthClassification.UNCLEAR);
-        assertThat(AgrajagEngine.parseClassification(null))
-                .isEqualTo(ToolHealthClassification.UNCLEAR);
+        assertThat(AgrajagEngine.parseClassification("not-a-real-value")).isEqualTo(ToolHealthClassification.UNCLEAR);
+        assertThat(AgrajagEngine.parseClassification(null)).isEqualTo(ToolHealthClassification.UNCLEAR);
     }
 
     @Test

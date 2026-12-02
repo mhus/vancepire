@@ -78,8 +78,10 @@ public class WebSocketKeepAliveService {
         });
         s.scheduleWithFixedDelay(this::sweepSafely, interval, interval, TimeUnit.SECONDS);
         scheduler = s;
-        log.info("Server-side WebSocket ping every {}s (evict after {} missed).",
-                interval, properties.getServerPingMaxMissed());
+        log.info(
+                "Server-side WebSocket ping every {}s (evict after {} missed).",
+                interval,
+                properties.getServerPingMaxMissed());
     }
 
     /** Registers a freshly opened external session. */
@@ -119,8 +121,7 @@ public class WebSocketKeepAliveService {
         sessions.forEach((id, session) -> {
             long last = lastSeenAtMs.getOrDefault(id, now);
             if (now - last > staleMs) {
-                log.debug("WebSocket {} missed {} pings (>{}ms silent) — evicting.",
-                        id, maxMissed, staleMs);
+                log.debug("WebSocket {} missed {} pings (>{}ms silent) — evicting.", id, maxMissed, staleMs);
                 evict(id, session);
             } else if (pool != null) {
                 pool.execute(() -> pingOne(id, session));

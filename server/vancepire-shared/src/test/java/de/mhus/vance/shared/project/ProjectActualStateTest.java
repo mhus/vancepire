@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 /** Defaults of the actual state, and which desired states are started unasked. */
 class ProjectActualStateTest {
 
-
     @Test
     void aNewProjectDefaultsToStopped() {
         assertThat(ProjectDocument.builder().build().getActualState()).isEqualTo(ProjectActualState.STOPPED);

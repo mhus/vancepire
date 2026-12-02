@@ -46,7 +46,8 @@ public class QuotaCache {
      * — the cache key is per-(tenant, project, instance).
      */
     public Optional<QuotaStatus> get(SearchProviderInstance instance, SearchScope scope) {
-        if (instance == null || scope == null
+        if (instance == null
+                || scope == null
                 || StringUtils.isBlank(scope.projectId())
                 || StringUtils.isBlank(instance.id())) {
             return Optional.empty();
@@ -63,19 +64,16 @@ public class QuotaCache {
 
     @EventListener
     public void onProjectStop(ProjectEnginesStopRequested event) {
-        if (event == null || StringUtils.isBlank(event.tenantId())
-                || StringUtils.isBlank(event.projectName())) {
+        if (event == null || StringUtils.isBlank(event.tenantId()) || StringUtils.isBlank(event.projectName())) {
             return;
         }
-        cache.asMap().keySet().removeIf(k ->
-                k.tenantId.equals(event.tenantId())
-                        && k.projectId.equals(event.projectName()));
-        log.debug("QuotaCache: evicted entries for '{}/{}' on project stop",
-                event.tenantId(), event.projectName());
+        cache.asMap()
+                .keySet()
+                .removeIf(k -> k.tenantId.equals(event.tenantId()) && k.projectId.equals(event.projectName()));
+        log.debug("QuotaCache: evicted entries for '{}/{}' on project stop", event.tenantId(), event.projectName());
     }
 
-    private static Optional<QuotaStatus> safeProbe(SearchProviderInstance instance,
-                                                   SearchScope scope) {
+    private static Optional<QuotaStatus> safeProbe(SearchProviderInstance instance, SearchScope scope) {
         try {
             return instance.currentQuota(scope);
         } catch (RuntimeException e) {
@@ -84,5 +82,5 @@ public class QuotaCache {
         }
     }
 
-    record Key(String tenantId, String projectId, String instanceId) { }
+    record Key(String tenantId, String projectId, String instanceId) {}
 }

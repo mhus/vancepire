@@ -91,8 +91,7 @@ public record ProviderInstanceConfig(
             String baseUrl,
             String credentialLocation,
             Map<String, Object> extras) {
-        this(instanceId, protocolId, baseUrl, credentialLocation,
-                () -> null, extras, null, null);
+        this(instanceId, protocolId, baseUrl, credentialLocation, () -> null, extras, null, null);
     }
 
     /** Scoped but credential-less — for an endpoint that needs no key. */
@@ -104,8 +103,7 @@ public record ProviderInstanceConfig(
             Map<String, Object> extras,
             @Nullable String tenantId,
             @Nullable String projectId) {
-        this(instanceId, protocolId, baseUrl, credentialLocation,
-                () -> null, extras, tenantId, projectId);
+        this(instanceId, protocolId, baseUrl, credentialLocation, () -> null, extras, tenantId, projectId);
     }
 
     /** The credential right now, or null when this source is unauthenticated. */

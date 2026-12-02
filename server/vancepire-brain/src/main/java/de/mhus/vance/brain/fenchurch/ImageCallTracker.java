@@ -1,7 +1,6 @@
 package de.mhus.vance.brain.fenchurch;
 
 import de.mhus.vance.shared.fenchurch.ImageCallRecord;
-
 import de.mhus.vance.shared.home.HomeBootstrapService;
 import de.mhus.vance.shared.metric.MetricService;
 import de.mhus.vance.shared.settings.SettingService;
@@ -72,18 +71,19 @@ public class ImageCallTracker {
         try {
             repository.save(record);
         } catch (RuntimeException e) {
-            log.warn("ImageCallTracker: failed to persist call record "
-                    + "tenant='{}' model='{}': {}",
-                    record.getTenantId(), record.getModelUsed(), e.toString());
+            log.warn(
+                    "ImageCallTracker: failed to persist call record " + "tenant='{}' model='{}': {}",
+                    record.getTenantId(),
+                    record.getModelUsed(),
+                    e.toString());
         }
-        String outcome = record.getOutcome() == null || record.getOutcome().isBlank()
-                ? "unknown" : record.getOutcome();
+        String outcome = record.getOutcome() == null || record.getOutcome().isBlank() ? "unknown" : record.getOutcome();
         String alias = record.getAlias() == null || record.getAlias().isBlank()
                 ? (record.getModelUsed() == null ? "unknown" : record.getModelUsed())
                 : record.getAlias();
-        metricService.counter("vance.fenchurch.calls",
-                "outcome", outcome,
-                "model", alias).increment();
+        metricService
+                .counter("vance.fenchurch.calls", "outcome", outcome, "model", alias)
+                .increment();
     }
 
     /**
@@ -100,10 +100,7 @@ public class ImageCallTracker {
      * overrides it.
      */
     public Verdict checkQuota(
-            String tenantId,
-            @Nullable String userId,
-            @Nullable String projectId,
-            @Nullable String processId) {
+            String tenantId, @Nullable String userId, @Nullable String projectId, @Nullable String processId) {
         long dailyLimit = readLimit(tenantId, userId, projectId, processId, SETTING_DAILY);
         long monthlyLimit = readLimit(tenantId, userId, projectId, processId, SETTING_MONTHLY);
 
@@ -112,25 +109,29 @@ public class ImageCallTracker {
         }
 
         if (dailyLimit > 0) {
-            Instant startOfDay = LocalDate.now(ZoneOffset.UTC)
-                    .atStartOfDay(ZoneOffset.UTC).toInstant();
-            long today = repository
-                    .countByTenantIdAndAtGreaterThanEqual(tenantId, startOfDay);
+            Instant startOfDay =
+                    LocalDate.now(ZoneOffset.UTC).atStartOfDay(ZoneOffset.UTC).toInstant();
+            long today = repository.countByTenantIdAndAtGreaterThanEqual(tenantId, startOfDay);
             if (today >= dailyLimit) {
-                return new Verdict(false, "daily",
-                        "Daily Fenchurch image-generation limit reached ("
-                                + today + " of " + dailyLimit + " calls today)");
+                return new Verdict(
+                        false,
+                        "daily",
+                        "Daily Fenchurch image-generation limit reached (" + today + " of " + dailyLimit
+                                + " calls today)");
             }
         }
         if (monthlyLimit > 0) {
             Instant startOfMonth = YearMonth.now(ZoneOffset.UTC)
-                    .atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-            long thisMonth = repository
-                    .countByTenantIdAndAtGreaterThanEqual(tenantId, startOfMonth);
+                    .atDay(1)
+                    .atStartOfDay(ZoneOffset.UTC)
+                    .toInstant();
+            long thisMonth = repository.countByTenantIdAndAtGreaterThanEqual(tenantId, startOfMonth);
             if (thisMonth >= monthlyLimit) {
-                return new Verdict(false, "monthly",
-                        "Monthly Fenchurch image-generation limit reached ("
-                                + thisMonth + " of " + monthlyLimit + " calls this month)");
+                return new Verdict(
+                        false,
+                        "monthly",
+                        "Monthly Fenchurch image-generation limit reached (" + thisMonth + " of " + monthlyLimit
+                                + " calls this month)");
             }
         }
         return Verdict.OK;
@@ -157,10 +158,7 @@ public class ImageCallTracker {
      * the record carries the id.
      */
     public Reservation reserve(
-            String tenantId,
-            @Nullable String userId,
-            @Nullable String projectId,
-            @Nullable String processId) {
+            String tenantId, @Nullable String userId, @Nullable String projectId, @Nullable String processId) {
         long dailyLimit = readLimit(tenantId, userId, projectId, processId, SETTING_DAILY);
         long monthlyLimit = readLimit(tenantId, userId, projectId, processId, SETTING_MONTHLY);
 
@@ -174,27 +172,31 @@ public class ImageCallTracker {
         repository.save(reserve);
 
         if (dailyLimit > 0) {
-            Instant startOfDay = LocalDate.now(ZoneOffset.UTC)
-                    .atStartOfDay(ZoneOffset.UTC).toInstant();
-            long today = repository
-                    .countByTenantIdAndAtGreaterThanEqual(tenantId, startOfDay);
+            Instant startOfDay =
+                    LocalDate.now(ZoneOffset.UTC).atStartOfDay(ZoneOffset.UTC).toInstant();
+            long today = repository.countByTenantIdAndAtGreaterThanEqual(tenantId, startOfDay);
             if (today > dailyLimit) {
                 repository.delete(reserve);
-                return new Denied(new Verdict(false, "daily",
-                        "Daily Fenchurch image-generation limit reached ("
-                                + (today - 1) + " of " + dailyLimit + " calls today)"));
+                return new Denied(new Verdict(
+                        false,
+                        "daily",
+                        "Daily Fenchurch image-generation limit reached (" + (today - 1) + " of " + dailyLimit
+                                + " calls today)"));
             }
         }
         if (monthlyLimit > 0) {
             Instant startOfMonth = YearMonth.now(ZoneOffset.UTC)
-                    .atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-            long thisMonth = repository
-                    .countByTenantIdAndAtGreaterThanEqual(tenantId, startOfMonth);
+                    .atDay(1)
+                    .atStartOfDay(ZoneOffset.UTC)
+                    .toInstant();
+            long thisMonth = repository.countByTenantIdAndAtGreaterThanEqual(tenantId, startOfMonth);
             if (thisMonth > monthlyLimit) {
                 repository.delete(reserve);
-                return new Denied(new Verdict(false, "monthly",
-                        "Monthly Fenchurch image-generation limit reached ("
-                                + (thisMonth - 1) + " of " + monthlyLimit + " calls this month)"));
+                return new Denied(new Verdict(
+                        false,
+                        "monthly",
+                        "Monthly Fenchurch image-generation limit reached (" + (thisMonth - 1) + " of " + monthlyLimit
+                                + " calls this month)"));
             }
         }
         return new Granted(reserve.getId());
@@ -220,8 +222,7 @@ public class ImageCallTracker {
         try {
             return Long.parseLong(raw.trim());
         } catch (NumberFormatException e) {
-            log.warn("ImageCallTracker: non-numeric '{}' value '{}' — treating as unlimited",
-                    key, raw);
+            log.warn("ImageCallTracker: non-numeric '{}' value '{}' — treating as unlimited", key, raw);
             return 0;
         }
     }
@@ -240,25 +241,20 @@ public class ImageCallTracker {
             @Nullable String processId,
             String key) {
         if (processId != null && !processId.isBlank()) {
-            String v = settingService.getStringValue(
-                    tenantId, SettingService.SCOPE_THINK_PROCESS, processId, key);
+            String v = settingService.getStringValue(tenantId, SettingService.SCOPE_THINK_PROCESS, processId, key);
             if (v != null) return v;
         }
         if (userId != null && !userId.isBlank()) {
             String v = settingService.getStringValue(
-                    tenantId, SettingService.SCOPE_PROJECT,
-                    HomeBootstrapService.HUB_PROJECT_NAME_PREFIX + userId, key);
+                    tenantId, SettingService.SCOPE_PROJECT, HomeBootstrapService.HUB_PROJECT_NAME_PREFIX + userId, key);
             if (v != null) return v;
         }
-        if (projectId != null && !projectId.isBlank()
-                && !HomeBootstrapService.TENANT_PROJECT_NAME.equals(projectId)) {
-            String v = settingService.getStringValue(
-                    tenantId, SettingService.SCOPE_PROJECT, projectId, key);
+        if (projectId != null && !projectId.isBlank() && !HomeBootstrapService.TENANT_PROJECT_NAME.equals(projectId)) {
+            String v = settingService.getStringValue(tenantId, SettingService.SCOPE_PROJECT, projectId, key);
             if (v != null) return v;
         }
         return settingService.getStringValue(
-                tenantId, SettingService.SCOPE_PROJECT,
-                HomeBootstrapService.TENANT_PROJECT_NAME, key);
+                tenantId, SettingService.SCOPE_PROJECT, HomeBootstrapService.TENANT_PROJECT_NAME, key);
     }
 
     /**
@@ -266,7 +262,10 @@ public class ImageCallTracker {
      * any other value carries the failure reason and a user-facing
      * message.
      */
-    public record Verdict(boolean allowed, @Nullable String reason, @Nullable String message) {
+    public record Verdict(
+            boolean allowed,
+            @Nullable String reason,
+            @Nullable String message) {
 
         public static final Verdict OK = new Verdict(true, null, null);
     }

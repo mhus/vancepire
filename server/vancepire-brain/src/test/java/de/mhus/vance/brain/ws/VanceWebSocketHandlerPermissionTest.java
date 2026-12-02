@@ -1,8 +1,6 @@
 package de.mhus.vance.brain.ws;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
@@ -10,7 +8,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import tools.jackson.databind.ObjectMapper;
 import de.mhus.vance.api.ws.WebSocketEnvelope;
 import de.mhus.vance.brain.events.SessionConnectionRegistry;
 import de.mhus.vance.brain.execution.ExecutionRegistryService;
@@ -27,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Verifies the dispatcher's error mapping: a handler that throws
@@ -61,32 +59,41 @@ class VanceWebSocketHandlerPermissionTest {
         objectMapper = new ObjectMapper();
 
         wsSession = mock(WebSocketSession.class);
-        ctx = new ConnectionContext(
-                "acme", "alice", null, "default", "1.0", "vance-foot",
-                "conn-1", "10.0.0.1");
-        when(wsSession.getAttributes()).thenReturn(java.util.Map.of(
-                VanceHandshakeInterceptor.ATTR_CONNECTION, ctx));
+        ctx = new ConnectionContext("acme", "alice", null, "default", "1.0", "vance-foot", "conn-1", "10.0.0.1");
+        when(wsSession.getAttributes()).thenReturn(java.util.Map.of(VanceHandshakeInterceptor.ATTR_CONNECTION, ctx));
     }
 
     @Test
     void handler_throwingPermissionDenied_mapsTo403_notGeneric500() throws Exception {
         WsHandler denyingHandler = new WsHandler() {
-            @Override public String type() { return "denied.message"; }
-            @Override public boolean canExecute(ConnectionContext c) { return true; }
+            @Override
+            public String type() {
+                return "denied.message";
+            }
+
+            @Override
+            public boolean canExecute(ConnectionContext c) {
+                return true;
+            }
+
             @Override
             public void handle(ConnectionContext c, WebSocketSession s, WebSocketEnvelope e) {
                 throw new PermissionDeniedException(
-                        SecurityContext.user("alice", "acme", List.of()),
-                        new Resource.Tenant("acme"),
-                        Action.READ);
+                        SecurityContext.user("alice", "acme", List.of()), new Resource.Tenant("acme"), Action.READ);
             }
         };
         VanceWebSocketHandler dispatcher = new VanceWebSocketHandler(
-                sessionService, sessionLifecycle, properties, objectMapper,
-                sender, clientToolRegistry,
+                sessionService,
+                sessionLifecycle,
+                properties,
+                objectMapper,
+                sender,
+                clientToolRegistry,
                 mock(de.mhus.vance.shared.toolhealth.ToolHealthService.class),
-                connectionRegistry, executionRegistry,
-                scriptExecutionWsRegistry, new de.mhus.vance.brain.daemon.DaemonRegistry(),
+                connectionRegistry,
+                executionRegistry,
+                scriptExecutionWsRegistry,
+                new de.mhus.vance.brain.daemon.DaemonRegistry(),
                 emptyServerToolRegistryProvider(),
                 new DirectWsInboundExecutor(),
                 List.of(denyingHandler));
@@ -94,38 +101,48 @@ class VanceWebSocketHandlerPermissionTest {
         TextMessage frame = envelopeOf("denied.message");
         dispatcher.handleTextMessage(wsSession, frame);
 
-        verify(sender).sendError(eq(wsSession), any(WebSocketEnvelope.class), eq(403),
-                eq("permission_denied"));
-        verify(sender, never()).sendError(eq(wsSession), any(WebSocketEnvelope.class), eq(500),
-                any());
+        verify(sender).sendError(eq(wsSession), any(WebSocketEnvelope.class), eq(403), eq("permission_denied"));
+        verify(sender, never()).sendError(eq(wsSession), any(WebSocketEnvelope.class), eq(500), any());
     }
 
     @Test
     void handler_throwingGenericRuntimeException_stillMapsTo500() throws Exception {
         WsHandler boomHandler = new WsHandler() {
-            @Override public String type() { return "boom.message"; }
-            @Override public boolean canExecute(ConnectionContext c) { return true; }
+            @Override
+            public String type() {
+                return "boom.message";
+            }
+
+            @Override
+            public boolean canExecute(ConnectionContext c) {
+                return true;
+            }
+
             @Override
             public void handle(ConnectionContext c, WebSocketSession s, WebSocketEnvelope e) {
                 throw new RuntimeException("boom");
             }
         };
         VanceWebSocketHandler dispatcher = new VanceWebSocketHandler(
-                sessionService, sessionLifecycle, properties, objectMapper,
-                sender, clientToolRegistry,
+                sessionService,
+                sessionLifecycle,
+                properties,
+                objectMapper,
+                sender,
+                clientToolRegistry,
                 mock(de.mhus.vance.shared.toolhealth.ToolHealthService.class),
-                connectionRegistry, executionRegistry,
-                scriptExecutionWsRegistry, new de.mhus.vance.brain.daemon.DaemonRegistry(),
+                connectionRegistry,
+                executionRegistry,
+                scriptExecutionWsRegistry,
+                new de.mhus.vance.brain.daemon.DaemonRegistry(),
                 emptyServerToolRegistryProvider(),
                 new DirectWsInboundExecutor(),
                 List.of(boomHandler));
 
         dispatcher.handleTextMessage(wsSession, envelopeOf("boom.message"));
 
-        verify(sender, atLeastOnce())
-                .sendError(eq(wsSession), any(WebSocketEnvelope.class), eq(500), any());
-        verify(sender, never())
-                .sendError(eq(wsSession), any(WebSocketEnvelope.class), eq(403), any());
+        verify(sender, atLeastOnce()).sendError(eq(wsSession), any(WebSocketEnvelope.class), eq(500), any());
+        verify(sender, never()).sendError(eq(wsSession), any(WebSocketEnvelope.class), eq(403), any());
     }
 
     private TextMessage envelopeOf(String type) throws IOException {
@@ -139,20 +156,26 @@ class VanceWebSocketHandlerPermissionTest {
      * branch is never reached. {@code getIfAvailable()} returning null is
      * the contract the dispatcher already handles.
      */
-    private static org.springframework.beans.factory.ObjectProvider<
-            de.mhus.vance.brain.servertool.ServerToolRegistry>
+    private static org.springframework.beans.factory.ObjectProvider<de.mhus.vance.brain.servertool.ServerToolRegistry>
             emptyServerToolRegistryProvider() {
         return new org.springframework.beans.factory.ObjectProvider<>() {
-            @Override public de.mhus.vance.brain.servertool.ServerToolRegistry getObject() {
+            @Override
+            public de.mhus.vance.brain.servertool.ServerToolRegistry getObject() {
                 throw new UnsupportedOperationException();
             }
-            @Override public de.mhus.vance.brain.servertool.ServerToolRegistry getObject(Object... args) {
+
+            @Override
+            public de.mhus.vance.brain.servertool.ServerToolRegistry getObject(Object... args) {
                 throw new UnsupportedOperationException();
             }
-            @Override public de.mhus.vance.brain.servertool.ServerToolRegistry getIfAvailable() {
+
+            @Override
+            public de.mhus.vance.brain.servertool.ServerToolRegistry getIfAvailable() {
                 return null;
             }
-            @Override public de.mhus.vance.brain.servertool.ServerToolRegistry getIfUnique() {
+
+            @Override
+            public de.mhus.vance.brain.servertool.ServerToolRegistry getIfUnique() {
                 return null;
             }
         };

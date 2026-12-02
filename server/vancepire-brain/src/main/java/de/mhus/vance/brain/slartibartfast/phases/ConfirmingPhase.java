@@ -85,34 +85,31 @@ public class ConfirmingPhase {
      * no pending inbox, and partitions normally — confirmed
      * criteria pass, untouched low-conf entries get dropped.
      */
-    public void execute(
-            ArchitectState state,
-            ThinkProcessDocument process,
-            ThinkEngineContext ctx) {
+    public void execute(ArchitectState state, ThinkProcessDocument process, ThinkEngineContext ctx) {
 
         // If we're already waiting for an inbox answer, this is a
         // no-op turn — the engine drain-handler will wake us when
         // the answer arrives and re-call this method.
-        if (state.getPendingInboxKind() == PendingInboxKind.CONFIRMATION
-                && state.getPendingInboxItemId() != null) {
-            log.debug("Slartibartfast id='{}' CONFIRMING parked on inbox '{}'",
-                    process.getId(), state.getPendingInboxItemId());
+        if (state.getPendingInboxKind() == PendingInboxKind.CONFIRMATION && state.getPendingInboxItemId() != null) {
+            log.debug(
+                    "Slartibartfast id='{}' CONFIRMING parked on inbox '{}'",
+                    process.getId(),
+                    state.getPendingInboxItemId());
             return;
         }
 
         FramedGoal goal = state.getGoal();
         if (goal == null) {
-            log.warn("Slartibartfast id='{}' CONFIRMING entered without "
-                            + "goal — FRAMING didn't populate it",
+            log.warn(
+                    "Slartibartfast id='{}' CONFIRMING entered without " + "goal — FRAMING didn't populate it",
                     process.getId());
-            state.setFailureReason("CONFIRMING entered without a FramedGoal "
-                    + "— FRAMING must run first");
+            state.setFailureReason("CONFIRMING entered without a FramedGoal " + "— FRAMING must run first");
             return;
         }
 
         double threshold = state.getConfirmationThreshold();
-        ConfirmationMode mode = state.getConfirmationMode() == null
-                ? ConfirmationMode.DROP_LOW_CONF : state.getConfirmationMode();
+        ConfirmationMode mode =
+                state.getConfirmationMode() == null ? ConfirmationMode.DROP_LOW_CONF : state.getConfirmationMode();
 
         List<Criterion> accepted = new ArrayList<>();
         List<Criterion> dropped = new ArrayList<>();
@@ -148,12 +145,13 @@ public class ConfirmingPhase {
         // here without asking again).
         if (mode == ConfirmationMode.ASK_LOW_CONF && !lowConfPending.isEmpty()) {
             postConfirmationInbox(state, process, lowConfPending);
-            appendIteration(state,
+            appendIteration(
+                    state,
                     "stated=" + goal.getStatedCriteria().size()
                             + ", assumed=" + goal.getAssumedCriteria().size()
                             + ", threshold=" + threshold,
-                    "parked on inbox '" + state.getPendingInboxItemId() + "' — "
-                            + lowConfPending.size() + " low-conf assumed pending",
+                    "parked on inbox '" + state.getPendingInboxItemId() + "' — " + lowConfPending.size()
+                            + " low-conf assumed pending",
                     PhaseIteration.IterationOutcome.PASSED);
             return;
         }
@@ -177,7 +175,7 @@ public class ConfirmingPhase {
         for (Criterion d : dropped) {
             report.add(ValidationCheck.builder()
                     .rule("low-confidence-criterion-dropped")
-                    .passed(true)   // informational, not a failure
+                    .passed(true) // informational, not a failure
                     .offendingId(d.getId())
                     .message("dropped: confidence " + d.getConfidence()
                             + " below threshold " + threshold + " — '"
@@ -187,7 +185,8 @@ public class ConfirmingPhase {
         state.setValidationReport(report);
 
         // 4. Append iteration to the audit log.
-        appendIteration(state,
+        appendIteration(
+                state,
                 "stated=" + goal.getStatedCriteria().size()
                         + ", assumed=" + goal.getAssumedCriteria().size()
                         + ", threshold=" + threshold,
@@ -196,12 +195,11 @@ public class ConfirmingPhase {
     }
 
     private static void appendIteration(
-            ArchitectState state,
-            String inputSummary,
-            String outputSummary,
-            PhaseIteration.IterationOutcome outcome) {
+            ArchitectState state, String inputSummary, String outputSummary, PhaseIteration.IterationOutcome outcome) {
         int attempt = (int) state.getIterations().stream()
-                .filter(it -> it.getPhase() == ArchitectStatus.CONFIRMING).count() + 1;
+                        .filter(it -> it.getPhase() == ArchitectStatus.CONFIRMING)
+                        .count()
+                + 1;
         List<PhaseIteration> log = new ArrayList<>(state.getIterations());
         log.add(PhaseIteration.builder()
                 .iteration(attempt)
@@ -233,22 +231,22 @@ public class ConfirmingPhase {
      * {@code payload.criteria = [{id, text, confidence}]} so the
      * UI / CLI can render them.
      */
-    private void postConfirmationInbox(
-            ArchitectState state,
-            ThinkProcessDocument process,
-            List<Criterion> pending) {
+    private void postConfirmationInbox(ArchitectState state, ThinkProcessDocument process, List<Criterion> pending) {
         StringBuilder body = new StringBuilder();
-        body.append("The planner identified ").append(pending.size())
+        body.append("The planner identified ")
+                .append(pending.size())
                 .append(" low-confidence assumption(s). ")
-                .append("Should they be adopted as confirmed "
-                        + "requirements?\n\n");
+                .append("Should they be adopted as confirmed " + "requirements?\n\n");
         for (Criterion c : pending) {
-            body.append("- [").append(c.getId()).append(", conf=")
-                    .append(c.getConfidence()).append("] ")
-                    .append(c.getText()).append("\n");
+            body.append("- [")
+                    .append(c.getId())
+                    .append(", conf=")
+                    .append(c.getConfidence())
+                    .append("] ")
+                    .append(c.getText())
+                    .append("\n");
         }
-        body.append("\nAnswer: yes → adopt all as USER_CONFIRMED; "
-                + "no → discard all.");
+        body.append("\nAnswer: yes → adopt all as USER_CONFIRMED; " + "no → discard all.");
 
         Map<String, Object> payload = new LinkedHashMap<>();
         List<Map<String, Object>> criteriaPayload = new ArrayList<>();
@@ -268,13 +266,12 @@ public class ConfirmingPhase {
         MaximegalonDocument toCreate = MaximegalonDocument.builder()
                 .tenantId(process.getTenantId())
                 .originatorUserId("slartibartfast:" + process.getId())
-                .assignedToUserId(null)   // unassigned — anyone with access can answer
+                .assignedToUserId(null) // unassigned — anyone with access can answer
                 .originProcessId(process.getId())
                 .originSessionId(process.getSessionId())
                 .type(MaximegalonType.APPROVAL)
                 .criticality(Criticality.NORMAL)
-                .title("Slartibartfast: confirm " + pending.size()
-                        + " assumption(s)?")
+                .title("Slartibartfast: confirm " + pending.size() + " assumption(s)?")
                 .body(body.toString())
                 .payload(payload)
                 .requiresAction(true)
@@ -284,8 +281,10 @@ public class ConfirmingPhase {
         state.setPendingInboxItemId(saved.getId());
         state.setPendingInboxKind(PendingInboxKind.CONFIRMATION);
 
-        log.info("Slartibartfast id='{}' CONFIRMING parked — posted inbox '{}' "
-                        + "with {} low-conf criterion(s)",
-                process.getId(), saved.getId(), pending.size());
+        log.info(
+                "Slartibartfast id='{}' CONFIRMING parked — posted inbox '{}' " + "with {} low-conf criterion(s)",
+                process.getId(),
+                saved.getId(),
+                pending.size());
     }
 }

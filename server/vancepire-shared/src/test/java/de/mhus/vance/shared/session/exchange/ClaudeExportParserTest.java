@@ -2,21 +2,22 @@ package de.mhus.vance.shared.session.exchange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import de.mhus.vance.api.chat.ChatRole;
 import de.mhus.vance.shared.session.exchange.SessionImportModel.ImportedTurn;
 import de.mhus.vance.shared.session.exchange.SessionImportModel.ParsedImport;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** Parses a small Claude-Code {@code *.jsonl} fixture into the import model. */
 class ClaudeExportParserTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
 
-    private static final String FIXTURE = String.join("\n",
+    private static final String FIXTURE = String.join(
+            "\n",
             "{\"type\":\"mode\",\"mode\":\"normal\"}",
             "{\"type\":\"ai-title\",\"aiTitle\":\"My Claude Session\"}",
             // string-content user turn that is pure command scaffolding → dropped
@@ -52,7 +53,7 @@ class ClaudeExportParserTest {
         ParsedImport parsed = ClaudeExportParser.parse(mapper, rows);
 
         assertThat(parsed.title()).isEqualTo("My Claude Session");
-        assertThat(parsed.chatProcess()).isNull();     // synthesised by importer
+        assertThat(parsed.chatProcess()).isNull(); // synthesised by importer
         assertThat(parsed.memories()).isEmpty();
 
         // caveat dropped; slash-command, user text, assistant, tool_result = 4 turns

@@ -52,11 +52,7 @@ public class ZarniwoopGateService {
      * Composite gate decision the dispatcher and the insights view
      * both consume.
      */
-    public record GateDecision(
-            boolean defaultEnabled,
-            Optional<ManualState> override,
-            boolean effectivelyEnabled) {
-    }
+    public record GateDecision(boolean defaultEnabled, Optional<ManualState> override, boolean effectivelyEnabled) {}
 
     /**
      * Final effective state. Dispatcher calls this. Returns
@@ -71,11 +67,12 @@ public class ZarniwoopGateService {
     public GateDecision resolve(SearchScope scope, String instanceId) {
         boolean defaultEnabled = configuredDefault(scope, instanceId);
         Optional<ManualState> override = currentOverride(scope, instanceId);
-        boolean effective = switch (override.orElse(null)) {
-            case ENABLED -> true;
-            case DISABLED -> false;
-            case null -> defaultEnabled;
-        };
+        boolean effective =
+                switch (override.orElse(null)) {
+                    case ENABLED -> true;
+                    case DISABLED -> false;
+                    case null -> defaultEnabled;
+                };
         return new GateDecision(defaultEnabled, override, effective);
     }
 
@@ -85,16 +82,20 @@ public class ZarniwoopGateService {
             throw new ZarniwoopException("invalid override target");
         }
         overrides.put(keyOf(scope, instanceId), state);
-        log.info("Zarniwoop: manual override {} for '{}' on '{}/{}'",
-                state, instanceId, scope.tenantId(), scope.projectId());
+        log.info(
+                "Zarniwoop: manual override {} for '{}' on '{}/{}'",
+                state,
+                instanceId,
+                scope.tenantId(),
+                scope.projectId());
     }
 
     /** Drop the manual override; falls back to what the document says. */
     public void clearOverride(SearchScope scope, String instanceId) {
         if (!isValid(scope, instanceId)) return;
         if (overrides.remove(keyOf(scope, instanceId)) != null) {
-            log.info("Zarniwoop: cleared override for '{}' on '{}/{}'",
-                    instanceId, scope.tenantId(), scope.projectId());
+            log.info(
+                    "Zarniwoop: cleared override for '{}' on '{}/{}'", instanceId, scope.tenantId(), scope.projectId());
         }
     }
 
@@ -105,15 +106,13 @@ public class ZarniwoopGateService {
 
     @EventListener
     public void onProjectStop(ProjectEnginesStopRequested event) {
-        if (event == null || StringUtils.isBlank(event.tenantId())
-                || StringUtils.isBlank(event.projectName())) {
+        if (event == null || StringUtils.isBlank(event.tenantId()) || StringUtils.isBlank(event.projectName())) {
             return;
         }
-        overrides.keySet().removeIf(k ->
-                k.tenantId.equals(event.tenantId())
-                        && k.projectId.equals(event.projectName()));
-        log.debug("Zarniwoop: cleared overrides for '{}/{}' on project stop",
-                event.tenantId(), event.projectName());
+        overrides
+                .keySet()
+                .removeIf(k -> k.tenantId.equals(event.tenantId()) && k.projectId.equals(event.projectName()));
+        log.debug("Zarniwoop: cleared overrides for '{}/{}' on project stop", event.tenantId(), event.projectName());
     }
 
     /**
@@ -127,14 +126,12 @@ public class ZarniwoopGateService {
     }
 
     private static boolean isValid(SearchScope scope, String instanceId) {
-        return scope != null
-                && !StringUtils.isBlank(scope.projectId())
-                && !StringUtils.isBlank(instanceId);
+        return scope != null && !StringUtils.isBlank(scope.projectId()) && !StringUtils.isBlank(instanceId);
     }
 
     private static Key keyOf(SearchScope scope, String instanceId) {
         return new Key(scope.tenantId(), scope.projectId(), instanceId);
     }
 
-    private record Key(String tenantId, String projectId, String instanceId) { }
+    private record Key(String tenantId, String projectId, String instanceId) {}
 }

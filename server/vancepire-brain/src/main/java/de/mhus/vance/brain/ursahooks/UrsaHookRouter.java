@@ -1,7 +1,7 @@
 package de.mhus.vance.brain.ursahooks;
 
-import de.mhus.vance.brain.project.ProjectLifecycleService;
 import de.mhus.vance.brain.project.ProjectActivationRegistry;
+import de.mhus.vance.brain.project.ProjectLifecycleService;
 import de.mhus.vance.shared.project.ProjectService;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.LinkedBlockingQueue;

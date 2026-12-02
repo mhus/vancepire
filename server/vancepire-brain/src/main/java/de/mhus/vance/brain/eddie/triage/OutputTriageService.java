@@ -57,8 +57,7 @@ public class OutputTriageService {
      * a registered bean the service is heuristic-only.
      */
     @Autowired
-    public OutputTriageService(
-            @Autowired(required = false) @Nullable LlmTriageStage llmStage) {
+    public OutputTriageService(@Autowired(required = false) @Nullable LlmTriageStage llmStage) {
         this.llmStage = llmStage;
     }
 
@@ -127,9 +126,7 @@ public class OutputTriageService {
      */
     public TriageResult classifyWithContext(TriageInput input, ThinkProcessDocument context) {
         TriageResult heuristic = classify(input);
-        if (llmStage == null
-                || heuristic.decision() != TriageDecision.REFORMULATE
-                || context == null) {
+        if (llmStage == null || heuristic.decision() != TriageDecision.REFORMULATE || context == null) {
             return applyHardOverrides(heuristic, input);
         }
         try {
@@ -143,12 +140,9 @@ public class OutputTriageService {
 
     private TriageResult fromHint(String hint, TriageInput input) {
         return switch (hint) {
-            case "VERBATIM" -> new TriageResult(
-                    TriageDecision.VERBATIM, Criticality.NORMAL,
-                    null, summarise(input));
-            case "INBOX" -> new TriageResult(
-                    TriageDecision.INBOX, Criticality.NORMAL,
-                    spokenForInbox(input), summarise(input));
+            case "VERBATIM" -> new TriageResult(TriageDecision.VERBATIM, Criticality.NORMAL, null, summarise(input));
+            case "INBOX" ->
+                new TriageResult(TriageDecision.INBOX, Criticality.NORMAL, spokenForInbox(input), summarise(input));
             case "FREE" -> heuristic(input); // worker explicitly leaves it open
             default -> {
                 log.debug("OutputTriage: unknown hint '{}', falling back to heuristic", hint);
@@ -166,22 +160,16 @@ public class OutputTriageService {
             if (structural) {
                 // Voice can't read Markdown / code aloud — never verbatim.
                 return new TriageResult(
-                        TriageDecision.INBOX, Criticality.NORMAL,
-                        spokenForInbox(input), summarise(input));
+                        TriageDecision.INBOX, Criticality.NORMAL, spokenForInbox(input), summarise(input));
             }
             if (len <= VOICE_VERBATIM_MAX) {
-                return new TriageResult(
-                        TriageDecision.VERBATIM, Criticality.LOW,
-                        null, summarise(input));
+                return new TriageResult(TriageDecision.VERBATIM, Criticality.LOW, null, summarise(input));
             }
             if (len >= VOICE_INBOX_MIN) {
                 return new TriageResult(
-                        TriageDecision.INBOX, Criticality.NORMAL,
-                        spokenForInbox(input), summarise(input));
+                        TriageDecision.INBOX, Criticality.NORMAL, spokenForInbox(input), summarise(input));
             }
-            return new TriageResult(
-                    TriageDecision.REFORMULATE, Criticality.NORMAL,
-                    null, summarise(input));
+            return new TriageResult(TriageDecision.REFORMULATE, Criticality.NORMAL, null, summarise(input));
         }
 
         // Text mode — looser thresholds. Code/Markdown isn't toxic
@@ -190,26 +178,17 @@ public class OutputTriageService {
         if (structural) {
             if (len >= TEXT_INBOX_MIN) {
                 return new TriageResult(
-                        TriageDecision.INBOX, Criticality.NORMAL,
-                        spokenForInbox(input), summarise(input));
+                        TriageDecision.INBOX, Criticality.NORMAL, spokenForInbox(input), summarise(input));
             }
-            return new TriageResult(
-                    TriageDecision.VERBATIM, Criticality.NORMAL,
-                    null, summarise(input));
+            return new TriageResult(TriageDecision.VERBATIM, Criticality.NORMAL, null, summarise(input));
         }
         if (len <= TEXT_VERBATIM_MAX) {
-            return new TriageResult(
-                    TriageDecision.VERBATIM, Criticality.LOW,
-                    null, summarise(input));
+            return new TriageResult(TriageDecision.VERBATIM, Criticality.LOW, null, summarise(input));
         }
         if (len >= TEXT_INBOX_MIN) {
-            return new TriageResult(
-                    TriageDecision.INBOX, Criticality.NORMAL,
-                    spokenForInbox(input), summarise(input));
+            return new TriageResult(TriageDecision.INBOX, Criticality.NORMAL, spokenForInbox(input), summarise(input));
         }
-        return new TriageResult(
-                TriageDecision.REFORMULATE, Criticality.NORMAL,
-                null, summarise(input));
+        return new TriageResult(TriageDecision.REFORMULATE, Criticality.NORMAL, null, summarise(input));
     }
 
     /**
@@ -220,15 +199,12 @@ public class OutputTriageService {
      * + audit trail).
      */
     public TriageResult applyHardOverrides(TriageResult result, TriageInput input) {
-        if (result.criticality() == Criticality.CRITICAL
-                && result.decision() == TriageDecision.REFORMULATE) {
+        if (result.criticality() == Criticality.CRITICAL && result.decision() == TriageDecision.REFORMULATE) {
             log.warn("OutputTriage: hard-override CRITICAL+REFORMULATE -> INBOX");
             return new TriageResult(
                     TriageDecision.INBOX,
                     Criticality.CRITICAL,
-                    result.spokenAnnouncement() != null
-                            ? result.spokenAnnouncement()
-                            : spokenForInbox(input),
+                    result.spokenAnnouncement() != null ? result.spokenAnnouncement() : spokenForInbox(input),
                     result.memorySummary());
         }
         return result;

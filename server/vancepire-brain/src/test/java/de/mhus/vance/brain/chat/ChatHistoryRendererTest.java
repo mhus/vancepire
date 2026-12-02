@@ -84,9 +84,7 @@ class ChatHistoryRendererTest {
     @Test
     void assistantTurn_withFailedToolCalls_replaysThemBehindTheContent() {
         ChatMessageDocument doc = assistantDocWithFailures(
-                "Done — the icon is in place.",
-                "file_edit → No such file: /tmp/x.vue",
-                "exec_run → permission denied");
+                "Done — the icon is in place.", "file_edit → No such file: /tmp/x.vue", "exec_run → permission denied");
 
         AiMessage msg = (AiMessage) ChatHistoryRenderer.toLangchain(doc, false);
 
@@ -134,18 +132,17 @@ class ChatHistoryRendererTest {
         ChatMessageDocument doc = new ChatMessageDocument();
         doc.setRole(ChatRole.ASSISTANT);
         doc.setContent("body");
-        doc.getMeta().put(ChatMessageDocument.META_TOOL_FAILURES,
-                java.util.Arrays.asList("file_edit → gone", 42, null, "  "));
+        doc.getMeta()
+                .put(
+                        ChatMessageDocument.META_TOOL_FAILURES,
+                        java.util.Arrays.asList("file_edit → gone", 42, null, "  "));
 
         AiMessage msg = (AiMessage) ChatHistoryRenderer.toLangchain(doc, false);
 
-        assertThat(msg.text())
-                .contains("- file_edit → gone")
-                .doesNotContain("42");
+        assertThat(msg.text()).contains("- file_edit → gone").doesNotContain("42");
     }
 
-    private static ChatMessageDocument assistantDocWithFailures(
-            String content, String... failures) {
+    private static ChatMessageDocument assistantDocWithFailures(String content, String... failures) {
         ChatMessageDocument doc = new ChatMessageDocument();
         doc.setRole(ChatRole.ASSISTANT);
         doc.setContent(content);
@@ -169,12 +166,9 @@ class ChatHistoryRendererTest {
         ChatMessageDocument withName = userDoc("ignored", "bob", "Bob");
         ChatMessageDocument noName = userDoc("ignored", "bob", null);
 
-        assertThat(ChatHistoryRenderer.applySenderPrefix(withName, "raw", true))
-                .isEqualTo("Bob: raw");
-        assertThat(ChatHistoryRenderer.applySenderPrefix(noName, "raw", true))
-                .isEqualTo("raw");
-        assertThat(ChatHistoryRenderer.applySenderPrefix(withName, null, true))
-                .isEqualTo("Bob: ");
+        assertThat(ChatHistoryRenderer.applySenderPrefix(withName, "raw", true)).isEqualTo("Bob: raw");
+        assertThat(ChatHistoryRenderer.applySenderPrefix(noName, "raw", true)).isEqualTo("raw");
+        assertThat(ChatHistoryRenderer.applySenderPrefix(withName, null, true)).isEqualTo("Bob: ");
     }
 
     @Test
@@ -187,10 +181,8 @@ class ChatHistoryRendererTest {
 
     @Test
     void applySenderPrefix_stringOverload_followsCollabFlag() {
-        assertThat(ChatHistoryRenderer.applySenderPrefix("Bob", "hi", true))
-                .isEqualTo("Bob: hi");
-        assertThat(ChatHistoryRenderer.applySenderPrefix("Bob", "hi", false))
-                .isEqualTo("hi");
+        assertThat(ChatHistoryRenderer.applySenderPrefix("Bob", "hi", true)).isEqualTo("Bob: hi");
+        assertThat(ChatHistoryRenderer.applySenderPrefix("Bob", "hi", false)).isEqualTo("hi");
         assertThat(ChatHistoryRenderer.applySenderPrefix((String) null, "hi", true))
                 .isEqualTo("hi");
     }

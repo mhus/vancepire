@@ -42,8 +42,7 @@ class OrderedWsInboundExecutorTest {
     }
 
     @Test
-    void submit_returnsBeforeTheWorkFinishes_soASlowHandlerCannotStallTheReadThread()
-            throws Exception {
+    void submit_returnsBeforeTheWorkFinishes_soASlowHandlerCannotStallTheReadThread() throws Exception {
         // The whole point: a handler that waits must not hold the thread the
         // container reads the next frame (and the client's PONG) on.
         CountDownLatch release = new CountDownLatch(1);
@@ -92,18 +91,17 @@ class OrderedWsInboundExecutorTest {
     }
 
     @Test
-    void queueOverflow_closesTheConnection_ratherThanDroppingFramesSilently()
-            throws Exception {
+    void queueOverflow_closesTheConnection_ratherThanDroppingFramesSilently() throws Exception {
         // A vanished frame is invisible to the client; a closed socket makes
         // it reconnect. Two is enough to prove the bound is enforced.
         properties.setInboundQueueLimit(2);
         WebSocketSession ws = session("ws-flood");
         CountDownLatch release = new CountDownLatch(1);
 
-        executor.submit(ws, release::await);   // occupies the drain loop
-        executor.submit(ws, () -> { });        // queued 1
-        executor.submit(ws, () -> { });        // queued 2 — at the limit
-        executor.submit(ws, () -> { });        // over
+        executor.submit(ws, release::await); // occupies the drain loop
+        executor.submit(ws, () -> {}); // queued 1
+        executor.submit(ws, () -> {}); // queued 2 — at the limit
+        executor.submit(ws, () -> {}); // over
 
         verify(ws, timeout(2000)).close(CloseStatus.SERVICE_OVERLOAD);
         release.countDown();

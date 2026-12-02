@@ -7,8 +7,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import de.mhus.vance.shared.megadodo.MegadodoService;
 import de.mhus.vance.brain.permission.SecurityContextFactory;
+import de.mhus.vance.shared.megadodo.MegadodoService;
 import de.mhus.vance.shared.permission.Action;
 import de.mhus.vance.shared.permission.PermissionDeniedException;
 import de.mhus.vance.shared.permission.PermissionService;
@@ -33,8 +33,7 @@ class HookToolSupportTest {
     private final MegadodoService megadodo = mock(MegadodoService.class);
     private final SecurityContextFactory contextFactory = mock(SecurityContextFactory.class);
     private final PermissionService permissionService = mock(PermissionService.class);
-    private final HookToolSupport support =
-            new HookToolSupport(megadodo, contextFactory, permissionService);
+    private final HookToolSupport support = new HookToolSupport(megadodo, contextFactory, permissionService);
 
     @Test
     void adminSystemActor_projectAdmin_returnsSystemReasonWithRealSubject() {
@@ -53,8 +52,8 @@ class HookToolSupportTest {
         SecurityContext subject = SecurityContext.user("bob", "acme", List.of());
         when(contextFactory.forToolSubject("acme", "bob")).thenReturn(subject);
         doThrow(new PermissionDeniedException(subject, new Resource.Project("acme", "proj"), Action.ADMIN))
-                .when(permissionService).enforce(
-                        eq(subject), eq(new Resource.Project("acme", "proj")), eq(Action.ADMIN));
+                .when(permissionService)
+                .enforce(eq(subject), eq(new Resource.Project("acme", "proj")), eq(Action.ADMIN));
 
         assertThatThrownBy(() -> support.adminSystemActor("acme", "proj", "bob"))
                 .isInstanceOf(PermissionDeniedException.class);

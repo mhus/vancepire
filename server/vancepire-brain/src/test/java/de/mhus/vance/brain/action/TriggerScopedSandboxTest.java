@@ -25,8 +25,7 @@ import org.mockito.Mockito;
  */
 class TriggerScopedSandboxTest {
 
-    private final ToolInvocationContext scope =
-            new ToolInvocationContext("t1", "p1", null, null, null);
+    private final ToolInvocationContext scope = new ToolInvocationContext("t1", "p1", null, null, null);
 
     @Test
     void trigger_scoped_blocks_spawn_tool_calls_with_clear_message() {

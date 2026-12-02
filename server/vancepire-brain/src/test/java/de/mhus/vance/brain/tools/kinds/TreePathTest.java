@@ -28,8 +28,8 @@ class TreePathTest {
      * </pre>
      */
     private static TreeDocument sample() {
-        TreeItem a = new TreeItem("a", List.of(TreeItem.leaf("a0"), TreeItem.leaf("a1")),
-                new java.util.LinkedHashMap<>());
+        TreeItem a =
+                new TreeItem("a", List.of(TreeItem.leaf("a0"), TreeItem.leaf("a1")), new java.util.LinkedHashMap<>());
         return new TreeDocument("tree", List.of(a, TreeItem.leaf("b")), new java.util.LinkedHashMap<>());
     }
 
@@ -46,9 +46,11 @@ class TreePathTest {
     @Test
     void parse_negativeOrNonNumeric_throws() {
         assertThatThrownBy(() -> TreePath.parse("0,-1"))
-                .isInstanceOf(ToolException.class).hasMessageContaining("Negative");
+                .isInstanceOf(ToolException.class)
+                .hasMessageContaining("Negative");
         assertThatThrownBy(() -> TreePath.parse("0,x"))
-                .isInstanceOf(ToolException.class).hasMessageContaining("Invalid path segment");
+                .isInstanceOf(ToolException.class)
+                .hasMessageContaining("Invalid path segment");
     }
 
     @Test
@@ -68,12 +70,11 @@ class TreePathTest {
 
     @Test
     void at_emptyPathOrOutOfRange_throws() {
-        assertThatThrownBy(() -> TreePath.at(sample(), new int[0]))
-                .isInstanceOf(ToolException.class);
+        assertThatThrownBy(() -> TreePath.at(sample(), new int[0])).isInstanceOf(ToolException.class);
         assertThatThrownBy(() -> TreePath.at(sample(), new int[] {5}))
-                .isInstanceOf(ToolException.class).hasMessageContaining("out of range");
-        assertThatThrownBy(() -> TreePath.at(sample(), new int[] {0, 9}))
-                .isInstanceOf(ToolException.class);
+                .isInstanceOf(ToolException.class)
+                .hasMessageContaining("out of range");
+        assertThatThrownBy(() -> TreePath.at(sample(), new int[] {0, 9})).isInstanceOf(ToolException.class);
     }
 
     @Test
@@ -85,7 +86,7 @@ class TreePathTest {
     @Test
     void parentList_returnsContainingList() {
         assertThat(TreePath.parentList(sample(), new int[] {0, 1})).hasSize(2); // a's children
-        assertThat(TreePath.parentList(sample(), new int[] {0})).hasSize(2);    // root list
+        assertThat(TreePath.parentList(sample(), new int[] {0})).hasSize(2); // root list
     }
 
     // ──────────────── findByText ────────────────
@@ -103,8 +104,7 @@ class TreePathTest {
 
     @Test
     void replaceAt_swapsLeaf_preservingSiblings() {
-        TreeDocument out = TreePath.replaceAt(sample(), new int[] {0, 0},
-                item -> TreeItem.leaf("A0!"));
+        TreeDocument out = TreePath.replaceAt(sample(), new int[] {0, 0}, item -> TreeItem.leaf("A0!"));
 
         assertThat(TreePath.at(out, new int[] {0, 0}).text()).isEqualTo("A0!");
         assertThat(TreePath.at(out, new int[] {0, 1}).text()).isEqualTo("a1"); // sibling intact
@@ -113,9 +113,9 @@ class TreePathTest {
 
     @Test
     void replaceAt_outOfRange_throws() {
-        assertThatThrownBy(() -> TreePath.replaceAt(sample(), new int[] {0, 9},
-                item -> TreeItem.leaf("x")))
-                .isInstanceOf(ToolException.class).hasMessageContaining("out of range");
+        assertThatThrownBy(() -> TreePath.replaceAt(sample(), new int[] {0, 9}, item -> TreeItem.leaf("x")))
+                .isInstanceOf(ToolException.class)
+                .hasMessageContaining("out of range");
     }
 
     // ──────────────── removeAt ────────────────

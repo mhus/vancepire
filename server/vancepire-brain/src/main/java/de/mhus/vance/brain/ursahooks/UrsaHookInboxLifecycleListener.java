@@ -44,18 +44,19 @@ public class UrsaHookInboxLifecycleListener {
         // event/user/tool origins are not HOOK-tagged and fan out normally.
         String originProcessId = item.getOriginProcessId();
         if (originProcessId != null && !originProcessId.isBlank()) {
-            boolean hookSpawned = thinkProcessService.findById(originProcessId)
+            boolean hookSpawned = thinkProcessService
+                    .findById(originProcessId)
                     .map(ThinkProcessDocument::getTriggerOrigin)
                     .map(origin -> origin.getKind() == TriggerKind.HOOK)
                     .orElse(false);
             if (hookSpawned) {
-                log.debug("Skipping inbox.item.created fire for hook-spawned origin "
-                        + "process id='{}'", originProcessId);
+                log.debug(
+                        "Skipping inbox.item.created fire for hook-spawned origin " + "process id='{}'",
+                        originProcessId);
                 return;
             }
         }
-        @org.jspecify.annotations.Nullable
-        String projectId = resolveProjectId(item);
+        @org.jspecify.annotations.Nullable String projectId = resolveProjectId(item);
         if (projectId == null) return;
 
         Map<String, Object> itemPayload = new LinkedHashMap<>();
@@ -63,7 +64,8 @@ public class UrsaHookInboxLifecycleListener {
         itemPayload.put("type", item.getType() == null ? null : item.getType().name());
         itemPayload.put("title", item.getTitle());
         itemPayload.put("body", item.getBody());
-        itemPayload.put("criticality",
+        itemPayload.put(
+                "criticality",
                 item.getCriticality() == null ? null : item.getCriticality().name());
         itemPayload.put("tags", item.getTags() == null ? List.of() : List.copyOf(item.getTags()));
         itemPayload.put("requiresAction", item.isRequiresAction());
@@ -79,9 +81,8 @@ public class UrsaHookInboxLifecycleListener {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("item", itemPayload);
 
-        publisher.publishEvent(UrsaHookFireableEvent.of(
-                item.getTenantId(), projectId,
-                UrsaHookEventName.INBOX_ITEM_CREATED, payload));
+        publisher.publishEvent(
+                UrsaHookFireableEvent.of(item.getTenantId(), projectId, UrsaHookEventName.INBOX_ITEM_CREATED, payload));
     }
 
     private @org.jspecify.annotations.Nullable String resolveProjectId(MaximegalonDocument item) {

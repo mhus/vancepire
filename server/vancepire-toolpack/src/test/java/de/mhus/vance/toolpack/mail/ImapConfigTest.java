@@ -38,9 +38,7 @@ class ImapConfigTest {
 
     @Test
     void explicit_port_overrides_default() {
-        ImapConfig cfg = ImapConfig.fromParameters(Map.of(
-                "host", "imap.example.com",
-                "port", 1993));
+        ImapConfig cfg = ImapConfig.fromParameters(Map.of("host", "imap.example.com", "port", 1993));
         assertThat(cfg.port()).isEqualTo(1993);
     }
 
@@ -85,17 +83,13 @@ class ImapConfigTest {
 
     @Test
     void bodyMaxBytes_zero_means_unlimited() {
-        ImapConfig cfg = ImapConfig.fromParameters(Map.of(
-                "host", "imap.example.com",
-                "bodyMaxBytes", 0));
+        ImapConfig cfg = ImapConfig.fromParameters(Map.of("host", "imap.example.com", "bodyMaxBytes", 0));
         assertThat(cfg.bodyMaxBytes()).isEqualTo(0);
     }
 
     @Test
     void bodyMaxBytes_negative_clamps_to_zero() {
-        ImapConfig cfg = ImapConfig.fromParameters(Map.of(
-                "host", "imap.example.com",
-                "bodyMaxBytes", -1));
+        ImapConfig cfg = ImapConfig.fromParameters(Map.of("host", "imap.example.com", "bodyMaxBytes", -1));
         assertThat(cfg.bodyMaxBytes()).isEqualTo(0);
     }
 }

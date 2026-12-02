@@ -31,10 +31,7 @@ import org.springframework.stereotype.Component;
  * state-machine's {@code catch:} block handles recovery from there.
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class MagratheaReclaimScanner {
@@ -77,8 +74,7 @@ public class MagratheaReclaimScanner {
     @Scheduled(fixedDelay = SCAN_INTERVAL_MS, initialDelay = SCAN_INTERVAL_MS)
     public void recoverLostSubprocessCompletions() {
         Instant threshold = Instant.now().minus(GRACE_TIMEOUT);
-        List<MagratheaTaskDocument> waiting =
-                taskService.findWaitingSubprocessClaimedBefore(threshold, SCAN_BATCH);
+        List<MagratheaTaskDocument> waiting = taskService.findWaitingSubprocessClaimedBefore(threshold, SCAN_BATCH);
         for (MagratheaTaskDocument task : waiting) {
             String subProcessId = task.getSubProcessId();
             if (subProcessId == null) {
@@ -87,13 +83,19 @@ public class MagratheaReclaimScanner {
             try {
                 boolean reconciled = subProcessReconciler.reconcile(task, subProcessId);
                 if (reconciled) {
-                    log.warn("Magrathea recovery: task='{}' state='{}' subProcess='{}'"
+                    log.warn(
+                            "Magrathea recovery: task='{}' state='{}' subProcess='{}'"
                                     + " re-driven from persisted status (lost completion event)",
-                            task.getId(), task.getStateName(), subProcessId);
+                            task.getId(),
+                            task.getStateName(),
+                            subProcessId);
                 }
             } catch (RuntimeException ex) {
-                log.warn("Magrathea recovery: reconcile failed for task {} (subProcess {})",
-                        task.getId(), subProcessId, ex);
+                log.warn(
+                        "Magrathea recovery: reconcile failed for task {} (subProcess {})",
+                        task.getId(),
+                        subProcessId,
+                        ex);
             }
         }
     }
@@ -104,8 +106,11 @@ public class MagratheaReclaimScanner {
             log.debug("Magrathea reclaim race lost for task {}", task.getId());
             return;
         }
-        log.warn("Magrathea reclaim: task='{}' state='{}' attemptCount={} re-queued",
-                task.getId(), task.getStateName(), reclaimed.get().getAttemptCount());
+        log.warn(
+                "Magrathea reclaim: task='{}' state='{}' attemptCount={} re-queued",
+                task.getId(),
+                task.getStateName(),
+                reclaimed.get().getAttemptCount());
     }
 
     private void failTerminally(MagratheaTaskDocument task) {
@@ -113,8 +118,11 @@ public class MagratheaReclaimScanner {
         // we publish the same shape the type-executor would have
         // produced on its own failure. The dispatcher's idempotency
         // (appendIfAbsent on TaskResultRecord) keeps duplicates safe.
-        log.warn("Magrathea reclaim: task='{}' state='{}' attemptCount={} exhausted — failing",
-                task.getId(), task.getStateName(), task.getAttemptCount());
+        log.warn(
+                "Magrathea reclaim: task='{}' state='{}' attemptCount={} exhausted — failing",
+                task.getId(),
+                task.getStateName(),
+                task.getAttemptCount());
         eventBus.publish(new TaskCompletedEvent(
                 task.getTenantId(),
                 task.getProjectId(),
@@ -124,8 +132,8 @@ public class MagratheaReclaimScanner {
                 task.getTaskType() == null ? MagratheaTaskType.CONDITION_TASK : task.getTaskType(),
                 "technical_error",
                 /* output */ null,
-                "Magrathea task exhausted max claim attempts ("
-                        + MAX_CLAIM_ATTEMPTS + ") — last server=" + task.getClaimedBy(),
+                "Magrathea task exhausted max claim attempts (" + MAX_CLAIM_ATTEMPTS + ") — last server="
+                        + task.getClaimedBy(),
                 /* durationMs */ 0L,
                 /* nextStateOverride */ null));
     }

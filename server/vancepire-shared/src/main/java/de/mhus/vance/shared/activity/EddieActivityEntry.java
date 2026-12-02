@@ -24,11 +24,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * date filter. See {@code specification/vance-engine.md} §5.2 / §9.
  */
 @Document(collection = "vance_activity")
-@CompoundIndexes({
-        @CompoundIndex(
-                name = "user_ts_idx",
-                def = "{ 'tenantId': 1, 'userId': 1, 'ts': -1 }")
-})
+@CompoundIndexes({@CompoundIndex(name = "user_ts_idx", def = "{ 'tenantId': 1, 'userId': 1, 'ts': -1 }")})
 @Data
 @Builder
 @NoArgsConstructor

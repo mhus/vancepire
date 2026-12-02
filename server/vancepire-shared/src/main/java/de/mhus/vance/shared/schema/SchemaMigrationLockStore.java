@@ -56,23 +56,23 @@ public class SchemaMigrationLockStore {
             }
         }
         // CAS: free (owner absent/null) or the lease has run out.
-        Criteria free = new Criteria().orOperator(
-                Criteria.where(F_OWNER).is(null),
-                Criteria.where(F_OWNER).exists(false));
-        Criteria expired = new Criteria().orOperator(
-                Criteria.where(F_EXPIRES_AT).is(null),
-                Criteria.where(F_EXPIRES_AT).lte(now));
-        Query query = new Query(new Criteria().andOperator(
-                Criteria.where(F_ID).is(LOCK_ID),
-                new Criteria().orOperator(free, expired)));
-        Update update = new Update()
-                .set(F_OWNER, owner)
-                .set(F_ACQUIRED_AT, now)
-                .set(F_EXPIRES_AT, expiresAt);
+        Criteria free = new Criteria()
+                .orOperator(
+                        Criteria.where(F_OWNER).is(null),
+                        Criteria.where(F_OWNER).exists(false));
+        Criteria expired = new Criteria()
+                .orOperator(
+                        Criteria.where(F_EXPIRES_AT).is(null),
+                        Criteria.where(F_EXPIRES_AT).lte(now));
+        Query query = new Query(
+                new Criteria().andOperator(Criteria.where(F_ID).is(LOCK_ID), new Criteria().orOperator(free, expired)));
+        Update update = new Update().set(F_OWNER, owner).set(F_ACQUIRED_AT, now).set(F_EXPIRES_AT, expiresAt);
         return mongoTemplate.findAndModify(
-                query, update,
-                FindAndModifyOptions.options().returnNew(true),
-                SchemaMigrationLockDocument.class) != null;
+                        query,
+                        update,
+                        FindAndModifyOptions.options().returnNew(true),
+                        SchemaMigrationLockDocument.class)
+                != null;
     }
 
     /**
@@ -84,21 +84,22 @@ public class SchemaMigrationLockStore {
         Query query = Query.query(Criteria.where(F_ID).is(LOCK_ID).and(F_OWNER).is(owner));
         Update update = new Update().set(F_EXPIRES_AT, expiresAt);
         return mongoTemplate.findAndModify(
-                query, update,
-                FindAndModifyOptions.options().returnNew(true),
-                SchemaMigrationLockDocument.class) != null;
+                        query,
+                        update,
+                        FindAndModifyOptions.options().returnNew(true),
+                        SchemaMigrationLockDocument.class)
+                != null;
     }
 
     /** Releases the lock, but only when {@code owner} still holds it. */
     public boolean release(String owner) {
         Query query = Query.query(Criteria.where(F_ID).is(LOCK_ID).and(F_OWNER).is(owner));
-        Update update = new Update()
-                .set(F_OWNER, null)
-                .set(F_ACQUIRED_AT, null)
-                .set(F_EXPIRES_AT, null);
+        Update update = new Update().set(F_OWNER, null).set(F_ACQUIRED_AT, null).set(F_EXPIRES_AT, null);
         return mongoTemplate.findAndModify(
-                query, update,
-                FindAndModifyOptions.options().returnNew(true),
-                SchemaMigrationLockDocument.class) != null;
+                        query,
+                        update,
+                        FindAndModifyOptions.options().returnNew(true),
+                        SchemaMigrationLockDocument.class)
+                != null;
     }
 }

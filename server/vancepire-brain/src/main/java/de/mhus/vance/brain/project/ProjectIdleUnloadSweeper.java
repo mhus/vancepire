@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 /**
  * Unloads a project when it has had nothing to do for a
  * while — the second half of "a project is only resident while it has work"
- * 
+ *
  * <p>A project is
  * unloaded ({@link ProjectLifecycleService#release}: engines stop,
  * the desired state stays {@code RUNNING}) only when <em>every</em> one of these

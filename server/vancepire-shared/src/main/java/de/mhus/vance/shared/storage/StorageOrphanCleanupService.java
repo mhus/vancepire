@@ -1,8 +1,6 @@
 package de.mhus.vance.shared.storage;
 
 import de.mhus.vance.shared.document.DocumentArchiveService;
-import de.mhus.vance.shared.document.DocumentArchiveService.ArchiveOrphanCandidate;
-import de.mhus.vance.shared.document.DocumentService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
@@ -129,8 +127,7 @@ public class StorageOrphanCleanupService {
                     deleted[0]++;
                 } catch (RuntimeException e) {
                     failed[0]++;
-                    log.warn("Storage-orphan sweep: storageService.delete '{}' failed: {}",
-                            sid, e.toString());
+                    log.warn("Storage-orphan sweep: storageService.delete '{}' failed: {}", sid, e.toString());
                 }
             }
         });
@@ -154,9 +151,11 @@ public class StorageOrphanCleanupService {
             try {
                 referenced.addAll(source.findReferencedStorageIds(batch));
             } catch (RuntimeException e) {
-                throw new IllegalStateException("Storage-orphan sweep aborted: reference source '"
-                        + source.sourceName() + "' could not answer — deleting on an incomplete"
-                        + " answer would remove live blobs", e);
+                throw new IllegalStateException(
+                        "Storage-orphan sweep aborted: reference source '"
+                                + source.sourceName() + "' could not answer — deleting on an incomplete"
+                                + " answer would remove live blobs",
+                        e);
             }
         }
         return referenced;

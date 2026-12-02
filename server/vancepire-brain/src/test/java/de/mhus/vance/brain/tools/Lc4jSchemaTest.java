@@ -25,9 +25,8 @@ import org.junit.jupiter.api.Test;
 class Lc4jSchemaTest {
 
     private static JsonSchemaElement propertyOf(Map<String, Object> propSchema) {
-        JsonObjectSchema out = Lc4jSchema.toObjectSchema(Map.of(
-                "type", "object",
-                "properties", Map.of("p", propSchema)));
+        JsonObjectSchema out =
+                Lc4jSchema.toObjectSchema(Map.of("type", "object", "properties", Map.of("p", propSchema)));
         return out.properties().get("p");
     }
 
@@ -41,9 +40,7 @@ class Lc4jSchemaTest {
 
     @Test
     void arrayWithExplicitItems_preservesDeclaredElement() {
-        JsonSchemaElement el = propertyOf(Map.of(
-                "type", "array",
-                "items", Map.of("type", "integer")));
+        JsonSchemaElement el = propertyOf(Map.of("type", "array", "items", Map.of("type", "integer")));
 
         assertThat(el).isInstanceOf(JsonArraySchema.class);
         assertThat(((JsonArraySchema) el).items()).isInstanceOf(JsonIntegerSchema.class);
@@ -51,35 +48,26 @@ class Lc4jSchemaTest {
 
     @Test
     void unknownType_degradesToStringElement_insteadOfThrowing() {
-        assertThatCode(() -> propertyOf(Map.of("type", "wibble")))
-                .doesNotThrowAnyException();
-        assertThat(propertyOf(Map.of("type", "wibble")))
-                .isInstanceOf(JsonStringSchema.class);
+        assertThatCode(() -> propertyOf(Map.of("type", "wibble"))).doesNotThrowAnyException();
+        assertThat(propertyOf(Map.of("type", "wibble"))).isInstanceOf(JsonStringSchema.class);
     }
 
     @Test
     void missingType_defaultsToString() {
-        assertThat(propertyOf(Map.of("description", "no type here")))
-                .isInstanceOf(JsonStringSchema.class);
+        assertThat(propertyOf(Map.of("description", "no type here"))).isInstanceOf(JsonStringSchema.class);
     }
 
     @Test
     void commonSynonyms_foldToCanonicalShapes() {
-        assertThat(propertyOf(Map.of("type", "list")))
-                .isInstanceOf(JsonArraySchema.class);
-        assertThat(propertyOf(Map.of("type", "bool")))
-                .isInstanceOf(JsonBooleanSchema.class);
-        assertThat(propertyOf(Map.of("type", "int")))
-                .isInstanceOf(JsonIntegerSchema.class);
-        assertThat(propertyOf(Map.of("type", "map")))
-                .isInstanceOf(JsonObjectSchema.class);
+        assertThat(propertyOf(Map.of("type", "list"))).isInstanceOf(JsonArraySchema.class);
+        assertThat(propertyOf(Map.of("type", "bool"))).isInstanceOf(JsonBooleanSchema.class);
+        assertThat(propertyOf(Map.of("type", "int"))).isInstanceOf(JsonIntegerSchema.class);
+        assertThat(propertyOf(Map.of("type", "map"))).isInstanceOf(JsonObjectSchema.class);
     }
 
     @Test
     void objectWithoutProperties_isAcceptedAsAnyObject() {
-        assertThatCode(() -> propertyOf(Map.of("type", "object")))
-                .doesNotThrowAnyException();
-        assertThat(propertyOf(Map.of("type", "object")))
-                .isInstanceOf(JsonObjectSchema.class);
+        assertThatCode(() -> propertyOf(Map.of("type", "object"))).doesNotThrowAnyException();
+        assertThat(propertyOf(Map.of("type", "object"))).isInstanceOf(JsonObjectSchema.class);
     }
 }

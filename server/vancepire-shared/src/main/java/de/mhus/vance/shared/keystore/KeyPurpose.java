@@ -11,6 +11,5 @@ public final class KeyPurpose {
     /** Signing key for Vance JWT tokens. */
     public static final String JWT_SIGNING = "jwt-signing";
 
-    private KeyPurpose() {
-    }
+    private KeyPurpose() {}
 }

@@ -34,10 +34,11 @@ public class HubSlashCommand implements SlashCommand {
     private final SessionSwitchTracker tracker;
     private final ChatTerminal terminal;
 
-    public HubSlashCommand(ConnectionService connection,
-                           SessionService sessions,
-                           SessionSwitchTracker tracker,
-                           ChatTerminal terminal) {
+    public HubSlashCommand(
+            ConnectionService connection,
+            SessionService sessions,
+            SessionSwitchTracker tracker,
+            ChatTerminal terminal) {
         this.connection = connection;
         this.sessions = sessions;
         this.tracker = tracker;
@@ -65,9 +66,7 @@ public class HubSlashCommand implements SlashCommand {
             // Same unbind+resume pattern as SwitchToHandler — keeps the
             // WS open so we don't re-fire WelcomeHandler.autoBootstrap
             // on every /hub.
-            connection.request(
-                    MessageType.SESSION_UNBIND,
-                    null, Void.class, Duration.ofSeconds(10));
+            connection.request(MessageType.SESSION_UNBIND, null, Void.class, Duration.ofSeconds(10));
             sessions.clear();
             SessionResumeResponse resp = connection.request(
                     MessageType.SESSION_RESUME,

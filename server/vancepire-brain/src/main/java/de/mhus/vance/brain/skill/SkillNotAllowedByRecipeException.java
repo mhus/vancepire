@@ -12,7 +12,6 @@ import org.jspecify.annotations.Nullable;
 public class SkillNotAllowedByRecipeException extends RuntimeException {
 
     public SkillNotAllowedByRecipeException(String name, @Nullable String recipeName) {
-        super("Skill '" + name + "' is not allowed by recipe '"
-                + (recipeName == null ? "?" : recipeName) + "'");
+        super("Skill '" + name + "' is not allowed by recipe '" + (recipeName == null ? "?" : recipeName) + "'");
     }
 }

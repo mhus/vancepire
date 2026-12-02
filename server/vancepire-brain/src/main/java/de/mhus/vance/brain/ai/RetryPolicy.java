@@ -33,11 +33,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Backoff is exponential, doubling each attempt, capped at
  * {@link #maxBackoff()}.
  */
-public record RetryPolicy(
-        int maxAttempts,
-        Duration initialBackoff,
-        Duration maxBackoff,
-        List<String> retryOnPatterns) {
+public record RetryPolicy(int maxAttempts, Duration initialBackoff, Duration maxBackoff, List<String> retryOnPatterns) {
 
     /**
      * Generous default — the call never blocks the caller longer than
@@ -50,15 +46,21 @@ public record RetryPolicy(
             Duration.ofSeconds(5),
             Duration.ofSeconds(60),
             List.of(
-                    "503", "429",
+                    "503",
+                    "429",
                     // Reason phrases for 502/504. Spelled out rather than
                     // added as "502"/"504" because these patterns are
                     // plain substrings — a bare code would also match the
                     // digits inside an unrelated number in the message.
-                    "bad gateway", "gateway timeout",
-                    "high demand", "overloaded",
-                    "RESOURCE_EXHAUSTED", "UNAVAILABLE",
-                    "quota", "rate limit", "rate-limit",
+                    "bad gateway",
+                    "gateway timeout",
+                    "high demand",
+                    "overloaded",
+                    "RESOURCE_EXHAUSTED",
+                    "UNAVAILABLE",
+                    "quota",
+                    "rate limit",
+                    "rate-limit",
                     // A request/read timeout is transient — the provider
                     // was slow or the connection stalled. Retry (ideally
                     // with a context-scaled timeout, see ModelInfo
@@ -66,7 +68,8 @@ public record RetryPolicy(
                     // exhausting the chain. Matches
                     // java.net.http.HttpTimeoutException ("request timed
                     // out") and langchain4j's TimeoutException.
-                    "timed out", "timeout",
+                    "timed out",
+                    "timeout",
                     // Gemini occasionally returns an empty response with
                     // neither text nor a tool-call — langchain4j surfaces
                     // it as this exact phrase. It's transient; retrying

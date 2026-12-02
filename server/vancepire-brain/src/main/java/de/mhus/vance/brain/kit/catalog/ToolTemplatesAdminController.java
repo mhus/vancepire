@@ -68,9 +68,7 @@ public class ToolTemplatesAdminController {
     private final RequestAuthority authority;
 
     @GetMapping("/catalog")
-    public ToolTemplateCatalogDto loadCatalog(
-            @PathVariable("tenant") String tenant,
-            HttpServletRequest request) {
+    public ToolTemplateCatalogDto loadCatalog(@PathVariable("tenant") String tenant, HttpServletRequest request) {
         authority.enforce(request, new Resource.Tenant(tenant), Action.ADMIN);
         return catalogService.load(tenant);
     }
@@ -105,20 +103,17 @@ public class ToolTemplatesAdminController {
 
     @GetMapping("/{name}")
     public ToolTemplateDescriptorDto describe(
-            @PathVariable("tenant") String tenant,
-            @PathVariable("name") String name,
-            HttpServletRequest request) {
+            @PathVariable("tenant") String tenant, @PathVariable("name") String name, HttpServletRequest request) {
         authority.enforce(request, new Resource.Tenant(tenant), Action.ADMIN);
         ToolTemplateCatalogEntry entry = catalogService.findByName(tenant, name);
         if (entry == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    "Tool template '" + name + "' is not in the tenant catalog");
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Tool template '" + name + "' is not in the tenant catalog");
         }
         try {
             // Tenant-scoped surface, so no project — the user layer of the
             // cascade is what carries a store account anyway.
-            return describeService.describe(
-                    tenant, null, actorOf(request), entry.getSource(), null);
+            return describeService.describe(tenant, null, actorOf(request), entry.getSource(), null);
         } catch (KitException e) {
             log.warn("tool-template describe failed for '{}': {}", name, e.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
@@ -138,12 +133,12 @@ public class ToolTemplatesAdminController {
             @PathVariable("name") String name,
             @RequestParam("projectId") String projectId,
             HttpServletRequest request) {
-        authority.enforce(request,
-                new Resource.Project(tenant, projectId), Action.ADMIN);
-        return templateApplier.loadApplied(tenant, projectId, name)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Template '" + name + "' has not been applied to project '"
-                                + projectId + "' yet"));
+        authority.enforce(request, new Resource.Project(tenant, projectId), Action.ADMIN);
+        return templateApplier
+                .loadApplied(tenant, projectId, name)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Template '" + name + "' has not been applied to project '" + projectId + "' yet"));
     }
 
     @PostMapping("/{name}/apply")
@@ -152,12 +147,11 @@ public class ToolTemplatesAdminController {
             @PathVariable("name") String name,
             @Valid @RequestBody ToolTemplateApplyRequestDto body,
             HttpServletRequest request) {
-        authority.enforce(request,
-                new Resource.Project(tenant, body.getProjectId()), Action.ADMIN);
+        authority.enforce(request, new Resource.Project(tenant, body.getProjectId()), Action.ADMIN);
         ToolTemplateCatalogEntry entry = catalogService.findByName(tenant, name);
         if (entry == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    "Tool template '" + name + "' is not in the tenant catalog");
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Tool template '" + name + "' is not in the tenant catalog");
         }
         String actor = authority.contextOf(request).subjectId();
         try {
@@ -180,8 +174,7 @@ public class ToolTemplatesAdminController {
                             .orElse(null))
                     .build();
         } catch (KitException e) {
-            log.warn("tool-template apply '{}' failed for project='{}': {}",
-                    name, body.getProjectId(), e.getMessage());
+            log.warn("tool-template apply '{}' failed for project='{}': {}", name, body.getProjectId(), e.getMessage());
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
         }
     }

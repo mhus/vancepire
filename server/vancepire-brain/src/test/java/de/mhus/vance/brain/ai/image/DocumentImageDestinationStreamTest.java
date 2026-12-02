@@ -28,8 +28,8 @@ class DocumentImageDestinationStreamTest {
     @Test
     void close_commits_accumulated_bytes_with_metadata() {
         DocumentService docs = mock(DocumentService.class);
-        DocumentImageDestinationStream stream = new DocumentImageDestinationStream(
-                docs, TENANT, PROJECT, PATH, "mike", ACTOR);
+        DocumentImageDestinationStream stream =
+                new DocumentImageDestinationStream(docs, TENANT, PROJECT, PATH, "mike", ACTOR);
 
         stream.setMimeType("image/png");
         stream.setTitle("A Watercolor Cat");
@@ -44,18 +44,21 @@ class DocumentImageDestinationStreamTest {
         ArgumentCaptor<List<String>> tagsCap = ArgumentCaptor.forClass(List.class);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, String>> headersCap = ArgumentCaptor.forClass(Map.class);
-        verify(docs).createOrReplaceBinary(
-                eq(TENANT), eq(PROJECT), eq(PATH),
-                bytesCap.capture(), eq("image/png"),
-                eq("A Watercolor Cat"),
-                tagsCap.capture(),
-                headersCap.capture(),
-                eq("mike"),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(docs)
+                .createOrReplaceBinary(
+                        eq(TENANT),
+                        eq(PROJECT),
+                        eq(PATH),
+                        bytesCap.capture(),
+                        eq("image/png"),
+                        eq("A Watercolor Cat"),
+                        tagsCap.capture(),
+                        headersCap.capture(),
+                        eq("mike"),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
 
         assertThat(bytesCap.getValue()).containsExactly(1, 2, 3, 4, 5);
-        assertThat(tagsCap.getValue())
-                .containsExactly("image", "ai-generated", "fenchurch");
+        assertThat(tagsCap.getValue()).containsExactly("image", "ai-generated", "fenchurch");
         assertThat(headersCap.getValue())
                 .containsEntry("model", "openai:gpt-image-1")
                 .containsEntry("seed", "42")
@@ -65,8 +68,8 @@ class DocumentImageDestinationStreamTest {
     @Test
     void custom_tag_list_replaces_defaults() {
         DocumentService docs = mock(DocumentService.class);
-        DocumentImageDestinationStream stream = new DocumentImageDestinationStream(
-                docs, TENANT, PROJECT, PATH, null, List.of("avatar"), ACTOR);
+        DocumentImageDestinationStream stream =
+                new DocumentImageDestinationStream(docs, TENANT, PROJECT, PATH, null, List.of("avatar"), ACTOR);
 
         stream.setMimeType("image/png");
         stream.write(0xFF);
@@ -74,11 +77,18 @@ class DocumentImageDestinationStreamTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<String>> tagsCap = ArgumentCaptor.forClass(List.class);
-        verify(docs).createOrReplaceBinary(
-                any(), any(), any(),
-                any(byte[].class), any(),
-                any(), tagsCap.capture(), any(), any(),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(docs)
+                .createOrReplaceBinary(
+                        any(),
+                        any(),
+                        any(),
+                        any(byte[].class),
+                        any(),
+                        any(),
+                        tagsCap.capture(),
+                        any(),
+                        any(),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
 
         assertThat(tagsCap.getValue()).containsExactly("avatar");
     }
@@ -86,23 +96,32 @@ class DocumentImageDestinationStreamTest {
     @Test
     void close_without_mime_type_throws() {
         DocumentService docs = mock(DocumentService.class);
-        DocumentImageDestinationStream stream = new DocumentImageDestinationStream(
-                docs, TENANT, PROJECT, PATH, null, ACTOR);
+        DocumentImageDestinationStream stream =
+                new DocumentImageDestinationStream(docs, TENANT, PROJECT, PATH, null, ACTOR);
         stream.write(1);
 
         assertThatThrownBy(stream::close)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("mime type");
-        verify(docs, never()).createOrReplaceBinary(
-                any(), any(), any(), any(byte[].class), any(), any(), any(), any(), any(),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(docs, never())
+                .createOrReplaceBinary(
+                        any(),
+                        any(),
+                        any(),
+                        any(byte[].class),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
     }
 
     @Test
     void close_without_bytes_throws() {
         DocumentService docs = mock(DocumentService.class);
-        DocumentImageDestinationStream stream = new DocumentImageDestinationStream(
-                docs, TENANT, PROJECT, PATH, null, ACTOR);
+        DocumentImageDestinationStream stream =
+                new DocumentImageDestinationStream(docs, TENANT, PROJECT, PATH, null, ACTOR);
         stream.setMimeType("image/png");
 
         assertThatThrownBy(stream::close)
@@ -113,38 +132,45 @@ class DocumentImageDestinationStreamTest {
     @Test
     void double_close_is_no_op() {
         DocumentService docs = mock(DocumentService.class);
-        DocumentImageDestinationStream stream = new DocumentImageDestinationStream(
-                docs, TENANT, PROJECT, PATH, null, ACTOR);
+        DocumentImageDestinationStream stream =
+                new DocumentImageDestinationStream(docs, TENANT, PROJECT, PATH, null, ACTOR);
         stream.setMimeType("image/png");
         stream.write(1);
         stream.close();
         stream.close();
 
-        verify(docs, times(1)).createOrReplaceBinary(
-                any(), any(), any(), any(byte[].class), any(), any(), any(), any(), any(),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(docs, times(1))
+                .createOrReplaceBinary(
+                        any(),
+                        any(),
+                        any(),
+                        any(byte[].class),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
     }
 
     @Test
     void write_after_close_throws() {
         DocumentService docs = mock(DocumentService.class);
-        DocumentImageDestinationStream stream = new DocumentImageDestinationStream(
-                docs, TENANT, PROJECT, PATH, null, ACTOR);
+        DocumentImageDestinationStream stream =
+                new DocumentImageDestinationStream(docs, TENANT, PROJECT, PATH, null, ACTOR);
         stream.setMimeType("image/png");
         stream.write(1);
         stream.close();
 
-        assertThatThrownBy(() -> stream.write(2))
-                .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> stream.setMetadata("k", "v"))
-                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> stream.write(2)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> stream.setMetadata("k", "v")).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void setMetadata_null_value_removes_key() {
         DocumentService docs = mock(DocumentService.class);
-        DocumentImageDestinationStream stream = new DocumentImageDestinationStream(
-                docs, TENANT, PROJECT, PATH, null, ACTOR);
+        DocumentImageDestinationStream stream =
+                new DocumentImageDestinationStream(docs, TENANT, PROJECT, PATH, null, ACTOR);
         stream.setMimeType("image/png");
         stream.setMetadata("seed", "42");
         stream.setMetadata("seed", null);
@@ -153,10 +179,18 @@ class DocumentImageDestinationStreamTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, String>> headersCap = ArgumentCaptor.forClass(Map.class);
-        verify(docs).createOrReplaceBinary(
-                any(), any(), any(), any(byte[].class), any(),
-                any(), any(), headersCap.capture(), any(),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(docs)
+                .createOrReplaceBinary(
+                        any(),
+                        any(),
+                        any(),
+                        any(byte[].class),
+                        any(),
+                        any(),
+                        any(),
+                        headersCap.capture(),
+                        any(),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
 
         assertThat(headersCap.getValue()).doesNotContainKey("seed");
     }
@@ -164,8 +198,8 @@ class DocumentImageDestinationStreamTest {
     @Test
     void setAltText_null_removes_alt_text() {
         DocumentService docs = mock(DocumentService.class);
-        DocumentImageDestinationStream stream = new DocumentImageDestinationStream(
-                docs, TENANT, PROJECT, PATH, null, ACTOR);
+        DocumentImageDestinationStream stream =
+                new DocumentImageDestinationStream(docs, TENANT, PROJECT, PATH, null, ACTOR);
         stream.setMimeType("image/png");
         stream.setAltText("a cat");
         stream.setAltText(null);
@@ -174,10 +208,18 @@ class DocumentImageDestinationStreamTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, String>> headersCap = ArgumentCaptor.forClass(Map.class);
-        verify(docs).createOrReplaceBinary(
-                any(), any(), any(), any(byte[].class), any(),
-                any(), any(), headersCap.capture(), any(),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(docs)
+                .createOrReplaceBinary(
+                        any(),
+                        any(),
+                        any(),
+                        any(byte[].class),
+                        any(),
+                        any(),
+                        any(),
+                        headersCap.capture(),
+                        any(),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
 
         assertThat(headersCap.getValue()).doesNotContainKey("altText");
     }
@@ -185,20 +227,18 @@ class DocumentImageDestinationStreamTest {
     @Test
     void setMimeType_rejects_blank() {
         DocumentService docs = mock(DocumentService.class);
-        DocumentImageDestinationStream stream = new DocumentImageDestinationStream(
-                docs, TENANT, PROJECT, PATH, null, ACTOR);
+        DocumentImageDestinationStream stream =
+                new DocumentImageDestinationStream(docs, TENANT, PROJECT, PATH, null, ACTOR);
 
-        assertThatThrownBy(() -> stream.setMimeType(" "))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> stream.setMimeType(" ")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void setMetadata_rejects_blank_key() {
         DocumentService docs = mock(DocumentService.class);
-        DocumentImageDestinationStream stream = new DocumentImageDestinationStream(
-                docs, TENANT, PROJECT, PATH, null, ACTOR);
+        DocumentImageDestinationStream stream =
+                new DocumentImageDestinationStream(docs, TENANT, PROJECT, PATH, null, ACTOR);
 
-        assertThatThrownBy(() -> stream.setMetadata(" ", "v"))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> stream.setMetadata(" ", "v")).isInstanceOf(IllegalArgumentException.class);
     }
 }

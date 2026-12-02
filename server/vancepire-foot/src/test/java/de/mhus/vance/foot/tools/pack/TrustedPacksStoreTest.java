@@ -35,19 +35,23 @@ class TrustedPacksStoreTest {
         for (Path root : List.of(home, project)) {
             if (root == null || !Files.exists(root)) continue;
             try (var stream = Files.walk(root)) {
-                stream.sorted(Comparator.reverseOrder())
-                        .map(Path::toFile)
-                        .forEach(java.io.File::delete);
+                stream.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(java.io.File::delete);
             }
         }
     }
 
     private LoadedPack pack(String name, String command) {
         FootToolPackConfig config = new FootToolPackConfig(
-                name, "mcp_server", null, null, null, null, null, null,
+                name,
+                "mcp_server",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
                 Map.of("transport", "stdio", "command", List.of(command.split(" "))));
-        return new LoadedPack(config, project.resolve("foot-tools/" + name + ".json"),
-                PackOrigin.PROJECT);
+        return new LoadedPack(config, project.resolve("foot-tools/" + name + ".json"), PackOrigin.PROJECT);
     }
 
     @Test

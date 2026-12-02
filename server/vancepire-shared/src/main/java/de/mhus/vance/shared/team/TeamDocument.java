@@ -21,9 +21,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * are {@code UserDocument.name} values inside the same tenant.
  */
 @Document(collection = "teams")
-@CompoundIndexes({
-        @CompoundIndex(name = "tenant_name_idx", def = "{ 'tenantId': 1, 'name': 1 }", unique = true)
-})
+@CompoundIndexes({@CompoundIndex(name = "tenant_name_idx", def = "{ 'tenantId': 1, 'name': 1 }", unique = true)})
 @Data
 @Builder
 @NoArgsConstructor

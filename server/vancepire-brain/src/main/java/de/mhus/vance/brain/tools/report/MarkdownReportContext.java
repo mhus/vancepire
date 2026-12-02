@@ -67,11 +67,7 @@ public record MarkdownReportContext(
      * passing {@code null} for all three.
      */
     public MarkdownReportContext(
-            String markdown,
-            @Nullable String title,
-            @Nullable String author,
-            String tenantId,
-            String projectName) {
+            String markdown, @Nullable String title, @Nullable String author, String tenantId, String projectName) {
         this(markdown, title, author, tenantId, projectName, null, null, null);
     }
 }

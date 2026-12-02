@@ -75,16 +75,17 @@ public class ActionLoopJudgeService {
             // SchemaValidationException extends LightLlmException —
             // single catch covers both the "schema budget exhausted"
             // and the "recipe missing / provider broken" paths.
-            log.warn("ActionLoopJudge id='{}' LLM failed ({}) — falling back to synthesize with gathered text",
-                    process.getId(), e.toString());
+            log.warn(
+                    "ActionLoopJudge id='{}' LLM failed ({}) — falling back to synthesize with gathered text",
+                    process.getId(),
+                    e.toString());
             return Judgment.synthesize(safeFallback(req), "judge-llm-failed");
         }
 
         String decision = stringOrNull(raw.get("decision"));
         String reason = stringOrNull(raw.get("reason"));
         if ("extend".equalsIgnoreCase(decision)) {
-            log.info("ActionLoopJudge id='{}' decision=extend reason='{}'",
-                    process.getId(), reason);
+            log.info("ActionLoopJudge id='{}' decision=extend reason='{}'", process.getId(), reason);
             return Judgment.extend(reason);
         }
         // synthesize, or any unexpected decision string — collapse to
@@ -93,11 +94,16 @@ public class ActionLoopJudgeService {
         String answer = stringOrNull(raw.get("answer"));
         if (answer == null || answer.isBlank()) {
             answer = safeFallback(req);
-            log.warn("ActionLoopJudge id='{}' decision={} but answer empty — using gathered text fallback",
-                    process.getId(), decision);
+            log.warn(
+                    "ActionLoopJudge id='{}' decision={} but answer empty — using gathered text fallback",
+                    process.getId(),
+                    decision);
         } else {
-            log.info("ActionLoopJudge id='{}' decision=synthesize reason='{}' answer-chars={}",
-                    process.getId(), reason, answer.length());
+            log.info(
+                    "ActionLoopJudge id='{}' decision=synthesize reason='{}' answer-chars={}",
+                    process.getId(),
+                    reason,
+                    answer.length());
         }
         return Judgment.synthesize(answer, reason == null ? "synthesize" : reason);
     }
@@ -144,10 +150,7 @@ public class ActionLoopJudgeService {
      * {@code true} → run another loop round; otherwise the engine
      * uses {@link #synthesizedAnswer()} as the turn-outcome text.
      */
-    public record Judgment(
-            boolean extend,
-            @Nullable String synthesizedAnswer,
-            String reason) {
+    public record Judgment(boolean extend, @Nullable String synthesizedAnswer, String reason) {
 
         public static Judgment extend(@Nullable String reason) {
             return new Judgment(true, null, reason == null ? "extend" : reason);

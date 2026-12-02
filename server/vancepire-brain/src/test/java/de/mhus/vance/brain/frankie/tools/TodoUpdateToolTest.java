@@ -43,14 +43,27 @@ class TodoUpdateToolTest {
     @Test
     void parsesPartialPatch_passesAllFieldsToService() {
         when(thinkProcessService.updateTodos(eq(PROC_ID), any())).thenReturn(true);
-        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(withTodos(
-                TodoItem.builder().id("1").status(TodoStatus.IN_PROGRESS).content("a").build())));
+        when(thinkProcessService.findById(PROC_ID))
+                .thenReturn(Optional.of(withTodos(TodoItem.builder()
+                        .id("1")
+                        .status(TodoStatus.IN_PROGRESS)
+                        .content("a")
+                        .build())));
 
-        Map<String, Object> out = tool.invoke(Map.of(
-                "items", List.of(
-                        Map.of("id", "1", "status", "COMPLETED",
-                                "content", "rewritten", "activeForm", "Rewriting"),
-                        Map.of("id", "2", "status", "IN_PROGRESS"))),
+        Map<String, Object> out = tool.invoke(
+                Map.of(
+                        "items",
+                        List.of(
+                                Map.of(
+                                        "id",
+                                        "1",
+                                        "status",
+                                        "COMPLETED",
+                                        "content",
+                                        "rewritten",
+                                        "activeForm",
+                                        "Rewriting"),
+                                Map.of("id", "2", "status", "IN_PROGRESS"))),
                 ctxFor(PROC_ID));
 
         assertThat(out).containsEntry("changed", true);
@@ -74,14 +87,21 @@ class TodoUpdateToolTest {
     void autoClears_whenAllItemsCompleted() {
         when(thinkProcessService.updateTodos(eq(PROC_ID), any())).thenReturn(true);
         // After update: everything COMPLETED → should trigger auto-clear.
-        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(withTodos(
-                TodoItem.builder().id("1").status(TodoStatus.COMPLETED).content("a").build(),
-                TodoItem.builder().id("2").status(TodoStatus.COMPLETED).content("b").build())));
+        when(thinkProcessService.findById(PROC_ID))
+                .thenReturn(Optional.of(withTodos(
+                        TodoItem.builder()
+                                .id("1")
+                                .status(TodoStatus.COMPLETED)
+                                .content("a")
+                                .build(),
+                        TodoItem.builder()
+                                .id("2")
+                                .status(TodoStatus.COMPLETED)
+                                .content("b")
+                                .build())));
 
-        Map<String, Object> out = tool.invoke(Map.of(
-                "items", List.of(
-                        Map.of("id", "2", "status", "COMPLETED"))),
-                ctxFor(PROC_ID));
+        Map<String, Object> out =
+                tool.invoke(Map.of("items", List.of(Map.of("id", "2", "status", "COMPLETED"))), ctxFor(PROC_ID));
 
         assertThat(out).containsEntry("cleared", true);
         verify(thinkProcessService).setTodos(eq(PROC_ID), eq(List.of()));
@@ -94,13 +114,21 @@ class TodoUpdateToolTest {
     @Test
     void noAutoClear_whenSomeStillPending() {
         when(thinkProcessService.updateTodos(eq(PROC_ID), any())).thenReturn(true);
-        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(withTodos(
-                TodoItem.builder().id("1").status(TodoStatus.COMPLETED).content("a").build(),
-                TodoItem.builder().id("2").status(TodoStatus.PENDING).content("b").build())));
+        when(thinkProcessService.findById(PROC_ID))
+                .thenReturn(Optional.of(withTodos(
+                        TodoItem.builder()
+                                .id("1")
+                                .status(TodoStatus.COMPLETED)
+                                .content("a")
+                                .build(),
+                        TodoItem.builder()
+                                .id("2")
+                                .status(TodoStatus.PENDING)
+                                .content("b")
+                                .build())));
 
-        Map<String, Object> out = tool.invoke(Map.of(
-                "items", List.of(Map.of("id", "1", "status", "COMPLETED"))),
-                ctxFor(PROC_ID));
+        Map<String, Object> out =
+                tool.invoke(Map.of("items", List.of(Map.of("id", "1", "status", "COMPLETED"))), ctxFor(PROC_ID));
 
         assertThat(out).containsEntry("cleared", false);
         verify(thinkProcessService, never()).setTodos(any(), any());
@@ -110,14 +138,21 @@ class TodoUpdateToolTest {
     @Test
     void skipsMalformedPatches() {
         when(thinkProcessService.updateTodos(eq(PROC_ID), any())).thenReturn(true);
-        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(withTodos(
-                TodoItem.builder().id("1").status(TodoStatus.PENDING).content("a").build())));
+        when(thinkProcessService.findById(PROC_ID))
+                .thenReturn(Optional.of(withTodos(TodoItem.builder()
+                        .id("1")
+                        .status(TodoStatus.PENDING)
+                        .content("a")
+                        .build())));
 
-        tool.invoke(Map.of("items", List.of(
-                        Map.of("id", "1", "status", "COMPLETED"),
-                        Map.of("id", "", "status", "PENDING"),  // blank id
-                        "not a map",
-                        Map.of("status", "PENDING"))),           // missing id
+        tool.invoke(
+                Map.of(
+                        "items",
+                        List.of(
+                                Map.of("id", "1", "status", "COMPLETED"),
+                                Map.of("id", "", "status", "PENDING"), // blank id
+                                "not a map",
+                                Map.of("status", "PENDING"))), // missing id
                 ctxFor(PROC_ID));
 
         ArgumentCaptor<List<TodoPatch>> captor = ArgumentCaptor.forClass(List.class);
@@ -128,11 +163,15 @@ class TodoUpdateToolTest {
     @Test
     void unknownStatusKeepsPatchButLeavesStatusUnchanged() {
         when(thinkProcessService.updateTodos(eq(PROC_ID), any())).thenReturn(true);
-        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(withTodos(
-                TodoItem.builder().id("1").status(TodoStatus.PENDING).content("a").build())));
+        when(thinkProcessService.findById(PROC_ID))
+                .thenReturn(Optional.of(withTodos(TodoItem.builder()
+                        .id("1")
+                        .status(TodoStatus.PENDING)
+                        .content("a")
+                        .build())));
 
-        tool.invoke(Map.of("items", List.of(
-                        Map.of("id", "1", "status", "BOGUS", "content", "new content"))),
+        tool.invoke(
+                Map.of("items", List.of(Map.of("id", "1", "status", "BOGUS", "content", "new content"))),
                 ctxFor(PROC_ID));
 
         ArgumentCaptor<List<TodoPatch>> captor = ArgumentCaptor.forClass(List.class);
@@ -144,9 +183,7 @@ class TodoUpdateToolTest {
 
     @Test
     void emptyParsedPatches_skipsServiceCall() {
-        Map<String, Object> out = tool.invoke(Map.of(
-                "items", List.of(Map.of("id", ""))),
-                ctxFor(PROC_ID));
+        Map<String, Object> out = tool.invoke(Map.of("items", List.of(Map.of("id", ""))), ctxFor(PROC_ID));
 
         assertThat(out).containsEntry("applied", 0);
         assertThat(out).containsKey("note");
@@ -155,8 +192,7 @@ class TodoUpdateToolTest {
 
     @Test
     void requiresProcessScope() {
-        ToolInvocationContext noProc = new ToolInvocationContext(
-                "t", "p", "s", null, "u");
+        ToolInvocationContext noProc = new ToolInvocationContext("t", "p", "s", null, "u");
 
         assertThatThrownBy(() -> tool.invoke(Map.of("items", List.of()), noProc))
                 .isInstanceOf(ToolException.class)

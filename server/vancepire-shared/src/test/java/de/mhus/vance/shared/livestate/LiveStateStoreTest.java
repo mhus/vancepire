@@ -41,7 +41,8 @@ class LiveStateStoreTest {
                 Instant.parse("2026-11-01T10:00:00Z"),
                 Duration.ofSeconds(90));
 
-        verify(messaging).hashPut(eq("acme"), eq("live:runner:runner-acme"), eq("v"), any(), eq(Duration.ofSeconds(90)));
+        verify(messaging)
+                .hashPut(eq("acme"), eq("live:runner:runner-acme"), eq("v"), any(), eq(Duration.ofSeconds(90)));
         verify(messaging).publish(eq("acme"), eq(LiveStateStore.RUNNER_CHANNEL), published.capture());
         RunnerStatusDto decoded = store.decodeRunner(published.getValue()).orElseThrow();
         assertThat(decoded.getRunnerId()).isEqualTo("runner-acme");

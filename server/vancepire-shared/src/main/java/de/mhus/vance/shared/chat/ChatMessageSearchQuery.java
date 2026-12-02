@@ -53,7 +53,6 @@ public record ChatMessageSearchQuery(
 
     /** Builder-style convenience for the common case of "all defaults". */
     public static ChatMessageSearchQuery of(String tenantId, String thinkProcessId) {
-        return new ChatMessageSearchQuery(
-                tenantId, thinkProcessId, new LinkedHashSet<>(), null, null, DEFAULT_LIMIT);
+        return new ChatMessageSearchQuery(tenantId, thinkProcessId, new LinkedHashSet<>(), null, null, DEFAULT_LIMIT);
     }
 }

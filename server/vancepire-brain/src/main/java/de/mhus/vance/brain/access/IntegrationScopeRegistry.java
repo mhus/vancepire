@@ -32,22 +32,19 @@ public class IntegrationScopeRegistry {
             String id = profile.id();
             if (id == null || id.isBlank()) {
                 throw new IllegalStateException(
-                        "IntegrationScopeProfile " + profile.getClass().getName()
-                                + " has a blank id");
+                        "IntegrationScopeProfile " + profile.getClass().getName() + " has a blank id");
             }
             if (profile.surfaces().isEmpty()) {
                 // A profile that opens nothing can only produce tokens that are
                 // rejected on every request. Better to say so at boot.
-                throw new IllegalStateException(
-                        "IntegrationScopeProfile '" + id + "' ("
-                                + profile.getClass().getName() + ") declares no surfaces");
+                throw new IllegalStateException("IntegrationScopeProfile '" + id + "' ("
+                        + profile.getClass().getName() + ") declares no surfaces");
             }
             IntegrationScopeProfile clash = map.put(id, profile);
             if (clash != null) {
-                throw new IllegalStateException(
-                        "Duplicate IntegrationScopeProfile id '" + id + "': "
-                                + clash.getClass().getName() + " and "
-                                + profile.getClass().getName());
+                throw new IllegalStateException("Duplicate IntegrationScopeProfile id '" + id + "': "
+                        + clash.getClass().getName() + " and "
+                        + profile.getClass().getName());
             }
         }
         this.byId = Map.copyOf(map);

@@ -114,8 +114,7 @@ public class PermissionConfigLoader {
             }
             return root.getPermissions();
         } catch (Exception e) {
-            throw new PermissionConfigException(
-                    "Failed to read permissions file " + file + ": " + e.getMessage(), e);
+            throw new PermissionConfigException("Failed to read permissions file " + file + ": " + e.getMessage(), e);
         }
     }
 
@@ -161,8 +160,7 @@ public class PermissionConfigLoader {
         return eff;
     }
 
-    private static PermissionConfig.@org.jspecify.annotations.Nullable Isolation isolation(
-            PermissionConfig config) {
+    private static PermissionConfig.@org.jspecify.annotations.Nullable Isolation isolation(PermissionConfig config) {
         PermissionConfig.Exec exec = config.getExec();
         return exec == null ? null : exec.getIsolation();
     }
@@ -195,18 +193,18 @@ public class PermissionConfigLoader {
      */
     public synchronized void appendRule(PermissionDomain domain, boolean allow, String rule) {
         PermissionConfig config = load();
-        PermissionConfig.DomainRules rules = switch (domain) {
-            case PATHS -> config.getPaths();
-            case COMMANDS -> config.getCommands();
-            case DELETE -> config.getDelete();
-        };
+        PermissionConfig.DomainRules rules =
+                switch (domain) {
+                    case PATHS -> config.getPaths();
+                    case COMMANDS -> config.getCommands();
+                    case DELETE -> config.getDelete();
+                };
         List<String> list = allow ? rules.getAllow() : rules.getDeny();
         if (!list.contains(rule)) {
             list.add(rule);
         }
         write(config);
-        log.info("permissions: persisted {} {} rule '{}'",
-                allow ? "allow" : "deny", domain, rule);
+        log.info("permissions: persisted {} {} rule '{}'", allow ? "allow" : "deny", domain, rule);
     }
 
     private void write(PermissionConfig config) {
@@ -220,8 +218,7 @@ public class PermissionConfigLoader {
             root.setPermissions(config);
             mapper.writeValue(file.toFile(), root);
         } catch (IOException | RuntimeException e) {
-            throw new PermissionConfigException(
-                    "Failed to write permissions file " + file + ": " + e.getMessage(), e);
+            throw new PermissionConfigException("Failed to write permissions file " + file + ": " + e.getMessage(), e);
         }
     }
 

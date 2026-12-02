@@ -1,11 +1,8 @@
 package de.mhus.vance.brain.eddie.activity;
 
-import de.mhus.vance.shared.activity.EntityRef;
-
-import de.mhus.vance.shared.activity.EddieActivityKind;
-
 import de.mhus.vance.shared.activity.EddieActivityEntry;
-
+import de.mhus.vance.shared.activity.EddieActivityKind;
+import de.mhus.vance.shared.activity.EntityRef;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -64,8 +61,12 @@ public class EddieActivityService {
                 .refs(refs == null ? List.of() : refs)
                 .build();
         EddieActivityEntry saved = repository.save(entry);
-        log.debug("Activity append tenant='{}' user='{}' kind={} summary='{}'",
-                tenantId, userId, kind, abbreviate(summary, 80));
+        log.debug(
+                "Activity append tenant='{}' user='{}' kind={} summary='{}'",
+                tenantId,
+                userId,
+                kind,
+                abbreviate(summary, 80));
         return saved;
     }
 
@@ -74,10 +75,8 @@ public class EddieActivityService {
      * "everything other hub-sessions of the same user did in the
      * last 3 days". Newest-first, capped at {@link #DEFAULT_RECAP_LIMIT}.
      */
-    public List<EddieActivityEntry> readPeerRecap(
-            String tenantId, String userId, String vanceProcessId) {
-        return readPeerRecap(tenantId, userId, vanceProcessId,
-                DEFAULT_RECAP_WINDOW, DEFAULT_RECAP_LIMIT);
+    public List<EddieActivityEntry> readPeerRecap(String tenantId, String userId, String vanceProcessId) {
+        return readPeerRecap(tenantId, userId, vanceProcessId, DEFAULT_RECAP_WINDOW, DEFAULT_RECAP_LIMIT);
     }
 
     /**
@@ -85,15 +84,10 @@ public class EddieActivityService {
      * caller-controlled window and limit.
      */
     public List<EddieActivityEntry> readPeerRecap(
-            String tenantId,
-            String userId,
-            String vanceProcessId,
-            Duration window,
-            int limit) {
+            String tenantId, String userId, String vanceProcessId, Duration window, int limit) {
         Instant since = Instant.now().minus(window);
         Pageable page = PageRequest.of(0, Math.max(1, limit));
-        return repository.findPeerActivity(
-                tenantId, userId, vanceProcessId, since, page);
+        return repository.findPeerActivity(tenantId, userId, vanceProcessId, since, page);
     }
 
     private static String abbreviate(@org.jspecify.annotations.Nullable String s, int max) {

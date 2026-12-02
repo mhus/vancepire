@@ -49,18 +49,13 @@ class SessionRosterBroadcasterTest {
 
         broadcaster.onRosterChanged(new SessionRosterChangedEvent("s1"));
 
-        ArgumentCaptor<SessionRosterData> payload =
-                ArgumentCaptor.forClass(SessionRosterData.class);
-        verify(sender).sendNotification(eq(ws),
-                eq(MessageType.SESSION_ROSTER), payload.capture());
+        ArgumentCaptor<SessionRosterData> payload = ArgumentCaptor.forClass(SessionRosterData.class);
+        verify(sender).sendNotification(eq(ws), eq(MessageType.SESSION_ROSTER), payload.capture());
         assertThat(payload.getValue().getSessionId()).isEqualTo("s1");
         assertThat(payload.getValue().getParticipants()).hasSize(1);
-        assertThat(payload.getValue().getParticipants().get(0).getDisplayName())
-                .isEqualTo("Alice Smith");
-        assertThat(payload.getValue().getParticipants().get(0).getUserId())
-                .isEqualTo("alice");
-        assertThat(payload.getValue().getParticipants().get(0).getEditorId())
-                .isEqualTo("ed-1");
+        assertThat(payload.getValue().getParticipants().get(0).getDisplayName()).isEqualTo("Alice Smith");
+        assertThat(payload.getValue().getParticipants().get(0).getUserId()).isEqualTo("alice");
+        assertThat(payload.getValue().getParticipants().get(0).getEditorId()).isEqualTo("ed-1");
     }
 
     @Test
@@ -72,12 +67,9 @@ class SessionRosterBroadcasterTest {
 
         broadcaster.onRosterChanged(new SessionRosterChangedEvent("s1"));
 
-        verify(sender, times(2)).sendNotification(any(),
-                eq(MessageType.SESSION_ROSTER), any());
-        ArgumentCaptor<SessionRosterData> payload =
-                ArgumentCaptor.forClass(SessionRosterData.class);
-        verify(sender).sendNotification(eq(aliceWs),
-                eq(MessageType.SESSION_ROSTER), payload.capture());
+        verify(sender, times(2)).sendNotification(any(), eq(MessageType.SESSION_ROSTER), any());
+        ArgumentCaptor<SessionRosterData> payload = ArgumentCaptor.forClass(SessionRosterData.class);
+        verify(sender).sendNotification(eq(aliceWs), eq(MessageType.SESSION_ROSTER), payload.capture());
         assertThat(payload.getValue().getParticipants()).hasSize(2);
         assertThat(payload.getValue().getParticipants())
                 .extracting(p -> p.getUserId())
@@ -105,8 +97,7 @@ class SessionRosterBroadcasterTest {
         ArgumentCaptor<Object> evt = ArgumentCaptor.forClass(Object.class);
         verify(pub).publishEvent(evt.capture());
         assertThat(evt.getValue()).isInstanceOf(SessionRosterChangedEvent.class);
-        assertThat(((SessionRosterChangedEvent) evt.getValue()).sessionId())
-                .isEqualTo("s1");
+        assertThat(((SessionRosterChangedEvent) evt.getValue()).sessionId()).isEqualTo("s1");
     }
 
     @Test

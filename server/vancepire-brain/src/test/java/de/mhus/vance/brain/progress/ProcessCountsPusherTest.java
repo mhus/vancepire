@@ -79,8 +79,7 @@ class ProcessCountsPusherTest {
 
     @Test
     void changedCounts_publishAgain() {
-        when(thinkProcessService.countBySession(
-                TENANT, SESSION, SessionChatBootstrapper.CHAT_PROCESS_NAME))
+        when(thinkProcessService.countBySession(TENANT, SESSION, SessionChatBootstrapper.CHAT_PROCESS_NAME))
                 .thenReturn(new ProcessCounts(1, 0, 0), new ProcessCounts(1, 0, 1));
 
         pusher.onStatusChanged(event(ThinkProcessStatus.IDLE, ThinkProcessStatus.RUNNING));
@@ -130,15 +129,13 @@ class ProcessCountsPusherTest {
 
         pusher.onStatusChanged(event(ThinkProcessStatus.IDLE, ThinkProcessStatus.RUNNING));
 
-        verify(thinkProcessService).countBySession(
-                TENANT, SESSION, SessionChatBootstrapper.CHAT_PROCESS_NAME);
+        verify(thinkProcessService).countBySession(TENANT, SESSION, SessionChatBootstrapper.CHAT_PROCESS_NAME);
     }
 
     @Test
     void blankSessionId_isIgnored() {
         pusher.onStatusChanged(new ThinkProcessStatusChangedEvent(
-                "p-1", TENANT, "", null,
-                ThinkProcessStatus.IDLE, ThinkProcessStatus.RUNNING));
+                "p-1", TENANT, "", null, ThinkProcessStatus.IDLE, ThinkProcessStatus.RUNNING));
 
         verify(thinkProcessService, never()).countBySession(any(), any(), any());
     }
@@ -180,12 +177,9 @@ class ProcessCountsPusherTest {
         // last. The badge then stood on the stale number with the filter
         // remembering it — permanently wrong for a session that has just
         // settled, because only a further transition would correct it.
-        java.util.concurrent.CyclicBarrier startTogether =
-                new java.util.concurrent.CyclicBarrier(2);
-        java.util.concurrent.atomic.AtomicInteger inFlight =
-                new java.util.concurrent.atomic.AtomicInteger();
-        java.util.concurrent.atomic.AtomicBoolean overlapped =
-                new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.CyclicBarrier startTogether = new java.util.concurrent.CyclicBarrier(2);
+        java.util.concurrent.atomic.AtomicInteger inFlight = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean overlapped = new java.util.concurrent.atomic.AtomicBoolean();
         when(thinkProcessService.countBySession(any(), any(), any())).thenAnswer(inv -> {
             if (inFlight.incrementAndGet() > 1) overlapped.set(true);
             try {
@@ -215,8 +209,7 @@ class ProcessCountsPusherTest {
     }
 
     private void givenCounts(ProcessCounts counts) {
-        when(thinkProcessService.countBySession(
-                TENANT, SESSION, SessionChatBootstrapper.CHAT_PROCESS_NAME))
+        when(thinkProcessService.countBySession(TENANT, SESSION, SessionChatBootstrapper.CHAT_PROCESS_NAME))
                 .thenReturn(counts);
     }
 
@@ -226,8 +219,7 @@ class ProcessCountsPusherTest {
         return (ProcessCountsNotification) payload.getValue();
     }
 
-    private static ThinkProcessStatusChangedEvent event(
-            ThinkProcessStatus prior, ThinkProcessStatus next) {
+    private static ThinkProcessStatusChangedEvent event(ThinkProcessStatus prior, ThinkProcessStatus next) {
         return new ThinkProcessStatusChangedEvent("p-1", TENANT, SESSION, null, prior, next);
     }
 }

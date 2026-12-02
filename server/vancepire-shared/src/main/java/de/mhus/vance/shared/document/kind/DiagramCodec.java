@@ -1,8 +1,6 @@
 package de.mhus.vance.shared.document.kind;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -46,19 +44,18 @@ import tools.jackson.databind.ObjectMapper;
 public final class DiagramCodec {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP =
-            new TypeReference<>() {};
+    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP = new TypeReference<>() {};
 
     /** Reserved keys in {@link DiagramDocument#extra()} carrying the
      *  text fragments that live around the source fence in markdown
      *  bodies. Only meaningful for the markdown serialiser. */
     public static final String EXTRA_PREAMBLE = "_preamble";
+
     public static final String EXTRA_POSTAMBLE = "_postamble";
     public static final String EXTRA_UNPARSED_BODY = "_unparsedBody";
 
     private static final String MD_FENCE = "---";
-    private static final Pattern CODE_FENCE_OPEN =
-            Pattern.compile("^(`{3,}|~{3,})\\s*([A-Za-z0-9_-]*)\\s*$");
+    private static final Pattern CODE_FENCE_OPEN = Pattern.compile("^(`{3,}|~{3,})\\s*([A-Za-z0-9_-]*)\\s*$");
 
     private DiagramCodec() {
         // utility class
@@ -160,9 +157,11 @@ public final class DiagramCodec {
     private static boolean isMarkdown(@Nullable String mime) {
         return "text/markdown".equals(mime) || "text/x-markdown".equals(mime);
     }
+
     private static boolean isJson(@Nullable String mime) {
         return "application/json".equals(mime);
     }
+
     private static boolean isYaml(@Nullable String mime) {
         return "application/yaml".equals(mime)
                 || "application/x-yaml".equals(mime)
@@ -215,21 +214,14 @@ public final class DiagramCodec {
         // already seen them flat — they live in the document model so
         // a round-trip preserves them.
         for (Map.Entry<String, Object> e : frontMatter.entrySet()) {
-            if ("kind".equals(e.getKey())
-                    || "dialect".equals(e.getKey())
-                    || "diagram".equals(e.getKey())) continue;
+            if ("kind".equals(e.getKey()) || "dialect".equals(e.getKey()) || "diagram".equals(e.getKey())) continue;
             extra.put(e.getKey(), e.getValue());
         }
         if (!scan.preamble.isEmpty()) extra.put(EXTRA_PREAMBLE, scan.preamble);
         if (!scan.postamble.isEmpty()) extra.put(EXTRA_POSTAMBLE, scan.postamble);
         if (!scan.unparsedBody.isEmpty()) extra.put(EXTRA_UNPARSED_BODY, scan.unparsedBody);
 
-        return new DiagramDocument(
-                kind.isEmpty() ? "diagram" : kind,
-                dialect,
-                header,
-                scan.source,
-                extra);
+        return new DiagramDocument(kind.isEmpty() ? "diagram" : kind, dialect, header, scan.source, extra);
     }
 
     private record FenceScan(String preamble, String source, String postamble, String unparsedBody) {}
@@ -270,7 +262,8 @@ public final class DiagramCodec {
                 if (preamble.length() > 0) preamble.append('\n');
                 preamble.append(line);
             } else if (state == 1) {
-                if (line.startsWith(openFence) && line.substring(openFence.length()).trim().isEmpty()) {
+                if (line.startsWith(openFence)
+                        && line.substring(openFence.length()).trim().isEmpty()) {
                     state = 2;
                     openFence = null;
                     continue;
@@ -286,7 +279,8 @@ public final class DiagramCodec {
                     int closeIdx = -1;
                     for (int j = i + 1; j < lines.length; j++) {
                         String l2 = lines[j];
-                        if (l2.startsWith(mark) && l2.substring(mark.length()).trim().isEmpty()) {
+                        if (l2.startsWith(mark)
+                                && l2.substring(mark.length()).trim().isEmpty()) {
                             closeIdx = j;
                             break;
                         }
@@ -365,8 +359,7 @@ public final class DiagramCodec {
         // isn't a reserved markdown roundtrip key).
         for (Map.Entry<String, Object> e : doc.extra().entrySet()) {
             String key = e.getKey();
-            if (EXTRA_PREAMBLE.equals(key) || EXTRA_POSTAMBLE.equals(key)
-                    || EXTRA_UNPARSED_BODY.equals(key)) continue;
+            if (EXTRA_PREAMBLE.equals(key) || EXTRA_POSTAMBLE.equals(key) || EXTRA_UNPARSED_BODY.equals(key)) continue;
             Object v = e.getValue();
             if (v instanceof String || v instanceof Number || v instanceof Boolean) {
                 out.append(key).append(": ").append(v).append('\n');
@@ -448,12 +441,7 @@ public final class DiagramCodec {
         extra.remove("diagram");
         extra.remove("source");
 
-        return new DiagramDocument(
-                kind.isEmpty() ? "diagram" : kind,
-                dialect,
-                header,
-                source,
-                extra);
+        return new DiagramDocument(kind.isEmpty() ? "diagram" : kind, dialect, header, source, extra);
     }
 
     private static DiagramHeader promoteHeader(@Nullable Object raw) {

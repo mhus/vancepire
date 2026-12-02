@@ -73,8 +73,7 @@ class MarkdownToXlsxTransformerTest {
                 .containsEntry("Name", "Apple")
                 .containsEntry("Quantity", "3")
                 .containsEntry("Price", "1.20");
-        assertThat(records.items().get(1).values())
-                .containsEntry("Name", "Banana");
+        assertThat(records.items().get(1).values()).containsEntry("Name", "Banana");
     }
 
     @Test
@@ -121,7 +120,6 @@ class MarkdownToXlsxTransformerTest {
                 | **bold** + *italic* + `code` |
                 """).getFirstChild();
         RecordsDocument records = MarkdownToXlsxTransformer.toRecords(table);
-        assertThat(records.items().get(0).values().get("Title"))
-                .isEqualTo("bold + italic + code");
+        assertThat(records.items().get(0).values().get("Title")).isEqualTo("bold + italic + code");
     }
 }

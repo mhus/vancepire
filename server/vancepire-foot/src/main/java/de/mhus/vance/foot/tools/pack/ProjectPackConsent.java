@@ -83,14 +83,16 @@ public class ProjectPackConsent {
         Path projectDir = paths.projectLocalDir();
         Path home = paths.globalHomeDir();
         if (trustedPacks.isTrusted(home, projectDir, pack)) {
-            log.debug("ProjectPackConsent: pack '{}' already trusted for {}",
-                    pack.name(), projectDir);
+            log.debug("ProjectPackConsent: pack '{}' already trusted for {}", pack.name(), projectDir);
             return true;
         }
         if (!awaitAskableTerminal()) {
-            log.warn("ProjectPackConsent: skipping project pack '{}' ({}) — no interactive "
+            log.warn(
+                    "ProjectPackConsent: skipping project pack '{}' ({}) — no interactive "
                             + "terminal to confirm '{}'",
-                    pack.name(), pack.file(), pack.reachDescription());
+                    pack.name(),
+                    pack.file(),
+                    pack.reachDescription());
             return false;
         }
         return ask(pack, home, projectDir);
@@ -129,10 +131,8 @@ public class ProjectPackConsent {
     private boolean ask(LoadedPack pack, Path home, Path projectDir) {
         terminal.warn("Project tool pack '" + pack.name() + "' from " + pack.file());
         terminal.warn("  wants to run: " + pack.reachDescription());
-        String answer = prompt.ask(
-                "Load it? [1] once  [2] always for this project  [3] no › ",
-                false,
-                PROMPT_TIMEOUT_MS);
+        String answer =
+                prompt.ask("Load it? [1] once  [2] always for this project  [3] no › ", false, PROMPT_TIMEOUT_MS);
         String trimmed = answer == null ? "" : answer.trim();
         switch (trimmed) {
             case "1" -> {
@@ -141,8 +141,8 @@ public class ProjectPackConsent {
             }
             case "2" -> {
                 trustedPacks.trust(home, projectDir, pack);
-                terminal.info("Trusting '" + pack.name() + "' for " + projectDir
-                        + " — recorded in " + trustedPacks.file(home) + ".");
+                terminal.info("Trusting '" + pack.name() + "' for " + projectDir + " — recorded in "
+                        + trustedPacks.file(home) + ".");
                 return true;
             }
             default -> {

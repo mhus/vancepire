@@ -47,10 +47,7 @@ public class KitResolver {
      * Per-layer scan: relative paths of every artefact a single kit
      * declares (before merge / before last-writer-wins resolution).
      */
-    public record LayerArtefacts(
-            List<String> documents,
-            List<String> settings,
-            List<String> tools) {
+    public record LayerArtefacts(List<String> documents, List<String> settings, List<String> tools) {
 
         public static LayerArtefacts empty() {
             return new LayerArtefacts(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
@@ -104,8 +101,7 @@ public class KitResolver {
 
         Path topLoadDir = workspace.allocate("kit-top");
         tmp.add(topLoadDir);
-        KitSourceLoaders.LoadResult topResult =
-                sourceLoaders.loadFrom(access, source, topLoadDir);
+        KitSourceLoaders.LoadResult topResult = sourceLoaders.loadFrom(access, source, topLoadDir);
         KitRepoLoader.LoadedKit top = topResult.kit();
         markVisited(visited, source);
         // Active DFS path for TRUE cycle detection (a key that is its own
@@ -119,8 +115,7 @@ public class KitResolver {
         //    top layer last. We build a stack-style list so DFS-order
         //    becomes the desired application order.
         List<KitRepoLoader.LoadedKit> mergeOrder = new ArrayList<>();
-        collectInherits(access, topResult.config().getId(), top, visited, onPath,
-                resolvedNames, tmp, mergeOrder);
+        collectInherits(access, topResult.config().getId(), top, visited, onPath, resolvedNames, tmp, mergeOrder);
         mergeOrder.add(top); // top layer applied last → wins
 
         // 2. Build the merged tree. Each layer is copy-on-top: same
@@ -135,7 +130,8 @@ public class KitResolver {
         //    last-writer-wins per category. The result is what ends
         //    up persisted in the kit-manifest so prune-on-update can
         //    track inherit-side removals.
-        OwnershipResult ownership = computeOwnership(mergeOrder, top.descriptor().getName());
+        OwnershipResult ownership =
+                computeOwnership(mergeOrder, top.descriptor().getName());
 
         return new ResolvedKit(
                 buildRoot,
@@ -152,12 +148,9 @@ public class KitResolver {
 
     // ──────────────────── ownership ────────────────────
 
-    private record OwnershipResult(
-            LayerArtefacts topLayer,
-            LinkedHashMap<String, LayerArtefacts> inheritLayers) {}
+    private record OwnershipResult(LayerArtefacts topLayer, LinkedHashMap<String, LayerArtefacts> inheritLayers) {}
 
-    private static OwnershipResult computeOwnership(
-            List<KitRepoLoader.LoadedKit> mergeOrder, String topLayerName) {
+    private static OwnershipResult computeOwnership(List<KitRepoLoader.LoadedKit> mergeOrder, String topLayerName) {
         // Scan each layer's declared paths once, indexed by position rather
         // than by descriptor name: the name is explicitly not an identifier
         // (kits.md §4.1 — two vendors may both ship a kit called `security`),
@@ -232,8 +225,7 @@ public class KitResolver {
             if (!Files.isRegularFile(file)) continue;
             String filename = file.getFileName().toString();
             if (!filename.endsWith(KitInstaller.SETTING_FILE_SUFFIX)) continue;
-            out.add(filename.substring(
-                    0, filename.length() - KitInstaller.SETTING_FILE_SUFFIX.length()));
+            out.add(filename.substring(0, filename.length() - KitInstaller.SETTING_FILE_SUFFIX.length()));
         }
         return out;
     }
@@ -260,8 +252,8 @@ public class KitResolver {
             // Diamond (two branches reach the same base): NOT a cycle — merge it
             // once, first-seen-wins (kits.md §11), and skip the re-visit.
             if (!visited.add(key)) {
-                log.debug("kit inherit '{}' already resolved on another branch "
-                        + "— skipping re-merge (diamond)", key);
+                log.debug(
+                        "kit inherit '{}' already resolved on another branch " + "— skipping re-merge (diamond)", key);
                 continue;
             }
             onPath.add(key);
@@ -282,9 +274,11 @@ public class KitResolver {
                     // would wipe a whole layer's documents out of the project.
                     // kits.md §11 says it plainly — no partial import, the whole
                     // kit including its inherits or nothing.
-                    throw new KitException("failed to load inherit " + key
-                            + " — refusing a partial import (a missing layer would look"
-                            + " like artefacts the kit dropped): " + e.getMessage(), e);
+                    throw new KitException(
+                            "failed to load inherit " + key
+                                    + " — refusing a partial import (a missing layer would look"
+                                    + " like artefacts the kit dropped): " + e.getMessage(),
+                            e);
                 }
                 // Spec kits.md §3.2 — sealed kits refuse to be inherited
                 // from. Hard fail so the user gets the actual reason rather
@@ -294,8 +288,7 @@ public class KitResolver {
                             + "' is sealed and cannot be inherited from (referenced as "
                             + key + ")");
                 }
-                collectInherits(layerAccess, topSourceId, loaded, visited, onPath,
-                        resolvedNames, tmp, mergeOrder);
+                collectInherits(layerAccess, topSourceId, loaded, visited, onPath, resolvedNames, tmp, mergeOrder);
                 mergeOrder.add(loaded);
                 resolvedNames.add(loaded.descriptor().getName());
             } finally {
@@ -329,13 +322,15 @@ public class KitResolver {
         } catch (KitException e) {
             throw e;
         } catch (RuntimeException e) {
-            log.debug("Could not resolve a kit source for inherit '{}': {}",
-                    parent.getUrl(), e.toString());
+            log.debug("Could not resolve a kit source for inherit '{}': {}", parent.getUrl(), e.toString());
             return access.withToken(null);
         }
         if (topSourceId.equals(parentSourceId)) return access;
-        log.debug("kit inherit '{}' resolves to source '{}' rather than '{}' — fetching it"
-                + " without the top layer's credential", parent.getUrl(), parentSourceId,
+        log.debug(
+                "kit inherit '{}' resolves to source '{}' rather than '{}' — fetching it"
+                        + " without the top layer's credential",
+                parent.getUrl(),
+                parentSourceId,
                 topSourceId);
         return access.withToken(null);
     }

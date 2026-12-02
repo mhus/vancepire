@@ -15,11 +15,7 @@ package de.mhus.vance.brain.ai.attachment;
  *                        text-extract fallback so the model can refer
  *                        to it ({@code "see attachment foo.pdf"})
  */
-public record ResolvedAttachment(
-        String documentId,
-        String mimeType,
-        byte[] data,
-        String originalFilename) {
+public record ResolvedAttachment(String documentId, String mimeType, byte[] data, String originalFilename) {
 
     public ResolvedAttachment {
         if (documentId == null || documentId.isBlank()) {

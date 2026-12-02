@@ -45,9 +45,8 @@ public record ProfileBlock(
         @Nullable SessionLifecycleConfig sessionLifecycleConfig) {
 
     /** Reusable empty block for profiles that have no overlay. */
-    public static final ProfileBlock EMPTY = new ProfileBlock(
-            List.of(), List.of(), List.of(), List.of(), List.of(),
-            Map.of(), null, Map.of(), null);
+    public static final ProfileBlock EMPTY =
+            new ProfileBlock(List.of(), List.of(), List.of(), List.of(), List.of(), Map.of(), null, Map.of(), null);
 
     /**
      * Block without budget-priority hints — the shape that existed
@@ -61,8 +60,15 @@ public record ProfileBlock(
             @Nullable String promptPrefixAppend,
             Map<String, Object> params,
             @Nullable SessionLifecycleConfig sessionLifecycleConfig) {
-        this(allowedToolsAdd, allowedToolsRemove, allowedToolsDefer,
-                List.of(), List.of(), modes, promptPrefixAppend, params,
+        this(
+                allowedToolsAdd,
+                allowedToolsRemove,
+                allowedToolsDefer,
+                List.of(),
+                List.of(),
+                modes,
+                promptPrefixAppend,
+                params,
                 sessionLifecycleConfig);
     }
 

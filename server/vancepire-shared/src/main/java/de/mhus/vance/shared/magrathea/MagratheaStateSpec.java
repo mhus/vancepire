@@ -83,9 +83,19 @@ public record MagratheaStateSpec(
      * placeholders have been resolved (code-review Phase 2).
      */
     public MagratheaStateSpec withSpec(Map<String, Object> newSpec) {
-        return new MagratheaStateSpec(name, type, description, timeoutSeconds,
-                storeAs, enterCounter, resetCounters, onOutcomes, catchKinds,
-                transitions, retry, newSpec);
+        return new MagratheaStateSpec(
+                name,
+                type,
+                description,
+                timeoutSeconds,
+                storeAs,
+                enterCounter,
+                resetCounters,
+                onOutcomes,
+                catchKinds,
+                transitions,
+                retry,
+                newSpec);
     }
 
     /** Convenience for type-executors: read a typed spec field. */

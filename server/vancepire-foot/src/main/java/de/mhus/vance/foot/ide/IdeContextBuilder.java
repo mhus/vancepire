@@ -32,9 +32,8 @@ public class IdeContextBuilder {
     private final IdeAtMentionPending atMentionPending;
     private final IdeSelectionState selection;
 
-    public IdeContextBuilder(IdeBridgeService bridge,
-                             IdeAtMentionPending atMentionPending,
-                             IdeSelectionState selection) {
+    public IdeContextBuilder(
+            IdeBridgeService bridge, IdeAtMentionPending atMentionPending, IdeSelectionState selection) {
         this.bridge = bridge;
         this.atMentionPending = atMentionPending;
         this.selection = selection;
@@ -44,12 +43,12 @@ public class IdeContextBuilder {
         if (!bridge.isConnected()) {
             return Optional.empty();
         }
-        @Nullable IdeFileRange atMention = atMentionPending.consume()
-                .map(IdeContextBuilder::toFileRange)
-                .orElse(null);
-        @Nullable IdeFileRange selRange = selection.snapshot()
-                .map(IdeContextBuilder::toFileRange)
-                .orElse(null);
+        @Nullable
+        IdeFileRange atMention =
+                atMentionPending.consume().map(IdeContextBuilder::toFileRange).orElse(null);
+        @Nullable
+        IdeFileRange selRange =
+                selection.snapshot().map(IdeContextBuilder::toFileRange).orElse(null);
         if (atMention == null && selRange == null) {
             return Optional.empty();
         }
@@ -69,8 +68,8 @@ public class IdeContextBuilder {
 
     private static IdeFileRange toFileRange(SelectionChanged sel) {
         Range range = sel.selection();
-        IdeFileRange.IdeFileRangeBuilder b = IdeFileRange.builder()
-                .filePath(sel.filePath() == null ? "" : sel.filePath());
+        IdeFileRange.IdeFileRangeBuilder b =
+                IdeFileRange.builder().filePath(sel.filePath() == null ? "" : sel.filePath());
         if (range != null) {
             int startLine = range.start().line();
             int endLine = range.end().line();

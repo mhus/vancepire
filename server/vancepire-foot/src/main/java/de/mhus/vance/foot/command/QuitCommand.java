@@ -26,12 +26,13 @@ public class QuitCommand implements SlashCommand {
     private final VancePaths paths;
     private final FootConfig config;
 
-    public QuitCommand(@Lazy ChatRepl repl,
-                       SessionService sessions,
-                       ChatTerminal terminal,
-                       SessionAnchorStore anchorStore,
-                       VancePaths paths,
-                       FootConfig config) {
+    public QuitCommand(
+            @Lazy ChatRepl repl,
+            SessionService sessions,
+            ChatTerminal terminal,
+            SessionAnchorStore anchorStore,
+            VancePaths paths,
+            FootConfig config) {
         this.repl = repl;
         this.sessions = sessions;
         this.terminal = terminal;
@@ -59,8 +60,8 @@ public class QuitCommand implements SlashCommand {
     public void execute(List<String> args) {
         SessionService.BoundSession bound = sessions.current();
         if (bound != null) {
-            terminal.info("Disconnected from session " + bound.sessionId()
-                    + " at " + resolveClientName(bound.sessionId()));
+            terminal.info(
+                    "Disconnected from session " + bound.sessionId() + " at " + resolveClientName(bound.sessionId()));
         }
         repl.requestStop();
     }

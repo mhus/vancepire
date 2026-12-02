@@ -84,11 +84,9 @@ public class ProcessCountsPusher {
         lastSent.compute(sessionId, (key, previous) -> {
             ProcessCounts counts = countFor(tenantId, sessionId);
             try {
-                sender.sendNotification(wsSession, MessageType.PROCESS_COUNTS,
-                        toNotification(sessionId, counts));
+                sender.sendNotification(wsSession, MessageType.PROCESS_COUNTS, toNotification(sessionId, counts));
             } catch (IOException ioe) {
-                log.debug("Failed to push process-counts to session='{}': {}",
-                        sessionId, ioe.toString());
+                log.debug("Failed to push process-counts to session='{}': {}", sessionId, ioe.toString());
                 return previous;
             }
             return counts;
@@ -127,8 +125,8 @@ public class ProcessCountsPusher {
             if (counts.equals(previous)) {
                 return previous;
             }
-            boolean delivered = events.publish(sessionId, MessageType.PROCESS_COUNTS,
-                    toNotification(sessionId, counts));
+            boolean delivered =
+                    events.publish(sessionId, MessageType.PROCESS_COUNTS, toNotification(sessionId, counts));
             // Nobody listening — forget the session (null removes the entry)
             // so a later reconnect gets a fresh frame instead of being
             // coalesced away against state no client ever saw.
@@ -153,12 +151,10 @@ public class ProcessCountsPusher {
     }
 
     private ProcessCounts countFor(String tenantId, String sessionId) {
-        return thinkProcessService.countBySession(
-                tenantId, sessionId, SessionChatBootstrapper.CHAT_PROCESS_NAME);
+        return thinkProcessService.countBySession(tenantId, sessionId, SessionChatBootstrapper.CHAT_PROCESS_NAME);
     }
 
-    private static ProcessCountsNotification toNotification(
-            String sessionId, ProcessCounts counts) {
+    private static ProcessCountsNotification toNotification(String sessionId, ProcessCounts counts) {
         return ProcessCountsNotification.builder()
                 .sessionId(sessionId)
                 .running(counts.running())

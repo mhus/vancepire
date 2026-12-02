@@ -39,17 +39,14 @@ public class OrphanArchiveCleanupService {
             }
             Set<String> alive = documentService.findLineageIdsWithLiveDocument(lineageIds);
             for (ArchiveOrphanCandidate c : batch) {
-                boolean orphan = c.lineageId() == null
-                        || c.lineageId().isBlank()
-                        || !alive.contains(c.lineageId());
+                boolean orphan = c.lineageId() == null || c.lineageId().isBlank() || !alive.contains(c.lineageId());
                 if (!orphan) continue;
                 try {
                     archiveService.deleteArchive(c.archiveId());
                     deleted[0]++;
                 } catch (RuntimeException e) {
                     failed[0]++;
-                    log.warn("Storage-orphan sweep: deleteArchive id='{}' failed: {}",
-                            c.archiveId(), e.toString());
+                    log.warn("Storage-orphan sweep: deleteArchive id='{}' failed: {}", c.archiveId(), e.toString());
                 }
             }
         });
@@ -58,5 +55,4 @@ public class OrphanArchiveCleanupService {
         }
         return deleted[0];
     }
-
 }

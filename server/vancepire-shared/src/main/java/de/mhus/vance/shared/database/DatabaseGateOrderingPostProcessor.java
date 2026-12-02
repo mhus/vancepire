@@ -48,8 +48,7 @@ public class DatabaseGateOrderingPostProcessor implements BeanFactoryPostProcess
         // Both are optional and independent: the delivery service carries
         // the identity guard without a migrator, and a context that only
         // reads may carry neither.
-        List<String> gates = Stream.of(
-                        DatabaseIdentityGuard.BEAN_NAME, SchemaMigrationService.BEAN_NAME)
+        List<String> gates = Stream.of(DatabaseIdentityGuard.BEAN_NAME, SchemaMigrationService.BEAN_NAME)
                 .filter(beanFactory::containsBeanDefinition)
                 .toList();
         if (gates.isEmpty()) {
@@ -65,12 +64,14 @@ public class DatabaseGateOrderingPostProcessor implements BeanFactoryPostProcess
             wired++;
         }
         if (wired == 0) {
-            log.warn("Schema migrations: found no Mongo repository bean definitions to order after "
-                    + "{}. Repositories may now be created before the database is checked — check "
-                    + "whether Spring Data renamed {}.", gates, MONGO_REPOSITORY_FACTORY_BEAN);
+            log.warn(
+                    "Schema migrations: found no Mongo repository bean definitions to order after "
+                            + "{}. Repositories may now be created before the database is checked — check "
+                            + "whether Spring Data renamed {}.",
+                    gates,
+                    MONGO_REPOSITORY_FACTORY_BEAN);
         } else {
-            log.debug("Schema migrations: {} Mongo repository bean(s) will wait for {}",
-                    wired, gates);
+            log.debug("Schema migrations: {} Mongo repository bean(s) will wait for {}", wired, gates);
         }
     }
 

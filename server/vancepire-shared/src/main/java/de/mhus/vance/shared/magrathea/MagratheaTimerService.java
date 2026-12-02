@@ -21,10 +21,7 @@ import org.springframework.stereotype.Service;
  * (scan + atomic claim).
  */
 @Service
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class MagratheaTimerService {
@@ -44,8 +41,7 @@ public class MagratheaTimerService {
     }
 
     public List<MagratheaTimerDocument> findPending(Instant cutoff, int limit) {
-        return repository.findByFiredAtIsNullAndFireAtLessThanEqual(
-                cutoff, PageRequest.of(0, limit));
+        return repository.findByFiredAtIsNullAndFireAtLessThanEqual(cutoff, PageRequest.of(0, limit));
     }
 
     /**
@@ -57,9 +53,12 @@ public class MagratheaTimerService {
         MagratheaTimerDocument current = repository.findById(timerId).orElse(null);
         if (current == null || current.getFiredAt() != null) return Optional.empty();
 
-        Query q = new Query(Criteria.where("_id").is(timerId)
-                .and("firedAt").is(null)
-                .and("version").is(current.getVersion()));
+        Query q = new Query(Criteria.where("_id")
+                .is(timerId)
+                .and("firedAt")
+                .is(null)
+                .and("version")
+                .is(current.getVersion()));
         Update u = new Update().set("firedAt", firedAt).inc("version", 1L);
         UpdateResult res = mongoTemplate.updateFirst(q, u, MagratheaTimerDocument.class);
         if (res.getModifiedCount() == 0) return Optional.empty();

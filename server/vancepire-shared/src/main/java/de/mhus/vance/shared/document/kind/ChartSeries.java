@@ -17,11 +17,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Spec: {@code specification/public/doc-kind-chart.md} §2.4.
  */
-public record ChartSeries(
-        String name,
-        @Nullable String color,
-        List<Object> data,
-        Map<String, Object> extra) {
+public record ChartSeries(String name, @Nullable String color, List<Object> data, Map<String, Object> extra) {
 
     public ChartSeries {
         Objects.requireNonNull(name, "name");

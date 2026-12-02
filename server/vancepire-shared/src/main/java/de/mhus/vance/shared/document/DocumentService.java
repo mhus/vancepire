@@ -548,12 +548,7 @@ public class DocumentService {
         folders.sort(Comparator.naturalOrder());
 
         return new FolderListing(
-                folders,
-                files,
-                safePage,
-                safeSize,
-                totalFiles,
-                packageFolders(tenantId, projectId, prefix, folders));
+                folders, files, safePage, safeSize, totalFiles, packageFolders(tenantId, projectId, prefix, folders));
     }
 
     /** File name of an application manifest — a folder holding one is shown as a package. */
@@ -999,8 +994,7 @@ public class DocumentService {
      * legitimately live there.
      */
     private static boolean isNotADestination(String folder) {
-        return folder.equals(TRASH_FOLDER)
-                || folder.startsWith(TRASH_FOLDER_PREFIX);
+        return folder.equals(TRASH_FOLDER) || folder.startsWith(TRASH_FOLDER_PREFIX);
     }
 
     /**

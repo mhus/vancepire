@@ -94,7 +94,8 @@ public class SessionConnectionRegistry {
      * new connection was <em>not</em> stored and the caller must close
      * the incoming socket.
      */
-    public record RegisterResult(RegisterOutcome outcome, @Nullable WebSocketSession kicked) {
+    public record RegisterResult(
+            RegisterOutcome outcome, @Nullable WebSocketSession kicked) {
         public static RegisterResult accepted() {
             return new RegisterResult(RegisterOutcome.ACCEPTED, null);
         }
@@ -154,8 +155,7 @@ public class SessionConnectionRegistry {
         final RegisterOutcome[] outcomeHolder = {RegisterOutcome.ACCEPTED};
 
         bySession.compute(sessionId, (key, existing) -> {
-            List<ConnectionEntry> list = existing != null
-                    ? existing : new CopyOnWriteArrayList<>();
+            List<ConnectionEntry> list = existing != null ? existing : new CopyOnWriteArrayList<>();
             ConnectionEntry sameUser = null;
             ConnectionEntry otherUser = null;
             for (ConnectionEntry entry : list) {
@@ -183,15 +183,16 @@ public class SessionConnectionRegistry {
 
         switch (outcomeHolder[0]) {
             case ACCEPTED ->
-                    log.debug("registry accepted session='{}' user='{}' editor='{}'",
-                            sessionId, userId, editorId);
+                log.debug("registry accepted session='{}' user='{}' editor='{}'", sessionId, userId, editorId);
             case KICKED_OLD ->
-                    log.debug("registry kicked-old session='{}' user='{}' editor='{}'",
-                            sessionId, userId, editorId);
+                log.debug("registry kicked-old session='{}' user='{}' editor='{}'", sessionId, userId, editorId);
             case REJECTED ->
-                    log.info("registry rejected session='{}' user='{}' editor='{}' "
-                                    + "(private session, another user connected)",
-                            sessionId, userId, editorId);
+                log.info(
+                        "registry rejected session='{}' user='{}' editor='{}' "
+                                + "(private session, another user connected)",
+                        sessionId,
+                        userId,
+                        editorId);
         }
         if (outcomeHolder[0] != RegisterOutcome.REJECTED) {
             fireRosterChanged(sessionId);
@@ -288,8 +289,7 @@ public class SessionConnectionRegistry {
      * <p>At most one entry per (sessionId, userId) — the kick-old
      * rule on {@link #register} guarantees that.
      */
-    public Optional<WebSocketSession> findForUser(
-            @Nullable String sessionId, @Nullable String userId) {
+    public Optional<WebSocketSession> findForUser(@Nullable String sessionId, @Nullable String userId) {
         if (sessionId == null || userId == null) return Optional.empty();
         List<ConnectionEntry> list = bySession.get(sessionId);
         if (list == null) return Optional.empty();
@@ -342,8 +342,7 @@ public class SessionConnectionRegistry {
         WebSocketSession kicked = result.kicked();
         if (kicked == null || !kicked.isOpen()) return;
         try {
-            kicked.close(CloseStatus.POLICY_VIOLATION.withReason(
-                    "Replaced by newer connection of the same user"));
+            kicked.close(CloseStatus.POLICY_VIOLATION.withReason("Replaced by newer connection of the same user"));
         } catch (IOException e) {
             log.debug("Closing kicked WebSocketSession failed: {}", e.toString());
         }

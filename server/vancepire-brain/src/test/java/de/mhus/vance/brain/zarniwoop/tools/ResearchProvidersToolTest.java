@@ -32,8 +32,7 @@ class ResearchProvidersToolTest {
     void invoke_without_project_scope_raises_ToolException() {
         SearchProviderFactory factory = mock(SearchProviderFactory.class);
         ResearchProvidersTool tool = new ResearchProvidersTool(factory);
-        ToolInvocationContext noProject =
-                new ToolInvocationContext("acme", null, null, null, null);
+        ToolInvocationContext noProject = new ToolInvocationContext("acme", null, null, null, null);
 
         assertThatThrownBy(() -> tool.invoke(Map.of(), noProject))
                 .isInstanceOf(ToolException.class)
@@ -58,11 +57,15 @@ class ResearchProvidersToolTest {
         SearchProviderFactory factory = mock(SearchProviderFactory.class);
         when(factory.assemble(org.mockito.ArgumentMatchers.any(SearchScope.class)))
                 .thenReturn(List.of(
-                        new FakeInstance("serper-main", "Serper Main",
+                        new FakeInstance(
+                                "serper-main",
+                                "Serper Main",
                                 Set.of(SearchModality.WEB, SearchModality.IMAGE),
                                 ProviderAvailability.READY,
                                 Optional.of(new QuotaStatus(1552L, 2500L, null, null))),
-                        new FakeInstance("wiki-de", "Wikipedia DE",
+                        new FakeInstance(
+                                "wiki-de",
+                                "Wikipedia DE",
                                 Set.of(SearchModality.INTERNAL_DOC),
                                 ProviderAvailability.READY,
                                 Optional.empty())));
@@ -80,12 +83,10 @@ class ResearchProvidersToolTest {
         assertThat(serperRow).containsEntry("availability", "READY");
         @SuppressWarnings("unchecked")
         List<String> serperModalities = (List<String>) serperRow.get("modalities");
-        assertThat(serperModalities).containsExactly("IMAGE", "WEB");   // alphabetical
+        assertThat(serperModalities).containsExactly("IMAGE", "WEB"); // alphabetical
         @SuppressWarnings("unchecked")
         Map<String, Object> serperQuota = (Map<String, Object>) serperRow.get("quota");
-        assertThat(serperQuota)
-                .containsEntry("remaining", 1552L)
-                .containsEntry("limit", 2500L);
+        assertThat(serperQuota).containsEntry("remaining", 1552L).containsEntry("limit", 2500L);
 
         Map<String, Object> wikiRow = rows.get(1);
         assertThat(wikiRow).containsEntry("id", "wiki-de");
@@ -95,16 +96,14 @@ class ResearchProvidersToolTest {
     @Test
     void invoke_handles_availability_exception_gracefully() {
         SearchProviderFactory factory = mock(SearchProviderFactory.class);
-        SearchProviderInstance broken = new FakeInstance(
-                "broken", "Broken",
-                Set.of(SearchModality.WEB),
-                ProviderAvailability.READY,
-                Optional.empty()) {
-            @Override
-            public ProviderAvailability availability(SearchScope scope) {
-                throw new RuntimeException("setting service down");
-            }
-        };
+        SearchProviderInstance broken =
+                new FakeInstance(
+                        "broken", "Broken", Set.of(SearchModality.WEB), ProviderAvailability.READY, Optional.empty()) {
+                    @Override
+                    public ProviderAvailability availability(SearchScope scope) {
+                        throw new RuntimeException("setting service down");
+                    }
+                };
         when(factory.assemble(org.mockito.ArgumentMatchers.any(SearchScope.class)))
                 .thenReturn(List.of(broken));
 
@@ -135,10 +134,12 @@ class ResearchProvidersToolTest {
         private final ProviderAvailability availability;
         private final Optional<QuotaStatus> quota;
 
-        FakeInstance(String id, String displayName,
-                     Set<SearchModality> modalities,
-                     ProviderAvailability availability,
-                     Optional<QuotaStatus> quota) {
+        FakeInstance(
+                String id,
+                String displayName,
+                Set<SearchModality> modalities,
+                ProviderAvailability availability,
+                Optional<QuotaStatus> quota) {
             this.id = id;
             this.displayName = displayName;
             this.modalities = modalities;
@@ -146,18 +147,43 @@ class ResearchProvidersToolTest {
             this.quota = quota;
         }
 
-        @Override public String id() { return id; }
-        @Override public String displayName() { return displayName; }
-        @Override public Set<SearchModality> modalities() { return modalities; }
-        @Override public Set<SearchDomain> domains() { return Set.of(SearchDomain.GENERAL); }
-        @Override public Set<SearchTier> tiers() { return Set.of(SearchTier.NORMAL); }
-        @Override public ProviderAvailability availability(SearchScope scope) {
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public String displayName() {
+            return displayName;
+        }
+
+        @Override
+        public Set<SearchModality> modalities() {
+            return modalities;
+        }
+
+        @Override
+        public Set<SearchDomain> domains() {
+            return Set.of(SearchDomain.GENERAL);
+        }
+
+        @Override
+        public Set<SearchTier> tiers() {
+            return Set.of(SearchTier.NORMAL);
+        }
+
+        @Override
+        public ProviderAvailability availability(SearchScope scope) {
             return availability;
         }
-        @Override public Optional<QuotaStatus> currentQuota(SearchScope scope) {
+
+        @Override
+        public Optional<QuotaStatus> currentQuota(SearchScope scope) {
             return quota;
         }
-        @Override public SearchResult search(SearchRequest req, SearchScope scope) {
+
+        @Override
+        public SearchResult search(SearchRequest req, SearchScope scope) {
             throw new UnsupportedOperationException();
         }
     }

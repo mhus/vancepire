@@ -5,7 +5,4 @@ package de.mhus.vance.shared.inbox;
  * delegation. Notification dispatcher uses this to ping the new
  * assignee.
  */
-public record MaximegalonDelegatedEvent(
-        MaximegalonDocument item,
-        String previousAssignedToUserId) {
-}
+public record MaximegalonDelegatedEvent(MaximegalonDocument item, String previousAssignedToUserId) {}

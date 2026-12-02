@@ -44,8 +44,7 @@ class ToolErrorPatternResolverTest {
                 + "unable to find valid certification path to requested target";
         List<String> exceptionTypes = List.of("de.mhus.vance.toolpack.ToolException");
 
-        ToolErrorPattern matched = firstMatch(
-                resolver.bundledForTest(), null, exceptionTypes, message);
+        ToolErrorPattern matched = firstMatch(resolver.bundledForTest(), null, exceptionTypes, message);
 
         assertThat(matched).isNotNull();
         assertThat(matched.getId()).isEqualTo("tls-cert-path");
@@ -55,10 +54,7 @@ class ToolErrorPatternResolverTest {
 
     /** Mirrors {@link AgrajagChecker}'s first-match-wins loop. */
     private static ToolErrorPattern firstMatch(
-            List<ToolErrorPattern> patterns,
-            Integer httpStatus,
-            List<String> exceptionTypes,
-            String message) {
+            List<ToolErrorPattern> patterns, Integer httpStatus, List<String> exceptionTypes, String message) {
         for (ToolErrorPattern p : patterns) {
             if (AgrajagChecker.matches(p, httpStatus, exceptionTypes, message)) return p;
         }
@@ -141,21 +137,21 @@ class ToolErrorPatternResolverTest {
                 .cooldown(Duration.ofHours(24))
                 .build();
         ToolErrorPattern bundledFallback = ToolErrorPattern.builder()
-                .id("fallback").signature("unclassified")
-                .classification(ToolHealthClassification.UNCLEAR).build();
+                .id("fallback")
+                .signature("unclassified")
+                .classification(ToolHealthClassification.UNCLEAR)
+                .build();
 
         ToolErrorPattern tenantOverride = ToolErrorPattern.builder()
                 .id("http-403")
                 .httpStatus(403)
                 .signature("http-403")
                 .classification(ToolHealthClassification.USER_PERMISSION)
-                .cooldown(Duration.ofHours(1))           // shorter override
+                .cooldown(Duration.ofHours(1)) // shorter override
                 .build();
 
-        List<ToolErrorPattern> merged = ToolErrorPatternResolver.merge(
-                List.of(bundled, bundledFallback),
-                List.of(tenantOverride),
-                List.of());
+        List<ToolErrorPattern> merged =
+                ToolErrorPatternResolver.merge(List.of(bundled, bundledFallback), List.of(tenantOverride), List.of());
 
         // Same position in the result, but with the tenant's cooldown.
         assertThat(merged.get(0).getCooldown()).isEqualTo(Duration.ofHours(1));
@@ -166,20 +162,24 @@ class ToolErrorPatternResolverTest {
     @Test
     void merge_newTenantRuleIsInsertedBeforeFallback() {
         ToolErrorPattern bundledFirst = ToolErrorPattern.builder()
-                .id("http-403").signature("http-403")
-                .classification(ToolHealthClassification.USER_PERMISSION).build();
+                .id("http-403")
+                .signature("http-403")
+                .classification(ToolHealthClassification.USER_PERMISSION)
+                .build();
         ToolErrorPattern bundledFallback = ToolErrorPattern.builder()
-                .id("fallback").signature("unclassified")
-                .classification(ToolHealthClassification.UNCLEAR).build();
+                .id("fallback")
+                .signature("unclassified")
+                .classification(ToolHealthClassification.UNCLEAR)
+                .build();
         ToolErrorPattern tenantNew = ToolErrorPattern.builder()
-                .id("custom-422").httpStatus(422)
+                .id("custom-422")
+                .httpStatus(422)
                 .signature("http-422")
-                .classification(ToolHealthClassification.USER_INPUT).build();
+                .classification(ToolHealthClassification.USER_INPUT)
+                .build();
 
-        List<ToolErrorPattern> merged = ToolErrorPatternResolver.merge(
-                List.of(bundledFirst, bundledFallback),
-                List.of(tenantNew),
-                List.of());
+        List<ToolErrorPattern> merged =
+                ToolErrorPatternResolver.merge(List.of(bundledFirst, bundledFallback), List.of(tenantNew), List.of());
 
         assertThat(merged).hasSize(3);
         // bundled rule first, tenant new before fallback, fallback last.
@@ -191,14 +191,18 @@ class ToolErrorPatternResolverTest {
     @Test
     void merge_projectLayerWinsOverTenantById() {
         ToolErrorPattern bundled = ToolErrorPattern.builder()
-                .id("http-403").signature("http-403")
+                .id("http-403")
+                .signature("http-403")
                 .classification(ToolHealthClassification.USER_PERMISSION)
-                .cooldown(Duration.ofHours(24)).build();
-        ToolErrorPattern tenant = bundled.toBuilder().cooldown(Duration.ofHours(12)).build();
-        ToolErrorPattern project = bundled.toBuilder().cooldown(Duration.ofMinutes(15)).build();
+                .cooldown(Duration.ofHours(24))
+                .build();
+        ToolErrorPattern tenant =
+                bundled.toBuilder().cooldown(Duration.ofHours(12)).build();
+        ToolErrorPattern project =
+                bundled.toBuilder().cooldown(Duration.ofMinutes(15)).build();
 
-        List<ToolErrorPattern> merged = ToolErrorPatternResolver.merge(
-                List.of(bundled), List.of(tenant), List.of(project));
+        List<ToolErrorPattern> merged =
+                ToolErrorPatternResolver.merge(List.of(bundled), List.of(tenant), List.of(project));
 
         assertThat(merged).hasSize(1);
         assertThat(merged.get(0).getCooldown()).isEqualTo(Duration.ofMinutes(15));

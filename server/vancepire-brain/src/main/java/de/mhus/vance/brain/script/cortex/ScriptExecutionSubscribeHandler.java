@@ -53,8 +53,7 @@ public class ScriptExecutionSubscribeHandler implements WsHandler {
         try {
             req = objectMapper.convertValue(envelope.getData(), ScriptExecutionSubscribeRequest.class);
         } catch (IllegalArgumentException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid script-execution-subscribe payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid script-execution-subscribe payload: " + e.getMessage());
             return;
         }
         if (req == null || req.getExecutionId() == null || req.getExecutionId().isBlank()) {

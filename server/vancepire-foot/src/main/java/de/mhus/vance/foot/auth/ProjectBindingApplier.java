@@ -40,7 +40,8 @@ public class ProjectBindingApplier {
             // directory with a stored binding boots straight into its project.
             config.getBootstrap().setProjectId(binding.getProject().trim());
         }
-        log.debug("applied project binding: tenant={} project={} httpBase={}",
+        log.debug(
+                "applied project binding: tenant={} project={} httpBase={}",
                 config.getAuth().getTenant(),
                 config.getBootstrap().getProjectId(),
                 config.getBrain().getHttpBase());

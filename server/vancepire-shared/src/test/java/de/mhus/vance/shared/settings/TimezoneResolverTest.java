@@ -20,8 +20,7 @@ class TimezoneResolverTest {
 
     @Test
     void findTimezone_usesUserThenTenantCascade() {
-        when(settingService.getUserStringValueWithDefault(
-                "t", "alice", TimezoneResolver.Keys.DISPLAY_TIMEZONE))
+        when(settingService.getUserStringValueWithDefault("t", "alice", TimezoneResolver.Keys.DISPLAY_TIMEZONE))
                 .thenReturn("Asia/Kolkata");
 
         assertThat(resolver.findTimezone("t", "alice")).isEqualTo("Asia/Kolkata");
@@ -29,8 +28,7 @@ class TimezoneResolverTest {
 
     @Test
     void zoneId_returnsParsedZone_whenConfigured() {
-        when(settingService.getUserStringValueWithDefault(
-                "t", "alice", TimezoneResolver.Keys.DISPLAY_TIMEZONE))
+        when(settingService.getUserStringValueWithDefault("t", "alice", TimezoneResolver.Keys.DISPLAY_TIMEZONE))
                 .thenReturn("Europe/Berlin");
 
         assertThat(resolver.zoneId("t", "alice")).isEqualTo(ZoneId.of("Europe/Berlin"));
@@ -38,8 +36,7 @@ class TimezoneResolverTest {
 
     @Test
     void zoneId_defaultsToUtc_whenNothingConfigured() {
-        when(settingService.getUserStringValueWithDefault(
-                "t", "alice", TimezoneResolver.Keys.DISPLAY_TIMEZONE))
+        when(settingService.getUserStringValueWithDefault("t", "alice", TimezoneResolver.Keys.DISPLAY_TIMEZONE))
                 .thenReturn(null);
 
         assertThat(resolver.zoneId("t", "alice")).isEqualTo(ZoneId.of("UTC"));
@@ -48,8 +45,7 @@ class TimezoneResolverTest {
 
     @Test
     void findZoneId_returnsNull_forInvalidZone() {
-        when(settingService.getUserStringValueWithDefault(
-                "t", "alice", TimezoneResolver.Keys.DISPLAY_TIMEZONE))
+        when(settingService.getUserStringValueWithDefault("t", "alice", TimezoneResolver.Keys.DISPLAY_TIMEZONE))
                 .thenReturn("Mars/Olympus");
 
         assertThat(resolver.findZoneId("t", "alice")).isNull();
@@ -59,9 +55,10 @@ class TimezoneResolverTest {
     @Test
     void findTimezone_nullUser_readsTenantLayerDirectly() {
         when(settingService.getStringValue(
-                "t", SettingService.SCOPE_PROJECT,
-                HomeBootstrapService.TENANT_PROJECT_NAME,
-                TimezoneResolver.Keys.DISPLAY_TIMEZONE))
+                        "t",
+                        SettingService.SCOPE_PROJECT,
+                        HomeBootstrapService.TENANT_PROJECT_NAME,
+                        TimezoneResolver.Keys.DISPLAY_TIMEZONE))
                 .thenReturn("Australia/Sydney");
 
         assertThat(resolver.findTimezone("t", null)).isEqualTo("Australia/Sydney");

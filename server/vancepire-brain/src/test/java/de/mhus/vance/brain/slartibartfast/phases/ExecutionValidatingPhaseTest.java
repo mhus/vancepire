@@ -65,17 +65,11 @@ class ExecutionValidatingPhaseTest {
         assertThat(state.getPendingRecovery()).isNull();
         assertThat(state.getValidationReport())
                 .extracting("rule", "passed")
-                .contains(
-                        org.assertj.core.groups.Tuple.tuple(
-                                ExecutionValidatingPhase.RULE_ARTIFACTS_PRESENT,
-                                true));
+                .contains(org.assertj.core.groups.Tuple.tuple(ExecutionValidatingPhase.RULE_ARTIFACTS_PRESENT, true));
         assertThat(state.getIterations())
-                .extracting(PhaseIteration::getPhase,
-                        PhaseIteration::getOutcome)
-                .contains(
-                        org.assertj.core.groups.Tuple.tuple(
-                                ArchitectStatus.EXECUTION_VALIDATING,
-                                PhaseIteration.IterationOutcome.PASSED));
+                .extracting(PhaseIteration::getPhase, PhaseIteration::getOutcome)
+                .contains(org.assertj.core.groups.Tuple.tuple(
+                        ArchitectStatus.EXECUTION_VALIDATING, PhaseIteration.IterationOutcome.PASSED));
     }
 
     @Test
@@ -85,8 +79,7 @@ class ExecutionValidatingPhaseTest {
                 sg("sg2", "Write 'essay/chapters/02-body.md'.", false)));
 
         stubDoc("essay/chapters/01-intro.md", 1500);
-        when(documentService.findByPath(any(), any(),
-                        eq("essay/chapters/02-body.md")))
+        when(documentService.findByPath(any(), any(), eq("essay/chapters/02-body.md")))
                 .thenReturn(Optional.empty());
 
         phase.execute(state, process, ctx);
@@ -108,8 +101,7 @@ class ExecutionValidatingPhaseTest {
 
     @Test
     void underSizedArtifact_triggersRecovery() {
-        ArchitectState state = stateWith(List.of(
-                sg("sg1", "Write 'essay/chapters/01-intro.md'.", false)));
+        ArchitectState state = stateWith(List.of(sg("sg1", "Write 'essay/chapters/01-intro.md'.", false)));
 
         // Stub returns a doc with content shorter than MIN_ARTIFACT_CHARS.
         stubDoc("essay/chapters/01-intro.md", 50);
@@ -126,8 +118,7 @@ class ExecutionValidatingPhaseTest {
     void speculativeSubgoals_areSkipped() {
         ArchitectState state = stateWith(List.of(
                 sg("sg1", "Write 'essay/chapters/01-intro.md'.", false),
-                sg("sg2", "Speculate about 'essay/chapters/99-maybe.md'.",
-                        /*speculative*/ true)));
+                sg("sg2", "Speculate about 'essay/chapters/99-maybe.md'.", /*speculative*/ true)));
 
         stubDoc("essay/chapters/01-intro.md", 1500);
         // sg2's path is in a speculative subgoal — must not be queried.

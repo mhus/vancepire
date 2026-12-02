@@ -33,6 +33,5 @@ public interface TurnContextHandler {
      * @return the messages to send for this request — the same list, or a
      *         fresh augmented copy
      */
-    List<ChatMessage> apply(
-            List<ChatMessage> messages, ThinkEngineContext ctx, ThinkProcessDocument process);
+    List<ChatMessage> apply(List<ChatMessage> messages, ThinkEngineContext ctx, ThinkProcessDocument process);
 }

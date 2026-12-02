@@ -27,14 +27,11 @@ public final class ToolLimitError {
 
     /** Provider-independent fingerprint of "too many tool schemas". */
     private static final Pattern TOO_MANY_TOOLS = Pattern.compile(
-            "array_above_max_length"
-                    + "|'tools'[^\\n]{0,80}(too long|too many)"
-                    + "|too many (?:tools|functions)",
+            "array_above_max_length" + "|'tools'[^\\n]{0,80}(too long|too many)" + "|too many (?:tools|functions)",
             Pattern.CASE_INSENSITIVE);
 
     /** The cap itself. Two spellings seen; both carry the number. */
-    private static final Pattern LIMIT = Pattern.compile(
-            "maximum (?:length|of) (\\d{1,5})", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LIMIT = Pattern.compile("maximum (?:length|of) (\\d{1,5})", Pattern.CASE_INSENSITIVE);
 
     private ToolLimitError() {}
 

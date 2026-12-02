@@ -31,5 +31,4 @@ public record IdeLockfile(
         @Nullable String ideName,
         @Nullable String transport,
         boolean runningInWindows,
-        String authToken) {
-}
+        String authToken) {}

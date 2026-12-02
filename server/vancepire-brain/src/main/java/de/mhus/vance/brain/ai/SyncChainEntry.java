@@ -19,10 +19,7 @@ import dev.langchain4j.model.chat.ChatModel;
  *                 {@code AiChatConfig.fullName()}
  * @param policy   retry behaviour for this entry
  */
-public record SyncChainEntry(
-        ChatModel delegate,
-        String label,
-        RetryPolicy policy) {
+public record SyncChainEntry(ChatModel delegate, String label, RetryPolicy policy) {
 
     public SyncChainEntry {
         if (delegate == null) {

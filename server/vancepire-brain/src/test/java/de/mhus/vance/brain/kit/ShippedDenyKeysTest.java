@@ -28,25 +28,20 @@ class ShippedDenyKeysTest {
 
     /** What an <em>agent</em> may never write. */
     private static final List<String> AGENT_WRITE = List.of(
-            "ai.provider.*",     // redirect the project's model traffic
-            "vault.*",           // redirect its secret lookups
-            "store.*",           // rewrite the purchase identity (kit-store.md §3 S3)
-            "kit.*");            // decide where the project gets its tool definitions
+            "ai.provider.*", // redirect the project's model traffic
+            "vault.*", // redirect its secret lookups
+            "store.*", // rewrite the purchase identity (kit-store.md §3 S3)
+            "kit.*"); // decide where the project gets its tool definitions
 
     /** What a {@code {{secret:…}}} reference may never resolve. */
-    private static final List<String> SECRET_REFERENCE = List.of(
-            "ai.provider.*",
-            "vault.*",
-            "store.token.*");
+    private static final List<String> SECRET_REFERENCE = List.of("ai.provider.*", "vault.*", "store.token.*");
 
     /** What a <em>kit</em> may never write into a project. */
-    private static final List<String> KIT_WRITE = List.of(
-            "ai.provider.*", "vault.*", "store.*", "kit.*");
+    private static final List<String> KIT_WRITE = List.of("ai.provider.*", "vault.*", "store.*", "kit.*");
 
     @Test
     void agentWriteDenyKeys_shipsEveryPatternTheDefaultPromises() {
-        assertThat(patterns("settings", "agent-write-deny-keys"))
-                .containsAll(AGENT_WRITE);
+        assertThat(patterns("settings", "agent-write-deny-keys")).containsAll(AGENT_WRITE);
     }
 
     @Test
@@ -68,8 +63,7 @@ class ShippedDenyKeysTest {
     @SuppressWarnings("unchecked")
     private static List<String> patterns(String section, String key) {
         Map<String, Object> root;
-        try (InputStream in = ShippedDenyKeysTest.class.getClassLoader()
-                .getResourceAsStream("application.yml")) {
+        try (InputStream in = ShippedDenyKeysTest.class.getClassLoader().getResourceAsStream("application.yml")) {
             assertThat(in).as("application.yml on the test classpath").isNotNull();
             root = new Yaml().load(in);
         } catch (IOException e) {

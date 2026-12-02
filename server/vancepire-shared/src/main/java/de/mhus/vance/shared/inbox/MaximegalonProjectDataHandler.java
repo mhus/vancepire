@@ -77,7 +77,8 @@ public class MaximegalonProjectDataHandler implements ProjectDataHandler {
 
     @Override
     public long rename(String tenantId, String projectId, String newProjectId) {
-        return mongoTemplate.updateMulti(
+        return mongoTemplate
+                .updateMulti(
                         scope(tenantId, projectId),
                         new Update().set(REF_PROJECT, newProjectId),
                         MaximegalonDocument.class)
@@ -85,7 +86,7 @@ public class MaximegalonProjectDataHandler implements ProjectDataHandler {
     }
 
     private Query scope(String tenantId, String projectId) {
-        return new Query(Criteria.where("tenantId").is(tenantId)
-                .and(REF_PROJECT).is(projectId));
+        return new Query(
+                Criteria.where("tenantId").is(tenantId).and(REF_PROJECT).is(projectId));
     }
 }

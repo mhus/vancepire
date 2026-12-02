@@ -50,8 +50,7 @@ public class SessionAnchorStore {
             migrateLegacy(anchor);
             return Optional.of(anchor);
         } catch (Exception e) {
-            throw new AccessStoreException(
-                    "Failed to read session anchor " + file + ": " + e.getMessage(), e);
+            throw new AccessStoreException("Failed to read session anchor " + file + ": " + e.getMessage(), e);
         }
     }
 
@@ -86,11 +85,12 @@ public class SessionAnchorStore {
      * whole local history rather than a single newest id.
      */
     public List<SessionAnchor.SessionEntry> loadEntries(Path dir) {
-        List<SessionAnchor.SessionEntry> entries = load(dir)
-                .map(SessionAnchor::getSessions)
-                .orElse(List.of());
+        List<SessionAnchor.SessionEntry> entries =
+                load(dir).map(SessionAnchor::getSessions).orElse(List.of());
         return entries.stream()
-                .filter(e -> e != null && e.getSessionId() != null && !e.getSessionId().isBlank())
+                .filter(e -> e != null
+                        && e.getSessionId() != null
+                        && !e.getSessionId().isBlank())
                 .sorted(Comparator.comparing(
                         (SessionAnchor.SessionEntry e) -> e.getUpdatedAt() == null ? 0L : e.getUpdatedAt(),
                         Comparator.reverseOrder()))
@@ -105,16 +105,15 @@ public class SessionAnchorStore {
      * to {@link SessionAnchor#MAX_ENTRIES}. Writes the result to
      * {@code dir/session.yaml}, creating {@code dir} if needed.
      */
-    public void upsertSession(Path dir, String sessionId, @Nullable String projectId,
-                              @Nullable String name) {
+    public void upsertSession(Path dir, String sessionId, @Nullable String projectId, @Nullable String name) {
         upsertSession(dir, sessionId, projectId, name, System.currentTimeMillis());
     }
 
     /**
      * Upserts with an explicit {@code updatedAt} — mainly for tests.
      */
-    public void upsertSession(Path dir, String sessionId, @Nullable String projectId,
-                              @Nullable String name, long updatedAt) {
+    public void upsertSession(
+            Path dir, String sessionId, @Nullable String projectId, @Nullable String name, long updatedAt) {
         SessionAnchor anchor = load(dir).orElseGet(SessionAnchor::new);
         List<SessionAnchor.SessionEntry> entries = anchor.sessionsOrEmpty();
 
@@ -148,8 +147,7 @@ public class SessionAnchorStore {
             mapper.writeValue(file.toFile(), anchor);
             log.debug("wrote session anchor {}", file);
         } catch (IOException | RuntimeException e) {
-            throw new AccessStoreException(
-                    "Failed to write session anchor " + file + ": " + e.getMessage(), e);
+            throw new AccessStoreException("Failed to write session anchor " + file + ": " + e.getMessage(), e);
         }
     }
 
@@ -210,8 +208,7 @@ public class SessionAnchorStore {
             return; // nothing to migrate
         }
         List<SessionAnchor.SessionEntry> entries = new ArrayList<>();
-        entries.add(new SessionAnchor.SessionEntry(
-                legacyId, anchor.getProjectId(), null, anchor.getUpdatedAt()));
+        entries.add(new SessionAnchor.SessionEntry(legacyId, anchor.getProjectId(), null, anchor.getUpdatedAt()));
         anchor.setSessions(entries);
         log.debug("migrated legacy session anchor for {}", legacyId);
     }
@@ -223,8 +220,7 @@ public class SessionAnchorStore {
      * When {@code name} is null or blank, returns the first entry (newest).
      * When {@code name} is set, returns the first entry whose name matches.
      */
-    private SessionAnchor.SessionEntry findNewest(
-            List<SessionAnchor.SessionEntry> entries, @Nullable String name) {
+    private SessionAnchor.SessionEntry findNewest(List<SessionAnchor.SessionEntry> entries, @Nullable String name) {
         if (entries == null || entries.isEmpty()) {
             return null;
         }
@@ -235,9 +231,6 @@ public class SessionAnchorStore {
         if (name == null || name.isBlank()) {
             return sorted.get(0);
         }
-        return sorted.stream()
-                .filter(e -> name.equals(e.getName()))
-                .findFirst()
-                .orElse(null);
+        return sorted.stream().filter(e -> name.equals(e.getName())).findFirst().orElse(null);
     }
 }

@@ -9,7 +9,6 @@ import de.mhus.vance.toolpack.Tool;
 import de.mhus.vance.toolpack.ToolInvocationContext;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -28,8 +27,8 @@ import org.junit.jupiter.api.Test;
 class ContextToolsApiPromptHintTest {
 
     private final ToolDispatcher dispatcher = mock(ToolDispatcher.class);
-    private final ToolInvocationContext ctx = new ToolInvocationContext(
-            "tenant", "project", "session", "process", "user");
+    private final ToolInvocationContext ctx =
+            new ToolInvocationContext("tenant", "project", "session", "process", "user");
 
     @Test
     void empty_dispatcher_yields_empty_hints() {
@@ -47,20 +46,18 @@ class ContextToolsApiPromptHintTest {
         Tool jiraB = stub("jira__b", "cloudId is auto-injected"); // dup
         Tool gmail = stub("gmail__send", "Drafts use status='draft', sends use 'sent'.");
         Tool plain = stub("plain", "");
-        when(dispatcher.resolveAll(any())).thenReturn(List.of(
-                resolved(jiraA), resolved(jiraB), resolved(gmail), resolved(plain)));
+        when(dispatcher.resolveAll(any()))
+                .thenReturn(List.of(resolved(jiraA), resolved(jiraB), resolved(gmail), resolved(plain)));
 
         ContextToolsApi api = new ContextToolsApi(dispatcher, ctx);
         assertThat(api.activePromptHints())
-                .containsExactly(
-                        "cloudId is auto-injected",
-                        "Drafts use status='draft', sends use 'sent'.");
+                .containsExactly("cloudId is auto-injected", "Drafts use status='draft', sends use 'sent'.");
     }
 
     @Test
     void blank_only_pack_yields_empty_list() {
         Tool a = stub("only_a", "");
-        Tool b = stub("only_b", "   \n  ");  // whitespace
+        Tool b = stub("only_b", "   \n  "); // whitespace
         when(dispatcher.resolveAll(any())).thenReturn(List.of(resolved(a), resolved(b)));
 
         ContextToolsApi api = new ContextToolsApi(dispatcher, ctx);
@@ -73,25 +70,47 @@ class ContextToolsApiPromptHintTest {
         when(dispatcher.resolveAll(any())).thenReturn(List.of(resolved(t)));
 
         ContextToolsApi api = new ContextToolsApi(dispatcher, ctx);
-        assertThat(api.activePromptHints())
-                .containsExactly("Hint with surrounding blank lines");
+        assertThat(api.activePromptHints()).containsExactly("Hint with surrounding blank lines");
     }
 
     // ─── Helpers ───
 
     private static Tool stub(String name, String hint) {
         return new Tool() {
-            @Override public String name() { return name; }
-            @Override public String description() { return "stub " + name; }
+            @Override
+            public String name() {
+                return name;
+            }
+
+            @Override
+            public String description() {
+                return "stub " + name;
+            }
             // primary=true so the unrestricted-engine fallback path
             // in activePromptHints() includes these stubs. Hints from
             // deferred tools are tested separately via discoveryBlockMarkdown.
-            @Override public boolean primary() { return true; }
-            @Override public boolean deferred() { return false; }
-            @Override public String promptHint() { return hint; }
-            @Override public Map<String, Object> paramsSchema() { return Map.of(); }
-            @Override public Map<String, Object> invoke(
-                    Map<String, Object> p, ToolInvocationContext c) {
+            @Override
+            public boolean primary() {
+                return true;
+            }
+
+            @Override
+            public boolean deferred() {
+                return false;
+            }
+
+            @Override
+            public String promptHint() {
+                return hint;
+            }
+
+            @Override
+            public Map<String, Object> paramsSchema() {
+                return Map.of();
+            }
+
+            @Override
+            public Map<String, Object> invoke(Map<String, Object> p, ToolInvocationContext c) {
                 return Map.of();
             }
         };
@@ -102,9 +121,18 @@ class ContextToolsApiPromptHintTest {
     }
 
     private static final ToolSource NOOP_SOURCE = new ToolSource() {
-        @Override public String sourceId() { return "test"; }
-        @Override public List<Tool> tools(ToolInvocationContext ctx) { return List.of(); }
-        @Override public java.util.Optional<Tool> find(String n, ToolInvocationContext ctx) {
+        @Override
+        public String sourceId() {
+            return "test";
+        }
+
+        @Override
+        public List<Tool> tools(ToolInvocationContext ctx) {
+            return List.of();
+        }
+
+        @Override
+        public java.util.Optional<Tool> find(String n, ToolInvocationContext ctx) {
             return java.util.Optional.empty();
         }
     };

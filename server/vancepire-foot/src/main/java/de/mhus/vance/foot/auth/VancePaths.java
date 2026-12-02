@@ -47,6 +47,7 @@ public class VancePaths {
     private final @Nullable String localDirOverride;
     /** Test-only override for the global home {@code .vance} directory. */
     private final @Nullable String homeOverride;
+
     private final @Nullable String vanceHomeEnv;
     private final String userDir;
     private final String userHome;
@@ -56,9 +57,9 @@ public class VancePaths {
 
     @Autowired
     public VancePaths(
-            @Value("${vance.local.dir:}") String localDirOverride,
-            @Value("${vance.home:}") String homeOverride) {
-        this(blankToNull(localDirOverride),
+            @Value("${vance.local.dir:}") String localDirOverride, @Value("${vance.home:}") String homeOverride) {
+        this(
+                blankToNull(localDirOverride),
                 blankToNull(homeOverride),
                 blankToNull(System.getenv("VANCE_HOME")),
                 System.getProperty("user.dir", ""),
@@ -66,11 +67,12 @@ public class VancePaths {
     }
 
     /** Explicit-inputs constructor for tests. */
-    VancePaths(@Nullable String localDirOverride,
-               @Nullable String homeOverride,
-               @Nullable String vanceHomeEnv,
-               String userDir,
-               String userHome) {
+    VancePaths(
+            @Nullable String localDirOverride,
+            @Nullable String homeOverride,
+            @Nullable String vanceHomeEnv,
+            String userDir,
+            String userHome) {
         this.localDirOverride = localDirOverride;
         this.homeOverride = homeOverride;
         this.vanceHomeEnv = vanceHomeEnv;

@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import de.mhus.vance.brain.permission.RecordingPermissions;
 import de.mhus.vance.brain.script.GraaljsScriptExecutor;
 import de.mhus.vance.brain.script.ScriptExecutor;
 import de.mhus.vance.brain.tools.ContextToolsApi;
@@ -14,7 +15,6 @@ import de.mhus.vance.brain.tools.ToolDispatcher;
 import de.mhus.vance.brain.tools.ToolSource;
 import de.mhus.vance.shared.document.DocumentService;
 import de.mhus.vance.shared.document.LookupResult;
-import de.mhus.vance.brain.permission.RecordingPermissions;
 import de.mhus.vance.shared.servertool.ServerToolDocument;
 import de.mhus.vance.toolpack.Tool;
 import de.mhus.vance.toolpack.ToolException;

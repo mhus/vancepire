@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class PermissionServiceTest {
 
@@ -31,27 +31,25 @@ class PermissionServiceTest {
 
     @Test
     void isolation_active_whenSandboxOn_andValidWrapper(@TempDir Path dir) throws Exception {
-        PermissionService s = service(dir,
-                customIsolation(true, "bwrap --bind {workdir} {workdir} sh -c {cmd}"));
+        PermissionService s = service(dir, customIsolation(true, "bwrap --bind {workdir} {workdir} sh -c {cmd}"));
 
         ExecIsolation iso = s.isolation();
         assertThat(iso.enabled()).isTrue();
-        assertThat(iso.workdir()).isEqualTo(PermissionPaths.canonicalize(WORKDIR).toString());
+        assertThat(iso.workdir())
+                .isEqualTo(PermissionPaths.canonicalize(WORKDIR).toString());
         assertThat(iso.wrapper()).contains("{cmd}");
     }
 
     @Test
     void isolation_disabled_whenSandboxOff(@TempDir Path dir) throws Exception {
-        PermissionService s = service(dir,
-                customIsolation(false, "bwrap sh -c {cmd}"));
+        PermissionService s = service(dir, customIsolation(false, "bwrap sh -c {cmd}"));
 
         assertThat(s.isolation().enabled()).isFalse();
     }
 
     @Test
     void isolation_disabled_afterNoSandboxFlag(@TempDir Path dir) throws Exception {
-        PermissionService s = service(dir,
-                customIsolation(true, "bwrap sh -c {cmd}"));
+        PermissionService s = service(dir, customIsolation(true, "bwrap sh -c {cmd}"));
         assertThat(s.isolation().enabled()).isTrue();
 
         s.disableSandbox();
@@ -63,8 +61,7 @@ class PermissionServiceTest {
 
     @Test
     void isolation_disabled_whenWrapperMissingCmdPlaceholder(@TempDir Path dir) throws Exception {
-        PermissionService s = service(dir,
-                customIsolation(true, "bwrap sh -c echo")); // no {cmd}
+        PermissionService s = service(dir, customIsolation(true, "bwrap sh -c echo")); // no {cmd}
 
         assertThat(s.isolation().enabled()).isFalse();
     }

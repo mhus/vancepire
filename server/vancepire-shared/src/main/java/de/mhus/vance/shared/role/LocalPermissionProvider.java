@@ -6,7 +6,6 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
-
 /**
  * Where roles come from: tenant roles and project memberships as stored in
  * {@code role_assignments}. Vance owns the role model — the roles

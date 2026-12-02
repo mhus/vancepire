@@ -52,8 +52,7 @@ public class RoleBootstrap {
      * overwrite.
      */
     public void grantProjectMember(String tenant, String project, String username) {
-        Optional<RoleAssignmentDocument> existing =
-                assignments.find(tenant, RoleScopeType.PROJECT, project, username);
+        Optional<RoleAssignmentDocument> existing = assignments.find(tenant, RoleScopeType.PROJECT, project, username);
         if (existing.isPresent() && !CREATED_BY.equals(existing.get().getCreatedBy())) {
             log.info(
                     "Keeping deliberate {} membership of '{}' in project '{}' of tenant '{}'",

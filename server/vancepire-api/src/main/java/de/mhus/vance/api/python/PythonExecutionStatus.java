@@ -32,13 +32,16 @@ public class PythonExecutionStatus {
     private String state;
     private @Nullable Integer exitCode;
     private @Nullable Long durationMs;
+
     @Builder.Default
     private String stdout = "";
+
     @Builder.Default
     private String stderr = "";
     /** Set when the renderer truncated stdout / stderr past the
      *  inline cap. UI can show a "more in log file" hint. */
     @Builder.Default
     private boolean truncated = false;
+
     private @Nullable String errorMessage;
 }

@@ -518,7 +518,8 @@ public final class KitYamlMapper {
             return KitSourceType.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new KitException(
-                    label + ": unknown source type '" + raw.trim() + "' — expected one of git, folder, library, project",
+                    label + ": unknown source type '" + raw.trim()
+                            + "' — expected one of git, folder, library, project",
                     e);
         }
     }

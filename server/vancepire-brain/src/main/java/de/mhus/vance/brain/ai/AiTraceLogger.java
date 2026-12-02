@@ -28,8 +28,7 @@ public final class AiTraceLogger {
 
     /** Logger name. Matches {@code logging.level.de.mhus.vance: TRACE} by
      *  prefix; configure individually if you want a finer dial. */
-    private static final Logger LOG = LoggerFactory.getLogger(
-            "de.mhus.vance.brain.ai.trace");
+    private static final Logger LOG = LoggerFactory.getLogger("de.mhus.vance.brain.ai.trace");
 
     private AiTraceLogger() {}
 
@@ -40,10 +39,7 @@ public final class AiTraceLogger {
     /** Logs an outgoing {@link ChatRequest}. No-op when trace is off. */
     public static void logRequest(String chatName, ChatRequest request) {
         if (!enabled() || request == null) return;
-        LOG.trace(">>> [{}] request{}\n{}",
-                chatName,
-                renderTools(request),
-                renderMessages(request.messages()));
+        LOG.trace(">>> [{}] request{}\n{}", chatName, renderTools(request), renderMessages(request.messages()));
     }
 
     /** Logs the completed {@link ChatResponse}. No-op when trace is off. */
@@ -61,9 +57,12 @@ public final class AiTraceLogger {
             if (ai.hasToolExecutionRequests()) {
                 if (sb.length() > 0) sb.append('\n');
                 for (ToolExecutionRequest req : ai.toolExecutionRequests()) {
-                    sb.append("[ai/tool-call] id=").append(req.id())
-                            .append(" name=").append(req.name())
-                            .append("\n  args=").append(req.arguments())
+                    sb.append("[ai/tool-call] id=")
+                            .append(req.id())
+                            .append(" name=")
+                            .append(req.name())
+                            .append("\n  args=")
+                            .append(req.arguments())
                             .append('\n');
                 }
             }
@@ -75,14 +74,13 @@ public final class AiTraceLogger {
         if (usage != null) {
             sb.append("\n[tokens] ").append(usage);
             if (usage instanceof CacheAwareTokenUsage cau
-                    && (cau.cacheCreationInputTokens() > 0
-                            || cau.cacheReadInputTokens() > 0)) {
-                sb.append(" cache_create=").append(cau.cacheCreationInputTokens())
-                        .append(" cache_read=").append(cau.cacheReadInputTokens());
+                    && (cau.cacheCreationInputTokens() > 0 || cau.cacheReadInputTokens() > 0)) {
+                sb.append(" cache_create=")
+                        .append(cau.cacheCreationInputTokens())
+                        .append(" cache_read=")
+                        .append(cau.cacheReadInputTokens());
                 Integer in = usage.inputTokenCount();
-                long fullInput = (in == null ? 0 : in)
-                        + cau.cacheCreationInputTokens()
-                        + cau.cacheReadInputTokens();
+                long fullInput = (in == null ? 0 : in) + cau.cacheCreationInputTokens() + cau.cacheReadInputTokens();
                 if (fullInput > 0) {
                     double hitRate = cau.cacheReadInputTokens() * 100.0 / fullInput;
                     sb.append(String.format(" hit_rate=%.1f%%", hitRate));
@@ -161,17 +159,18 @@ public final class AiTraceLogger {
             if (a.hasToolExecutionRequests()) {
                 for (ToolExecutionRequest req : a.toolExecutionRequests()) {
                     if (sb.length() > 0) sb.append('\n');
-                    sb.append("  → tool-call id=").append(req.id())
-                            .append(" name=").append(req.name())
-                            .append(" args=").append(req.arguments());
+                    sb.append("  → tool-call id=")
+                            .append(req.id())
+                            .append(" name=")
+                            .append(req.name())
+                            .append(" args=")
+                            .append(req.arguments());
                 }
             }
             return sb.length() == 0 ? "(empty)" : sb.toString();
         }
         if (m instanceof ToolExecutionResultMessage t) {
-            return "id=" + t.id()
-                    + " name=" + t.toolName()
-                    + "\n  result=" + t.text();
+            return "id=" + t.id() + " name=" + t.toolName() + "\n  result=" + t.text();
         }
         return m.toString();
     }

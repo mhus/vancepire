@@ -3,11 +3,10 @@ package de.mhus.vance.brain.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-import java.util.Set;
-import org.junit.jupiter.api.Test;
-
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
 
 /**
  * {@link AbstractChatProvider#mergeSystemMessages} — the request-shape
@@ -35,9 +34,7 @@ class AbstractChatProviderMergeTest {
         // Chat turns run through the streaming model, so a merge that only
         // covered the sync path would leave production traffic untouched.
         AbstractChatProvider.BuiltChat out = AbstractChatProvider.mergeSystemMessages(
-                new AbstractChatProvider.BuiltChat(
-                        mock(ChatModel.class), mock(StreamingChatModel.class)),
-                model(true));
+                new AbstractChatProvider.BuiltChat(mock(ChatModel.class), mock(StreamingChatModel.class)), model(true));
 
         assertThat(out.sync()).isInstanceOf(SystemMessageMergingChatModel.class);
         assertThat(out.streaming()).isInstanceOf(SystemMessageMergingStreamingChatModel.class);
@@ -55,7 +52,11 @@ class AbstractChatProviderMergeTest {
     }
 
     private static ModelInfo model(boolean mergeSystemMessages) {
-        return new ModelInfo("ollama", "muse-glimmer:30b-mlx", 131_072, 8192,
+        return new ModelInfo(
+                "ollama",
+                "muse-glimmer:30b-mlx",
+                131_072,
+                8192,
                 ModelSize.SMALL,
                 Set.of(),
                 ModelInfo.DEFAULT_TIMEOUT_SECONDS,

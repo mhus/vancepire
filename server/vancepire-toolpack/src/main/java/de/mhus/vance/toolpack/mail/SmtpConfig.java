@@ -46,10 +46,9 @@ public record SmtpConfig(
         if (from == null) from = "";
         if (user == null) user = "";
         if (password == null) password = "";
-        allowedRecipientDomains = allowedRecipientDomains == null
-                ? java.util.List.of() : java.util.List.copyOf(allowedRecipientDomains);
-        allowedFrom = allowedFrom == null
-                ? java.util.List.of() : java.util.List.copyOf(allowedFrom);
+        allowedRecipientDomains =
+                allowedRecipientDomains == null ? java.util.List.of() : java.util.List.copyOf(allowedRecipientDomains);
+        allowedFrom = allowedFrom == null ? java.util.List.of() : java.util.List.copyOf(allowedFrom);
     }
 
     public static SmtpConfig fromParameters(@Nullable Map<String, Object> params) {
@@ -63,7 +62,15 @@ public record SmtpConfig(
         String password = stringOrEmpty(params.get("password"));
         String from = stringOrEmpty(params.get("from"));
         int timeout = intOrDefault(params.get("timeoutSeconds"), DEFAULT_TIMEOUT_SECONDS);
-        return new SmtpConfig(host, port, tls, starttls, user, password, from, timeout,
+        return new SmtpConfig(
+                host,
+                port,
+                tls,
+                starttls,
+                user,
+                password,
+                from,
+                timeout,
                 stringList(params.get("allowedRecipientDomains")),
                 stringList(params.get("allowedFrom")));
     }
@@ -114,8 +121,11 @@ public record SmtpConfig(
     private static int intOrDefault(@Nullable Object v, int def) {
         if (v instanceof Number n) return n.intValue();
         if (v instanceof String s && !s.isBlank()) {
-            try { return Integer.parseInt(s.trim()); }
-            catch (NumberFormatException ignored) { return def; }
+            try {
+                return Integer.parseInt(s.trim());
+            } catch (NumberFormatException ignored) {
+                return def;
+            }
         }
         return def;
     }

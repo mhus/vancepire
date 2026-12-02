@@ -50,8 +50,7 @@ public class VanceProjectConfigStore {
             VanceProjectConfig config = mapper.readValue(file.toFile(), VanceProjectConfig.class);
             return Optional.ofNullable(config);
         } catch (Exception e) {
-            throw new AccessStoreException(
-                    "Failed to read project config " + file + ": " + e.getMessage(), e);
+            throw new AccessStoreException("Failed to read project config " + file + ": " + e.getMessage(), e);
         }
     }
 
@@ -63,8 +62,7 @@ public class VanceProjectConfigStore {
             mapper.writeValue(file.toFile(), config);
             log.debug("wrote project config {}", file);
         } catch (IOException | RuntimeException e) {
-            throw new AccessStoreException(
-                    "Failed to write project config " + file + ": " + e.getMessage(), e);
+            throw new AccessStoreException("Failed to write project config " + file + ": " + e.getMessage(), e);
         }
     }
 }

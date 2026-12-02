@@ -57,7 +57,7 @@ public class MarvinNodeProjectDataHandler implements ProjectDataHandler {
         if (processIds.isEmpty()) {
             return null;
         }
-        return new Query(Criteria.where("tenantId").is(tenantId)
-                .and("processId").in(processIds));
+        return new Query(
+                Criteria.where("tenantId").is(tenantId).and("processId").in(processIds));
     }
 }

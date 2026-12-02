@@ -17,12 +17,14 @@ public interface DocRefs {
     boolean exists(String path);
 
     /** The {@code kind} of the document at {@code path}, or {@code null}. */
-    @Nullable String kindOf(String path);
+    @Nullable
+    String kindOf(String path);
 
     /**
      * Parse the document at {@code path} as a YAML map, or {@code null} if it
      * is missing or not a YAML mapping. Used to inspect a records data doc for
      * legacy keys.
      */
-    @Nullable Map<String, Object> readYaml(String path);
+    @Nullable
+    Map<String, Object> readYaml(String path);
 }

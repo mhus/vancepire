@@ -36,8 +36,7 @@ public class ScriptExecutionWsRegistry {
      *  tab refreshing). */
     public void register(String executionId, WebSocketSession wsSession) {
         byExecution.put(executionId, wsSession);
-        log.debug("ScriptExecutionWsRegistry bound execution='{}' to ws='{}'",
-                executionId, wsSession.getId());
+        log.debug("ScriptExecutionWsRegistry bound execution='{}' to ws='{}'", executionId, wsSession.getId());
     }
 
     /** Drop the binding for {@code executionId}. Idempotent. */
@@ -70,14 +69,15 @@ public class ScriptExecutionWsRegistry {
         try {
             sender.sendNotification(ws, type, data);
         } catch (IOException e) {
-            log.warn("Failed to push '{}' for execution='{}': {}",
-                    type, executionId, e.toString());
+            log.warn("Failed to push '{}' for execution='{}': {}", type, executionId, e.toString());
         }
     }
 
     /** Convenience wrappers for the four lifecycle stages. */
     public void pushStarted(String executionId, long startedAtMs) {
-        push(executionId, MessageType.SCRIPT_EXECUTION_STARTED,
+        push(
+                executionId,
+                MessageType.SCRIPT_EXECUTION_STARTED,
                 ScriptExecutionEventData.builder()
                         .executionId(executionId)
                         .startedAtMs(startedAtMs)
@@ -85,20 +85,18 @@ public class ScriptExecutionWsRegistry {
     }
 
     public void pushLog(String executionId, String stream, String line) {
-        push(executionId, MessageType.SCRIPT_EXECUTION_LOG,
-                ScriptExecutionEventData.builder()
-                        .executionId(executionId)
-                        .stream(stream)
+        push(
+                executionId,
+                MessageType.SCRIPT_EXECUTION_LOG,
+                ScriptExecutionEventData.builder().executionId(executionId).stream(stream)
                         .logLine(line)
                         .build());
     }
 
-    public void pushFinished(
-            String executionId,
-            @Nullable Object resultValue,
-            long endedAtMs,
-            long durationMs) {
-        push(executionId, MessageType.SCRIPT_EXECUTION_FINISHED,
+    public void pushFinished(String executionId, @Nullable Object resultValue, long endedAtMs, long durationMs) {
+        push(
+                executionId,
+                MessageType.SCRIPT_EXECUTION_FINISHED,
                 ScriptExecutionEventData.builder()
                         .executionId(executionId)
                         .resultValue(resultValue)
@@ -107,12 +105,10 @@ public class ScriptExecutionWsRegistry {
                         .build());
     }
 
-    public void pushFailed(
-            String executionId,
-            String errorMessage,
-            long endedAtMs,
-            long durationMs) {
-        push(executionId, MessageType.SCRIPT_EXECUTION_FAILED,
+    public void pushFailed(String executionId, String errorMessage, long endedAtMs, long durationMs) {
+        push(
+                executionId,
+                MessageType.SCRIPT_EXECUTION_FAILED,
                 ScriptExecutionEventData.builder()
                         .executionId(executionId)
                         .errorMessage(errorMessage)
@@ -122,7 +118,9 @@ public class ScriptExecutionWsRegistry {
     }
 
     public void pushCancelled(String executionId, long endedAtMs, long durationMs) {
-        push(executionId, MessageType.SCRIPT_EXECUTION_CANCELLED,
+        push(
+                executionId,
+                MessageType.SCRIPT_EXECUTION_CANCELLED,
                 ScriptExecutionEventData.builder()
                         .executionId(executionId)
                         .endedAtMs(endedAtMs)

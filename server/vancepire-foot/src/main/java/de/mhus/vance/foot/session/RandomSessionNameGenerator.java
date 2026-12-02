@@ -19,25 +19,64 @@ public class RandomSessionNameGenerator {
 
     // 50 adjectives — short, evocative, safe.
     private static final String[] ADJECTIVES = {
-        "frosty", "sunny", "calm", "brave", "swift", "clever", "happy",
-        "lucky", "mellow", "cosmic", "noble", "quiet", "wild", "zesty",
-        "bold", "crisp", "eager", "fuzzy", "gentle", "jolly", "keen",
-        "lazy", "mighty", "nimble", "placid", "rapid", "silky", "tidy",
-        "vivid", "wise", "amber", "azure", "bright", "cool", "deep",
-        "fair", "glad", "humble", "ivory", "jade", "kind", "lucid",
-        "warm", "novel", "odd", "proud", "rosy", "shy", "vast", "witty"
+        "frosty", "sunny", "calm", "brave", "swift", "clever", "happy", "lucky", "mellow", "cosmic", "noble", "quiet",
+        "wild", "zesty", "bold", "crisp", "eager", "fuzzy", "gentle", "jolly", "keen", "lazy", "mighty", "nimble",
+        "placid", "rapid", "silky", "tidy", "vivid", "wise", "amber", "azure", "bright", "cool", "deep", "fair", "glad",
+        "humble", "ivory", "jade", "kind", "lucid", "warm", "novel", "odd", "proud", "rosy", "shy", "vast", "witty"
     };
 
     // 50 nouns — animals, nature, objects.
     private static final String[] NOUNS = {
-        "badger", "falcon", "river", "meadow", "summit", "harbor",
-        "willow", "cedar", "otter", "raven", "fox", "owl", "hare",
-        "stork", "lynx", "puma", "bison", "heron", "ibis", "koala",
-        "lemur", "moose", "newt", "panda", "robin", "seal", "tiger",
-        "viper", "wolf", "yak", "zebra", "canyon", "delta", "ember",
-        "forest", "glacier", "hill", "island", "junction", "kettle",
-        "lake", "marsh", "needle", "ocean", "peak", "quartz", "ridge",
-        "stone", "valley", "wave"
+        "badger",
+        "falcon",
+        "river",
+        "meadow",
+        "summit",
+        "harbor",
+        "willow",
+        "cedar",
+        "otter",
+        "raven",
+        "fox",
+        "owl",
+        "hare",
+        "stork",
+        "lynx",
+        "puma",
+        "bison",
+        "heron",
+        "ibis",
+        "koala",
+        "lemur",
+        "moose",
+        "newt",
+        "panda",
+        "robin",
+        "seal",
+        "tiger",
+        "viper",
+        "wolf",
+        "yak",
+        "zebra",
+        "canyon",
+        "delta",
+        "ember",
+        "forest",
+        "glacier",
+        "hill",
+        "island",
+        "junction",
+        "kettle",
+        "lake",
+        "marsh",
+        "needle",
+        "ocean",
+        "peak",
+        "quartz",
+        "ridge",
+        "stone",
+        "valley",
+        "wave"
     };
 
     /**
@@ -47,8 +86,6 @@ public class RandomSessionNameGenerator {
      */
     public String generate() {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        return ADJECTIVES[rng.nextInt(ADJECTIVES.length)]
-                + "-"
-                + NOUNS[rng.nextInt(NOUNS.length)];
+        return ADJECTIVES[rng.nextInt(ADJECTIVES.length)] + "-" + NOUNS[rng.nextInt(NOUNS.length)];
     }
 }

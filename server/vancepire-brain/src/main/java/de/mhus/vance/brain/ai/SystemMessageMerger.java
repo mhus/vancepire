@@ -1,11 +1,10 @@
 package de.mhus.vance.brain.ai;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Collapses consecutive {@link SystemMessage}s into a single one.
@@ -48,8 +47,7 @@ public final class SystemMessageMerger {
 
     private static final String JOIN = "\n\n";
 
-    private SystemMessageMerger() {
-    }
+    private SystemMessageMerger() {}
 
     /**
      * Returns {@code request} unchanged when it carries fewer than two

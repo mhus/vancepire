@@ -8,27 +8,23 @@ class FenchurchServiceSlugifyTest {
 
     @Test
     void plain_words_become_kebab() {
-        assertThat(FenchurchService.slugify("Watercolor Cat on Moon"))
-                .isEqualTo("watercolor-cat-on-moon");
+        assertThat(FenchurchService.slugify("Watercolor Cat on Moon")).isEqualTo("watercolor-cat-on-moon");
     }
 
     @Test
     void diacritics_are_stripped() {
-        assertThat(FenchurchService.slugify("Café Crème naïve"))
-                .isEqualTo("cafe-creme-naive");
+        assertThat(FenchurchService.slugify("Café Crème naïve")).isEqualTo("cafe-creme-naive");
     }
 
     @Test
     void umlauts_collapse_via_nfd_strip() {
         // ä → a (NFD strips combining mark, slug filter drops it)
-        assertThat(FenchurchService.slugify("Mädchen träumt"))
-                .isEqualTo("madchen-traumt");
+        assertThat(FenchurchService.slugify("Mädchen träumt")).isEqualTo("madchen-traumt");
     }
 
     @Test
     void punctuation_and_runs_of_separators_collapse() {
-        assertThat(FenchurchService.slugify("Hello,  World!!!  test--case"))
-                .isEqualTo("hello-world-test-case");
+        assertThat(FenchurchService.slugify("Hello,  World!!!  test--case")).isEqualTo("hello-world-test-case");
     }
 
     @Test
@@ -57,7 +53,6 @@ class FenchurchServiceSlugifyTest {
 
     @Test
     void digits_are_kept() {
-        assertThat(FenchurchService.slugify("Test 123 v2"))
-                .isEqualTo("test-123-v2");
+        assertThat(FenchurchService.slugify("Test 123 v2")).isEqualTo("test-123-v2");
     }
 }

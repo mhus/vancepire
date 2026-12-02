@@ -16,7 +16,6 @@ import de.mhus.vance.shared.permission.SecurityContext;
 import de.mhus.vance.shared.permission.WriteActor;
 import de.mhus.vance.shared.permission.WriteReason;
 import de.mhus.vance.toolpack.ToolInvocationContext;
-import org.mockito.ArgumentCaptor;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -42,15 +42,13 @@ class VanceScriptApiDocumentsTest {
     void setUp() {
         documentService = mock(DocumentService.class);
         api = new VanceScriptApi(
-                contextTools("acme", "proj", "sess", "proc", "alice"),
-                null, Set.of(), documentService);
+                contextTools("acme", "proj", "sess", "proc", "alice"), null, Set.of(), documentService);
     }
 
     @Test
     void read_existingDoc_returnsContent() {
         DocumentDocument doc = doc("notes/hello.md", "Hello world");
-        when(documentService.findByPath("acme", "proj", "notes/hello.md"))
-                .thenReturn(Optional.of(doc));
+        when(documentService.findByPath("acme", "proj", "notes/hello.md")).thenReturn(Optional.of(doc));
         when(documentService.readContent(doc)).thenReturn("Hello world");
 
         String text = api.documents.read("notes/hello.md");
@@ -97,9 +95,16 @@ class VanceScriptApiDocumentsTest {
     void write_upsertsThroughDocumentService_withScopeUserAsCreator() {
         api.documents.write("notes/new.md", "# New");
 
-        verify(documentService).upsertText(
-                eq("acme"), eq("proj"), eq("notes/new.md"),
-                eq(null), eq(null), eq("# New"), eq("alice"), any());
+        verify(documentService)
+                .upsertText(
+                        eq("acme"),
+                        eq("proj"),
+                        eq("notes/new.md"),
+                        eq(null),
+                        eq(null),
+                        eq("# New"),
+                        eq("alice"),
+                        any());
     }
 
     @Test
@@ -111,8 +116,7 @@ class VanceScriptApiDocumentsTest {
         api.documents.write("notes/new.md", "# New");
 
         ArgumentCaptor<WriteActor> actor = ArgumentCaptor.forClass(WriteActor.class);
-        verify(documentService).upsertText(
-                any(), any(), any(), any(), any(), any(), any(), actor.capture());
+        verify(documentService).upsertText(any(), any(), any(), any(), any(), any(), any(), actor.capture());
         assertThat(actor.getValue().reason()).isEqualTo(WriteReason.USER);
         assertThat(actor.getValue().subject()).isNotEqualTo(SecurityContext.SYSTEM);
     }
@@ -121,8 +125,7 @@ class VanceScriptApiDocumentsTest {
     void delete_carriesUserReasonActor_notSystemBypass() {
         DocumentDocument doc = doc("dead.md", "x");
         doc.setId("doc-123");
-        when(documentService.findByPath("acme", "proj", "dead.md"))
-                .thenReturn(Optional.of(doc));
+        when(documentService.findByPath("acme", "proj", "dead.md")).thenReturn(Optional.of(doc));
 
         api.documents.delete("dead.md");
 
@@ -150,8 +153,7 @@ class VanceScriptApiDocumentsTest {
 
     @Test
     void exists_returnsTrueWhenServiceReportsPresent() {
-        when(documentService.findByPath("acme", "proj", "a.md"))
-                .thenReturn(Optional.of(doc("a.md", "x")));
+        when(documentService.findByPath("acme", "proj", "a.md")).thenReturn(Optional.of(doc("a.md", "x")));
 
         assertThat(api.documents.exists("a.md")).isTrue();
     }
@@ -167,8 +169,7 @@ class VanceScriptApiDocumentsTest {
     void delete_existingDoc_trashesAndReturnsTrue() {
         DocumentDocument doc = doc("dead.md", "");
         doc.setId("doc-123");
-        when(documentService.findByPath("acme", "proj", "dead.md"))
-                .thenReturn(Optional.of(doc));
+        when(documentService.findByPath("acme", "proj", "dead.md")).thenReturn(Optional.of(doc));
 
         boolean deleted = api.documents.delete("dead.md");
 
@@ -188,8 +189,7 @@ class VanceScriptApiDocumentsTest {
     void list_returnsSummariesFromPagedListing() {
         DocumentDocument a = doc("notes/a.md", "");
         DocumentDocument b = doc("notes/b.md", "");
-        Page<DocumentDocument> page = new PageImpl<>(
-                List.of(a, b), PageRequest.of(0, 200), 2);
+        Page<DocumentDocument> page = new PageImpl<>(List.of(a, b), PageRequest.of(0, 200), 2);
         when(documentService.listByProjectPaged("acme", "proj", 0, 200, "notes/"))
                 .thenReturn(page);
 
@@ -210,13 +210,11 @@ class VanceScriptApiDocumentsTest {
     void meta_existingDoc_returnsSummary() {
         DocumentDocument d = doc("config.yaml", "");
         d.setKind("config");
-        when(documentService.findByPath("acme", "proj", "config.yaml"))
-                .thenReturn(Optional.of(d));
+        when(documentService.findByPath("acme", "proj", "config.yaml")).thenReturn(Optional.of(d));
 
         Map<String, Object> meta = api.documents.meta("config.yaml");
 
-        assertThat(meta).containsEntry("path", "config.yaml")
-                .containsEntry("kind", "config");
+        assertThat(meta).containsEntry("path", "config.yaml").containsEntry("kind", "config");
     }
 
     @Test
@@ -237,9 +235,8 @@ class VanceScriptApiDocumentsTest {
 
     @Test
     void scriptWithoutProject_rejectsDocumentAccess() {
-        VanceScriptApi noProject = new VanceScriptApi(
-                contextTools("acme", null, null, null, "alice"),
-                null, Set.of(), documentService);
+        VanceScriptApi noProject =
+                new VanceScriptApi(contextTools("acme", null, null, null, "alice"), null, Set.of(), documentService);
 
         assertThatThrownBy(() -> noProject.documents.read("any.md"))
                 .isInstanceOf(VanceScriptApi.ScriptHostException.class)
@@ -248,9 +245,8 @@ class VanceScriptApiDocumentsTest {
 
     @Test
     void apiWithoutDocumentService_hasNullDocumentsField() {
-        VanceScriptApi noDocs = new VanceScriptApi(
-                contextTools("acme", "proj", "sess", "proc", "alice"),
-                null, Set.of(), null);
+        VanceScriptApi noDocs =
+                new VanceScriptApi(contextTools("acme", "proj", "sess", "proc", "alice"), null, Set.of(), null);
 
         assertThat(noDocs.documents).isNull();
     }
@@ -261,16 +257,22 @@ class VanceScriptApiDocumentsTest {
     void basePath_relativeWrite_resolvesUnderBasePath() {
         VanceScriptApi scoped = apiWithBasePath("apps/ws");
         scoped.documents.write("data/out.md", "x");
-        verify(documentService).upsertText(
-                eq("acme"), eq("proj"), eq("apps/ws/data/out.md"),
-                eq(null), eq(null), eq("x"), eq("alice"), any());
+        verify(documentService)
+                .upsertText(
+                        eq("acme"),
+                        eq("proj"),
+                        eq("apps/ws/data/out.md"),
+                        eq(null),
+                        eq(null),
+                        eq("x"),
+                        eq("alice"),
+                        any());
     }
 
     @Test
     void basePath_relativeRead_resolvesUnderBasePath() {
         DocumentDocument doc = doc("apps/ws/data/in.json", "{}");
-        when(documentService.findByPath("acme", "proj", "apps/ws/data/in.json"))
-                .thenReturn(Optional.of(doc));
+        when(documentService.findByPath("acme", "proj", "apps/ws/data/in.json")).thenReturn(Optional.of(doc));
         when(documentService.readContent(doc)).thenReturn("{}");
 
         assertThat(apiWithBasePath("apps/ws").documents.read("data/in.json")).isEqualTo("{}");
@@ -280,18 +282,16 @@ class VanceScriptApiDocumentsTest {
     void basePath_leadingSlash_isProjectRootAbsolute() {
         VanceScriptApi scoped = apiWithBasePath("apps/ws");
         scoped.documents.write("/shared/g.md", "x");
-        verify(documentService).upsertText(
-                eq("acme"), eq("proj"), eq("shared/g.md"),
-                eq(null), eq(null), eq("x"), eq("alice"), any());
+        verify(documentService)
+                .upsertText(eq("acme"), eq("proj"), eq("shared/g.md"), eq(null), eq(null), eq("x"), eq("alice"), any());
     }
 
     @Test
     void noBasePath_relativePathStaysProjectRootRelative() {
         // Default (no base) must be unchanged behaviour for other consumers.
         api.documents.write("data/out.md", "x");
-        verify(documentService).upsertText(
-                eq("acme"), eq("proj"), eq("data/out.md"),
-                eq(null), eq(null), eq("x"), eq("alice"), any());
+        verify(documentService)
+                .upsertText(eq("acme"), eq("proj"), eq("data/out.md"), eq(null), eq(null), eq("x"), eq("alice"), any());
     }
 
     // ─── DocumentRefResolver hardening (single-doc access) ───────────────
@@ -307,9 +307,16 @@ class VanceScriptApiDocumentsTest {
     @Test
     void dotDotWithinBasePath_isCanonicalised() {
         apiWithBasePath("apps/ws").documents.write("../shared/g.md", "x");
-        verify(documentService).upsertText(
-                eq("acme"), eq("proj"), eq("apps/shared/g.md"),
-                eq(null), eq(null), eq("x"), eq("alice"), any());
+        verify(documentService)
+                .upsertText(
+                        eq("acme"),
+                        eq("proj"),
+                        eq("apps/shared/g.md"),
+                        eq(null),
+                        eq(null),
+                        eq("x"),
+                        eq("alice"),
+                        any());
     }
 
     @Test
@@ -317,14 +324,22 @@ class VanceScriptApiDocumentsTest {
         assertThatThrownBy(() -> api.documents.write("../../etc/passwd", "x"))
                 .isInstanceOf(VanceScriptApi.ScriptHostException.class)
                 .hasMessageContaining("bad path");
-        verify(documentService, never()).upsertText(
-                any(), any(), any(), any(), any(), any(), any(), any());
+        verify(documentService, never()).upsertText(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     private VanceScriptApi apiWithBasePath(String basePath) {
         return new VanceScriptApi(
                 contextTools("acme", "proj", "sess", "proc", "alice"),
-                null, Set.of(), documentService, null, null, null, null, null, basePath, null);
+                null,
+                Set.of(),
+                documentService,
+                null,
+                null,
+                null,
+                null,
+                null,
+                basePath,
+                null);
     }
 
     // ─── helpers ─────────────────────────────────────────────────────────
@@ -332,8 +347,7 @@ class VanceScriptApiDocumentsTest {
     private static ContextToolsApi contextTools(
             String tenant, String project, String session, String process, String user) {
         ContextToolsApi tools = mock(ContextToolsApi.class);
-        when(tools.scope()).thenReturn(
-                new ToolInvocationContext(tenant, project, session, process, user));
+        when(tools.scope()).thenReturn(new ToolInvocationContext(tenant, project, session, process, user));
         return tools;
     }
 

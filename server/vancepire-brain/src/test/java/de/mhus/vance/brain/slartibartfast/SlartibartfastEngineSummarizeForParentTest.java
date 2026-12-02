@@ -3,7 +3,6 @@ package de.mhus.vance.brain.slartibartfast;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-import tools.jackson.databind.ObjectMapper;
 import de.mhus.vance.api.slartibartfast.ArchitectState;
 import de.mhus.vance.api.slartibartfast.ArchitectStatus;
 import de.mhus.vance.api.slartibartfast.Criterion;
@@ -34,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Pins {@link SlartibartfastEngine#summarizeForParent} behaviour.
@@ -88,10 +88,9 @@ class SlartibartfastEngineSummarizeForParentTest {
     @Test
     void done_includesRecipePathAndAllLiftedOutputPaths() {
         ThinkProcessDocument process = process(state(s -> {
-            s.setProposedRecipe(RecipeDraft.builder()
-                    .name("school-essay-ki-pro-contra").build());
-            s.setPersistedRecipePath(
-                    "_vance/recipes/_slart/4f31b631/school-essay-ki-pro-contra.yaml");
+            s.setProposedRecipe(
+                    RecipeDraft.builder().name("school-essay-ki-pro-contra").build());
+            s.setPersistedRecipePath("_vance/recipes/_slart/4f31b631/school-essay-ki-pro-contra.yaml");
             s.setChildExecutionOutcome("DONE");
             s.setStatus(ArchitectStatus.DONE);
             s.setAcceptanceCriteria(new ArrayList<>(List.of(
@@ -102,8 +101,7 @@ class SlartibartfastEngineSummarizeForParentTest {
                     pathCriterion("essay/final-essay.md"))));
         }));
 
-        ParentReport report = engine.summarizeForParent(
-                process, ProcessEventType.DONE);
+        ParentReport report = engine.summarizeForParent(process, ProcessEventType.DONE);
 
         assertThat(report.humanSummary())
                 .contains("Slartibartfast finished")
@@ -118,15 +116,17 @@ class SlartibartfastEngineSummarizeForParentTest {
         assertThat(report.payload())
                 .containsEntry("eventType", "DONE")
                 .containsEntry("schemaType", "VOGON_PLAN")
-                .containsEntry("recipePath",
-                        "_vance/recipes/_slart/4f31b631/school-essay-ki-pro-contra.yaml")
+                .containsEntry("recipePath", "_vance/recipes/_slart/4f31b631/school-essay-ki-pro-contra.yaml")
                 .containsEntry("childOutcome", "DONE");
         @SuppressWarnings("unchecked")
         List<String> paths = (List<String>) report.payload().get("outputPaths");
-        assertThat(paths).containsExactly(
-                "essay/research-question.md", "essay/sources.md",
-                "essay/outline.md", "essay/argument-map.md",
-                "essay/final-essay.md");
+        assertThat(paths)
+                .containsExactly(
+                        "essay/research-question.md",
+                        "essay/sources.md",
+                        "essay/outline.md",
+                        "essay/argument-map.md",
+                        "essay/final-essay.md");
     }
 
     @Test
@@ -135,15 +135,13 @@ class SlartibartfastEngineSummarizeForParentTest {
         // doesn't auto-execute. Parent must hear that no files were
         // produced — only the recipe.
         ThinkProcessDocument process = process(state(s -> {
-            s.setProposedRecipe(RecipeDraft.builder()
-                    .name("essay-plan").build());
+            s.setProposedRecipe(RecipeDraft.builder().name("essay-plan").build());
             s.setPersistedRecipePath("_vance/recipes/_slart/abc/essay-plan.yaml");
             s.setPlanOnly(true);
             s.setStatus(ArchitectStatus.DONE);
         }));
 
-        ParentReport report = engine.summarizeForParent(
-                process, ProcessEventType.DONE);
+        ParentReport report = engine.summarizeForParent(process, ProcessEventType.DONE);
 
         assertThat(report.humanSummary())
                 .contains("plan-only")
@@ -158,15 +156,13 @@ class SlartibartfastEngineSummarizeForParentTest {
         // The summary should still be useful — just not promise files
         // that don't exist.
         ThinkProcessDocument process = process(state(s -> {
-            s.setProposedRecipe(RecipeDraft.builder()
-                    .name("quick-analysis").build());
+            s.setProposedRecipe(RecipeDraft.builder().name("quick-analysis").build());
             s.setPersistedRecipePath("_vance/recipes/_slart/x/quick-analysis.yaml");
             s.setChildExecutionOutcome("DONE");
             s.setStatus(ArchitectStatus.DONE);
         }));
 
-        ParentReport report = engine.summarizeForParent(
-                process, ProcessEventType.DONE);
+        ParentReport report = engine.summarizeForParent(process, ProcessEventType.DONE);
 
         assertThat(report.humanSummary())
                 .contains("ran it to completion")
@@ -183,20 +179,15 @@ class SlartibartfastEngineSummarizeForParentTest {
         // child chat history". Arthur previously misread the latter
         // as a missing-file failure and tried to re-delegate.
         ThinkProcessDocument process = process(state(s -> {
-            s.setProposedRecipe(RecipeDraft.builder()
-                    .name("deep-research").build());
-            s.setPersistedRecipePath(
-                    "_vance/recipes/_user/deep-research.yaml");
-            s.setExecutionDecision(
-                    de.mhus.vance.api.slartibartfast.ExecutionDecision.SKIP);
+            s.setProposedRecipe(RecipeDraft.builder().name("deep-research").build());
+            s.setPersistedRecipePath("_vance/recipes/_user/deep-research.yaml");
+            s.setExecutionDecision(de.mhus.vance.api.slartibartfast.ExecutionDecision.SKIP);
             s.setExecutionDecisionReason(
-                    "The user described a reusable recipe but did "
-                            + "not supply a concrete topic.");
+                    "The user described a reusable recipe but did " + "not supply a concrete topic.");
             s.setStatus(ArchitectStatus.DONE);
         }));
 
-        ParentReport report = engine.summarizeForParent(
-                process, ProcessEventType.DONE);
+        ParentReport report = engine.summarizeForParent(process, ProcessEventType.DONE);
 
         assertThat(report.humanSummary())
                 .contains("deep-research")
@@ -218,8 +209,7 @@ class SlartibartfastEngineSummarizeForParentTest {
             s.setChildExecutionOutcome("FAILED");
         }));
 
-        ParentReport report = engine.summarizeForParent(
-                process, ProcessEventType.FAILED);
+        ParentReport report = engine.summarizeForParent(process, ProcessEventType.FAILED);
 
         assertThat(report.humanSummary())
                 .contains("Slartibartfast failed")
@@ -241,24 +231,19 @@ class SlartibartfastEngineSummarizeForParentTest {
             // stop came in.
         }));
 
-        ParentReport report = engine.summarizeForParent(
-                process, ProcessEventType.STOPPED);
+        ParentReport report = engine.summarizeForParent(process, ProcessEventType.STOPPED);
 
-        assertThat(report.humanSummary())
-                .contains("Slartibartfast was stopped")
-                .contains("essay-x");
+        assertThat(report.humanSummary()).contains("Slartibartfast was stopped").contains("essay-x");
     }
 
     @Test
     void blocked_namesAwaitedInputKind() {
         ThinkProcessDocument process = process(state(s -> {
             s.setStatus(ArchitectStatus.CONFIRMING);
-            s.setPendingInboxKind(
-                    de.mhus.vance.api.slartibartfast.PendingInboxKind.CONFIRMATION);
+            s.setPendingInboxKind(de.mhus.vance.api.slartibartfast.PendingInboxKind.CONFIRMATION);
         }));
 
-        ParentReport report = engine.summarizeForParent(
-                process, ProcessEventType.BLOCKED);
+        ParentReport report = engine.summarizeForParent(process, ProcessEventType.BLOCKED);
 
         assertThat(report.humanSummary())
                 .contains("blocked")
@@ -278,8 +263,7 @@ class SlartibartfastEngineSummarizeForParentTest {
         params.put(SlartibartfastEngine.STATE_KEY, "not-a-state");
         process.setEngineParams(params);
 
-        ParentReport report = engine.summarizeForParent(
-                process, ProcessEventType.DONE);
+        ParentReport report = engine.summarizeForParent(process, ProcessEventType.DONE);
 
         assertThat(report).isNotNull();
         assertThat(report.humanSummary())
@@ -293,8 +277,7 @@ class SlartibartfastEngineSummarizeForParentTest {
         ThinkProcessDocument p = new ThinkProcessDocument();
         p.setId("proc-1");
         Map<String, Object> params = new LinkedHashMap<>();
-        params.put(SlartibartfastEngine.STATE_KEY,
-                objectMapper.convertValue(state, Map.class));
+        params.put(SlartibartfastEngine.STATE_KEY, objectMapper.convertValue(state, Map.class));
         p.setEngineParams(params);
         return p;
     }
@@ -311,8 +294,7 @@ class SlartibartfastEngineSummarizeForParentTest {
     private static Criterion pathCriterion(String path) {
         return Criterion.builder()
                 .id("cr-" + Math.abs(path.hashCode()))
-                .text("The recipe must persist its output at `" + path
-                        + "` via doc_write.")
+                .text("The recipe must persist its output at `" + path + "` via doc_write.")
                 .origin(CriterionOrigin.INFERRED_DOMAIN)
                 .confidence(0.8)
                 .build();

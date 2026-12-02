@@ -54,30 +54,30 @@ class GateChatAnswerParserTest {
 
     @Test
     void decision_matchingOption_isChosen() {
-        Optional<AnswerPayload> p = GateChatAnswerParser.parse(
-                MaximegalonType.DECISION, "Retry", List.of("retry", "abort"), "bob");
+        Optional<AnswerPayload> p =
+                GateChatAnswerParser.parse(MaximegalonType.DECISION, "Retry", List.of("retry", "abort"), "bob");
 
         assertThat(p.orElseThrow().getValue()).containsEntry("chosen", "retry");
     }
 
     @Test
     void decision_unknownOption_isNotAnAnswer() {
-        Optional<AnswerPayload> p = GateChatAnswerParser.parse(
-                MaximegalonType.DECISION, "maybe later", List.of("retry", "abort"), "bob");
+        Optional<AnswerPayload> p =
+                GateChatAnswerParser.parse(MaximegalonType.DECISION, "maybe later", List.of("retry", "abort"), "bob");
 
         assertThat(p).isEmpty();
     }
 
     @Test
     void decision_withoutDeclaredOptions_isNotAnAnswer() {
-        assertThat(GateChatAnswerParser.parse(
-                MaximegalonType.DECISION, "retry", List.of(), "bob")).isEmpty();
+        assertThat(GateChatAnswerParser.parse(MaximegalonType.DECISION, "retry", List.of(), "bob"))
+                .isEmpty();
     }
 
     @Test
     void feedback_takesTheTextVerbatim() {
         AnswerPayload p = GateChatAnswerParser.parse(
-                MaximegalonType.FEEDBACK, "  needs a shorter intro  ", List.of(), "cara")
+                        MaximegalonType.FEEDBACK, "  needs a shorter intro  ", List.of(), "cara")
                 .orElseThrow();
 
         assertThat(p.getValue()).containsEntry("text", "needs a shorter intro");
@@ -85,8 +85,7 @@ class GateChatAnswerParserTest {
 
     @Test
     void optionsOf_readsStringsFromPayload() {
-        assertThat(GateChatAnswerParser.optionsOf(
-                Map.of("options", List.of("a", 7, "b"))))
+        assertThat(GateChatAnswerParser.optionsOf(Map.of("options", List.of("a", 7, "b"))))
                 .containsExactly("a", "b");
     }
 

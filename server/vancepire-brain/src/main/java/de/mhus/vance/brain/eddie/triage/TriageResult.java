@@ -36,5 +36,4 @@ public record TriageResult(
         TriageDecision decision,
         Criticality criticality,
         @Nullable String spokenAnnouncement,
-        @Nullable String memorySummary) {
-}
+        @Nullable String memorySummary) {}

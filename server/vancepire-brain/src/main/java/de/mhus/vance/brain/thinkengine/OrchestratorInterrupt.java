@@ -44,12 +44,9 @@ public final class OrchestratorInterrupt {
         if (svc.isHaltRequested(processId)) {
             return Kind.HALT;
         }
-        ThinkProcessStatus s = svc.findById(processId)
-                .map(ThinkProcessDocument::getStatus)
-                .orElse(null);
-        if (s == ThinkProcessStatus.SUSPENDED
-                || s == ThinkProcessStatus.PAUSED
-                || s == ThinkProcessStatus.CLOSED) {
+        ThinkProcessStatus s =
+                svc.findById(processId).map(ThinkProcessDocument::getStatus).orElse(null);
+        if (s == ThinkProcessStatus.SUSPENDED || s == ThinkProcessStatus.PAUSED || s == ThinkProcessStatus.CLOSED) {
             return Kind.STATUS;
         }
         return Kind.NONE;

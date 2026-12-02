@@ -34,7 +34,8 @@ public interface RagBackend {
     long deleteByRag(String tenantId, String ragId);
 
     /** Single search match with its similarity score. */
-    record SearchHit(RagChunkDocument chunk, double score, @Nullable String reason) {
+    record SearchHit(
+            RagChunkDocument chunk, double score, @Nullable String reason) {
         public static SearchHit of(RagChunkDocument chunk, double score) {
             return new SearchHit(chunk, score, null);
         }

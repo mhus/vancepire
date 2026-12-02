@@ -40,23 +40,26 @@ public class InboxDelegateHandler implements WsHandler {
         try {
             request = objectMapper.convertValue(envelope.getData(), InboxDelegateRequest.class);
         } catch (IllegalArgumentException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid inbox-delegate payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid inbox-delegate payload: " + e.getMessage());
             return;
         }
-        if (request == null || request.getItemId() == null || request.getItemId().isBlank()
-                || request.getToUserId() == null || request.getToUserId().isBlank()) {
+        if (request == null
+                || request.getItemId() == null
+                || request.getItemId().isBlank()
+                || request.getToUserId() == null
+                || request.getToUserId().isBlank()) {
             sender.sendError(wsSession, envelope, 400, "itemId and toUserId are required");
             return;
         }
-        Optional<MaximegalonDocument> existing =
-                inboxService.findById(ctx.getTenantId(), request.getItemId());
+        Optional<MaximegalonDocument> existing = inboxService.findById(ctx.getTenantId(), request.getItemId());
         if (existing.isEmpty()) {
             sender.sendError(wsSession, envelope, 404, "Inbox item not found");
             return;
         }
         MaximegalonDocument item = existing.get();
-        authority.enforce(ctx, new Resource.InboxItem(
+        authority.enforce(
+                ctx,
+                new Resource.InboxItem(
                         item.getTenantId() == null ? "" : item.getTenantId(),
                         item.getId() == null ? "" : item.getId(),
                         item.getAssignedToUserId() == null ? "" : item.getAssignedToUserId()),
@@ -65,18 +68,14 @@ public class InboxDelegateHandler implements WsHandler {
         // settle this thread, not that they may put it on that person's desk.
         // Mirrors the REST path and invite(); see InboxAuthz — change both or
         // neither.
-        authority.enforce(ctx, new Resource.InboxItem(
-                        ctx.getTenantId(), "", request.getToUserId()),
-                Action.WRITE);
+        authority.enforce(ctx, new Resource.InboxItem(ctx.getTenantId(), "", request.getToUserId()), Action.WRITE);
 
         Optional<MaximegalonDocument> updated = inboxService.delegate(
-                ctx.getTenantId(), request.getItemId(),
-                request.getToUserId(), ctx.getUserId(), request.getNote());
+                ctx.getTenantId(), request.getItemId(), request.getToUserId(), ctx.getUserId(), request.getNote());
         if (updated.isEmpty()) {
             sender.sendError(wsSession, envelope, 404, "Inbox item not found");
             return;
         }
-        sender.sendReply(wsSession, envelope, MessageType.INBOX_DELEGATE,
-                InboxMapper.toDto(updated.get()));
+        sender.sendReply(wsSession, envelope, MessageType.INBOX_DELEGATE, InboxMapper.toDto(updated.get()));
     }
 }

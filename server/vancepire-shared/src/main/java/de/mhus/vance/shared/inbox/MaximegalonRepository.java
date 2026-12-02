@@ -16,8 +16,7 @@ interface MaximegalonRepository extends MongoRepository<MaximegalonDocument, Str
     List<MaximegalonDocument> findByTenantIdAndAssignedToUserIdAndStatus(
             String tenantId, String assignedToUserId, MaximegalonStatus status);
 
-    List<MaximegalonDocument> findByTenantIdAndAssignedToUserId(
-            String tenantId, String assignedToUserId);
+    List<MaximegalonDocument> findByTenantIdAndAssignedToUserId(String tenantId, String assignedToUserId);
 
     List<MaximegalonDocument> findByTenantIdAndOriginSessionIdAndStatus(
             String tenantId, String originSessionId, MaximegalonStatus status);

@@ -14,16 +14,26 @@ import org.jspecify.annotations.Nullable;
 public class RotateRequest {
 
     String tenantId;
-    @Nullable String userId;
-    @Nullable String projectId;
-    @Nullable String processId;
+
+    @Nullable
+    String userId;
+
+    @Nullable
+    String projectId;
+
+    @Nullable
+    String processId;
+
     String path;
-    @Nullable String targetPath;
+
+    @Nullable
+    String targetPath;
 
     /** Clockwise rotation angle in degrees. */
     double degrees;
 
     /** Hex color filling the corners exposed by the rotation. Default
      *  transparent for PNG, white for JPEG fallback. */
-    @Nullable String background;
+    @Nullable
+    String background;
 }

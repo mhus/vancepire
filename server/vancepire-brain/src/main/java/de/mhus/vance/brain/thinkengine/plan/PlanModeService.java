@@ -87,14 +87,14 @@ public class PlanModeService {
         // Per-action-type counter, scoped by engine (arthur/eddie/...)
         // so dashboards can see plan-mode usage split between hub and
         // worker chats.
-        metricService.counter("vance.planmode.actions",
-                "type", action.type(),
-                "engine", engineName(process)).increment();
+        metricService
+                .counter("vance.planmode.actions", "type", action.type(), "engine", engineName(process))
+                .increment();
         return switch (action.type()) {
-            case PlanModeActionSchema.TYPE_START_PLAN      -> handleStartPlan(action, process, ctx);
-            case PlanModeActionSchema.TYPE_PROPOSE_PLAN    -> handleProposePlan(action, process, ctx);
+            case PlanModeActionSchema.TYPE_START_PLAN -> handleStartPlan(action, process, ctx);
+            case PlanModeActionSchema.TYPE_PROPOSE_PLAN -> handleProposePlan(action, process, ctx);
             case PlanModeActionSchema.TYPE_START_EXECUTION -> handleStartExecution(action, process, ctx);
-            case PlanModeActionSchema.TYPE_TODO_UPDATE     -> handleTodoUpdate(action, process, ctx);
+            case PlanModeActionSchema.TYPE_TODO_UPDATE -> handleTodoUpdate(action, process, ctx);
             default -> null; // unreachable thanks to isPlanModeAction filter
         };
     }
@@ -110,14 +110,11 @@ public class PlanModeService {
      * {@code planMode: auto} (default) and {@code planMode: required}
      * allow it.
      */
-    ActionTurnOutcome handleStartPlan(
-            EngineAction action, ThinkProcessDocument process, ThinkEngineContext ctx) {
-        String planMode = paramString(process,
-                PlanModeActionSchema.ENGINE_PARAM_PLAN_MODE,
-                PlanModeActionSchema.PLAN_MODE_AUTO);
+    ActionTurnOutcome handleStartPlan(EngineAction action, ThinkProcessDocument process, ThinkEngineContext ctx) {
+        String planMode =
+                paramString(process, PlanModeActionSchema.ENGINE_PARAM_PLAN_MODE, PlanModeActionSchema.PLAN_MODE_AUTO);
         if (PlanModeActionSchema.PLAN_MODE_DISABLED.equalsIgnoreCase(planMode)) {
-            log.info("{}.START_PLAN id='{}' rejected — planMode=disabled",
-                    engineName(process), process.getId());
+            log.info("{}.START_PLAN id='{}' rejected — planMode=disabled", engineName(process), process.getId());
             return new ActionTurnOutcome(
                     "(plan mode is disabled for this recipe — pick a different "
                             + "action: ANSWER, DELEGATE, ASK_USER, …)",
@@ -126,15 +123,16 @@ public class PlanModeService {
         ProcessMode prior = process.getMode();
         boolean ok = thinkProcessService.updateMode(process.getId(), ProcessMode.EXPLORING);
         if (!ok) {
-            log.warn("{}.START_PLAN id='{}' failed — process not found",
-                    engineName(process), process.getId());
-            return new ActionTurnOutcome(
-                    "(internal: failed to enter plan mode)", true);
+            log.warn("{}.START_PLAN id='{}' failed — process not found", engineName(process), process.getId());
+            return new ActionTurnOutcome("(internal: failed to enter plan mode)", true);
         }
         process.setMode(ProcessMode.EXPLORING);
         planModeEventEmitter.emitModeChanged(process, prior, ProcessMode.EXPLORING);
-        log.info("{}.START_PLAN id='{}' entered EXPLORING — reason='{}'",
-                engineName(process), process.getId(), action.reason());
+        log.info(
+                "{}.START_PLAN id='{}' entered EXPLORING — reason='{}'",
+                engineName(process),
+                process.getId(),
+                action.reason());
         return new ActionTurnOutcome(null, /*awaitingUserInput*/ false);
     }
 
@@ -143,24 +141,26 @@ public class PlanModeService {
      * Persists the TodoList atomically, switches mode to PLANNING,
      * emits the plan text as a normal assistant chat message.
      */
-    ActionTurnOutcome handleProposePlan(
-            EngineAction action, ThinkProcessDocument process, ThinkEngineContext ctx) {
+    ActionTurnOutcome handleProposePlan(EngineAction action, ThinkProcessDocument process, ThinkEngineContext ctx) {
         String plan = action.stringParam(PlanModeActionSchema.PARAM_PLAN);
         String summary = action.stringParam(PlanModeActionSchema.PARAM_SUMMARY);
         List<TodoItem> todos = parseTodos(action.params().get(PlanModeActionSchema.PARAM_TODOS));
         if (plan == null || plan.isBlank()) {
-            log.warn("{}.PROPOSE_PLAN id='{}' missing plan — reason='{}'",
-                    engineName(process), process.getId(), action.reason());
+            log.warn(
+                    "{}.PROPOSE_PLAN id='{}' missing plan — reason='{}'",
+                    engineName(process),
+                    process.getId(),
+                    action.reason());
             return new ActionTurnOutcome(
-                    "(internal: PROPOSE_PLAN missing plan text — re-emit with the full plan markdown)",
-                    false);
+                    "(internal: PROPOSE_PLAN missing plan text — re-emit with the full plan markdown)", false);
         }
         if (todos.isEmpty()) {
-            log.warn("{}.PROPOSE_PLAN id='{}' missing todos — reason='{}'",
-                    engineName(process), process.getId(), action.reason());
-            return new ActionTurnOutcome(
-                    "(internal: PROPOSE_PLAN must include 3–8 todos — re-emit)",
-                    false);
+            log.warn(
+                    "{}.PROPOSE_PLAN id='{}' missing todos — reason='{}'",
+                    engineName(process),
+                    process.getId(),
+                    action.reason());
+            return new ActionTurnOutcome("(internal: PROPOSE_PLAN must include 3–8 todos — re-emit)", false);
         }
         ProcessMode prior = process.getMode();
         thinkProcessService.setTodos(process.getId(), todos);
@@ -173,8 +173,13 @@ public class PlanModeService {
             planModeEventEmitter.emitModeChanged(process, prior, ProcessMode.PLANNING);
             ctx.historyTagSink().emit(Set.of("MODE:plan"));
         }
-        log.info("{}.PROPOSE_PLAN id='{}' summary='{}' todos.size={} reason='{}'",
-                engineName(process), process.getId(), summary, todos.size(), action.reason());
+        log.info(
+                "{}.PROPOSE_PLAN id='{}' summary='{}' todos.size={} reason='{}'",
+                engineName(process),
+                process.getId(),
+                summary,
+                todos.size(),
+                action.reason());
         return new ActionTurnOutcome(plan, /*awaitingUserInput*/ true);
     }
 
@@ -183,16 +188,19 @@ public class PlanModeService {
      * Switches mode to EXECUTING. Tool filter relaxes back to the
      * engine's full pool.
      */
-    ActionTurnOutcome handleStartExecution(
-            EngineAction action, ThinkProcessDocument process, ThinkEngineContext ctx) {
+    ActionTurnOutcome handleStartExecution(EngineAction action, ThinkProcessDocument process, ThinkEngineContext ctx) {
         String notes = action.stringParam(PlanModeActionSchema.PARAM_NOTES);
         ProcessMode prior = process.getMode();
         thinkProcessService.updateMode(process.getId(), ProcessMode.EXECUTING);
         process.setMode(ProcessMode.EXECUTING);
         planModeEventEmitter.emitModeChanged(process, prior, ProcessMode.EXECUTING);
         ctx.historyTagSink().emit(Set.of("MODE:execute"));
-        log.info("{}.START_EXECUTION id='{}' entered EXECUTING — notes='{}' reason='{}'",
-                engineName(process), process.getId(), notes, action.reason());
+        log.info(
+                "{}.START_EXECUTION id='{}' entered EXECUTING — notes='{}' reason='{}'",
+                engineName(process),
+                process.getId(),
+                notes,
+                action.reason());
         return new ActionTurnOutcome(null, /*awaitingUserInput*/ false);
     }
 
@@ -212,13 +220,15 @@ public class PlanModeService {
      * would — UI clears the banner, plan-mode-aware code paths see
      * EXECUTING.
      */
-    ActionTurnOutcome handleTodoUpdate(
-            EngineAction action, ThinkProcessDocument process, ThinkEngineContext ctx) {
+    ActionTurnOutcome handleTodoUpdate(EngineAction action, ThinkProcessDocument process, ThinkEngineContext ctx) {
         Object updatesRaw = action.params().get(PlanModeActionSchema.PARAM_UPDATES);
         Map<String, TodoStatus> updates = parseTodoUpdates(updatesRaw);
         if (updates.isEmpty()) {
-            log.warn("{}.TODO_UPDATE id='{}' empty — reason='{}'",
-                    engineName(process), process.getId(), action.reason());
+            log.warn(
+                    "{}.TODO_UPDATE id='{}' empty — reason='{}'",
+                    engineName(process),
+                    process.getId(),
+                    action.reason());
             return new ActionTurnOutcome(null, /*awaitingUserInput*/ false);
         }
         if (process.getMode() == ProcessMode.PLANNING) {
@@ -227,13 +237,19 @@ public class PlanModeService {
             process.setMode(ProcessMode.EXECUTING);
             planModeEventEmitter.emitModeChanged(process, prior, ProcessMode.EXECUTING);
             ctx.historyTagSink().emit(Set.of("MODE:execute"));
-            log.info("{}.TODO_UPDATE id='{}' auto-promoted PLANNING → EXECUTING "
-                            + "(LLM skipped START_EXECUTION)",
-                    engineName(process), process.getId());
+            log.info(
+                    "{}.TODO_UPDATE id='{}' auto-promoted PLANNING → EXECUTING " + "(LLM skipped START_EXECUTION)",
+                    engineName(process),
+                    process.getId());
         }
         boolean ok = thinkProcessService.updateTodoStatuses(process.getId(), updates);
-        log.info("{}.TODO_UPDATE id='{}' applied={} count={} reason='{}'",
-                engineName(process), process.getId(), ok, updates.size(), action.reason());
+        log.info(
+                "{}.TODO_UPDATE id='{}' applied={} count={} reason='{}'",
+                engineName(process),
+                process.getId(),
+                ok,
+                updates.size(),
+                action.reason());
         if (ok) {
             // Reload to read the persisted list, then publish the full set —
             // clients replace verbatim (no diff/patch protocol).
@@ -251,7 +267,9 @@ public class PlanModeService {
                 switch (e.getValue()) {
                     case IN_PROGRESS -> tags.add("PLAN_STEP_STARTED:" + e.getKey());
                     case COMPLETED -> tags.add("PLAN_STEP_DONE:" + e.getKey());
-                    default -> { /* PENDING / CANCELLED — no marker */ }
+                    default -> {
+                        /* PENDING / CANCELLED — no marker */
+                    }
                 }
             }
             if (!tags.isEmpty()) ctx.historyTagSink().emit(tags);
@@ -282,8 +300,7 @@ public class PlanModeService {
     public void maybeOfferRecompaction(ThinkProcessDocument refreshed) {
         List<TodoItem> todos = refreshed.getTodos();
         if (todos == null || todos.isEmpty()) return;
-        boolean allCompleted = todos.stream()
-                .allMatch(t -> t.getStatus() == TodoStatus.COMPLETED);
+        boolean allCompleted = todos.stream().allMatch(t -> t.getStatus() == TodoStatus.COMPLETED);
         if (!allCompleted) return;
 
         Optional<Instant> planStartOpt = chatMessageService.findLatestCreatedAtForTag(
@@ -292,15 +309,16 @@ public class PlanModeService {
         Instant planStart = planStartOpt.get();
 
         List<ChatMessageDocument> prePlan = chatMessageService.findActiveInRange(
-                refreshed.getTenantId(), refreshed.getId(),
-                /*from*/ null, planStart.minusMillis(1));
-        long userTurnsBefore = prePlan.stream()
-                .filter(m -> m.getRole() == ChatRole.USER)
-                .count();
+                refreshed.getTenantId(), refreshed.getId(), /*from*/ null, planStart.minusMillis(1));
+        long userTurnsBefore =
+                prePlan.stream().filter(m -> m.getRole() == ChatRole.USER).count();
         if (userTurnsBefore < MIN_PRE_PLAN_USER_TURNS) {
-            log.debug("PlanMode recompaction hook skipped for process='{}' — "
+            log.debug(
+                    "PlanMode recompaction hook skipped for process='{}' — "
                             + "only {} pre-plan USER turn(s) (need {})",
-                    refreshed.getId(), userTurnsBefore, MIN_PRE_PLAN_USER_TURNS);
+                    refreshed.getId(),
+                    userTurnsBefore,
+                    MIN_PRE_PLAN_USER_TURNS);
             return;
         }
 
@@ -315,7 +333,7 @@ public class PlanModeService {
         MaximegalonDocument offer = MaximegalonDocument.builder()
                 .tenantId(refreshed.getTenantId())
                 .originatorUserId("plan-mode:" + refreshed.getId())
-                .assignedToUserId("")   // unassigned — anyone with access can answer
+                .assignedToUserId("") // unassigned — anyone with access can answer
                 .originProcessId(refreshed.getId())
                 .originSessionId(refreshed.getSessionId())
                 .type(MaximegalonType.APPROVAL)
@@ -331,10 +349,14 @@ public class PlanModeService {
                 .requiresAction(true)
                 .build();
         MaximegalonDocument saved = inboxItemService.create(offer);
-        log.info("PlanMode recompaction offer posted process='{}' inboxItem='{}' "
+        log.info(
+                "PlanMode recompaction offer posted process='{}' inboxItem='{}' "
                         + "topicLabel='{}' todoCount={} userTurnsBefore={}",
-                refreshed.getId(), saved.getId(), topicLabel,
-                todos.size(), userTurnsBefore);
+                refreshed.getId(),
+                saved.getId(),
+                topicLabel,
+                todos.size(),
+                userTurnsBefore);
     }
 
     // ──────────────────── Helpers ────────────────────
@@ -398,8 +420,7 @@ public class PlanModeService {
         return o instanceof String s ? s : null;
     }
 
-    private static @Nullable String paramString(
-            ThinkProcessDocument process, String key, @Nullable String fallback) {
+    private static @Nullable String paramString(ThinkProcessDocument process, String key, @Nullable String fallback) {
         Map<String, Object> params = process.getEngineParams();
         if (params == null) return fallback;
         Object v = params.get(key);

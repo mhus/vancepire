@@ -21,10 +21,12 @@ public class ClientFileListTool implements ClientTool {
 
     private static final Map<String, Object> SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    "path", Map.of(
-                            "type", "string",
-                            "description", "Directory path. Default: working directory.")),
+            "properties",
+                    Map.of(
+                            "path",
+                            Map.of(
+                                    "type", "string",
+                                    "description", "Directory path. Default: working directory.")),
             "required", List.of());
 
     @Override
@@ -77,14 +79,11 @@ public class ClientFileListTool implements ClientTool {
         }
         if (!Files.isDirectory(p)) {
             throw new IllegalArgumentException(
-                    "Path is a file, not a directory: " + p.toAbsolutePath().normalize()
-                            + " — use client_file_read");
+                    "Path is a file, not a directory: " + p.toAbsolutePath().normalize() + " — use client_file_read");
         }
         List<String> entries = new ArrayList<>();
         try (Stream<Path> stream = Files.list(p)) {
-            stream.sorted()
-                    .forEach(e -> entries.add(
-                            e.getFileName().toString() + (Files.isDirectory(e) ? "/" : "")));
+            stream.sorted().forEach(e -> entries.add(e.getFileName().toString() + (Files.isDirectory(e) ? "/" : "")));
         } catch (Exception e) {
             throw new RuntimeException(ClientFilePaths.describeFailure(p, e, "List"), e);
         }

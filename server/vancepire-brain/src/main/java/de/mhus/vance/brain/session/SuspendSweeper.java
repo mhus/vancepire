@@ -37,7 +37,8 @@ public class SuspendSweeper {
      * Default sweep interval. 60 s strikes the balance between
      * snappiness on idle-driven moves and not hammering the DB.
      */
-    @Scheduled(fixedDelayString = "${vance.session.suspend-sweeper.interval-ms:60000}",
+    @Scheduled(
+            fixedDelayString = "${vance.session.suspend-sweeper.interval-ms:60000}",
             initialDelayString = "${vance.session.suspend-sweeper.initial-delay-ms:30000}")
     public void sweep() {
         Instant cutoff = Instant.now();
@@ -51,22 +52,19 @@ public class SuspendSweeper {
             // archive/close a freshly-resumed, actively-used session. The
             // guarded archive()/close() writes are the last line of defence;
             // this narrows the window before the engine-stop cascade runs.
-            SessionDocument session = sessionService.findBySessionId(stale.getSessionId())
-                    .orElse(null);
+            SessionDocument session =
+                    sessionService.findBySessionId(stale.getSessionId()).orElse(null);
             if (session == null || session.getStatus() != SessionStatus.SUSPENDED) continue;
             try {
                 if (abandonedSessionEvaluator.isAbandoned(session)) {
-                    lifecycleService.closeWithCascade(
-                            session.getSessionId(), CloseReason.ABANDONED);
+                    lifecycleService.closeWithCascade(session.getSessionId(), CloseReason.ABANDONED);
                 } else if (session.getOnSuspend() == SuspendPolicy.KEEP) {
                     lifecycleService.archiveWithCascade(session.getSessionId());
                 } else {
-                    lifecycleService.closeWithCascade(
-                            session.getSessionId(), CloseReason.AUTO_CLOSE);
+                    lifecycleService.closeWithCascade(session.getSessionId(), CloseReason.AUTO_CLOSE);
                 }
             } catch (RuntimeException e) {
-                log.error("Suspend-sweeper failed for session='{}': {}",
-                        session.getSessionId(), e.toString(), e);
+                log.error("Suspend-sweeper failed for session='{}': {}", session.getSessionId(), e.toString(), e);
             }
         }
     }

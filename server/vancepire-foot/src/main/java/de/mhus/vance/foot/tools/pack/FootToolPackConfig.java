@@ -52,8 +52,7 @@ public record FootToolPackConfig(
             throw new IllegalArgumentException("foot tool pack: 'name' is required");
         }
         if (type == null || type.isBlank()) {
-            throw new IllegalArgumentException(
-                    "foot tool pack '" + name + "': 'type' is required");
+            throw new IllegalArgumentException("foot tool pack '" + name + "': 'type' is required");
         }
         labels = labels == null ? List.of() : List.copyOf(labels);
         disabledSubTools = disabledSubTools == null ? List.of() : List.copyOf(disabledSubTools);

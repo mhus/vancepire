@@ -24,8 +24,7 @@ import org.jspecify.annotations.Nullable;
 public class TeamCreateRequest {
 
     @NotBlank
-    @Pattern(regexp = "^[a-z0-9][a-z0-9_-]*$",
-            message = "must be lower-case alphanumerics with optional '-' or '_'")
+    @Pattern(regexp = "^[a-z0-9][a-z0-9_-]*$", message = "must be lower-case alphanumerics with optional '-' or '_'")
     private String name;
 
     private @Nullable String title;

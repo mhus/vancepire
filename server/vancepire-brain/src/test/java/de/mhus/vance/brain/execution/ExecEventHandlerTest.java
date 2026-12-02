@@ -2,7 +2,6 @@ package de.mhus.vance.brain.execution;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,9 +40,7 @@ class ExecEventHandlerTest {
         handler = new ExecEventHandler(mapper, sender, registry, routerProvider);
         snapshotHandler = new ExecListSnapshotHandler(mapper, sender, registry);
         wsSession = mock(WebSocketSession.class);
-        ctx = new ConnectionContext(
-                "acme", "alice", null, "default", "1.0", "vance-foot",
-                "conn-1", "10.0.0.1");
+        ctx = new ConnectionContext("acme", "alice", null, "default", "1.0", "vance-foot", "conn-1", "10.0.0.1");
     }
 
     @Test
@@ -72,11 +69,21 @@ class ExecEventHandlerTest {
     void ended_eventTransitionsRegistryStatus() throws IOException {
         // Seed a STARTED entry
         registry.register(new ExecutionRegistryEntry(
-                "e-1", new ExecutionOwner.Foot("conn-1"),
-                "acme", "proj", "sess", null,
-                "true", null,
-                Instant.now(), Instant.now(), null,
-                ExecutionStatus.RUNNING, null, null, null));
+                "e-1",
+                new ExecutionOwner.Foot("conn-1"),
+                "acme",
+                "proj",
+                "sess",
+                null,
+                "true",
+                null,
+                Instant.now(),
+                Instant.now(),
+                null,
+                ExecutionStatus.RUNNING,
+                null,
+                null,
+                null));
 
         ExecEvent ev = ExecEvent.builder()
                 .kind(ExecEvent.Kind.ENDED.name())
@@ -97,15 +104,17 @@ class ExecEventHandlerTest {
 
     @Test
     void invalidEvent_returnsErrorAndDoesNotRegister() throws IOException {
-        handler.handle(ctx, wsSession,
-                WebSocketEnvelope.notification("exec-event",
-                        ExecEvent.builder().build()));
+        handler.handle(
+                ctx,
+                wsSession,
+                WebSocketEnvelope.notification("exec-event", ExecEvent.builder().build()));
 
-        verify(sender).sendError(
-                org.mockito.ArgumentMatchers.eq(wsSession),
-                org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.eq(400),
-                org.mockito.ArgumentMatchers.contains("kind and executionId"));
+        verify(sender)
+                .sendError(
+                        org.mockito.ArgumentMatchers.eq(wsSession),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.eq(400),
+                        org.mockito.ArgumentMatchers.contains("kind and executionId"));
         assertThat(registry.size()).isEqualTo(0);
     }
 
@@ -113,33 +122,51 @@ class ExecEventHandlerTest {
     void snapshot_replacesAllEntriesForThisFootClient() throws IOException {
         // Seed a stale entry from a prior incarnation
         registry.register(new ExecutionRegistryEntry(
-                "stale", new ExecutionOwner.Foot("conn-1"),
-                "acme", "proj", "sess", null,
-                "old", null,
-                Instant.now(), Instant.now(), null,
-                ExecutionStatus.RUNNING, null, null, null));
+                "stale",
+                new ExecutionOwner.Foot("conn-1"),
+                "acme",
+                "proj",
+                "sess",
+                null,
+                "old",
+                null,
+                Instant.now(),
+                Instant.now(),
+                null,
+                ExecutionStatus.RUNNING,
+                null,
+                null,
+                null));
         // …and one from a different foot client which must survive
         registry.register(new ExecutionRegistryEntry(
-                "other", new ExecutionOwner.Foot("conn-2"),
-                "acme", "proj", "sess", null,
-                "other", null,
-                Instant.now(), Instant.now(), null,
-                ExecutionStatus.RUNNING, null, null, null));
+                "other",
+                new ExecutionOwner.Foot("conn-2"),
+                "acme",
+                "proj",
+                "sess",
+                null,
+                "other",
+                null,
+                Instant.now(),
+                Instant.now(),
+                null,
+                ExecutionStatus.RUNNING,
+                null,
+                null,
+                null));
 
         ExecListSnapshot snap = ExecListSnapshot.builder()
-                .executions(List.of(
-                        ExecEvent.builder()
-                                .kind(ExecEvent.Kind.STARTED.name())
-                                .executionId("fresh-1")
-                                .command("echo hi")
-                                .startedAt(Instant.now())
-                                .lastOutputAt(Instant.now())
-                                .status("RUNNING")
-                                .build()))
+                .executions(List.of(ExecEvent.builder()
+                        .kind(ExecEvent.Kind.STARTED.name())
+                        .executionId("fresh-1")
+                        .command("echo hi")
+                        .startedAt(Instant.now())
+                        .lastOutputAt(Instant.now())
+                        .status("RUNNING")
+                        .build()))
                 .build();
 
-        snapshotHandler.handle(ctx, wsSession,
-                WebSocketEnvelope.notification("exec-list-snapshot", snap));
+        snapshotHandler.handle(ctx, wsSession, WebSocketEnvelope.notification("exec-list-snapshot", snap));
 
         assertThat(registry.find("stale")).isEmpty();
         assertThat(registry.find("fresh-1")).isPresent();

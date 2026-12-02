@@ -12,8 +12,7 @@ import de.mhus.vance.toolpack.ToolException;
  * produce armored ciphertext). See {@code planning/archive/age-encryption.md} §4.
  */
 public final class AgeDocumentGuard {
-    private AgeDocumentGuard() {
-    }
+    private AgeDocumentGuard() {}
 
     /**
      * Read-side guard for tools that surface a document's body: refuse

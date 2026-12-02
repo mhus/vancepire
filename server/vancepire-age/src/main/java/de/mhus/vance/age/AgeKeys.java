@@ -21,22 +21,17 @@ public final class AgeKeys {
     private static final String BECH32_UPPER = BECH32_LOWER.toUpperCase();
 
     /** {@code AGE-SECRET-KEY-1} + 52 data chars + 6 checksum = 74. */
-    private static final Pattern IDENTITY = Pattern.compile(
-            "^AGE-SECRET-KEY-1[" + BECH32_UPPER + "]{58}$");
+    private static final Pattern IDENTITY = Pattern.compile("^AGE-SECRET-KEY-1[" + BECH32_UPPER + "]{58}$");
 
     /** {@code age1} + 52 data chars + 6 checksum = 62. */
-    private static final Pattern RECIPIENT = Pattern.compile(
-            "^age1[" + BECH32_LOWER + "]{58}$");
+    private static final Pattern RECIPIENT = Pattern.compile("^age1[" + BECH32_LOWER + "]{58}$");
 
     /** Unanchored searches for extracting keys out of whole keygen / recipients files. */
-    private static final Pattern IDENTITY_IN_TEXT = Pattern.compile(
-            "AGE-SECRET-KEY-1[" + BECH32_UPPER + "]{58}");
+    private static final Pattern IDENTITY_IN_TEXT = Pattern.compile("AGE-SECRET-KEY-1[" + BECH32_UPPER + "]{58}");
 
-    private static final Pattern RECIPIENT_IN_TEXT = Pattern.compile(
-            "age1[" + BECH32_LOWER + "]{58}");
+    private static final Pattern RECIPIENT_IN_TEXT = Pattern.compile("age1[" + BECH32_LOWER + "]{58}");
 
-    private AgeKeys() {
-    }
+    private AgeKeys() {}
 
     /** Whether {@code value} is a well-formed X25519 secret key ({@code AGE-SECRET-KEY-1…}). */
     public static boolean isIdentity(String value) {
@@ -102,6 +97,5 @@ public final class AgeKeys {
     }
 
     /** An X25519 identity and its recipient — the pair {@link #generateKeyPair()} returns. */
-    public record AgeKeyPair(String identity, String recipient) {
-    }
+    public record AgeKeyPair(String identity, String recipient) {}
 }

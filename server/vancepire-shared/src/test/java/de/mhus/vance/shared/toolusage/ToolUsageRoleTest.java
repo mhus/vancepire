@@ -17,8 +17,7 @@ class ToolUsageRoleTest {
 
     @Test
     void recipeName_isTheRole() {
-        assertThat(ToolUsageService.roleOf(process("arthur", "arthur-engine")))
-                .isEqualTo("arthur");
+        assertThat(ToolUsageService.roleOf(process("arthur", "arthur-engine"))).isEqualTo("arthur");
     }
 
     @Test

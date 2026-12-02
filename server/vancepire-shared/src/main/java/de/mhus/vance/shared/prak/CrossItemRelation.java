@@ -7,8 +7,4 @@ package de.mhus.vance.shared.prak;
  * {@link ExtractedItem#id()} within the same {@link EvaluationOutput}.
  * Resolution happens before the promotion consumer reads the items.
  */
-public record CrossItemRelation(
-        String fromItemId,
-        String toItemId,
-        CrossItemRelationType relation) {
-}
+public record CrossItemRelation(String fromItemId, String toItemId, CrossItemRelationType relation) {}

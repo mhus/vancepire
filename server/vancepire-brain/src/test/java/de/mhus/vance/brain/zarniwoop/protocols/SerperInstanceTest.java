@@ -31,20 +31,23 @@ class SerperInstanceTest {
     private static final String PROJECT = "alpha";
     private static final SearchScope SCOPE = SearchScope.of(TENANT, PROJECT);
 
-    private static final String CREDENTIAL_LOCATION =
-            "_vance/config/research/serper-main.yaml#apiKey";
+    private static final String CREDENTIAL_LOCATION = "_vance/config/research/serper-main.yaml#apiKey";
 
     /** The credential now arrives with the config; the factory resolved it. */
-    private SerperInstance newInstance(
-            @org.jspecify.annotations.Nullable String credential, SerperHttpClient http) {
+    private SerperInstance newInstance(@org.jspecify.annotations.Nullable String credential, SerperHttpClient http) {
         ProviderInstanceConfig cfg = new ProviderInstanceConfig(
-                "serper-main", "serper",
+                "serper-main",
+                "serper",
                 "https://google.serper.dev",
                 CREDENTIAL_LOCATION,
                 () -> credential,
-                Map.of(), TENANT, PROJECT);
+                Map.of(),
+                TENANT,
+                PROJECT);
         return new SerperInstance(
-                cfg, new ObjectMapper(), http,
+                cfg,
+                new ObjectMapper(),
+                http,
                 mock(ImageValidatorService.class),
                 mock(YouTubeValidatorService.class),
                 mock(SerperPdfHeadProbe.class));
@@ -84,13 +87,11 @@ class SerperInstanceTest {
                 }
                 """;
         when(http.post(any(URI.class), eq("KEY"), any(String.class), any(Duration.class)))
-                .thenReturn(new SerperResponse(200, body,
-                        Map.of("x-ratelimit-remaining", "24")));
+                .thenReturn(new SerperResponse(200, body, Map.of("x-ratelimit-remaining", "24")));
 
         SerperInstance instance = newInstance(credential, http);
 
-        SearchResult result = instance.search(
-                SearchRequest.normal("topic", SearchModality.WEB, 5), SCOPE);
+        SearchResult result = instance.search(SearchRequest.normal("topic", SearchModality.WEB, 5), SCOPE);
 
         assertThat(result.ok()).isTrue();
         assertThat(result.providerInstanceId()).isEqualTo("serper-main");
@@ -112,10 +113,8 @@ class SerperInstanceTest {
 
         ArgumentCaptor<String> bodyCap = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<URI> urlCap = ArgumentCaptor.forClass(URI.class);
-        org.mockito.Mockito.verify(http).post(urlCap.capture(), eq("KEY"),
-                bodyCap.capture(), any(Duration.class));
-        assertThat(urlCap.getValue().toString())
-                .isEqualTo("https://google.serper.dev/search");
+        org.mockito.Mockito.verify(http).post(urlCap.capture(), eq("KEY"), bodyCap.capture(), any(Duration.class));
+        assertThat(urlCap.getValue().toString()).isEqualTo("https://google.serper.dev/search");
         assertThat(bodyCap.getValue()).contains("\"q\":\"Lissabon\"");
         // num was clamped from 25 down to MAX_NUM (10).
         assertThat(bodyCap.getValue()).contains("\"num\":10");
@@ -141,12 +140,10 @@ class SerperInstanceTest {
                 .thenReturn(new SerperResponse(200, body, Map.of()));
 
         SerperInstance instance = newInstance(credential, http);
-        SearchResult result = instance.search(
-                SearchRequest.normal("amatrice", SearchModality.NEWS, 5), SCOPE);
+        SearchResult result = instance.search(SearchRequest.normal("amatrice", SearchModality.NEWS, 5), SCOPE);
 
         ArgumentCaptor<URI> urlCap = ArgumentCaptor.forClass(URI.class);
-        org.mockito.Mockito.verify(http).post(urlCap.capture(), eq("KEY"),
-                any(String.class), any(Duration.class));
+        org.mockito.Mockito.verify(http).post(urlCap.capture(), eq("KEY"), any(String.class), any(Duration.class));
         assertThat(urlCap.getValue().toString()).isEqualTo("https://google.serper.dev/news");
 
         assertThat(result.hits()).hasSize(1);
@@ -172,8 +169,7 @@ class SerperInstanceTest {
                         """, Map.of()));
 
         SerperInstance instance = newInstance(credential, http);
-        SearchResult result = instance.search(
-                SearchRequest.normal("q", SearchModality.NEWS, 5), SCOPE);
+        SearchResult result = instance.search(SearchRequest.normal("q", SearchModality.NEWS, 5), SCOPE);
 
         assertThat(result.hits().getFirst().extras())
                 .containsEntry("thumbnailUrl", "https://x/lead.jpg")
@@ -191,8 +187,7 @@ class SerperInstanceTest {
                         """, Map.of()));
 
         SerperInstance instance = newInstance(credential, http);
-        SearchResult result = instance.search(
-                SearchRequest.normal("q", SearchModality.NEWS, 5), SCOPE);
+        SearchResult result = instance.search(SearchRequest.normal("q", SearchModality.NEWS, 5), SCOPE);
 
         assertThat(result.hits()).hasSize(1);
         assertThat(result.hits().getFirst().title()).isEqualTo("Fine");
@@ -211,8 +206,7 @@ class SerperInstanceTest {
 
         SerperInstance instance = newInstance(credential, mock(SerperHttpClient.class));
 
-        SearchResult result = instance.search(
-                SearchRequest.normal("q", SearchModality.WEB, 5), SCOPE);
+        SearchResult result = instance.search(SearchRequest.normal("q", SearchModality.WEB, 5), SCOPE);
         assertThat(result.ok()).isFalse();
         assertThat(result.errorMessage()).contains("API key not configured");
     }
@@ -222,13 +216,12 @@ class SerperInstanceTest {
         String credential = "KEY";
         SerperHttpClient http = mock(SerperHttpClient.class);
         when(http.post(any(URI.class), eq("KEY"), any(String.class), any(Duration.class)))
-                .thenReturn(new SerperResponse(429, "{\"error\":\"rate limited\"}",
-                        Map.of("retry-after", "30")));
+                .thenReturn(new SerperResponse(429, "{\"error\":\"rate limited\"}", Map.of("retry-after", "30")));
 
         SerperInstance instance = newInstance(credential, http);
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                instance.search(SearchRequest.normal("q", SearchModality.WEB, 5), SCOPE))
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> instance.search(SearchRequest.normal("q", SearchModality.WEB, 5), SCOPE))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("HTTP 429");
     }
@@ -238,8 +231,7 @@ class SerperInstanceTest {
         String credential = "KEY";
         SerperHttpClient http = mock(SerperHttpClient.class);
         when(http.get(any(URI.class), eq("KEY"), any(Duration.class)))
-                .thenReturn(new SerperResponse(200,
-                        "{\"balance\":1552,\"rateLimit\":5}", Map.of()));
+                .thenReturn(new SerperResponse(200, "{\"balance\":1552,\"rateLimit\":5}", Map.of()));
 
         SerperInstance instance = newInstance(credential, http);
 
@@ -269,5 +261,4 @@ class SerperInstanceTest {
 
         assertThat(instance.currentQuota(SCOPE)).isEmpty();
     }
-
 }

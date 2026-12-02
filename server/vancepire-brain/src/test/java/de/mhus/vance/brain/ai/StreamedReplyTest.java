@@ -50,7 +50,10 @@ class StreamedReplyTest {
     @Test
     void isEmpty_isFalseWhenOnlyToolCallsArePresent() {
         ToolExecutionRequest call = ToolExecutionRequest.builder()
-                .id("c1").name("file_read").arguments("{}").build();
+                .id("c1")
+                .name("file_read")
+                .arguments("{}")
+                .build();
         StreamedReply reply = capture(AiMessage.from("", List.of(call)), FinishReason.TOOL_EXECUTION, 8192);
 
         // A tool call with no prose is the normal agentic turn, not a stall.
@@ -59,13 +62,16 @@ class StreamedReplyTest {
 
     @Test
     void isEmpty_isTrueForBlankTextWithoutToolCalls() {
-        assertThat(capture(AiMessage.from("   "), FinishReason.STOP, 8192).isEmpty()).isTrue();
+        assertThat(capture(AiMessage.from("   "), FinishReason.STOP, 8192).isEmpty())
+                .isTrue();
     }
 
     @Test
     void atOutputCap_onlyForLengthFinishReason() {
-        assertThat(capture(AiMessage.from(""), FinishReason.LENGTH, 8192).atOutputCap()).isTrue();
-        assertThat(capture(AiMessage.from(""), FinishReason.STOP, 8192).atOutputCap()).isFalse();
+        assertThat(capture(AiMessage.from(""), FinishReason.LENGTH, 8192).atOutputCap())
+                .isTrue();
+        assertThat(capture(AiMessage.from(""), FinishReason.STOP, 8192).atOutputCap())
+                .isFalse();
         assertThat(capture(AiMessage.from(""), null, 8192).atOutputCap()).isFalse();
     }
 

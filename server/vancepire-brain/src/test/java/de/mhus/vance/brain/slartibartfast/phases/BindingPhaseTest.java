@@ -60,8 +60,7 @@ class BindingPhaseTest {
         assertThat(state.getIterations())
                 .filteredOn(it -> it.getPhase() == ArchitectStatus.BINDING)
                 .hasSize(1);
-        assertThat(state.getIterations().get(0).getOutcome())
-                .isEqualTo(PhaseIteration.IterationOutcome.PASSED);
+        assertThat(state.getIterations().get(0).getOutcome()).isEqualTo(PhaseIteration.IterationOutcome.PASSED);
     }
 
     @Test
@@ -74,15 +73,11 @@ class BindingPhaseTest {
         phase.execute(state, process, ctx);
 
         assertThat(state.getPendingRecovery()).isNotNull();
-        assertThat(state.getPendingRecovery().getFromPhase())
-                .isEqualTo(ArchitectStatus.BINDING);
-        assertThat(state.getPendingRecovery().getToPhase())
-                .isEqualTo(ArchitectStatus.DECOMPOSING);
-        assertThat(state.getPendingRecovery().getReason())
-                .isEqualTo(BindingPhase.RULE_NO_DANGLING_CLAIM_REF);
+        assertThat(state.getPendingRecovery().getFromPhase()).isEqualTo(ArchitectStatus.BINDING);
+        assertThat(state.getPendingRecovery().getToPhase()).isEqualTo(ArchitectStatus.DECOMPOSING);
+        assertThat(state.getPendingRecovery().getReason()).isEqualTo(BindingPhase.RULE_NO_DANGLING_CLAIM_REF);
         assertThat(state.getPendingRecovery().getOffendingId()).isEqualTo("sg1");
-        assertThat(state.getPendingRecovery().getHint())
-                .contains("non-existent claim 'cl-ghost'");
+        assertThat(state.getPendingRecovery().getHint()).contains("non-existent claim 'cl-ghost'");
         assertThat(state.getIterations().get(0).getOutcome())
                 .isEqualTo(PhaseIteration.IterationOutcome.REQUESTED_RECOVERY);
     }
@@ -110,16 +105,15 @@ class BindingPhaseTest {
                 List.of(Subgoal.builder()
                         .id("sg1")
                         .goal("orphan")
-                        .evidenceRefs(List.of())   // empty
+                        .evidenceRefs(List.of()) // empty
                         .criterionRefs(List.of("cr1"))
-                        .speculative(false)        // and not speculative
+                        .speculative(false) // and not speculative
                         .build()));
 
         phase.execute(state, process, ctx);
 
         assertThat(state.getPendingRecovery()).isNotNull();
-        assertThat(state.getPendingRecovery().getReason())
-                .isEqualTo(BindingPhase.RULE_EVIDENCE_OR_SPECULATIVE);
+        assertThat(state.getPendingRecovery().getReason()).isEqualTo(BindingPhase.RULE_EVIDENCE_OR_SPECULATIVE);
     }
 
     @Test
@@ -197,7 +191,9 @@ class BindingPhaseTest {
         assertThat(state.getValidationReport())
                 .filteredOn(v -> BindingPhase.RULE_SPECULATION_BOUND.equals(v.getRule()))
                 .extracting(ValidationCheck::getMessage)
-                .first().asString().contains("0.67")
+                .first()
+                .asString()
+                .contains("0.67")
                 .contains("0.3");
     }
 
@@ -229,7 +225,7 @@ class BindingPhaseTest {
                         .evidenceRefs(List.of())
                         .criterionRefs(List.of("cr1"))
                         .speculative(true)
-                        .speculationRationale(null)   // missing
+                        .speculationRationale(null) // missing
                         .build()));
 
         phase.execute(state, process, ctx);
@@ -257,23 +253,16 @@ class BindingPhaseTest {
 
     @Test
     void emptySubgoals_setsFailureReason() {
-        ArchitectState state = stateWith(
-                List.of(criterion("cr1")),
-                List.of(factClaim("cl1", "ev1")),
-                List.of());
+        ArchitectState state = stateWith(List.of(criterion("cr1")), List.of(factClaim("cl1", "ev1")), List.of());
 
         phase.execute(state, process, ctx);
 
-        assertThat(state.getFailureReason())
-                .contains("BINDING entered with empty subgoals");
+        assertThat(state.getFailureReason()).contains("BINDING entered with empty subgoals");
     }
 
     // ──────────────────── builders ────────────────────
 
-    private static ArchitectState stateWith(
-            List<Criterion> criteria,
-            List<Claim> claims,
-            List<Subgoal> subgoals) {
+    private static ArchitectState stateWith(List<Criterion> criteria, List<Claim> claims, List<Subgoal> subgoals) {
         return ArchitectState.builder()
                 .runId("run1")
                 .acceptanceCriteria(new ArrayList<>(criteria))
@@ -285,50 +274,60 @@ class BindingPhaseTest {
 
     private static Criterion criterion(String id) {
         return Criterion.builder()
-                .id(id).text("text " + id)
+                .id(id)
+                .text("text " + id)
                 .origin(CriterionOrigin.USER_STATED)
-                .confidence(1.0).build();
+                .confidence(1.0)
+                .build();
     }
 
     private static Claim factClaim(String id, String sourceId) {
         return Claim.builder()
-                .id(id).sourceId(sourceId)
+                .id(id)
+                .sourceId(sourceId)
                 .text("fact " + id)
-                .classification(ClassificationKind.FACT).build();
+                .classification(ClassificationKind.FACT)
+                .build();
     }
 
     private static Claim opinionClaim(String id, String sourceId) {
         return Claim.builder()
-                .id(id).sourceId(sourceId)
+                .id(id)
+                .sourceId(sourceId)
                 .text("opinion " + id)
                 .classification(ClassificationKind.OPINION)
-                .classificationRationaleId("rt-x").build();
+                .classificationRationaleId("rt-x")
+                .build();
     }
 
     private static Claim exampleClaim(String id, String sourceId) {
         return Claim.builder()
-                .id(id).sourceId(sourceId)
+                .id(id)
+                .sourceId(sourceId)
                 .text("example " + id)
                 .classification(ClassificationKind.EXAMPLE)
-                .classificationRationaleId("rt-x").build();
+                .classificationRationaleId("rt-x")
+                .build();
     }
 
-    private static Subgoal evidenced(
-            String id, List<String> evidenceRefs, List<String> criterionRefs) {
+    private static Subgoal evidenced(String id, List<String> evidenceRefs, List<String> criterionRefs) {
         return Subgoal.builder()
-                .id(id).goal("goal " + id)
+                .id(id)
+                .goal("goal " + id)
                 .evidenceRefs(evidenceRefs)
                 .criterionRefs(criterionRefs)
-                .speculative(false).build();
+                .speculative(false)
+                .build();
     }
 
-    private static Subgoal speculative(
-            String id, List<String> criterionRefs, String rationale) {
+    private static Subgoal speculative(String id, List<String> criterionRefs, String rationale) {
         return Subgoal.builder()
-                .id(id).goal("speculative " + id)
+                .id(id)
+                .goal("speculative " + id)
                 .evidenceRefs(List.of())
                 .criterionRefs(criterionRefs)
                 .speculative(true)
-                .speculationRationale(rationale).build();
+                .speculationRationale(rationale)
+                .build();
     }
 }

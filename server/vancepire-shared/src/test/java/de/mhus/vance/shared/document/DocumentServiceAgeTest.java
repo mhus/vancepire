@@ -64,8 +64,11 @@ class DocumentServiceAgeTest {
         when(headerParser.parse(any(), any())).thenReturn(Optional.empty());
         when(headerParser.parseStream(any(), any())).thenReturn(Optional.empty());
         service = new DocumentService(
-                repository, storageService, mongoTemplate,
-                mock(ResourcePatternResolver.class), headerParser,
+                repository,
+                storageService,
+                mongoTemplate,
+                mock(ResourcePatternResolver.class),
+                headerParser,
                 mock(DocumentArchiveService.class),
                 mock(de.mhus.vance.shared.settings.SettingService.class),
                 DocTestSupport.permissionProvider());
@@ -81,14 +84,18 @@ class DocumentServiceAgeTest {
     void create_ageMime_armoredBody_typesDocAsAge() {
         when(repository.existsByTenantIdAndProjectIdAndPath(any(), any(), any()))
                 .thenReturn(false);
-        when(repository.save(any(DocumentDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(DocumentDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         DocumentDocument saved = service.create(
-                "t1", "p1", "documents/secret.md.age", null, null,
+                "t1",
+                "p1",
+                "documents/secret.md.age",
+                null,
+                null,
                 AgeDocumentKind.MIME_TYPE,
                 new ByteArrayInputStream(ARMOR.getBytes(StandardCharsets.UTF_8)),
-                "alice", WriteActor.SYSTEM);
+                "alice",
+                WriteActor.SYSTEM);
 
         // The body cannot declare a kind — the mime type is the carrier,
         // re-asserted on every save (applyHeader's age branch).
@@ -106,10 +113,15 @@ class DocumentServiceAgeTest {
                 .thenReturn(false);
 
         assertThatThrownBy(() -> service.create(
-                "t1", "p1", "documents/secret.md.age", null, null,
-                AgeDocumentKind.MIME_TYPE,
-                new ByteArrayInputStream("# not encrypted".getBytes(StandardCharsets.UTF_8)),
-                "alice", WriteActor.SYSTEM))
+                        "t1",
+                        "p1",
+                        "documents/secret.md.age",
+                        null,
+                        null,
+                        AgeDocumentKind.MIME_TYPE,
+                        new ByteArrayInputStream("# not encrypted".getBytes(StandardCharsets.UTF_8)),
+                        "alice",
+                        WriteActor.SYSTEM))
                 .isInstanceOf(DocumentService.AgeContentException.class)
                 .hasMessageContaining("armored ciphertext");
     }
@@ -118,12 +130,10 @@ class DocumentServiceAgeTest {
     void createText_ageExtension_derivesAgeMimeAndRequiresArmor() {
         when(repository.existsByTenantIdAndProjectIdAndPath(any(), any(), any()))
                 .thenReturn(false);
-        when(repository.save(any(DocumentDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(DocumentDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         DocumentDocument saved = service.createText(
-                "t1", "p1", "documents/secret.md.age", null, null,
-                ARMOR, "alice", WriteActor.SYSTEM);
+                "t1", "p1", "documents/secret.md.age", null, null, ARMOR, "alice", WriteActor.SYSTEM);
 
         assertThat(saved.getMimeType()).isEqualTo(AgeDocumentKind.MIME_TYPE);
         assertThat(saved.getKind()).isEqualTo("age");
@@ -131,12 +141,10 @@ class DocumentServiceAgeTest {
 
     @Test
     void mimeFromPath_ageExtension_mapsToAgeMime() {
-        assertThat(DocumentService.mimeFromPath("x/bericht.md.age"))
-                .isEqualTo(AgeDocumentKind.MIME_TYPE);
+        assertThat(DocumentService.mimeFromPath("x/bericht.md.age")).isEqualTo(AgeDocumentKind.MIME_TYPE);
         // Double extension keeps its parts: only the trailing segment
         // decides the stored mime.
-        assertThat(DocumentService.mimeFromPath("x/bericht.age.md"))
-                .isEqualTo("text/markdown");
+        assertThat(DocumentService.mimeFromPath("x/bericht.age.md")).isEqualTo("text/markdown");
     }
 
     // ───────────────────────── write guards ─────────────────────────
@@ -146,9 +154,12 @@ class DocumentServiceAgeTest {
         DocumentDocument doc = ageDoc();
         when(repository.findById("doc-1")).thenReturn(Optional.of(doc));
 
-        assertThatThrownBy(() -> service.replaceContent("doc-1",
-                new ByteArrayInputStream("decrypted".getBytes(StandardCharsets.UTF_8)),
-                null, DocumentService.TOOL_IDENTITY, WriteActor.SYSTEM))
+        assertThatThrownBy(() -> service.replaceContent(
+                        "doc-1",
+                        new ByteArrayInputStream("decrypted".getBytes(StandardCharsets.UTF_8)),
+                        null,
+                        DocumentService.TOOL_IDENTITY,
+                        WriteActor.SYSTEM))
                 .isInstanceOf(DocumentService.AgeContentException.class)
                 .hasMessageContaining("secret.md.age");
     }
@@ -157,13 +168,15 @@ class DocumentServiceAgeTest {
     void replaceContent_armoredBodyOnAgeDoc_updatesAndKeepsKind() {
         DocumentDocument doc = ageDoc();
         when(repository.findById("doc-1")).thenReturn(Optional.of(doc));
-        when(repository.save(any(DocumentDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(DocumentDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         String fresh = ARMOR.replace("WlFId3hy", "WkFJZDNye");
-        DocumentDocument saved = service.replaceContent("doc-1",
+        DocumentDocument saved = service.replaceContent(
+                "doc-1",
                 new ByteArrayInputStream(fresh.getBytes(StandardCharsets.UTF_8)),
-                null, DocumentService.TOOL_IDENTITY, WriteActor.SYSTEM);
+                null,
+                DocumentService.TOOL_IDENTITY,
+                WriteActor.SYSTEM);
 
         assertThat(saved.getKind()).isEqualTo("age");
     }
@@ -173,9 +186,18 @@ class DocumentServiceAgeTest {
         DocumentDocument doc = ageDoc();
         when(repository.findById("doc-1")).thenReturn(Optional.of(doc));
 
-        assertThatThrownBy(() -> service.update("doc-1", null, null,
-                "now plaintext", null, null, null, null, null,
-                DocumentService.TOOL_IDENTITY, WriteActor.SYSTEM))
+        assertThatThrownBy(() -> service.update(
+                        "doc-1",
+                        null,
+                        null,
+                        "now plaintext",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        DocumentService.TOOL_IDENTITY,
+                        WriteActor.SYSTEM))
                 .isInstanceOf(DocumentService.AgeContentException.class);
     }
 
@@ -184,9 +206,13 @@ class DocumentServiceAgeTest {
         DocumentDocument doc = ageDoc();
         when(repository.findById("doc-1")).thenReturn(Optional.of(doc));
 
-        assertThatThrownBy(() -> service.replaceBinaryContent("doc-1", null,
-                new byte[] {(byte) 0x89, 'P', 'N', 'G'},
-                null, DocumentService.TOOL_IDENTITY, WriteActor.SYSTEM))
+        assertThatThrownBy(() -> service.replaceBinaryContent(
+                        "doc-1",
+                        null,
+                        new byte[] {(byte) 0x89, 'P', 'N', 'G'},
+                        null,
+                        DocumentService.TOOL_IDENTITY,
+                        WriteActor.SYSTEM))
                 .isInstanceOf(DocumentService.AgeContentException.class);
     }
 
@@ -209,18 +235,17 @@ class DocumentServiceAgeTest {
 
     @Test
     void claimForSummary_queryExcludesAgeKind() {
-        when(mongoTemplate.findAndModify(any(Query.class), any(Update.class),
-                any(FindAndModifyOptions.class), any(Class.class)))
+        when(mongoTemplate.findAndModify(
+                        any(Query.class), any(Update.class), any(FindAndModifyOptions.class), any(Class.class)))
                 .thenReturn(null);
 
         service.claimForSummary("t1", "p1", "server-1", 5, Duration.ofMinutes(5));
 
         ArgumentCaptor<Query> captor = ArgumentCaptor.forClass(Query.class);
-        verify(mongoTemplate, atLeastOnce()).findAndModify(captor.capture(),
-                any(Update.class), any(FindAndModifyOptions.class), any(Class.class));
+        verify(mongoTemplate, atLeastOnce())
+                .findAndModify(captor.capture(), any(Update.class), any(FindAndModifyOptions.class), any(Class.class));
         org.bson.Document queryObject = captor.getValue().getQueryObject();
-        assertThat(queryObject.get("kind"))
-                .isEqualTo(new org.bson.Document("$ne", "age"));
+        assertThat(queryObject.get("kind")).isEqualTo(new org.bson.Document("$ne", "age"));
     }
 
     // ───────────────────────── markers & detection ─────────────────────────
@@ -228,9 +253,10 @@ class DocumentServiceAgeTest {
     @Test
     void ageDocumentKind_markers() {
         assertThat(AgeDocumentKind.isAgeEncrypted("age", null)).isTrue();
-        assertThat(AgeDocumentKind.isAgeEncrypted(null, AgeDocumentKind.MIME_TYPE)).isTrue();
-        assertThat(AgeDocumentKind.isAgeEncrypted(null,
-                AgeDocumentKind.MIME_TYPE + "; charset=utf-8")).isTrue();
+        assertThat(AgeDocumentKind.isAgeEncrypted(null, AgeDocumentKind.MIME_TYPE))
+                .isTrue();
+        assertThat(AgeDocumentKind.isAgeEncrypted(null, AgeDocumentKind.MIME_TYPE + "; charset=utf-8"))
+                .isTrue();
         assertThat(AgeDocumentKind.isAgeEncrypted("workpage", "text/markdown")).isFalse();
         assertThat(AgeDocumentKind.isAgeEncrypted(null, null)).isFalse();
 
@@ -241,7 +267,8 @@ class DocumentServiceAgeTest {
         assertThat(AgeDocumentKind.looksArmored(ARMOR)).isTrue();
         assertThat(AgeDocumentKind.looksArmored("# no")).isFalse();
         assertThat(AgeDocumentKind.looksArmored((String) null)).isFalse();
-        assertThat(AgeDocumentKind.looksArmored(ARMOR.getBytes(StandardCharsets.UTF_8))).isTrue();
+        assertThat(AgeDocumentKind.looksArmored(ARMOR.getBytes(StandardCharsets.UTF_8)))
+                .isTrue();
         assertThat(AgeDocumentKind.looksArmored(new byte[] {1, 2, 3})).isFalse();
         assertThat(AgeDocumentKind.looksArmored((byte[]) null)).isFalse();
     }
@@ -272,13 +299,17 @@ class DocumentServiceAgeTest {
     private DocumentDocument ageDoc() {
         when(repository.existsByTenantIdAndProjectIdAndPath(any(), any(), any()))
                 .thenReturn(false);
-        when(repository.save(any(DocumentDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(repository.save(any(DocumentDocument.class))).thenAnswer(inv -> inv.getArgument(0));
         DocumentDocument doc = service.create(
-                "t1", "p1", "documents/secret.md.age", null, null,
+                "t1",
+                "p1",
+                "documents/secret.md.age",
+                null,
+                null,
                 AgeDocumentKind.MIME_TYPE,
                 new ByteArrayInputStream(ARMOR.getBytes(StandardCharsets.UTF_8)),
-                "alice", WriteActor.SYSTEM);
+                "alice",
+                WriteActor.SYSTEM);
         doc.setId("doc-1");
         return doc;
     }
@@ -330,9 +361,7 @@ class DocumentServiceAgeTest {
         @Override
         public @Nullable StorageInfo info(String storageId) {
             byte[] data = blobs.get(storageId);
-            return data == null
-                    ? null
-                    : new StorageInfo(storageId, data.length, new Date(), null, null);
+            return data == null ? null : new StorageInfo(storageId, data.length, new Date(), null, null);
         }
 
         @Override
@@ -346,7 +375,8 @@ class DocumentServiceAgeTest {
 
         @Override
         public void forEachFinalStorageIdOlderThan(
-                java.time.Instant cutoff, int batchSize,
+                java.time.Instant cutoff,
+                int batchSize,
                 java.util.function.Consumer<java.util.List<String>> batchHandler) {
             // Age test doesn't drive the orphan sweep — no-op is safe.
         }

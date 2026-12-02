@@ -67,11 +67,8 @@ public class SessionSearchService {
         // Resolve the user's session universe once — both stages need it.
         EnumSet<SessionStatus> statuses = EnumSet.copyOf(ACTIVE_STATUSES);
         if (includeArchived) statuses.add(SessionStatus.ARCHIVED);
-        List<SessionDocument> universe = sessionService.listWithFilters(
-                tenantId, userId,
-                /*projectId*/ null,
-                statuses,
-                /*tag*/ null);
+        List<SessionDocument> universe =
+                sessionService.listWithFilters(tenantId, userId, /*projectId*/ null, statuses, /*tag*/ null);
         if (universe.isEmpty()) return List.of();
         Map<String, SessionDocument> byId = new HashMap<>();
         for (SessionDocument s : universe) byId.put(s.getSessionId(), s);
@@ -85,8 +82,7 @@ public class SessionSearchService {
         }
 
         if (effective == SessionSearchScope.CONTENT || effective == SessionSearchScope.BOTH) {
-            List<SessionSearchHitDto> contentHits = searchContent(
-                    tenantId, query, byId, cap);
+            List<SessionSearchHitDto> contentHits = searchContent(tenantId, query, byId, cap);
             for (SessionSearchHitDto h : contentHits) {
                 // Deduplicate against metadata hits — a session that
                 // matched in metadata is still shown once, with the
@@ -102,11 +98,9 @@ public class SessionSearchService {
         return hits;
     }
 
-    private List<SessionSearchHitDto> searchMetadata(
-            String tenantId, String query, Set<String> sessionIds, int cap) {
+    private List<SessionSearchHitDto> searchMetadata(String tenantId, String query, Set<String> sessionIds, int cap) {
         if (sessionIds.isEmpty()) return List.of();
-        List<SessionDocument> sessions =
-                sessionService.searchMetadataByText(tenantId, sessionIds, query, cap);
+        List<SessionDocument> sessions = sessionService.searchMetadataByText(tenantId, sessionIds, query, cap);
         List<SessionSearchHitDto> out = new ArrayList<>(sessions.size());
         for (SessionDocument s : sessions) {
             out.add(SessionSearchHitDto.builder()
@@ -118,10 +112,7 @@ public class SessionSearchService {
     }
 
     private List<SessionSearchHitDto> searchContent(
-            String tenantId,
-            String query,
-            Map<String, SessionDocument> byId,
-            int cap) {
+            String tenantId, String query, Map<String, SessionDocument> byId, int cap) {
         if (byId.isEmpty()) return List.of();
         List<ChatMessageDocument> messages =
                 chatMessageService.searchContentByText(tenantId, byId.keySet(), query, cap);

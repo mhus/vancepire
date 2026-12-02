@@ -48,8 +48,7 @@ class ArgSpecTest {
     void choices_areImmutable_afterConstruction() {
         ArgSpec spec = ArgSpec.enumOf("x", List.of("one"));
 
-        assertThatThrownBy(() -> spec.choices().add("two"))
-                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> spec.choices().add("two")).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

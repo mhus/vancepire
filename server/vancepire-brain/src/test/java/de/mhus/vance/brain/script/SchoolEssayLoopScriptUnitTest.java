@@ -26,24 +26,19 @@ import org.junit.jupiter.api.Test;
  */
 class SchoolEssayLoopScriptUnitTest {
 
-    private static final Path WRITE_JS = Path.of(
-            "../qa/kits/school-essay-script-loop-kit/documents/_vance/skills/"
-                    + "school-essay-script-loop/scripts/write.js");
+    private static final Path WRITE_JS = Path.of("../qa/kits/school-essay-script-loop-kit/documents/_vance/skills/"
+            + "school-essay-script-loop/scripts/write.js");
 
-    private static final String EXPECTED_MARKER =
-            "SCHOOL-ESSAY-SCRIPT-LOOP-PT8M2-WRITTEN";
+    private static final String EXPECTED_MARKER = "SCHOOL-ESSAY-SCRIPT-LOOP-PT8M2-WRITTEN";
 
-    private static final List<String> CHAPTER_ORDER = List.of(
-            "einleitung", "pro", "contra", "vergleich", "fazit");
+    private static final List<String> CHAPTER_ORDER = List.of("einleitung", "pro", "contra", "vergleich", "fazit");
 
     @Test
-    void write_spawns_one_processRun_per_chapter_in_canonical_order()
-            throws Exception {
+    void write_spawns_one_processRun_per_chapter_in_canonical_order() throws Exception {
         ScriptHarness harness = ScriptHarness.builder()
                 .scriptFile(WRITE_JS)
                 .args(samplePayload("Sollten Schulnoten abgeschafft werden?"))
-                .mockTool("doc_write",
-                        p -> Map.of("path", p.get("path"), "size", 0))
+                .mockTool("doc_write", p -> Map.of("path", p.get("path"), "size", 0))
                 .mockTool("process_spawn", processRunStub())
                 .build();
 
@@ -51,21 +46,19 @@ class SchoolEssayLoopScriptUnitTest {
 
         @SuppressWarnings("unchecked")
         Map<String, Object> value = (Map<String, Object>) result.value();
-        assertThat(value).containsEntry("ok", true)
-                .containsEntry("marker", EXPECTED_MARKER);
+        assertThat(value).containsEntry("ok", true).containsEntry("marker", EXPECTED_MARKER);
 
         // Exactly 5 process_spawn calls, exactly in chapter order.
         List<ToolCall> spawns = harness.toolCalls().stream()
                 .filter(t -> t.name().equals("process_spawn"))
                 .toList();
         assertThat(spawns).hasSize(5);
-        assertThat(spawns).extracting(t -> t.params().get("name"))
+        assertThat(spawns)
+                .extracting(t -> t.params().get("name"))
                 .containsExactly(
-                        "chapter-einleitung", "chapter-pro", "chapter-contra",
-                        "chapter-vergleich", "chapter-fazit");
+                        "chapter-einleitung", "chapter-pro", "chapter-contra", "chapter-vergleich", "chapter-fazit");
         // All sub-workers route through the 'ford' recipe.
-        assertThat(spawns).allSatisfy(t ->
-                assertThat(t.params()).containsEntry("recipe", "ford"));
+        assertThat(spawns).allSatisfy(t -> assertThat(t.params()).containsEntry("recipe", "ford"));
     }
 
     @Test
@@ -81,13 +74,14 @@ class SchoolEssayLoopScriptUnitTest {
 
         ToolCall firstSpawn = harness.toolCalls().stream()
                 .filter(t -> t.name().equals("process_spawn"))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         String steer = (String) firstSpawn.params().get("task");
         assertThat(steer)
                 .contains("Hausaufgaben — pro oder contra?")
-                .contains("Pro-Argument 1")          // from samplePayload
+                .contains("Pro-Argument 1") // from samplePayload
                 .contains("Contra-Argument 1")
-                .contains("FOCUS")                     // sample source
+                .contains("FOCUS") // sample source
                 .contains("Auftrag: Kapitel \"einleitung\"");
     }
 
@@ -111,21 +105,15 @@ class SchoolEssayLoopScriptUnitTest {
                 .toList();
 
         // First chapter has the "noch kein Kapitel" sentinel.
-        assertThat((String) spawns.get(0).params().get("task"))
-                .contains("Noch kein Kapitel geschrieben");
+        assertThat((String) spawns.get(0).params().get("task")).contains("Noch kein Kapitel geschrieben");
 
         // Second chapter must see chapter #1's recap, but not its own.
         String secondSteer = (String) spawns.get(1).params().get("task");
-        assertThat(secondSteer)
-                .contains("## einleitung")
-                .doesNotContain("## pro");
+        assertThat(secondSteer).contains("## einleitung").doesNotContain("## pro");
 
         // Third chapter sees both #1 and #2.
         String thirdSteer = (String) spawns.get(2).params().get("task");
-        assertThat(thirdSteer)
-                .contains("## einleitung")
-                .contains("## pro")
-                .doesNotContain("## contra");
+        assertThat(thirdSteer).contains("## einleitung").contains("## pro").doesNotContain("## contra");
 
         // Last chapter sees the four predecessors.
         String fifthSteer = (String) spawns.get(4).params().get("task");
@@ -149,17 +137,17 @@ class SchoolEssayLoopScriptUnitTest {
         ScriptResult result = harness.run();
 
         @SuppressWarnings("unchecked")
-        List<String> filesWritten = (List<String>)
-                ((Map<String, Object>) result.value()).get("filesWritten");
-        assertThat(filesWritten).containsExactly(
-                "essay/research-question.md",
-                "essay/sources.md",
-                "essay/chapters/01-einleitung.md",
-                "essay/chapters/02-pro.md",
-                "essay/chapters/03-contra.md",
-                "essay/chapters/04-vergleich.md",
-                "essay/chapters/05-fazit.md",
-                "essay/final-essay.md");
+        List<String> filesWritten = (List<String>) ((Map<String, Object>) result.value()).get("filesWritten");
+        assertThat(filesWritten)
+                .containsExactly(
+                        "essay/research-question.md",
+                        "essay/sources.md",
+                        "essay/chapters/01-einleitung.md",
+                        "essay/chapters/02-pro.md",
+                        "essay/chapters/03-contra.md",
+                        "essay/chapters/04-vergleich.md",
+                        "essay/chapters/05-fazit.md",
+                        "essay/final-essay.md");
 
         // doc_write calls happen up-front for the meta-files,
         // inline for each chapter, then once for the final assembly.
@@ -187,7 +175,8 @@ class SchoolEssayLoopScriptUnitTest {
         ToolCall finalCall = harness.toolCalls().stream()
                 .filter(t -> t.name().equals("doc_write")
                         && "essay/final-essay.md".equals(t.params().get("path")))
-                .findFirst().orElseThrow();
+                .findFirst()
+                .orElseThrow();
         String finalBody = (String) finalCall.params().get("content");
         for (String chapter : CHAPTER_ORDER) {
             assertThat(finalBody)
@@ -213,9 +202,7 @@ class SchoolEssayLoopScriptUnitTest {
                 })
                 .build();
 
-        assertThatThrownBy(harness::run)
-                .hasMessageContaining("contra")
-                .hasMessageContaining("no reply");
+        assertThatThrownBy(harness::run).hasMessageContaining("contra").hasMessageContaining("no reply");
     }
 
     @Test
@@ -230,8 +217,7 @@ class SchoolEssayLoopScriptUnitTest {
                 .mockTool("process_spawn", processRunStub())
                 .build();
 
-        assertThatThrownBy(harness::run)
-                .hasMessageContaining("pros and contras");
+        assertThatThrownBy(harness::run).hasMessageContaining("pros and contras");
         // No process_spawn + no doc_write should fire — the
         // validator trips before the loop.
         assertThat(harness.toolCalls()).isEmpty();
@@ -245,14 +231,11 @@ class SchoolEssayLoopScriptUnitTest {
      * body carries an uppercase marker so the final-essay assertion
      * can pin every chapter's presence by substring.
      */
-    private static java.util.function.Function<Map<String, Object>, Map<String, Object>>
-    processRunStub() {
+    private static java.util.function.Function<Map<String, Object>, Map<String, Object>> processRunStub() {
         return params -> {
             String workerName = String.valueOf(params.get("name"));
             // workerName looks like "chapter-einleitung" → strip prefix.
-            String chapter = workerName.startsWith("chapter-")
-                    ? workerName.substring("chapter-".length())
-                    : workerName;
+            String chapter = workerName.startsWith("chapter-") ? workerName.substring("chapter-".length()) : workerName;
             String body = "CHAPTER-BODY-FOR-" + chapter.toUpperCase()
                     + " — Lorem ipsum dolor sit amet (vgl. Quelle 1, 2024).";
             return Map.of(
@@ -267,14 +250,12 @@ class SchoolEssayLoopScriptUnitTest {
     private static Map<String, Object> samplePayload(String topic) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("topic", topic);
-        payload.put("styleNotes",
-                "Sachlich, ausgewogen, mit (vgl. ..., JJJJ)-Belegen.");
-        payload.put("sources", List.of(
-                Map.of("title", "FOCUS Online",
-                        "url", "https://focus.de/x",
-                        "snippet", "Pro/Contra-Übersicht"),
-                Map.of("title", "Tagesschau",
-                        "url", "https://tagesschau.de/y")));
+        payload.put("styleNotes", "Sachlich, ausgewogen, mit (vgl. ..., JJJJ)-Belegen.");
+        payload.put(
+                "sources",
+                List.of(
+                        Map.of("title", "FOCUS Online", "url", "https://focus.de/x", "snippet", "Pro/Contra-Übersicht"),
+                        Map.of("title", "Tagesschau", "url", "https://tagesschau.de/y")));
         List<String> pros = new ArrayList<>();
         pros.add("Pro-Argument 1: Strukturierung des Lernens");
         pros.add("Pro-Argument 2: Vergleichbarkeit");

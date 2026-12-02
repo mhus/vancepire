@@ -67,6 +67,7 @@ public class ClientToolService {
      * has the singleton ready.
      */
     private final ObjectProvider<ConnectionService> connectionProvider;
+
     private final AtomicBoolean registering = new AtomicBoolean();
     /**
      * Hard kill-switch flipped by {@code --no-tools}. When suppressed,
@@ -90,15 +91,15 @@ public class ClientToolService {
             ClientSecurityService security,
             ObjectProvider<ConnectionService> connectionProvider,
             ObjectProvider<ClientToolPrettyRenderer> rendererProvider) {
-        this.beanByName = tools.stream().collect(Collectors.toMap(
-                ClientTool::name,
-                t -> t,
-                (a, b) -> {
-                    throw new IllegalStateException(
-                            "Duplicate ClientTool name: " + a.name()
-                                    + " — " + a.getClass() + " vs " + b.getClass());
-                },
-                ConcurrentHashMap::new));
+        this.beanByName = tools.stream()
+                .collect(Collectors.toMap(
+                        ClientTool::name,
+                        t -> t,
+                        (a, b) -> {
+                            throw new IllegalStateException("Duplicate ClientTool name: " + a.name() + " — "
+                                    + a.getClass() + " vs " + b.getClass());
+                        },
+                        ConcurrentHashMap::new));
         this.security = security;
         this.connectionProvider = connectionProvider;
         this.rendererProvider = rendererProvider;
@@ -174,8 +175,7 @@ public class ClientToolService {
     public Map<String, Object> invokeFromScript(
             String name, @org.jspecify.annotations.Nullable Map<String, Object> params) {
         if (suppressed.get()) {
-            throw new SecurityException(
-                    "Client tools are disabled on this foot (--no-tools / web profile)");
+            throw new SecurityException("Client tools are disabled on this foot (--no-tools / web profile)");
         }
         Map<String, Object> safeParams = params == null ? Map.of() : params;
         ClientTool tool = findBean(name);
@@ -204,19 +204,26 @@ public class ClientToolService {
             for (Tool t : packTools) {
                 Tool prev = next.putIfAbsent(t.name(), t);
                 if (prev != null) {
-                    log.warn("ClientToolService: pack tool name collision '{}' — keeping first; "
-                            + "rejected: {}", t.name(), t.getClass().getName());
+                    log.warn(
+                            "ClientToolService: pack tool name collision '{}' — keeping first; " + "rejected: {}",
+                            t.name(),
+                            t.getClass().getName());
                 }
                 if (beanByName.containsKey(t.name())) {
-                    log.warn("ClientToolService: pack tool '{}' shadows a bean tool of the same name "
-                            + "— pack wins via find()/dispatch()", t.name());
+                    log.warn(
+                            "ClientToolService: pack tool '{}' shadows a bean tool of the same name "
+                                    + "— pack wins via find()/dispatch()",
+                            t.name());
                 }
             }
         }
         packByName.clear();
         packByName.putAll(next);
-        log.info("ClientToolService — pack tools: {} ({} bean total {})",
-                packByName.size(), beanByName.size(), beanByName.size() + packByName.size());
+        log.info(
+                "ClientToolService — pack tools: {} ({} bean total {})",
+                packByName.size(),
+                beanByName.size(),
+                beanByName.size() + packByName.size());
         registerAll();
     }
 
@@ -252,18 +259,16 @@ public class ClientToolService {
             List<ToolSpec> specs = new ArrayList<>(beanByName.size() + packByName.size());
             beanByName.values().forEach(t -> specs.add(t.toSpec()));
             packByName.values().forEach(t -> specs.add(t.toSpec("client")));
-            ClientToolRegisterRequest request = ClientToolRegisterRequest.builder()
-                    .tools(specs)
-                    .build();
+            ClientToolRegisterRequest request =
+                    ClientToolRegisterRequest.builder().tools(specs).build();
             // Brain replies with an empty body; we just need the ack to know
             // the registration landed.
-            connection.request(
-                    MessageType.CLIENT_TOOL_REGISTER,
-                    request,
-                    Object.class,
-                    Duration.ofSeconds(10));
-            log.info("client-tool-register: announced {} tools to brain ({} bean + {} pack)",
-                    specs.size(), beanByName.size(), packByName.size());
+            connection.request(MessageType.CLIENT_TOOL_REGISTER, request, Object.class, Duration.ofSeconds(10));
+            log.info(
+                    "client-tool-register: announced {} tools to brain ({} bean + {} pack)",
+                    specs.size(),
+                    beanByName.size(),
+                    packByName.size());
         } catch (Exception e) {
             log.warn("client-tool-register failed: {}", e.toString());
         } finally {
@@ -277,11 +282,9 @@ public class ClientToolService {
      * so the brain always gets a reply (silence would block its tool
      * loop until our 30-second timeout).
      */
-    public ClientToolInvokeResponse dispatch(
-            String correlationId, String toolName, Map<String, Object> params) {
+    public ClientToolInvokeResponse dispatch(String correlationId, String toolName, Map<String, Object> params) {
         if (suppressed.get()) {
-            return error(correlationId,
-                    "Client tools are disabled on this foot (--no-tools / web profile)");
+            return error(correlationId, "Client tools are disabled on this foot (--no-tools / web profile)");
         }
         Map<String, Object> safeParams = params == null ? Map.of() : params;
         Tool tool = find(toolName);
@@ -292,9 +295,8 @@ public class ClientToolService {
             return error(correlationId, security.denyReason(toolName, safeParams));
         }
         ClientToolPrettyRenderer renderer = rendererProvider.getIfAvailable();
-        ClientToolPrettyRenderer.State renderState = renderer == null
-                ? null
-                : renderer.renderInvocation(toolName, safeParams);
+        ClientToolPrettyRenderer.State renderState =
+                renderer == null ? null : renderer.renderInvocation(toolName, safeParams);
         try {
             // Foot has no tenant/session/process state per dispatch — we
             // synthesise a thin context so the unified Tool interface

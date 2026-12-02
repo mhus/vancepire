@@ -30,10 +30,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class SmtpSenderAttachmentTest {
 
     @RegisterExtension
-    static final GreenMailExtension mail = new GreenMailExtension(
-            new ServerSetup(0, null, ServerSetup.PROTOCOL_SMTP))
-            .withConfiguration(GreenMailConfiguration.aConfig()
-                    .withUser("alice@example.com", "alice", "secret"));
+    static final GreenMailExtension mail = new GreenMailExtension(new ServerSetup(0, null, ServerSetup.PROTOCOL_SMTP))
+            .withConfiguration(GreenMailConfiguration.aConfig().withUser("alice@example.com", "alice", "secret"));
 
     private static SmtpSender sender() {
         return new SmtpSender(SmtpConfig.fromParameters(Map.of(
@@ -51,8 +49,14 @@ class SmtpSenderAttachmentTest {
         String text = "# Results\n\nThe canyon test is done.\n";
 
         Map<String, Object> result = sender().send(new MailMessage(
-                List.of("alice@example.com"), null, null,
-                "Results", "Look at this.", null, null, null,
+                List.of("alice@example.com"),
+                null,
+                null,
+                "Results",
+                "Look at this.",
+                null,
+                null,
+                null,
                 List.of(new MailMessage.Attachment(
                         "results.md", "text/markdown", text.getBytes(StandardCharsets.UTF_8)))));
 
@@ -74,8 +78,7 @@ class SmtpSenderAttachmentTest {
         // A text/* part travels in canonical MIME form, so LF arrives as
         // CRLF. Content is preserved, byte-identity is not — asserting the
         // latter for text would be asserting a thing that is not true.
-        String delivered = new String(
-                file.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        String delivered = new String(file.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertThat(delivered.replace("\r\n", "\n")).isEqualTo(text);
     }
 
@@ -84,8 +87,14 @@ class SmtpSenderAttachmentTest {
         byte[] payload = {0, 1, 2, (byte) 0xFF, '\n', '\r', 0x7F};
 
         sender().send(new MailMessage(
-                List.of("alice@example.com"), null, null,
-                "Binary", "Attached.", null, null, null,
+                List.of("alice@example.com"),
+                null,
+                null,
+                "Binary",
+                "Attached.",
+                null,
+                null,
+                null,
                 List.of(new MailMessage.Attachment("blob.bin", "application/octet-stream", payload))));
 
         assertThat(mail.waitForIncomingEmail(3000, 1)).isTrue();
@@ -99,10 +108,15 @@ class SmtpSenderAttachmentTest {
     @Test
     void send_withAttachmentAndHtml_keepsAlternativeNested() throws Exception {
         sender().send(new MailMessage(
-                List.of("alice@example.com"), null, null,
-                "Rich", "Plain version", "<p>HTML version</p>", null, null,
-                List.of(new MailMessage.Attachment("a.txt", "text/plain",
-                        "x".getBytes(StandardCharsets.UTF_8)))));
+                List.of("alice@example.com"),
+                null,
+                null,
+                "Rich",
+                "Plain version",
+                "<p>HTML version</p>",
+                null,
+                null,
+                List.of(new MailMessage.Attachment("a.txt", "text/plain", "x".getBytes(StandardCharsets.UTF_8)))));
 
         assertThat(mail.waitForIncomingEmail(3000, 1)).isTrue();
         MimeMessage received = mail.getReceivedMessages()[0];
@@ -121,12 +135,17 @@ class SmtpSenderAttachmentTest {
     @Test
     void send_multipleAttachments_allArriveInOrder() throws Exception {
         sender().send(new MailMessage(
-                List.of("alice@example.com"), null, null,
-                "Two files", "Both attached.", null, null, null,
+                List.of("alice@example.com"),
+                null,
+                null,
+                "Two files",
+                "Both attached.",
+                null,
+                null,
+                null,
                 List.of(
-                        new MailMessage.Attachment("one.txt", "text/plain",
-                                "1".getBytes(StandardCharsets.UTF_8)),
-                        new MailMessage.Attachment("two.bin", null, new byte[]{0, 1, 2}))));
+                        new MailMessage.Attachment("one.txt", "text/plain", "1".getBytes(StandardCharsets.UTF_8)),
+                        new MailMessage.Attachment("two.bin", null, new byte[] {0, 1, 2}))));
 
         assertThat(mail.waitForIncomingEmail(3000, 1)).isTrue();
         Multipart mixed = (Multipart) mail.getReceivedMessages()[0].getContent();
@@ -142,8 +161,7 @@ class SmtpSenderAttachmentTest {
     @Test
     void send_withoutAttachments_staysPlainText() throws Exception {
         sender().send(new MailMessage(
-                List.of("alice@example.com"), null, null,
-                "Plain", "No files here.", null, null, null));
+                List.of("alice@example.com"), null, null, "Plain", "No files here.", null, null, null));
 
         assertThat(mail.waitForIncomingEmail(3000, 1)).isTrue();
         MimeMessage received = mail.getReceivedMessages()[0];

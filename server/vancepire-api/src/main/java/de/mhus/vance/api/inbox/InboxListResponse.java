@@ -18,6 +18,7 @@ import lombok.NoArgsConstructor;
 public class InboxListResponse {
     @Builder.Default
     private List<MaximegalonDto> items = new ArrayList<>();
+
     private int count;
 
     /**

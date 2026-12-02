@@ -30,14 +30,17 @@ public class MessageParserRegistry {
         for (MessageParser parser : parsers) {
             String name = parser.name();
             if (name == null || name.isBlank()) {
-                log.warn("MessageParserRegistry: ignoring parser '{}' with blank name()",
+                log.warn(
+                        "MessageParserRegistry: ignoring parser '{}' with blank name()",
                         parser.getClass().getName());
                 continue;
             }
             MessageParser previous = acc.putIfAbsent(name, parser);
             if (previous != null) {
-                log.warn("MessageParserRegistry: duplicate name='{}' — keeping {}, ignoring {}",
-                        name, previous.getClass().getSimpleName(),
+                log.warn(
+                        "MessageParserRegistry: duplicate name='{}' — keeping {}, ignoring {}",
+                        name,
+                        previous.getClass().getSimpleName(),
                         parser.getClass().getSimpleName());
             }
         }

@@ -34,8 +34,7 @@ public class StorageCleanupScheduler {
     public void cleanupDeletedStorage() {
         log.debug("Starting storage cleanup task");
         try {
-            List<StorageDelete> toDelete = storageDeleteRepository
-                    .findByDeletedAtLessThanEqual(new Date());
+            List<StorageDelete> toDelete = storageDeleteRepository.findByDeletedAtLessThanEqual(new Date());
             if (toDelete.isEmpty()) {
                 // log.debug("No storage deletions scheduled");
                 return;
@@ -55,8 +54,7 @@ public class StorageCleanupScheduler {
                     log.error("Error deleting storage entry id={}", entry.getId(), e);
                 }
             }
-            log.info("Storage cleanup completed: deleted={} errors={} total={}",
-                    deleted, errors, toDelete.size());
+            log.info("Storage cleanup completed: deleted={} errors={} total={}", deleted, errors, toDelete.size());
         } catch (Exception e) {
             log.error("Error during storage cleanup task", e);
         }

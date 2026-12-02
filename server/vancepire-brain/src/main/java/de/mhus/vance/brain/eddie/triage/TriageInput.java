@@ -23,10 +23,7 @@ import org.jspecify.annotations.Nullable;
  *                      can't render long prose or any Markdown.
  */
 public record TriageInput(
-        String text,
-        @Nullable String outputHint,
-        @Nullable String workerEngine,
-        boolean voiceMode) {
+        String text, @Nullable String outputHint, @Nullable String workerEngine, boolean voiceMode) {
 
     /** Convenience accessor: outputHint normalised to upper case, or {@code null}. */
     public @Nullable String normalisedHint() {

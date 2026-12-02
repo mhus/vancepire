@@ -22,8 +22,8 @@ class StructuredActionEngineTest {
     void whenProseContainsMessage_returnsNull() {
         // Normal case: the model streamed the answer as prose already —
         // re-emitting it would double the reply.
-        String out = StructuredActionEngine.unstreamedTerminalMessage(
-                "Here is the answer.", answer("Here is the answer."));
+        String out =
+                StructuredActionEngine.unstreamedTerminalMessage("Here is the answer.", answer("Here is the answer."));
         assertThat(out).isNull();
     }
 
@@ -34,23 +34,20 @@ class StructuredActionEngineTest {
         // does not contain the answer, so it must still be streamed —
         // otherwise the client shows only the preamble.
         String out = StructuredActionEngine.unstreamedTerminalMessage(
-                "Here is the summary:",
-                answer("## Result\n\nThe full answer body."));
+                "Here is the summary:", answer("## Result\n\nThe full answer body."));
         assertThat(out).isEqualTo("## Result\n\nThe full answer body.");
     }
 
     @Test
     void whenNoProseStreamed_returnsActionMessage() {
         // glm-5.2 case: nothing streamed, whole answer in the action.
-        String out = StructuredActionEngine.unstreamedTerminalMessage(
-                null, answer("Behoben."));
+        String out = StructuredActionEngine.unstreamedTerminalMessage(null, answer("Behoben."));
         assertThat(out).isEqualTo("Behoben.");
     }
 
     @Test
     void whenReplyTextBlank_returnsActionMessage() {
-        String out = StructuredActionEngine.unstreamedTerminalMessage(
-                "   ", answer("Behoben."));
+        String out = StructuredActionEngine.unstreamedTerminalMessage("   ", answer("Behoben."));
         assertThat(out).isEqualTo("Behoben.");
     }
 

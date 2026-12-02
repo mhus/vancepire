@@ -42,13 +42,10 @@ class SystemPromptComposerTest {
     void compose_inlinesAddonsAtVariablePosition() {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride(null);
-        PromptContextBuilder builder = PromptContextBuilder.create()
-                .engine(TEST_ENGINE).tier(de.mhus.vance.brain.ai.ModelSize.LARGE);
+        PromptContextBuilder builder =
+                PromptContextBuilder.create().engine(TEST_ENGINE).tier(de.mhus.vance.brain.ai.ModelSize.LARGE);
 
-        String out = composer.compose(
-                process,
-                "HEAD.\n\n{{ addonSections }}\n\nTAIL.",
-                builder);
+        String out = composer.compose(process, "HEAD.\n\n{{ addonSections }}\n\nTAIL.", builder);
 
         assertThat(out)
                 .contains("HEAD.")
@@ -67,60 +64,50 @@ class SystemPromptComposerTest {
     void compose_autoAppendsWhenTemplateMissesVariable() {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride(null);
-        PromptContextBuilder builder = PromptContextBuilder.create()
-                .engine(TEST_ENGINE).tier(de.mhus.vance.brain.ai.ModelSize.SMALL);
+        PromptContextBuilder builder =
+                PromptContextBuilder.create().engine(TEST_ENGINE).tier(de.mhus.vance.brain.ai.ModelSize.SMALL);
 
         String out = composer.compose(process, "Engine body.", builder);
 
-        assertThat(out)
-                .contains("Engine body.")
-                .contains("A-Fragment for tier=small.");
-        assertThat(out.indexOf("A-Fragment"))
-                .isGreaterThan(out.indexOf("Engine body."));
+        assertThat(out).contains("Engine body.").contains("A-Fragment for tier=small.");
+        assertThat(out.indexOf("A-Fragment")).isGreaterThan(out.indexOf("Engine body."));
     }
 
     @Test
     void compose_engineWithoutFragments_returnsRenderedDefaultOnly() {
         ThinkProcessDocument process = new ThinkProcessDocument();
         process.setPromptOverride(null);
-        PromptContextBuilder builder = PromptContextBuilder.create()
-                .engine("engine-without-fragments");
+        PromptContextBuilder builder = PromptContextBuilder.create().engine("engine-without-fragments");
 
-        String out = composer.compose(
-                process, "Just the engine default.", builder);
+        String out = composer.compose(process, "Just the engine default.", builder);
 
         assertThat(out).isEqualTo("Just the engine default.");
     }
 
     @Test
     void withAddons_storesRenderedBlockInBuilder() {
-        PromptContextBuilder builder = PromptContextBuilder.create()
-                .engine(TEST_ENGINE).tier(de.mhus.vance.brain.ai.ModelSize.LARGE);
+        PromptContextBuilder builder =
+                PromptContextBuilder.create().engine(TEST_ENGINE).tier(de.mhus.vance.brain.ai.ModelSize.LARGE);
 
         composer.withAddons(TEST_ENGINE, builder);
 
         Object stored = builder.peek("addonSections");
         assertThat(stored).isInstanceOf(String.class);
-        assertThat((String) stored)
-                .contains("A-Fragment for tier=large.")
-                .contains("Z-Fragment");
+        assertThat((String) stored).contains("A-Fragment for tier=large.").contains("Z-Fragment");
     }
 
     @Test
     void render_passesThroughToRenderer() {
         Map<String, Object> ctx = Map.of("name", "world");
-        assertThat(composer.render("hello {{ name }}", ctx))
-                .isEqualTo("hello world");
+        assertThat(composer.render("hello {{ name }}", ctx)).isEqualTo("hello world");
     }
 
     @Test
     void compose_missingEngineOnBuilder_throwsWithClearMessage() {
         ThinkProcessDocument process = new ThinkProcessDocument();
-        PromptContextBuilder builder = PromptContextBuilder.create()
-                .tier(de.mhus.vance.brain.ai.ModelSize.LARGE);
+        PromptContextBuilder builder = PromptContextBuilder.create().tier(de.mhus.vance.brain.ai.ModelSize.LARGE);
 
-        assertThatThrownBy(() ->
-                composer.compose(process, "doesn't matter", builder))
+        assertThatThrownBy(() -> composer.compose(process, "doesn't matter", builder))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(".engine(NAME)");
     }

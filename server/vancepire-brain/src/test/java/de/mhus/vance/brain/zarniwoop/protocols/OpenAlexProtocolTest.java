@@ -6,8 +6,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.mhus.vance.brain.zarniwoop.protocols.SimpleHttpClient.Response;
-import de.mhus.vance.toolpack.research.ProviderAvailability;
 import de.mhus.vance.toolpack.research.ContentInline;
+import de.mhus.vance.toolpack.research.ProviderAvailability;
 import de.mhus.vance.toolpack.research.ProviderInstanceConfig;
 import de.mhus.vance.toolpack.research.SearchHit;
 import de.mhus.vance.toolpack.research.SearchModality;
@@ -24,15 +24,10 @@ import tools.jackson.databind.ObjectMapper;
 class OpenAlexProtocolTest {
 
     private static final SearchScope SCOPE = SearchScope.of("acme", "alpha");
-    private static final ProviderInstanceConfig CFG = new ProviderInstanceConfig(
-            "openalex", "openalex",
-            "https://api.openalex.org",
-            "", Map.of());
+    private static final ProviderInstanceConfig CFG =
+            new ProviderInstanceConfig("openalex", "openalex", "https://api.openalex.org", "", Map.of());
     private static final ProviderInstanceConfig CFG_POLITE = new ProviderInstanceConfig(
-            "openalex", "openalex",
-            "https://api.openalex.org",
-            "",
-            Map.of("contactEmail", "me@x.de"));
+            "openalex", "openalex", "https://api.openalex.org", "", Map.of("contactEmail", "me@x.de"));
 
     @Test
     void protocol_advertises_academic_modality() {
@@ -43,8 +38,7 @@ class OpenAlexProtocolTest {
     @Test
     void search_parses_results_with_inverted_abstract() throws Exception {
         SimpleHttpClient http = mock(SimpleHttpClient.class);
-        when(http.get(any(URI.class), any(String.class), any(Duration.class)))
-                .thenReturn(new Response(200, """
+        when(http.get(any(URI.class), any(String.class), any(Duration.class))).thenReturn(new Response(200, """
                     {"results":[
                        {"id":"https://openalex.org/W12345",
                         "doi":"https://doi.org/10.1000/xyz",
@@ -66,8 +60,7 @@ class OpenAlexProtocolTest {
                         }}
                     ]}"""));
         OpenAlexProtocol p = new OpenAlexProtocol(new ObjectMapper(), http);
-        SearchResult r = p.instantiate(CFG)
-                .search(SearchRequest.normal("APIs", SearchModality.ACADEMIC, 5), SCOPE);
+        SearchResult r = p.instantiate(CFG).search(SearchRequest.normal("APIs", SearchModality.ACADEMIC, 5), SCOPE);
 
         assertThat(r.ok()).isTrue();
         assertThat(r.hits()).hasSize(1);
@@ -91,8 +84,7 @@ class OpenAlexProtocolTest {
         when(http.get(any(URI.class), any(String.class), any(Duration.class)))
                 .thenReturn(new Response(200, "{\"results\":[]}"));
         OpenAlexProtocol p = new OpenAlexProtocol(new ObjectMapper(), http);
-        p.instantiate(CFG_POLITE)
-                .search(SearchRequest.normal("q", SearchModality.ACADEMIC, 1), SCOPE);
+        p.instantiate(CFG_POLITE).search(SearchRequest.normal("q", SearchModality.ACADEMIC, 1), SCOPE);
 
         ArgumentCaptor<URI> cap = ArgumentCaptor.forClass(URI.class);
         org.mockito.Mockito.verify(http).get(cap.capture(), any(), any());
@@ -106,8 +98,7 @@ class OpenAlexProtocolTest {
         when(http.get(any(URI.class), any(String.class), any(Duration.class)))
                 .thenReturn(new Response(200, "{\"results\":[]}"));
         OpenAlexProtocol p = new OpenAlexProtocol(new ObjectMapper(), http);
-        p.instantiate(CFG)
-                .search(SearchRequest.normal("q", SearchModality.ACADEMIC, 1), SCOPE);
+        p.instantiate(CFG).search(SearchRequest.normal("q", SearchModality.ACADEMIC, 1), SCOPE);
 
         ArgumentCaptor<URI> cap = ArgumentCaptor.forClass(URI.class);
         org.mockito.Mockito.verify(http).get(cap.capture(), any(), any());
@@ -120,8 +111,7 @@ class OpenAlexProtocolTest {
         String json = """
             {"the":[0,2],"quick":[1],"brown":[3],"fox":[4]}
             """;
-        String rebuilt = OpenAlexProtocol.OpenAlexInstance.reconstructAbstract(
-                om.readTree(json));
+        String rebuilt = OpenAlexProtocol.OpenAlexInstance.reconstructAbstract(om.readTree(json));
         assertThat(rebuilt).isEqualTo("the quick the brown fox");
     }
 
@@ -133,10 +123,10 @@ class OpenAlexProtocolTest {
         // `protocol:` was therefore skipped by the dispatcher although every
         // request it would have made was well-formed. Found on a live system
         // where five of six sources sat idle for exactly this reason.
-        ProviderInstanceConfig blank = new ProviderInstanceConfig(
-                "openalex-no-url", "openalex", "", "", Map.of());
+        ProviderInstanceConfig blank = new ProviderInstanceConfig("openalex-no-url", "openalex", "", "", Map.of());
 
-        assertThat(new OpenAlexProtocol(new ObjectMapper(), mock(SimpleHttpClient.class)).instantiate(blank)
+        assertThat(new OpenAlexProtocol(new ObjectMapper(), mock(SimpleHttpClient.class))
+                        .instantiate(blank)
                         .availability(SearchScope.of("acme", "proj")))
                 .isEqualTo(ProviderAvailability.READY);
     }

@@ -30,14 +30,11 @@ public class DocumentTransformService {
     public DocumentTransformService(List<DocumentTransformer> transformers) {
         Map<String, List<DocumentTransformer>> map = new HashMap<>();
         for (DocumentTransformer t : transformers) {
-            map.computeIfAbsent(
-                    t.targetFormat().toLowerCase(Locale.ROOT),
-                    k -> new java.util.ArrayList<>()
-            ).add(t);
+            map.computeIfAbsent(t.targetFormat().toLowerCase(Locale.ROOT), k -> new java.util.ArrayList<>())
+                    .add(t);
         }
         this.byFormat = Map.copyOf(map);
-        log.info("DocumentTransformService bootstrapped: formats={}",
-                byFormat.keySet());
+        log.info("DocumentTransformService bootstrapped: formats={}", byFormat.keySet());
     }
 
     public Set<String> supportedFormats() {
@@ -54,26 +51,23 @@ public class DocumentTransformService {
         List<DocumentTransformer> candidates = byFormat.get(key);
         if (candidates == null) {
             throw new ToolException(
-                    "Unsupported target format '" + format + "' — "
-                            + "supported: " + byFormat.keySet());
+                    "Unsupported target format '" + format + "' — " + "supported: " + byFormat.keySet());
         }
         for (DocumentTransformer t : candidates) {
             if (t.canTransform(source)) return t;
         }
-        throw new ToolException(
-                "No transformer can convert document '"
-                        + source.getPath() + "' (kind='"
-                        + source.getKind() + "', mime='"
-                        + source.getMimeType() + "') to format '"
-                        + format + "'. Available source families "
-                        + "for this format: "
-                        + supportedSourcesFor(format));
+        throw new ToolException("No transformer can convert document '"
+                + source.getPath() + "' (kind='"
+                + source.getKind() + "', mime='"
+                + source.getMimeType() + "') to format '"
+                + format + "'. Available source families "
+                + "for this format: "
+                + supportedSourcesFor(format));
     }
 
     private Set<String> supportedSourcesFor(String format) {
         Set<String> out = new LinkedHashSet<>();
-        List<DocumentTransformer> list =
-                byFormat.get(format.toLowerCase(Locale.ROOT));
+        List<DocumentTransformer> list = byFormat.get(format.toLowerCase(Locale.ROOT));
         if (list == null) return out;
         for (DocumentTransformer t : list) {
             out.add(t.getClass().getSimpleName());

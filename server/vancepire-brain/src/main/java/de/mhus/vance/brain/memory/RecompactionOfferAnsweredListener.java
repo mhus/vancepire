@@ -52,61 +52,70 @@ public class RecompactionOfferAnsweredListener {
         }
         AnswerPayload answer = item.getAnswer();
         if (answer == null || answer.getOutcome() != AnswerOutcome.DECIDED) {
-            log.info("RecompactionOffer item='{}' answered without DECIDED outcome ({}); no-op",
+            log.info(
+                    "RecompactionOffer item='{}' answered without DECIDED outcome ({}); no-op",
                     item.getId(),
                     answer == null ? "null" : answer.getOutcome());
-            metricService.counter("vance.recompaction.offer", "outcome", "undecided").increment();
+            metricService
+                    .counter("vance.recompaction.offer", "outcome", "undecided")
+                    .increment();
             return;
         }
         if (!isApproved(answer.getValue())) {
-            log.info("RecompactionOffer item='{}' answered DECIDED but not approved; no-op",
-                    item.getId());
-            metricService.counter("vance.recompaction.offer", "outcome", "rejected").increment();
+            log.info("RecompactionOffer item='{}' answered DECIDED but not approved; no-op", item.getId());
+            metricService
+                    .counter("vance.recompaction.offer", "outcome", "rejected")
+                    .increment();
             return;
         }
 
         String processId = item.getOriginProcessId();
         if (processId == null || processId.isBlank()) {
-            log.warn("RecompactionOffer item='{}' missing originProcessId — cannot recompact",
-                    item.getId());
+            log.warn("RecompactionOffer item='{}' missing originProcessId — cannot recompact", item.getId());
             return;
         }
         Optional<ThinkProcessDocument> processOpt = thinkProcessService.findById(processId);
         if (processOpt.isEmpty()) {
-            log.warn("RecompactionOffer item='{}' origin process='{}' gone — skipping",
-                    item.getId(), processId);
+            log.warn("RecompactionOffer item='{}' origin process='{}' gone — skipping", item.getId(), processId);
             return;
         }
         ThinkProcessDocument process = processOpt.get();
 
         Map<String, Object> payload = item.getPayload();
         if (payload == null) {
-            log.warn("RecompactionOffer item='{}' has no payload — cannot resolve range",
-                    item.getId());
+            log.warn("RecompactionOffer item='{}' has no payload — cannot resolve range", item.getId());
             return;
         }
         Instant from = parseInstant(payload.get(RecompactionTags.PAYLOAD_RANGE_START_AT));
         Instant to = parseInstant(payload.get(RecompactionTags.PAYLOAD_RANGE_END_AT));
-        String topicLabel = asString(payload.get(RecompactionTags.PAYLOAD_TOPIC_LABEL),
-                "plan-" + processId);
+        String topicLabel = asString(payload.get(RecompactionTags.PAYLOAD_TOPIC_LABEL), "plan-" + processId);
         if (from == null) {
-            log.warn("RecompactionOffer item='{}' payload missing rangeStartAt — cannot recompact",
-                    item.getId());
+            log.warn("RecompactionOffer item='{}' payload missing rangeStartAt — cannot recompact", item.getId());
             return;
         }
 
-        CompactionResult result = compactionService.compactRange(
-                process, from, to, topicLabel);
+        CompactionResult result = compactionService.compactRange(process, from, to, topicLabel);
         if (result.compacted()) {
-            log.info("RecompactionOffer item='{}' applied — process='{}' topic='{}' "
+            log.info(
+                    "RecompactionOffer item='{}' applied — process='{}' topic='{}' "
                             + "messagesCompacted={} memoryId='{}'",
-                    item.getId(), processId, topicLabel,
-                    result.messagesCompacted(), result.memoryId());
-            metricService.counter("vance.recompaction.offer", "outcome", "accepted").increment();
+                    item.getId(),
+                    processId,
+                    topicLabel,
+                    result.messagesCompacted(),
+                    result.memoryId());
+            metricService
+                    .counter("vance.recompaction.offer", "outcome", "accepted")
+                    .increment();
         } else {
-            log.info("RecompactionOffer item='{}' compactRange noop — process='{}' reason='{}'",
-                    item.getId(), processId, result.reason());
-            metricService.counter("vance.recompaction.offer", "outcome", "accepted_noop").increment();
+            log.info(
+                    "RecompactionOffer item='{}' compactRange noop — process='{}' reason='{}'",
+                    item.getId(),
+                    processId,
+                    result.reason());
+            metricService
+                    .counter("vance.recompaction.offer", "outcome", "accepted_noop")
+                    .increment();
         }
     }
 

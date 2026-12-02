@@ -5,7 +5,6 @@ import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.api.ws.RemoteAttachRequest;
 import de.mhus.vance.api.ws.RemoteClientAnnounce;
 import de.mhus.vance.api.ws.RemoteClientPrompt;
-import de.mhus.vance.api.ws.RemoteClientState;
 import de.mhus.vance.api.ws.RemoteInputRequest;
 import de.mhus.vance.api.ws.RemoteInterruptRequest;
 import de.mhus.vance.api.ws.RemoteOutputBatch;
@@ -22,8 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -88,14 +87,15 @@ public class RemoteControlService implements RemoteWatcherState.PromptPublisher 
     private volatile ExecutorService inputExecutor;
     private volatile boolean announced;
 
-    public RemoteControlService(FootConfig config,
-                                @Lazy ConnectionService connection,
-                                ChatTerminal terminal,
-                                @Lazy ChatInputService input,
-                                RemoteClientIdentity identity,
-                                RemoteControlGate gate,
-                                RemoteWatcherState watchers,
-                                @Lazy FootStateService state) {
+    public RemoteControlService(
+            FootConfig config,
+            @Lazy ConnectionService connection,
+            ChatTerminal terminal,
+            @Lazy ChatInputService input,
+            RemoteClientIdentity identity,
+            RemoteControlGate gate,
+            RemoteWatcherState watchers,
+            @Lazy FootStateService state) {
         this.config = config;
         this.connection = connection;
         this.terminal = terminal;
@@ -124,8 +124,7 @@ public class RemoteControlService implements RemoteWatcherState.PromptPublisher 
 
     private void registerChannelOnce() {
         if (channelRegistered.compareAndSet(false, true)) {
-            connection.registerChannelListener(
-                    LiveChannels.CLIENTS, (channel, envelope) -> onFrame(envelope));
+            connection.registerChannelListener(LiveChannels.CLIENTS, (channel, envelope) -> onFrame(envelope));
         }
     }
 
@@ -262,11 +261,13 @@ public class RemoteControlService implements RemoteWatcherState.PromptPublisher 
             // gapless log. The watcher shows a gap marker on this flag; making
             // it infer the hole from a seq jump would mean every consumer has
             // to implement continuity checking correctly.
-            send(MessageType.CLIENT_OUTPUT, RemoteOutputBatch.builder()
-                    .clientId(identity.clientId())
-                    .lines(batch)
-                    .truncated(droppedSinceLastBatch.getAndSet(false))
-                    .build());
+            send(
+                    MessageType.CLIENT_OUTPUT,
+                    RemoteOutputBatch.builder()
+                            .clientId(identity.clientId())
+                            .lines(batch)
+                            .truncated(droppedSinceLastBatch.getAndSet(false))
+                            .build());
         } finally {
             flushing.set(false);
         }
@@ -297,8 +298,7 @@ public class RemoteControlService implements RemoteWatcherState.PromptPublisher 
             case MessageType.CLIENT_ATTACH -> onAttach(convert(envelope, RemoteAttachRequest.class));
             case MessageType.CLIENT_DETACH -> onDetach(convert(envelope, RemoteAttachRequest.class));
             case MessageType.CLIENT_INPUT -> onInput(convert(envelope, RemoteInputRequest.class));
-            case MessageType.CLIENT_INTERRUPT ->
-                    onInterrupt(convert(envelope, RemoteInterruptRequest.class));
+            case MessageType.CLIENT_INTERRUPT -> onInterrupt(convert(envelope, RemoteInterruptRequest.class));
             default -> log.debug("remote control: unknown frame type '{}'", type);
         }
     }
@@ -311,7 +311,9 @@ public class RemoteControlService implements RemoteWatcherState.PromptPublisher 
         boolean first = !watchers.hasWatchers();
         watchers.addWatcher(watcherId);
         if (first) {
-            terminal.println(Verbosity.INFO, "⇄ remote control attached (%s)",
+            terminal.println(
+                    Verbosity.INFO,
+                    "⇄ remote control attached (%s)",
                     gate.isInputAllowed() ? "input allowed" : "read-only — /remote allow to permit input");
         }
         // Replay what the watcher missed straight from the terminal ring. The
@@ -320,11 +322,15 @@ public class RemoteControlService implements RemoteWatcherState.PromptPublisher 
         ChatTerminal.Backlog backlog =
                 terminal.since(req.getSinceSeq(), Math.max(1, config.getRemote().getMaxBatchLines()));
         if (!backlog.lines().isEmpty() || backlog.truncated()) {
-            send(MessageType.CLIENT_OUTPUT, RemoteOutputBatch.builder()
-                    .clientId(identity.clientId())
-                    .lines(backlog.lines().stream().map(RemoteControlService::toWire).toList())
-                    .truncated(backlog.truncated())
-                    .build());
+            send(
+                    MessageType.CLIENT_OUTPUT,
+                    RemoteOutputBatch.builder()
+                            .clientId(identity.clientId())
+                            .lines(backlog.lines().stream()
+                                    .map(RemoteControlService::toWire)
+                                    .toList())
+                            .truncated(backlog.truncated())
+                            .build());
         }
         send(MessageType.CLIENT_STATE, state.snapshot());
     }
@@ -454,7 +460,6 @@ public class RemoteControlService implements RemoteWatcherState.PromptPublisher 
     }
 
     private boolean send(String type, Object payload) {
-        return connection.sendOnChannel(
-                LiveChannels.CLIENTS, WebSocketEnvelope.notification(type, payload));
+        return connection.sendOnChannel(LiveChannels.CLIENTS, WebSocketEnvelope.notification(type, payload));
     }
 }

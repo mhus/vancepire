@@ -96,15 +96,13 @@ class StyleParserTest {
     @Test
     void parse_fgBrightBlack() {
         AttributedStyle s = StyleParser.parse("fg:bright-black");
-        assertEquals(AttributedStyle.DEFAULT.foreground(
-                AttributedStyle.BRIGHT + AttributedStyle.BLACK), s);
+        assertEquals(AttributedStyle.DEFAULT.foreground(AttributedStyle.BRIGHT + AttributedStyle.BLACK), s);
     }
 
     @Test
     void parse_fgBrightRed() {
         AttributedStyle s = StyleParser.parse("fg:bright-red");
-        assertEquals(AttributedStyle.DEFAULT.foreground(
-                AttributedStyle.BRIGHT + AttributedStyle.RED), s);
+        assertEquals(AttributedStyle.DEFAULT.foreground(AttributedStyle.BRIGHT + AttributedStyle.RED), s);
     }
 
     // ── Gray / grey alias ─────────────────────────────────────────
@@ -112,15 +110,13 @@ class StyleParserTest {
     @Test
     void parse_fgGray_mapsToBrightBlack() {
         AttributedStyle s = StyleParser.parse("fg:gray");
-        assertEquals(AttributedStyle.DEFAULT.foreground(
-                AttributedStyle.BRIGHT + AttributedStyle.BLACK), s);
+        assertEquals(AttributedStyle.DEFAULT.foreground(AttributedStyle.BRIGHT + AttributedStyle.BLACK), s);
     }
 
     @Test
     void parse_fgGrey_mapsToBrightBlack() {
         AttributedStyle s = StyleParser.parse("fg:grey");
-        assertEquals(AttributedStyle.DEFAULT.foreground(
-                AttributedStyle.BRIGHT + AttributedStyle.BLACK), s);
+        assertEquals(AttributedStyle.DEFAULT.foreground(AttributedStyle.BRIGHT + AttributedStyle.BLACK), s);
     }
 
     // ── Default ───────────────────────────────────────────────────
@@ -143,8 +139,7 @@ class StyleParserTest {
     @Test
     void parse_bgBrightBlack() {
         AttributedStyle s = StyleParser.parse("bg:bright-black");
-        assertEquals(AttributedStyle.DEFAULT.background(
-                AttributedStyle.BRIGHT + AttributedStyle.BLACK), s);
+        assertEquals(AttributedStyle.DEFAULT.background(AttributedStyle.BRIGHT + AttributedStyle.BLACK), s);
     }
 
     // ── Hex RGB ───────────────────────────────────────────────────
@@ -236,16 +231,19 @@ class StyleParserTest {
     @Test
     void parse_multipleModifiers() {
         AttributedStyle s = StyleParser.parse("fg:cyan,bold,italic");
-        assertEquals(AttributedStyle.DEFAULT.foreground(AttributedStyle.CYAN).bold().italic(), s);
+        assertEquals(
+                AttributedStyle.DEFAULT.foreground(AttributedStyle.CYAN).bold().italic(), s);
     }
 
     @Test
     void parse_fgAndBg() {
         AttributedStyle s = StyleParser.parse("fg:white,bg:red,bold");
-        assertEquals(AttributedStyle.DEFAULT
-                .foreground(AttributedStyle.WHITE)
-                .background(AttributedStyle.RED)
-                .bold(), s);
+        assertEquals(
+                AttributedStyle.DEFAULT
+                        .foreground(AttributedStyle.WHITE)
+                        .background(AttributedStyle.RED)
+                        .bold(),
+                s);
     }
 
     // ── Whitespace tolerance ───────────────────────────────────────

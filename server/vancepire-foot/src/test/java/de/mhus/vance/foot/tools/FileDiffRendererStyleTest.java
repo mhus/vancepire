@@ -22,8 +22,7 @@ class FileDiffRendererStyleTest {
         // Identifiers and punctuation are not tokenised — the highlighter
         // reports AttributedStyle.DEFAULT for them. Those characters must keep
         // the row colour instead of collapsing to colour index 0 (black).
-        AttributedStyle merged =
-                FileDiffRenderer.mergeForeground(CONTEXT_ROW, AttributedStyle.DEFAULT);
+        AttributedStyle merged = FileDiffRenderer.mergeForeground(CONTEXT_ROW, AttributedStyle.DEFAULT);
 
         assertThat(merged.getStyle()).isEqualTo(CONTEXT_ROW.getStyle());
         assertThat(merged.getMask()).isEqualTo(CONTEXT_ROW.getMask());
@@ -55,10 +54,8 @@ class FileDiffRendererStyleTest {
 
     @Test
     void mergeForeground_keepsBackgroundAndAttributesOfTheRow() {
-        AttributedStyle row = AttributedStyle.DEFAULT
-                .background(AttributedStyle.GREEN)
-                .bold()
-                .foreground(AttributedStyle.WHITE);
+        AttributedStyle row =
+                AttributedStyle.DEFAULT.background(AttributedStyle.GREEN).bold().foreground(AttributedStyle.WHITE);
         AttributedStyle token = AttributedStyle.DEFAULT.foreground(AttributedStyle.RED);
 
         AttributedStyle merged = FileDiffRenderer.mergeForeground(row, token);
@@ -74,7 +71,8 @@ class FileDiffRendererStyleTest {
         // gain a foreground flag, a keyword must.
         AttributedStyle row = AttributedStyle.DEFAULT.bold();
 
-        assertThat(FileDiffRenderer.mergeForeground(row, AttributedStyle.DEFAULT).getStyle())
+        assertThat(FileDiffRenderer.mergeForeground(row, AttributedStyle.DEFAULT)
+                        .getStyle())
                 .isEqualTo(row.getStyle());
 
         AttributedStyle keyword = AttributedStyle.DEFAULT.foreground(AttributedStyle.CYAN);

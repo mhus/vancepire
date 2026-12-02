@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
  */
 class DocImportUrlToolTest {
 
-    private static final ToolInvocationContext CTX = new ToolInvocationContext(
-            "mhus", "vibecoding", "sess_abc", "proc_xyz", "j3sus");
+    private static final ToolInvocationContext CTX =
+            new ToolInvocationContext("mhus", "vibecoding", "sess_abc", "proc_xyz", "j3sus");
     private static final String URL = "https://example.com/article";
     private static final String AUTO_PATH = "documents/article";
 
@@ -50,16 +50,15 @@ class DocImportUrlToolTest {
                 mock(de.mhus.vance.brain.permission.SecurityContextFactory.class);
         tool = new DocImportUrlTool(eddieContext, documentService, contextFactory);
 
-        ProjectDocument project = ProjectDocument.builder()
-                .tenantId("mhus").name("vibecoding").build();
+        ProjectDocument project =
+                ProjectDocument.builder().tenantId("mhus").name("vibecoding").build();
         when(eddieContext.resolveProject(any(), eq(CTX), eq(false))).thenReturn(project);
     }
 
     @Test
     void existingDoc_reuseDefault_returnsExistingWithoutFetch() {
         DocumentDocument existing = existingDoc();
-        when(documentService.findByPath("mhus", "vibecoding", AUTO_PATH))
-                .thenReturn(Optional.of(existing));
+        when(documentService.findByPath("mhus", "vibecoding", AUTO_PATH)).thenReturn(Optional.of(existing));
 
         Map<String, Object> out = tool.invoke(Map.of("url", URL), CTX);
 
@@ -69,19 +68,15 @@ class DocImportUrlToolTest {
                 .containsEntry("reused", true)
                 .containsEntry("sourceUrl", URL)
                 .doesNotContainKey("httpStatus");
-        verify(documentService, never()).create(
-                any(), any(), any(), any(), any(), any(), any(), any(), any());
-        verify(documentService, never()).replaceContent(
-                any(), any(), any(String.class), any(), any());
+        verify(documentService, never()).create(any(), any(), any(), any(), any(), any(), any(), any(), any());
+        verify(documentService, never()).replaceContent(any(), any(), any(String.class), any(), any());
     }
 
     @Test
     void existingDoc_ifExistsError_throwsWithHelpfulMessage() {
-        when(documentService.findByPath("mhus", "vibecoding", AUTO_PATH))
-                .thenReturn(Optional.of(existingDoc()));
+        when(documentService.findByPath("mhus", "vibecoding", AUTO_PATH)).thenReturn(Optional.of(existingDoc()));
 
-        assertThatThrownBy(() -> tool.invoke(
-                Map.of("url", URL, "ifExists", "error"), CTX))
+        assertThatThrownBy(() -> tool.invoke(Map.of("url", URL, "ifExists", "error"), CTX))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("already exists")
                 .hasMessageContaining("ifExists='reuse'")
@@ -93,22 +88,18 @@ class DocImportUrlToolTest {
         // No findByPath stub — we want to confirm the rejection happens
         // before the existence check too, but mock returns empty by default
         // either way; the assertion is that the call never reaches create().
-        assertThatThrownBy(() -> tool.invoke(
-                Map.of("url", URL, "ifExists", "overwrite"), CTX))
+        assertThatThrownBy(() -> tool.invoke(Map.of("url", URL, "ifExists", "overwrite"), CTX))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("ifExists")
                 .hasMessageContaining("overwrite");
-        verify(documentService, never()).create(
-                any(), any(), any(), any(), any(), any(), any(), any(), any());
+        verify(documentService, never()).create(any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void existingDoc_ifExistsReuseCaseInsensitive() {
-        when(documentService.findByPath("mhus", "vibecoding", AUTO_PATH))
-                .thenReturn(Optional.of(existingDoc()));
+        when(documentService.findByPath("mhus", "vibecoding", AUTO_PATH)).thenReturn(Optional.of(existingDoc()));
 
-        Map<String, Object> out = tool.invoke(
-                Map.of("url", URL, "ifExists", "REUSE"), CTX);
+        Map<String, Object> out = tool.invoke(Map.of("url", URL, "ifExists", "REUSE"), CTX);
 
         assertThat(out).containsEntry("reused", true);
     }

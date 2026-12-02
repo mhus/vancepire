@@ -12,8 +12,7 @@ import org.springframework.stereotype.Repository;
  * rules.
  */
 @Repository
-public interface ImageUrlCacheRepository
-        extends MongoRepository<ImageUrlCacheDocument, String> {
+public interface ImageUrlCacheRepository extends MongoRepository<ImageUrlCacheDocument, String> {
 
     Optional<ImageUrlCacheDocument> findByUrl(String url);
 }

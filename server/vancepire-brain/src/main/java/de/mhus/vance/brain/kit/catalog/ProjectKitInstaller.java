@@ -11,7 +11,6 @@ import de.mhus.vance.brain.kit.KitService;
 import de.mhus.vance.shared.kit.KitException;
 import de.mhus.vance.shared.kit.catalog.ProjectKitsCatalogService;
 import de.mhus.vance.shared.settings.SettingWriteOrigin;
-import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -71,8 +70,7 @@ public class ProjectKitInstaller {
      *         password, etc.)
      */
     public @Nullable KitOperationResultDto installFromCatalog(
-            String tenantId, String projectId, @Nullable String kitNameOrWish,
-            @Nullable String actor) {
+            String tenantId, String projectId, @Nullable String kitNameOrWish, @Nullable String actor) {
         if (StringUtils.isBlank(kitNameOrWish)) {
             return null;
         }
@@ -85,8 +83,12 @@ public class ProjectKitInstaller {
                 .source(entry.getSource())
                 .mode(KitImportMode.INSTALL)
                 .build();
-        log.info("Installing catalog kit '{}' into tenantId='{}' projectId='{}' (wish='{}')",
-                entry.getName(), tenantId, projectId, kitNameOrWish);
+        log.info(
+                "Installing catalog kit '{}' into tenantId='{}' projectId='{}' (wish='{}')",
+                entry.getName(),
+                tenantId,
+                projectId,
+                kitNameOrWish);
         return kitService.importKit(tenantId, request, actor, SettingWriteOrigin.USER);
     }
 
@@ -104,16 +106,22 @@ public class ProjectKitInstaller {
      * <p>Null/blank is the caller's "no kit requested" path, as above.
      */
     public @Nullable KitOperationResultDto installFromProject(
-            String tenantId, String projectId, @Nullable String sourceProjectId,
-            @Nullable String actor) {
+            String tenantId, String projectId, @Nullable String sourceProjectId, @Nullable String actor) {
         if (StringUtils.isBlank(sourceProjectId)) {
             return null;
         }
-        log.info("Installing kit from project '{}' into tenantId='{}' projectId='{}'",
-                sourceProjectId, tenantId, projectId);
-        return installFromSource(tenantId, projectId, KitInheritDto.builder()
-                .url(KitSourceType.PROJECT_SCHEME + sourceProjectId.trim())
-                .build(), actor);
+        log.info(
+                "Installing kit from project '{}' into tenantId='{}' projectId='{}'",
+                sourceProjectId,
+                tenantId,
+                projectId);
+        return installFromSource(
+                tenantId,
+                projectId,
+                KitInheritDto.builder()
+                        .url(KitSourceType.PROJECT_SCHEME + sourceProjectId.trim())
+                        .build(),
+                actor);
     }
 
     /**
@@ -130,8 +138,7 @@ public class ProjectKitInstaller {
      * requested" path, as above.
      */
     public @Nullable KitOperationResultDto installFromSource(
-            String tenantId, String projectId, @Nullable KitInheritDto source,
-            @Nullable String actor) {
+            String tenantId, String projectId, @Nullable KitInheritDto source, @Nullable String actor) {
         if (source == null || StringUtils.isBlank(source.getUrl())) {
             return null;
         }
@@ -150,28 +157,28 @@ public class ProjectKitInstaller {
      * REST / Foot) reports it back so the user can retry with a
      * recognisable wish.
      */
-    private ProjectKitEntry resolveFuzzy(
-            String tenantId, String projectId, String wish) {
+    private ProjectKitEntry resolveFuzzy(String tenantId, String projectId, String wish) {
         KitNameResolverService resolver = kitNameResolverProvider.getObject();
         KitNameResolverService.Result result = resolver.resolve(tenantId, projectId, wish);
         if (result.matched() && result.kitName() != null) {
             ProjectKitEntry entry = catalogService.findByName(tenantId, result.kitName());
             if (entry != null) {
-                log.info("KitInstaller: resolver matched wish='{}' → kit='{}' rationale='{}'",
-                        wish, entry.getName(), result.rationale());
+                log.info(
+                        "KitInstaller: resolver matched wish='{}' → kit='{}' rationale='{}'",
+                        wish,
+                        entry.getName(),
+                        result.rationale());
                 return entry;
             }
             // Defence-in-depth: resolver lied past its closed vocab.
-            log.warn("KitInstaller: resolver picked '{}' but catalog has no entry by that name",
-                    result.kitName());
+            log.warn("KitInstaller: resolver picked '{}' but catalog has no entry by that name", result.kitName());
         }
-        throw new KitException(
-                "Kit '" + wish + "' did not match any catalog entry. "
-                        + result.rationale()
-                        + " Available kits: " + listCatalogNames(tenantId)
-                        + ". Pass one of these as `kitName`, "
-                        + "or use kit_install with a git/file URL to bring in "
-                        + "a kit that isn't in the catalog yet.");
+        throw new KitException("Kit '" + wish + "' did not match any catalog entry. "
+                + result.rationale()
+                + " Available kits: " + listCatalogNames(tenantId)
+                + ". Pass one of these as `kitName`, "
+                + "or use kit_install with a git/file URL to bring in "
+                + "a kit that isn't in the catalog yet.");
     }
 
     private String listCatalogNames(String tenantId) {

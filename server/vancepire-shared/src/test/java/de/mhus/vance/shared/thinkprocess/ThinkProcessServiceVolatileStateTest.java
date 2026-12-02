@@ -41,17 +41,14 @@ class ThinkProcessServiceVolatileStateTest {
         mongoTemplate = mock(MongoTemplate.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
         engineMessageService = mock(EngineMessageService.class);
-        service = new ThinkProcessService(
-                repository, mongoTemplate, eventPublisher, engineMessageService);
+        service = new ThinkProcessService(repository, mongoTemplate, eventPublisher, engineMessageService);
     }
 
     // ─── appendReadStateEntry ───────────────────────────────────────────
 
     @Test
     void appendReadStateEntry_blankProcessId_isNoOp() {
-        service.appendReadStateEntry("  ",
-                new ReadStateEntry("CLIENT_FILE:/x", "h", Instant.now(), false, null),
-                100);
+        service.appendReadStateEntry("  ", new ReadStateEntry("CLIENT_FILE:/x", "h", Instant.now(), false, null), 100);
 
         verifyNoInteractions(mongoTemplate);
     }
@@ -65,14 +62,12 @@ class ThinkProcessServiceVolatileStateTest {
 
     @Test
     void appendReadStateEntry_issuesPushWithNegativeSlice() {
-        ReadStateEntry e = new ReadStateEntry(
-                "CLIENT_FILE:/abs/Foo.java", "h1", Instant.now(), false, 1024L);
+        ReadStateEntry e = new ReadStateEntry("CLIENT_FILE:/abs/Foo.java", "h1", Instant.now(), false, 1024L);
 
         service.appendReadStateEntry("p-1", e, 50);
 
         ArgumentCaptor<Update> cap = ArgumentCaptor.forClass(Update.class);
-        verify(mongoTemplate).updateFirst(any(Query.class), cap.capture(),
-                eq(ThinkProcessDocument.class));
+        verify(mongoTemplate).updateFirst(any(Query.class), cap.capture(), eq(ThinkProcessDocument.class));
         // $slice with a NEGATIVE value keeps the most recent N — that's
         // what gives us LRU eviction at the head of the array.
         String dump = cap.getValue().toString();
@@ -84,14 +79,12 @@ class ThinkProcessServiceVolatileStateTest {
         // A zero or negative bound is nonsense — the implementation
         // raises it to 1 so we never push without a slice that keeps
         // at least one entry.
-        ReadStateEntry e = new ReadStateEntry(
-                "CLIENT_FILE:/x", "h", Instant.now(), false, null);
+        ReadStateEntry e = new ReadStateEntry("CLIENT_FILE:/x", "h", Instant.now(), false, null);
 
         service.appendReadStateEntry("p-1", e, 0);
 
         ArgumentCaptor<Update> cap = ArgumentCaptor.forClass(Update.class);
-        verify(mongoTemplate).updateFirst(any(Query.class), cap.capture(),
-                eq(ThinkProcessDocument.class));
+        verify(mongoTemplate).updateFirst(any(Query.class), cap.capture(), eq(ThinkProcessDocument.class));
         assertThat(cap.getValue().toString()).contains("-1");
     }
 
@@ -111,8 +104,8 @@ class ThinkProcessServiceVolatileStateTest {
     void tryAddShownOnce_firstAdd_returnsTrue() {
         UpdateResult ok = mock(UpdateResult.class);
         when(ok.getModifiedCount()).thenReturn(1L);
-        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class),
-                eq(ThinkProcessDocument.class))).thenReturn(ok);
+        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(ThinkProcessDocument.class)))
+                .thenReturn(ok);
 
         boolean added = service.tryAddShownOnce("p-1", "CLAUDE.md");
 
@@ -123,8 +116,8 @@ class ThinkProcessServiceVolatileStateTest {
     void tryAddShownOnce_alreadyPresent_returnsFalse() {
         UpdateResult noop = mock(UpdateResult.class);
         when(noop.getModifiedCount()).thenReturn(0L);
-        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class),
-                eq(ThinkProcessDocument.class))).thenReturn(noop);
+        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(ThinkProcessDocument.class)))
+                .thenReturn(noop);
 
         boolean added = service.tryAddShownOnce("p-1", "CLAUDE.md");
 
@@ -135,14 +128,13 @@ class ThinkProcessServiceVolatileStateTest {
     void tryAddShownOnce_issuesAddToSetUpdate() {
         UpdateResult ok = mock(UpdateResult.class);
         when(ok.getModifiedCount()).thenReturn(1L);
-        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class),
-                eq(ThinkProcessDocument.class))).thenReturn(ok);
+        when(mongoTemplate.updateFirst(any(Query.class), any(Update.class), eq(ThinkProcessDocument.class)))
+                .thenReturn(ok);
 
         service.tryAddShownOnce("p-1", "kit-welcome");
 
         ArgumentCaptor<Update> cap = ArgumentCaptor.forClass(Update.class);
-        verify(mongoTemplate).updateFirst(any(Query.class), cap.capture(),
-                eq(ThinkProcessDocument.class));
+        verify(mongoTemplate).updateFirst(any(Query.class), cap.capture(), eq(ThinkProcessDocument.class));
         String dump = cap.getValue().toString();
         assertThat(dump).contains("$addToSet", "shownOnce", "kit-welcome");
     }
@@ -160,8 +152,7 @@ class ThinkProcessServiceVolatileStateTest {
         service.clearVolatileContextState("p-1");
 
         ArgumentCaptor<Update> cap = ArgumentCaptor.forClass(Update.class);
-        verify(mongoTemplate).updateFirst(any(Query.class), cap.capture(),
-                eq(ThinkProcessDocument.class));
+        verify(mongoTemplate).updateFirst(any(Query.class), cap.capture(), eq(ThinkProcessDocument.class));
         String dump = cap.getValue().toString();
         // Single $set with both fields — single round-trip, atomic.
         assertThat(dump).contains("$set", "readState", "shownOnce");

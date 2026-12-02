@@ -88,13 +88,11 @@ class ProjectKitInstallerTest {
         KitOperationResultDto opResult = mock(KitOperationResultDto.class);
         when(kitService.importKit(eq("acme"), any(), eq("actor"), any())).thenReturn(opResult);
 
-        KitOperationResultDto returned = installer.installFromCatalog(
-                "acme", "new-project", "base/research", "actor");
+        KitOperationResultDto returned = installer.installFromCatalog("acme", "new-project", "base/research", "actor");
 
         assertThat(returned).isSameAs(opResult);
         ArgumentCaptor<KitImportRequestDto> reqCap = ArgumentCaptor.forClass(KitImportRequestDto.class);
-        verify(kitService).importKit(eq("acme"), reqCap.capture(), eq("actor"),
-                eq(SettingWriteOrigin.USER));
+        verify(kitService).importKit(eq("acme"), reqCap.capture(), eq("actor"), eq(SettingWriteOrigin.USER));
         KitImportRequestDto sent = reqCap.getValue();
         assertThat(sent.getProjectId()).isEqualTo("new-project");
         assertThat(sent.getMode()).isEqualTo(KitImportMode.INSTALL);

@@ -33,17 +33,18 @@ class SerperProtocolTest {
     void protocol_advertises_id_and_capabilities() {
         assertThat(protocol.id()).isEqualTo("serper");
         assertThat(protocol.displayName()).contains("Serper");
-        assertThat(protocol.modalitiesSupported()).containsExactlyInAnyOrder(
-                SearchModality.WEB, SearchModality.IMAGE,
-                SearchModality.VIDEO, SearchModality.PDF);
-        assertThat(protocol.tiersSupported())
-                .containsExactlyInAnyOrder(SearchTier.NORMAL, SearchTier.EXPERT);
+        assertThat(protocol.modalitiesSupported())
+                .containsExactlyInAnyOrder(
+                        SearchModality.WEB, SearchModality.IMAGE,
+                        SearchModality.VIDEO, SearchModality.PDF);
+        assertThat(protocol.tiersSupported()).containsExactlyInAnyOrder(SearchTier.NORMAL, SearchTier.EXPERT);
     }
 
     @Test
     void instantiate_produces_serper_instance_with_passed_config() {
         ProviderInstanceConfig cfg = new ProviderInstanceConfig(
-                "serper-main", "serper",
+                "serper-main",
+                "serper",
                 "https://google.serper.dev",
                 "_vance/config/research/serper-main.yaml#apiKey",
                 Map.of());
@@ -58,7 +59,8 @@ class SerperProtocolTest {
     @Test
     void instantiate_rejects_mismatched_protocol_id() {
         ProviderInstanceConfig cfg = new ProviderInstanceConfig(
-                "wiki-de", "wikipedia",
+                "wiki-de",
+                "wikipedia",
                 "https://de.wikipedia.org/w/api.php",
                 "research.endpoint.wiki-de.apiKey",
                 Map.of());
@@ -67,5 +69,4 @@ class SerperProtocolTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("wikipedia");
     }
-
 }

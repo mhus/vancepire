@@ -67,9 +67,7 @@ public class MetricService {
         String key = buildKey(name, tags);
         return counters.computeIfAbsent(key, k -> {
             checkCapacity(counters, "counter", name);
-            return Counter.builder(name)
-                    .tags(toTags(tags))
-                    .register(registry);
+            return Counter.builder(name).tags(toTags(tags)).register(registry);
         });
     }
 
@@ -80,9 +78,7 @@ public class MetricService {
         String key = buildKey(name, tags);
         return timers.computeIfAbsent(key, k -> {
             checkCapacity(timers, "timer", name);
-            return Timer.builder(name)
-                    .tags(toTags(tags))
-                    .register(registry);
+            return Timer.builder(name).tags(toTags(tags)).register(registry);
         });
     }
 
@@ -94,9 +90,7 @@ public class MetricService {
         String key = buildKey(name, tags);
         return summaries.computeIfAbsent(key, k -> {
             checkCapacity(summaries, "summary", name);
-            return DistributionSummary.builder(name)
-                    .tags(toTags(tags))
-                    .register(registry);
+            return DistributionSummary.builder(name).tags(toTags(tags)).register(registry);
         });
     }
 
@@ -110,9 +104,10 @@ public class MetricService {
     public AtomicReference<Double> gauge(String name, String[] tags, Supplier<Number> supplier) {
         String key = buildKey(name, tags);
         return gauges.computeIfAbsent(key, k -> {
-            checkCapacity(gauges, "gauge", name);
-            return new GaugeHolder(name, toTags(tags), supplier, registry);
-        }).getValue();
+                    checkCapacity(gauges, "gauge", name);
+                    return new GaugeHolder(name, toTags(tags), supplier, registry);
+                })
+                .getValue();
     }
 
     /** Convenience gauge with varargs tags. */
@@ -127,26 +122,21 @@ public class MetricService {
      */
     public void exception(Class<?> source, String context, Throwable exception) {
         String type = exception.getClass().getSimpleName();
-        counter("vance.exceptions",
-                "source", source.getSimpleName(),
-                "context", context,
-                "type", type).increment();
+        counter("vance.exceptions", "source", source.getSimpleName(), "context", context, "type", type)
+                .increment();
     }
 
     /** Records an exception with source class only. */
     public void exception(Class<?> source, Throwable exception) {
         String type = exception.getClass().getSimpleName();
-        counter("vance.exceptions",
-                "source", source.getSimpleName(),
-                "type", type).increment();
+        counter("vance.exceptions", "source", source.getSimpleName(), "type", type)
+                .increment();
     }
 
     /** Records an exception with context string only (no source class). */
     public void exception(String context, Throwable exception) {
         String type = exception.getClass().getSimpleName();
-        counter("vance.exceptions",
-                "context", context,
-                "type", type).increment();
+        counter("vance.exceptions", "context", context, "type", type).increment();
     }
 
     /** Returns the underlying registry for advanced use cases. */
@@ -190,9 +180,12 @@ public class MetricService {
 
     private <V> void checkCapacity(Map<String, V> map, String type, String name) {
         if (map.size() >= MAX_ENTRIES_PER_TYPE) {
-            log.warn("MetricService: {} cache at capacity ({}) — new metric '{}'"
+            log.warn(
+                    "MetricService: {} cache at capacity ({}) — new metric '{}'"
                             + " may indicate tag cardinality issue",
-                    type, MAX_ENTRIES_PER_TYPE, name);
+                    type,
+                    MAX_ENTRIES_PER_TYPE,
+                    name);
         }
     }
 
@@ -210,9 +203,7 @@ public class MetricService {
             Number initial = supplier.get();
             if (initial != null) value.set(initial.doubleValue());
 
-            Gauge.builder(name, this, GaugeHolder::currentValue)
-                    .tags(tags)
-                    .register(registry);
+            Gauge.builder(name, this, GaugeHolder::currentValue).tags(tags).register(registry);
         }
 
         double currentValue() {

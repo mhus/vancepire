@@ -25,5 +25,5 @@ public interface UsageSink {
      * (tests, tools) that build a provider by hand and do not care about
      * accounting.
      */
-    UsageSink NOOP = (attribution, measurement) -> { };
+    UsageSink NOOP = (attribution, measurement) -> {};
 }

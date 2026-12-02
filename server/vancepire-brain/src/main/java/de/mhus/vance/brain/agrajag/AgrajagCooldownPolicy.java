@@ -44,51 +44,53 @@ public class AgrajagCooldownPolicy {
      * cascade once per call — cheap (single document lookup per layer)
      * and avoids the staleness of caching.
      */
-    public Duration getMax(@Nullable String tenantId,
-                           @Nullable String projectId,
-                           @Nullable String processId) {
+    public Duration getMax(@Nullable String tenantId, @Nullable String projectId, @Nullable String processId) {
         if (tenantId == null || tenantId.isBlank()) return DEFAULT_MAX_COOLDOWN;
-        String raw = settingService.getStringValueCascade(
-                tenantId, projectId, processId, SETTING_KEY);
+        String raw = settingService.getStringValueCascade(tenantId, projectId, processId, SETTING_KEY);
         if (raw == null || raw.isBlank()) return DEFAULT_MAX_COOLDOWN;
         try {
             Duration d = Duration.parse(raw.trim());
             if (d.isNegative() || d.isZero()) {
-                log.warn("AgrajagCooldownPolicy: {} resolved to '{}' which is "
+                log.warn(
+                        "AgrajagCooldownPolicy: {} resolved to '{}' which is "
                                 + "non-positive — falling back to default {}",
-                        SETTING_KEY, raw, DEFAULT_MAX_COOLDOWN);
+                        SETTING_KEY,
+                        raw,
+                        DEFAULT_MAX_COOLDOWN);
                 return DEFAULT_MAX_COOLDOWN;
             }
             if (d.compareTo(MIN_MAX_COOLDOWN) < 0) {
-                log.warn("AgrajagCooldownPolicy: {} resolved to '{}' which is "
-                                + "below the minimum {} — clamping up",
-                        SETTING_KEY, raw, MIN_MAX_COOLDOWN);
+                log.warn(
+                        "AgrajagCooldownPolicy: {} resolved to '{}' which is " + "below the minimum {} — clamping up",
+                        SETTING_KEY,
+                        raw,
+                        MIN_MAX_COOLDOWN);
                 return MIN_MAX_COOLDOWN;
             }
             return d;
         } catch (RuntimeException e) {
-            log.warn("AgrajagCooldownPolicy: {} value '{}' is not a valid "
+            log.warn(
+                    "AgrajagCooldownPolicy: {} value '{}' is not a valid "
                             + "ISO-8601 Duration — falling back to default {} ({})",
-                    SETTING_KEY, raw, DEFAULT_MAX_COOLDOWN, e.toString());
+                    SETTING_KEY,
+                    raw,
+                    DEFAULT_MAX_COOLDOWN,
+                    e.toString());
             return DEFAULT_MAX_COOLDOWN;
         }
     }
 
     /** Clamp a duration to {@link #getMax}. {@code null} stays {@code null}. */
-    public @Nullable Duration cap(@Nullable Duration in,
-                                  @Nullable String tenantId,
-                                  @Nullable String projectId,
-                                  @Nullable String processId) {
+    public @Nullable Duration cap(
+            @Nullable Duration in, @Nullable String tenantId, @Nullable String projectId, @Nullable String processId) {
         if (in == null) return null;
         Duration max = getMax(tenantId, projectId, processId);
         return in.compareTo(max) > 0 ? max : in;
     }
 
     /** Clamp an instant to {@code now + getMax(...)}. {@code null} stays {@code null}. */
-    public @Nullable Instant capEta(@Nullable Instant eta,
-                                    @Nullable String tenantId,
-                                    @Nullable String projectId,
-                                    @Nullable String processId) {
+    public @Nullable Instant capEta(
+            @Nullable Instant eta, @Nullable String tenantId, @Nullable String projectId, @Nullable String processId) {
         if (eta == null) return null;
         Instant max = Instant.now().plus(getMax(tenantId, projectId, processId));
         return eta.isAfter(max) ? max : eta;

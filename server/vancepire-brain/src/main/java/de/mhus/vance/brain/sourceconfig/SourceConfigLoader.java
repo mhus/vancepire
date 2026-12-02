@@ -40,6 +40,7 @@ public class SourceConfigLoader {
 
     /** Reserved top-level keys; everything else lands in {@code extras}. */
     private static final String KEY_PROTOCOL = "protocol";
+
     private static final String KEY_BASE_URL = "baseUrl";
     private static final String KEY_API_KEY = "apiKey";
     private static final String KEY_ENABLED = "enabled";
@@ -54,8 +55,7 @@ public class SourceConfigLoader {
      * document of the same name — see {@link #applyTenantCeiling}.
      */
     public List<SourceConfig> load(String tenantId, String projectId, String pathPrefix) {
-        Map<String, LookupResult> hits =
-                documentService.listByPrefixCascade(tenantId, projectId, pathPrefix);
+        Map<String, LookupResult> hits = documentService.listByPrefixCascade(tenantId, projectId, pathPrefix);
         if (hits.isEmpty()) {
             return List.of();
         }
@@ -73,8 +73,11 @@ public class SourceConfigLoader {
                 warnOnRetiredKeys(config);
                 out.add(config);
             } catch (RuntimeException e) {
-                log.warn("SourceConfig: skipping '{}' ({}): {}",
-                        path, hit.getValue().source(), e.getMessage());
+                log.warn(
+                        "SourceConfig: skipping '{}' ({}): {}",
+                        path,
+                        hit.getValue().source(),
+                        e.getMessage());
             }
         }
         return List.copyOf(applyTenantCeiling(tenantId, projectId, pathPrefix, out));
@@ -93,9 +96,11 @@ public class SourceConfigLoader {
      */
     private static void warnOnRetiredKeys(SourceConfig config) {
         if (config.extras().containsKey(ReaderIdentityMode.RETIRED_FIELD)) {
-            log.warn("SourceConfig: '{}' still sets '{}' — that switch was replaced by "
+            log.warn(
+                    "SourceConfig: '{}' still sets '{}' — that switch was replaced by "
                             + "'{}: pseudonym' and now has no effect at all",
-                    config.documentPath(), ReaderIdentityMode.RETIRED_FIELD,
+                    config.documentPath(),
+                    ReaderIdentityMode.RETIRED_FIELD,
                     ReaderIdentityMode.FIELD);
         }
     }
@@ -133,8 +138,7 @@ public class SourceConfigLoader {
             return configs;
         }
         Map<String, ReaderIdentityMode> ceilings = new LinkedHashMap<>();
-        for (SourceConfig tenantConfig
-                : load(tenantId, HomeBootstrapService.TENANT_PROJECT_NAME, pathPrefix)) {
+        for (SourceConfig tenantConfig : load(tenantId, HomeBootstrapService.TENANT_PROJECT_NAME, pathPrefix)) {
             ceilings.put(tenantConfig.name(), tenantConfig.readerIdentity());
         }
         List<SourceConfig> capped = new ArrayList<>(configs.size());
@@ -146,9 +150,13 @@ public class SourceConfigLoader {
             }
             ReaderIdentityMode effective = config.readerIdentity().atMost(ceiling);
             if (effective != config.readerIdentity()) {
-                log.info("SourceConfig: '{}' asks for readerIdentity={} but the tenant document "
+                log.info(
+                        "SourceConfig: '{}' asks for readerIdentity={} but the tenant document "
                                 + "allows at most {} — using {}",
-                        config.documentPath(), config.readerIdentity(), ceiling, effective);
+                        config.documentPath(),
+                        config.readerIdentity(),
+                        ceiling,
+                        effective);
                 capped.add(config.withReaderIdentity(effective));
             } else {
                 capped.add(config);

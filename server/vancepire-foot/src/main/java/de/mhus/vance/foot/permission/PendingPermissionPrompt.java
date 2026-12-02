@@ -36,8 +36,7 @@ public class PendingPermissionPrompt {
 
     private final ChatTerminal terminal;
     private final ReentrantLock promptLock = new ReentrantLock();
-    private final AtomicReference<@Nullable BlockingQueue<PermissionChoice>> active =
-            new AtomicReference<>();
+    private final AtomicReference<@Nullable BlockingQueue<PermissionChoice>> active = new AtomicReference<>();
 
     public PendingPermissionPrompt(ChatTerminal terminal) {
         this.terminal = terminal;
@@ -98,8 +97,7 @@ public class PendingPermissionPrompt {
         }
         PermissionChoice choice = parse(trimmed);
         if (choice == null) {
-            terminal.warn("Please answer 1–4: [1] allow once  [2] allow always  "
-                    + "[3] deny once  [4] deny always.");
+            terminal.warn("Please answer 1–4: [1] allow once  [2] allow always  " + "[3] deny once  [4] deny always.");
             return true;
         }
         // offer (not put): if the waiter already timed out the queue has no

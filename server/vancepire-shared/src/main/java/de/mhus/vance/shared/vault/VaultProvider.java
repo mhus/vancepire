@@ -47,7 +47,8 @@ public interface VaultProvider {
      * @return the secret value, or {@code null} if the vault has no such key
      * @throws VaultException on transport / auth failure
      */
-    @Nullable String readSecret(VaultBinding binding, VaultScope scope, String key);
+    @Nullable
+    String readSecret(VaultBinding binding, VaultScope scope, String key);
 
     /**
      * Create or update {@code key} = {@code value} in the vault.
@@ -58,7 +59,6 @@ public interface VaultProvider {
      * makes the underlying call fail regardless.
      */
     default void writeSecret(VaultBinding binding, VaultScope scope, String key, String value) {
-        throw new UnsupportedOperationException(
-                "Vault provider '" + type() + "' does not support writing secrets");
+        throw new UnsupportedOperationException("Vault provider '" + type() + "' does not support writing secrets");
     }
 }

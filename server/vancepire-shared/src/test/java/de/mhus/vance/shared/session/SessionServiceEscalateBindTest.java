@@ -31,7 +31,8 @@ class SessionServiceEscalateBindTest {
         when(mongo.updateFirst(any(Query.class), any(Update.class), eq(SessionDocument.class)))
                 .thenReturn(result);
 
-        SessionService service = new SessionService(mock(SessionRepository.class), mongo, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
+        SessionService service = new SessionService(
+                mock(SessionRepository.class), mongo, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
 
         boolean escalated = service.tryEscalateBind("sess-1", "ed-leaving", "ed-survivor");
 
@@ -39,8 +40,7 @@ class SessionServiceEscalateBindTest {
 
         ArgumentCaptor<Query> q = ArgumentCaptor.forClass(Query.class);
         ArgumentCaptor<Update> u = ArgumentCaptor.forClass(Update.class);
-        org.mockito.Mockito.verify(mongo).updateFirst(
-                q.capture(), u.capture(), eq(SessionDocument.class));
+        org.mockito.Mockito.verify(mongo).updateFirst(q.capture(), u.capture(), eq(SessionDocument.class));
         Document filter = q.getValue().getQueryObject();
         assertThat(filter.getString("sessionId")).isEqualTo("sess-1");
         assertThat(filter.getString("boundConnectionId")).isEqualTo("ed-leaving");
@@ -57,7 +57,8 @@ class SessionServiceEscalateBindTest {
         when(mongo.updateFirst(any(Query.class), any(Update.class), eq(SessionDocument.class)))
                 .thenReturn(result);
 
-        SessionService service = new SessionService(mock(SessionRepository.class), mongo, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
+        SessionService service = new SessionService(
+                mock(SessionRepository.class), mongo, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
 
         boolean escalated = service.tryEscalateBind("sess-1", "ed-leaving", "ed-survivor");
 

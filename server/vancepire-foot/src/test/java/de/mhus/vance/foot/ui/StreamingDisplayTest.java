@@ -32,8 +32,14 @@ class StreamingDisplayTest {
         // Non-exclusive → onChunk buffers instead of streaming inline.
         when(promptGate.isExclusive()).thenReturn(false);
         when(sessions.activeProcess()).thenReturn("chat");
-        return new StreamingDisplay(terminal, promptGate, sessions, markdown, config,
-                mock(ThinkingVisibility.class), mock(ColorResolver.class));
+        return new StreamingDisplay(
+                terminal,
+                promptGate,
+                sessions,
+                markdown,
+                config,
+                mock(ThinkingVisibility.class),
+                mock(ColorResolver.class));
     }
 
     @Test

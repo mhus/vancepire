@@ -479,7 +479,8 @@ class LightLlmServiceImplTest {
                     .build();
         }
     }
-    // ──────────────────── Skill composition funnel (planning/archive/skill-activation-levels.md §3.6) ────────────────────
+    // ──────────────────── Skill composition funnel (planning/archive/skill-activation-levels.md §3.6)
+    // ────────────────────
 
     private static de.mhus.vance.brain.skill.ResolvedSkill composableSkill(String name) {
         return new de.mhus.vance.brain.skill.ResolvedSkill(

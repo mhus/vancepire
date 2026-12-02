@@ -22,8 +22,7 @@ class RecordsToCsvTransformerTest {
 
     @Test
     void quoteIfNeeded_plainValueStaysBare() {
-        assertThat(RecordsToCsvTransformer.quoteIfNeeded("hello"))
-                .isEqualTo("hello");
+        assertThat(RecordsToCsvTransformer.quoteIfNeeded("hello")).isEqualTo("hello");
     }
 
     @Test
@@ -34,8 +33,7 @@ class RecordsToCsvTransformerTest {
 
     @Test
     void quoteIfNeeded_commaForcesQuotes() {
-        assertThat(RecordsToCsvTransformer.quoteIfNeeded("a, b"))
-                .isEqualTo("\"a, b\"");
+        assertThat(RecordsToCsvTransformer.quoteIfNeeded("a, b")).isEqualTo("\"a, b\"");
     }
 
     @Test
@@ -55,32 +53,28 @@ class RecordsToCsvTransformerTest {
 
     @Test
     void quoteIfNeeded_internalQuoteIsDoubled() {
-        assertThat(RecordsToCsvTransformer.quoteIfNeeded("she said \"hi\""))
-                .isEqualTo("\"she said \"\"hi\"\"\"");
+        assertThat(RecordsToCsvTransformer.quoteIfNeeded("she said \"hi\"")).isEqualTo("\"she said \"\"hi\"\"\"");
     }
 
     @Test
     void quoteIfNeeded_newlinesForceQuotes() {
-        assertThat(RecordsToCsvTransformer.quoteIfNeeded("line1\nline2"))
-                .isEqualTo("\"line1\nline2\"");
+        assertThat(RecordsToCsvTransformer.quoteIfNeeded("line1\nline2")).isEqualTo("\"line1\nline2\"");
     }
 
     @Test
     void quoteIfNeeded_leadingOrTrailingSpaceForcesQuotes() {
-        assertThat(RecordsToCsvTransformer.quoteIfNeeded(" leading"))
-                .isEqualTo("\" leading\"");
-        assertThat(RecordsToCsvTransformer.quoteIfNeeded("trailing "))
-                .isEqualTo("\"trailing \"");
+        assertThat(RecordsToCsvTransformer.quoteIfNeeded(" leading")).isEqualTo("\" leading\"");
+        assertThat(RecordsToCsvTransformer.quoteIfNeeded("trailing ")).isEqualTo("\"trailing \"");
     }
 
     // ─── render (full CSV body) ─────────────────────────────────────
 
     @Test
     void render_basicShape() {
-        RecordsDocument doc = new RecordsDocument("records",
+        RecordsDocument doc = new RecordsDocument(
+                "records",
                 List.of("name", "qty"),
-                List.of(item("name", "Apple", "qty", "3"),
-                        item("name", "Banana", "qty", "5")),
+                List.of(item("name", "Apple", "qty", "3"), item("name", "Banana", "qty", "5")),
                 new LinkedHashMap<>());
         String csv = RecordsToCsvTransformer.render(doc);
         assertThat(csv).isEqualTo("name,qty\r\nApple,3\r\nBanana,5\r\n");
@@ -88,30 +82,28 @@ class RecordsToCsvTransformerTest {
 
     @Test
     void render_handlesQuotingInsideCells() {
-        RecordsDocument doc = new RecordsDocument("records",
+        RecordsDocument doc = new RecordsDocument(
+                "records",
                 List.of("name", "note"),
-                List.of(item("name", "Eve, M.D.",
-                              "note", "she said \"hi\"")),
+                List.of(item("name", "Eve, M.D.", "note", "she said \"hi\"")),
                 new LinkedHashMap<>());
         String csv = RecordsToCsvTransformer.render(doc);
-        assertThat(csv).isEqualTo(
-                "name,note\r\n"
-                + "\"Eve, M.D.\",\"she said \"\"hi\"\"\"\r\n");
+        assertThat(csv).isEqualTo("name,note\r\n" + "\"Eve, M.D.\",\"she said \"\"hi\"\"\"\r\n");
     }
 
     @Test
     void render_emptyItemsStillProducesHeader() {
-        RecordsDocument doc = new RecordsDocument("records",
-                List.of("a", "b"), List.of(), new LinkedHashMap<>());
+        RecordsDocument doc = new RecordsDocument("records", List.of("a", "b"), List.of(), new LinkedHashMap<>());
         String csv = RecordsToCsvTransformer.render(doc);
         assertThat(csv).isEqualTo("a,b\r\n");
     }
 
     @Test
     void render_missingFieldsLeaveEmptyCells() {
-        RecordsDocument doc = new RecordsDocument("records",
+        RecordsDocument doc = new RecordsDocument(
+                "records",
                 List.of("a", "b", "c"),
-                List.of(item("a", "x", "c", "z")),  // b missing
+                List.of(item("a", "x", "c", "z")), // b missing
                 new LinkedHashMap<>());
         String csv = RecordsToCsvTransformer.render(doc);
         assertThat(csv).isEqualTo("a,b,c\r\nx,,z\r\n");

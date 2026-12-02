@@ -76,8 +76,7 @@ public class Gemma4MessageParser implements MessageParser {
      * closing brace tolerates nested braces inside a JSON body
      * (Jackson handles balanced-ness on the parse step).
      */
-    private static final Pattern TOOL_NAME_PREFIX = Pattern.compile(
-            "(?:^|\\n)[ \\t]*([a-z_][a-z0-9_]*)\\{");
+    private static final Pattern TOOL_NAME_PREFIX = Pattern.compile("(?:^|\\n)[ \\t]*([a-z_][a-z0-9_]*)\\{");
 
     /**
      * Gemma's quote-token leak — replaced by a standard JSON quote
@@ -92,8 +91,7 @@ public class Gemma4MessageParser implements MessageParser {
      * {@code {}-or-comma boundary followed by an unquoted identifier
      * followed by a colon.
      */
-    private static final Pattern BAREWORD_KEY = Pattern.compile(
-            "([{,]\\s*)([A-Za-z_][A-Za-z0-9_]*)\\s*:");
+    private static final Pattern BAREWORD_KEY = Pattern.compile("([{,]\\s*)([A-Za-z_][A-Za-z0-9_]*)\\s*:");
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -139,8 +137,7 @@ public class Gemma4MessageParser implements MessageParser {
                 .arguments(jsonArgs)
                 .build();
         record("synthesized");
-        log.debug("Gemma4MessageParser: synthesized tool_call name='{}' args={} chars",
-                match.name, jsonArgs.length());
+        log.debug("Gemma4MessageParser: synthesized tool_call name='{}' args={} chars", match.name, jsonArgs.length());
         AiMessage rebuilt = AiMessage.from(List.of(synthesized));
         return rebuildResponse(raw, rebuilt);
     }
@@ -158,7 +155,7 @@ public class Gemma4MessageParser implements MessageParser {
         while (m.find()) {
             name = m.group(1);
             nameStart = m.start(1);
-            bodyStart = m.end();   // immediately after the '{'
+            bodyStart = m.end(); // immediately after the '{'
         }
         if (name == null) return null;
         int lastBrace = text.lastIndexOf('}');
@@ -183,8 +180,7 @@ public class Gemma4MessageParser implements MessageParser {
         // every subsequent key on a comma, which the wrapped form
         // satisfies for every key (including the first).
         String wrapped = "{" + dequoted + "}";
-        String keyed = BAREWORD_KEY.matcher(wrapped)
-                .replaceAll("$1\"$2\":");
+        String keyed = BAREWORD_KEY.matcher(wrapped).replaceAll("$1\"$2\":");
         try {
             JsonNode node = JSON.readTree(keyed);
             if (node == null || !node.isObject()) return null;
@@ -207,8 +203,7 @@ public class Gemma4MessageParser implements MessageParser {
 
     private void record(String outcome) {
         if (metrics == null) return;
-        metrics.counter("vance.llm.message_parser",
-                        "parser", NAME, "outcome", outcome)
+        metrics.counter("vance.llm.message_parser", "parser", NAME, "outcome", outcome)
                 .increment();
     }
 }

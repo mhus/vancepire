@@ -81,10 +81,7 @@ public class KitTreeWriter {
      *     missing from a kit has to be nameable, or the installed project
      *     simply does not work and nobody can say why
      */
-    public record Written(
-            List<String> documents,
-            List<String> settings,
-            List<String> skippedSettings) {}
+    public record Written(List<String> documents, List<String> settings, List<String> skippedSettings) {}
 
     /**
      * Write the kit into {@code kitRoot}, which must already exist.
@@ -103,21 +100,18 @@ public class KitTreeWriter {
         List<String> documents = writeDocuments(tenantId, projectId, manifest, kitRoot);
         List<String> settings = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
-        writeSettings(tenantId, projectId, manifest, kitRoot, secretMode, vaultPassword,
-                settings, skipped);
+        writeSettings(tenantId, projectId, manifest, kitRoot, secretMode, vaultPassword, settings, skipped);
         writeDescriptor(tenantId, projectId, manifest, kitRoot);
         return new Written(documents, settings, skipped);
     }
 
     // ──────────────────── documents ────────────────────
 
-    private List<String> writeDocuments(
-            String tenantId, String projectId, KitManifestDto manifest, Path kitRoot) {
+    private List<String> writeDocuments(String tenantId, String projectId, KitManifestDto manifest, Path kitRoot) {
         Path docsRoot = kitRoot.resolve(KitInstaller.DOCUMENTS_DIR);
         List<String> written = new ArrayList<>();
         for (String path : manifest.getDocuments()) {
-            Optional<DocumentDocument> doc =
-                    documentService.findByPath(tenantId, projectId, path);
+            Optional<DocumentDocument> doc = documentService.findByPath(tenantId, projectId, path);
             if (doc.isEmpty()) {
                 log.warn("manifest references missing document '{}'", path);
                 continue;
@@ -171,8 +165,7 @@ public class KitTreeWriter {
             throw new KitException("failed to create " + settingsRoot, e);
         }
         for (String key : manifest.getSettings()) {
-            Optional<SettingDocument> opt = settingService.find(
-                    tenantId, SettingService.SCOPE_PROJECT, projectId, key);
+            Optional<SettingDocument> opt = settingService.find(tenantId, SettingService.SCOPE_PROJECT, projectId, key);
             if (opt.isEmpty()) {
                 log.warn("manifest references missing setting '{}'", key);
                 continue;
@@ -180,15 +173,15 @@ public class KitTreeWriter {
             SettingDocument setting = opt.get();
             KitYamlMapper.ParsedSetting parsed = setting.getType().encrypted()
                     ? encryptedEntry(tenantId, projectId, key, setting, secretMode, vaultPassword)
-                    : new KitYamlMapper.ParsedSetting(
-                            setting.getType(), setting.getValue(), setting.getDescription());
+                    : new KitYamlMapper.ParsedSetting(setting.getType(), setting.getValue(), setting.getDescription());
             if (parsed == null) {
                 skipped.add(key);
                 continue;
             }
             String yaml = KitYamlMapper.writeSetting(parsed);
             // Containment, as in writeDocuments.
-            Path file = settingsRoot.resolve(key + KitInstaller.SETTING_FILE_SUFFIX).normalize();
+            Path file =
+                    settingsRoot.resolve(key + KitInstaller.SETTING_FILE_SUFFIX).normalize();
             if (!file.startsWith(settingsRoot)) {
                 throw new KitException("manifest setting key escapes kit root: " + key);
             }
@@ -216,9 +209,9 @@ public class KitTreeWriter {
             // both ends of this tree read that key. Decrypting to re-encrypt
             // would put the credential in a file on the server's disk for no gain
             // — the one exposure PLAIN cannot avoid and this mode does.
-            case SERVER -> new KitYamlMapper.ParsedSetting(
-                    setting.getType(), setting.getValue(), setting.getDescription(),
-                    KitSecretEncoding.SERVER);
+            case SERVER ->
+                new KitYamlMapper.ParsedSetting(
+                        setting.getType(), setting.getValue(), setting.getDescription(), KitSecretEncoding.SERVER);
             case VAULT -> {
                 if (vaultPassword == null || vaultPassword.isBlank()) {
                     log.warn("skipping encrypted setting '{}' — no vault password", key);
@@ -231,8 +224,7 @@ public class KitTreeWriter {
                     yield null;
                 }
                 yield new KitYamlMapper.ParsedSetting(
-                        setting.getType(), reEncrypted, setting.getDescription(),
-                        KitSecretEncoding.VAULT);
+                        setting.getType(), reEncrypted, setting.getDescription(), KitSecretEncoding.VAULT);
             }
         };
     }
@@ -263,8 +255,7 @@ public class KitTreeWriter {
      *       state.</li>
      * </ol>
      */
-    private void writeDescriptor(
-            String tenantId, String projectId, KitManifestDto manifest, Path kitRoot) {
+    private void writeDescriptor(String tenantId, String projectId, KitManifestDto manifest, Path kitRoot) {
         Path file = kitRoot.resolve("kit.yaml");
         KitDescriptorDto descriptor = recordStore.loadDescriptor(tenantId, projectId);
         if (descriptor == null) descriptor = readExistingDescriptor(file);
@@ -278,8 +269,7 @@ public class KitTreeWriter {
         descriptor.setHasEncryptedSecrets(manifest.isHasEncryptedSecrets());
         try {
             Files.createDirectories(kitRoot);
-            Files.writeString(file, KitYamlMapper.writeDescriptor(descriptor),
-                    StandardCharsets.UTF_8);
+            Files.writeString(file, KitYamlMapper.writeDescriptor(descriptor), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new KitException("failed to write kit.yaml", e);
         }
@@ -294,8 +284,10 @@ public class KitTreeWriter {
             // A broken kit.yaml at the destination must not block the write —
             // overwriting it with a valid one is the more useful outcome, and
             // an author sees the loss in the diff they are about to review.
-            log.warn("KitTreeWriter: existing kit.yaml at {} is unreadable ({}) — "
-                    + "writing a freshly generated one", file, e.getMessage());
+            log.warn(
+                    "KitTreeWriter: existing kit.yaml at {} is unreadable ({}) — " + "writing a freshly generated one",
+                    file,
+                    e.getMessage());
             return null;
         }
     }

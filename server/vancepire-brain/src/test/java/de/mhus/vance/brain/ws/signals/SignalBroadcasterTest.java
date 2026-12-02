@@ -39,8 +39,11 @@ class SignalBroadcasterTest {
     }
 
     private SignalFrame frame(String path) {
-        return SignalFrame.builder().path(path).signal("compose-run")
-                .data(Map.of("runId", "cr-1", "status", "running")).build();
+        return SignalFrame.builder()
+                .path(path)
+                .signal("compose-run")
+                .data(Map.of("runId", "cr-1", "status", "running"))
+                .build();
     }
 
     @Test

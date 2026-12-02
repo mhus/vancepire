@@ -50,8 +50,8 @@ class ProcessLifecycleSelfGuardTest {
     void processStop_selfTarget_isRejected_withoutTouchingLane() {
         ObjectProvider<ThinkEngineService> engineProvider = mock(ObjectProvider.class);
         StopInitiatorRegistry stopInitiatorRegistry = mock(StopInitiatorRegistry.class);
-        ProcessStopTool tool = new ProcessStopTool(
-                thinkProcessService, engineProvider, laneScheduler, stopInitiatorRegistry);
+        ProcessStopTool tool =
+                new ProcessStopTool(thinkProcessService, engineProvider, laneScheduler, stopInitiatorRegistry);
         when(thinkProcessService.findByName("acme", "sess-1", "proc-1"))
                 .thenReturn(Optional.of(processWithId("proc-1")));
 

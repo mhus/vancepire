@@ -45,8 +45,12 @@ public class ServerToolDocumentListener {
         try {
             registry.refreshOne(event.tenantId(), event.projectId(), name);
         } catch (RuntimeException ex) {
-            log.warn("ServerToolDocumentListener: refreshOne failed for '{}/{}/{}': {}",
-                    event.tenantId(), event.projectId(), name, ex.toString());
+            log.warn(
+                    "ServerToolDocumentListener: refreshOne failed for '{}/{}/{}': {}",
+                    event.tenantId(),
+                    event.projectId(),
+                    name,
+                    ex.toString());
         }
     }
 }

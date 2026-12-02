@@ -21,9 +21,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.jspecify.annotations.Nullable;
 
 /**
  * What a judge-approved extension round is handed.
@@ -60,28 +60,32 @@ class StructuredActionEngineJudgeExtensionTest {
 
     private static AttachedUserMessageComposer.Context attachmentContext() {
         return new AttachedUserMessageComposer.Context(
-                "acme", "proj", "proc-1", "openai:gpt-x", ProviderType.OPENAI,
-                Set.of(ModelCapability.VISION));
+                "acme", "proj", "proc-1", "openai:gpt-x", ProviderType.OPENAI, Set.of(ModelCapability.VISION));
     }
 
     private ActionLoopResultHolder run() {
         AttachedUserMessageComposer.Context attachments = attachmentContext();
         StructuredActionEngine.ActionLoopResult result = engine.runActionLoopWithJudge(
-                mock(AiChat.class), tools -> List.of(), new ArrayList<>(),
-                mock(ThinkEngineContext.class), process,
-                /*maxIters*/ 6, "default:fast", /*maxCorrections*/ 2,
-                List.<SteerMessage>of(), SKILL_TOOLS, attachments);
+                mock(AiChat.class),
+                tools -> List.of(),
+                new ArrayList<>(),
+                mock(ThinkEngineContext.class),
+                process,
+                /*maxIters*/ 6,
+                "default:fast", /*maxCorrections*/
+                2,
+                List.<SteerMessage>of(),
+                SKILL_TOOLS,
+                attachments);
         return new ActionLoopResultHolder(result, attachments);
     }
 
     private record ActionLoopResultHolder(
-            StructuredActionEngine.ActionLoopResult result,
-            AttachedUserMessageComposer.Context attachments) {}
+            StructuredActionEngine.ActionLoopResult result, AttachedUserMessageComposer.Context attachments) {}
 
     @Test
     void extensionRound_keepsTheTurnsSkillTools() {
-        when(judgeService.judge(any())).thenReturn(
-                ActionLoopJudgeService.Judgment.extend("still working"));
+        when(judgeService.judge(any())).thenReturn(ActionLoopJudgeService.Judgment.extend("still working"));
         engine.scriptRounds(2);
 
         run();
@@ -94,8 +98,7 @@ class StructuredActionEngineJudgeExtensionTest {
 
     @Test
     void extensionRound_keepsTheAttachmentContext() {
-        when(judgeService.judge(any())).thenReturn(
-                ActionLoopJudgeService.Judgment.extend("still working"));
+        when(judgeService.judge(any())).thenReturn(ActionLoopJudgeService.Judgment.extend("still working"));
         engine.scriptRounds(2);
 
         ActionLoopResultHolder run = run();
@@ -107,8 +110,7 @@ class StructuredActionEngineJudgeExtensionTest {
 
     @Test
     void severalExtensions_allCarryTheSurfaceForward() {
-        when(judgeService.judge(any())).thenReturn(
-                ActionLoopJudgeService.Judgment.extend("still working"));
+        when(judgeService.judge(any())).thenReturn(ActionLoopJudgeService.Judgment.extend("still working"));
         engine.scriptRounds(4);
 
         run();
@@ -122,15 +124,13 @@ class StructuredActionEngineJudgeExtensionTest {
 
     @Test
     void extensionRound_getsTheShorterBudgetAndTheSameDeadline() {
-        when(judgeService.judge(any())).thenReturn(
-                ActionLoopJudgeService.Judgment.extend("still working"));
+        when(judgeService.judge(any())).thenReturn(ActionLoopJudgeService.Judgment.extend("still working"));
         engine.scriptRounds(2);
 
         run();
 
         assertThat(engine.calls.get(0).maxIters()).isEqualTo(6);
-        assertThat(engine.calls.get(1).maxIters())
-                .isEqualTo(ActionLoopJudgeHelpers.JUDGE_EXTENSION_ITERS);
+        assertThat(engine.calls.get(1).maxIters()).isEqualTo(ActionLoopJudgeHelpers.JUDGE_EXTENSION_ITERS);
         assertThat(engine.calls.get(1).deadlineMs())
                 .as("one wallclock for the whole turn, not one per round")
                 .isEqualTo(engine.calls.get(0).deadlineMs());
@@ -138,8 +138,8 @@ class StructuredActionEngineJudgeExtensionTest {
 
     @Test
     void judgeSynthesises_noExtensionRoundRuns() {
-        when(judgeService.judge(any())).thenReturn(
-                ActionLoopJudgeService.Judgment.synthesize("here you go", "gathered enough"));
+        when(judgeService.judge(any()))
+                .thenReturn(ActionLoopJudgeService.Judgment.synthesize("here you go", "gathered enough"));
         // Round 1 must end on max-iters — that is the only thing that
         // consults the judge at all.
         engine.scriptRounds(2);
@@ -169,8 +169,7 @@ class StructuredActionEngineJudgeExtensionTest {
         private int roundsBeforeTerminal = 1;
 
         RecordingEngine(ActionLoopJudgeService judgeService) {
-            super(null, null, null, null, null, judgeService,
-                    mock(ThinkProcessService.class), null, null);
+            super(null, null, null, null, null, judgeService, mock(ThinkProcessService.class), null, null);
         }
 
         void scriptRounds(int rounds) {
@@ -197,21 +196,63 @@ class StructuredActionEngineJudgeExtensionTest {
             return ActionLoopResult.fallback("partial", "max-iters", null, 3);
         }
 
-        @Override public String name() { return "recording-engine"; }
-        @Override public String title() { return "Recording Engine"; }
-        @Override public String description() { return "test"; }
-        @Override public String version() { return "1.0.0"; }
-        @Override public void start(ThinkProcessDocument p, ThinkEngineContext c) { }
-        @Override public void resume(ThinkProcessDocument p, ThinkEngineContext c) { }
-        @Override public void suspend(ThinkProcessDocument p, ThinkEngineContext c) { }
-        @Override public void steer(ThinkProcessDocument p, ThinkEngineContext c, SteerMessage m) { }
-        @Override public void stop(ThinkProcessDocument p, ThinkEngineContext c) { }
+        @Override
+        public String name() {
+            return "recording-engine";
+        }
 
-        @Override protected String actionToolName() { return "test_action"; }
-        @Override protected String actionToolDescription() { return "test"; }
-        @Override protected Map<String, Object> actionToolSchema() { return Map.of(); }
-        @Override protected Set<String> supportedActionTypes() { return Set.of(); }
-        @Override protected ActionTurnOutcome handleAction(
+        @Override
+        public String title() {
+            return "Recording Engine";
+        }
+
+        @Override
+        public String description() {
+            return "test";
+        }
+
+        @Override
+        public String version() {
+            return "1.0.0";
+        }
+
+        @Override
+        public void start(ThinkProcessDocument p, ThinkEngineContext c) {}
+
+        @Override
+        public void resume(ThinkProcessDocument p, ThinkEngineContext c) {}
+
+        @Override
+        public void suspend(ThinkProcessDocument p, ThinkEngineContext c) {}
+
+        @Override
+        public void steer(ThinkProcessDocument p, ThinkEngineContext c, SteerMessage m) {}
+
+        @Override
+        public void stop(ThinkProcessDocument p, ThinkEngineContext c) {}
+
+        @Override
+        protected String actionToolName() {
+            return "test_action";
+        }
+
+        @Override
+        protected String actionToolDescription() {
+            return "test";
+        }
+
+        @Override
+        protected Map<String, Object> actionToolSchema() {
+            return Map.of();
+        }
+
+        @Override
+        protected Set<String> supportedActionTypes() {
+            return Set.of();
+        }
+
+        @Override
+        protected ActionTurnOutcome handleAction(
                 EngineAction action, ThinkProcessDocument process, ThinkEngineContext ctx) {
             return null;
         }

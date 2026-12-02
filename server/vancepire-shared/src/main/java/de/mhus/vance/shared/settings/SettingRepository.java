@@ -24,6 +24,5 @@ interface SettingRepository extends MongoRepository<SettingDocument, String> {
     void deleteByTenantIdAndReferenceTypeAndReferenceIdAndKey(
             String tenantId, String referenceType, String referenceId, String key);
 
-    long deleteByTenantIdAndReferenceTypeAndReferenceId(
-            String tenantId, String referenceType, String referenceId);
+    long deleteByTenantIdAndReferenceTypeAndReferenceId(String tenantId, String referenceType, String referenceId);
 }

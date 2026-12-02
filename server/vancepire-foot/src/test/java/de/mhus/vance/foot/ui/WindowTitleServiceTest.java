@@ -62,8 +62,7 @@ class WindowTitleServiceTest {
     @Test
     void customFormat_expandsAllPlaceholders() {
         Capture cap = new Capture();
-        WindowTitleService svc = svc(cap,
-                "{glyph} {session} · {connection} · {ide}", true, true);
+        WindowTitleService svc = svc(cap, "{glyph} {session} · {connection} · {ide}", true, true);
         svc.setConnection("acme");
         svc.setSession("project-x");
 
@@ -75,8 +74,7 @@ class WindowTitleServiceTest {
     @Test
     void customFormat_emptyIdePlaceholder_expandsToEmpty() {
         Capture cap = new Capture();
-        WindowTitleService svc = svc(cap,
-                "{glyph} {session}{ide}", true, true);
+        WindowTitleService svc = svc(cap, "{glyph} {session}{ide}", true, true);
         svc.setConnection("acme");
         svc.setSession("project-x");
 
@@ -165,12 +163,11 @@ class WindowTitleServiceTest {
 
         svc.reset();
 
-        assertThat(cap.last())
-                .startsWith(WindowTitleService.OSC_PREFIX)
-                .endsWith(WindowTitleService.OSC_TERMINATOR);
-        String body = cap.last().substring(
-                WindowTitleService.OSC_PREFIX.length(),
-                cap.last().length() - WindowTitleService.OSC_TERMINATOR.length());
+        assertThat(cap.last()).startsWith(WindowTitleService.OSC_PREFIX).endsWith(WindowTitleService.OSC_TERMINATOR);
+        String body = cap.last()
+                .substring(
+                        WindowTitleService.OSC_PREFIX.length(),
+                        cap.last().length() - WindowTitleService.OSC_TERMINATOR.length());
         assertThat(body).isEmpty();
     }
 
@@ -192,18 +189,16 @@ class WindowTitleServiceTest {
         return svc(cap, new BusyIndicator(), configEnabled, tty);
     }
 
-    private static WindowTitleService svc(Capture cap, BusyIndicator busy,
-                                          boolean configEnabled, boolean tty) {
+    private static WindowTitleService svc(Capture cap, BusyIndicator busy, boolean configEnabled, boolean tty) {
         return svc(cap, busy, null, configEnabled, tty);
     }
 
-    private static WindowTitleService svc(Capture cap, String format,
-                                          boolean configEnabled, boolean tty) {
+    private static WindowTitleService svc(Capture cap, String format, boolean configEnabled, boolean tty) {
         return svc(cap, new BusyIndicator(), format, configEnabled, tty);
     }
 
-    private static WindowTitleService svc(Capture cap, BusyIndicator busy, String format,
-                                          boolean configEnabled, boolean tty) {
+    private static WindowTitleService svc(
+            Capture cap, BusyIndicator busy, String format, boolean configEnabled, boolean tty) {
         FootConfig cfg = new FootConfig();
         cfg.getUi().getWindowTitle().setEnabled(configEnabled);
         if (format != null) {
@@ -214,9 +209,11 @@ class WindowTitleServiceTest {
 
     private static final class Capture {
         final List<String> events = new ArrayList<>();
+
         void record(String escape) {
             events.add(escape);
         }
+
         String last() {
             return events.get(events.size() - 1);
         }

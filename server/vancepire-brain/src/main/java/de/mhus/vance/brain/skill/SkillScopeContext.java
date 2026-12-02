@@ -10,12 +10,9 @@ import org.jspecify.annotations.Nullable;
  * bundled lookups via {@link BundledSkillRegistry} directly).
  */
 public record SkillScopeContext(
-        String tenantId,
-        @Nullable String userId,
-        @Nullable String projectId) {
+        String tenantId, @Nullable String userId, @Nullable String projectId) {
 
-    public static SkillScopeContext of(
-            String tenantId, @Nullable String userId, @Nullable String projectId) {
+    public static SkillScopeContext of(String tenantId, @Nullable String userId, @Nullable String projectId) {
         return new SkillScopeContext(tenantId, userId, projectId);
     }
 }

@@ -10,9 +10,11 @@ import org.springframework.data.mongodb.repository.MongoRepository;
  */
 interface StorageDataRepository extends MongoRepository<StorageData, String> {
 
-    @Nullable StorageData findByUuidAndIndex(String uuid, int index);
+    @Nullable
+    StorageData findByUuidAndIndex(String uuid, int index);
 
-    @Nullable StorageData findByUuidAndIsFinalTrue(String uuid);
+    @Nullable
+    StorageData findByUuidAndIsFinalTrue(String uuid);
 
     void deleteByUuid(String uuid);
 

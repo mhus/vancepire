@@ -1,12 +1,9 @@
 package de.mhus.vance.shared.session.exchange;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 import de.mhus.vance.api.chat.ChatRole;
 import de.mhus.vance.api.session.SessionMetadataPatchRequest;
-import de.mhus.vance.api.ws.Profiles;
 import de.mhus.vance.api.thinkprocess.PromptMode;
+import de.mhus.vance.api.ws.Profiles;
 import de.mhus.vance.shared.chat.ChatMessageDocument;
 import de.mhus.vance.shared.chat.ChatMessageService;
 import de.mhus.vance.shared.llmtrace.LlmTraceDocument;
@@ -40,12 +37,14 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Reads and writes whole sessions across the shared persistence layer.
@@ -127,8 +126,7 @@ public class SessionExchangeService {
             prakRuns.addAll(prakRunService.listByProcess(tenant, pid, PrakRunService.MAX_LIST_LIMIT));
         }
 
-        return new SessionExportEmitter.ExportData(
-                session, processes, chat, memory, traces, marvinNodes, prakRuns);
+        return new SessionExportEmitter.ExportData(session, processes, chat, memory, traces, marvinNodes, prakRuns);
     }
 
     /**
@@ -145,8 +143,8 @@ public class SessionExchangeService {
      * The Brain endpoint uses this so {@code Instant} serialisation
      * matches the rest of its REST surface.
      */
-    public void write(OutputStream out, ObjectMapper callerMapper,
-            SessionExportEmitter.ExportData data) throws IOException {
+    public void write(OutputStream out, ObjectMapper callerMapper, SessionExportEmitter.ExportData data)
+            throws IOException {
         SessionExportEmitter.write(out, callerMapper, data);
     }
 
@@ -160,23 +158,24 @@ public class SessionExchangeService {
     public ImportResult importSession(InputStream in, ImportRequest req) throws IOException {
         List<JsonNode> rows = readRows(in);
         ImportFormat fmt = req.format() == ImportFormat.AUTO ? detectFormat(rows) : req.format();
-        ParsedImport parsed = switch (fmt) {
-            case VANCE -> VanceExportParser.parse(mapper, rows);
-            case CLAUDE -> ClaudeExportParser.parse(mapper, rows);
-            case AUTO -> throw new IllegalStateException("format resolved to AUTO");
-        };
+        ParsedImport parsed =
+                switch (fmt) {
+                    case VANCE -> VanceExportParser.parse(mapper, rows);
+                    case CLAUDE -> ClaudeExportParser.parse(mapper, rows);
+                    case AUTO -> throw new IllegalStateException("format resolved to AUTO");
+                };
 
         // 1) Fresh session.
         String displayName = firstNonBlank(req.displayName(), parsed.displayName());
         String profile = firstNonBlankOr(parsed.profile(), Profiles.WEB);
         SessionDocument session = sessionService.create(
-                req.tenantId(), req.userId(), req.projectId(), displayName,
-                profile, "", "import", false);
+                req.tenantId(), req.userId(), req.projectId(), displayName, profile, "", "import", false);
         String sessionId = session.getSessionId();
 
         String title = firstNonBlank(req.title(), parsed.title());
         if (title != null) {
-            sessionService.patchMetadata(sessionId,
+            sessionService.patchMetadata(
+                    sessionId,
                     SessionMetadataPatchRequest.builder().title(title).build());
         }
 
@@ -184,12 +183,25 @@ public class SessionExchangeService {
         //    so ensureChatProcess reuses it on connect and history replays.
         ChatProcessSpec spec = parsed.chatProcess() != null ? parsed.chatProcess() : synthSpec(req);
         ThinkProcessDocument proc = thinkProcessService.create(
-                req.tenantId(), req.projectId(), sessionId, CHAT_PROCESS_NAME,
-                spec.engine(), spec.thinkEngineVersion(), null, null, null,
-                spec.engineParams(), spec.recipeName(), spec.promptOverride(),
-                spec.promptOverrideAppend(), spec.promptMode(), null,
-                spec.allowedToolsOverride(), null,
-                spec.skillNames().isEmpty() ? null : spec.skillNames(), null);
+                req.tenantId(),
+                req.projectId(),
+                sessionId,
+                CHAT_PROCESS_NAME,
+                spec.engine(),
+                spec.thinkEngineVersion(),
+                null,
+                null,
+                null,
+                spec.engineParams(),
+                spec.recipeName(),
+                spec.promptOverride(),
+                spec.promptOverrideAppend(),
+                spec.promptMode(),
+                null,
+                spec.allowedToolsOverride(),
+                null,
+                spec.skillNames().isEmpty() ? null : spec.skillNames(),
+                null);
         String chatProcId = proc.getId();
         sessionService.setChatProcessId(sessionId, chatProcId);
         sessionService.markBootstrapped(sessionId);
@@ -198,9 +210,8 @@ public class SessionExchangeService {
         Map<String, String> msgIdMap = insertTurns(req.tenantId(), sessionId, chatProcId, parsed.turns());
 
         // 4) Memories (VANCE only) + rebind sourceRefs / supersede / archived links.
-        Map<String, String> memIdMap = insertMemories(
-                req.tenantId(), req.projectId(), sessionId, chatProcId,
-                parsed.memories(), msgIdMap);
+        Map<String, String> memIdMap =
+                insertMemories(req.tenantId(), req.projectId(), sessionId, chatProcId, parsed.memories(), msgIdMap);
         rebindArchived(parsed.turns(), msgIdMap, memIdMap);
         int memoryCount = parsed.memories().size();
 
@@ -213,19 +224,25 @@ public class SessionExchangeService {
         // 6) Denormalised chat preview (insertCopies is deliberately silent).
         seedPreview(sessionId, parsed.turns());
 
-        log.info("Imported {} session sessionId='{}' tenant='{}' project='{}' messages={} memories={}",
-                fmt, sessionId, req.tenantId(), req.projectId(), parsed.turns().size(), memoryCount);
+        log.info(
+                "Imported {} session sessionId='{}' tenant='{}' project='{}' messages={} memories={}",
+                fmt,
+                sessionId,
+                req.tenantId(),
+                req.projectId(),
+                parsed.turns().size(),
+                memoryCount);
         return new ImportResult(sessionId, parsed.turns().size(), memoryCount, fmt.name(), title);
     }
 
     private ChatProcessSpec synthSpec(ImportRequest req) {
         String engine = firstNonBlankOr(req.engine(), DEFAULT_ENGINE);
-        return new ChatProcessSpec(engine, null, req.recipe(), new LinkedHashMap<>(),
-                null, null, PromptMode.APPEND, null, List.of());
+        return new ChatProcessSpec(
+                engine, null, req.recipe(), new LinkedHashMap<>(), null, null, PromptMode.APPEND, null, List.of());
     }
 
-    private Map<String, String> insertTurns(String tenant, String sessionId,
-            String chatProcId, List<ImportedTurn> turns) {
+    private Map<String, String> insertTurns(
+            String tenant, String sessionId, String chatProcId, List<ImportedTurn> turns) {
         if (turns.isEmpty()) return Map.of();
         List<ChatMessageDocument> copies = new ArrayList<>(turns.size());
         for (ImportedTurn t : turns) {
@@ -236,7 +253,7 @@ public class SessionExchangeService {
                     .role(t.role())
                     .content(t.content())
                     .thinking(t.thinking())
-                    .archivedInMemoryId(null)  // rebound after memories exist
+                    .archivedInMemoryId(null) // rebound after memories exist
                     .tags(new LinkedHashSet<>(t.tags()))
                     .meta(new LinkedHashMap<>(t.meta()))
                     .createdAt(t.at())
@@ -252,8 +269,13 @@ public class SessionExchangeService {
         return map;
     }
 
-    private Map<String, String> insertMemories(String tenant, String projectId, String sessionId,
-            String chatProcId, List<ImportedMemory> memories, Map<String, String> msgIdMap) {
+    private Map<String, String> insertMemories(
+            String tenant,
+            String projectId,
+            String sessionId,
+            String chatProcId,
+            List<ImportedMemory> memories,
+            Map<String, String> msgIdMap) {
         if (memories.isEmpty()) return Map.of();
         List<MemoryDocument> copies = new ArrayList<>(memories.size());
         for (ImportedMemory m : memories) {
@@ -304,8 +326,7 @@ public class SessionExchangeService {
      * each), so compacted turns stay archived and aren't double-replayed
      * alongside their summary memory.
      */
-    private void rebindArchived(List<ImportedTurn> turns,
-            Map<String, String> msgIdMap, Map<String, String> memIdMap) {
+    private void rebindArchived(List<ImportedTurn> turns, Map<String, String> msgIdMap, Map<String, String> memIdMap) {
         if (memIdMap.isEmpty()) return;
         Map<String, List<String>> byMemory = new LinkedHashMap<>();
         for (ImportedTurn t : turns) {
@@ -322,8 +343,8 @@ public class SessionExchangeService {
         }
     }
 
-    private void seedTranscriptMemory(String tenant, String projectId, String sessionId,
-            String chatProcId, List<ImportedTurn> turns) {
+    private void seedTranscriptMemory(
+            String tenant, String projectId, String sessionId, String chatProcId, List<ImportedTurn> turns) {
         StringBuilder sb = new StringBuilder();
         for (ImportedTurn t : turns) {
             sb.append(t.role().name()).append(": ").append(t.content()).append("\n\n");
@@ -357,8 +378,7 @@ public class SessionExchangeService {
 
     private List<JsonNode> readRows(InputStream in) throws IOException {
         List<JsonNode> rows = new ArrayList<>();
-        try (BufferedReader br = new BufferedReader(
-                new InputStreamReader(in, StandardCharsets.UTF_8))) {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             String line;
             while ((line = br.readLine()) != null) {
                 if (line.isBlank()) continue;
@@ -385,8 +405,7 @@ public class SessionExchangeService {
             }
         }
         if (sawClaude) return ImportFormat.CLAUDE;
-        throw new IllegalArgumentException(
-                "Could not detect session format (no session_meta / user / assistant rows)");
+        throw new IllegalArgumentException("Could not detect session format (no session_meta / user / assistant rows)");
     }
 
     private static @Nullable String firstNonBlank(@Nullable String a, @Nullable String b) {

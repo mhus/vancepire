@@ -54,12 +54,19 @@ public class SourceConfigDocumentListener {
                 } else {
                     cache.evict(event.tenantId(), event.projectId());
                 }
-                log.debug("SourceConfig: evicted {} for '{}/{}' after change to '{}'",
+                log.debug(
+                        "SourceConfig: evicted {} for '{}/{}' after change to '{}'",
                         cache.getClass().getSimpleName(),
-                        event.tenantId(), event.projectId(), path);
+                        event.tenantId(),
+                        event.projectId(),
+                        path);
             } catch (RuntimeException ex) {
-                log.warn("SourceConfig: evict failed for '{}' on '{}/{}': {}",
-                        path, event.tenantId(), event.projectId(), ex.toString());
+                log.warn(
+                        "SourceConfig: evict failed for '{}' on '{}/{}': {}",
+                        path,
+                        event.tenantId(),
+                        event.projectId(),
+                        ex.toString());
             }
         }
     }

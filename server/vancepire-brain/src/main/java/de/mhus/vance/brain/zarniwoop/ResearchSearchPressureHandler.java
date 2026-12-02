@@ -32,26 +32,22 @@ import org.springframework.stereotype.Component;
 public class ResearchSearchPressureHandler implements TurnContextHandler {
 
     /** Wire names of the research search tools that count toward the budget. */
-    private static final Set<String> RESEARCH_TOOLS = Set.of(
-            "research_search",
-            "research_investigate",
-            "research_rich",
-            "research_search_expert");
+    private static final Set<String> RESEARCH_TOOLS =
+            Set.of("research_search", "research_investigate", "research_rich", "research_search_expert");
 
     /** First (gentle) nudge at this many searches; strong nudge at the second. */
     private static final int SOFT_THRESHOLD = 6;
+
     private static final int STRONG_THRESHOLD = 12;
 
     @Override
-    public List<ChatMessage> apply(
-            List<ChatMessage> messages, ThinkEngineContext ctx, ThinkProcessDocument process) {
+    public List<ChatMessage> apply(List<ChatMessage> messages, ThinkEngineContext ctx, ThinkProcessDocument process) {
         int count = countResearchResults(messages);
         String note = pressureNote(count);
         if (note == null) {
             return messages;
         }
-        log.trace("ResearchSearchPressure id='{}' count={} injecting nudge",
-                process.getId(), count);
+        log.trace("ResearchSearchPressure id='{}' count={} injecting nudge", process.getId(), count);
         // Ephemeral request-only augmentation — never mutate the canonical
         // conversation, so the nudge does not accumulate across iterations.
         List<ChatMessage> augmented = new ArrayList<>(messages);

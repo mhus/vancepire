@@ -3,11 +3,11 @@ package de.mhus.vance.foot.command;
 import de.mhus.vance.api.inbox.AnswerOutcome;
 import de.mhus.vance.api.inbox.InboxAnswerRequest;
 import de.mhus.vance.api.inbox.InboxDelegateRequest;
-import de.mhus.vance.api.inbox.MaximegalonDto;
 import de.mhus.vance.api.inbox.InboxItemIdRequest;
-import de.mhus.vance.api.inbox.MaximegalonStatus;
 import de.mhus.vance.api.inbox.InboxListRequest;
 import de.mhus.vance.api.inbox.InboxListResponse;
+import de.mhus.vance.api.inbox.MaximegalonDto;
+import de.mhus.vance.api.inbox.MaximegalonStatus;
 import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.foot.connection.ConnectionService;
 import de.mhus.vance.foot.ui.ChatTerminal;
@@ -83,8 +83,7 @@ public class InboxCommand implements SlashCommand {
 
     @Override
     public String description() {
-        return "Inbox: list, show, answer, archive, dismiss, delegate. "
-                + "/inbox help for syntax.";
+        return "Inbox: list, show, answer, archive, dismiss, delegate. " + "/inbox help for syntax.";
     }
 
     @Override
@@ -130,21 +129,18 @@ public class InboxCommand implements SlashCommand {
         InboxListRequest req = InboxListRequest.builder()
                 .status(all ? null : MaximegalonStatus.PENDING)
                 .build();
-        InboxListResponse response = connection.request(
-                MessageType.INBOX_LIST,
-                req,
-                InboxListResponse.class,
-                Duration.ofSeconds(10));
-        if (response == null || response.getItems() == null || response.getItems().isEmpty()) {
-            terminal.info(all
-                    ? "Your inbox is empty."
-                    : "No pending items. (use /inbox --all to see archived too)");
+        InboxListResponse response =
+                connection.request(MessageType.INBOX_LIST, req, InboxListResponse.class, Duration.ofSeconds(10));
+        if (response == null
+                || response.getItems() == null
+                || response.getItems().isEmpty()) {
+            terminal.info(all ? "Your inbox is empty." : "No pending items. (use /inbox --all to see archived too)");
             return;
         }
-        terminal.info(String.format("%-24s %-10s %-12s %-7s %s",
-                "ID", "STATUS", "TYPE", "CRIT", "TITLE"));
+        terminal.info(String.format("%-24s %-10s %-12s %-7s %s", "ID", "STATUS", "TYPE", "CRIT", "TITLE"));
         for (MaximegalonDto item : response.getItems()) {
-            terminal.info(String.format("%-24s %-10s %-12s %-7s %s",
+            terminal.info(String.format(
+                    "%-24s %-10s %-12s %-7s %s",
                     Objects.toString(item.getId(), ""),
                     Objects.toString(item.getStatus(), ""),
                     Objects.toString(item.getType(), ""),
@@ -177,8 +173,7 @@ public class InboxCommand implements SlashCommand {
     private void renderItem(MaximegalonDto item) {
         terminal.info("─── Inbox item ───");
         terminal.info("  id          " + item.getId());
-        terminal.info("  type        " + item.getType()
-                + (item.isRequiresAction() ? " (ask)" : " (output)"));
+        terminal.info("  type        " + item.getType() + (item.isRequiresAction() ? " (ask)" : " (output)"));
         terminal.info("  criticality " + item.getCriticality());
         terminal.info("  status      " + item.getStatus());
         terminal.info("  from        " + item.getOriginatorUserId());
@@ -199,8 +194,7 @@ public class InboxCommand implements SlashCommand {
         if (item.getPayload() != null && !item.getPayload().isEmpty()) {
             terminal.info("  payload");
             for (Map.Entry<String, Object> e : item.getPayload().entrySet()) {
-                terminal.info("    " + e.getKey() + " = "
-                        + truncate(String.valueOf(e.getValue()), 200));
+                terminal.info("    " + e.getKey() + " = " + truncate(String.valueOf(e.getValue()), 200));
             }
         }
         if (item.getAnswer() != null) {
@@ -208,8 +202,8 @@ public class InboxCommand implements SlashCommand {
                     + Objects.toString(item.getAnswer().getOutcome(), "")
                     + (item.getAnswer().getValue() == null
                             ? ""
-                            : "  value=" + truncate(
-                                    String.valueOf(item.getAnswer().getValue()), 100))
+                            : "  value="
+                                    + truncate(String.valueOf(item.getAnswer().getValue()), 100))
                     + (item.getAnswer().getReason() == null
                             ? ""
                             : "  reason=" + truncate(item.getAnswer().getReason(), 100))
@@ -248,8 +242,8 @@ public class InboxCommand implements SlashCommand {
                     try {
                         outcome = AnswerOutcome.valueOf(token.toUpperCase());
                     } catch (IllegalArgumentException e) {
-                        terminal.error("Unknown outcome: " + token
-                                + " — use DECIDED, INSUFFICIENT_INFO, or UNDECIDABLE.");
+                        terminal.error(
+                                "Unknown outcome: " + token + " — use DECIDED, INSUFFICIENT_INFO, or UNDECIDABLE.");
                         return;
                     }
                     i += 2;
@@ -315,8 +309,7 @@ public class InboxCommand implements SlashCommand {
                         return;
                     }
                     if (valueJson != null) {
-                        terminal.error(arg + " conflicts with a previously set "
-                                + "--value/--text/shortcut");
+                        terminal.error(arg + " conflicts with a previously set " + "--value/--text/shortcut");
                         return;
                     }
                     valueJson = json.writeValueAsString(shortcut);
@@ -338,8 +331,7 @@ public class InboxCommand implements SlashCommand {
             terminal.error("--outcome DECIDED requires --value <json-object>");
             return;
         }
-        if ((outcome == AnswerOutcome.INSUFFICIENT_INFO
-                || outcome == AnswerOutcome.UNDECIDABLE)
+        if ((outcome == AnswerOutcome.INSUFFICIENT_INFO || outcome == AnswerOutcome.UNDECIDABLE)
                 && (reason == null || reason.isBlank())) {
             terminal.error("--outcome " + outcome + " requires --reason <text>");
             return;
@@ -363,9 +355,11 @@ public class InboxCommand implements SlashCommand {
             return;
         }
         String id = rest.get(0);
-        connection.request(MessageType.INBOX_ARCHIVE,
+        connection.request(
+                MessageType.INBOX_ARCHIVE,
                 InboxItemIdRequest.builder().itemId(id).build(),
-                Void.class, WS_TIMEOUT);
+                Void.class,
+                WS_TIMEOUT);
         terminal.info("Archived " + tailId(id) + ".");
     }
 
@@ -375,9 +369,11 @@ public class InboxCommand implements SlashCommand {
             return;
         }
         String id = rest.get(0);
-        connection.request(MessageType.INBOX_DISMISS,
+        connection.request(
+                MessageType.INBOX_DISMISS,
                 InboxItemIdRequest.builder().itemId(id).build(),
-                Void.class, WS_TIMEOUT);
+                Void.class,
+                WS_TIMEOUT);
         terminal.info("Dismissed " + tailId(id) + ".");
     }
 
@@ -388,16 +384,16 @@ public class InboxCommand implements SlashCommand {
         }
         String id = rest.get(0);
         String toUserId = rest.get(1);
-        @Nullable String note = rest.size() > 2
-                ? String.join(" ", rest.subList(2, rest.size()))
-                : null;
-        connection.request(MessageType.INBOX_DELEGATE,
+        @Nullable String note = rest.size() > 2 ? String.join(" ", rest.subList(2, rest.size())) : null;
+        connection.request(
+                MessageType.INBOX_DELEGATE,
                 InboxDelegateRequest.builder()
                         .itemId(id)
                         .toUserId(toUserId)
                         .note(note)
                         .build(),
-                Void.class, WS_TIMEOUT);
+                Void.class,
+                WS_TIMEOUT);
         terminal.info("Delegated " + tailId(id) + " → " + toUserId + ".");
     }
 

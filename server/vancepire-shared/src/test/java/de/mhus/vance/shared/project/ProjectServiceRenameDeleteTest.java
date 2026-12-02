@@ -31,8 +31,8 @@ class ProjectServiceRenameDeleteTest {
     @SuppressWarnings("unchecked")
     private final ObjectProvider<PermissionService> permissions = mock(ObjectProvider.class);
 
-    private final ProjectService service = new ProjectService(
-            repository, mongoTemplate, auditService, megadodoService, permissions);
+    private final ProjectService service =
+            new ProjectService(repository, mongoTemplate, auditService, megadodoService, permissions);
 
     @Test
     void rename_refuses_systemProjects() {
@@ -45,8 +45,7 @@ class ProjectServiceRenameDeleteTest {
 
     @Test
     void rename_refuses_theReservedPrefix() {
-        when(repository.findByTenantIdAndName("acme", "p1"))
-                .thenReturn(Optional.of(project("p1", ProjectKind.NORMAL)));
+        when(repository.findByTenantIdAndName("acme", "p1")).thenReturn(Optional.of(project("p1", ProjectKind.NORMAL)));
 
         assertThatThrownBy(() -> service.rename("acme", "p1", "_sneaky"))
                 .isInstanceOf(ProjectService.ReservedProjectNameException.class);
@@ -54,8 +53,7 @@ class ProjectServiceRenameDeleteTest {
 
     @Test
     void rename_refuses_aTakenName() {
-        when(repository.findByTenantIdAndName("acme", "p1"))
-                .thenReturn(Optional.of(project("p1", ProjectKind.NORMAL)));
+        when(repository.findByTenantIdAndName("acme", "p1")).thenReturn(Optional.of(project("p1", ProjectKind.NORMAL)));
         when(repository.existsByTenantIdAndName("acme", "p2")).thenReturn(true);
 
         assertThatThrownBy(() -> service.rename("acme", "p1", "p2"))
@@ -64,8 +62,7 @@ class ProjectServiceRenameDeleteTest {
 
     @Test
     void rename_refuses_aNameThatWouldEscapeTheWorkspaceRoot() {
-        when(repository.findByTenantIdAndName("acme", "p1"))
-                .thenReturn(Optional.of(project("p1", ProjectKind.NORMAL)));
+        when(repository.findByTenantIdAndName("acme", "p1")).thenReturn(Optional.of(project("p1", ProjectKind.NORMAL)));
 
         // The name becomes a path segment: <root>/<tenant>/<project>.
         assertThatThrownBy(() -> service.rename("acme", "p1", "../../etc"))
@@ -75,8 +72,7 @@ class ProjectServiceRenameDeleteTest {
 
     @Test
     void rename_refuses_aNameWithASlash() {
-        when(repository.findByTenantIdAndName("acme", "p1"))
-                .thenReturn(Optional.of(project("p1", ProjectKind.NORMAL)));
+        when(repository.findByTenantIdAndName("acme", "p1")).thenReturn(Optional.of(project("p1", ProjectKind.NORMAL)));
 
         assertThatThrownBy(() -> service.rename("acme", "p1", "team/p2"))
                 .isInstanceOf(ProjectService.ReservedProjectNameException.class);

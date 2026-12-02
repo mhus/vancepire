@@ -44,5 +44,4 @@ public record EngineBundledConfig(
         @Nullable String promptOverride,
         PromptMode promptMode,
         @Nullable String dataRelayCorrection,
-        @Nullable Set<String> allowedTools) {
-}
+        @Nullable Set<String> allowedTools) {}

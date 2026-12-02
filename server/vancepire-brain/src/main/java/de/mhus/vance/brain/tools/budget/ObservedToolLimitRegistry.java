@@ -79,10 +79,13 @@ public class ObservedToolLimitRegistry {
         if (modelLabel == null || modelLabel.isBlank()) return OptionalInt.empty();
         OptionalInt parsed = ToolLimitError.parseLimit(errorText);
         if (parsed.isEmpty()) {
-            log.error("Tool-surface: endpoint '{}' rejected {} tool schemas as too many, but the "
+            log.error(
+                    "Tool-surface: endpoint '{}' rejected {} tool schemas as too many, but the "
                             + "message carries no limit — set 'maxTools:' in the model document "
                             + "(or the provider's _provider.yaml) to fix this permanently. Message: {}",
-                    modelLabel, requestedCount, abbreviate(errorText));
+                    modelLabel,
+                    requestedCount,
+                    abbreviate(errorText));
             return OptionalInt.empty();
         }
         int limit = parsed.getAsInt();
@@ -107,10 +110,14 @@ public class ObservedToolLimitRegistry {
             return OptionalInt.of(effective);
         }
         version.incrementAndGet();
-        log.warn("Tool-surface: endpoint '{}' enforces maxTools={} but received {} schemas — "
+        log.warn(
+                "Tool-surface: endpoint '{}' enforces maxTools={} but received {} schemas — "
                         + "learned the limit for this server; the durable fix is 'maxTools: {}' in "
                         + "the model document (or the provider's _provider.yaml)",
-                modelLabel, limit, requestedCount, limit);
+                modelLabel,
+                limit,
+                requestedCount,
+                limit);
         return OptionalInt.of(limit);
     }
 
@@ -157,16 +164,19 @@ public class ObservedToolLimitRegistry {
      * rather than stored, because a wrong value here is permanent for the
      * life of the server.
      */
-    private static boolean plausible(
-            int limit, int requestedCount, String modelLabel, String errorText) {
+    private static boolean plausible(int limit, int requestedCount, String modelLabel, String errorText) {
         if (limit >= MIN_PLAUSIBLE_LIMIT && (requestedCount <= 0 || limit < requestedCount)) {
             return true;
         }
-        log.error("Tool-surface: endpoint '{}' rejected {} tool schemas and the message names "
+        log.error(
+                "Tool-surface: endpoint '{}' rejected {} tool schemas and the message names "
                         + "maximum length {} — not believable as a tools cap, ignoring it. Set "
                         + "'maxTools:' in the model document (or the provider's _provider.yaml) "
                         + "to fix this permanently. Message: {}",
-                modelLabel, requestedCount, limit, abbreviate(errorText));
+                modelLabel,
+                requestedCount,
+                limit,
+                abbreviate(errorText));
         return false;
     }
 

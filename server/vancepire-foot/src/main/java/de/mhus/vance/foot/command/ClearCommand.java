@@ -26,11 +26,12 @@ public class ClearCommand implements SlashCommand {
     private final FootConfig config;
     private final AutoBootstrapService autoBootstrap;
 
-    public ClearCommand(ChatTerminal terminal,
-                        ConnectionService connection,
-                        SessionService sessions,
-                        FootConfig config,
-                        AutoBootstrapService autoBootstrap) {
+    public ClearCommand(
+            ChatTerminal terminal,
+            ConnectionService connection,
+            SessionService sessions,
+            FootConfig config,
+            AutoBootstrapService autoBootstrap) {
         this.terminal = terminal;
         this.connection = connection;
         this.sessions = sessions;
@@ -62,11 +63,7 @@ public class ClearCommand implements SlashCommand {
         // The Brain only accepts session-create on connections that have
         // no bound session (SessionCreateHandler.canExecute = !hasSession).
         // /clear runs while a session IS bound, so we must unbind first.
-        connection.request(
-                MessageType.SESSION_UNBIND,
-                null,
-                Void.class,
-                Duration.ofSeconds(10));
+        connection.request(MessageType.SESSION_UNBIND, null, Void.class, Duration.ofSeconds(10));
         sessions.clear();
 
         FootConfig.Bootstrap bootstrap = config.getBootstrap();

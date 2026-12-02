@@ -25,8 +25,7 @@ interface ChatMessageRepository extends MongoRepository<ChatMessageDocument, Str
     List<ChatMessageDocument> findByTenantIdAndSessionIdAndArchivedInMemoryIdIsNull(
             String tenantId, String sessionId, Sort sort);
 
-    long deleteByTenantIdAndSessionIdAndThinkProcessId(
-            String tenantId, String sessionId, String thinkProcessId);
+    long deleteByTenantIdAndSessionIdAndThinkProcessId(String tenantId, String sessionId, String thinkProcessId);
 
     long deleteByTenantIdAndSessionId(String tenantId, String sessionId);
 }

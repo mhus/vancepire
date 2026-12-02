@@ -49,8 +49,14 @@ public record SheetDocument(
     }
 
     public static SheetDocument empty() {
-        return new SheetDocument("sheet", new ArrayList<>(), null, new ArrayList<>(),
-                new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(),
+        return new SheetDocument(
+                "sheet",
+                new ArrayList<>(),
+                null,
+                new ArrayList<>(),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
+                new LinkedHashMap<>(),
                 new LinkedHashMap<>());
     }
 }

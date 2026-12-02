@@ -51,16 +51,14 @@ class ChatMessageServiceSearchTest {
 
     @Test
     void searchQuery_blankTenantId_isRejected() {
-        assertThatThrownBy(() ->
-                new ChatMessageSearchQuery("", "p", Set.of(), null, null, 10))
+        assertThatThrownBy(() -> new ChatMessageSearchQuery("", "p", Set.of(), null, null, 10))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("tenantId");
     }
 
     @Test
     void searchQuery_blankProcessId_isRejected() {
-        assertThatThrownBy(() ->
-                new ChatMessageSearchQuery("t", "", Set.of(), null, null, 10))
+        assertThatThrownBy(() -> new ChatMessageSearchQuery("t", "", Set.of(), null, null, 10))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("thinkProcessId");
     }
@@ -101,8 +99,7 @@ class ChatMessageServiceSearchTest {
         Set<String> tags = new LinkedHashSet<>();
         tags.add("FILE_EDIT");
         tags.add("ERROR");
-        ChatMessageSearchQuery q = new ChatMessageSearchQuery(
-                "t", "p", tags, null, null, 10);
+        ChatMessageSearchQuery q = new ChatMessageSearchQuery("t", "p", tags, null, null, 10);
 
         service.search(q);
 
@@ -121,8 +118,7 @@ class ChatMessageServiceSearchTest {
     @Test
     void search_withSince_addsGteOnCreatedAt() {
         Instant since = Instant.parse("2026-05-01T00:00:00Z");
-        ChatMessageSearchQuery q = new ChatMessageSearchQuery(
-                "t", "p", Set.of(), null, since, 10);
+        ChatMessageSearchQuery q = new ChatMessageSearchQuery("t", "p", Set.of(), null, since, 10);
 
         service.search(q);
 
@@ -133,8 +129,7 @@ class ChatMessageServiceSearchTest {
 
     @Test
     void search_withText_switchesToTextQuery_andKeepsTenantPin() {
-        ChatMessageSearchQuery q = new ChatMessageSearchQuery(
-                "t", "p", Set.of(), "provider caching", null, 10);
+        ChatMessageSearchQuery q = new ChatMessageSearchQuery("t", "p", Set.of(), "provider caching", null, 10);
 
         service.search(q);
 
@@ -154,8 +149,7 @@ class ChatMessageServiceSearchTest {
 
     @Test
     void search_withMultipleProcessIds_widensInClause() {
-        service.search(ChatMessageSearchQuery.of("t", "p"),
-                Set.of("p", "child-1", "child-2"));
+        service.search(ChatMessageSearchQuery.of("t", "p"), Set.of("p", "child-1", "child-2"));
 
         Query issued = captureQuery();
         Document criteria = issued.getQueryObject();
@@ -178,8 +172,7 @@ class ChatMessageServiceSearchTest {
 
     @Test
     void search_propagatesClampedLimit_intoMongoQuery() {
-        ChatMessageSearchQuery q = new ChatMessageSearchQuery(
-                "t", "p", Set.of(), null, null, 9999);
+        ChatMessageSearchQuery q = new ChatMessageSearchQuery("t", "p", Set.of(), null, null, 9999);
 
         service.search(q);
 

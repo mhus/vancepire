@@ -85,8 +85,7 @@ public class TrustedPacksStore {
      */
     public void trust(Path globalHomeDir, Path projectDir, LoadedPack pack) {
         Document doc = load(globalHomeDir);
-        List<Entry> entries = doc.getTrustedPacks()
-                .computeIfAbsent(key(projectDir), k -> new ArrayList<>());
+        List<Entry> entries = doc.getTrustedPacks().computeIfAbsent(key(projectDir), k -> new ArrayList<>());
         String reach = pack.reachDescription();
         for (Entry e : entries) {
             if (pack.name().equals(e.getName()) && reach.equals(e.getReach())) {
@@ -112,8 +111,10 @@ public class TrustedPacksStore {
             if (doc.getTrustedPacks() == null) doc.setTrustedPacks(new LinkedHashMap<>());
             return doc;
         } catch (Exception e) {
-            log.warn("TrustedPacksStore: cannot read {} ({}) — treating every project pack "
-                    + "as untrusted", file, e.getMessage());
+            log.warn(
+                    "TrustedPacksStore: cannot read {} ({}) — treating every project pack " + "as untrusted",
+                    file,
+                    e.getMessage());
             return new Document();
         }
     }
@@ -127,8 +128,10 @@ public class TrustedPacksStore {
         } catch (IOException | RuntimeException e) {
             // A failed write costs a prompt next start; it must not take
             // down the pack that was just approved for this run.
-            log.warn("TrustedPacksStore: cannot write {} ({}) — the approval applies to "
-                    + "this run only", file, e.getMessage());
+            log.warn(
+                    "TrustedPacksStore: cannot write {} ({}) — the approval applies to " + "this run only",
+                    file,
+                    e.getMessage());
         }
     }
 

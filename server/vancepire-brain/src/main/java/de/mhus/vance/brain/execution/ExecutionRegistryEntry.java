@@ -52,24 +52,63 @@ public record ExecutionRegistryEntry(
             @Nullable Integer exitCode,
             @Nullable String stdoutPath,
             @Nullable String stderrPath) {
-        this(executionId, owner, tenantId, projectId, sessionId, processId,
-                command, dirName, startedAt, lastOutputAt, endedAt,
-                status, exitCode, stdoutPath, stderrPath, Map.of());
+        this(
+                executionId,
+                owner,
+                tenantId,
+                projectId,
+                sessionId,
+                processId,
+                command,
+                dirName,
+                startedAt,
+                lastOutputAt,
+                endedAt,
+                status,
+                exitCode,
+                stdoutPath,
+                stderrPath,
+                Map.of());
     }
 
     public ExecutionRegistryEntry withProgress(
-            Instant lastOutputAt, ExecutionStatus status,
-            @Nullable Integer exitCode, @Nullable Instant endedAt) {
+            Instant lastOutputAt, ExecutionStatus status, @Nullable Integer exitCode, @Nullable Instant endedAt) {
         return new ExecutionRegistryEntry(
-                executionId, owner, tenantId, projectId, sessionId, processId,
-                command, dirName, startedAt, lastOutputAt, endedAt,
-                status, exitCode, stdoutPath, stderrPath, labels);
+                executionId,
+                owner,
+                tenantId,
+                projectId,
+                sessionId,
+                processId,
+                command,
+                dirName,
+                startedAt,
+                lastOutputAt,
+                endedAt,
+                status,
+                exitCode,
+                stdoutPath,
+                stderrPath,
+                labels);
     }
 
     public ExecutionRegistryEntry withProcessId(String newProcessId) {
         return new ExecutionRegistryEntry(
-                executionId, owner, tenantId, projectId, sessionId, newProcessId,
-                command, dirName, startedAt, lastOutputAt, endedAt,
-                status, exitCode, stdoutPath, stderrPath, labels);
+                executionId,
+                owner,
+                tenantId,
+                projectId,
+                sessionId,
+                newProcessId,
+                command,
+                dirName,
+                startedAt,
+                lastOutputAt,
+                endedAt,
+                status,
+                exitCode,
+                stdoutPath,
+                stderrPath,
+                labels);
     }
 }

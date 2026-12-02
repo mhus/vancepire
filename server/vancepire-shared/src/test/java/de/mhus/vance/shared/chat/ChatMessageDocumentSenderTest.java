@@ -28,8 +28,11 @@ class ChatMessageDocumentSenderTest {
     @Test
     void builder_withoutSender_keepsAddressedDefaultTrue() {
         ChatMessageDocument doc = ChatMessageDocument.builder()
-                .tenantId("t").sessionId("s").thinkProcessId("p")
-                .role(ChatRole.ASSISTANT).content("hi")
+                .tenantId("t")
+                .sessionId("s")
+                .thinkProcessId("p")
+                .role(ChatRole.ASSISTANT)
+                .content("hi")
                 .build();
 
         assertThat(doc.isAddressedToAgent()).isTrue();
@@ -40,8 +43,11 @@ class ChatMessageDocumentSenderTest {
     @Test
     void builder_userTurnWithSenderIdentity_persistsAllFields() {
         ChatMessageDocument doc = ChatMessageDocument.builder()
-                .tenantId("t").sessionId("s").thinkProcessId("p")
-                .role(ChatRole.USER).content("@ai hello")
+                .tenantId("t")
+                .sessionId("s")
+                .thinkProcessId("p")
+                .role(ChatRole.USER)
+                .content("@ai hello")
                 .senderUserId("alice")
                 .senderDisplayName("Alice Smith")
                 .addressedToAgent(true)
@@ -56,9 +62,13 @@ class ChatMessageDocumentSenderTest {
     @Test
     void builder_backgroundTurn_marksAddressedFalse() {
         ChatMessageDocument doc = ChatMessageDocument.builder()
-                .tenantId("t").sessionId("s").thinkProcessId("p")
-                .role(ChatRole.USER).content("hey bob")
-                .senderUserId("alice").senderDisplayName("Alice")
+                .tenantId("t")
+                .sessionId("s")
+                .thinkProcessId("p")
+                .role(ChatRole.USER)
+                .content("hey bob")
+                .senderUserId("alice")
+                .senderDisplayName("Alice")
                 .addressedToAgent(false)
                 .build();
 

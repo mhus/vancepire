@@ -46,8 +46,12 @@ class ClientFilePathRoundTripTest {
     void tearDown() throws IOException {
         if (root != null && Files.exists(root)) {
             try (Stream<Path> walk = Files.walk(root)) {
-                walk.sorted(Comparator.reverseOrder())
-                        .forEach(p -> { try { Files.delete(p); } catch (IOException ignored) {} });
+                walk.sorted(Comparator.reverseOrder()).forEach(p -> {
+                    try {
+                        Files.delete(p);
+                    } catch (IOException ignored) {
+                    }
+                });
             }
         }
     }
@@ -69,8 +73,8 @@ class ClientFilePathRoundTripTest {
     void grepHitPath_canBeReadBack() throws IOException {
         writeFile("packages/components/src/target.ts", "export const marker = 1;\n");
 
-        Map<String, Object> hits = new ClientFileGrepTool(security).invoke(Map.of(
-                "pattern", "marker", "path", root.toString()));
+        Map<String, Object> hits =
+                new ClientFileGrepTool(security).invoke(Map.of("pattern", "marker", "path", root.toString()));
         String hitPath = (String) rows(hits, "matches").get(0).get("path");
 
         Map<String, Object> read = new ClientFileReadTool().invoke(Map.of("path", hitPath));
@@ -81,8 +85,8 @@ class ClientFilePathRoundTripTest {
     void findHitPath_canBeReadBack() throws IOException {
         writeFile("packages/components/src/target.ts", "export const marker = 1;\n");
 
-        Map<String, Object> hits = new ClientFileFindTool(security).invoke(Map.of(
-                "path", root.toString(), "pathGlob", "**/*.ts"));
+        Map<String, Object> hits =
+                new ClientFileFindTool(security).invoke(Map.of("path", root.toString(), "pathGlob", "**/*.ts"));
         String hitPath = (String) rows(hits, "entries").get(0).get("path");
 
         Map<String, Object> read = new ClientFileReadTool().invoke(Map.of("path", hitPath));
@@ -92,8 +96,7 @@ class ClientFilePathRoundTripTest {
     @Test
     void toToolPath_belowWorkingDirectory_staysRelative() {
         Path cwd = Path.of("").toAbsolutePath().normalize();
-        assertThat(ClientFilePaths.toToolPath(cwd.resolve("src/Main.java")))
-                .isEqualTo("src/Main.java");
+        assertThat(ClientFilePaths.toToolPath(cwd.resolve("src/Main.java"))).isEqualTo("src/Main.java");
     }
 
     @Test
@@ -116,7 +119,7 @@ class ClientFilePathRoundTripTest {
     void read_directory_pointsAtTheListTool() throws IOException {
         writeFile("dir/inner.txt", "x\n");
         assertThatThrownBy(() -> new ClientFileReadTool()
-                .invoke(Map.of("path", root.resolve("dir").toString())))
+                        .invoke(Map.of("path", root.resolve("dir").toString())))
                 .hasMessageContaining("directory")
                 .hasMessageContaining("client_file_list");
     }
@@ -132,7 +135,7 @@ class ClientFilePathRoundTripTest {
     void list_regularFile_pointsAtTheReadTool() throws IOException {
         writeFile("dir/inner.txt", "x\n");
         assertThatThrownBy(() -> new ClientFileListTool()
-                .invoke(Map.of("path", root.resolve("dir/inner.txt").toString())))
+                        .invoke(Map.of("path", root.resolve("dir/inner.txt").toString())))
                 .hasMessageContaining("not a directory")
                 .hasMessageContaining("client_file_read");
     }
@@ -147,8 +150,8 @@ class ClientFilePathRoundTripTest {
         writeFile("target/classes/Gen.java", "// marker\n");
         writeFile("dist/bundle.js", "var marker;\n");
 
-        Map<String, Object> result = new ClientFileGrepTool(security).invoke(Map.of(
-                "pattern", "marker", "path", root.toString()));
+        Map<String, Object> result =
+                new ClientFileGrepTool(security).invoke(Map.of("pattern", "marker", "path", root.toString()));
 
         assertThat(rows(result, "matches")).hasSize(1);
         assertThat((String) rows(result, "matches").get(0).get("path")).endsWith("src/app.ts");
@@ -161,9 +164,8 @@ class ClientFilePathRoundTripTest {
         writeFile("src/app.ts", "const marker = 1;\n");
         writeFile("node_modules/dep/index.js", "const marker = 2;\n");
 
-        Map<String, Object> result = new ClientFileGrepTool(security).invoke(Map.of(
-                "pattern", "marker", "path", root.toString(),
-                "includeGenerated", true));
+        Map<String, Object> result = new ClientFileGrepTool(security)
+                .invoke(Map.of("pattern", "marker", "path", root.toString(), "includeGenerated", true));
 
         assertThat(rows(result, "matches")).hasSize(2);
         assertThat(result).doesNotContainKey("generatedFilesSkipped");
@@ -173,9 +175,12 @@ class ClientFilePathRoundTripTest {
     void grep_pathPointingIntoADependency_isStillHonoured() throws IOException {
         writeFile("node_modules/dep/index.js", "const marker = 2;\n");
 
-        Map<String, Object> result = new ClientFileGrepTool(security).invoke(Map.of(
-                "pattern", "marker",
-                "path", root.resolve("node_modules/dep/index.js").toString()));
+        Map<String, Object> result = new ClientFileGrepTool(security)
+                .invoke(Map.of(
+                        "pattern",
+                        "marker",
+                        "path",
+                        root.resolve("node_modules/dep/index.js").toString()));
 
         assertThat(rows(result, "matches")).hasSize(1);
     }
@@ -185,8 +190,8 @@ class ClientFilePathRoundTripTest {
         writeFile("src/app.ts", "x\n");
         writeFile("node_modules/dep/index.ts", "y\n");
 
-        Map<String, Object> result = new ClientFileFindTool(security).invoke(Map.of(
-                "path", root.toString(), "pathGlob", "**/*.ts"));
+        Map<String, Object> result =
+                new ClientFileFindTool(security).invoke(Map.of("path", root.toString(), "pathGlob", "**/*.ts"));
 
         assertThat(rows(result, "entries")).hasSize(1);
         assertThat(result).containsEntry("generatedFilesSkipped", 1);

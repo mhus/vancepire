@@ -43,7 +43,9 @@ public class InboxItemHandler implements WsHandler {
             sender.sendError(wsSession, envelope, 400, "Invalid inbox-item payload: " + e.getMessage());
             return;
         }
-        if (request == null || request.getItemId() == null || request.getItemId().isBlank()) {
+        if (request == null
+                || request.getItemId() == null
+                || request.getItemId().isBlank()) {
             sender.sendError(wsSession, envelope, 400, "itemId is required");
             return;
         }
@@ -53,7 +55,9 @@ public class InboxItemHandler implements WsHandler {
             return;
         }
         MaximegalonDocument item = doc.get();
-        authority.enforce(ctx, new Resource.InboxItem(
+        authority.enforce(
+                ctx,
+                new Resource.InboxItem(
                         item.getTenantId() == null ? "" : item.getTenantId(),
                         item.getId() == null ? "" : item.getId(),
                         item.getAssignedToUserId() == null ? "" : item.getAssignedToUserId()),

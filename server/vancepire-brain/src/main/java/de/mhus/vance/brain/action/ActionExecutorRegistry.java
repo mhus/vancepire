@@ -30,16 +30,16 @@ public final class ActionExecutorRegistry {
             Class<? extends TriggerAction> type = exec.actionType();
             ActionExecutor<?> prev = map.put(type, exec);
             if (prev != null) {
-                throw new IllegalStateException(
-                        "Duplicate ActionExecutor registration for " + type.getName()
-                                + ": " + prev.getClass().getName()
-                                + " vs. " + exec.getClass().getName());
+                throw new IllegalStateException("Duplicate ActionExecutor registration for " + type.getName()
+                        + ": " + prev.getClass().getName()
+                        + " vs. " + exec.getClass().getName());
             }
         }
         this.byType = Map.copyOf(map);
-        log.debug("ActionExecutorRegistry: {} executor(s) registered: {}",
-                byType.size(), byType.keySet().stream()
-                        .map(Class::getSimpleName).sorted().toList());
+        log.debug(
+                "ActionExecutorRegistry: {} executor(s) registered: {}",
+                byType.size(),
+                byType.keySet().stream().map(Class::getSimpleName).sorted().toList());
     }
 
     /**
@@ -48,9 +48,7 @@ public final class ActionExecutorRegistry {
      * registered for the action's subtype — that's a wiring bug, not
      * an action error.
      */
-    public ActionResult execute(TriggerAction action,
-                                TriggerContext context,
-                                TriggerKind triggerKind) {
+    public ActionResult execute(TriggerAction action, TriggerContext context, TriggerKind triggerKind) {
         if (action == null) {
             throw new IllegalArgumentException("action must not be null");
         }

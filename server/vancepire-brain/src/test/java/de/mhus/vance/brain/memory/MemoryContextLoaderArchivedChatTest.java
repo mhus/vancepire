@@ -2,8 +2,6 @@ package de.mhus.vance.brain.memory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -53,44 +51,47 @@ class MemoryContextLoaderArchivedChatTest {
         // Strip the unrelated layers — the agent-doc / client-agent-doc
         // / RAG / settings paths are covered by other tests; we want to
         // assert exclusively on the ARCHIVED_CHAT replay.
-        when(settingService.findByPrefixCascade(any(), any(), any(), any()))
-                .thenReturn(Map.of());
-        when(languageResolver.findChatLanguage(any(), any(), any(), any()))
-                .thenReturn(null);
-        when(languageResolver.findContentLanguage(any(), any(), any()))
-                .thenReturn(null);
+        when(settingService.findByPrefixCascade(any(), any(), any(), any())).thenReturn(Map.of());
+        when(languageResolver.findChatLanguage(any(), any(), any(), any())).thenReturn(null);
+        when(languageResolver.findContentLanguage(any(), any(), any())).thenReturn(null);
 
-        org.springframework.beans.factory.ObjectProvider<
-                de.mhus.vance.brain.rag.RagAutoInjectService> noRag =
+        org.springframework.beans.factory.ObjectProvider<de.mhus.vance.brain.rag.RagAutoInjectService> noRag =
                 new org.springframework.beans.factory.ObjectProvider<>() {
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getObject() {
                         throw new UnsupportedOperationException();
                     }
+
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getObject(Object... args) {
                         throw new UnsupportedOperationException();
                     }
+
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getIfAvailable() {
                         return null;
                     }
+
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getIfUnique() {
                         return null;
                     }
                 };
         loader = new MemoryContextLoader(
-                settingService, sessionService, documentService,
-                languageResolver, readStateService, noRag, memoryService,
+                settingService,
+                sessionService,
+                documentService,
+                languageResolver,
+                readStateService,
+                noRag,
+                memoryService,
                 thinkProcessService);
     }
 
     @Test
     void noArchivedSummary_blockOmitsEarlierConversationHeading() {
         ThinkProcessDocument p = process();
-        when(memoryService.activeByProcessAndKind(
-                "acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
+        when(memoryService.activeByProcessAndKind("acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
                 .thenReturn(List.of());
 
         String block = loader.composeBlock(p);
@@ -103,10 +104,9 @@ class MemoryContextLoaderArchivedChatTest {
     @Test
     void singleActiveSummary_appendedUnderHeading() {
         ThinkProcessDocument p = process();
-        MemoryDocument summary = archivedChat(
-                "Compaction 2026-06-25T08:34:27", "User asked about X. Assistant solved Y.");
-        when(memoryService.activeByProcessAndKind(
-                "acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
+        MemoryDocument summary =
+                archivedChat("Compaction 2026-06-25T08:34:27", "User asked about X. Assistant solved Y.");
+        when(memoryService.activeByProcessAndKind("acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
                 .thenReturn(List.of(summary));
 
         String block = loader.composeBlock(p);
@@ -122,27 +122,21 @@ class MemoryContextLoaderArchivedChatTest {
         // state supersede() keeps only one row active, but if a race
         // produces two we want the newer one in the prompt.
         ThinkProcessDocument p = process();
-        MemoryDocument older = archivedChat(
-                "Compaction A", "Older summary text.");
-        MemoryDocument newer = archivedChat(
-                "Compaction B", "Newer summary text.");
-        when(memoryService.activeByProcessAndKind(
-                "acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
+        MemoryDocument older = archivedChat("Compaction A", "Older summary text.");
+        MemoryDocument newer = archivedChat("Compaction B", "Newer summary text.");
+        when(memoryService.activeByProcessAndKind("acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
                 .thenReturn(List.of(older, newer));
 
         String block = loader.composeBlock(p);
 
-        assertThat(block)
-                .contains("Newer summary text.")
-                .doesNotContain("Older summary text.");
+        assertThat(block).contains("Newer summary text.").doesNotContain("Older summary text.");
     }
 
     @Test
     void blankSummary_skipped() {
         ThinkProcessDocument p = process();
         MemoryDocument blank = archivedChat("Compaction", "   ");
-        when(memoryService.activeByProcessAndKind(
-                "acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
+        when(memoryService.activeByProcessAndKind("acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
                 .thenReturn(List.of(blank));
 
         String block = loader.composeBlock(p);
@@ -154,10 +148,8 @@ class MemoryContextLoaderArchivedChatTest {
 
     @Test
     void missingTenantId_skips() {
-        ThinkProcessDocument p = ThinkProcessDocument.builder()
-                .id("proc-1")
-                .sessionId("sess-42")
-                .build();
+        ThinkProcessDocument p =
+                ThinkProcessDocument.builder().id("proc-1").sessionId("sess-42").build();
 
         String block = loader.composeBlock(p);
 
@@ -187,26 +179,20 @@ class MemoryContextLoaderArchivedChatTest {
         // hide the sliding-window bulk summary here (code-review Phase 2).
         ThinkProcessDocument p = process();
         MemoryDocument bulk = archivedChat("Compaction", "Bulk sliding-window history.");
-        MemoryDocument recompaction = recompactionChat(
-                "Recompaction auth", "Narrow topic: auth setup.");
-        when(memoryService.activeByProcessAndKind(
-                "acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
+        MemoryDocument recompaction = recompactionChat("Recompaction auth", "Narrow topic: auth setup.");
+        when(memoryService.activeByProcessAndKind("acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
                 .thenReturn(List.of(bulk, recompaction)); // recompaction is newer
 
         String block = loader.composeBlock(p);
 
-        assertThat(block)
-                .contains("Bulk sliding-window history.")
-                .doesNotContain("Narrow topic: auth setup.");
+        assertThat(block).contains("Bulk sliding-window history.").doesNotContain("Narrow topic: auth setup.");
     }
 
     @Test
     void onlyRecompactionRow_blockOmitted() {
         ThinkProcessDocument p = process();
-        MemoryDocument recompaction = recompactionChat(
-                "Recompaction auth", "Narrow topic only.");
-        when(memoryService.activeByProcessAndKind(
-                "acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
+        MemoryDocument recompaction = recompactionChat("Recompaction auth", "Narrow topic only.");
+        when(memoryService.activeByProcessAndKind("acme", "proc-1", MemoryKind.ARCHIVED_CHAT))
                 .thenReturn(List.of(recompaction));
 
         // No non-recompaction bulk summary → the archived-chat block is

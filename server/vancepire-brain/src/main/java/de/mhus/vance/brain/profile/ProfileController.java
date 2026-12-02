@@ -100,8 +100,8 @@ public class ProfileController {
             // the caller cannot escalate / lock themselves out via
             // this endpoint. Title and email are the only mutable
             // fields exposed here.
-            UserDocument saved = userService.update(
-                    tenant, username, request.getTitle(), request.getEmail(), null, null);
+            UserDocument saved =
+                    userService.update(tenant, username, request.getTitle(), request.getEmail(), null, null);
             log.info("Profile updated tenant='{}' user='{}'", tenant, username);
             return ResponseEntity.ok(toDto(saved, loadTeams(tenant, username), loadSettings(tenant, username)));
         } catch (UserService.UserNotFoundException e) {

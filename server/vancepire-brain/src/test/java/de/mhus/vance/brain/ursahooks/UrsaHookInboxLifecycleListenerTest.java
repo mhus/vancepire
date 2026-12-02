@@ -50,8 +50,8 @@ class UrsaHookInboxLifecycleListenerTest {
         when(item.getOriginSessionId()).thenReturn("s-1");
 
         ThinkProcessDocument hookProc = mock(ThinkProcessDocument.class);
-        when(hookProc.getTriggerOrigin()).thenReturn(
-                de.mhus.vance.shared.thinkprocess.TriggerOrigin.builder()
+        when(hookProc.getTriggerOrigin())
+                .thenReturn(de.mhus.vance.shared.thinkprocess.TriggerOrigin.builder()
                         .kind(TriggerKind.HOOK)
                         .build());
         when(thinkProcessService.findById("p-hook")).thenReturn(Optional.of(hookProc));

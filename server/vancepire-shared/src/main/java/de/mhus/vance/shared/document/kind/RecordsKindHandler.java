@@ -45,8 +45,8 @@ public class RecordsKindHandler implements KindHandler {
 
         List<Finding> findings = new ArrayList<>();
         if (doc.schema().isEmpty()) {
-            findings.add(Finding.error(target, "records-schema-missing",
-                    "`kind: records` requires a non-empty schema (field list)"));
+            findings.add(Finding.error(
+                    target, "records-schema-missing", "`kind: records` requires a non-empty schema (field list)"));
             return findings;
         }
 
@@ -55,13 +55,18 @@ public class RecordsKindHandler implements KindHandler {
             row++;
             String loc = target + " (row " + row + ")";
             if (!item.overflow().isEmpty()) {
-                findings.add(Finding.warning(loc, "records-overflow",
+                findings.add(Finding.warning(
+                        loc,
+                        "records-overflow",
                         "row has " + item.overflow().size() + " value(s) beyond the "
                                 + doc.schema().size() + "-field schema"));
             }
             if (!item.extra().isEmpty()) {
-                findings.add(Finding.warning(loc, "records-extra-field",
-                        "row has unknown field(s): " + String.join(", ", item.extra().keySet())));
+                findings.add(Finding.warning(
+                        loc,
+                        "records-extra-field",
+                        "row has unknown field(s): "
+                                + String.join(", ", item.extra().keySet())));
             }
         }
         return findings;

@@ -60,8 +60,7 @@ public final class FileDiffRenderer {
     private final int contextLines;
     private final int maxLines;
 
-    public FileDiffRenderer(ChatTerminal terminal, FootConfig.ToolOutput cfg,
-            FootConfig.SyntaxHighlight syntaxCfg) {
+    public FileDiffRenderer(ChatTerminal terminal, FootConfig.ToolOutput cfg, FootConfig.SyntaxHighlight syntaxCfg) {
         this.terminal = terminal;
         this.addStyle = StyleParser.parse(cfg.getDiffAdd());
         this.removeStyle = StyleParser.parse(cfg.getDiffRemove());
@@ -78,8 +77,7 @@ public final class FileDiffRenderer {
      * as empty — useful for "new file" or "file deleted"). Emits nothing
      * when the contents are equal.
      */
-    public void render(@Nullable String oldContent, @Nullable String newContent,
-            @Nullable SourceLanguage language) {
+    public void render(@Nullable String oldContent, @Nullable String newContent, @Nullable SourceLanguage language) {
         List<String> oldLines = splitLines(oldContent == null ? "" : oldContent);
         List<String> newLines = splitLines(newContent == null ? "" : newContent);
         List<DiffOp> ops = computeDiff(oldLines, newLines);
@@ -94,11 +92,16 @@ public final class FileDiffRenderer {
     // diffMaxLines cap kicks in on emit, not here.
     // ---------------------------------------------------------------------
 
-    enum OpType { CONTEXT, ADD, REMOVE }
+    enum OpType {
+        CONTEXT,
+        ADD,
+        REMOVE
+    }
 
     static final class DiffOp {
         final OpType type;
         final String line;
+
         DiffOp(OpType type, String line) {
             this.type = type;
             this.line = line;
@@ -108,6 +111,7 @@ public final class FileDiffRenderer {
     static final class Hunk {
         final int startOp;
         final int endOp;
+
         Hunk(int startOp, int endOp) {
             this.startOp = startOp;
             this.endOp = endOp;
@@ -189,7 +193,10 @@ public final class FileDiffRenderer {
             // between-hunks gap.
             if (hunk.startOp > 0) {
                 if (emitMarker()) emitted++;
-                if (emitted >= maxLines) { emitTruncationMarker(); return; }
+                if (emitted >= maxLines) {
+                    emitTruncationMarker();
+                    return;
+                }
             }
             for (int i = hunk.startOp; i < hunk.endOp; i++) {
                 emitOp(ops.get(i), lineNums[i], language, oldState, newState);
@@ -219,32 +226,48 @@ public final class FileDiffRenderer {
         for (int i = 0; i < ops.size(); i++) {
             DiffOp op = ops.get(i);
             switch (op.type) {
-                case ADD -> { out[i] = newLine; newLine++; }
-                case REMOVE -> { out[i] = oldLine; oldLine++; }
-                case CONTEXT -> { out[i] = newLine; oldLine++; newLine++; }
+                case ADD -> {
+                    out[i] = newLine;
+                    newLine++;
+                }
+                case REMOVE -> {
+                    out[i] = oldLine;
+                    oldLine++;
+                }
+                case CONTEXT -> {
+                    out[i] = newLine;
+                    oldLine++;
+                    newLine++;
+                }
             }
         }
         return out;
     }
 
-    private void emitOp(DiffOp op, int lineNum, @Nullable SourceLanguage language,
-            SourceSyntaxHighlighter.State oldState, SourceSyntaxHighlighter.State newState) {
+    private void emitOp(
+            DiffOp op,
+            int lineNum,
+            @Nullable SourceLanguage language,
+            SourceSyntaxHighlighter.State oldState,
+            SourceSyntaxHighlighter.State newState) {
         AttributedStringBuilder sb = new AttributedStringBuilder();
         String num = formatLineNum(lineNum);
         // File content is server-/LLM-supplied — strip terminal control
         // chars so a diffed line cannot inject ANSI (code-review F3).
         String content = TerminalSanitizer.sanitizeContent(op.line);
-        AttributedStyle rowStyle = switch (op.type) {
-            case ADD -> addStyle;
-            case REMOVE -> removeStyle;
-            case CONTEXT -> contextStyle;
-        };
+        AttributedStyle rowStyle =
+                switch (op.type) {
+                    case ADD -> addStyle;
+                    case REMOVE -> removeStyle;
+                    case CONTEXT -> contextStyle;
+                };
         if (rowStyle != null) sb.style(rowStyle);
-        String prefix = switch (op.type) {
-            case ADD -> " + ";
-            case REMOVE -> " - ";
-            case CONTEXT -> "   ";
-        };
+        String prefix =
+                switch (op.type) {
+                    case ADD -> " + ";
+                    case REMOVE -> " - ";
+                    case CONTEXT -> "   ";
+                };
         sb.append(num).append(prefix);
         if (language == null) {
             sb.append(content);
@@ -253,9 +276,7 @@ public final class FileDiffRenderer {
             AttributedString highlighted = syntaxHighlighter.highlight(content, language, state);
             for (int i = 0; i < highlighted.length(); i++) {
                 AttributedStyle token = highlighted.styleAt(i);
-                AttributedStyle merged = rowStyle == null
-                        ? token
-                        : mergeForeground(rowStyle, token);
+                AttributedStyle merged = rowStyle == null ? token : mergeForeground(rowStyle, token);
                 sb.style(merged).append(highlighted.charAt(i));
             }
         }
@@ -284,8 +305,7 @@ public final class FileDiffRenderer {
             return base;
         }
         return new AttributedStyle(
-                (base.getStyle() & ~(FG_COLOR | F_FOREGROUND))
-                        | (foreground.getStyle() & FG_COLOR) | flags,
+                (base.getStyle() & ~(FG_COLOR | F_FOREGROUND)) | (foreground.getStyle() & FG_COLOR) | flags,
                 (base.getMask() & ~F_FOREGROUND) | flags);
     }
 

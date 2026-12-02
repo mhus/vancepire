@@ -45,8 +45,7 @@ public class AttachSlashCommand implements SlashCommand {
 
     @Override
     public String description() {
-        return "Stage a file for the next message: /attach <path>, /attach to list, "
-                + "/attach clear to discard.";
+        return "Stage a file for the next message: /attach <path>, /attach to list, " + "/attach clear to discard.";
     }
 
     @Override
@@ -62,10 +61,10 @@ public class AttachSlashCommand implements SlashCommand {
         }
         if (args.size() == 1 && "clear".equalsIgnoreCase(args.get(0))) {
             int dropped = pending.clear();
-            terminal.info(dropped == 0
-                    ? "Nothing was staged."
-                    : "Discarded " + dropped + " staged attachment"
-                            + (dropped == 1 ? "" : "s") + ".");
+            terminal.info(
+                    dropped == 0
+                            ? "Nothing was staged."
+                            : "Discarded " + dropped + " staged attachment" + (dropped == 1 ? "" : "s") + ".");
             return;
         }
         // Join the tokens: the dispatcher splits on whitespace, and a
@@ -73,9 +72,8 @@ public class AttachSlashCommand implements SlashCommand {
         String raw = String.join(" ", args).trim();
         try {
             Path staged = pending.stage(Path.of(expandHome(raw)));
-            terminal.info("📎 " + staged + " — rides with your next message ("
-                    + pending.count() + " staged).");
-        } catch (IllegalArgumentException e) {   // covers InvalidPathException
+            terminal.info("📎 " + staged + " — rides with your next message (" + pending.count() + " staged).");
+        } catch (IllegalArgumentException e) { // covers InvalidPathException
             terminal.error("Cannot attach: " + e.getMessage());
         }
     }

@@ -50,7 +50,8 @@ public class OneShotFireProjectDataHandler implements ProjectDataHandler {
 
     @Override
     public long delete(String tenantId, String projectId) {
-        return mongoTemplate.remove(scope(tenantId, projectId), OneShotFireDocument.class)
+        return mongoTemplate
+                .remove(scope(tenantId, projectId), OneShotFireDocument.class)
                 .getDeletedCount();
     }
 
@@ -64,8 +65,7 @@ public class OneShotFireProjectDataHandler implements ProjectDataHandler {
      */
     @Override
     public long rename(String tenantId, String projectId, String newProjectId) {
-        List<OneShotFireDocument> markers =
-                mongoTemplate.find(scope(tenantId, projectId), OneShotFireDocument.class);
+        List<OneShotFireDocument> markers = mongoTemplate.find(scope(tenantId, projectId), OneShotFireDocument.class);
         long moved = 0;
         for (OneShotFireDocument marker : markers) {
             String scheduler = schedulerOf(marker.getId(), tenantId, projectId);
@@ -117,9 +117,10 @@ public class OneShotFireProjectDataHandler implements ProjectDataHandler {
      * grammar — no multi-byte code point can reorder against the boundary.
      */
     private Query scope(String tenantId, String projectId) {
-        return new Query(new Criteria().orOperator(
-                prefixRange(OneShotFireDocument.idPrefix(tenantId, projectId)),
-                prefixRange(OneShotFireDocument.legacyIdPrefix(tenantId, projectId))));
+        return new Query(new Criteria()
+                .orOperator(
+                        prefixRange(OneShotFireDocument.idPrefix(tenantId, projectId)),
+                        prefixRange(OneShotFireDocument.legacyIdPrefix(tenantId, projectId))));
     }
 
     /**
@@ -130,8 +131,7 @@ public class OneShotFireProjectDataHandler implements ProjectDataHandler {
      * does.
      */
     private static Criteria prefixRange(String prefix) {
-        String upper = prefix.substring(0, prefix.length() - 1)
-                + (char) (prefix.charAt(prefix.length() - 1) + 1);
+        String upper = prefix.substring(0, prefix.length() - 1) + (char) (prefix.charAt(prefix.length() - 1) + 1);
         return Criteria.where("_id").gte(prefix).lt(upper);
     }
 }

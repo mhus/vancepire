@@ -77,25 +77,29 @@ public class ProcessSpawnController {
         }
         String sessionId = trimmed(body.getSession());
         if (sessionId.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "'session' is required — a think process is owned by a session,"
                             + " and one without it is work nobody can look at.");
         }
 
-        SessionDocument session = sessionService.findBySessionId(sessionId).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "No session '" + sessionId + "'."));
+        SessionDocument session = sessionService
+                .findBySessionId(sessionId)
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No session '" + sessionId + "'."));
         if (!project.equals(session.getProjectId())) {
             // The path decides the project, so a session from elsewhere is a
             // mistake worth naming rather than a scope to silently follow.
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Session '" + sessionId + "' belongs to project '"
-                            + session.getProjectId() + "', not '" + project + "'.");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Session '" + sessionId + "' belongs to project '" + session.getProjectId() + "', not '" + project
+                            + "'.");
         }
 
         ResolvedRecipe recipe = loadRecipe(tenant, project, recipeName);
         if (!recipe.web()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
                     "Recipe '" + recipeName + "' is not released for web callers."
                             + " Add `web: true` to the recipe if it should be.");
         }
@@ -103,7 +107,8 @@ public class ProcessSpawnController {
             // Pointed at the other route rather than just refused: an
             // `internal: true` recipe is a config profile, and the caller most
             // likely wanted a single answer rather than a worker.
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
                     "Recipe '" + recipeName + "' is `internal: true` — a config profile, not a"
                             + " spawnable worker. Use POST /brain/{tenant}/light-llm/{project}"
                             + " for a single-shot call.");
@@ -123,8 +128,11 @@ public class ProcessSpawnController {
         try {
             AppliedRecipe applied = spawnService.resolve(req);
             ThinkProcessDocument created = spawnService.spawn(req, applied);
-            return new SpawnResponseDto(created.getId(), created.getName(),
-                    created.getThinkEngine(), created.getStatus(),
+            return new SpawnResponseDto(
+                    created.getId(),
+                    created.getName(),
+                    created.getThinkEngine(),
+                    created.getStatus(),
                     "process:" + created.getId());
         } catch (ProcessSpawnService.UnknownTargetException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage(), e);
@@ -139,14 +147,15 @@ public class ProcessSpawnController {
 
     private ResolvedRecipe loadRecipe(String tenant, String project, String name) {
         try {
-            return recipeLoader.load(tenant, project, name).orElseThrow(
-                    () -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                            "No recipe '" + name + "' in this project."));
+            return recipeLoader
+                    .load(tenant, project, name)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "No recipe '" + name + "' in this project."));
         } catch (ResponseStatusException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Recipe '" + name + "' could not be read: " + e.getMessage(), e);
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "Recipe '" + name + "' could not be read: " + e.getMessage(), e);
         }
     }
 
@@ -177,18 +186,53 @@ public class ProcessSpawnController {
         private @Nullable String goal;
         private @Nullable Map<String, Object> params;
 
-        public @Nullable String getRecipe() { return recipe; }
-        public void setRecipe(@Nullable String recipe) { this.recipe = recipe; }
-        public @Nullable String getSession() { return session; }
-        public void setSession(@Nullable String session) { this.session = session; }
-        public @Nullable String getName() { return name; }
-        public void setName(@Nullable String name) { this.name = name; }
-        public @Nullable String getTitle() { return title; }
-        public void setTitle(@Nullable String title) { this.title = title; }
-        public @Nullable String getGoal() { return goal; }
-        public void setGoal(@Nullable String goal) { this.goal = goal; }
-        public @Nullable Map<String, Object> getParams() { return params; }
-        public void setParams(@Nullable Map<String, Object> params) { this.params = params; }
+        public @Nullable String getRecipe() {
+            return recipe;
+        }
+
+        public void setRecipe(@Nullable String recipe) {
+            this.recipe = recipe;
+        }
+
+        public @Nullable String getSession() {
+            return session;
+        }
+
+        public void setSession(@Nullable String session) {
+            this.session = session;
+        }
+
+        public @Nullable String getName() {
+            return name;
+        }
+
+        public void setName(@Nullable String name) {
+            this.name = name;
+        }
+
+        public @Nullable String getTitle() {
+            return title;
+        }
+
+        public void setTitle(@Nullable String title) {
+            this.title = title;
+        }
+
+        public @Nullable String getGoal() {
+            return goal;
+        }
+
+        public void setGoal(@Nullable String goal) {
+            this.goal = goal;
+        }
+
+        public @Nullable Map<String, Object> getParams() {
+            return params;
+        }
+
+        public void setParams(@Nullable Map<String, Object> params) {
+            this.params = params;
+        }
     }
 
     /**
@@ -196,6 +240,5 @@ public class ProcessSpawnController {
      * because a bare id would not say which source it belongs to.
      */
     public record SpawnResponseDto(
-            String processId, String name, String engine,
-            ThinkProcessStatus status, String runId) {}
+            String processId, String name, String engine, ThinkProcessStatus status, String runId) {}
 }

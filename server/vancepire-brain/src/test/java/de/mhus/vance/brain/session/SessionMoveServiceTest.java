@@ -36,24 +36,36 @@ class SessionMoveServiceTest {
     private static final String TO = "p2";
     private static final String SID = "sess_1";
 
-    @Mock private SessionService sessionService;
-    @Mock private ThinkProcessService thinkProcessService;
-    @Mock private MemoryService memoryService;
-    @Mock private SessionGroupService sessionGroupService;
-    @Mock private ProjectService projectService;
+    @Mock
+    private SessionService sessionService;
+
+    @Mock
+    private ThinkProcessService thinkProcessService;
+
+    @Mock
+    private MemoryService memoryService;
+
+    @Mock
+    private SessionGroupService sessionGroupService;
+
+    @Mock
+    private ProjectService projectService;
 
     private SessionMoveService service;
 
     @BeforeEach
     void setUp() {
         service = new SessionMoveService(
-                sessionService, thinkProcessService, memoryService,
-                sessionGroupService, projectService);
+                sessionService, thinkProcessService, memoryService, sessionGroupService, projectService);
     }
 
     private SessionDocument session() {
         return SessionDocument.builder()
-                .sessionId(SID).tenantId(T).projectId(FROM).userId("u1").build();
+                .sessionId(SID)
+                .tenantId(T)
+                .projectId(FROM)
+                .userId("u1")
+                .build();
     }
 
     @Test
@@ -85,11 +97,13 @@ class SessionMoveServiceTest {
         when(sessionService.findBySessionId(SID)).thenReturn(Optional.of(session()));
         when(projectService.existsByTenantAndName(T, TO)).thenReturn(true);
         when(thinkProcessService.findBySessionAndStatus(T, SID, ThinkProcessStatus.RUNNING))
-                .thenReturn(List.of(ThinkProcessDocument.builder().id("p").sessionId(SID)
-                        .status(ThinkProcessStatus.RUNNING).build()));
+                .thenReturn(List.of(ThinkProcessDocument.builder()
+                        .id("p")
+                        .sessionId(SID)
+                        .status(ThinkProcessStatus.RUNNING)
+                        .build()));
 
-        assertThatThrownBy(() -> service.move(T, SID, TO))
-                .isInstanceOf(SessionMoveService.SessionBusyException.class);
+        assertThatThrownBy(() -> service.move(T, SID, TO)).isInstanceOf(SessionMoveService.SessionBusyException.class);
         verify(thinkProcessService, never()).retargetProject(T, SID, TO);
         verify(sessionService, never()).setProjectId(SID, TO);
         verify(memoryService, never()).deleteBySession(T, SID);

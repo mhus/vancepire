@@ -13,7 +13,9 @@ import java.util.Map;
  */
 public final class PackJson {
 
-    private PackJson() { /* static only */ }
+    private PackJson() {
+        /* static only */
+    }
 
     public static String write(Object value) {
         StringBuilder sb = new StringBuilder();
@@ -23,9 +25,13 @@ public final class PackJson {
 
     @SuppressWarnings("unchecked")
     private static void writeAny(StringBuilder sb, Object value) {
-        if (value == null) { sb.append("null"); return; }
+        if (value == null) {
+            sb.append("null");
+            return;
+        }
         if (value instanceof Boolean || value instanceof Number) {
-            sb.append(value); return;
+            sb.append(value);
+            return;
         }
         if (value instanceof Map<?, ?> m) {
             sb.append('{');
@@ -37,7 +43,8 @@ public final class PackJson {
                 sb.append(':');
                 writeAny(sb, e.getValue());
             }
-            sb.append('}'); return;
+            sb.append('}');
+            return;
         }
         if (value instanceof java.util.Collection<?> c) {
             sb.append('[');
@@ -47,7 +54,8 @@ public final class PackJson {
                 first = false;
                 writeAny(sb, item);
             }
-            sb.append(']'); return;
+            sb.append(']');
+            return;
         }
         writeString(sb, String.valueOf(value));
     }
@@ -104,7 +112,10 @@ public final class PackJson {
         if (ch == '{') return readObject(c, depth);
         if (ch == '[') return readArray(c, depth);
         if (ch == 't' || ch == 'f') return readBool(c);
-        if (ch == 'n') { c.expectLiteral("null"); return null; }
+        if (ch == 'n') {
+            c.expectLiteral("null");
+            return null;
+        }
         return readNumber(c);
     }
 
@@ -140,13 +151,15 @@ public final class PackJson {
 
     private static Map<String, Object> readObject(Cursor c, int depth) {
         if (depth >= MAX_DEPTH) {
-            throw new IllegalArgumentException(
-                    "JSON nesting exceeds max depth " + MAX_DEPTH + " at pos " + c.pos());
+            throw new IllegalArgumentException("JSON nesting exceeds max depth " + MAX_DEPTH + " at pos " + c.pos());
         }
         c.expect('{');
         Map<String, Object> out = new LinkedHashMap<>();
         c.skipWs();
-        if (c.peek() == '}') { c.next(); return out; }
+        if (c.peek() == '}') {
+            c.next();
+            return out;
+        }
         while (true) {
             c.skipWs();
             String key = readJsonString(c);
@@ -163,13 +176,15 @@ public final class PackJson {
 
     private static java.util.List<Object> readArray(Cursor c, int depth) {
         if (depth >= MAX_DEPTH) {
-            throw new IllegalArgumentException(
-                    "JSON nesting exceeds max depth " + MAX_DEPTH + " at pos " + c.pos());
+            throw new IllegalArgumentException("JSON nesting exceeds max depth " + MAX_DEPTH + " at pos " + c.pos());
         }
         c.expect('[');
         java.util.List<Object> out = new java.util.ArrayList<>();
         c.skipWs();
-        if (c.peek() == ']') { c.next(); return out; }
+        if (c.peek() == ']') {
+            c.next();
+            return out;
+        }
         while (true) {
             out.add(readValue(c, depth + 1));
             c.skipWs();
@@ -182,7 +197,10 @@ public final class PackJson {
 
     private static Boolean readBool(Cursor c) {
         char ch = c.peek();
-        if (ch == 't') { c.expectLiteral("true"); return Boolean.TRUE; }
+        if (ch == 't') {
+            c.expectLiteral("true");
+            return Boolean.TRUE;
+        }
         c.expectLiteral("false");
         return Boolean.FALSE;
     }
@@ -199,31 +217,55 @@ public final class PackJson {
         if (s.contains(".") || s.contains("e") || s.contains("E")) {
             return Double.parseDouble(s);
         }
-        try { return Long.parseLong(s); }
-        catch (NumberFormatException e) { return Double.parseDouble(s); }
+        try {
+            return Long.parseLong(s);
+        } catch (NumberFormatException e) {
+            return Double.parseDouble(s);
+        }
     }
 
     private static final class Cursor {
-        final String src; int p;
-        Cursor(String src) { this.src = src; }
-        char peek() { return src.charAt(p); }
-        char next() { return src.charAt(p++); }
-        boolean hasMore() { return p < src.length(); }
-        int pos() { return p; }
-        void skipWs() { while (p < src.length() && Character.isWhitespace(src.charAt(p))) p++; }
+        final String src;
+        int p;
+
+        Cursor(String src) {
+            this.src = src;
+        }
+
+        char peek() {
+            return src.charAt(p);
+        }
+
+        char next() {
+            return src.charAt(p++);
+        }
+
+        boolean hasMore() {
+            return p < src.length();
+        }
+
+        int pos() {
+            return p;
+        }
+
+        void skipWs() {
+            while (p < src.length() && Character.isWhitespace(src.charAt(p))) p++;
+        }
+
         void expect(char c) {
             if (!hasMore() || src.charAt(p) != c)
                 throw new IllegalArgumentException("Expected '" + c + "' at pos " + p);
             p++;
         }
+
         void expectLiteral(String lit) {
             if (p + lit.length() > src.length() || !src.startsWith(lit, p))
                 throw new IllegalArgumentException("Expected '" + lit + "' at pos " + p);
             p += lit.length();
         }
+
         String takeChars(int n) {
-            if (p + n > src.length())
-                throw new IllegalArgumentException("Expected " + n + " more chars at pos " + p);
+            if (p + n > src.length()) throw new IllegalArgumentException("Expected " + n + " more chars at pos " + p);
             String s = src.substring(p, p + n);
             p += n;
             return s;

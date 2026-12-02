@@ -65,16 +65,15 @@ public class ProjectSwitchHandler implements WsHandler {
     }
 
     @Override
-    public void handle(ConnectionContext ctx, WebSocketSession wsSession,
-                       WebSocketEnvelope envelope) throws IOException {
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+            throws IOException {
         ProjectSwitchRequest request;
         try {
             request = envelope.getData() == null
                     ? new ProjectSwitchRequest()
                     : objectMapper.convertValue(envelope.getData(), ProjectSwitchRequest.class);
         } catch (IllegalArgumentException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid project-switch payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid project-switch payload: " + e.getMessage());
             return;
         }
         String requested = normalise(request.getName());
@@ -85,8 +84,7 @@ public class ProjectSwitchHandler implements WsHandler {
 
         Optional<SessionDocument> sessionOpt = sessionService.findBySessionId(sessionId);
         if (sessionOpt.isEmpty() || sessionOpt.get().getChatProcessId() == null) {
-            sender.sendError(wsSession, envelope, 404,
-                    "Session '" + sessionId + "' has no chat process bound");
+            sender.sendError(wsSession, envelope, 404, "Session '" + sessionId + "' has no chat process bound");
             return;
         }
         String chatProcessId = sessionOpt.get().getChatProcessId();
@@ -95,32 +93,35 @@ public class ProjectSwitchHandler implements WsHandler {
         // process record — fail fast on hallucinated names so we don't
         // leave a dangling spot pointer.
         if (requested != null) {
-            Optional<ProjectDocument> targetOpt =
-                    projectService.findByTenantAndName(tenantId, requested);
+            Optional<ProjectDocument> targetOpt = projectService.findByTenantAndName(tenantId, requested);
             if (targetOpt.isEmpty()) {
-                sender.sendError(wsSession, envelope, 404,
-                        "Project '" + requested + "' not found in tenant '"
-                                + tenantId + "'");
+                sender.sendError(
+                        wsSession, envelope, 404, "Project '" + requested + "' not found in tenant '" + tenantId + "'");
                 return;
             }
             ProjectDocument target = targetOpt.get();
             if (target.getKind() == ProjectKind.SYSTEM) {
-                sender.sendError(wsSession, envelope, 400,
+                sender.sendError(
+                        wsSession,
+                        envelope,
+                        400,
                         "Project '" + requested + "' is SYSTEM — pick a regular user project");
                 return;
             }
-            authority.enforce(ctx,
-                    new Resource.Project(tenantId, target.getName()), Action.READ);
+            authority.enforce(ctx, new Resource.Project(tenantId, target.getName()), Action.READ);
         }
 
         boolean updated = thinkProcessService.setWorkingProjectId(chatProcessId, requested);
         if (!updated) {
-            sender.sendError(wsSession, envelope, 500,
-                    "Failed to set working-project on chat-process " + chatProcessId);
+            sender.sendError(
+                    wsSession, envelope, 500, "Failed to set working-project on chat-process " + chatProcessId);
             return;
         }
-        log.info("PROJECT_SWITCH session='{}' chatProcess='{}' workingProject='{}'",
-                sessionId, chatProcessId, requested == null ? "<cleared>" : requested);
+        log.info(
+                "PROJECT_SWITCH session='{}' chatProcess='{}' workingProject='{}'",
+                sessionId,
+                chatProcessId,
+                requested == null ? "<cleared>" : requested);
 
         // Echo back the current effective spot — for a successful set
         // that's the requested name; for a clear, null. The client
@@ -133,7 +134,10 @@ public class ProjectSwitchHandler implements WsHandler {
             effective = reread.get().getWorkingProjectId();
         }
 
-        sender.sendReply(wsSession, envelope, MessageType.PROJECT_SWITCH,
+        sender.sendReply(
+                wsSession,
+                envelope,
+                MessageType.PROJECT_SWITCH,
                 ProjectSwitchResponse.builder().workingProject(effective).build());
     }
 

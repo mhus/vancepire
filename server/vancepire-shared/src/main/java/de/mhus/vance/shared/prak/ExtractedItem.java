@@ -53,22 +53,51 @@ public record ExtractedItem(
     /** Convenience accessor — returns a defensive copy of evidence with overridden confidence. */
     public ExtractedItem withConfidence(double newConfidence) {
         return new ExtractedItem(
-                id, type, importance, content, scope, newConfidence,
-                labels, evidence, why, decay, longTermMemory, affectsExisting);
+                id,
+                type,
+                importance,
+                content,
+                scope,
+                newConfidence,
+                labels,
+                evidence,
+                why,
+                decay,
+                longTermMemory,
+                affectsExisting);
     }
 
     /** Returns a copy with a reduced evidence list (used by Java-side validation). */
     public ExtractedItem withEvidence(List<Evidence> newEvidence) {
         return new ExtractedItem(
-                id, type, importance, content, scope, confidence,
-                labels, List.copyOf(newEvidence), why, decay,
-                longTermMemory, affectsExisting);
+                id,
+                type,
+                importance,
+                content,
+                scope,
+                confidence,
+                labels,
+                List.copyOf(newEvidence),
+                why,
+                decay,
+                longTermMemory,
+                affectsExisting);
     }
 
     /** Returns a copy with a different long-term-memory decision. */
     public ExtractedItem withLongTermMemory(LongTermMemoryDecision newDecision) {
         return new ExtractedItem(
-                id, type, importance, content, scope, confidence,
-                labels, evidence, why, decay, newDecision, affectsExisting);
+                id,
+                type,
+                importance,
+                content,
+                scope,
+                confidence,
+                labels,
+                evidence,
+                why,
+                decay,
+                newDecision,
+                affectsExisting);
     }
 }

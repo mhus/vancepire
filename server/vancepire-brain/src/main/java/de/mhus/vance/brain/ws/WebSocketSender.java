@@ -28,11 +28,8 @@ public class WebSocketSender {
     private final ObjectMapper objectMapper;
 
     /** Sends a response to an incoming request — echoes {@code replyTo}. */
-    public void sendReply(
-            WebSocketSession wsSession,
-            WebSocketEnvelope request,
-            String type,
-            @Nullable Object data) throws IOException {
+    public void sendReply(WebSocketSession wsSession, WebSocketEnvelope request, String type, @Nullable Object data)
+            throws IOException {
         String replyTo = request.getId();
         WebSocketEnvelope response = replyTo != null
                 ? WebSocketEnvelope.reply(replyTo, type, data)
@@ -41,11 +38,8 @@ public class WebSocketSender {
     }
 
     /** Sends an {@link MessageType#ERROR} reply to an incoming request. */
-    public void sendError(
-            WebSocketSession wsSession,
-            @Nullable WebSocketEnvelope request,
-            int code,
-            String message) throws IOException {
+    public void sendError(WebSocketSession wsSession, @Nullable WebSocketEnvelope request, int code, String message)
+            throws IOException {
         sendError(wsSession, request, code, message, null);
     }
 
@@ -58,7 +52,8 @@ public class WebSocketSender {
             @Nullable WebSocketEnvelope request,
             int code,
             String message,
-            @Nullable String reason) throws IOException {
+            @Nullable String reason)
+            throws IOException {
         ErrorData data = ErrorData.builder()
                 .errorCode(code)
                 .errorMessage(message)
@@ -72,8 +67,7 @@ public class WebSocketSender {
     }
 
     /** Server-initiated push — no {@code replyTo}. */
-    public void sendNotification(WebSocketSession wsSession, String type, @Nullable Object data)
-            throws IOException {
+    public void sendNotification(WebSocketSession wsSession, String type, @Nullable Object data) throws IOException {
         send(wsSession, WebSocketEnvelope.notification(type, data));
     }
 

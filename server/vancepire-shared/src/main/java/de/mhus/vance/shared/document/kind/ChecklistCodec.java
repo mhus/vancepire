@@ -52,8 +52,7 @@ import tools.jackson.databind.ObjectMapper;
 public final class ChecklistCodec {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP =
-            new TypeReference<>() {};
+    private static final TypeReference<LinkedHashMap<String, Object>> JSON_MAP = new TypeReference<>() {};
 
     /** Reserved per-item extra key that preserves a non-standard
      *  Markdown checkbox char across a round-trip. */
@@ -110,8 +109,7 @@ public final class ChecklistCodec {
     /** Matches a bullet with optional checkbox: capture group 1 is the
      *  status char (single character or empty); group 2 is the rest of
      *  the line after the bullet/checkbox. */
-    private static final Pattern BULLET_PATTERN =
-            Pattern.compile("^[-*] (?:\\[(.)?] )?(.*)$");
+    private static final Pattern BULLET_PATTERN = Pattern.compile("^[-*] (?:\\[(.)?] )?(.*)$");
 
     /** Matches the trailing {@code #prio:high|low} tag (optionally
      *  preceded by whitespace) at the very end of the bullet text. */
@@ -204,7 +202,10 @@ public final class ChecklistCodec {
     private static final class BuildingItem {
         final StringBuilder text = new StringBuilder();
         ChecklistStatus status = ChecklistStatus.OPEN;
-        @Nullable ChecklistPriority priority;
+
+        @Nullable
+        ChecklistPriority priority;
+
         final Map<String, Object> extra = new LinkedHashMap<>();
 
         ChecklistItem toItem() {
@@ -217,7 +218,10 @@ public final class ChecklistCodec {
         out.append(MD_FENCE).append('\n');
         out.append("kind: ").append(canonicalKind(doc)).append('\n');
         for (Map.Entry<String, Object> e : doc.extra().entrySet()) {
-            out.append(e.getKey()).append(": ").append(stringifyMdExtra(e.getValue())).append('\n');
+            out.append(e.getKey())
+                    .append(": ")
+                    .append(stringifyMdExtra(e.getValue()))
+                    .append('\n');
         }
         out.append(MD_FENCE).append('\n');
         for (ChecklistItem item : doc.items()) {

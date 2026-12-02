@@ -84,8 +84,8 @@ public class DatabaseIdentityGuard {
 
     @PostConstruct
     void verify() {
-        DatabaseIdentityDocument found = mongoTemplate.findById(
-                DatabaseIdentityDocument.SINGLETON_ID, DatabaseIdentityDocument.class);
+        DatabaseIdentityDocument found =
+                mongoTemplate.findById(DatabaseIdentityDocument.SINGLETON_ID, DatabaseIdentityDocument.class);
         if (found == null) {
             claim();
             return;
@@ -94,10 +94,14 @@ public class DatabaseIdentityGuard {
             // Not a warning. Continuing would write brain documents into a
             // store database or the reverse, and both are unrecoverable by
             // the time anyone notices.
-            log.error("FATAL: this database belongs to '{}', but this process is '{}'. "
+            log.error(
+                    "FATAL: this database belongs to '{}', but this process is '{}'. "
                             + "Refusing to start — check the connection string. The database was "
                             + "claimed at {} by {}.",
-                    found.getOwner(), expected, found.getClaimedAt(), found.getClaimedBy());
+                    found.getOwner(),
+                    expected,
+                    found.getClaimedAt(),
+                    found.getClaimedBy());
             throw new DatabaseIdentityException("Database belongs to '" + found.getOwner()
                     + "', this process is '" + expected + "'. Refusing to start so the two are "
                     + "not mixed. If this really is the right database, its identity row is "
@@ -150,9 +154,12 @@ public class DatabaseIdentityGuard {
         if (hits.isEmpty()) {
             return;
         }
-        log.error("FATAL: this database carries no identity yet, but it holds {} — collections "
+        log.error(
+                "FATAL: this database carries no identity yet, but it holds {} — collections "
                         + "this application never creates. Refusing to claim it for '{}'; check "
-                        + "the connection string.", hits, expected);
+                        + "the connection string.",
+                hits,
+                expected);
         throw new DatabaseIdentityException("Refusing to claim an unclaimed database for '"
                 + expected + "': it holds " + hits + ", which belongs to another application. "
                 + "If this really is the right database, claim it deliberately by writing the "

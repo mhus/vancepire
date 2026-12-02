@@ -65,8 +65,11 @@ public class ProcessSettingProjectDataHandler implements ProjectDataHandler {
         if (processIds.isEmpty()) {
             return null;
         }
-        return new Query(Criteria.where("tenantId").is(tenantId)
-                .and("referenceType").is(SettingService.SCOPE_THINK_PROCESS)
-                .and("referenceId").in(processIds));
+        return new Query(Criteria.where("tenantId")
+                .is(tenantId)
+                .and("referenceType")
+                .is(SettingService.SCOPE_THINK_PROCESS)
+                .and("referenceId")
+                .in(processIds));
     }
 }

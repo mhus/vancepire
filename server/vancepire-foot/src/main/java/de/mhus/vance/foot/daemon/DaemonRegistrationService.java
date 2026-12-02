@@ -75,8 +75,8 @@ public class DaemonRegistrationService {
             terminal.warn("daemon-register: not connected, will retry on next reconnect");
             return;
         }
-        String projectId = trim(config.getBootstrap() == null ? null
-                : config.getBootstrap().getProjectId());
+        String projectId = trim(
+                config.getBootstrap() == null ? null : config.getBootstrap().getProjectId());
         String daemonName = trim(config.getClient().getName());
         if (projectId.isEmpty()) {
             terminal.error("daemon profile requires --project (none set in vance.bootstrap.project-id)");
@@ -95,12 +95,10 @@ public class DaemonRegistrationService {
                 .build();
 
         try {
-            connection.request(
-                    MessageType.DAEMON_REGISTER, request, Object.class, Duration.ofSeconds(10));
-            log.info("daemon-register OK project='{}' daemonName='{}' tools={}",
-                    projectId, daemonName, specs.size());
-            terminal.info("Daemon registered as '" + daemonName + "' in project '"
-                    + projectId + "' (" + specs.size() + " tools)");
+            connection.request(MessageType.DAEMON_REGISTER, request, Object.class, Duration.ofSeconds(10));
+            log.info("daemon-register OK project='{}' daemonName='{}' tools={}", projectId, daemonName, specs.size());
+            terminal.info("Daemon registered as '" + daemonName + "' in project '" + projectId + "' (" + specs.size()
+                    + " tools)");
         } catch (Exception e) {
             log.warn("daemon-register failed: {}", e.toString());
             terminal.warn("daemon-register failed: " + e.getMessage());

@@ -30,9 +30,7 @@ public class CortexBoundDocumentResolver {
     private final DocumentService documentService;
 
     public @Nullable String resolvePath(
-            @Nullable String documentId,
-            @Nullable String tenantId,
-            @Nullable String projectId) {
+            @Nullable String documentId, @Nullable String tenantId, @Nullable String projectId) {
         if (documentId == null || documentId.isBlank()) return null;
         var docOpt = documentService.findById(documentId);
         if (docOpt.isEmpty()) {
@@ -40,10 +38,14 @@ public class CortexBoundDocumentResolver {
             return null;
         }
         DocumentDocument doc = docOpt.get();
-        if (!Objects.equals(doc.getTenantId(), tenantId)
-                || !Objects.equals(doc.getProjectId(), projectId)) {
-            log.warn("bound-document scope mismatch: docId='{}' doc='{}/{}' caller='{}/{}'",
-                    documentId, doc.getTenantId(), doc.getProjectId(), tenantId, projectId);
+        if (!Objects.equals(doc.getTenantId(), tenantId) || !Objects.equals(doc.getProjectId(), projectId)) {
+            log.warn(
+                    "bound-document scope mismatch: docId='{}' doc='{}/{}' caller='{}/{}'",
+                    documentId,
+                    doc.getTenantId(),
+                    doc.getProjectId(),
+                    tenantId,
+                    projectId);
             return null;
         }
         return doc.getPath() != null ? doc.getPath() : doc.getName();

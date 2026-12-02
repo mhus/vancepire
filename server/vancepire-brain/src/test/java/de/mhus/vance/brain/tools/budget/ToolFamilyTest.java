@@ -36,7 +36,8 @@ class ToolFamilyTest {
 
     @Test
     void isPackTool_separatesGeneratedPacksFromHandWrittenTools() {
-        assertThat(ToolFamily.isPackTool("gmail_rest__gmail_users_messages_list")).isTrue();
+        assertThat(ToolFamily.isPackTool("gmail_rest__gmail_users_messages_list"))
+                .isTrue();
         assertThat(ToolFamily.isPackTool("doc_read")).isFalse();
         // Leading separator is not a pack prefix — there is no pack name.
         assertThat(ToolFamily.isPackTool("__weird")).isFalse();

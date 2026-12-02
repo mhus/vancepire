@@ -39,7 +39,7 @@ class ProjectKitsCatalogServiceTest {
     @Test
     void load_missingDoc_returnsEmptyCatalog() {
         when(documentService.findByPath(
-                "acme", HomeBootstrapService.TENANT_PROJECT_NAME, ProjectKitsCatalogService.CATALOG_PATH))
+                        "acme", HomeBootstrapService.TENANT_PROJECT_NAME, ProjectKitsCatalogService.CATALOG_PATH))
                 .thenReturn(Optional.empty());
 
         ProjectKitsCatalogDto loaded = catalog.load("acme");
@@ -58,21 +58,22 @@ class ProjectKitsCatalogServiceTest {
         catalog.save("acme", input);
 
         ArgumentCaptor<String> yamlText = ArgumentCaptor.forClass(String.class);
-        verify(documentService).createText(
-                eq("acme"),
-                eq(HomeBootstrapService.TENANT_PROJECT_NAME),
-                eq(ProjectKitsCatalogService.CATALOG_PATH),
-                eq("Project Kits"),
-                isNull(),
-                yamlText.capture(),
-                isNull(),
-                any());
+        verify(documentService)
+                .createText(
+                        eq("acme"),
+                        eq(HomeBootstrapService.TENANT_PROJECT_NAME),
+                        eq(ProjectKitsCatalogService.CATALOG_PATH),
+                        eq("Project Kits"),
+                        isNull(),
+                        yamlText.capture(),
+                        isNull(),
+                        any());
 
         // Reset the mocks: now wire the saved YAML back through load().
         DocumentDocument doc = new DocumentDocument();
         doc.setStorageId("blob-cat");
         when(documentService.findByPath(
-                "acme", HomeBootstrapService.TENANT_PROJECT_NAME, ProjectKitsCatalogService.CATALOG_PATH))
+                        "acme", HomeBootstrapService.TENANT_PROJECT_NAME, ProjectKitsCatalogService.CATALOG_PATH))
                 .thenReturn(Optional.of(doc));
         when(documentService.readContent(doc)).thenReturn(yamlText.getValue());
 
@@ -84,8 +85,7 @@ class ProjectKitsCatalogServiceTest {
         assertThat(first.getName()).isEqualTo("base/research");
         assertThat(first.getTitle()).isEqualTo("Research Base");
         assertThat(first.getDescription()).isEqualTo("Web-search research kit");
-        assertThat(first.getSource().getUrl())
-                .isEqualTo("https://github.com/mhus/vance-kits.git");
+        assertThat(first.getSource().getUrl()).isEqualTo("https://github.com/mhus/vance-kits.git");
         assertThat(first.getSource().getPath()).isEqualTo("kits/research");
         assertThat(first.getSource().getBranch()).isEqualTo("main");
     }
@@ -141,8 +141,16 @@ class ProjectKitsCatalogServiceTest {
         ProjectKitsCatalogDto bad = ProjectKitsCatalogDto.builder()
                 .version(1)
                 .kits(List.of(
-                        ProjectKitEntry.builder().name("a").title("A").source(src).build(),
-                        ProjectKitEntry.builder().name("a").title("B").source(src).build()))
+                        ProjectKitEntry.builder()
+                                .name("a")
+                                .title("A")
+                                .source(src)
+                                .build(),
+                        ProjectKitEntry.builder()
+                                .name("a")
+                                .title("B")
+                                .source(src)
+                                .build()))
                 .build();
 
         assertThatThrownBy(() -> catalog.save("acme", bad))
@@ -194,14 +202,12 @@ class ProjectKitsCatalogServiceTest {
 
         when(documentService.findByPath(eq(TenantService.SYSTEM_TENANT), any(), any()))
                 .thenReturn(Optional.of(source));
-        when(documentService.findByPath(eq("acme"), any(), any()))
-                .thenReturn(Optional.of(target));
+        when(documentService.findByPath(eq("acme"), any(), any())).thenReturn(Optional.of(target));
         lenient().when(documentService.readContent(any())).thenReturn("kits: []\nversion: 1\n");
 
         catalog.seedFromSystemTenant("acme");
 
-        verify(documentService, never())
-                .createText(eq("acme"), any(), any(), any(), any(), any(), any(), any());
+        verify(documentService, never()).createText(eq("acme"), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -212,21 +218,21 @@ class ProjectKitsCatalogServiceTest {
 
         when(documentService.findByPath(eq(TenantService.SYSTEM_TENANT), any(), any()))
                 .thenReturn(Optional.of(source));
-        when(documentService.findByPath(eq("acme"), any(), any()))
-                .thenReturn(Optional.empty());
+        when(documentService.findByPath(eq("acme"), any(), any())).thenReturn(Optional.empty());
         when(documentService.readContent(source)).thenReturn(yaml);
 
         catalog.seedFromSystemTenant("acme");
 
-        verify(documentService).createText(
-                eq("acme"),
-                eq(HomeBootstrapService.TENANT_PROJECT_NAME),
-                eq(ProjectKitsCatalogService.CATALOG_PATH),
-                eq("Project Kits"),
-                isNull(),
-                eq(yaml),
-                isNull(),
-                any());
+        verify(documentService)
+                .createText(
+                        eq("acme"),
+                        eq(HomeBootstrapService.TENANT_PROJECT_NAME),
+                        eq(ProjectKitsCatalogService.CATALOG_PATH),
+                        eq("Project Kits"),
+                        isNull(),
+                        eq(yaml),
+                        isNull(),
+                        any());
     }
 
     @Test
@@ -237,8 +243,7 @@ class ProjectKitsCatalogServiceTest {
 
         when(documentService.findByPath(eq(TenantService.SYSTEM_TENANT), any(), any()))
                 .thenReturn(Optional.of(source));
-        when(documentService.findByPath(eq("acme"), any(), any()))
-                .thenReturn(Optional.empty());
+        when(documentService.findByPath(eq("acme"), any(), any())).thenReturn(Optional.empty());
         when(documentService.readContent(source)).thenReturn(yaml);
         when(documentService.createText(eq("acme"), any(), any(), any(), any(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("project '_vance' not provisioned yet"));

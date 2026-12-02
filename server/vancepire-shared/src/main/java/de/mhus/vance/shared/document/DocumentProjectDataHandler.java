@@ -63,19 +63,23 @@ public class DocumentProjectDataHandler implements ProjectDataHandler {
     @Override
     public long delete(String tenantId, String projectId) {
         int blobs = scheduleBlobDeletion(tenantId, projectId);
-        long removed = mongoTemplate.remove(scope(tenantId, projectId), DocumentDocument.class)
+        long removed = mongoTemplate
+                .remove(scope(tenantId, projectId), DocumentDocument.class)
                 .getDeletedCount();
-        log.info("Project '{}/{}': removed {} document(s), scheduled {} blob(s) for deletion",
-                tenantId, projectId, removed, blobs);
+        log.info(
+                "Project '{}/{}': removed {} document(s), scheduled {} blob(s) for deletion",
+                tenantId,
+                projectId,
+                removed,
+                blobs);
         return removed;
     }
 
     @Override
     public long rename(String tenantId, String projectId, String newProjectId) {
-        return mongoTemplate.updateMulti(
-                        scope(tenantId, projectId),
-                        new Update().set("projectId", newProjectId),
-                        DocumentDocument.class)
+        return mongoTemplate
+                .updateMulti(
+                        scope(tenantId, projectId), new Update().set("projectId", newProjectId), DocumentDocument.class)
                 .getModifiedCount();
     }
 
@@ -106,7 +110,7 @@ public class DocumentProjectDataHandler implements ProjectDataHandler {
     }
 
     private Query scope(String tenantId, String projectId) {
-        return new Query(Criteria.where("tenantId").is(tenantId)
-                .and("projectId").is(projectId));
+        return new Query(
+                Criteria.where("tenantId").is(tenantId).and("projectId").is(projectId));
     }
 }

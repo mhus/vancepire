@@ -79,7 +79,8 @@ public interface SecretResolver {
      * @param ctx    invocation scope — implementations use it to walk
      *               the tenant/project/process settings cascade
      */
-    @Nullable String substitute(@Nullable String input, ToolInvocationContext ctx);
+    @Nullable
+    String substitute(@Nullable String input, ToolInvocationContext ctx);
 
     /**
      * Same substitution, but for <b>connector configuration</b> — an SMTP/IMAP
@@ -93,8 +94,7 @@ public interface SecretResolver {
      * makes PASSWORD worth having — a credential a connector uses is unreadable
      * and unwritable for agents and scripts, yet still usable.
      */
-    default @Nullable String substituteForConnector(
-            @Nullable String input, ToolInvocationContext ctx) {
+    default @Nullable String substituteForConnector(@Nullable String input, ToolInvocationContext ctx) {
         return substitute(input, ctx);
     }
 
@@ -107,8 +107,7 @@ public interface SecretResolver {
     }
 
     /** {@link #resolve} on the connector path — see {@link #substituteForConnector}. */
-    default @Nullable String resolveForConnector(
-            @Nullable String input, ToolInvocationContext ctx) {
+    default @Nullable String resolveForConnector(@Nullable String input, ToolInvocationContext ctx) {
         return isLiteral(input) ? literalValue(input) : substituteForConnector(input, ctx);
     }
 }

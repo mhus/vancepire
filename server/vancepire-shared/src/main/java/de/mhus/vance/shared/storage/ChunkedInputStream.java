@@ -119,8 +119,8 @@ class ChunkedInputStream extends InputStream {
                 });
                 chunk = chunks.removeLast();
                 for (StorageData duplicate : chunks) {
-                    log.info("Deleting duplicate chunk id={} createdAt={}",
-                            duplicate.getId(), duplicate.getCreatedAt());
+                    log.info(
+                            "Deleting duplicate chunk id={} createdAt={}", duplicate.getId(), duplicate.getCreatedAt());
                     repository.delete(duplicate);
                 }
             }
@@ -134,14 +134,15 @@ class ChunkedInputStream extends InputStream {
                 return;
             }
             if (chunk.getIndex() != currentChunkIndex) {
-                throw new IllegalStateException(
-                        "Chunk sequence error: expected index " + currentChunkIndex
-                                + " but got " + chunk.getIndex() + " for uuid " + uuid);
+                throw new IllegalStateException("Chunk sequence error: expected index " + currentChunkIndex
+                        + " but got " + chunk.getIndex() + " for uuid " + uuid);
             }
             currentChunkData = chunk.getData();
             positionInChunk = 0;
-            log.trace("Loaded chunk: uuid={} index={} size={}",
-                    uuid, currentChunkIndex,
+            log.trace(
+                    "Loaded chunk: uuid={} index={} size={}",
+                    uuid,
+                    currentChunkIndex,
                     currentChunkData == null ? 0 : currentChunkData.length);
             if (chunk.isFinal()) {
                 isEOF = true;

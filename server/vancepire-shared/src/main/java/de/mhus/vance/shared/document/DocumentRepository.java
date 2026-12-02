@@ -12,11 +12,9 @@ import org.springframework.data.mongodb.repository.MongoRepository;
  */
 interface DocumentRepository extends MongoRepository<DocumentDocument, String> {
 
-    Optional<DocumentDocument> findByTenantIdAndProjectIdAndPath(
-            String tenantId, String projectId, String path);
+    Optional<DocumentDocument> findByTenantIdAndProjectIdAndPath(String tenantId, String projectId, String path);
 
-    boolean existsByTenantIdAndProjectIdAndPath(
-            String tenantId, String projectId, String path);
+    boolean existsByTenantIdAndProjectIdAndPath(String tenantId, String projectId, String path);
 
     List<DocumentDocument> findByTenantIdAndProjectIdAndStatus(
             String tenantId, String projectId, DocumentStatus status);
@@ -40,16 +38,18 @@ interface DocumentRepository extends MongoRepository<DocumentDocument, String> {
 
     /** Prefix-filter on {@code path} for the path-filter UI. */
     Page<DocumentDocument> findByTenantIdAndProjectIdAndStatusAndPathStartsWith(
-            String tenantId, String projectId, DocumentStatus status,
-            String pathPrefix, Pageable pageable);
+            String tenantId, String projectId, DocumentStatus status, String pathPrefix, Pageable pageable);
 
     Page<DocumentDocument> findByTenantIdAndProjectIdAndStatusAndKind(
-            String tenantId, String projectId, DocumentStatus status,
-            String kind, Pageable pageable);
+            String tenantId, String projectId, DocumentStatus status, String kind, Pageable pageable);
 
     Page<DocumentDocument> findByTenantIdAndProjectIdAndStatusAndKindAndPathStartsWith(
-            String tenantId, String projectId, DocumentStatus status,
-            String kind, String pathPrefix, Pageable pageable);
+            String tenantId,
+            String projectId,
+            DocumentStatus status,
+            String kind,
+            String pathPrefix,
+            Pageable pageable);
 
     List<DocumentDocument> findByTenantIdAndProjectIdAndStatusAndKind(
             String tenantId, String projectId, DocumentStatus status, String kind);

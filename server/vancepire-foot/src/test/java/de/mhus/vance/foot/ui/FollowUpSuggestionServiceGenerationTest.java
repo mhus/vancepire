@@ -7,9 +7,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import de.mhus.vance.api.chat.ChatMessageDto;
 import de.mhus.vance.api.chat.ChatRole;
 import de.mhus.vance.foot.config.FootConfig;
-import java.util.List;
 import de.mhus.vance.foot.connection.BrainRestClientService;
 import de.mhus.vance.foot.session.SessionService;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -27,10 +27,8 @@ class FollowUpSuggestionServiceGenerationTest {
 
     @BeforeEach
     void setUp() {
-        service = new FollowUpSuggestionService(
-                new FootConfig(),
-                mock(ObjectProvider.class),
-                mock(SessionService.class));
+        service =
+                new FollowUpSuggestionService(new FootConfig(), mock(ObjectProvider.class), mock(SessionService.class));
     }
 
     @Test
@@ -92,28 +90,31 @@ class FollowUpSuggestionServiceGenerationTest {
 
     @Test
     void conversationContext_keepsSharedChatSpeakersAndNonAlternatingRoles() {
-        String context = FollowUpSuggestionService.buildConversationContext(List.of(
-                message("1", ChatRole.USER, "Deploy tonight?", "Alice", "chat"),
-                message("2", ChatRole.USER, "Migration conflicts.", "Bob", "chat"),
-                message("3", ChatRole.ASSISTANT, "Defer activation.", null, "chat")), "chat");
+        String context = FollowUpSuggestionService.buildConversationContext(
+                List.of(
+                        message("1", ChatRole.USER, "Deploy tonight?", "Alice", "chat"),
+                        message("2", ChatRole.USER, "Migration conflicts.", "Bob", "chat"),
+                        message("3", ChatRole.ASSISTANT, "Defer activation.", null, "chat")),
+                "chat");
 
-        assertThat(context).isEqualTo(
-                "Alice [USER]:\nDeploy tonight?\n\n"
+        assertThat(context)
+                .isEqualTo("Alice [USER]:\nDeploy tonight?\n\n"
                         + "Bob [USER]:\nMigration conflicts.\n\n"
                         + "ASSISTANT:\nDefer activation.");
     }
 
     @Test
     void conversationContext_excludesWorkerMessages() {
-        String context = FollowUpSuggestionService.buildConversationContext(List.of(
-                message("1", ChatRole.USER, "Question", "Alice", "chat"),
-                message("2", ChatRole.ASSISTANT, "Internal note", null, "worker")), "chat");
+        String context = FollowUpSuggestionService.buildConversationContext(
+                List.of(
+                        message("1", ChatRole.USER, "Question", "Alice", "chat"),
+                        message("2", ChatRole.ASSISTANT, "Internal note", null, "worker")),
+                "chat");
 
         assertThat(context).isEqualTo("Alice [USER]:\nQuestion");
     }
 
-    private static ChatMessageDto message(
-            String id, ChatRole role, String content, String sender, String process) {
+    private static ChatMessageDto message(String id, ChatRole role, String content, String sender, String process) {
         return ChatMessageDto.builder()
                 .messageId(id)
                 .thinkProcessId("think-" + id)
@@ -129,9 +130,8 @@ class FollowUpSuggestionServiceGenerationTest {
         // Guard order: no bound session → return before the REST client
         // is resolved. Keeps the fetch cheap on the animator thread.
         ObjectProvider<BrainRestClientService> restProvider = mock(ObjectProvider.class);
-        SessionService sessions = mock(SessionService.class);  // current() → null
-        FollowUpSuggestionService s = new FollowUpSuggestionService(
-                new FootConfig(), restProvider, sessions);
+        SessionService sessions = mock(SessionService.class); // current() → null
+        FollowUpSuggestionService s = new FollowUpSuggestionService(new FootConfig(), restProvider, sessions);
         s.onConversationChanged();
 
         s.fetchIfApplicable();

@@ -43,7 +43,7 @@ class ChatMessageServiceActiveHistoryTest {
         ChatMessageDocument interim2 = interim("i2", "Jetzt schaue ich...");
         ChatMessageDocument canonical = canonical("a1", ChatRole.ASSISTANT, "Hier die Zusammenfassung");
         when(repository.findByTenantIdAndSessionIdAndThinkProcessIdAndArchivedInMemoryIdIsNull(
-                anyString(), anyString(), anyString(), any(Sort.class)))
+                        anyString(), anyString(), anyString(), any(Sort.class)))
                 .thenReturn(List.of(user, interim1, interim2, canonical));
 
         List<ChatMessageDocument> out = service.activeHistory("t", "s", "p");
@@ -54,7 +54,7 @@ class ChatMessageServiceActiveHistoryTest {
     @Test
     void activeHistory_emptyInput_returnsEmpty() {
         when(repository.findByTenantIdAndSessionIdAndThinkProcessIdAndArchivedInMemoryIdIsNull(
-                anyString(), anyString(), anyString(), any(Sort.class)))
+                        anyString(), anyString(), anyString(), any(Sort.class)))
                 .thenReturn(List.of());
 
         assertThat(service.activeHistory("t", "s", "p")).isEmpty();
@@ -66,13 +66,12 @@ class ChatMessageServiceActiveHistoryTest {
         ChatMessageDocument interim1 = interim("i1", "Lass mich erst verstehen...");
         ChatMessageDocument canonical = canonical("a1", ChatRole.ASSISTANT, "Final");
         when(repository.findByTenantIdAndSessionIdAndThinkProcessIdAndArchivedInMemoryIdIsNull(
-                anyString(), anyString(), anyString(), any(Sort.class)))
+                        anyString(), anyString(), anyString(), any(Sort.class)))
                 .thenReturn(List.of(user, interim1, canonical));
 
         List<ChatMessageDocument> out = service.activeHistoryWithInterim("t", "s", "p");
 
-        assertThat(out).extracting(ChatMessageDocument::getId)
-                .containsExactly("u1", "i1", "a1");
+        assertThat(out).extracting(ChatMessageDocument::getId).containsExactly("u1", "i1", "a1");
     }
 
     @Test
@@ -90,7 +89,7 @@ class ChatMessageServiceActiveHistoryTest {
         ChatMessageDocument removed = removed("r1", ChatRole.ASSISTANT, "gone");
         ChatMessageDocument keep = canonical("a1", ChatRole.ASSISTANT, "kept");
         when(repository.findByTenantIdAndSessionIdAndThinkProcessIdAndArchivedInMemoryIdIsNull(
-                anyString(), anyString(), anyString(), any(Sort.class)))
+                        anyString(), anyString(), anyString(), any(Sort.class)))
                 .thenReturn(List.of(user, removed, keep));
 
         List<ChatMessageDocument> out = service.activeHistory("t", "s", "p");
@@ -104,7 +103,7 @@ class ChatMessageServiceActiveHistoryTest {
         ChatMessageDocument interim = interim("i1", "working...");
         ChatMessageDocument removed = removed("r1", ChatRole.ASSISTANT, "gone");
         when(repository.findByTenantIdAndSessionIdAndThinkProcessIdAndArchivedInMemoryIdIsNull(
-                anyString(), anyString(), anyString(), any(Sort.class)))
+                        anyString(), anyString(), anyString(), any(Sort.class)))
                 .thenReturn(List.of(user, interim, removed));
 
         List<ChatMessageDocument> out = service.activeHistoryWithInterim("t", "s", "p");
@@ -119,13 +118,12 @@ class ChatMessageServiceActiveHistoryTest {
         ChatMessageDocument removed = removed("r1", ChatRole.ASSISTANT, "gone");
         ChatMessageDocument keep = canonical("a1", ChatRole.ASSISTANT, "kept");
         when(repository.findByTenantIdAndSessionIdAndThinkProcessIdAndArchivedInMemoryIdIsNull(
-                anyString(), anyString(), anyString(), any(Sort.class)))
+                        anyString(), anyString(), anyString(), any(Sort.class)))
                 .thenReturn(List.of(user, interim, removed, keep));
 
         List<ChatMessageDocument> out = service.historyForCrop("t", "s", "p");
 
-        assertThat(out).extracting(ChatMessageDocument::getId)
-                .containsExactly("u1", "r1", "a1");
+        assertThat(out).extracting(ChatMessageDocument::getId).containsExactly("u1", "r1", "a1");
     }
 
     @Test
@@ -136,20 +134,16 @@ class ChatMessageServiceActiveHistoryTest {
     }
 
     private static ChatMessageDocument removed(String id, ChatRole role, String content) {
-        ChatMessageDocument doc = ChatMessageDocument.builder()
-                .role(role)
-                .content(content)
-                .build();
+        ChatMessageDocument doc =
+                ChatMessageDocument.builder().role(role).content(content).build();
         doc.setId(id);
         doc.getMeta().put(ChatMessageDocument.META_KIND, ChatMessageDocument.KIND_REMOVED);
         return doc;
     }
 
     private static ChatMessageDocument canonical(String id, ChatRole role, String content) {
-        ChatMessageDocument doc = ChatMessageDocument.builder()
-                .role(role)
-                .content(content)
-                .build();
+        ChatMessageDocument doc =
+                ChatMessageDocument.builder().role(role).content(content).build();
         doc.setId(id);
         return doc;
     }

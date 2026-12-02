@@ -38,7 +38,10 @@ final class KitBaseTree {
     private KitResolver.@Nullable ResolvedKit resolved;
     private final Map<String, String> contents = new HashMap<>();
 
-    KitBaseTree(KitResolver resolver, KitWorkspace workspace, KitAccess access,
+    KitBaseTree(
+            KitResolver resolver,
+            KitWorkspace workspace,
+            KitAccess access,
             KitInheritDto source,
             @Nullable KitOriginDto previousOrigin) {
         this.resolver = resolver;
@@ -52,7 +55,8 @@ final class KitBaseTree {
      * Content of one document as the kit last installed it, or null when
      * the previous state cannot be reconstructed.
      */
-    @Nullable String documentContent(String path) {
+    @Nullable
+    String documentContent(String path) {
         if (!ensureResolved()) return null;
         return contents.get(path);
     }
@@ -60,10 +64,8 @@ final class KitBaseTree {
     private boolean ensureResolved() {
         if (attempted) return resolved != null;
         attempted = true;
-        if (previousCommit == null || previousCommit.isBlank()
-                || previousCommit.startsWith("folder:")) {
-            log.debug("KitBaseTree: no reconstructible previous state (commit='{}')",
-                    previousCommit);
+        if (previousCommit == null || previousCommit.isBlank() || previousCommit.startsWith("folder:")) {
+            log.debug("KitBaseTree: no reconstructible previous state (commit='{}')", previousCommit);
             return false;
         }
         KitInheritDto pinned = KitInheritDto.builder()
@@ -77,8 +79,11 @@ final class KitBaseTree {
         } catch (RuntimeException e) {
             // A missing base is a degraded merge, never a failed update —
             // the kit itself resolved fine, only its history did not.
-            log.info("KitBaseTree: cannot reconstruct commit '{}' of {} — merge falls back"
-                    + " to keep: {}", previousCommit, source.getUrl(), e.toString());
+            log.info(
+                    "KitBaseTree: cannot reconstruct commit '{}' of {} — merge falls back" + " to keep: {}",
+                    previousCommit,
+                    source.getUrl(),
+                    e.toString());
             return false;
         }
         readDocuments(resolved.buildRoot());

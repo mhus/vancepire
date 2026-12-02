@@ -6,13 +6,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import de.mhus.vance.brain.permission.RecordingPermissions;
 import de.mhus.vance.brain.script.VanceScriptApi.ScriptGuardApi;
 import de.mhus.vance.brain.script.VanceScriptApi.ScriptGuardScratchApi;
 import de.mhus.vance.brain.script.VanceScriptApi.ScriptHostException;
 import de.mhus.vance.brain.tools.ContextToolsApi;
 import de.mhus.vance.brain.tools.ToolDispatcher;
 import de.mhus.vance.brain.tools.ToolSource;
-import de.mhus.vance.brain.permission.RecordingPermissions;
 import de.mhus.vance.toolpack.Tool;
 import de.mhus.vance.toolpack.ToolInvocationContext;
 import java.time.Duration;

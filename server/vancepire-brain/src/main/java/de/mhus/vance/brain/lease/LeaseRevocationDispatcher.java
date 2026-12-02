@@ -1,9 +1,9 @@
 package de.mhus.vance.brain.lease;
 
+import de.mhus.vance.shared.instance.ProcessInstance;
 import de.mhus.vance.shared.lease.LeaseHolderInfo;
 import de.mhus.vance.shared.lease.LeaseRevocationListener;
 import java.util.List;
-import de.mhus.vance.shared.instance.ProcessInstance;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

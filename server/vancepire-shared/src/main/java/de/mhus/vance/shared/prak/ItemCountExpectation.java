@@ -13,8 +13,7 @@ public record ItemCountExpectation(int min, int max) {
 
     public ItemCountExpectation {
         if (min < 0 || max < min) {
-            throw new IllegalArgumentException(
-                    "Invalid expectation range: min=" + min + " max=" + max);
+            throw new IllegalArgumentException("Invalid expectation range: min=" + min + " max=" + max);
         }
     }
 

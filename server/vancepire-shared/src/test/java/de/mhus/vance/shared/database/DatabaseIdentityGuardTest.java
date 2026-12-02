@@ -36,8 +36,7 @@ class DatabaseIdentityGuardTest {
 
         guard("brain").verify();
 
-        ArgumentCaptor<DatabaseIdentityDocument> written =
-                ArgumentCaptor.forClass(DatabaseIdentityDocument.class);
+        ArgumentCaptor<DatabaseIdentityDocument> written = ArgumentCaptor.forClass(DatabaseIdentityDocument.class);
         verify(mongoTemplate).insert(written.capture());
         assertThat(written.getValue().getOwner()).isEqualTo("brain");
         assertThat(written.getValue().getId()).isEqualTo(DatabaseIdentityDocument.SINGLETON_ID);
@@ -86,8 +85,7 @@ class DatabaseIdentityGuardTest {
         when(mongoTemplate.insert(any(DatabaseIdentityDocument.class)))
                 .thenThrow(new DuplicateKeyException("already claimed"));
 
-        assertThatThrownBy(() -> guard("brain").verify())
-                .isInstanceOf(DatabaseIdentityException.class);
+        assertThatThrownBy(() -> guard("brain").verify()).isInstanceOf(DatabaseIdentityException.class);
     }
 
     @Test
@@ -99,7 +97,8 @@ class DatabaseIdentityGuardTest {
         when(mongoTemplate.findById(any(), eq(DatabaseIdentityDocument.class))).thenReturn(null);
         when(mongoTemplate.getCollectionNames()).thenReturn(Set.of("documents", "settings"));
 
-        assertThatThrownBy(() -> guardAvoiding("store", Set.of("documents", "settings")).verify())
+        assertThatThrownBy(() ->
+                        guardAvoiding("store", Set.of("documents", "settings")).verify())
                 .isInstanceOf(DatabaseIdentityException.class)
                 .hasMessageContaining("documents");
         verify(mongoTemplate, never()).insert(any(DatabaseIdentityDocument.class));
@@ -128,8 +127,7 @@ class DatabaseIdentityGuardTest {
     void twoOwnersDeclared_refusesToBuild() {
         // The mixing itself, one step earlier: an application scanning a
         // package that belongs to another.
-        assertThatThrownBy(() -> new DatabaseIdentityGuard(
-                mongoTemplate, List.of(() -> "brain", () -> "store")))
+        assertThatThrownBy(() -> new DatabaseIdentityGuard(mongoTemplate, List.of(() -> "brain", () -> "store")))
                 .isInstanceOf(DatabaseIdentityException.class)
                 .hasMessageContaining("More than one DatabaseOwner");
     }
@@ -153,8 +151,7 @@ class DatabaseIdentityGuardTest {
     }
 
     private void givenClaimedBy(String owner) {
-        when(mongoTemplate.findById(any(), eq(DatabaseIdentityDocument.class)))
-                .thenReturn(claimed(owner));
+        when(mongoTemplate.findById(any(), eq(DatabaseIdentityDocument.class))).thenReturn(claimed(owner));
     }
 
     private static DatabaseIdentityDocument claimed(String owner) {

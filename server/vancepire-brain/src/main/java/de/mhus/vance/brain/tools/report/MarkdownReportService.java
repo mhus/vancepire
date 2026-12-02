@@ -29,15 +29,13 @@ public class MarkdownReportService {
             String key = r.format().toLowerCase(Locale.ROOT);
             MarkdownReportRenderer prev = map.put(key, r);
             if (prev != null) {
-                throw new IllegalStateException(
-                        "Duplicate MarkdownReportRenderer for format '"
-                                + key + "': " + prev.getClass().getName()
-                                + " and " + r.getClass().getName());
+                throw new IllegalStateException("Duplicate MarkdownReportRenderer for format '"
+                        + key + "': " + prev.getClass().getName()
+                        + " and " + r.getClass().getName());
             }
         }
         this.byFormat = Map.copyOf(map);
-        log.info("MarkdownReportService bootstrapped: formats={}",
-                byFormat.keySet());
+        log.info("MarkdownReportService bootstrapped: formats={}", byFormat.keySet());
     }
 
     public Set<String> supportedFormats() {
@@ -46,14 +44,11 @@ public class MarkdownReportService {
 
     public MarkdownReportRenderer rendererFor(String format) {
         if (format == null || format.isBlank()) {
-            throw new ToolException(
-                    "'format' is required — one of " + byFormat.keySet());
+            throw new ToolException("'format' is required — one of " + byFormat.keySet());
         }
         MarkdownReportRenderer r = byFormat.get(format.toLowerCase(Locale.ROOT));
         if (r == null) {
-            throw new ToolException(
-                    "Unsupported format '" + format + "' — supported: "
-                            + byFormat.keySet());
+            throw new ToolException("Unsupported format '" + format + "' — supported: " + byFormat.keySet());
         }
         return r;
     }

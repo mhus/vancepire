@@ -45,10 +45,7 @@ public class AbandonedSessionEvaluator {
      * marker. See {@code planning/archive/process-history-search.md} §5 for
      * the wider tag taxonomy.
      */
-    private static final List<String> SIDE_EFFECT_TAG_PREFIXES = List.of(
-            "TOOL_CALL:",
-            "FILE_EDIT",
-            "RESOURCE:");
+    private static final List<String> SIDE_EFFECT_TAG_PREFIXES = List.of("TOOL_CALL:", "FILE_EDIT", "RESOURCE:");
 
     private final ChatMessageService chatMessageService;
     private final ThinkProcessService thinkProcessService;
@@ -71,34 +68,34 @@ public class AbandonedSessionEvaluator {
         String sessionId = session.getSessionId();
 
         // 1. No complete Q&A pair.
-        long userMsgs = chatMessageService.countBySessionAndRole(
-                tenantId, sessionId, ChatRole.USER);
-        long assistantMsgs = chatMessageService.countBySessionAndRole(
-                tenantId, sessionId, ChatRole.ASSISTANT);
+        long userMsgs = chatMessageService.countBySessionAndRole(tenantId, sessionId, ChatRole.USER);
+        long assistantMsgs = chatMessageService.countBySessionAndRole(tenantId, sessionId, ChatRole.ASSISTANT);
         long pairs = Math.min(userMsgs, assistantMsgs);
         if (pairs >= minQaPairs) {
             return false;
         }
 
         // 2. No side-effects — tool-call tags first (cheap aggregate query).
-        long sideEffectMsgs = chatMessageService.countBySessionAndAnyTagPrefix(
-                tenantId, sessionId, SIDE_EFFECT_TAG_PREFIXES);
+        long sideEffectMsgs =
+                chatMessageService.countBySessionAndAnyTagPrefix(tenantId, sessionId, SIDE_EFFECT_TAG_PREFIXES);
         if (sideEffectMsgs > 0) {
             return false;
         }
 
         // Sub-processes spawned beyond the chat process itself.
         String chatProcessId = session.getChatProcessId();
-        List<ThinkProcessDocument> processes =
-                thinkProcessService.findBySession(tenantId, sessionId);
+        List<ThinkProcessDocument> processes = thinkProcessService.findBySession(tenantId, sessionId);
         for (ThinkProcessDocument p : processes) {
             if (chatProcessId != null && chatProcessId.equals(p.getId())) continue;
             // A non-chat process exists — counts as side-effect activity.
             return false;
         }
 
-        log.debug("Session '{}' classified as abandoned (userMsgs={}, assistantMsgs={})",
-                sessionId, userMsgs, assistantMsgs);
+        log.debug(
+                "Session '{}' classified as abandoned (userMsgs={}, assistantMsgs={})",
+                sessionId,
+                userMsgs,
+                assistantMsgs);
         return true;
     }
 }

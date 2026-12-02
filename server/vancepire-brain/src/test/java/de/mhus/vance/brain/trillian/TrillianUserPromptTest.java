@@ -29,17 +29,18 @@ import org.springframework.beans.factory.ObjectProvider;
  */
 class TrillianUserPromptTest {
 
-    private static final Pattern STEER_CALL =
-            Pattern.compile("process_steer\\(([^)]*)\\)");
+    private static final Pattern STEER_CALL = Pattern.compile("process_steer\\(([^)]*)\\)");
 
     @Test
     void steerExamples_nameEveryRequiredParameterOfTheTool() {
         List<String> required = requiredParamsOf(steerTool());
-        assertThat(required).as("tool contract changed — update the prompt too")
+        assertThat(required)
+                .as("tool contract changed — update the prompt too")
                 .containsExactlyInAnyOrder("name", "content");
 
         List<String> calls = steerCalls(prompt());
-        assertThat(calls).as("the prompt is the only place that teaches the call shape")
+        assertThat(calls)
+                .as("the prompt is the only place that teaches the call shape")
                 .isNotEmpty();
 
         for (String args : calls) {
@@ -97,13 +98,16 @@ class TrillianUserPromptTest {
     private static String prompt() {
         Path testClasses;
         try {
-            testClasses = Path.of(TrillianUserPromptTest.class.getProtectionDomain()
-                    .getCodeSource().getLocation().toURI());
+            testClasses = Path.of(TrillianUserPromptTest.class
+                    .getProtectionDomain()
+                    .getCodeSource()
+                    .getLocation()
+                    .toURI());
         } catch (URISyntaxException e) {
             throw new IllegalStateException("cannot locate target/test-classes", e);
         }
-        Path file = testClasses.resolveSibling("classes")
-                .resolve("vance-defaults/_vance/prompts/trillian-user-prompt.md");
+        Path file =
+                testClasses.resolveSibling("classes").resolve("vance-defaults/_vance/prompts/trillian-user-prompt.md");
         try {
             return Files.readString(file, StandardCharsets.UTF_8);
         } catch (IOException e) {

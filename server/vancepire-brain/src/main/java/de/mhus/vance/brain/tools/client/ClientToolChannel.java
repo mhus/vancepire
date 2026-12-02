@@ -21,10 +21,8 @@ public class ClientToolChannel {
     private final WebSocketSender sender;
 
     public void sendInvoke(
-            WebSocketSession wsSession,
-            String correlationId,
-            String toolName,
-            Map<String, Object> params) throws IOException {
+            WebSocketSession wsSession, String correlationId, String toolName, Map<String, Object> params)
+            throws IOException {
         ClientToolInvokeRequest req = ClientToolInvokeRequest.builder()
                 .correlationId(correlationId)
                 .name(toolName)

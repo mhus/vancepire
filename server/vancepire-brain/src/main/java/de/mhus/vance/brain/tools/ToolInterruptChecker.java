@@ -30,8 +30,7 @@ public class ToolInterruptChecker {
 
     /** True when the process has an out-of-band halt (ESC / /pause) pending. */
     public boolean isHalted(@Nullable String processId) {
-        return processId != null && !processId.isBlank()
-                && thinkProcessService.isHaltRequested(processId);
+        return processId != null && !processId.isBlank() && thinkProcessService.isHaltRequested(processId);
     }
 
     /** Throws {@link ToolInterruptedException} when halted; no-op otherwise. */

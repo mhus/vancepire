@@ -86,11 +86,12 @@ public class UiDocumentsCommand implements SlashCommand {
     private final InterfaceService ui;
     private final FootConfig config;
 
-    public UiDocumentsCommand(BrainRestClientService rest,
-                              SessionService sessions,
-                              ChatTerminal terminal,
-                              InterfaceService ui,
-                              FootConfig config) {
+    public UiDocumentsCommand(
+            BrainRestClientService rest,
+            SessionService sessions,
+            ChatTerminal terminal,
+            InterfaceService ui,
+            FootConfig config) {
         this.rest = rest;
         this.sessions = sessions;
         this.terminal = terminal;
@@ -150,21 +151,20 @@ public class UiDocumentsCommand implements SlashCommand {
             root.addComponent(header);
 
             var listBorder = listBox.withBorder(Borders.singleLine("Items"));
-            listBorder.setLayoutData(LinearLayout.createLayoutData(
-                    LinearLayout.Alignment.Fill,
-                    LinearLayout.GrowPolicy.CanGrow));
+            listBorder.setLayoutData(
+                    LinearLayout.createLayoutData(LinearLayout.Alignment.Fill, LinearLayout.GrowPolicy.CanGrow));
             root.addComponent(listBorder);
 
             Panel actions = new Panel();
             actions.setLayoutManager(new LinearLayout(Direction.HORIZONTAL));
-            actions.addComponent(new Button("Up",       this::navigateUp));
-            actions.addComponent(new Button("Path…",    this::editPath));
-            actions.addComponent(new Button("View",     this::viewSelected));
+            actions.addComponent(new Button("Up", this::navigateUp));
+            actions.addComponent(new Button("Path…", this::editPath));
+            actions.addComponent(new Button("View", this::viewSelected));
             actions.addComponent(new Button("Download", this::downloadSelected));
-            actions.addComponent(new Button("Rename",   this::renameSelected));
-            actions.addComponent(new Button("Delete",   this::deleteSelected));
-            actions.addComponent(new Button("Refresh",  this::refresh));
-            actions.addComponent(new Button("Close",    window::close));
+            actions.addComponent(new Button("Rename", this::renameSelected));
+            actions.addComponent(new Button("Delete", this::deleteSelected));
+            actions.addComponent(new Button("Refresh", this::refresh));
+            actions.addComponent(new Button("Close", window::close));
             root.addComponent(actions);
 
             window.setComponent(root);
@@ -172,8 +172,7 @@ public class UiDocumentsCommand implements SlashCommand {
 
         void refresh() {
             try {
-                DocumentFolderListResponse response =
-                        rest.listFolder(projectId, currentPath, 0, PAGE_SIZE);
+                DocumentFolderListResponse response = rest.listFolder(projectId, currentPath, 0, PAGE_SIZE);
                 folders = response.getFolders() == null ? List.of() : response.getFolders();
                 files = response.getFiles() == null ? List.of() : response.getFiles();
             } catch (Exception e) {
@@ -182,8 +181,8 @@ public class UiDocumentsCommand implements SlashCommand {
                 files = List.of();
             }
             String pathLabel = currentPath.isEmpty() ? "/" : currentPath;
-            header.setText("project=" + projectId + "   path=" + pathLabel
-                    + "   " + folders.size() + " folder(s), " + files.size() + " file(s)");
+            header.setText("project=" + projectId + "   path=" + pathLabel + "   " + folders.size() + " folder(s), "
+                    + files.size() + " file(s)");
             listBox.clearItems();
             for (String folder : folders) {
                 String row = formatFolderRow(folder);
@@ -200,26 +199,23 @@ public class UiDocumentsCommand implements SlashCommand {
         }
 
         private void descendInto(String folder) {
-            String base = currentPath.isEmpty() || currentPath.endsWith("/")
-                    ? currentPath
-                    : currentPath + "/";
+            String base = currentPath.isEmpty() || currentPath.endsWith("/") ? currentPath : currentPath + "/";
             currentPath = base + folder + "/";
             refresh();
         }
 
         private void navigateUp() {
             if (currentPath.isEmpty()) return;
-            String noSlash = currentPath.endsWith("/")
-                    ? currentPath.substring(0, currentPath.length() - 1)
-                    : currentPath;
+            String noSlash =
+                    currentPath.endsWith("/") ? currentPath.substring(0, currentPath.length() - 1) : currentPath;
             int lastSlash = noSlash.lastIndexOf('/');
             currentPath = lastSlash >= 0 ? noSlash.substring(0, lastSlash + 1) : "";
             refresh();
         }
 
         private void editPath() {
-            String entered = TextInputDialog.showDialog(gui, "Folder path",
-                    "Path inside project (empty = root):", currentPath);
+            String entered =
+                    TextInputDialog.showDialog(gui, "Folder path", "Path inside project (empty = root):", currentPath);
             if (entered == null) return;
             String normalised = entered.trim();
             if (!normalised.isEmpty() && !normalised.endsWith("/")) {
@@ -251,9 +247,12 @@ public class UiDocumentsCommand implements SlashCommand {
                     content = decryptForView(displayName(full), full);
                     if (content == null) return;
                 } else {
-                    String mime = full.getMimeType() == null ? "" : full.getMimeType().toLowerCase();
-                    boolean textual = mime.startsWith("text/") || mime.contains("json")
-                            || mime.contains("yaml") || mime.contains("xml");
+                    String mime =
+                            full.getMimeType() == null ? "" : full.getMimeType().toLowerCase();
+                    boolean textual = mime.startsWith("text/")
+                            || mime.contains("json")
+                            || mime.contains("yaml")
+                            || mime.contains("xml");
                     if (textual) {
                         // Body lives in storage since the inline→storage migration;
                         // stream it through the /content endpoint instead of reading
@@ -261,8 +260,8 @@ public class UiDocumentsCommand implements SlashCommand {
                         byte[] bytes = rest.downloadDocument(sel.getId());
                         content = new String(bytes, StandardCharsets.UTF_8);
                     } else {
-                        content = "(binary document — " + full.getMimeType()
-                                + ", " + full.getSize() + " bytes — use Download to fetch)";
+                        content = "(binary document — " + full.getMimeType() + ", " + full.getSize()
+                                + " bytes — use Download to fetch)";
                     }
                 }
                 showContentWindow(displayName(full), content);
@@ -312,7 +311,9 @@ public class UiDocumentsCommand implements SlashCommand {
                 try {
                     return AgeCipher.decryptArmored(armored, secrets);
                 } catch (AgeNoKeyMatchException e) {
-                    MessageDialog.showMessageDialog(gui, "Wrong key",
+                    MessageDialog.showMessageDialog(
+                            gui,
+                            "Wrong key",
                             "None of the provided secrets could decrypt '" + name + "'.\n"
                                     + "Try again or cancel — the document is not modified.",
                             MessageDialogButton.OK);
@@ -344,8 +345,8 @@ public class UiDocumentsCommand implements SlashCommand {
             DocumentSummary sel = selectedFile();
             if (sel == null) return;
             String defaultName = sel.getName() == null ? "document" : sel.getName();
-            String target = TextInputDialog.showDialog(gui, "Download",
-                    "Save '" + defaultName + "' to (path):", defaultName);
+            String target =
+                    TextInputDialog.showDialog(gui, "Download", "Save '" + defaultName + "' to (path):", defaultName);
             if (target == null || target.isBlank()) return;
             try {
                 byte[] bytes = rest.downloadDocument(sel.getId());
@@ -360,13 +361,11 @@ public class UiDocumentsCommand implements SlashCommand {
         private void renameSelected() {
             DocumentSummary sel = selectedFile();
             if (sel == null) return;
-            String newPath = TextInputDialog.showDialog(gui, "Rename",
-                    "New path inside project:", sel.getPath());
+            String newPath = TextInputDialog.showDialog(gui, "Rename", "New path inside project:", sel.getPath());
             if (newPath == null || newPath.isBlank() || newPath.equals(sel.getPath())) return;
             try {
-                DocumentUpdateRequest req = DocumentUpdateRequest.builder()
-                        .newPath(newPath.trim())
-                        .build();
+                DocumentUpdateRequest req =
+                        DocumentUpdateRequest.builder().newPath(newPath.trim()).build();
                 rest.updateDocument(sel.getId(), req);
                 info("Renamed → " + newPath.trim());
                 refresh();
@@ -379,11 +378,13 @@ public class UiDocumentsCommand implements SlashCommand {
             DocumentSummary sel = selectedFile();
             if (sel == null) return;
             MessageDialogButton answer = MessageDialog.showMessageDialog(
-                    gui, "Confirm delete",
+                    gui,
+                    "Confirm delete",
                     "Delete '" + sel.getPath() + "'?\n\n"
                             + "Outside _vance/trash/ → moved to project trash.\n"
                             + "Already in _vance/trash/ → permanent.",
-                    MessageDialogButton.Yes, MessageDialogButton.No);
+                    MessageDialogButton.Yes,
+                    MessageDialogButton.No);
             if (answer != MessageDialogButton.Yes) return;
             try {
                 rest.deleteDocument(sel.getId());
@@ -401,9 +402,8 @@ public class UiDocumentsCommand implements SlashCommand {
             // Read-only multi-line text box: pre-fill, then disable editing.
             TextBox box = new TextBox(new TerminalSize(80, 20), content == null ? "" : content);
             box.setReadOnly(true);
-            box.setLayoutData(LinearLayout.createLayoutData(
-                    LinearLayout.Alignment.Fill,
-                    LinearLayout.GrowPolicy.CanGrow));
+            box.setLayoutData(
+                    LinearLayout.createLayoutData(LinearLayout.Alignment.Fill, LinearLayout.GrowPolicy.CanGrow));
             Panel p = new Panel();
             p.setLayoutManager(new LinearLayout(Direction.VERTICAL));
             p.addComponent(box.withBorder(Borders.singleLine()));
@@ -428,10 +428,7 @@ public class UiDocumentsCommand implements SlashCommand {
     private static String formatFileRow(DocumentSummary d) {
         String fileName = lastSegment(d.getPath());
         String kind = d.getKind() == null ? "" : "<" + d.getKind() + ">";
-        return String.format("%-9s  %-40s  %s",
-                humanSize(d.getSize()),
-                truncate(fileName, 40),
-                kind);
+        return String.format("%-9s  %-40s  %s", humanSize(d.getSize()), truncate(fileName, 40), kind);
     }
 
     private static String lastSegment(@Nullable String path) {

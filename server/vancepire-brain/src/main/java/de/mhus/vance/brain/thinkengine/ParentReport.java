@@ -23,9 +23,7 @@ import org.jspecify.annotations.Nullable;
  * {@code null} since Arthur (chat) only consumes the human summary;
  * Vogon will start using it.
  */
-public record ParentReport(
-        String humanSummary,
-        @Nullable Map<String, Object> payload) {
+public record ParentReport(String humanSummary, @Nullable Map<String, Object> payload) {
 
     /** Convenience for the common case — text-only, no payload. */
     public static ParentReport of(String humanSummary) {

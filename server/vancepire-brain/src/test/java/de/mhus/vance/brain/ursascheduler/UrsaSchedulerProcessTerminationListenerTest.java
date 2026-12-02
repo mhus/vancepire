@@ -39,10 +39,13 @@ class UrsaSchedulerProcessTerminationListenerTest {
 
     @Mock
     private ThinkProcessService thinkProcessService;
+
     @Mock
     private UrsaSchedulerService schedulerService;
+
     @Mock
     private SchedulerLogService schedulerLogService;
+
     @Mock
     private de.mhus.vance.shared.megadodo.MegadodoService megadodoService;
 
@@ -56,8 +59,8 @@ class UrsaSchedulerProcessTerminationListenerTest {
         listener.onStatusChanged(closedEvent());
 
         verify(schedulerLogService).onTerminated(eq(RUN), eq("completed"), any());
-        verify(megadodoService).schedulerRunFinished(
-                eq(TENANT), eq(PROJECT), eq("nightly"), eq(RUN), eq(true), any(), any());
+        verify(megadodoService)
+                .schedulerRunFinished(eq(TENANT), eq(PROJECT), eq("nightly"), eq(RUN), eq(true), any(), any());
         verify(schedulerService).onProcessTerminated(TENANT, PROJECT, PROCESS);
     }
 
@@ -66,8 +69,7 @@ class UrsaSchedulerProcessTerminationListenerTest {
         givenProcess(origin(TriggerKind.SCHEDULER, SOURCE, RUN), null);
 
         listener.onStatusChanged(new ThinkProcessStatusChangedEvent(
-                PROCESS, TENANT, "s-1", null,
-                ThinkProcessStatus.RUNNING, ThinkProcessStatus.BLOCKED));
+                PROCESS, TENANT, "s-1", null, ThinkProcessStatus.RUNNING, ThinkProcessStatus.BLOCKED));
 
         verify(schedulerLogService).onBlocked(eq(RUN), anyString());
         verifyNoInteractions(schedulerService, megadodoService);
@@ -77,8 +79,7 @@ class UrsaSchedulerProcessTerminationListenerTest {
     void processFromAnotherTrigger_isIgnored() {
         // The listener sees every process termination in the system. A
         // hook- or tool-spawned process is none of its business.
-        givenProcess(origin(TriggerKind.HOOK, "hook:process.completed:x", RUN),
-                CloseReason.DONE);
+        givenProcess(origin(TriggerKind.HOOK, "hook:process.completed:x", RUN), CloseReason.DONE);
 
         listener.onStatusChanged(closedEvent());
 
@@ -130,8 +131,7 @@ class UrsaSchedulerProcessTerminationListenerTest {
         when(thinkProcessService.findById(PROCESS)).thenReturn(Optional.of(doc));
     }
 
-    private static TriggerOrigin origin(
-            TriggerKind kind, String source, @Nullable String runId) {
+    private static TriggerOrigin origin(TriggerKind kind, String source, @Nullable String runId) {
         return TriggerOrigin.builder()
                 .kind(kind)
                 .source(source)
@@ -142,7 +142,6 @@ class UrsaSchedulerProcessTerminationListenerTest {
 
     private static ThinkProcessStatusChangedEvent closedEvent() {
         return new ThinkProcessStatusChangedEvent(
-                PROCESS, TENANT, "s-1", null,
-                ThinkProcessStatus.RUNNING, ThinkProcessStatus.CLOSED);
+                PROCESS, TENANT, "s-1", null, ThinkProcessStatus.RUNNING, ThinkProcessStatus.CLOSED);
     }
 }

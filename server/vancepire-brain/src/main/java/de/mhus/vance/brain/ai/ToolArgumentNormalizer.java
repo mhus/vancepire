@@ -1,10 +1,5 @@
 package de.mhus.vance.brain.ai;
 
-import tools.jackson.core.JsonParser;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 import de.mhus.vance.shared.metric.MetricService;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
@@ -12,6 +7,11 @@ import dev.langchain4j.model.chat.response.ChatResponse;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Normalises {@code ToolExecutionRequest.arguments} to a clean,
@@ -47,7 +47,11 @@ public final class ToolArgumentNormalizer {
             .build();
     private static final String EMPTY = "{}";
 
-    public enum Outcome { NOOP, TRIMMED, EMPTIED }
+    public enum Outcome {
+        NOOP,
+        TRIMMED,
+        EMPTIED
+    }
 
     public record Result(String args, Outcome outcome) {}
 
@@ -63,9 +67,7 @@ public final class ToolArgumentNormalizer {
                 return new Result(EMPTY, Outcome.EMPTIED);
             }
             String canonical = MAPPER.writeValueAsString(node);
-            return canonical.equals(raw)
-                    ? new Result(raw, Outcome.NOOP)
-                    : new Result(canonical, Outcome.TRIMMED);
+            return canonical.equals(raw) ? new Result(raw, Outcome.NOOP) : new Result(canonical, Outcome.TRIMMED);
         } catch (Exception e) {
             return new Result(EMPTY, Outcome.EMPTIED);
         }
@@ -77,8 +79,7 @@ public final class ToolArgumentNormalizer {
      * the same instance when no rewrite was necessary, so callers
      * can short-circuit allocation.
      */
-    public static AiMessage normalize(
-            AiMessage original, String modelName, @Nullable MetricService metrics) {
+    public static AiMessage normalize(AiMessage original, String modelName, @Nullable MetricService metrics) {
         if (!original.hasToolExecutionRequests()) {
             return original;
         }
@@ -103,9 +104,7 @@ public final class ToolArgumentNormalizer {
             return original;
         }
         String text = original.text();
-        return text == null
-                ? AiMessage.from(rebuilt)
-                : AiMessage.from(text, rebuilt);
+        return text == null ? AiMessage.from(rebuilt) : AiMessage.from(text, rebuilt);
     }
 
     public static ChatResponse normalize(
@@ -131,13 +130,14 @@ public final class ToolArgumentNormalizer {
         return b.build();
     }
 
-    private static void recordOutcome(
-            @Nullable MetricService metrics, String modelName, Outcome outcome) {
+    private static void recordOutcome(@Nullable MetricService metrics, String modelName, Outcome outcome) {
         if (metrics == null) return;
         metrics.counter(
                         "vance.llm.tool_args_normalized",
-                        "outcome", outcome.name().toLowerCase(),
-                        "model", modelName == null ? "unknown" : modelName)
+                        "outcome",
+                        outcome.name().toLowerCase(),
+                        "model",
+                        modelName == null ? "unknown" : modelName)
                 .increment();
     }
 }

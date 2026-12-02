@@ -19,8 +19,7 @@ class TemplateApplierSubstituteTest {
     @Test
     void replaces_single_var() {
         Map<String, String> vars = Map.of("host", "imap.zoho.com");
-        String out = TemplateApplier.substitute(
-                "host: {{var:host}}\n", vars, "documents/a.yaml");
+        String out = TemplateApplier.substitute("host: {{var:host}}\n", vars, "documents/a.yaml");
         assertThat(out).isEqualTo("host: imap.zoho.com\n");
     }
 
@@ -42,10 +41,7 @@ class TemplateApplierSubstituteTest {
 
     @Test
     void tolerates_whitespace_inside_braces() {
-        String out = TemplateApplier.substitute(
-                "x={{ var : foo }}",
-                Map.of("foo", "BAR"),
-                "x.yaml");
+        String out = TemplateApplier.substitute("x={{ var : foo }}", Map.of("foo", "BAR"), "x.yaml");
         assertThat(out).isEqualTo("x=BAR");
     }
 
@@ -53,9 +49,7 @@ class TemplateApplierSubstituteTest {
     void leaves_non_var_placeholders_alone() {
         // {{secret:...}} is the runtime resolver's syntax, not ours.
         String out = TemplateApplier.substitute(
-                "token: {{secret:user:foo}}\nhost: {{var:host}}\n",
-                Map.of("host", "imap.zoho.com"),
-                "x.yaml");
+                "token: {{secret:user:foo}}\nhost: {{var:host}}\n", Map.of("host", "imap.zoho.com"), "x.yaml");
         assertThat(out).contains("{{secret:user:foo}}");
         assertThat(out).contains("imap.zoho.com");
     }
@@ -63,9 +57,7 @@ class TemplateApplierSubstituteTest {
     @Test
     void unknown_var_reference_fails_loudly() {
         assertThatThrownBy(() -> TemplateApplier.substitute(
-                "host: {{var:hostname}}\n",
-                Map.of("host", "imap.zoho.com"),
-                "documents/imap.yaml"))
+                        "host: {{var:hostname}}\n", Map.of("host", "imap.zoho.com"), "documents/imap.yaml"))
                 .isInstanceOf(KitException.class)
                 .hasMessageContaining("documents/imap.yaml")
                 .hasMessageContaining("hostname");

@@ -45,7 +45,8 @@ class ChatMessageServiceFindActiveInRangeTest {
 
     @Test
     void blankProcessId_returnsEmpty_withoutHittingMongo() {
-        assertThat(service.findActiveInRange("t", "", Instant.now(), Instant.now())).isEmpty();
+        assertThat(service.findActiveInRange("t", "", Instant.now(), Instant.now()))
+                .isEmpty();
         assertThat(service.findActiveInRange("t", null, null, null)).isEmpty();
         verifyNoInteractions(mongoTemplate);
     }

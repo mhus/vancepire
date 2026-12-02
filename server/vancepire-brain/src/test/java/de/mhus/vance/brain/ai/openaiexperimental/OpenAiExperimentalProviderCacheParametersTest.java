@@ -24,54 +24,43 @@ import org.junit.jupiter.api.Test;
  */
 class OpenAiExperimentalProviderCacheParametersTest {
 
-    private static final AiChatConfig CONFIG =
-            new AiChatConfig("openai-experimental", "gpt-5.6-sol", "sk-test-key");
+    private static final AiChatConfig CONFIG = new AiChatConfig("openai-experimental", "gpt-5.6-sol", "sk-test-key");
 
     @Test
     void cacheParameters_globalSwitchOff_returnsEmpty() {
-        Map<String, Object> params = OpenAiExperimentalProvider.buildCacheParameters(
-                CONFIG, AiChatOptions.defaults(), false);
+        Map<String, Object> params =
+                OpenAiExperimentalProvider.buildCacheParameters(CONFIG, AiChatOptions.defaults(), false);
 
         assertThat(params).isEmpty();
     }
 
     @Test
     void cacheParameters_boundaryNone_returnsEmpty() {
-        AiChatOptions options = AiChatOptions.builder()
-                .cacheBoundary(CacheBoundary.NONE)
-                .build();
+        AiChatOptions options =
+                AiChatOptions.builder().cacheBoundary(CacheBoundary.NONE).build();
 
-        Map<String, Object> params = OpenAiExperimentalProvider.buildCacheParameters(
-                CONFIG, options, true);
+        Map<String, Object> params = OpenAiExperimentalProvider.buildCacheParameters(CONFIG, options, true);
 
         assertThat(params).isEmpty();
     }
 
     @Test
     void cacheParameters_default5min_emitsKeyOnly() {
-        Map<String, Object> params = OpenAiExperimentalProvider.buildCacheParameters(
-                CONFIG, AiChatOptions.defaults(), true);
+        Map<String, Object> params =
+                OpenAiExperimentalProvider.buildCacheParameters(CONFIG, AiChatOptions.defaults(), true);
 
-        assertThat(params)
-                .containsOnlyKeys("promptCacheKey");
-        assertThat(params.get("promptCacheKey"))
-                .asString()
-                .startsWith("vance-")
-                .hasSize("vance-".length() + 16);
+        assertThat(params).containsOnlyKeys("promptCacheKey");
+        assertThat(params.get("promptCacheKey")).asString().startsWith("vance-").hasSize("vance-".length() + 16);
     }
 
     @Test
     void cacheParameters_long1h_emitsKeyAndRetention() {
-        AiChatOptions options = AiChatOptions.builder()
-                .cacheTtl(CacheTtl.LONG_1H)
-                .build();
+        AiChatOptions options =
+                AiChatOptions.builder().cacheTtl(CacheTtl.LONG_1H).build();
 
-        Map<String, Object> params = OpenAiExperimentalProvider.buildCacheParameters(
-                CONFIG, options, true);
+        Map<String, Object> params = OpenAiExperimentalProvider.buildCacheParameters(CONFIG, options, true);
 
-        assertThat(params)
-                .containsEntry("promptCacheRetention", "24h")
-                .containsKey("promptCacheKey");
+        assertThat(params).containsEntry("promptCacheRetention", "24h").containsKey("promptCacheKey");
     }
 
     @Test
@@ -117,10 +106,8 @@ class OpenAiExperimentalProviderCacheParametersTest {
         // is derived from (modelName, apiKey) only, provider-independent.
         // Cross-checking against the legacy provider's derivation pins
         // that contract.
-        AiChatConfig legacyConfig =
-                new AiChatConfig("openai", "gpt-5.6-sol", "sk-key");
-        AiChatConfig experimentalConfig =
-                new AiChatConfig("openai-experimental", "gpt-5.6-sol", "sk-key");
+        AiChatConfig legacyConfig = new AiChatConfig("openai", "gpt-5.6-sol", "sk-key");
+        AiChatConfig experimentalConfig = new AiChatConfig("openai-experimental", "gpt-5.6-sol", "sk-key");
 
         assertThat(OpenAiExperimentalProvider.deriveCacheKey(experimentalConfig))
                 .isEqualTo(de.mhus.vance.brain.ai.openai.OpenAiProvider.deriveCacheKey(legacyConfig));

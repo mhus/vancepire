@@ -42,19 +42,22 @@ final class KitMerge {
      * @param theirs what the new kit version ships
      */
     static Result merge(String base, String ours, String theirs) {
-        MergeResult<RawText> merged = new MergeAlgorithm().merge(
-                RawTextComparator.DEFAULT,
-                new RawText(base.getBytes(StandardCharsets.UTF_8)),
-                new RawText(ours.getBytes(StandardCharsets.UTF_8)),
-                new RawText(theirs.getBytes(StandardCharsets.UTF_8)));
+        MergeResult<RawText> merged = new MergeAlgorithm()
+                .merge(
+                        RawTextComparator.DEFAULT,
+                        new RawText(base.getBytes(StandardCharsets.UTF_8)),
+                        new RawText(ours.getBytes(StandardCharsets.UTF_8)),
+                        new RawText(theirs.getBytes(StandardCharsets.UTF_8)));
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
-            new MergeFormatter().formatMerge(
-                    out, merged,
-                    // Marker labels the user will read in their editor.
-                    List.of("base", "yours", "kit"),
-                    StandardCharsets.UTF_8);
+            new MergeFormatter()
+                    .formatMerge(
+                            out,
+                            merged,
+                            // Marker labels the user will read in their editor.
+                            List.of("base", "yours", "kit"),
+                            StandardCharsets.UTF_8);
         } catch (IOException e) {
             // ByteArrayOutputStream does not do I/O; this cannot happen.
             throw new IllegalStateException("in-memory merge formatting failed", e);

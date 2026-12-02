@@ -37,8 +37,7 @@ class GeminiToolCodeMessageParserTest {
         assertThat(call.id()).startsWith("gemini-");
 
         JsonNode args = readJson(call.arguments());
-        assertThat(args.get("path").asString())
-                .isEqualTo("apps/test-workspace/noten-rechner.workpage.md");
+        assertThat(args.get("path").asString()).isEqualTo("apps/test-workspace/noten-rechner.workpage.md");
         assertThat(args.get("blocks").isArray()).isTrue();
         assertThat(args.get("blocks").size()).isEqualTo(2);
         assertThat(args.get("blocks").get(0).get("content").asString()).isEqualTo("Noten Rechner");
@@ -64,8 +63,7 @@ class GeminiToolCodeMessageParserTest {
 
     @Test
     void synthesizesMultipleCalls_inDocumentOrder() {
-        String text = "tool_code: doc_read(path=\"a/_app.yaml\")\n"
-                + "tool_code: workpage_create(path=\"a/page\")\n";
+        String text = "tool_code: doc_read(path=\"a/_app.yaml\")\n" + "tool_code: workpage_create(path=\"a/page\")\n";
         ChatResponse out = parser.parse(responseWithText(text));
 
         List<ToolExecutionRequest> calls = out.aiMessage().toolExecutionRequests();
@@ -89,9 +87,13 @@ class GeminiToolCodeMessageParserTest {
         // Defensive: a clean turn with real tool calls must pass through even
         // if the (irrelevant) text happens to mention tool_code.
         ToolExecutionRequest original = ToolExecutionRequest.builder()
-                .id("real-id").name("doc_write").arguments("{}").build();
+                .id("real-id")
+                .name("doc_write")
+                .arguments("{}")
+                .build();
         ChatResponse raw = ChatResponse.builder()
-                .aiMessage(AiMessage.from("tool_code: mentioned", List.of(original))).build();
+                .aiMessage(AiMessage.from("tool_code: mentioned", List.of(original)))
+                .build();
 
         assertThat(parser.parse(raw)).isSameAs(raw);
     }

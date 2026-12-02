@@ -41,8 +41,8 @@ public record SheetCell(
     }
 
     /** Backward-compatible constructor without the extended formatting fields. */
-    public SheetCell(String field, String data, @Nullable String color,
-                     @Nullable String background, Map<String, Object> extra) {
+    public SheetCell(
+            String field, String data, @Nullable String color, @Nullable String background, Map<String, Object> extra) {
         this(field, data, color, background, null, null, null, null, null, extra);
     }
 }

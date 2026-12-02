@@ -31,9 +31,7 @@ public class RemoteSlashCommand implements SlashCommand {
     private final RemoteControlService remote;
     private final ChatTerminal terminal;
 
-    public RemoteSlashCommand(RemoteControlGate gate,
-                              RemoteControlService remote,
-                              ChatTerminal terminal) {
+    public RemoteSlashCommand(RemoteControlGate gate, RemoteControlService remote, ChatTerminal terminal) {
         this.gate = gate;
         this.remote = remote;
         this.terminal = terminal;

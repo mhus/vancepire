@@ -15,8 +15,7 @@ import org.junit.jupiter.api.Test;
  */
 class SkillLoaderRunParseTest {
 
-    private static final SkillLoader.SiblingReader NO_SIBLINGS =
-            (folder, path) -> Optional.empty();
+    private static final SkillLoader.SiblingReader NO_SIBLINGS = (folder, path) -> Optional.empty();
 
     private static ResolvedSkill parse(String frontmatter, String body) {
         String raw = "---\n" + frontmatter + "\n---\n" + body;

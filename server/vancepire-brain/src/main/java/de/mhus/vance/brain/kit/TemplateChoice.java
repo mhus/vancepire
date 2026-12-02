@@ -23,10 +23,7 @@ import org.jspecify.annotations.Nullable;
  *                          ignored for single-select where the input's
  *                          {@code defaultValue} carries the pre-selection)
  */
-public record TemplateChoice(
-        String value,
-        @Nullable String label,
-        boolean defaultSelected) {
+public record TemplateChoice(String value, @Nullable String label, boolean defaultSelected) {
 
     public TemplateChoice {
         if (value == null || value.isBlank()) {

@@ -122,8 +122,7 @@ class KitYamlMapperTest {
                 .artifact(true)
                 .build();
 
-        KitDescriptorDto parsed =
-                KitYamlMapper.parseDescriptor(KitYamlMapper.writeDescriptor(original));
+        KitDescriptorDto parsed = KitYamlMapper.parseDescriptor(KitYamlMapper.writeDescriptor(original));
 
         assertThat(parsed.isArtifact()).isTrue();
         assertThat(parsed.isInstallable()).isTrue();

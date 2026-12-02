@@ -66,8 +66,7 @@ public class UrsaEventLogService {
     private static final int MAX_RETENTION_DAYS = 365;
 
     private static final DateTimeFormatter STAMP_FMT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH-mm-ss'Z'")
-                    .withZone(ZoneOffset.UTC);
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH-mm-ss'Z'").withZone(ZoneOffset.UTC);
 
     /**
      * Source marker the front-matter exposes. Mirrors the metric tag
@@ -76,9 +75,12 @@ public class UrsaEventLogService {
      * the JWT-authed test-fire path.
      */
     public enum TriggerSource {
-        PUBLIC, ADMIN;
+        PUBLIC,
+        ADMIN;
 
-        String asYamlValue() { return name().toLowerCase(); }
+        String asYamlValue() {
+            return name().toLowerCase();
+        }
     }
 
     private final DocumentService documentService;
@@ -98,17 +100,22 @@ public class UrsaEventLogService {
         // are valid signals the caller must see.
         this.defaultRetentionDays = Math.min(MAX_RETENTION_DAYS, defaultRetentionDays);
         if (this.defaultRetentionDays < 0) {
-            log.info("UrsaEventLogService initialised — DISABLED by default (retention-days={}); "
-                    + "tenants may opt back in via setting '{}'",
-                    this.defaultRetentionDays, SETTING_RETENTION_DAYS);
+            log.info(
+                    "UrsaEventLogService initialised — DISABLED by default (retention-days={}); "
+                            + "tenants may opt back in via setting '{}'",
+                    this.defaultRetentionDays,
+                    SETTING_RETENTION_DAYS);
         } else if (this.defaultRetentionDays == 0) {
-            log.info("UrsaEventLogService initialised — INFINITE retention by default; "
-                    + "documents stay until manually deleted (setting '{}' to override)",
+            log.info(
+                    "UrsaEventLogService initialised — INFINITE retention by default; "
+                            + "documents stay until manually deleted (setting '{}' to override)",
                     SETTING_RETENTION_DAYS);
         } else {
-            log.info("UrsaEventLogService initialised — default retention={}d (overridable per tenant via setting '{}'; "
-                    + "0 = infinite, negative = disabled)",
-                    this.defaultRetentionDays, SETTING_RETENTION_DAYS);
+            log.info(
+                    "UrsaEventLogService initialised — default retention={}d (overridable per tenant via setting '{}'; "
+                            + "0 = infinite, negative = disabled)",
+                    this.defaultRetentionDays,
+                    SETTING_RETENTION_DAYS);
         }
     }
 
@@ -185,7 +192,10 @@ public class UrsaEventLogService {
         // this log's retention setting governs the detail documents, not
         // whether the project owner gets to see that an event arrived.
         megadodoService.eventTriggered(
-                out.tenantId(), out.projectId(), out.eventName(), correlationId,
+                out.tenantId(),
+                out.projectId(),
+                out.eventName(),
+                correlationId,
                 "success".equals(out.outcome()),
                 out.errorMessage() == null ? out.outcome() : out.errorMessage(),
                 out.triggeredBy(),
@@ -196,8 +206,12 @@ public class UrsaEventLogService {
             // Logging disabled for this scope — skip the document
             // write entirely. The event-log metric counters still
             // record the trigger; the document layer just stays clean.
-            log.trace("UrsaEventLogService — write skipped (retention<0) for '{}/{}/{}' correlationId={}",
-                    out.tenantId(), out.projectId(), out.eventName(), correlationId);
+            log.trace(
+                    "UrsaEventLogService — write skipped (retention<0) for '{}/{}/{}' correlationId={}",
+                    out.tenantId(),
+                    out.projectId(),
+                    out.eventName(),
+                    correlationId);
             return;
         }
         String path = pathFor(out.eventName(), out.firedAt(), correlationId);
@@ -218,8 +232,13 @@ public class UrsaEventLogService {
                     expiresAt,
                     de.mhus.vance.shared.permission.WriteActor.SYSTEM);
         } catch (RuntimeException ex) {
-            log.warn("UrsaEventLogService upsert failed for '{}/{}/{}' correlationId={}: {}",
-                    out.tenantId(), out.projectId(), out.eventName(), correlationId, ex.toString());
+            log.warn(
+                    "UrsaEventLogService upsert failed for '{}/{}/{}' correlationId={}: {}",
+                    out.tenantId(),
+                    out.projectId(),
+                    out.eventName(),
+                    correlationId,
+                    ex.toString());
         }
     }
 
@@ -229,8 +248,7 @@ public class UrsaEventLogService {
      * it back to the caller without consulting the service.
      */
     public static String pathFor(String eventName, Instant firedAt, String correlationId) {
-        return LOG_FOLDER_PREFIX + eventName + "/"
-                + STAMP_FMT.format(firedAt) + "-" + correlationId + ".md";
+        return LOG_FOLDER_PREFIX + eventName + "/" + STAMP_FMT.format(firedAt) + "-" + correlationId + ".md";
     }
 
     // ─── Internals ───
@@ -248,11 +266,14 @@ public class UrsaEventLogService {
             try {
                 days = Integer.parseInt(raw.trim());
             } catch (NumberFormatException ex) {
-                log.warn("UrsaEventLogService — setting '{}' is not an integer ('{}'), falling back to default {}d",
-                        SETTING_RETENTION_DAYS, raw, defaultRetentionDays);
+                log.warn(
+                        "UrsaEventLogService — setting '{}' is not an integer ('{}'), falling back to default {}d",
+                        SETTING_RETENTION_DAYS,
+                        raw,
+                        defaultRetentionDays);
             }
         }
-        if (days <= 0) return days;         // disabled (<0) or infinite (=0) — preserve the signal
+        if (days <= 0) return days; // disabled (<0) or infinite (=0) — preserve the signal
         return Math.min(MAX_RETENTION_DAYS, days);
     }
 
@@ -263,35 +284,54 @@ public class UrsaEventLogService {
         sb.append("event: ").append(yamlScalar(out.eventName())).append('\n');
         sb.append("correlationId: ").append(correlationId).append('\n');
         sb.append("source: ").append(out.source().asYamlValue()).append('\n');
-        if (out.httpMethod() != null)   sb.append("httpMethod: ").append(out.httpMethod()).append('\n');
-        if (out.triggeredBy() != null)  sb.append("triggeredBy: ").append(yamlScalar(out.triggeredBy())).append('\n');
-        if (out.runAs() != null)        sb.append("runAs: ").append(yamlScalar(out.runAs())).append('\n');
+        if (out.httpMethod() != null)
+            sb.append("httpMethod: ").append(out.httpMethod()).append('\n');
+        if (out.triggeredBy() != null)
+            sb.append("triggeredBy: ").append(yamlScalar(out.triggeredBy())).append('\n');
+        if (out.runAs() != null)
+            sb.append("runAs: ").append(yamlScalar(out.runAs())).append('\n');
         sb.append("firedAt: ").append(out.firedAt()).append('\n');
         sb.append("durationMs: ").append(out.durationMs()).append('\n');
         sb.append("outcome: ").append(out.outcome()).append('\n');
-        if (out.targetName() != null)   sb.append("targetName: ").append(yamlScalar(out.targetName())).append('\n');
-        if (out.spawnedId() != null)    sb.append("spawnedId: ").append(out.spawnedId()).append('\n');
+        if (out.targetName() != null)
+            sb.append("targetName: ").append(yamlScalar(out.targetName())).append('\n');
+        if (out.spawnedId() != null)
+            sb.append("spawnedId: ").append(out.spawnedId()).append('\n');
         if (out.payloadContentType() != null) {
-            sb.append("payloadContentType: ").append(yamlScalar(out.payloadContentType())).append('\n');
+            sb.append("payloadContentType: ")
+                    .append(yamlScalar(out.payloadContentType()))
+                    .append('\n');
         }
         if (out.payloadSizeBytes() >= 0) {
             sb.append("payloadSizeBytes: ").append(out.payloadSizeBytes()).append('\n');
         }
         sb.append("---\n\n");
 
-        sb.append("# Event '").append(out.eventName()).append("' — ").append(correlationId).append("\n\n");
-        sb.append("- **Fired:** ").append(out.firedAt())
-                .append(" (").append(out.source().asYamlValue());
+        sb.append("# Event '")
+                .append(out.eventName())
+                .append("' — ")
+                .append(correlationId)
+                .append("\n\n");
+        sb.append("- **Fired:** ")
+                .append(out.firedAt())
+                .append(" (")
+                .append(out.source().asYamlValue());
         if (out.httpMethod() != null) sb.append(' ').append(out.httpMethod());
         sb.append(")\n");
-        sb.append("- **Outcome:** ").append(out.outcome())
-                .append(" (").append(out.durationMs()).append(" ms)\n");
-        if (out.runAs() != null)       sb.append("- **RunAs:** ").append(out.runAs()).append('\n');
-        if (out.targetName() != null)  sb.append("- **Target:** ").append(out.targetName()).append('\n');
-        if (out.spawnedId() != null)   sb.append("- **Spawned:** ").append(out.spawnedId()).append('\n');
+        sb.append("- **Outcome:** ")
+                .append(out.outcome())
+                .append(" (")
+                .append(out.durationMs())
+                .append(" ms)\n");
+        if (out.runAs() != null) sb.append("- **RunAs:** ").append(out.runAs()).append('\n');
+        if (out.targetName() != null)
+            sb.append("- **Target:** ").append(out.targetName()).append('\n');
+        if (out.spawnedId() != null)
+            sb.append("- **Spawned:** ").append(out.spawnedId()).append('\n');
         if (out.payloadSizeBytes() >= 0) {
             sb.append("- **Payload:** ").append(out.payloadSizeBytes()).append(" bytes");
-            if (out.payloadContentType() != null) sb.append(" (").append(out.payloadContentType()).append(')');
+            if (out.payloadContentType() != null)
+                sb.append(" (").append(out.payloadContentType()).append(')');
             sb.append('\n');
         }
 

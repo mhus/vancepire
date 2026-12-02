@@ -11,6 +11,4 @@ import java.util.List;
  * from "refine your search".
  */
 @GenerateTypeScript("documents")
-public record DocumentSearchResponse(
-        List<DocumentSearchItem> items,
-        long total) {}
+public record DocumentSearchResponse(List<DocumentSearchItem> items, long total) {}

@@ -59,8 +59,7 @@ public record MailMessage(
      * in at assembly time. The package is {@code @NullMarked}, so leaving it
      * unannotated declared the opposite of what the assembly implements.
      */
-    public record Attachment(String filename, @Nullable String mimeType, byte[] bytes) {
-    }
+    public record Attachment(String filename, @Nullable String mimeType, byte[] bytes) {}
 
     /** Attachment-free form — keeps the pre-attachment call sites intact. */
     public MailMessage(
@@ -86,14 +85,13 @@ public record MailMessage(
      * @param fromAddr the effective From header, or {@code null} to leave it
      *                 to the transport
      */
-    public MimeMessage toMimeMessage(Session session, @Nullable String fromAddr)
-            throws MessagingException {
+    public MimeMessage toMimeMessage(Session session, @Nullable String fromAddr) throws MessagingException {
         MimeMessage msg = new MimeMessage(session);
         if (fromAddr != null && !fromAddr.isBlank()) {
             msg.setFrom(new InternetAddress(fromAddr));
         }
         if (replyTo != null && !replyTo.isBlank()) {
-            msg.setReplyTo(new Address[]{new InternetAddress(replyTo)});
+            msg.setReplyTo(new Address[] {new InternetAddress(replyTo)});
         }
         msg.setRecipients(Message.RecipientType.TO, toAddresses(to));
         if (cc != null && !cc.isEmpty()) {
@@ -139,8 +137,7 @@ public record MailMessage(
      * serialisation, and building one keeps this callable without a relay
      * configuration in sight.
      */
-    public byte[] toRfc822Bytes(@Nullable String fromAddr)
-            throws MessagingException, IOException {
+    public byte[] toRfc822Bytes(@Nullable String fromAddr) throws MessagingException, IOException {
         MimeMessage msg = toMimeMessage(Session.getInstance(new Properties()), fromAddr);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         msg.writeTo(out);
@@ -172,9 +169,7 @@ public record MailMessage(
         if (a.filename().isBlank()) {
             throw new IllegalArgumentException("attachment: 'filename' is required");
         }
-        String mimeType = a.mimeType() == null || a.mimeType().isBlank()
-                ? "application/octet-stream"
-                : a.mimeType();
+        String mimeType = a.mimeType() == null || a.mimeType().isBlank() ? "application/octet-stream" : a.mimeType();
         MimeBodyPart part = new MimeBodyPart();
         part.setDataHandler(new DataHandler(new ByteArrayDataSource(a.bytes(), mimeType)));
         part.setFileName(a.filename());

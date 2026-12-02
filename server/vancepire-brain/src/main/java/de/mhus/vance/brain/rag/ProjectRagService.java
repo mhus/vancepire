@@ -53,22 +53,24 @@ public class ProjectRagService {
      * normal "RAG is off for this tenant" path, not an error.
      */
     public Optional<RagDocument> ensureDefaultRag(String tenantId, String projectId) {
-        Optional<RagDocument> existing = catalog.findByName(
-                tenantId, projectId, RagCatalogService.DEFAULT_RAG_NAME);
+        Optional<RagDocument> existing = catalog.findByName(tenantId, projectId, RagCatalogService.DEFAULT_RAG_NAME);
         if (existing.isPresent()) return existing;
         if (!ragService.isEmbeddingEnabled(tenantId, projectId)) {
-            log.debug("Project-RAG ensureDefaultRag skipped tenant='{}' project='{}' — embedding disabled",
-                    tenantId, projectId);
+            log.debug(
+                    "Project-RAG ensureDefaultRag skipped tenant='{}' project='{}' — embedding disabled",
+                    tenantId,
+                    projectId);
             return Optional.empty();
         }
         RagDocument fresh = ragService.createRag(
-                tenantId, projectId,
+                tenantId,
+                projectId,
                 RagCatalogService.DEFAULT_RAG_NAME,
                 "Project documents",
                 "Auto-indexed text documents under documents/.",
-                DEFAULT_CHUNK_SIZE, DEFAULT_CHUNK_OVERLAP);
-        log.info("Project-RAG ensured tenant='{}' project='{}' id='{}'",
-                tenantId, projectId, fresh.getId());
+                DEFAULT_CHUNK_SIZE,
+                DEFAULT_CHUNK_OVERLAP);
+        log.info("Project-RAG ensured tenant='{}' project='{}' id='{}'", tenantId, projectId, fresh.getId());
         return Optional.of(fresh);
     }
 
@@ -78,8 +80,7 @@ public class ProjectRagService {
      * never-claimed project.
      */
     public void disposeDefaultRag(String tenantId, String projectId) {
-        Optional<RagDocument> existing = catalog.findByName(
-                tenantId, projectId, RagCatalogService.DEFAULT_RAG_NAME);
+        Optional<RagDocument> existing = catalog.findByName(tenantId, projectId, RagCatalogService.DEFAULT_RAG_NAME);
         if (existing.isEmpty()) return;
         catalog.delete(existing.get().getId());
         log.info("Project-RAG disposed tenant='{}' project='{}'", tenantId, projectId);
@@ -112,22 +113,24 @@ public class ProjectRagService {
             ensureDefaultRag(tenantId, projectId);
         }
         long queued = documentService.markAllForReindex(tenantId, projectId);
-        log.info("Project-RAG reindex queued tenant='{}' project='{}' docs={} rebuild={}",
-                tenantId, projectId, queued, rebuild);
+        log.info(
+                "Project-RAG reindex queued tenant='{}' project='{}' docs={} rebuild={}",
+                tenantId,
+                projectId,
+                queued,
+                rebuild);
         return queued;
     }
 
     /** Cascade-resolved master toggle — default {@code true}. */
     public boolean isEnabled(String tenantId, String projectId) {
         return settingService.getBooleanValueCascade(
-                tenantId, projectId, /*thinkProcessId*/ null,
-                SETTING_PROJECT_RAG_ENABLED, /*default*/ true);
+                tenantId, projectId, /*thinkProcessId*/ null, SETTING_PROJECT_RAG_ENABLED, /*default*/ true);
     }
 
     /** Cascade-resolved summary-inclusion toggle — default {@code true}. */
     public boolean includeSummaries(String tenantId, String projectId) {
         return settingService.getBooleanValueCascade(
-                tenantId, projectId, /*thinkProcessId*/ null,
-                SETTING_INCLUDE_SUMMARIES, /*default*/ true);
+                tenantId, projectId, /*thinkProcessId*/ null, SETTING_INCLUDE_SUMMARIES, /*default*/ true);
     }
 }

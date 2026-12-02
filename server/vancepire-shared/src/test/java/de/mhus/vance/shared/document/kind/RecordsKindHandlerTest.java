@@ -19,9 +19,20 @@ class RecordsKindHandlerTest {
     }
 
     private static final DocRefs NO_REFS = new DocRefs() {
-        @Override public boolean exists(String path) { return false; }
-        @Override public @Nullable String kindOf(String path) { return null; }
-        @Override public @Nullable Map<String, Object> readYaml(String path) { return null; }
+        @Override
+        public boolean exists(String path) {
+            return false;
+        }
+
+        @Override
+        public @Nullable String kindOf(String path) {
+            return null;
+        }
+
+        @Override
+        public @Nullable Map<String, Object> readYaml(String path) {
+            return null;
+        }
     };
 
     @Test

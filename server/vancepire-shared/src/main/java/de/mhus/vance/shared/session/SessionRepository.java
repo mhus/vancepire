@@ -21,8 +21,7 @@ interface SessionRepository extends MongoRepository<SessionDocument, String> {
 
     List<SessionDocument> findByTenantIdAndProjectId(String tenantId, String projectId);
 
-    List<SessionDocument> findByTenantIdAndUserIdAndProjectId(
-            String tenantId, String userId, String projectId);
+    List<SessionDocument> findByTenantIdAndUserIdAndProjectId(String tenantId, String userId, String projectId);
 
     /**
      * Lookup for system-owned sessions by their stable {@code displayName}.
@@ -42,6 +41,9 @@ interface SessionRepository extends MongoRepository<SessionDocument, String> {
      * loops indefinitely.
      */
     Optional<SessionDocument> findFirstByTenantIdAndProjectIdAndDisplayNameAndSystemAndStatusNotIn(
-            String tenantId, String projectId, String displayName, boolean system,
+            String tenantId,
+            String projectId,
+            String displayName,
+            boolean system,
             Collection<SessionStatus> excludedStatuses);
 }

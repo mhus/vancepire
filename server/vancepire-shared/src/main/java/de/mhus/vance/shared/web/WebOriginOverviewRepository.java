@@ -8,8 +8,7 @@ import org.springframework.data.mongodb.repository.MongoRepository;
  * Package-private — external callers go through
  * {@link WebOriginOverviewService}.
  */
-interface WebOriginOverviewRepository
-        extends MongoRepository<WebOriginOverviewDocument, String> {
+interface WebOriginOverviewRepository extends MongoRepository<WebOriginOverviewDocument, String> {
 
     Optional<WebOriginOverviewDocument> findByOrigin(String origin);
 

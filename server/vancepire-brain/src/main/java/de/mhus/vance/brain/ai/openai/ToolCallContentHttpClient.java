@@ -60,8 +60,7 @@ final class ToolCallContentHttpClient implements HttpClient {
     }
 
     @Override
-    public void execute(HttpRequest request, ServerSentEventParser parser,
-            ServerSentEventListener listener) {
+    public void execute(HttpRequest request, ServerSentEventParser parser, ServerSentEventListener listener) {
         delegate.execute(rewrite(request), parser, listener);
     }
 
@@ -140,8 +139,7 @@ final class ToolCallContentHttpClient implements HttpClient {
         try {
             return MAPPER.writeValueAsString(root);
         } catch (RuntimeException e) {
-            log.trace("ToolCallContentHttpClient: re-serialize failed, passing through: {}",
-                    e.toString());
+            log.trace("ToolCallContentHttpClient: re-serialize failed, passing through: {}", e.toString());
             return null;
         }
     }

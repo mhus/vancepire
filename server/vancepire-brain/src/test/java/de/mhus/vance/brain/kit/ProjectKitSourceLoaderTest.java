@@ -53,8 +53,7 @@ class ProjectKitSourceLoaderTest {
     private SecurityContextFactory contextFactory;
     private ProjectKitSourceLoader loader;
 
-    private final SecurityContext marvin =
-            SecurityContext.user("marvin", TENANT, List.of());
+    private final SecurityContext marvin = SecurityContext.user("marvin", TENANT, List.of());
 
     @BeforeEach
     void setUp() {
@@ -63,8 +62,7 @@ class ProjectKitSourceLoaderTest {
         treeWriter = mock(KitTreeWriter.class);
         permissionService = mock(PermissionService.class);
         contextFactory = mock(SecurityContextFactory.class);
-        loader = new ProjectKitSourceLoader(
-                projectService, recordStore, treeWriter, permissionService, contextFactory);
+        loader = new ProjectKitSourceLoader(projectService, recordStore, treeWriter, permissionService, contextFactory);
 
         when(projectService.findByTenantAndName(TENANT, SOURCE))
                 .thenReturn(Optional.of(project(SOURCE, ProjectKind.NORMAL)));
@@ -73,20 +71,17 @@ class ProjectKitSourceLoaderTest {
         // The writer is what actually produces kit.yaml, and the loader reads
         // it back — so the stub has to leave a tree behind, not just a return
         // value.
-        when(treeWriter.write(any(), any(), any(), any(), any(), any()))
-                .thenAnswer(inv -> {
-                    writeMinimalTree(inv.getArgument(3));
-                    return new KitTreeWriter.Written(
-                            List.of("documents/notes.md"), List.of("chat.language"), List.of());
-                });
+        when(treeWriter.write(any(), any(), any(), any(), any(), any())).thenAnswer(inv -> {
+            writeMinimalTree(inv.getArgument(3));
+            return new KitTreeWriter.Written(List.of("documents/notes.md"), List.of("chat.language"), List.of());
+        });
     }
 
     @Test
     void load_enforcesReadOnTheSourceProject(@TempDir Path target) {
         loader.load(source("project:" + SOURCE), config(), access(), target);
 
-        verify(permissionService).enforce(
-                marvin, new Resource.Project(TENANT, SOURCE), Action.READ);
+        verify(permissionService).enforce(marvin, new Resource.Project(TENANT, SOURCE), Action.READ);
     }
 
     @Test
@@ -94,9 +89,9 @@ class ProjectKitSourceLoaderTest {
         // The whole reason this loader authorizes at all: installing a kit
         // into a project you own must not become a way to read a project you
         // do not.
-        doThrow(new PermissionDeniedException(
-                marvin, new Resource.Project(TENANT, SOURCE), Action.READ))
-                .when(permissionService).enforce(any(), any(), any());
+        doThrow(new PermissionDeniedException(marvin, new Resource.Project(TENANT, SOURCE), Action.READ))
+                .when(permissionService)
+                .enforce(any(), any(), any());
 
         assertThatThrownBy(() -> loader.load(source("project:" + SOURCE), config(), access(), target))
                 .isInstanceOf(PermissionDeniedException.class);
@@ -127,25 +122,23 @@ class ProjectKitSourceLoaderTest {
     void load_withCopySecrets_carriesTheCiphertextRatherThanDecryptingIt(@TempDir Path target) {
         loader.load(source("project:" + SOURCE), config(), access(), target);
 
-        verify(treeWriter).write(eq(TENANT), eq(SOURCE), any(), eq(target),
-                eq(KitTreeWriter.SecretMode.SERVER), eq(null));
+        verify(treeWriter)
+                .write(eq(TENANT), eq(SOURCE), any(), eq(target), eq(KitTreeWriter.SecretMode.SERVER), eq(null));
     }
 
     @Test
     void load_withoutCopySecrets_leavesCredentialsOut(@TempDir Path target) {
-        loader.load(source("project:" + SOURCE), config(),
-                access().withCopySecrets(false), target);
+        loader.load(source("project:" + SOURCE), config(), access().withCopySecrets(false), target);
 
-        verify(treeWriter).write(eq(TENANT), eq(SOURCE), any(), eq(target),
-                eq(KitTreeWriter.SecretMode.SKIP), eq(null));
+        verify(treeWriter)
+                .write(eq(TENANT), eq(SOURCE), any(), eq(target), eq(KitTreeWriter.SecretMode.SKIP), eq(null));
     }
 
     @Test
     void load_reportsATreeHashAsTheCommit(@TempDir Path target) {
         // A project has no revisions, but "has this changed since?" still
         // needs an answer for update to be meaningful.
-        KitRepoLoader.LoadedKit loaded =
-                loader.load(source("project:" + SOURCE), config(), access(), target);
+        KitRepoLoader.LoadedKit loaded = loader.load(source("project:" + SOURCE), config(), access(), target);
 
         assertThat(loaded.commit()).isNotBlank();
         assertThat(loaded.descriptor().getName()).isEqualTo("authoring-kit");
@@ -183,8 +176,7 @@ class ProjectKitSourceLoaderTest {
 
     @Test
     void load_intoItself_isRefused(@TempDir Path target) {
-        assertThatThrownBy(() -> loader.load(
-                source("project:" + TARGET), config(), access(), target))
+        assertThatThrownBy(() -> loader.load(source("project:" + TARGET), config(), access(), target))
                 .isInstanceOf(KitException.class)
                 .hasMessageContaining("its own kit");
     }
@@ -212,7 +204,10 @@ class ProjectKitSourceLoaderTest {
     }
 
     private static KitSourceDto config() {
-        return KitSourceDto.builder().id("(unconfigured)").type(KitSourceType.PROJECT).build();
+        return KitSourceDto.builder()
+                .id("(unconfigured)")
+                .type(KitSourceType.PROJECT)
+                .build();
     }
 
     private static KitAccess access() {

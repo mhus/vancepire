@@ -31,8 +31,7 @@ class ToolListToolTest {
     @Test
     void splitsIntoInContextAndAvailable_sortedByName() {
         Map<String, Object> out = ToolListTool.buildListing(
-                List.of(avail("workpage_create"), ctx("respond"), avail("doc_read"), ctx("answer")),
-                null);
+                List.of(avail("workpage_create"), ctx("respond"), avail("doc_read"), ctx("answer")), null);
 
         assertThat(names(out, "inContext")).containsExactly("answer", "respond");
         assertThat(names(out, "available")).containsExactly("doc_read", "workpage_create");
@@ -68,17 +67,18 @@ class ToolListToolTest {
                         new Entry("gmail_rest__messagesList", false, "scopes: gmail.readonly")),
                 null);
 
-        assertThat(out.get("packHints")).isEqualTo(Map.of(
-                "gmail_rest", "scopes: gmail.readonly",
-                "jira_rest", "cloudId is auto-injected"));
+        assertThat(out.get("packHints"))
+                .isEqualTo(Map.of(
+                        "gmail_rest", "scopes: gmail.readonly",
+                        "jira_rest", "cloudId is auto-injected"));
     }
 
     @Test
     void packHints_omittedWhenNoPackToolCarriesOne() {
         // Single-tool "packs" (no "__" in the name) don't get a heading —
         // their hint reaches the LLM through activePromptHints instead.
-        Map<String, Object> out = ToolListTool.buildListing(
-                List.of(new Entry("doc_read", false, "read before you write")), null);
+        Map<String, Object> out =
+                ToolListTool.buildListing(List.of(new Entry("doc_read", false, "read before you write")), null);
 
         assertThat(out).doesNotContainKey("packHints");
     }

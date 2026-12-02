@@ -80,11 +80,12 @@ class ToolResultStorageTest {
 
         // The stub map carries the meta-fields the LLM will see.
         Map<String, Object> stub = p.result();
-        assertThat(stub).containsKey(ToolResultStorage.STUB_TRUNCATED_KEY)
-                        .containsKey(ToolResultStorage.STUB_ORIGINAL_SIZE_KEY)
-                        .containsKey(ToolResultStorage.STUB_RESULT_ID_KEY)
-                        .containsKey(ToolResultStorage.STUB_PREVIEW_KEY)
-                        .containsKey(ToolResultStorage.STUB_MESSAGE_KEY);
+        assertThat(stub)
+                .containsKey(ToolResultStorage.STUB_TRUNCATED_KEY)
+                .containsKey(ToolResultStorage.STUB_ORIGINAL_SIZE_KEY)
+                .containsKey(ToolResultStorage.STUB_RESULT_ID_KEY)
+                .containsKey(ToolResultStorage.STUB_PREVIEW_KEY)
+                .containsKey(ToolResultStorage.STUB_MESSAGE_KEY);
         assertThat(stub.get(ToolResultStorage.STUB_TRUNCATED_KEY)).isEqualTo(true);
         // The stub never leaks the absolute disk path — only the
         // bare resultId — but the on-disk filename derives from it.
@@ -125,12 +126,10 @@ class ToolResultStorageTest {
 
     @Test
     void read_rejectsBlankAndNullIds() {
-        org.assertj.core.api.Assertions
-                .assertThatThrownBy(() -> storage.read("", ctx()))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> storage.read("", ctx()))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("required");
-        org.assertj.core.api.Assertions
-                .assertThatThrownBy(() -> storage.read(null, ctx()))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> storage.read(null, ctx()))
                 .isInstanceOf(IOException.class);
     }
 
@@ -140,17 +139,15 @@ class ToolResultStorageTest {
         // path explicitly compares the post-sanitised id with the
         // input. A '../' attempt mutates under sanitisation and is
         // rejected up front rather than silently rewriting.
-        org.assertj.core.api.Assertions
-                .assertThatThrownBy(() -> storage.read("../etc/passwd", ctx()))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> storage.read("../etc/passwd", ctx()))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("illegal");
     }
 
     @Test
     void read_returns_ioException_when_idDoesNotExist() {
-        org.assertj.core.api.Assertions
-                .assertThatThrownBy(() -> storage.read(
-                        java.util.UUID.randomUUID().toString(), ctx()))
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> storage.read(java.util.UUID.randomUUID().toString(), ctx()))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("not found");
     }
@@ -165,8 +162,7 @@ class ToolResultStorageTest {
         ToolResultPayload p = storage.truncateIfLarge(big, ctx("acme", "sess-A"));
         String resultId = (String) p.result().get(ToolResultStorage.STUB_RESULT_ID_KEY);
 
-        org.assertj.core.api.Assertions
-                .assertThatThrownBy(() -> storage.read(resultId, ctx("acme", "sess-B")))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> storage.read(resultId, ctx("acme", "sess-B")))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("not found");
     }
@@ -179,18 +175,19 @@ class ToolResultStorageTest {
 
         Path written = Path.of(p.storagePath());
         // ~/.vancepire/acme/sess-42/tool-results/<uuid>.txt
-        assertThat(written.toString()).contains("acme")
-                                       .contains("sess-42")
-                                       .contains("tool-results")
-                                       .endsWith(".txt");
+        assertThat(written.toString())
+                .contains("acme")
+                .contains("sess-42")
+                .contains("tool-results")
+                .endsWith(".txt");
     }
 
     @Test
     void truncateIfLarge_sanitisesPathTraversalAttempts() throws IOException {
         Map<String, Object> big = Map.of("stdout", "x".repeat(4096));
 
-        ToolResultPayload p = storage.truncateIfLarge(
-                big, new ToolInvocationContext("../etc", "p", "../../bad", "proc", "u"));
+        ToolResultPayload p =
+                storage.truncateIfLarge(big, new ToolInvocationContext("../etc", "p", "../../bad", "proc", "u"));
 
         Path written = Path.of(p.storagePath());
         // No escaped segments — `..` should not survive sanitisation.
@@ -202,12 +199,12 @@ class ToolResultStorageTest {
     void truncateIfLarge_nullSessionId_usesPlaceholderSegment() {
         Map<String, Object> big = Map.of("stdout", "x".repeat(4096));
 
-        ToolResultPayload p = storage.truncateIfLarge(
-                big, new ToolInvocationContext("acme", "p", null, "proc", "u"));
+        ToolResultPayload p = storage.truncateIfLarge(big, new ToolInvocationContext("acme", "p", null, "proc", "u"));
 
         // Should write under a placeholder segment, not crash.
         assertThat(p.truncated()).isTrue();
-        assertThat(Path.of(p.storagePath()).startsWith(tempDir.toAbsolutePath())).isTrue();
+        assertThat(Path.of(p.storagePath()).startsWith(tempDir.toAbsolutePath()))
+                .isTrue();
     }
 
     @Test
@@ -229,8 +226,7 @@ class ToolResultStorageTest {
     void truncateIfLarge_thresholdBelowMinimum_clampedTo1KB() {
         // Sanity: a hostile config of threshold=0 would always truncate
         // and produce noise. The implementation clamps to 1 KB minimum.
-        ToolResultStorage tiny = new ToolResultStorage(
-                objectMapper, tempDir, /*threshold*/ 0);
+        ToolResultStorage tiny = new ToolResultStorage(objectMapper, tempDir, /*threshold*/ 0);
         // Force a result UNDER the 1 KB clamp — small map.
         Map<String, Object> small = Map.of("k", "v");
 

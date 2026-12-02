@@ -4,11 +4,11 @@ import de.mhus.vance.api.thinkprocess.ProcessResumeRequest;
 import de.mhus.vance.api.thinkprocess.ProcessResumeResponse;
 import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.api.ws.WebSocketEnvelope;
+import de.mhus.vance.brain.permission.RequestAuthority;
 import de.mhus.vance.brain.session.SessionLifecycleService;
 import de.mhus.vance.brain.thinkengine.ProcessEventEmitter;
 import de.mhus.vance.brain.ws.ConnectionContext;
 import de.mhus.vance.brain.ws.WebSocketSender;
-import de.mhus.vance.brain.permission.RequestAuthority;
 import de.mhus.vance.brain.ws.WsHandler;
 import de.mhus.vance.shared.permission.Action;
 import de.mhus.vance.shared.permission.Resource;
@@ -52,8 +52,7 @@ public class ProcessResumeHandler implements WsHandler {
         try {
             request = objectMapper.convertValue(envelope.getData(), ProcessResumeRequest.class);
         } catch (IllegalArgumentException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid process-resume payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid process-resume payload: " + e.getMessage());
             return;
         }
         if (request == null || isBlank(request.getProcessName())) {
@@ -69,25 +68,28 @@ public class ProcessResumeHandler implements WsHandler {
         Optional<ThinkProcessDocument> processOpt =
                 thinkProcessService.findByName(tenantId, sessionId, request.getProcessName());
         if (processOpt.isEmpty()) {
-            sender.sendError(wsSession, envelope, 404,
-                    "Think-process '" + request.getProcessName() + "' not found in session");
+            sender.sendError(
+                    wsSession, envelope, 404, "Think-process '" + request.getProcessName() + "' not found in session");
             return;
         }
         ThinkProcessDocument process = processOpt.get();
-        authority.enforce(ctx,
-                new Resource.ThinkProcess(process.getTenantId(), process.getProjectId(),
-                        process.getSessionId(), process.getId() == null ? "" : process.getId()),
+        authority.enforce(
+                ctx,
+                new Resource.ThinkProcess(
+                        process.getTenantId(),
+                        process.getProjectId(),
+                        process.getSessionId(),
+                        process.getId() == null ? "" : process.getId()),
                 Action.EXECUTE);
         try {
             sessionLifecycle.resumeProcess(process, processEventEmitter);
         } catch (RuntimeException e) {
             log.warn("process-resume failed id='{}': {}", process.getId(), e.toString());
-            sender.sendError(wsSession, envelope, 500,
-                    "Resume failed: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 500, "Resume failed: " + e.getMessage());
             return;
         }
-        ThinkProcessDocument refreshed = thinkProcessService.findById(process.getId())
-                .orElse(process);
+        ThinkProcessDocument refreshed =
+                thinkProcessService.findById(process.getId()).orElse(process);
         ProcessResumeResponse response = ProcessResumeResponse.builder()
                 .processName(refreshed.getName())
                 .status(refreshed.getStatus())

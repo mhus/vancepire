@@ -29,26 +29,24 @@ class MarvinArchitectTemplateRenderTest {
         PromptTemplateRenderer renderer = new PromptTemplateRenderer();
         AddonPromptFragmentRegistry registry = new AddonPromptFragmentRegistry(renderer);
         registry.scan();
-        architect = new MarvinArchitect(
-                mock(RecipeLoader.class),
-                new SystemPromptComposer(renderer, registry));
+        architect = new MarvinArchitect(mock(RecipeLoader.class), new SystemPromptComposer(renderer, registry));
     }
 
     @Test
     void researchAggregateWrite_rendersMarvinV2Recipe() {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("name", "deep-research");
-        params.put("description",
-                "Systematic web research with synthesized report.");
+        params.put("description", "Systematic web research with synthesized report.");
         params.put("language", "de");
         params.put("availableRecipes", List.of("web-research"));
-        params.put("aspects", List.of(
-                Map.of("role", "history", "goal", "History and political context."),
-                Map.of("role", "tech",    "goal", "Technology and current state of the art.")));
+        params.put(
+                "aspects",
+                List.of(
+                        Map.of("role", "history", "goal", "History and political context."),
+                        Map.of("role", "tech", "goal", "Technology and current state of the art.")));
         params.put("synthesisPrompt", "Verdichte zu einem Bericht.");
         params.put("reportLengthWords", "1500-2000");
-        params.put("outputPathTpl",
-                "research/{{ process.goal | slug }}/report.md");
+        params.put("outputPathTpl", "research/{{ process.goal | slug }}/report.md");
 
         Map<String, Object> jsonRoot = new LinkedHashMap<>();
         jsonRoot.put("templateId", "research-aggregate-write");
@@ -83,8 +81,7 @@ class MarvinArchitectTemplateRenderTest {
 
     @Test
     void missingTemplateId_throws() {
-        Map<String, Object> jsonRoot = Map.of(
-                "params", Map.of("name", "x"));
+        Map<String, Object> jsonRoot = Map.of("params", Map.of("name", "x"));
         assertThatThrownBy(() -> architect.extractRecipeYaml(jsonRoot))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("templateId");
@@ -92,9 +89,7 @@ class MarvinArchitectTemplateRenderTest {
 
     @Test
     void unsupportedTemplateId_throws() {
-        Map<String, Object> jsonRoot = Map.of(
-                "templateId", "bogus-template",
-                "params", Map.of("name", "x"));
+        Map<String, Object> jsonRoot = Map.of("templateId", "bogus-template", "params", Map.of("name", "x"));
         assertThatThrownBy(() -> architect.extractRecipeYaml(jsonRoot))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("not supported");
@@ -110,9 +105,7 @@ class MarvinArchitectTemplateRenderTest {
         params.put("aspects", List.of(Map.of("role", "r", "goal", "g")));
         params.put("synthesisPrompt", "s");
         params.put("outputPathTpl", "_user/x.md");
-        Map<String, Object> jsonRoot = Map.of(
-                "templateId", "research-aggregate-write",
-                "params", params);
+        Map<String, Object> jsonRoot = Map.of("templateId", "research-aggregate-write", "params", params);
         assertThatThrownBy(() -> architect.extractRecipeYaml(jsonRoot))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("reserved prefix");
@@ -126,21 +119,14 @@ class MarvinArchitectTemplateRenderTest {
         params.put("language", "de");
         params.put("availableRecipes", List.of());
         params.put("outlinePrompt", "Erstelle eine Gliederung in 4 Kapiteln.");
-        params.put("outlinePath",
-                "essays/{{ process.goal | slug }}/outline.md");
-        params.put("chaptersDir",
-                "essays/{{ process.goal | slug }}/chapters");
-        params.put("chapterPromptTpl",
-                "Schreibe Kapitel: {{ item.text }}");
+        params.put("outlinePath", "essays/{{ process.goal | slug }}/outline.md");
+        params.put("chaptersDir", "essays/{{ process.goal | slug }}/chapters");
+        params.put("chapterPromptTpl", "Schreibe Kapitel: {{ item.text }}");
         params.put("consolidate", true);
-        params.put("consolidatePrompt",
-                "Konsolidiere die Kapitel zu einem Essay.");
-        params.put("finalPath",
-                "essays/{{ process.goal | slug }}/final.md");
+        params.put("consolidatePrompt", "Konsolidiere die Kapitel zu einem Essay.");
+        params.put("finalPath", "essays/{{ process.goal | slug }}/final.md");
 
-        Map<String, Object> jsonRoot = Map.of(
-                "templateId", "doc-driven-chapters",
-                "params", params);
+        Map<String, Object> jsonRoot = Map.of("templateId", "doc-driven-chapters", "params", params);
         String yaml = architect.extractRecipeYaml(jsonRoot);
 
         assertThat(yaml)
@@ -166,14 +152,9 @@ class MarvinArchitectTemplateRenderTest {
         params.put("chaptersDir", "essays/chapters");
         params.put("chapterPromptTpl", "Schreibe: {{ item.text }}");
         params.put("consolidate", false);
-        Map<String, Object> jsonRoot = Map.of(
-                "templateId", "doc-driven-chapters",
-                "params", params);
+        Map<String, Object> jsonRoot = Map.of("templateId", "doc-driven-chapters", "params", params);
         String yaml = architect.extractRecipeYaml(jsonRoot);
-        assertThat(yaml)
-                .contains("Step 1")
-                .contains("Step 2")
-                .doesNotContain("Step 3");
+        assertThat(yaml).contains("Step 1").contains("Step 2").doesNotContain("Step 3");
     }
 
     @Test
@@ -188,9 +169,7 @@ class MarvinArchitectTemplateRenderTest {
         params.put("chaptersDir", "essays/chapters");
         params.put("chapterPromptTpl", "Schreibe: {{ item.text }}");
         params.put("consolidate", true);
-        Map<String, Object> jsonRoot = Map.of(
-                "templateId", "doc-driven-chapters",
-                "params", params);
+        Map<String, Object> jsonRoot = Map.of("templateId", "doc-driven-chapters", "params", params);
         assertThatThrownBy(() -> architect.extractRecipeYaml(jsonRoot))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("consolidatePrompt");
@@ -203,22 +182,33 @@ class MarvinArchitectTemplateRenderTest {
         params.put("description", "Plan a weekend project after clarifications.");
         params.put("language", "de");
         params.put("availableRecipes", List.of());
-        params.put("questions", List.of(
-                Map.of("role", "skill", "title", "Skill?",
-                        "body", "Anfänger or fortgeschritten?",
-                        "type", "DECISION",
-                        "options", List.of("Anfänger", "Mittel", "Fortgeschritten")),
-                Map.of("role", "budget", "title", "Budget?",
-                        "body", "Wie viel ausgeben?",
-                        "type", "FEEDBACK")));
-        params.put("decisionPrompt",
-                "Basierend auf den Antworten, plane in 5 Schritten.");
-        params.put("outputPathTpl",
-                "decisions/{{ process.goal | slug }}/plan.md");
+        params.put(
+                "questions",
+                List.of(
+                        Map.of(
+                                "role",
+                                "skill",
+                                "title",
+                                "Skill?",
+                                "body",
+                                "Anfänger or fortgeschritten?",
+                                "type",
+                                "DECISION",
+                                "options",
+                                List.of("Anfänger", "Mittel", "Fortgeschritten")),
+                        Map.of(
+                                "role",
+                                "budget",
+                                "title",
+                                "Budget?",
+                                "body",
+                                "Wie viel ausgeben?",
+                                "type",
+                                "FEEDBACK")));
+        params.put("decisionPrompt", "Basierend auf den Antworten, plane in 5 Schritten.");
+        params.put("outputPathTpl", "decisions/{{ process.goal | slug }}/plan.md");
 
-        Map<String, Object> jsonRoot = Map.of(
-                "templateId", "decide-with-user-input",
-                "params", params);
+        Map<String, Object> jsonRoot = Map.of("templateId", "decide-with-user-input", "params", params);
         String yaml = architect.extractRecipeYaml(jsonRoot);
 
         assertThat(yaml)
@@ -242,9 +232,7 @@ class MarvinArchitectTemplateRenderTest {
         params.put("questions", List.of());
         params.put("decisionPrompt", "p");
         params.put("outputPathTpl", "decisions/x.md");
-        Map<String, Object> jsonRoot = Map.of(
-                "templateId", "decide-with-user-input",
-                "params", params);
+        Map<String, Object> jsonRoot = Map.of("templateId", "decide-with-user-input", "params", params);
         assertThatThrownBy(() -> architect.extractRecipeYaml(jsonRoot))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("non-empty list");
@@ -257,13 +245,10 @@ class MarvinArchitectTemplateRenderTest {
         params.put("description", "d");
         params.put("language", "de");
         params.put("availableRecipes", List.of());
-        params.put("questions", List.of(
-                Map.of("title", "T", "body", "B", "type", "BOGUS_TYPE")));
+        params.put("questions", List.of(Map.of("title", "T", "body", "B", "type", "BOGUS_TYPE")));
         params.put("decisionPrompt", "p");
         params.put("outputPathTpl", "decisions/x.md");
-        Map<String, Object> jsonRoot = Map.of(
-                "templateId", "decide-with-user-input",
-                "params", params);
+        Map<String, Object> jsonRoot = Map.of("templateId", "decide-with-user-input", "params", params);
         assertThatThrownBy(() -> architect.extractRecipeYaml(jsonRoot))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("BOGUS_TYPE");
@@ -279,9 +264,7 @@ class MarvinArchitectTemplateRenderTest {
         params.put("aspects", List.of());
         params.put("synthesisPrompt", "s");
         params.put("outputPathTpl", "research/x.md");
-        Map<String, Object> jsonRoot = Map.of(
-                "templateId", "research-aggregate-write",
-                "params", params);
+        Map<String, Object> jsonRoot = Map.of("templateId", "research-aggregate-write", "params", params);
         assertThatThrownBy(() -> architect.extractRecipeYaml(jsonRoot))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("non-empty list");
@@ -296,9 +279,7 @@ class MarvinArchitectTemplateRenderTest {
         params.put("aspects", List.of(Map.of("role", "r", "goal", "g")));
         params.put("synthesisPrompt", "s");
         params.put("outputPathTpl", "research/x.md");
-        Map<String, Object> jsonRoot = Map.of(
-                "templateId", "research-aggregate-write",
-                "params", params);
+        Map<String, Object> jsonRoot = Map.of("templateId", "research-aggregate-write", "params", params);
         assertThatThrownBy(() -> architect.extractRecipeYaml(jsonRoot))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("language");

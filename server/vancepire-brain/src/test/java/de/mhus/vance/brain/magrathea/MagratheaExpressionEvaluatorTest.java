@@ -17,8 +17,7 @@ class MagratheaExpressionEvaluatorTest {
     void equality_against_state_var_works() {
         Map<String, Object> vars = Map.of("plan_output", Map.of("risk", "low"));
 
-        boolean result = eval.evaluateBoolean("#state['plan_output']['risk'] == 'low'",
-                Map.of(), vars, Map.of());
+        boolean result = eval.evaluateBoolean("#state['plan_output']['risk'] == 'low'", Map.of(), vars, Map.of());
 
         assertThat(result).isTrue();
     }
@@ -27,12 +26,11 @@ class MagratheaExpressionEvaluatorTest {
     void boolean_combination_and_negation() {
         Map<String, Object> vars = Map.of("risk", "low", "tests_passed", true);
 
+        assertThat(eval.evaluateBoolean("#state['risk'] == 'low' && #state['tests_passed']", Map.of(), vars, Map.of()))
+                .isTrue();
         assertThat(eval.evaluateBoolean(
-                "#state['risk'] == 'low' && #state['tests_passed']",
-                Map.of(), vars, Map.of())).isTrue();
-        assertThat(eval.evaluateBoolean(
-                "#state['risk'] == 'high' || !#state['tests_passed']",
-                Map.of(), vars, Map.of())).isFalse();
+                        "#state['risk'] == 'high' || !#state['tests_passed']", Map.of(), vars, Map.of()))
+                .isFalse();
     }
 
     @Test
@@ -40,26 +38,24 @@ class MagratheaExpressionEvaluatorTest {
         Map<String, Object> vars = Map.of("tier", "pro");
 
         assertThat(eval.evaluateBoolean(
-                "#state['tier'] == 'free' || #state['tier'] == 'pro'",
-                Map.of(), vars, Map.of())).isTrue();
+                        "#state['tier'] == 'free' || #state['tier'] == 'pro'", Map.of(), vars, Map.of()))
+                .isTrue();
     }
 
     @Test
     void matches_regex_operator() {
         Map<String, Object> vars = Map.of("category", "ERR-403");
 
-        assertThat(eval.evaluateBoolean(
-                "#state['category'] matches '^ERR-\\d+$'",
-                Map.of(), vars, Map.of())).isTrue();
+        assertThat(eval.evaluateBoolean("#state['category'] matches '^ERR-\\d+$'", Map.of(), vars, Map.of()))
+                .isTrue();
     }
 
     @Test
     void numeric_comparison() {
         Map<String, Object> vars = Map.of("count", 7);
 
-        assertThat(eval.evaluateBoolean(
-                "#state['count'] > 5 && #state['count'] < 10",
-                Map.of(), vars, Map.of())).isTrue();
+        assertThat(eval.evaluateBoolean("#state['count'] > 5 && #state['count'] < 10", Map.of(), vars, Map.of()))
+                .isTrue();
     }
 
     @Test
@@ -72,15 +68,13 @@ class MagratheaExpressionEvaluatorTest {
 
     @Test
     void T_reference_is_blocked_by_sandbox() {
-        assertThatThrownBy(() -> eval.evaluateBoolean(
-                "T(java.lang.System).exit(0)", Map.of(), Map.of(), Map.of()))
+        assertThatThrownBy(() -> eval.evaluateBoolean("T(java.lang.System).exit(0)", Map.of(), Map.of(), Map.of()))
                 .isInstanceOf(MagratheaExpressionEvaluator.MagratheaExpressionException.class);
     }
 
     @Test
     void constructor_invocation_is_blocked_by_sandbox() {
-        assertThatThrownBy(() -> eval.evaluateBoolean(
-                "new java.lang.String('x') == 'x'", Map.of(), Map.of(), Map.of()))
+        assertThatThrownBy(() -> eval.evaluateBoolean("new java.lang.String('x') == 'x'", Map.of(), Map.of(), Map.of()))
                 .isInstanceOf(MagratheaExpressionEvaluator.MagratheaExpressionException.class);
     }
 
@@ -89,8 +83,8 @@ class MagratheaExpressionEvaluatorTest {
         Map<String, Object> vars = Map.of("name", "alice");
 
         // .toUpperCase() goes through method resolution → empty resolvers blocks it.
-        assertThatThrownBy(() -> eval.evaluateBoolean(
-                "#state['name'].toUpperCase() == 'ALICE'", Map.of(), vars, Map.of()))
+        assertThatThrownBy(
+                        () -> eval.evaluateBoolean("#state['name'].toUpperCase() == 'ALICE'", Map.of(), vars, Map.of()))
                 .isInstanceOf(MagratheaExpressionEvaluator.MagratheaExpressionException.class);
     }
 
@@ -117,8 +111,8 @@ class MagratheaExpressionEvaluatorTest {
         // The javadoc advertises dotted syntax; MapAccessor makes it real.
         Map<String, Object> vars = Map.of("plan_output", Map.of("risk", "low"));
 
-        assertThat(eval.evaluateBoolean("#state.plan_output.risk == 'low'",
-                Map.of(), vars, Map.of())).isTrue();
+        assertThat(eval.evaluateBoolean("#state.plan_output.risk == 'low'", Map.of(), vars, Map.of()))
+                .isTrue();
     }
 
     @Test
@@ -128,8 +122,7 @@ class MagratheaExpressionEvaluatorTest {
         // arbitrary objects, only map keys / read-only data binding.
         Map<String, Object> vars = Map.of("name", "alice");
 
-        assertThatThrownBy(() -> eval.evaluate(
-                "#state['name'].class.name", Map.of(), vars, Map.of()))
+        assertThatThrownBy(() -> eval.evaluate("#state['name'].class.name", Map.of(), vars, Map.of()))
                 .isInstanceOf(MagratheaExpressionEvaluator.MagratheaExpressionException.class);
     }
 }

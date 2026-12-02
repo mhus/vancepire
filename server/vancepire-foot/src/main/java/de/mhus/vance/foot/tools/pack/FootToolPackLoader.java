@@ -135,8 +135,11 @@ public class FootToolPackLoader {
             for (LoadedPack pack : loadDir(project, PackOrigin.PROJECT)) {
                 LoadedPack shadowed = merged.put(pack.name(), pack);
                 if (shadowed != null) {
-                    log.info("FootToolPackLoader: project pack '{}' ({}) overrides global {}",
-                            pack.name(), pack.file(), shadowed.file());
+                    log.info(
+                            "FootToolPackLoader: project pack '{}' ({}) overrides global {}",
+                            pack.name(),
+                            pack.file(),
+                            shadowed.file());
                 }
             }
         }
@@ -162,8 +165,7 @@ public class FootToolPackLoader {
             log.warn("FootToolPackLoader: failed to enumerate '{}': {}", dir, e.toString());
             return List.copyOf(out);
         }
-        log.info("FootToolPackLoader: loaded {} {} pack config(s) from {}",
-                out.size(), origin, dir);
+        log.info("FootToolPackLoader: loaded {} {} pack config(s) from {}", out.size(), origin, dir);
         return List.copyOf(out);
     }
 
@@ -175,8 +177,7 @@ public class FootToolPackLoader {
         try {
             return objectMapper.readValue(file.toFile(), FootToolPackConfig.class);
         } catch (RuntimeException e) {
-            log.warn("FootToolPackLoader: skipping invalid pack file '{}': {}",
-                    file, e.getMessage());
+            log.warn("FootToolPackLoader: skipping invalid pack file '{}': {}", file, e.getMessage());
             return null;
         }
     }

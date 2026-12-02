@@ -14,9 +14,4 @@ import org.jspecify.annotations.Nullable;
  *
  */
 public record FolderInfo(
-        String path,
-        String name,
-        @Nullable String parentPath,
-        int documentCount,
-        int subfolderCount) {
-}
+        String path, String name, @Nullable String parentPath, int documentCount, int subfolderCount) {}

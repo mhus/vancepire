@@ -38,8 +38,7 @@ class SourceConfigLoaderTest {
 
     private void given(Map<String, String> docs) {
         Map<String, LookupResult> hits = new LinkedHashMap<>();
-        docs.forEach((path, body) -> hits.put(
-                path, new LookupResult(path, body, LookupResult.Source.PROJECT, null)));
+        docs.forEach((path, body) -> hits.put(path, new LookupResult(path, body, LookupResult.Source.PROJECT, null)));
         when(documents.listByPrefixCascade(eq(TENANT), eq(PROJECT), anyString()))
                 .thenReturn(hits);
     }
@@ -135,15 +134,16 @@ class SourceConfigLoaderTest {
     void credentialLocation_namesTheFileAndTheField() {
         given(Map.of(PREFIX + "a.yaml", "protocol: ode\n"));
 
-        assertThat(load().get(0).credentialLocation())
-                .isEqualTo(PREFIX + "a.yaml#apiKey");
+        assertThat(load().get(0).credentialLocation()).isEqualTo(PREFIX + "a.yaml#apiKey");
     }
 
     @Test
     void nameFromPath_acceptsYmlButRefusesSubfolders() {
         assertThat(SourceConfigPaths.nameFromPath(PREFIX, PREFIX + "a.yml")).isEqualTo("a");
-        assertThat(SourceConfigPaths.nameFromPath(PREFIX, PREFIX + "sub/a.yaml")).isNull();
-        assertThat(SourceConfigPaths.nameFromPath(PREFIX, "_vance/config/other/a.yaml")).isNull();
+        assertThat(SourceConfigPaths.nameFromPath(PREFIX, PREFIX + "sub/a.yaml"))
+                .isNull();
+        assertThat(SourceConfigPaths.nameFromPath(PREFIX, "_vance/config/other/a.yaml"))
+                .isNull();
     }
 
     // ─── readerIdentity: the tenant sets the ceiling ─────────────────────
@@ -199,8 +199,7 @@ class SourceConfigLoaderTest {
                 .listByPrefixCascade(eq(TENANT), eq(TENANT_PROJECT), anyString());
     }
 
-    private static final String TENANT_PROJECT =
-            de.mhus.vance.shared.home.HomeBootstrapService.TENANT_PROJECT_NAME;
+    private static final String TENANT_PROJECT = de.mhus.vance.shared.home.HomeBootstrapService.TENANT_PROJECT_NAME;
 
     private void givenProject(Map<String, String> docs) {
         when(documents.listByPrefixCascade(eq(TENANT), eq(PROJECT), anyString()))
@@ -214,8 +213,7 @@ class SourceConfigLoaderTest {
 
     private static Map<String, LookupResult> hits(Map<String, String> docs) {
         Map<String, LookupResult> hits = new LinkedHashMap<>();
-        docs.forEach((path, body) -> hits.put(
-                path, new LookupResult(path, body, LookupResult.Source.PROJECT, null)));
+        docs.forEach((path, body) -> hits.put(path, new LookupResult(path, body, LookupResult.Source.PROJECT, null)));
         return hits;
     }
 }

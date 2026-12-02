@@ -22,7 +22,8 @@ class HostCapabilitiesTest {
 
     @Test
     void aStrictServer_offersNothing() {
-        assertThat(new HostCapabilities(properties(true), List.of()).available()).isEmpty();
+        assertThat(new HostCapabilities(properties(true), List.of()).available())
+                .isEmpty();
     }
 
     @Test

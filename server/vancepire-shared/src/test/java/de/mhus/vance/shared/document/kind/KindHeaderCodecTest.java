@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -69,8 +68,7 @@ class KindHeaderCodecTest {
 
     @Test
     void parseYamlBody_unwrapsMetaAndFlattens() {
-        Map<String, Object> top = KindHeaderCodec.parseYamlBody(
-                "$meta:\n  kind: card\ntitle: T\n");
+        Map<String, Object> top = KindHeaderCodec.parseYamlBody("$meta:\n  kind: card\ntitle: T\n");
 
         assertThat(top).containsEntry("kind", "card").containsEntry("title", "T");
     }
@@ -91,8 +89,7 @@ class KindHeaderCodecTest {
 
     @Test
     void parseYamlBody_rejectsDuplicateKeys() {
-        assertThatThrownBy(() -> KindHeaderCodec.parseYamlBody("a: 1\na: 2\n"))
-                .isInstanceOf(KindCodecException.class);
+        assertThatThrownBy(() -> KindHeaderCodec.parseYamlBody("a: 1\na: 2\n")).isInstanceOf(KindCodecException.class);
     }
 
     @Test
@@ -102,8 +99,7 @@ class KindHeaderCodecTest {
 
     @Test
     void dumpYamlBody_emitsMetaFirst_withKind() {
-        String yaml = KindHeaderCodec.dumpYamlBody(
-                "card", Map.of("title", "T"));
+        String yaml = KindHeaderCodec.dumpYamlBody("card", Map.of("title", "T"));
 
         assertThat(yaml).contains("$meta:").contains("kind: card").contains("title: T");
         assertThat(yaml.indexOf("$meta")).isLessThan(yaml.indexOf("title"));
@@ -112,9 +108,9 @@ class KindHeaderCodecTest {
     @Test
     void dumpYamlBody_headerExtra_scalarFiltered_andCannotOverrideKind() {
         Map<String, Object> extra = new LinkedHashMap<>();
-        extra.put("kind", "attacker");        // must be ignored
-        extra.put("schema", "s1");            // scalar → kept
-        extra.put("nested", Map.of("x", 1));  // non-scalar → dropped
+        extra.put("kind", "attacker"); // must be ignored
+        extra.put("schema", "s1"); // scalar → kept
+        extra.put("nested", Map.of("x", 1)); // non-scalar → dropped
 
         String yaml = KindHeaderCodec.dumpYamlBody("card", Map.of("title", "T"), extra);
         Map<String, Object> back = KindHeaderCodec.parseYamlBody(yaml);
@@ -128,10 +124,8 @@ class KindHeaderCodecTest {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("title", "T");
 
-        Map<String, Object> fromJson =
-                KindHeaderCodec.unwrapJsonMeta(KindHeaderCodec.wrapJsonMeta("card", body));
-        Map<String, Object> fromYaml =
-                KindHeaderCodec.parseYamlBody(KindHeaderCodec.dumpYamlBody("card", body));
+        Map<String, Object> fromJson = KindHeaderCodec.unwrapJsonMeta(KindHeaderCodec.wrapJsonMeta("card", body));
+        Map<String, Object> fromYaml = KindHeaderCodec.parseYamlBody(KindHeaderCodec.dumpYamlBody("card", body));
 
         assertThat(fromJson).containsEntry("kind", "card").containsEntry("title", "T");
         assertThat(fromYaml).containsEntry("kind", "card").containsEntry("title", "T");

@@ -28,8 +28,7 @@ import org.jspecify.annotations.Nullable;
 public class DocumentImageDestinationStream extends ImageDestinationStream {
 
     /** Conventional tag list applied to every Fenchurch-generated image. */
-    public static final List<String> DEFAULT_TAGS =
-            List.of("image", "ai-generated", "fenchurch");
+    public static final List<String> DEFAULT_TAGS = List.of("image", "ai-generated", "fenchurch");
 
     private final DocumentService documentService;
     private final String tenantId;
@@ -132,30 +131,18 @@ public class DocumentImageDestinationStream extends ImageDestinationStream {
         }
         closed = true;
         if (mimeType == null) {
-            throw new IllegalStateException(
-                    "ImageDestinationStream closed without a mime type set");
+            throw new IllegalStateException("ImageDestinationStream closed without a mime type set");
         }
         if (buffer.size() == 0) {
-            throw new IllegalStateException(
-                    "ImageDestinationStream closed without any bytes written");
+            throw new IllegalStateException("ImageDestinationStream closed without any bytes written");
         }
         documentService.createOrReplaceBinary(
-                tenantId,
-                projectId,
-                path,
-                buffer.toByteArray(),
-                mimeType,
-                title,
-                tags,
-                headers,
-                createdBy,
-                actor);
+                tenantId, projectId, path, buffer.toByteArray(), mimeType, title, tags, headers, createdBy, actor);
     }
 
     private void ensureOpen() {
         if (closed) {
-            throw new IllegalStateException(
-                    "ImageDestinationStream is already closed");
+            throw new IllegalStateException("ImageDestinationStream is already closed");
         }
     }
 }

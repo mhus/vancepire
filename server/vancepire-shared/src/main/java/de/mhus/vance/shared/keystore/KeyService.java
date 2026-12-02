@@ -86,8 +86,12 @@ public class KeyService {
         String keyId = UUID.randomUUID().toString();
         repository.save(KeyDocument.ofPrivateKey(tenantId, purpose, keyId, keyPair.getPrivate()));
         repository.save(KeyDocument.ofPublicKey(tenantId, purpose, keyId, keyPair.getPublic()));
-        log.info("Stored new key pair tenant='{}' purpose='{}' keyId='{}' algorithm='{}'",
-                tenantId, purpose, keyId, keyPair.getPrivate().getAlgorithm());
+        log.info(
+                "Stored new key pair tenant='{}' purpose='{}' keyId='{}' algorithm='{}'",
+                tenantId,
+                purpose,
+                keyId,
+                keyPair.getPrivate().getAlgorithm());
         return keyId;
     }
 
@@ -107,8 +111,12 @@ public class KeyService {
             PKCS8EncodedKeySpec spec = new PKCS8EncodedKeySpec(encoded);
             return Optional.of(KeyFactory.getInstance(doc.getAlgorithm()).generatePrivate(spec));
         } catch (Exception e) {
-            log.warn("Failed to decode private key tenant='{}' purpose='{}' keyId='{}': {}",
-                    doc.getTenantId(), doc.getPurpose(), doc.getKeyId(), e.toString());
+            log.warn(
+                    "Failed to decode private key tenant='{}' purpose='{}' keyId='{}': {}",
+                    doc.getTenantId(),
+                    doc.getPurpose(),
+                    doc.getKeyId(),
+                    e.toString());
             return Optional.empty();
         }
     }
@@ -119,8 +127,12 @@ public class KeyService {
             X509EncodedKeySpec spec = new X509EncodedKeySpec(encoded);
             return Optional.of(KeyFactory.getInstance(doc.getAlgorithm()).generatePublic(spec));
         } catch (Exception e) {
-            log.warn("Failed to decode public key tenant='{}' purpose='{}' keyId='{}': {}",
-                    doc.getTenantId(), doc.getPurpose(), doc.getKeyId(), e.toString());
+            log.warn(
+                    "Failed to decode public key tenant='{}' purpose='{}' keyId='{}': {}",
+                    doc.getTenantId(),
+                    doc.getPurpose(),
+                    doc.getKeyId(),
+                    e.toString());
             return Optional.empty();
         }
     }

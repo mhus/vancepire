@@ -53,12 +53,11 @@ public final class LocalSessionPickerView {
      * Opens the picker and blocks until the user selects a row or cancels.
      * Returns the chosen result, or {@code null} on Esc / window close.
      */
-    public static @Nullable Result show(WindowBasedTextGUI gui,
-                                        String title,
-                                        List<SessionAnchor.SessionEntry> entries) {
+    public static @Nullable Result show(
+            WindowBasedTextGUI gui, String title, List<SessionAnchor.SessionEntry> entries) {
         if (entries.isEmpty()) return null;
 
-        Result[] picked = new Result[] { null };
+        Result[] picked = new Result[] {null};
         BasicWindow window = new BasicWindow(title);
         window.setHints(Set.of(Window.Hint.CENTERED, Window.Hint.FIT_TERMINAL_WINDOW));
 
@@ -99,7 +98,8 @@ public final class LocalSessionPickerView {
         // Esc isn't tied to a specific component — let it be the cancel key.
         window.addWindowListener(new com.googlecode.lanterna.gui2.WindowListenerAdapter() {
             @Override
-            public void onInput(Window basePane, KeyStroke keyStroke, java.util.concurrent.atomic.AtomicBoolean deliverEvent) {
+            public void onInput(
+                    Window basePane, KeyStroke keyStroke, java.util.concurrent.atomic.AtomicBoolean deliverEvent) {
                 if (keyStroke.getKeyType() == KeyType.Escape) {
                     window.close();
                     deliverEvent.set(false);
@@ -112,8 +112,7 @@ public final class LocalSessionPickerView {
     }
 
     private static String formatHeader() {
-        return String.format("%-22s %-10s %-12s   %s",
-                "NAME / ID", "PROJECT", "LAST SEEN", "SESSION");
+        return String.format("%-22s %-10s %-12s   %s", "NAME / ID", "PROJECT", "LAST SEEN", "SESSION");
     }
 
     private static String formatRow(SessionAnchor.SessionEntry e) {
@@ -123,7 +122,8 @@ public final class LocalSessionPickerView {
         } else {
             label = "(unnamed)";
         }
-        return String.format("%-22s %-10s %-12s   %s",
+        return String.format(
+                "%-22s %-10s %-12s   %s",
                 truncate(label, 22),
                 truncate(nullable(e.getProjectId()), 10),
                 relativeTime(e.getUpdatedAt()),

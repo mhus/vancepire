@@ -46,8 +46,7 @@ public class VanceProjectConfigApplier {
             dst.setDir(src.getDir().trim());
         }
 
-        log.debug("applied project config: conversationCapture.enabled={} dir={}",
-                dst.isEnabled(), dst.getDir());
+        log.debug("applied project config: conversationCapture.enabled={} dir={}", dst.isEnabled(), dst.getDir());
     }
 
     private void applyDefaults(VanceProjectConfig project, FootConfig config) {
@@ -74,9 +73,13 @@ public class VanceProjectConfigApplier {
             config.getRemote().setMode(src.getRemoteControl().trim());
         }
 
-        log.debug("applied project config: defaults.intellijClaude={} intellijMcpDefault={} recipe={} sandbox={} remoteControl={}",
-                src.isIntellijClaude(), src.isIntellijMcpDefault(),
-                src.getRecipe(), src.isSandbox(), src.getRemoteControl());
+        log.debug(
+                "applied project config: defaults.intellijClaude={} intellijMcpDefault={} recipe={} sandbox={} remoteControl={}",
+                src.isIntellijClaude(),
+                src.isIntellijMcpDefault(),
+                src.getRecipe(),
+                src.isSandbox(),
+                src.getRemoteControl());
     }
 
     /**
@@ -101,7 +104,10 @@ public class VanceProjectConfigApplier {
             dst.setDisabledPacks(new ArrayList<>(src.getDisabledPacks()));
         }
 
-        log.debug("applied project config: toolPacks.enabled={} packs={} disabledPacks={}",
-                dst.isEnabled(), dst.getPacks(), dst.getDisabledPacks());
+        log.debug(
+                "applied project config: toolPacks.enabled={} packs={} disabledPacks={}",
+                dst.isEnabled(),
+                dst.getPacks(),
+                dst.getDisabledPacks());
     }
 }

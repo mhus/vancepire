@@ -106,4 +106,5 @@ public class DelegationDeadlockWatchdog {
         }
         log.info("DelegationDeadlockWatchdog swept {} stalled worker(s) (cutoff={})", closed, cutoff);
         return closed;
-    }}
+    }
+}

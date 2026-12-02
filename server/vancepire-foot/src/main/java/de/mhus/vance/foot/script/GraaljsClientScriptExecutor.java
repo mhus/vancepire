@@ -67,12 +67,9 @@ public class GraaljsClientScriptExecutor implements ClientScriptExecutor {
     @Override
     public ClientScriptResult run(ClientScriptRequest request) {
         Instant start = Instant.now();
-        ClientScriptApi api = new ClientScriptApi(
-                toolService::invokeFromScript,
-                request.executionContext());
-        ResourceLimits limits = ResourceLimits.newBuilder()
-                .statementLimit(statementLimit, null)
-                .build();
+        ClientScriptApi api = new ClientScriptApi(toolService::invokeFromScript, request.executionContext());
+        ResourceLimits limits =
+                ResourceLimits.newBuilder().statementLimit(statementLimit, null).build();
 
         Context ctx = Context.newBuilder("js")
                 .engine(engine)
@@ -115,9 +112,7 @@ public class GraaljsClientScriptExecutor implements ClientScriptExecutor {
                 future.cancel(true);
                 ctx.close(true);
                 throw new ClientScriptExecutionException(
-                        ClientScriptExecutionException.ErrorClass.CANCELLED,
-                        "Script execution interrupted",
-                        e);
+                        ClientScriptExecutionException.ErrorClass.CANCELLED, "Script execution interrupted", e);
             } catch (ExecutionException e) {
                 throw mapEvalFailure(e.getCause() == null ? e : e.getCause());
             }
@@ -152,9 +147,7 @@ public class GraaljsClientScriptExecutor implements ClientScriptExecutor {
                         pe);
             }
             return new ClientScriptExecutionException(
-                    ClientScriptExecutionException.ErrorClass.GUEST_EXCEPTION,
-                    "Script raised: " + pe.getMessage(),
-                    pe);
+                    ClientScriptExecutionException.ErrorClass.GUEST_EXCEPTION, "Script raised: " + pe.getMessage(), pe);
         }
         return new ClientScriptExecutionException(
                 ClientScriptExecutionException.ErrorClass.HOST_EXCEPTION,

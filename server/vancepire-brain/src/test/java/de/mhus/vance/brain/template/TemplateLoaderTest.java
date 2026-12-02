@@ -34,8 +34,7 @@ class TemplateLoaderTest {
                 label: { en: "Topic" }
             """;
 
-    private static final String MEETING_BODY =
-            "---\nkind: workpage\ntitle: {{ topic }}\n---\n# {{ topic }}\n";
+    private static final String MEETING_BODY = "---\nkind: workpage\ntitle: {{ topic }}\n---\n# {{ topic }}\n";
 
     private final DocumentService documentService = mock(DocumentService.class);
     private final PromptTemplateRenderer renderer = new PromptTemplateRenderer();
@@ -53,8 +52,12 @@ class TemplateLoaderTest {
     @Test
     void load_resolvesDefinitionAndBody_fromSameTier() {
         Map<String, LookupResult> map = new LinkedHashMap<>();
-        map.put(PREFIX + "meeting-notes.yaml", res(PREFIX + "meeting-notes.yaml", MEETING_DEF, LookupResult.Source.VANCE));
-        map.put(PREFIX + "meeting-notes.tmpl.md", res(PREFIX + "meeting-notes.tmpl.md", MEETING_BODY, LookupResult.Source.VANCE));
+        map.put(
+                PREFIX + "meeting-notes.yaml",
+                res(PREFIX + "meeting-notes.yaml", MEETING_DEF, LookupResult.Source.VANCE));
+        map.put(
+                PREFIX + "meeting-notes.tmpl.md",
+                res(PREFIX + "meeting-notes.tmpl.md", MEETING_BODY, LookupResult.Source.VANCE));
         stubListing(map);
 
         Optional<ResolvedTemplate> hit = loader.load(TENANT, PROJECT, "meeting-notes");
@@ -75,7 +78,9 @@ class TemplateLoaderTest {
     @Test
     void load_missingBody_throwsParseException() {
         Map<String, LookupResult> map = new LinkedHashMap<>();
-        map.put(PREFIX + "meeting-notes.yaml", res(PREFIX + "meeting-notes.yaml", MEETING_DEF, LookupResult.Source.VANCE));
+        map.put(
+                PREFIX + "meeting-notes.yaml",
+                res(PREFIX + "meeting-notes.yaml", MEETING_DEF, LookupResult.Source.VANCE));
         stubListing(map);
 
         assertThat(catchTemplateParse(() -> loader.load(TENANT, PROJECT, "meeting-notes")))
@@ -106,7 +111,9 @@ class TemplateLoaderTest {
                 """;
         Map<String, LookupResult> map = new LinkedHashMap<>();
         map.put(PREFIX + "app.yaml", res(PREFIX + "app.yaml", def, LookupResult.Source.VANCE));
-        map.put(PREFIX + "app.tmpl.yaml", res(PREFIX + "app.tmpl.yaml", "$meta:\n  kind: application\n", LookupResult.Source.VANCE));
+        map.put(
+                PREFIX + "app.tmpl.yaml",
+                res(PREFIX + "app.tmpl.yaml", "$meta:\n  kind: application\n", LookupResult.Source.VANCE));
         stubListing(map);
 
         assertThat(catchTemplateParse(() -> loader.load(TENANT, PROJECT, "app")))
@@ -117,8 +124,12 @@ class TemplateLoaderTest {
     void listAll_dedupsAndSkipsBodyless_andFiltersAvailableIn() {
         Map<String, LookupResult> map = new LinkedHashMap<>();
         // valid template
-        map.put(PREFIX + "meeting-notes.yaml", res(PREFIX + "meeting-notes.yaml", MEETING_DEF, LookupResult.Source.RESOURCE));
-        map.put(PREFIX + "meeting-notes.tmpl.md", res(PREFIX + "meeting-notes.tmpl.md", MEETING_BODY, LookupResult.Source.RESOURCE));
+        map.put(
+                PREFIX + "meeting-notes.yaml",
+                res(PREFIX + "meeting-notes.yaml", MEETING_DEF, LookupResult.Source.RESOURCE));
+        map.put(
+                PREFIX + "meeting-notes.tmpl.md",
+                res(PREFIX + "meeting-notes.tmpl.md", MEETING_BODY, LookupResult.Source.RESOURCE));
         // bodyless template — must be skipped, not throw
         map.put(PREFIX + "broken.yaml", res(PREFIX + "broken.yaml", MEETING_DEF, LookupResult.Source.RESOURCE));
         // template restricted to a different project via availableIn
@@ -129,8 +140,7 @@ class TemplateLoaderTest {
 
         var all = loader.listAll(TENANT, PROJECT);
 
-        assertThat(all).extracting(ResolvedTemplate::name)
-                .containsExactly("meeting-notes");
+        assertThat(all).extracting(ResolvedTemplate::name).containsExactly("meeting-notes");
     }
 
     private static String catchTemplateParse(Runnable r) {

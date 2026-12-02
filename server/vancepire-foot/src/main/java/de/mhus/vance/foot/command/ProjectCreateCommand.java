@@ -30,10 +30,7 @@ public class ProjectCreateCommand implements SlashCommand {
     private final FootConfig config;
     private final ObjectMapper json = JsonMapper.builder().build();
 
-    public ProjectCreateCommand(
-            BrainRestClientService rest,
-            ChatTerminal terminal,
-            FootConfig config) {
+    public ProjectCreateCommand(BrainRestClientService rest, ChatTerminal terminal, FootConfig config) {
         this.rest = rest;
         this.terminal = terminal;
         this.config = config;
@@ -71,13 +68,13 @@ public class ProjectCreateCommand implements SlashCommand {
                 + (created.getProjectGroupId() == null ? "" : " (group: " + created.getProjectGroupId() + ")")
                 + " status=" + created.getStatus());
 
-        String kitWarning = response.headers().firstValue("X-Vance-Kit-Install-Error").orElse(null);
+        String kitWarning =
+                response.headers().firstValue("X-Vance-Kit-Install-Error").orElse(null);
         if (parsed.kit != null) {
             if (kitWarning == null) {
                 terminal.info("Kit '" + parsed.kit + "' installed.");
             } else {
-                terminal.error("Project created, but kit '" + parsed.kit
-                        + "' install failed: " + kitWarning);
+                terminal.error("Project created, but kit '" + parsed.kit + "' install failed: " + kitWarning);
             }
         }
     }
@@ -118,8 +115,14 @@ public class ProjectCreateCommand implements SlashCommand {
 
     private static final class Parsed {
         String name;
-        @Nullable String title;
-        @Nullable String group;
-        @Nullable String kit;
+
+        @Nullable
+        String title;
+
+        @Nullable
+        String group;
+
+        @Nullable
+        String kit;
     }
 }

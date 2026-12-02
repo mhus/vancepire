@@ -30,8 +30,7 @@ class OdtReportRendererTest {
     @Test
     void render_producesValidOdtBytes() {
         OdtReportRenderer r = new OdtReportRenderer();
-        MarkdownReportContext ctx = new MarkdownReportContext(
-                SAMPLE_MD, "Test Report", "Tester", "tenant", "project");
+        MarkdownReportContext ctx = new MarkdownReportContext(SAMPLE_MD, "Test Report", "Tester", "tenant", "project");
         byte[] bytes = r.render(ctx);
         assertThat(bytes).isNotEmpty();
         // ODT is a ZIP — magic header PK
@@ -47,8 +46,7 @@ class OdtReportRendererTest {
         // loader parses on the way back in, so a successful
         // load is a meaningful sanity check.
         OdtReportRenderer r = new OdtReportRenderer();
-        MarkdownReportContext ctx = new MarkdownReportContext(
-                SAMPLE_MD, "Test Report", "Tester", "tenant", "project");
+        MarkdownReportContext ctx = new MarkdownReportContext(SAMPLE_MD, "Test Report", "Tester", "tenant", "project");
         byte[] bytes = r.render(ctx);
 
         // Non-trivial output: a real document is multiple KB,
@@ -56,22 +54,18 @@ class OdtReportRendererTest {
         // package.
         assertThat(bytes.length).isGreaterThan(2_000);
 
-        OdfTextDocument doc = OdfTextDocument.loadDocument(
-                new ByteArrayInputStream(bytes));
+        OdfTextDocument doc = OdfTextDocument.loadDocument(new ByteArrayInputStream(bytes));
         assertThat(doc.getContentRoot()).isNotNull();
-        assertThat(doc.getContentRoot().getChildNodes().getLength())
-                .isGreaterThan(0);
+        assertThat(doc.getContentRoot().getChildNodes().getLength()).isGreaterThan(0);
     }
 
     @Test
     void render_emptyMarkdownStillProducesValidOdt() throws Exception {
         OdtReportRenderer r = new OdtReportRenderer();
-        MarkdownReportContext ctx = new MarkdownReportContext(
-                "", null, null, "tenant", "project");
+        MarkdownReportContext ctx = new MarkdownReportContext("", null, null, "tenant", "project");
         byte[] bytes = r.render(ctx);
         assertThat(bytes).isNotEmpty();
-        OdfTextDocument doc = OdfTextDocument.loadDocument(
-                new ByteArrayInputStream(bytes));
+        OdfTextDocument doc = OdfTextDocument.loadDocument(new ByteArrayInputStream(bytes));
         assertThat(doc.getContentRoot()).isNotNull();
     }
 
@@ -79,8 +73,7 @@ class OdtReportRendererTest {
     void format_andMimeType_areCorrect() {
         OdtReportRenderer r = new OdtReportRenderer();
         assertThat(r.format()).isEqualTo("odt");
-        assertThat(r.mimeType())
-                .isEqualTo("application/vnd.oasis.opendocument.text");
+        assertThat(r.mimeType()).isEqualTo("application/vnd.oasis.opendocument.text");
         assertThat(r.fileExtension()).isEqualTo("odt");
     }
 }

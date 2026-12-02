@@ -37,8 +37,7 @@ public class SignalChannelHandler {
     private final WebSocketSender sender;
     private final ObjectMapper objectMapper;
 
-    public void handle(WebSocketSession wsSession, ConnectionContext ctx, LiveEnvelope live)
-            throws IOException {
+    public void handle(WebSocketSession wsSession, ConnectionContext ctx, LiveEnvelope live) throws IOException {
         if (live.getPayload() == null) {
             sendError(wsSession, 400, "signals-channel frame missing 'payload'");
             return;
@@ -72,15 +71,13 @@ public class SignalChannelHandler {
         }
         if (!broadcaster.isSubscribed(wsSession, req.getPath())
                 && broadcaster.subscriptionCountOf(wsSession) >= MAX_PATHS_PER_WS) {
-            sendError(wsSession, 429,
-                    "Subscription limit reached (" + MAX_PATHS_PER_WS + " per connection)");
+            sendError(wsSession, 429, "Subscription limit reached (" + MAX_PATHS_PER_WS + " per connection)");
             return;
         }
         broadcaster.subscribe(wsSession, ctx, req.getPath());
     }
 
-    private void handleUnsubscribe(WebSocketSession wsSession, WebSocketEnvelope inner)
-            throws IOException {
+    private void handleUnsubscribe(WebSocketSession wsSession, WebSocketEnvelope inner) throws IOException {
         SignalSubscribeRequest req = parse(inner);
         if (req == null || isBlank(req.getPath())) {
             sendError(wsSession, 400, "signals.unsubscribe payload missing 'path'");
@@ -101,7 +98,8 @@ public class SignalChannelHandler {
     }
 
     private void sendError(WebSocketSession wsSession, int code, String message) throws IOException {
-        ErrorData err = ErrorData.builder().errorCode(code).errorMessage(message).build();
+        ErrorData err =
+                ErrorData.builder().errorCode(code).errorMessage(message).build();
         WebSocketEnvelope envelope = WebSocketEnvelope.notification(MessageType.ERROR, err);
         sender.sendOnChannel(wsSession, "signals", envelope);
     }

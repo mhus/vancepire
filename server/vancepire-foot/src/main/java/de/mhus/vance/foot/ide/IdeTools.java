@@ -57,8 +57,7 @@ public final class IdeTools {
      * The raw payload is returned for now — pretty-printing happens in
      * the slash-command renderer, not here.
      */
-    public JsonNode getDiagnostics(@Nullable Path file)
-            throws IdeRpcException, TimeoutException, InterruptedException {
+    public JsonNode getDiagnostics(@Nullable Path file) throws IdeRpcException, TimeoutException, InterruptedException {
         ObjectNode args = json.createObjectNode();
         if (file != null) {
             args.put("uri", "file://" + file.toAbsolutePath());
@@ -71,8 +70,7 @@ public final class IdeTools {
         if (!client.tools().isEmpty() && !client.tools().contains(tool)) {
             throw new IllegalStateException("IDE plugin does not advertise tool: " + tool);
         }
-        ObjectNode params = json.createObjectNode()
-                .put("name", tool);
+        ObjectNode params = json.createObjectNode().put("name", tool);
         params.set("arguments", arguments);
         return client.request("tools/call", params, Duration.ofSeconds(10));
     }

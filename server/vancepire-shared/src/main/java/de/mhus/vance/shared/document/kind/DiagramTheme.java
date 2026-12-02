@@ -11,7 +11,6 @@ import org.jspecify.annotations.Nullable;
  * <p>Spec: {@code specification/public/doc-kind-diagram.md} §2.2.
  */
 public enum DiagramTheme {
-
     DEFAULT("default"),
     DARK("dark"),
     FOREST("forest"),

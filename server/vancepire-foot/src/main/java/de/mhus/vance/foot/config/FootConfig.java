@@ -206,6 +206,7 @@ public class FootConfig {
         private @Nullable String projectId;
         /** If set, resume this session instead of creating a new one. */
         private @Nullable String sessionId;
+
         private List<BootstrapProcess> processes = new ArrayList<>();
         /**
          * Optional recipe override for the session-chat process — see
@@ -645,5 +646,3 @@ public class FootConfig {
         private @Nullable String identityFile;
     }
 }
-
-

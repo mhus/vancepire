@@ -42,15 +42,11 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "memories")
 @CompoundIndexes({
-        @CompoundIndex(
-                name = "tenant_process_kind_time_idx",
-                def = "{ 'tenantId': 1, 'thinkProcessId': 1, 'kind': 1, 'createdAt': 1 }"),
-        @CompoundIndex(
-                name = "tenant_session_kind_idx",
-                def = "{ 'tenantId': 1, 'sessionId': 1, 'kind': 1 }"),
-        @CompoundIndex(
-                name = "tenant_project_kind_idx",
-                def = "{ 'tenantId': 1, 'projectId': 1, 'kind': 1 }")
+    @CompoundIndex(
+            name = "tenant_process_kind_time_idx",
+            def = "{ 'tenantId': 1, 'thinkProcessId': 1, 'kind': 1, 'createdAt': 1 }"),
+    @CompoundIndex(name = "tenant_session_kind_idx", def = "{ 'tenantId': 1, 'sessionId': 1, 'kind': 1 }"),
+    @CompoundIndex(name = "tenant_project_kind_idx", def = "{ 'tenantId': 1, 'projectId': 1, 'kind': 1 }")
 })
 @Data
 @Builder

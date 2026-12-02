@@ -35,44 +35,51 @@ public class ClientExecRunTool implements ClientTool {
 
     private static final Map<String, Object> SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    "command", Map.of(
-                            "type", "string",
-                            "description",
-                                    "Shell command to run on the user's machine "
-                                            + "(bash via /bin/sh -c on Linux/macOS, "
-                                            + "cmd.exe /c on Windows). Full shell syntax "
-                                            + "allowed; CWD is the foot's working dir."),
-                    "waitMs", Map.of(
-                            "type", "integer",
-                            "description",
-                                    "Milliseconds to wait INLINE for completion before "
-                                            + "returning. Default 15 000, capped at ~20 000. "
-                                            + "This is only the inline wait — a longer command "
-                                            + "(build, test suite) is NOT cut off: it keeps "
-                                            + "running in the background and the call returns "
-                                            + "status=RUNNING with a job id. Poll "
-                                            + "client_exec_status(id) until it finishes. Do NOT "
-                                            + "pass a huge waitMs to 'wait out' a long command."),
-                    "deadlineSeconds", Map.of(
-                            "type", "integer",
-                            "description",
-                                    "Optional hard-kill deadline (seconds from now). "
-                                            + "If the subprocess is still running when the "
-                                            + "deadline passes, the foot KILLS it (SIGTERM) "
-                                            + "and posts an EXEC_TIMEOUT event to your inbox "
-                                            + "— the command does NOT finish, so its output "
-                                            + "stays partial. Size this to your WORST-CASE "
-                                            + "runtime estimate with generous headroom: a "
-                                            + "full build, test suite or benchmark routinely "
-                                            + "runs far longer than a first guess. For "
-                                            + "open-ended jobs prefer to OMIT it entirely — "
-                                            + "the job then runs to completion in the "
-                                            + "background and posts EXEC_FINISHED when done "
-                                            + "(park with WAIT meanwhile; that event wakes "
-                                            + "you). Unlike brain's exec_run there is no "
-                                            + "extend/lease API on the foot — pass the full "
-                                            + "intended timeout up front.")),
+            "properties",
+                    Map.of(
+                            "command",
+                                    Map.of(
+                                            "type",
+                                            "string",
+                                            "description",
+                                            "Shell command to run on the user's machine "
+                                                    + "(bash via /bin/sh -c on Linux/macOS, "
+                                                    + "cmd.exe /c on Windows). Full shell syntax "
+                                                    + "allowed; CWD is the foot's working dir."),
+                            "waitMs",
+                                    Map.of(
+                                            "type",
+                                            "integer",
+                                            "description",
+                                            "Milliseconds to wait INLINE for completion before "
+                                                    + "returning. Default 15 000, capped at ~20 000. "
+                                                    + "This is only the inline wait — a longer command "
+                                                    + "(build, test suite) is NOT cut off: it keeps "
+                                                    + "running in the background and the call returns "
+                                                    + "status=RUNNING with a job id. Poll "
+                                                    + "client_exec_status(id) until it finishes. Do NOT "
+                                                    + "pass a huge waitMs to 'wait out' a long command."),
+                            "deadlineSeconds",
+                                    Map.of(
+                                            "type",
+                                            "integer",
+                                            "description",
+                                            "Optional hard-kill deadline (seconds from now). "
+                                                    + "If the subprocess is still running when the "
+                                                    + "deadline passes, the foot KILLS it (SIGTERM) "
+                                                    + "and posts an EXEC_TIMEOUT event to your inbox "
+                                                    + "— the command does NOT finish, so its output "
+                                                    + "stays partial. Size this to your WORST-CASE "
+                                                    + "runtime estimate with generous headroom: a "
+                                                    + "full build, test suite or benchmark routinely "
+                                                    + "runs far longer than a first guess. For "
+                                                    + "open-ended jobs prefer to OMIT it entirely — "
+                                                    + "the job then runs to completion in the "
+                                                    + "background and posts EXEC_FINISHED when done "
+                                                    + "(park with WAIT meanwhile; that event wakes "
+                                                    + "you). Unlike brain's exec_run there is no "
+                                                    + "extend/lease API on the foot — pass the full "
+                                                    + "intended timeout up front.")),
             "required", List.of("command"));
 
     private final ClientExecutorService executor;
@@ -132,8 +139,7 @@ public class ClientExecRunTool implements ClientTool {
     public Map<String, Object> invoke(Map<String, Object> params) {
         Object rawCmd = params == null ? null : params.get("command");
         if (!(rawCmd instanceof String command) || command.isBlank()) {
-            throw new IllegalArgumentException(
-                    "'command' is required and must be a non-empty string");
+            throw new IllegalArgumentException("'command' is required and must be a non-empty string");
         }
         long waitMs = DEFAULT_WAIT_MS;
         Object rawWait = params == null ? null : params.get("waitMs");

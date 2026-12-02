@@ -38,27 +38,29 @@ public class SystemSessionResolver {
      * on the scheduler YAML take effect on the next fire without a
      * brain restart or manual DB cleanup.
      */
-    public SessionDocument resolve(
-            String tenantId, String projectId, String schedulerName, String runAs) {
+    public SessionDocument resolve(String tenantId, String projectId, String schedulerName, String runAs) {
         String displayName = UrsaSchedulerSourceKeys.systemSessionDisplayName(schedulerName);
-        Optional<SessionDocument> existing =
-                sessionService.findSystemSession(tenantId, projectId, displayName);
+        Optional<SessionDocument> existing = sessionService.findSystemSession(tenantId, projectId, displayName);
         if (existing.isPresent()) {
             SessionDocument session = existing.get();
             if (java.util.Objects.equals(session.getUserId(), runAs)) {
                 return session;
             }
-            log.info("Scheduler system-session runAs changed project='{}' name='{}' "
-                    + "oldUser='{}' newUser='{}' — closing old session '{}' and creating fresh",
-                    projectId, displayName, session.getUserId(), runAs, session.getSessionId());
+            log.info(
+                    "Scheduler system-session runAs changed project='{}' name='{}' "
+                            + "oldUser='{}' newUser='{}' — closing old session '{}' and creating fresh",
+                    projectId,
+                    displayName,
+                    session.getUserId(),
+                    runAs,
+                    session.getSessionId());
             sessionService.close(session.getSessionId());
             // fall through to createFresh
         }
         return createFresh(tenantId, projectId, runAs, displayName);
     }
 
-    private SessionDocument createFresh(
-            String tenantId, String projectId, String runAs, String displayName) {
+    private SessionDocument createFresh(String tenantId, String projectId, String runAs, String displayName) {
         SessionDocument created = sessionService.create(
                 tenantId,
                 runAs,
@@ -71,8 +73,12 @@ public class SystemSessionResolver {
         // Skip INIT — system sessions never go through the regular
         // client-bind bootstrap that flips them to IDLE.
         sessionService.markBootstrapped(created.getSessionId());
-        log.info("Scheduler system-session created project='{}' name='{}' sessionId='{}' runAs='{}'",
-                projectId, displayName, created.getSessionId(), runAs);
+        log.info(
+                "Scheduler system-session created project='{}' name='{}' sessionId='{}' runAs='{}'",
+                projectId,
+                displayName,
+                created.getSessionId(),
+                runAs);
         return created;
     }
 }

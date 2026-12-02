@@ -39,24 +39,21 @@ public interface SessionLifecycleHook {
      * tell the two apart — and the close reason that would distinguish
      * them is written after the fact.
      */
-    default void onSessionClosed(SessionDocument session) {
-    }
+    default void onSessionClosed(SessionDocument session) {}
 
     /**
      * The session was archived — put away, not thrown away. Anything
      * that follows it should be archived too, and anything that would
      * make a later reactivation impossible must be preserved.
      */
-    default void onSessionArchived(SessionDocument session) {
-    }
+    default void onSessionArchived(SessionDocument session) {}
 
     /**
      * The session is being reactivated. Called <b>before</b> the fresh
      * chat-process is spawned, so an implementation can prepare state
      * the spawn will pick up.
      */
-    default void onSessionUnarchived(SessionDocument session) {
-    }
+    default void onSessionUnarchived(SessionDocument session) {}
 
     /**
      * The session is being hard-deleted. Called <b>before</b> its rows
@@ -64,6 +61,5 @@ public interface SessionLifecycleHook {
      * can still be read — that is usually where the link to whatever
      * else needs deleting lives.
      */
-    default void onSessionDeleted(SessionDocument session) {
-    }
+    default void onSessionDeleted(SessionDocument session) {}
 }

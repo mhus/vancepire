@@ -28,8 +28,7 @@ public class TurnContextHandlerRegistry {
      * augmented copy; a throwing handler is logged and skipped so a
      * broken handler never breaks the engine turn.
      */
-    public List<ChatMessage> apply(
-            List<ChatMessage> messages, ThinkEngineContext ctx, ThinkProcessDocument process) {
+    public List<ChatMessage> apply(List<ChatMessage> messages, ThinkEngineContext ctx, ThinkProcessDocument process) {
         List<ChatMessage> current = messages;
         for (TurnContextHandler h : handlers) {
             try {
@@ -38,8 +37,10 @@ public class TurnContextHandlerRegistry {
                     current = next;
                 }
             } catch (RuntimeException e) {
-                log.warn("TurnContextHandler {} threw (skipping): {}",
-                        h.getClass().getSimpleName(), e.toString());
+                log.warn(
+                        "TurnContextHandler {} threw (skipping): {}",
+                        h.getClass().getSimpleName(),
+                        e.toString());
             }
         }
         return current;

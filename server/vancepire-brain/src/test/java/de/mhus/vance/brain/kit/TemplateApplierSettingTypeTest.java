@@ -37,42 +37,66 @@ class TemplateApplierSettingTypeTest {
 
     private TemplateApplier applierWith(String denyKeys) {
         return new TemplateApplier(
-                mock(KitInstaller.class), settingService, mock(DocumentService.class),
+                mock(KitInstaller.class),
+                settingService,
+                mock(DocumentService.class),
                 new AgentSettingKeyPolicy(denyKeys));
     }
 
     @Test
     void an_agent_write_goes_through_the_agent_secret_path_and_stays_password() {
-        applierWith("").persistSetting(TENANT, PROJECT,
-                settingTarget(TemplateInputType.PASSWORD, "smtp.password", "s3cr3t"),
-                SettingWriteOrigin.AGENT);
+        applierWith("")
+                .persistSetting(
+                        TENANT,
+                        PROJECT,
+                        settingTarget(TemplateInputType.PASSWORD, "smtp.password", "s3cr3t"),
+                        SettingWriteOrigin.AGENT);
 
-        verify(settingService).setAgentSecret(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(PROJECT),
-                eq("smtp.password"), eq("s3cr3t"), eq(SettingType.PASSWORD));
+        verify(settingService)
+                .setAgentSecret(
+                        eq(TENANT),
+                        eq(SettingService.SCOPE_PROJECT),
+                        eq(PROJECT),
+                        eq("smtp.password"),
+                        eq("s3cr3t"),
+                        eq(SettingType.PASSWORD));
     }
 
     @Test
     void a_human_write_stores_password_directly_without_the_agent_guards() {
-        applierWith("").persistSetting(TENANT, PROJECT,
-                settingTarget(TemplateInputType.PASSWORD, "smtp.password", "s3cr3t"),
-                SettingWriteOrigin.USER);
+        applierWith("")
+                .persistSetting(
+                        TENANT,
+                        PROJECT,
+                        settingTarget(TemplateInputType.PASSWORD, "smtp.password", "s3cr3t"),
+                        SettingWriteOrigin.USER);
 
-        verify(settingService).setEncryptedSecret(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(PROJECT),
-                eq("smtp.password"), eq("s3cr3t"), eq(SettingType.PASSWORD));
-        verify(settingService, never()).setAgentSecret(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(PROJECT),
-                eq("smtp.password"), eq("s3cr3t"), eq(SettingType.PASSWORD));
+        verify(settingService)
+                .setEncryptedSecret(
+                        eq(TENANT),
+                        eq(SettingService.SCOPE_PROJECT),
+                        eq(PROJECT),
+                        eq("smtp.password"),
+                        eq("s3cr3t"),
+                        eq(SettingType.PASSWORD));
+        verify(settingService, never())
+                .setAgentSecret(
+                        eq(TENANT),
+                        eq(SettingService.SCOPE_PROJECT),
+                        eq(PROJECT),
+                        eq("smtp.password"),
+                        eq("s3cr3t"),
+                        eq(SettingType.PASSWORD));
     }
 
     @Test
     void an_agent_write_to_a_reserved_key_is_refused_before_it_reaches_the_service() {
         assertThatThrownBy(() -> applierWith("ai.provider.*,vault.*")
-                .persistSetting(TENANT, PROJECT,
-                        settingTarget(TemplateInputType.PASSWORD,
-                                "ai.provider.default.apiKey", "sk-agent"),
-                        SettingWriteOrigin.AGENT))
+                        .persistSetting(
+                                TENANT,
+                                PROJECT,
+                                settingTarget(TemplateInputType.PASSWORD, "ai.provider.default.apiKey", "sk-agent"),
+                                SettingWriteOrigin.AGENT))
                 .isInstanceOf(SecretAccessDeniedException.class)
                 .hasMessageContaining("reserved for operator configuration");
     }
@@ -80,24 +104,41 @@ class TemplateApplierSettingTypeTest {
     @Test
     void the_same_reserved_key_is_writable_on_the_human_path() {
         // W3 constrains the agent, not the operator applying a template by hand.
-        applierWith("ai.provider.*,vault.*").persistSetting(TENANT, PROJECT,
-                settingTarget(TemplateInputType.PASSWORD, "ai.provider.default.apiKey", "sk-human"),
-                SettingWriteOrigin.USER);
+        applierWith("ai.provider.*,vault.*")
+                .persistSetting(
+                        TENANT,
+                        PROJECT,
+                        settingTarget(TemplateInputType.PASSWORD, "ai.provider.default.apiKey", "sk-human"),
+                        SettingWriteOrigin.USER);
 
-        verify(settingService).setEncryptedSecret(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(PROJECT),
-                eq("ai.provider.default.apiKey"), eq("sk-human"), eq(SettingType.PASSWORD));
+        verify(settingService)
+                .setEncryptedSecret(
+                        eq(TENANT),
+                        eq(SettingService.SCOPE_PROJECT),
+                        eq(PROJECT),
+                        eq("ai.provider.default.apiKey"),
+                        eq("sk-human"),
+                        eq(SettingType.PASSWORD));
     }
 
     @Test
     void non_password_input_still_lands_as_a_plain_string_setting() {
-        applierWith("").persistSetting(TENANT, PROJECT,
-                settingTarget(TemplateInputType.STRING, "smtp.host", "smtp.example.com"),
-                SettingWriteOrigin.AGENT);
+        applierWith("")
+                .persistSetting(
+                        TENANT,
+                        PROJECT,
+                        settingTarget(TemplateInputType.STRING, "smtp.host", "smtp.example.com"),
+                        SettingWriteOrigin.AGENT);
 
-        verify(settingService).set(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(PROJECT),
-                eq("smtp.host"), eq("smtp.example.com"), eq(SettingType.STRING), eq(null));
+        verify(settingService)
+                .set(
+                        eq(TENANT),
+                        eq(SettingService.SCOPE_PROJECT),
+                        eq(PROJECT),
+                        eq("smtp.host"),
+                        eq("smtp.example.com"),
+                        eq(SettingType.STRING),
+                        eq(null));
     }
 
     @Test
@@ -106,26 +147,37 @@ class TemplateApplierSettingTypeTest {
         // template must not reach _tenant, where the compiled-read secrets live.
         TemplateApplier.SettingTarget st = new TemplateApplier.SettingTarget(
                 new TemplateInput(
-                        "apiKey", TemplateInputType.PASSWORD, "API key", null, true,
-                        null, List.of(),
-                        new TemplateInputTarget(TemplateInputTarget.Kind.SETTING,
-                                TemplateInputTarget.Scope.TENANT, null,
+                        "apiKey",
+                        TemplateInputType.PASSWORD,
+                        "API key",
+                        null,
+                        true,
+                        null,
+                        List.of(),
+                        new TemplateInputTarget(
+                                TemplateInputTarget.Kind.SETTING,
+                                TemplateInputTarget.Scope.TENANT,
+                                null,
                                 "ai.provider.default.apiKey")),
                 "stolen");
 
-        assertThatThrownBy(() -> applierWith("")
-                .persistSetting(TENANT, PROJECT, st, SettingWriteOrigin.AGENT))
+        assertThatThrownBy(() -> applierWith("").persistSetting(TENANT, PROJECT, st, SettingWriteOrigin.AGENT))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("outside the apply-project");
     }
 
-    private static TemplateApplier.SettingTarget settingTarget(
-            TemplateInputType type, String key, String value) {
+    private static TemplateApplier.SettingTarget settingTarget(TemplateInputType type, String key, String value) {
         return new TemplateApplier.SettingTarget(
                 new TemplateInput(
-                        "field", type, "Field", null, true, null, List.of(),
-                        new TemplateInputTarget(TemplateInputTarget.Kind.SETTING,
-                                TemplateInputTarget.Scope.PROJECT, null, key)),
+                        "field",
+                        type,
+                        "Field",
+                        null,
+                        true,
+                        null,
+                        List.of(),
+                        new TemplateInputTarget(
+                                TemplateInputTarget.Kind.SETTING, TemplateInputTarget.Scope.PROJECT, null, key)),
                 value);
     }
 }

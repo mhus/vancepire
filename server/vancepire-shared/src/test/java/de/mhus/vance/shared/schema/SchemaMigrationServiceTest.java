@@ -66,8 +66,8 @@ class SchemaMigrationServiceTest {
         markers();
         acquireSucceeds();
 
-        SchemaMigrationReport report = service(entry(FIRST, First.class), entry(SECOND, Second.class))
-                .runPending();
+        SchemaMigrationReport report =
+                service(entry(FIRST, First.class), entry(SECOND, Second.class)).runPending();
 
         assertThat(EXECUTED).containsExactly(FIRST, SECOND);
         assertThat(report.applied()).containsExactly(FIRST, SECOND);
@@ -211,10 +211,9 @@ class SchemaMigrationServiceTest {
         service(entry(FIRST, First.class), entry(SECOND, Second.class)).runPending();
 
         assertThat(savedMarkers()).hasSize(2);
-        assertThat(savedMarkers()).allSatisfy(marker ->
-                assertThat(marker.getStatus()).isEqualTo(SchemaMigrationState.BASELINED));
-        assertThat(savedMarkers()).extracting(SchemaMigrationDocument::getId)
-                .containsExactly(FIRST, SECOND);
+        assertThat(savedMarkers())
+                .allSatisfy(marker -> assertThat(marker.getStatus()).isEqualTo(SchemaMigrationState.BASELINED));
+        assertThat(savedMarkers()).extracting(SchemaMigrationDocument::getId).containsExactly(FIRST, SECOND);
     }
 
     @Test
@@ -236,9 +235,8 @@ class SchemaMigrationServiceTest {
         noMarkers();
         acquireSucceeds();
 
-        SchemaMigrationReport report = service(
-                entry(FIRST, First.class),
-                onBaseline(SECOND, Second.class)).runPending();
+        SchemaMigrationReport report = service(entry(FIRST, First.class), onBaseline(SECOND, Second.class))
+                .runPending();
 
         assertThat(EXECUTED).containsExactly(SECOND);
         assertThat(report.baselined()).isTrue();
@@ -257,12 +255,10 @@ class SchemaMigrationServiceTest {
 
         assertThat(savedMarkers())
                 .filteredOn(m -> SECOND.equals(m.getId()))
-                .allSatisfy(m -> assertThat(m.getStatus())
-                        .isEqualTo(SchemaMigrationState.APPLIED));
+                .allSatisfy(m -> assertThat(m.getStatus()).isEqualTo(SchemaMigrationState.APPLIED));
         assertThat(savedMarkers())
                 .filteredOn(m -> FIRST.equals(m.getId()))
-                .allSatisfy(m -> assertThat(m.getStatus())
-                        .isEqualTo(SchemaMigrationState.BASELINED));
+                .allSatisfy(m -> assertThat(m.getStatus()).isEqualTo(SchemaMigrationState.BASELINED));
     }
 
     @Test
@@ -281,8 +277,7 @@ class SchemaMigrationServiceTest {
     void runPending_doesNotBaseline_whenOnlyAFailedMarkerExists() {
         // A failed marker is proof the database has been seen before — baselining
         // it would silently drop the migration that is trying to run.
-        when(mongoTemplate.findAll(SchemaMigrationDocument.class))
-                .thenReturn(List.of(failed(FIRST)));
+        when(mongoTemplate.findAll(SchemaMigrationDocument.class)).thenReturn(List.of(failed(FIRST)));
         acquireSucceeds();
 
         SchemaMigrationReport report = service(entry(FIRST, First.class)).runPending();
@@ -391,8 +386,8 @@ class SchemaMigrationServiceTest {
         // One source is the normal case; what happens with none, with an
         // empty one and with a clashing id is covered by
         // SchemaMigrationSourceMergeTest.
-        return new SchemaMigrationService(mongoTemplate, lockStore, properties,
-                List.of(source("test", List.of(registry))));
+        return new SchemaMigrationService(
+                mongoTemplate, lockStore, properties, List.of(source("test", List.of(registry))));
     }
 
     private static SchemaMigrationSource source(String name, List<Registered> entries) {
@@ -443,8 +438,7 @@ class SchemaMigrationServiceTest {
     }
 
     private List<SchemaMigrationDocument> savedMarkers() {
-        ArgumentCaptor<SchemaMigrationDocument> captor =
-                ArgumentCaptor.forClass(SchemaMigrationDocument.class);
+        ArgumentCaptor<SchemaMigrationDocument> captor = ArgumentCaptor.forClass(SchemaMigrationDocument.class);
         verify(mongoTemplate, atLeastOnce()).save(captor.capture());
         return captor.getAllValues();
     }

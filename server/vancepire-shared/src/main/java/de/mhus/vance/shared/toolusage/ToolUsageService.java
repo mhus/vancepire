@@ -70,13 +70,12 @@ public class ToolUsageService {
     // Access-order LRU behind a synchronized wrapper: both get() (which
     // reorders) and put() (which may evict) mutate, so a plain map would
     // not be safe across the concurrent turns that read it.
-    private final Map<String, Snapshot> readCache = Collections.synchronizedMap(
-            new LinkedHashMap<>(64, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, Snapshot> eldest) {
-                    return size() > READ_CACHE_MAX;
-                }
-            });
+    private final Map<String, Snapshot> readCache = Collections.synchronizedMap(new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Snapshot> eldest) {
+            return size() > READ_CACHE_MAX;
+        }
+    });
 
     public ToolUsageService(MongoTemplate mongoTemplate, ToolUsageRepository repository) {
         this.mongoTemplate = mongoTemplate;
@@ -85,32 +84,45 @@ public class ToolUsageService {
 
     /** A tool ran successfully. */
     public void recordCall(
-            @Nullable String tenantId, @Nullable String projectId, @Nullable String recipeName,
-            @Nullable String toolName, @Nullable String family) {
+            @Nullable String tenantId,
+            @Nullable String projectId,
+            @Nullable String recipeName,
+            @Nullable String toolName,
+            @Nullable String family) {
         increment(tenantId, projectId, recipeName, toolName, family, "calls", "lastCallAt");
     }
 
     /** A tool's schema was handed out through {@code tool_description}. */
     public void recordDiscovery(
-            @Nullable String tenantId, @Nullable String projectId, @Nullable String recipeName,
-            @Nullable String toolName, @Nullable String family) {
-        increment(tenantId, projectId, recipeName, toolName, family,
-                "discoveryHits", "lastDiscoveryAt");
+            @Nullable String tenantId,
+            @Nullable String projectId,
+            @Nullable String recipeName,
+            @Nullable String toolName,
+            @Nullable String family) {
+        increment(tenantId, projectId, recipeName, toolName, family, "discoveryHits", "lastDiscoveryAt");
     }
 
     private void increment(
-            @Nullable String tenantId, @Nullable String projectId, @Nullable String recipeName,
-            @Nullable String toolName, @Nullable String family,
-            String counterField, String timestampField) {
+            @Nullable String tenantId,
+            @Nullable String projectId,
+            @Nullable String recipeName,
+            @Nullable String toolName,
+            @Nullable String family,
+            String counterField,
+            String timestampField) {
         if (isBlank(tenantId) || isBlank(projectId) || isBlank(toolName)) {
             return;
         }
         String role = role(recipeName);
         try {
-            Query q = new Query(Criteria.where(F_TENANT).is(tenantId)
-                    .and(F_PROJECT).is(projectId)
-                    .and(F_RECIPE).is(role)
-                    .and(F_TOOL).is(toolName));
+            Query q = new Query(Criteria.where(F_TENANT)
+                    .is(tenantId)
+                    .and(F_PROJECT)
+                    .is(projectId)
+                    .and(F_RECIPE)
+                    .is(role)
+                    .and(F_TOOL)
+                    .is(toolName));
             Update u = new Update()
                     .inc(counterField, 1L)
                     .set(timestampField, Instant.now())
@@ -124,9 +136,14 @@ public class ToolUsageService {
             mongoTemplate.upsert(q, u, ToolUsageDocument.class);
         } catch (RuntimeException e) {
             // Ranking hint only — never let it break the caller.
-            log.trace("ToolUsageService: {} increment failed for tenant='{}' project='{}' "
-                            + "recipe='{}' tool='{}': {}",
-                    counterField, tenantId, projectId, role, toolName, e.toString());
+            log.trace(
+                    "ToolUsageService: {} increment failed for tenant='{}' project='{}' " + "recipe='{}' tool='{}': {}",
+                    counterField,
+                    tenantId,
+                    projectId,
+                    role,
+                    toolName,
+                    e.toString());
         }
     }
 
@@ -154,8 +171,8 @@ public class ToolUsageService {
         }
         Map<String, Long> demand;
         try {
-            List<ToolUsageDocument> docs = repository
-                    .findByTenantIdAndProjectIdAndRecipeName(tenantId, projectId, role);
+            List<ToolUsageDocument> docs =
+                    repository.findByTenantIdAndProjectIdAndRecipeName(tenantId, projectId, role);
             Map<String, Long> acc = new LinkedHashMap<>();
             for (ToolUsageDocument doc : docs) {
                 if (doc.getToolName() == null) continue;
@@ -163,8 +180,12 @@ public class ToolUsageService {
             }
             demand = Map.copyOf(acc);
         } catch (RuntimeException e) {
-            log.trace("ToolUsageService: demand read failed for tenant='{}' project='{}' "
-                    + "recipe='{}': {}", tenantId, projectId, role, e.toString());
+            log.trace(
+                    "ToolUsageService: demand read failed for tenant='{}' project='{}' " + "recipe='{}': {}",
+                    tenantId,
+                    projectId,
+                    role,
+                    e.toString());
             demand = Map.of();
         }
         readCache.put(key, new Snapshot(demand, now));
@@ -176,16 +197,18 @@ public class ToolUsageService {
      * view. Not memoised: an operator looking at the tab wants the current
      * numbers, and this is not a hot path.
      */
-    public List<ToolUsageDocument> listByProject(
-            @Nullable String tenantId, @Nullable String projectId) {
+    public List<ToolUsageDocument> listByProject(@Nullable String tenantId, @Nullable String projectId) {
         if (isBlank(tenantId) || isBlank(projectId)) {
             return List.of();
         }
         try {
             return repository.findByTenantIdAndProjectId(tenantId, projectId);
         } catch (RuntimeException e) {
-            log.trace("ToolUsageService: listByProject failed for tenant='{}' project='{}': {}",
-                    tenantId, projectId, e.toString());
+            log.trace(
+                    "ToolUsageService: listByProject failed for tenant='{}' project='{}': {}",
+                    tenantId,
+                    projectId,
+                    e.toString());
             return List.of();
         }
     }

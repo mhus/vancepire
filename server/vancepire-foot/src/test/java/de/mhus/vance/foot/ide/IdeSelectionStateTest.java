@@ -69,10 +69,8 @@ class IdeSelectionStateTest {
 
     @Test
     void onSelectionChanged_basenameOnlyWithRange() {
-        SelectionChanged sel = new SelectionChanged(
-                "/abs/path/foot-ui.md",
-                new Range(new Position(4, 0), new Position(12, 5)),
-                null);
+        SelectionChanged sel =
+                new SelectionChanged("/abs/path/foot-ui.md", new Range(new Position(4, 0), new Position(12, 5)), null);
 
         state.onSelectionChanged(sel);
 
@@ -147,7 +145,9 @@ class IdeSelectionStateTest {
 
     @Test
     void repaintCallback_swallowsListenerException() {
-        state.setRepaintCallback(() -> { throw new RuntimeException("boom"); });
+        state.setRepaintCallback(() -> {
+            throw new RuntimeException("boom");
+        });
 
         // Must not propagate — selection events fire on the WS reader thread.
         state.onSelectionChanged(new SelectionChanged("/x/y.md", null, null));

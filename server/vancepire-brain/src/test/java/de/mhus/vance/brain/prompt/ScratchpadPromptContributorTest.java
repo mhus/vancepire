@@ -41,8 +41,8 @@ class ScratchpadPromptContributorTest {
 
     @Test
     void append_withSlots_addsDynamicBlockSoItStaysOutsideThePromptCache() {
-        when(scratchpadService.list("acme", "proc-1")).thenReturn(List.of(
-                MemoryDocument.builder()
+        when(scratchpadService.list("acme", "proc-1"))
+                .thenReturn(List.of(MemoryDocument.builder()
                         .kind(MemoryKind.SCRATCHPAD)
                         .title("todo")
                         .content("rebuild brain")

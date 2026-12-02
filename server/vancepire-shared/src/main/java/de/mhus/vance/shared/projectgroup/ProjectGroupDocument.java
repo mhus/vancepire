@@ -19,9 +19,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * the unique business identifier inside the tenant.
  */
 @Document(collection = "project_groups")
-@CompoundIndexes({
-        @CompoundIndex(name = "tenant_name_idx", def = "{ 'tenantId': 1, 'name': 1 }", unique = true)
-})
+@CompoundIndexes({@CompoundIndex(name = "tenant_name_idx", def = "{ 'tenantId': 1, 'name': 1 }", unique = true)})
 @Data
 @Builder
 @NoArgsConstructor

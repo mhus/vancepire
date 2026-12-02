@@ -1,15 +1,12 @@
 package de.mhus.vance.brain.magrathea;
 
-import de.mhus.vance.api.magrathea.MagratheaTaskType;
 import de.mhus.vance.api.inbox.Criticality;
 import de.mhus.vance.api.inbox.MaximegalonType;
-import de.mhus.vance.shared.magrathea.MagratheaStateSpec;
-import de.mhus.vance.shared.magrathea.MagratheaTaskService;
-import de.mhus.vance.shared.magrathea.MagratheaTimerDocument;
-import de.mhus.vance.shared.magrathea.MagratheaTimerService;
+import de.mhus.vance.api.magrathea.MagratheaTaskType;
 import de.mhus.vance.shared.inbox.MaximegalonDocument;
 import de.mhus.vance.shared.inbox.MaximegalonService;
-import java.time.Instant;
+import de.mhus.vance.shared.magrathea.MagratheaStateSpec;
+import de.mhus.vance.shared.magrathea.MagratheaTaskService;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -49,10 +46,7 @@ import org.springframework.stereotype.Component;
  * landing is W8.
  */
 @Component
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @RequiredArgsConstructor
 @Slf4j
 public class GateTaskExecutor implements MagratheaTypeExecutor {
@@ -83,26 +77,22 @@ public class GateTaskExecutor implements MagratheaTypeExecutor {
         MagratheaStateSpec state = context.state();
         Map<String, Object> inboxSpec = readInboxSpec(state);
         if (inboxSpec == null) {
-            return Optional.of(TaskOutcome.failure(
-                    "gate_task '" + state.name() + "' is missing required 'inbox:' block"));
+            return Optional.of(
+                    TaskOutcome.failure("gate_task '" + state.name() + "' is missing required 'inbox:' block"));
         }
 
         String title = stringOrNull(inboxSpec.get("title"));
         if (title == null) {
-            return Optional.of(TaskOutcome.failure(
-                    "gate_task '" + state.name() + "' inbox is missing required 'title'"));
+            return Optional.of(
+                    TaskOutcome.failure("gate_task '" + state.name() + "' inbox is missing required 'title'"));
         }
         MaximegalonType kind = parseKind(inboxSpec.get("kind"));
         if (kind == null) {
             return Optional.of(TaskOutcome.failure(
-                    "gate_task '" + state.name()
-                            + "' inbox.kind must be one of APPROVAL/DECISION/FEEDBACK"));
+                    "gate_task '" + state.name() + "' inbox.kind must be one of APPROVAL/DECISION/FEEDBACK"));
         }
         String body = stringOrNull(inboxSpec.get("body"));
-        String assignedTo = firstNonBlank(
-                stringOrNull(inboxSpec.get("assignedTo")),
-                context.startedBy(),
-                SYSTEM_USER);
+        String assignedTo = firstNonBlank(stringOrNull(inboxSpec.get("assignedTo")), context.startedBy(), SYSTEM_USER);
         Criticality criticality = parseCriticality(inboxSpec.get("criticality"));
         List<String> tags = readStringList(inboxSpec.get("tags"));
         List<String> options = readStringList(inboxSpec.get("options"));
@@ -153,14 +143,15 @@ public class GateTaskExecutor implements MagratheaTypeExecutor {
         try {
             inboxItemService.create(toCreate);
         } catch (RuntimeException ex) {
-            log.warn("Magrathea gate_task '{}' inbox create failed: {}",
-                    state.name(), ex.getMessage());
-            return Optional.of(TaskOutcome.failure(
-                    "Inbox create failed: " + ex.getMessage()));
+            log.warn("Magrathea gate_task '{}' inbox create failed: {}", state.name(), ex.getMessage());
+            return Optional.of(TaskOutcome.failure("Inbox create failed: " + ex.getMessage()));
         }
 
-        log.info("Magrathea gate_task '{}' inbox item created id='{}' assignedTo='{}'",
-                state.name(), itemId, assignedTo);
+        log.info(
+                "Magrathea gate_task '{}' inbox item created id='{}' assignedTo='{}'",
+                state.name(),
+                itemId,
+                assignedTo);
 
         timeoutScheduler.arm(context, state);
 
@@ -168,22 +159,19 @@ public class GateTaskExecutor implements MagratheaTypeExecutor {
         // The inbox item above is the wait itself and works without anyone;
         // this only lets an owner raise the question where the conversation
         // is, instead of the person having to go looking for it.
-        ownerNotifier.runBlocked(
-                context.ownerProcessId(), context.workflowRunId(), state.name(), title);
+        ownerNotifier.runBlocked(context.ownerProcessId(), context.workflowRunId(), state.name(), title);
 
         return Optional.empty();
     }
 
     @SuppressWarnings("unchecked")
-    private static @org.jspecify.annotations.Nullable Map<String, Object> readInboxSpec(
-            MagratheaStateSpec state) {
+    private static @org.jspecify.annotations.Nullable Map<String, Object> readInboxSpec(MagratheaStateSpec state) {
         Object raw = state.specField(SPEC_INBOX);
         if (raw == null) return null;
         if (raw instanceof Map<?, ?> m) {
             return (Map<String, Object>) m;
         }
-        throw new IllegalArgumentException(
-                "gate_task '" + state.name() + "' inbox must be a map");
+        throw new IllegalArgumentException("gate_task '" + state.name() + "' inbox must be a map");
     }
 
     private static @org.jspecify.annotations.Nullable MaximegalonType parseKind(Object raw) {

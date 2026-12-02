@@ -37,10 +37,7 @@ class ThinkProcessServiceCountsTest {
         repository = mock(ThinkProcessRepository.class);
         mongoTemplate = mock(MongoTemplate.class);
         service = new ThinkProcessService(
-                repository,
-                mongoTemplate,
-                mock(ApplicationEventPublisher.class),
-                mock(EngineMessageService.class));
+                repository, mongoTemplate, mock(ApplicationEventPublisher.class), mock(EngineMessageService.class));
     }
 
     @Test
@@ -54,8 +51,7 @@ class ThinkProcessServiceCountsTest {
                 doc("f", ThinkProcessStatus.PAUSED),
                 doc("g", ThinkProcessStatus.SUSPENDED));
 
-        ThinkProcessService.ProcessCounts counts =
-                service.countBySession(TENANT, SESSION, null);
+        ThinkProcessService.ProcessCounts counts = service.countBySession(TENANT, SESSION, null);
 
         assertThat(counts.running()).isEqualTo(2);
         assertThat(counts.blocked()).isEqualTo(1);
@@ -65,12 +61,9 @@ class ThinkProcessServiceCountsTest {
 
     @Test
     void countBySession_ignoresClosedProcesses() {
-        givenProcesses(
-                doc("worker", ThinkProcessStatus.IDLE),
-                doc("done", ThinkProcessStatus.CLOSED));
+        givenProcesses(doc("worker", ThinkProcessStatus.IDLE), doc("done", ThinkProcessStatus.CLOSED));
 
-        ThinkProcessService.ProcessCounts counts =
-                service.countBySession(TENANT, SESSION, null);
+        ThinkProcessService.ProcessCounts counts = service.countBySession(TENANT, SESSION, null);
 
         assertThat(counts.waiting()).isEqualTo(1);
         assertThat(counts.total()).isEqualTo(1);
@@ -78,12 +71,9 @@ class ThinkProcessServiceCountsTest {
 
     @Test
     void countBySession_excludesNamedProcess() {
-        givenProcesses(
-                doc("chat", ThinkProcessStatus.IDLE),
-                doc("worker", ThinkProcessStatus.RUNNING));
+        givenProcesses(doc("chat", ThinkProcessStatus.IDLE), doc("worker", ThinkProcessStatus.RUNNING));
 
-        ThinkProcessService.ProcessCounts counts =
-                service.countBySession(TENANT, SESSION, "chat");
+        ThinkProcessService.ProcessCounts counts = service.countBySession(TENANT, SESSION, "chat");
 
         assertThat(counts.running()).isEqualTo(1);
         assertThat(counts.waiting()).isZero();
@@ -94,8 +84,7 @@ class ThinkProcessServiceCountsTest {
     void countBySession_toleratesMissingStatus() {
         givenProcesses(doc("legacy", null), doc("worker", ThinkProcessStatus.RUNNING));
 
-        ThinkProcessService.ProcessCounts counts =
-                service.countBySession(TENANT, SESSION, null);
+        ThinkProcessService.ProcessCounts counts = service.countBySession(TENANT, SESSION, null);
 
         assertThat(counts.total()).isEqualTo(1);
     }

@@ -41,9 +41,7 @@ public record RecipeModeBlock(
      * were introduced.
      */
     public RecipeModeBlock(
-            List<String> allowedToolsAdd,
-            List<String> allowedToolsRemove,
-            List<String> allowedToolsDefer) {
+            List<String> allowedToolsAdd, List<String> allowedToolsRemove, List<String> allowedToolsDefer) {
         this(allowedToolsAdd, allowedToolsRemove, allowedToolsDefer, List.of(), List.of());
     }
 

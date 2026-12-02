@@ -19,6 +19,4 @@ package de.mhus.vance.brain.prompt;
  *                    for diagnostic logs on a render or compile error.
  * @param template    raw Pebble template body — UTF-8 text from the file.
  */
-public record AddonPromptFragment(
-        String addonId, String engine, String sourcePath, String template) {
-}
+public record AddonPromptFragment(String addonId, String engine, String sourcePath, String template) {}

@@ -49,14 +49,15 @@ public class KitLicenseGate {
             KitSourceDto config,
             Instant now) {
 
-        boolean claimsLicence = descriptor.getLicensedTo() != null
-                || descriptor.getLicenseExpiresAt() != null;
+        boolean claimsLicence = descriptor.getLicensedTo() != null || descriptor.getLicenseExpiresAt() != null;
         if (!claimsLicence) return;
 
         if (signature != KitSignatureStatus.VERIFIED) {
-            log.info("KitLicenseGate: '{}' from source '{}' carries licence fields but no"
+            log.info(
+                    "KitLicenseGate: '{}' from source '{}' carries licence fields but no"
                             + " verified signature — they are not enforceable and were ignored",
-                    descriptor.getName(), config.getId());
+                    descriptor.getName(),
+                    config.getId());
             return;
         }
 
@@ -94,9 +95,11 @@ public class KitLicenseGate {
             //
             // What a lapsed licence does mean is visible in the UI, on the
             // kit card, where it belongs.
-            log.info("KitLicenseGate: licence for '{}' expired on {} — installing anyway,"
+            log.info(
+                    "KitLicenseGate: licence for '{}' expired on {} — installing anyway,"
                             + " the library decides entitlement and it served this version",
-                    descriptor.getName(), expires);
+                    descriptor.getName(),
+                    expires);
         }
     }
 }

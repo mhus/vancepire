@@ -16,7 +16,4 @@ import org.jspecify.annotations.Nullable;
  * instead.
  */
 public record WindowSpan(
-        @Nullable String fromTurnId,
-        @Nullable String toTurnId,
-        int messagesAnalyzed) {
-}
+        @Nullable String fromTurnId, @Nullable String toTurnId, int messagesAnalyzed) {}

@@ -34,16 +34,14 @@ class SourceCatalogDocumentListenerTest {
 
     @Test
     void manualChange_invalidatesTheTenant() {
-        listener.onRoutedDocumentChanged(
-                upserted(SourceCatalogBuilder.MANUALS_PREFIX + "browser-automation.md"));
+        listener.onRoutedDocumentChanged(upserted(SourceCatalogBuilder.MANUALS_PREFIX + "browser-automation.md"));
 
         verify(catalogService).invalidate("acme");
     }
 
     @Test
     void skillChange_invalidatesTheTenant() {
-        listener.onRoutedDocumentChanged(
-                upserted(SkillLoader.SKILL_PATH_PREFIX + "research/skill.yaml"));
+        listener.onRoutedDocumentChanged(upserted(SkillLoader.SKILL_PATH_PREFIX + "research/skill.yaml"));
 
         verify(catalogService).invalidate("acme");
     }
@@ -71,8 +69,7 @@ class SourceCatalogDocumentListenerTest {
     void invalidateFailure_isSwallowed() {
         doThrow(new IllegalStateException("boom")).when(catalogService).invalidate(any());
 
-        listener.onRoutedDocumentChanged(
-                upserted(SourceCatalogBuilder.MANUALS_PREFIX + "x.md"));
+        listener.onRoutedDocumentChanged(upserted(SourceCatalogBuilder.MANUALS_PREFIX + "x.md"));
         // No exception escapes — a document write must not fail because
         // a cache could not be dropped.
     }

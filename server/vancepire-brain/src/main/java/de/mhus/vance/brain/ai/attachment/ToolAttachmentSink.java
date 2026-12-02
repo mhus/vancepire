@@ -24,8 +24,13 @@ public class ToolAttachmentSink {
 
     /** Sink that discards everything — for engines that don't show images. */
     public static final ToolAttachmentSink NOOP = new ToolAttachmentSink() {
-        @Override public void emit(List<AttachmentRef> refs) { }
-        @Override public List<AttachmentRef> drain() { return List.of(); }
+        @Override
+        public void emit(List<AttachmentRef> refs) {}
+
+        @Override
+        public List<AttachmentRef> drain() {
+            return List.of();
+        }
     };
 
     public void emit(List<AttachmentRef> refs) {

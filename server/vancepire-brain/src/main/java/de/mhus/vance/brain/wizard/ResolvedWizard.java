@@ -26,5 +26,4 @@ public record ResolvedWizard(
         @Nullable String validatorPrompt,
         List<WizardFollowUp> followUps,
         List<String> availableIn,
-        WizardSource source) {
-}
+        WizardSource source) {}

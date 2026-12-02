@@ -1,6 +1,5 @@
 package de.mhus.vance.shared.session.exchange;
 
-import tools.jackson.databind.ObjectMapper;
 import de.mhus.vance.shared.chat.ChatMessageDocument;
 import de.mhus.vance.shared.llmtrace.LlmTraceDocument;
 import de.mhus.vance.shared.marvin.MarvinNodeDocument;
@@ -19,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Writes a single session — and every Mongo record that belongs to it —
@@ -83,8 +83,8 @@ public final class SessionExportEmitter {
         // Sort by the per-record `at` timestamp. Records with a null
         // timestamp sort to the end so they're easy to spot at the
         // bottom rather than getting mixed in at epoch.
-        rows.sort(Comparator
-                .comparing((Map<String, Object> row) -> (Instant) row.get("at"),
+        rows.sort(Comparator.comparing(
+                        (Map<String, Object> row) -> (Instant) row.get("at"),
                         Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(row -> (String) row.get("type")));
 
@@ -93,8 +93,7 @@ public final class SessionExportEmitter {
         }
     }
 
-    private static void writeLine(OutputStream out, ObjectMapper mapper, Map<String, Object> row)
-            throws IOException {
+    private static void writeLine(OutputStream out, ObjectMapper mapper, Map<String, Object> row) throws IOException {
         out.write(mapper.writeValueAsBytes(row));
         out.write('\n');
     }
@@ -166,19 +165,28 @@ public final class SessionExportEmitter {
         putIfNotNull(r, "promptOverride", p.getPromptOverride());
         putIfNotNull(r, "promptOverrideAppend", p.getPromptOverrideAppend());
         r.put("promptMode", p.getPromptMode() == null ? "" : p.getPromptMode().name());
-        r.put("activeSkills", p.getActiveSkills().stream()
-                .map(a -> {
-                    Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("name", a.getName());
-                    putIfNotNull(m, "resolvedFromScope",
-                            a.getResolvedFromScope() == null ? null : a.getResolvedFromScope().name());
-                    m.put("oneShot", a.isOneShot());
-                    m.put("fromRecipe", a.isFromRecipe());
-                    putIfNotNull(m, "activatedAt", a.getActivatedAt());
-                    return m;
-                })
-                .toList());
-        putIfNotNull(r, "closeReason", p.getCloseReason() == null ? null : p.getCloseReason().name());
+        r.put(
+                "activeSkills",
+                p.getActiveSkills().stream()
+                        .map(a -> {
+                            Map<String, Object> m = new LinkedHashMap<>();
+                            m.put("name", a.getName());
+                            putIfNotNull(
+                                    m,
+                                    "resolvedFromScope",
+                                    a.getResolvedFromScope() == null
+                                            ? null
+                                            : a.getResolvedFromScope().name());
+                            m.put("oneShot", a.isOneShot());
+                            m.put("fromRecipe", a.isFromRecipe());
+                            putIfNotNull(m, "activatedAt", a.getActivatedAt());
+                            return m;
+                        })
+                        .toList());
+        putIfNotNull(
+                r,
+                "closeReason",
+                p.getCloseReason() == null ? null : p.getCloseReason().name());
         putIfNotNull(r, "haltRequested", p.isHaltRequested() ? Boolean.TRUE : null);
         putIfNotNull(r, "updatedAt", p.getUpdatedAt());
         return r;
@@ -270,7 +278,9 @@ public final class SessionExportEmitter {
         putIfNotNull(r, "failureReason", n.getFailureReason());
         putIfNotNull(r, "spawnedProcessId", n.getSpawnedProcessId());
         putIfNotNull(r, "inboxItemId", n.getInboxItemId());
-        putIfNotNull(r, "currentPhase",
+        putIfNotNull(
+                r,
+                "currentPhase",
                 n.getCurrentPhase() == null ? null : n.getCurrentPhase().name());
         putIfNotNull(r, "candidateResult", n.getCandidateResult());
         if (n.getCalledSubProcessIds() != null && !n.getCalledSubProcessIds().isEmpty()) {

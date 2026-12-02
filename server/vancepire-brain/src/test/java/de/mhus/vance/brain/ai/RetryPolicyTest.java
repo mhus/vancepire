@@ -16,8 +16,8 @@ class RetryPolicyTest {
     @Test
     void timeout_isRetriable() {
         // java.net.http.HttpTimeoutException message.
-        assertThat(RetryPolicy.DEFAULT.shouldRetry(
-                new RuntimeException("request timed out"))).isTrue();
+        assertThat(RetryPolicy.DEFAULT.shouldRetry(new RuntimeException("request timed out")))
+                .isTrue();
     }
 
     @Test
@@ -30,14 +30,14 @@ class RetryPolicyTest {
 
     @Test
     void rateLimit_isRetriable() {
-        assertThat(RetryPolicy.DEFAULT.shouldRetry(
-                new RuntimeException("429 rate limit exceeded"))).isTrue();
+        assertThat(RetryPolicy.DEFAULT.shouldRetry(new RuntimeException("429 rate limit exceeded")))
+                .isTrue();
     }
 
     @Test
     void genericError_isNotRetriable() {
-        assertThat(RetryPolicy.DEFAULT.shouldRetry(
-                new RuntimeException("invalid request: bad tool schema"))).isFalse();
+        assertThat(RetryPolicy.DEFAULT.shouldRetry(new RuntimeException("invalid request: bad tool schema")))
+                .isFalse();
     }
 
     @Test
@@ -48,8 +48,8 @@ class RetryPolicyTest {
         // chain got exhausted and the think-process went BLOCKED mid-turn.
         Throwable http = new HttpException(502, "Bad Gateway");
         Throwable mapped = new InternalServerException(http);
-        Throwable wrapped = new RuntimeException(
-                "Frankie streaming failed: All 1 chat-model chain entries exhausted", mapped);
+        Throwable wrapped =
+                new RuntimeException("Frankie streaming failed: All 1 chat-model chain entries exhausted", mapped);
 
         assertThat(RetryPolicy.DEFAULT.shouldRetry(wrapped)).isTrue();
     }
@@ -57,16 +57,16 @@ class RetryPolicyTest {
     @Test
     void badGatewayReasonPhrase_isRetriableWithoutTheTypedMarker() {
         // Same failure arriving outside langchain4j's exception mapper.
-        assertThat(RetryPolicy.DEFAULT.shouldRetry(
-                new RuntimeException("Bad Gateway"))).isTrue();
-        assertThat(RetryPolicy.DEFAULT.shouldRetry(
-                new RuntimeException("504 Gateway Timeout"))).isTrue();
+        assertThat(RetryPolicy.DEFAULT.shouldRetry(new RuntimeException("Bad Gateway")))
+                .isTrue();
+        assertThat(RetryPolicy.DEFAULT.shouldRetry(new RuntimeException("504 Gateway Timeout")))
+                .isTrue();
     }
 
     @Test
     void rateLimitException_isRetriableByType() {
-        assertThat(RetryPolicy.DEFAULT.shouldRetry(
-                new RateLimitException(new HttpException(429, "Too Many Requests")))).isTrue();
+        assertThat(RetryPolicy.DEFAULT.shouldRetry(new RateLimitException(new HttpException(429, "Too Many Requests"))))
+                .isTrue();
     }
 
     @Test
@@ -74,16 +74,16 @@ class RetryPolicyTest {
         // langchain4j's typed verdict beats substring guessing: a 400 is
         // the model's fault and retrying it just burns the budget, no
         // matter which words the provider put in the message.
-        Throwable badRequest = new InvalidRequestException(
-                new HttpException(400, "invalid parameter: timeout must be positive"));
+        Throwable badRequest =
+                new InvalidRequestException(new HttpException(400, "invalid parameter: timeout must be positive"));
 
         assertThat(RetryPolicy.DEFAULT.shouldRetry(badRequest)).isFalse();
     }
 
     @Test
     void authenticationFailure_isNotRetriable() {
-        assertThat(RetryPolicy.DEFAULT.shouldRetry(
-                new AuthenticationException(new HttpException(401, "Unauthorized")))).isFalse();
+        assertThat(RetryPolicy.DEFAULT.shouldRetry(new AuthenticationException(new HttpException(401, "Unauthorized"))))
+                .isFalse();
     }
 
     @Test
@@ -91,19 +91,18 @@ class RetryPolicyTest {
         // Providers do wrap a transient transport failure in a
         // request-shaped exception; the attempt budget bounds the cost of
         // reading such a chain optimistically.
-        Throwable chain = new InvalidRequestException(
-                new InternalServerException(new HttpException(503, "Service Unavailable")));
+        Throwable chain =
+                new InvalidRequestException(new InternalServerException(new HttpException(503, "Service Unavailable")));
 
         assertThat(RetryPolicy.DEFAULT.shouldRetry(chain)).isTrue();
     }
 
     @Test
     void emptyPatternList_stillHonoursTheTypedMarker() {
-        RetryPolicy noPatterns = new RetryPolicy(
-                3, Duration.ofSeconds(1), Duration.ofSeconds(2), List.of());
+        RetryPolicy noPatterns = new RetryPolicy(3, Duration.ofSeconds(1), Duration.ofSeconds(2), List.of());
 
-        assertThat(noPatterns.shouldRetry(
-                new InternalServerException(new HttpException(502, "Bad Gateway")))).isTrue();
+        assertThat(noPatterns.shouldRetry(new InternalServerException(new HttpException(502, "Bad Gateway"))))
+                .isTrue();
         assertThat(noPatterns.shouldRetry(new RuntimeException("Bad Gateway"))).isFalse();
     }
 }

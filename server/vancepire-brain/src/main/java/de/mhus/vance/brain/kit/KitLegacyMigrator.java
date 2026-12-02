@@ -56,16 +56,13 @@ public class KitLegacyMigrator {
      * @param settings number of setting artefacts carried over
      * @param message human-readable outcome, always set
      */
-    public record Result(
-            boolean migrated,
-            @Nullable String kitId,
-            int documents,
-            int settings,
-            String message) {}
+    public record Result(boolean migrated, @Nullable String kitId, int documents, int settings, String message) {}
 
     /** True when the project still has an old manifest to convert. */
     public boolean hasLegacyManifest(String tenantId, String projectId) {
-        return documentService.findByPath(tenantId, projectId, LEGACY_MANIFEST_PATH).isPresent();
+        return documentService
+                .findByPath(tenantId, projectId, LEGACY_MANIFEST_PATH)
+                .isPresent();
     }
 
     /**
@@ -77,19 +74,17 @@ public class KitLegacyMigrator {
      *        so its presence says nothing about whether anyone actually
      *        authors this kit here.
      */
-    public Result migrate(String tenantId, String projectId, boolean keepAsKitSource,
-            @Nullable String actor) {
-        Optional<DocumentDocument> legacy =
-                documentService.findByPath(tenantId, projectId, LEGACY_MANIFEST_PATH);
+    public Result migrate(String tenantId, String projectId, boolean keepAsKitSource, @Nullable String actor) {
+        Optional<DocumentDocument> legacy = documentService.findByPath(tenantId, projectId, LEGACY_MANIFEST_PATH);
         if (legacy.isEmpty()) {
-            return new Result(false, null, 0, 0,
-                    "project " + projectId + " has no " + LEGACY_MANIFEST_PATH + " to migrate");
+            return new Result(
+                    false, null, 0, 0, "project " + projectId + " has no " + LEGACY_MANIFEST_PATH + " to migrate");
         }
 
         KitManifestDto manifest = parse(legacy.get());
         if (manifest.getOrigin() == null || manifest.getOrigin().getUrl() == null) {
-            return new Result(false, null, 0, 0,
-                    LEGACY_MANIFEST_PATH + " has no usable origin — nothing to migrate from");
+            return new Result(
+                    false, null, 0, 0, LEGACY_MANIFEST_PATH + " has no usable origin — nothing to migrate from");
         }
 
         // By origin, not by the derived id — the identity of a kit is
@@ -99,12 +94,18 @@ public class KitLegacyMigrator {
         // unsorted list, so updates afterwards alternated between the two and
         // each treated the other's artefacts as a stranger's.
         KitInstalledRecordDto existing = recordStore.findByOrigin(
-                tenantId, projectId,
-                manifest.getOrigin().getUrl(), manifest.getOrigin().getPath());
+                tenantId,
+                projectId,
+                manifest.getOrigin().getUrl(),
+                manifest.getOrigin().getPath());
         if (existing != null) {
-            return new Result(false, existing.getId(), 0, 0,
-                    "kit '" + existing.getId() + "' is already installed as a record — "
-                            + "delete " + LEGACY_MANIFEST_PATH + " by hand if it is stale");
+            return new Result(
+                    false,
+                    existing.getId(),
+                    0,
+                    0,
+                    "kit '" + existing.getId() + "' is already installed as a record — " + "delete "
+                            + LEGACY_MANIFEST_PATH + " by hand if it is stale");
         }
         String kitId = KitRecordId.of(
                 manifest.getKit().getName(),
@@ -117,10 +118,8 @@ public class KitLegacyMigrator {
         collectDocuments(tenantId, projectId, manifest.getDocuments(), topLayer, documents);
         collectSettings(tenantId, projectId, manifest.getSettings(), topLayer, settings);
         for (InheritArtefactsDto inherit : manifest.getInheritArtefacts()) {
-            collectDocuments(tenantId, projectId, inherit.getDocuments(),
-                    inherit.getName(), documents);
-            collectSettings(tenantId, projectId, inherit.getSettings(),
-                    inherit.getName(), settings);
+            collectDocuments(tenantId, projectId, inherit.getDocuments(), inherit.getName(), documents);
+            collectSettings(tenantId, projectId, inherit.getSettings(), inherit.getName(), settings);
         }
 
         KitInstalledRecordDto record = KitInstalledRecordDto.builder()
@@ -148,13 +147,21 @@ public class KitLegacyMigrator {
         if (keepAsKitSource) {
             recordStore.saveManifest(tenantId, projectId, manifest, actor);
         }
-        documentService.delete(legacy.get().getId(), DocumentService.KIT_IDENTITY,
-                WriteActor.SYSTEM);
+        documentService.delete(legacy.get().getId(), DocumentService.KIT_IDENTITY, WriteActor.SYSTEM);
 
-        log.info("KitLegacyMigrator: migrated '{}' in {}/{} — {} documents, {} settings,"
-                        + " kitSource={}",
-                kitId, tenantId, projectId, documents.size(), settings.size(), keepAsKitSource);
-        return new Result(true, kitId, documents.size(), settings.size(),
+        log.info(
+                "KitLegacyMigrator: migrated '{}' in {}/{} — {} documents, {} settings," + " kitSource={}",
+                kitId,
+                tenantId,
+                projectId,
+                documents.size(),
+                settings.size(),
+                keepAsKitSource);
+        return new Result(
+                true,
+                kitId,
+                documents.size(),
+                settings.size(),
                 "migrated kit '" + manifest.getKit().getName() + "' to record '" + kitId + "'");
     }
 
@@ -167,11 +174,10 @@ public class KitLegacyMigrator {
      * present state as the installed state is the assumption the manifest
      * itself makes by listing these artefacts as the kit's.
      */
-    private void collectDocuments(String tenantId, String projectId, List<String> paths,
-            String layer, List<KitArtefactDto> out) {
+    private void collectDocuments(
+            String tenantId, String projectId, List<String> paths, String layer, List<KitArtefactDto> out) {
         for (String path : paths) {
-            Optional<DocumentDocument> doc =
-                    documentService.findByPath(tenantId, projectId, path);
+            Optional<DocumentDocument> doc = documentService.findByPath(tenantId, projectId, path);
             if (doc.isEmpty()) continue;
             String content = documentService.readContent(doc.get());
             out.add(KitArtefactDto.builder()
@@ -182,16 +188,15 @@ public class KitLegacyMigrator {
         }
     }
 
-    private void collectSettings(String tenantId, String projectId, List<String> keys,
-            String layer, List<KitArtefactDto> out) {
+    private void collectSettings(
+            String tenantId, String projectId, List<String> keys, String layer, List<KitArtefactDto> out) {
         for (String key : keys) {
             if (!settingService.exists(tenantId, SettingService.SCOPE_PROJECT, projectId, key)) {
                 continue;
             }
             // Encrypted settings return null here by design, which is
             // exactly the hash we want to record for them.
-            String value = settingService.getStringValue(
-                    tenantId, SettingService.SCOPE_PROJECT, projectId, key);
+            String value = settingService.getStringValue(tenantId, SettingService.SCOPE_PROJECT, projectId, key);
             out.add(KitArtefactDto.builder()
                     .id(key)
                     .hash(value == null ? null : KitHash.of(value))

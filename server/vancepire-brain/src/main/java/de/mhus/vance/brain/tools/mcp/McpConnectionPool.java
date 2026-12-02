@@ -153,8 +153,7 @@ public final class McpConnectionPool implements AutoCloseable {
      */
     public void terminateRemoteSession(McpConfig cfg, String sessionId, ToolInvocationContext ctx) {
         if (cfg.transport() != McpConfig.Transport.HTTP) return;
-        new McpHttpTransport(cfg, new McpJsonRpc(), httpClient, secretResolver)
-                .terminateSession(sessionId, ctx);
+        new McpHttpTransport(cfg, new McpJsonRpc(), httpClient, secretResolver).terminateSession(sessionId, ctx);
     }
 
     /** {@code docId|tenant|user}. */

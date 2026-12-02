@@ -84,20 +84,24 @@ public class LightLlmController {
             // the name is the one thing worth repeating back. A *broken* one
             // throws, and that is a different answer (422 below), because the
             // fix is in the document rather than in the call.
-            recipe = recipeLoader.load(tenant, project, recipeName)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                            "No recipe '" + recipeName + "' in this project."));
+            recipe = recipeLoader
+                    .load(tenant, project, recipeName)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "No recipe '" + recipeName + "' in this project."));
         } catch (ResponseStatusException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Recipe '" + recipeName + "' could not be read: " + e.getMessage(), e);
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Recipe '" + recipeName + "' could not be read: " + e.getMessage(),
+                    e);
         }
         if (!recipe.web()) {
             // Named as a property of the recipe, with the fix in it. A caller
             // reading "not allowed" would look for a permission to be granted;
             // what is actually missing is a line in a document.
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
                     "Recipe '" + recipeName + "' is not released for web callers."
                             + " Add `web: true` to the recipe if it should be.");
         }
@@ -115,8 +119,12 @@ public class LightLlmController {
             // Includes the `internal: true` refusal from the service — a second
             // gate with its own message, which is why it is not pre-checked
             // here: one owner per rule.
-            log.debug("light-llm call failed tenant='{}' project='{}' recipe='{}': {}",
-                    tenant, project, recipeName, e.toString());
+            log.debug(
+                    "light-llm call failed tenant='{}' project='{}' recipe='{}': {}",
+                    tenant,
+                    project,
+                    recipeName,
+                    e.toString());
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage(), e);
         }
     }
@@ -127,11 +135,26 @@ public class LightLlmController {
         private @jakarta.annotation.Nullable String prompt;
         private @jakarta.annotation.Nullable Map<String, Object> vars;
 
-        public @jakarta.annotation.Nullable String getRecipe() { return recipe; }
-        public void setRecipe(@jakarta.annotation.Nullable String recipe) { this.recipe = recipe; }
-        public @jakarta.annotation.Nullable String getPrompt() { return prompt; }
-        public void setPrompt(@jakarta.annotation.Nullable String prompt) { this.prompt = prompt; }
-        public @jakarta.annotation.Nullable Map<String, Object> getVars() { return vars; }
+        public @jakarta.annotation.Nullable String getRecipe() {
+            return recipe;
+        }
+
+        public void setRecipe(@jakarta.annotation.Nullable String recipe) {
+            this.recipe = recipe;
+        }
+
+        public @jakarta.annotation.Nullable String getPrompt() {
+            return prompt;
+        }
+
+        public void setPrompt(@jakarta.annotation.Nullable String prompt) {
+            this.prompt = prompt;
+        }
+
+        public @jakarta.annotation.Nullable Map<String, Object> getVars() {
+            return vars;
+        }
+
         public void setVars(@jakarta.annotation.Nullable Map<String, Object> vars) {
             this.vars = vars;
         }

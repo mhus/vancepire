@@ -18,5 +18,4 @@ public record SanitizeMetrics(
         int confidencePenalised,
         boolean hardCapTriggered,
         double evidenceCoverage,
-        boolean lowCoverage) {
-}
+        boolean lowCoverage) {}

@@ -53,8 +53,7 @@ public class ZarniwoopInsightsService {
      * writing a source document — until then the list is up to five
      * minutes stale and looks exactly like a wrong setting key.
      */
-    public List<ZarniwoopInsightsDto> listInstances(
-            String tenantId, String projectId, boolean refresh) {
+    public List<ZarniwoopInsightsDto> listInstances(String tenantId, String projectId, boolean refresh) {
         if (refresh) {
             factory.evict(new SearchScope(tenantId, projectId, null, null));
         }
@@ -68,8 +67,7 @@ public class ZarniwoopInsightsService {
             instances = factory.assemble(scope);
         } catch (ZarniwoopException e) {
             // Project without endpoints — return empty rather than 500.
-            log.debug("ZarniwoopInsightsService: assemble for '{}/{}' raised: {}",
-                    tenantId, projectId, e.toString());
+            log.debug("ZarniwoopInsightsService: assemble for '{}/{}' raised: {}", tenantId, projectId, e.toString());
             return List.of();
         }
         List<ZarniwoopInsightsDto> out = new ArrayList<>(instances.size());
@@ -94,8 +92,7 @@ public class ZarniwoopInsightsService {
             log.debug("statusText raised for instance '{}': {}", inst.id(), e.toString());
         }
 
-        ZarniwoopUsageCounter.Snapshot snap = usageCounter.snapshotFor(
-                scope.tenantId(), scope.projectId(), inst.id());
+        ZarniwoopUsageCounter.Snapshot snap = usageCounter.snapshotFor(scope.tenantId(), scope.projectId(), inst.id());
 
         // Look up cooldowns per modality and pick the first that's active.
         Optional<ActiveCooldown> activeCooldown = findActiveCooldown(scope, inst);
@@ -134,15 +131,13 @@ public class ZarniwoopInsightsService {
                 .activeCooldownSignature(activeCooldown
                         .map(c -> c.cooldown().getErrorSignature())
                         .orElse(null))
-                .activeCooldownSubject(activeCooldown
-                        .map(ActiveCooldown::subject)
-                        .orElse(null))
+                .activeCooldownSubject(
+                        activeCooldown.map(ActiveCooldown::subject).orElse(null))
                 .activeCooldownUntil(activeCooldown
                         .map(c -> isoOrNull(c.cooldown().getNextSpawnAllowedAt()))
                         .orElse(null))
                 .defaultEnabled(gateDecision.defaultEnabled())
-                .manualOverride(gateDecision.override()
-                        .map(Enum::name).orElse(null))
+                .manualOverride(gateDecision.override().map(Enum::name).orElse(null))
                 .effectivelyEnabled(gateDecision.effectivelyEnabled())
                 .build();
     }
@@ -154,8 +149,7 @@ public class ZarniwoopInsightsService {
      */
     private record ActiveCooldown(String subject, ToolHealthCooldown cooldown) {}
 
-    private Optional<ActiveCooldown> findActiveCooldown(
-            SearchScope scope, SearchProviderInstance inst) {
+    private Optional<ActiveCooldown> findActiveCooldown(SearchScope scope, SearchProviderInstance inst) {
         Instant now = Instant.now();
         for (SearchModality m : inst.modalities()) {
             String subject = ZarniwoopSettings.cooldownSubject(inst.id(), m);
@@ -196,8 +190,7 @@ public class ZarniwoopInsightsService {
     private static List<FacetInsightsDto> facetDtos(List<Facet> facets) {
         List<FacetInsightsDto> out = new ArrayList<>(facets.size());
         for (Facet facet : facets) {
-            List<FacetValueInsightsDto> values =
-                    new ArrayList<>(facet.values().size());
+            List<FacetValueInsightsDto> values = new ArrayList<>(facet.values().size());
             for (FacetValue value : facet.values()) {
                 values.add(FacetValueInsightsDto.builder()
                         .id(value.id())

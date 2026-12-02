@@ -78,14 +78,14 @@ public class WakeupRegistry {
      * The caller can schedule a new one after resuming.
      */
     private static final java.util.Set<ThinkProcessStatus> SWALLOWS_WAKEUP =
-            java.util.Set.of(ThinkProcessStatus.PAUSED, ThinkProcessStatus.SUSPENDED,
-                    ThinkProcessStatus.CLOSED);
+            java.util.Set.of(ThinkProcessStatus.PAUSED, ThinkProcessStatus.SUSPENDED, ThinkProcessStatus.CLOSED);
 
     private final ScheduledExecutorService scheduler;
     private final ObjectProvider<EngineMessageRouter> routerProvider;
     private final ObjectProvider<ThinkProcessService> thinkProcessServiceProvider;
 
-    public WakeupRegistry(ObjectProvider<EngineMessageRouter> routerProvider,
+    public WakeupRegistry(
+            ObjectProvider<EngineMessageRouter> routerProvider,
             ObjectProvider<ThinkProcessService> thinkProcessServiceProvider) {
         this.routerProvider = routerProvider;
         this.thinkProcessServiceProvider = thinkProcessServiceProvider;
@@ -102,11 +102,7 @@ public class WakeupRegistry {
      * @return correlationId — opaque, use with
      *         {@link #cancel(String, String)} to revoke
      */
-    public String schedule(
-            String processId,
-            Duration delay,
-            String label,
-            @Nullable Map<String, Object> payload) {
+    public String schedule(String processId, Duration delay, String label, @Nullable Map<String, Object> payload) {
         if (processId == null || processId.isBlank()) {
             throw new IllegalArgumentException("processId is required");
         }
@@ -118,15 +114,16 @@ public class WakeupRegistry {
         }
         String correlationId = UUID.randomUUID().toString();
         Instant fireAt = Instant.now().plus(delay);
-        ScheduledFuture<?> future = scheduler.schedule(
-                () -> fire(processId, correlationId),
-                delay.toMillis(),
-                TimeUnit.MILLISECONDS);
+        ScheduledFuture<?> future =
+                scheduler.schedule(() -> fire(processId, correlationId), delay.toMillis(), TimeUnit.MILLISECONDS);
         Entry entry = new Entry(correlationId, label, fireAt, payload, future);
-        entries.computeIfAbsent(processId, p -> new ConcurrentHashMap<>())
-                .put(correlationId, entry);
-        log.debug("scheduled wakeup process={} correlationId={} fireAt={} label='{}'",
-                processId, correlationId, fireAt, label);
+        entries.computeIfAbsent(processId, p -> new ConcurrentHashMap<>()).put(correlationId, entry);
+        log.debug(
+                "scheduled wakeup process={} correlationId={} fireAt={} label='{}'",
+                processId,
+                correlationId,
+                fireAt,
+                label);
         return correlationId;
     }
 
@@ -149,8 +146,7 @@ public class WakeupRegistry {
             return false;
         }
         boolean cancelled = entry.future.cancel(false);
-        log.debug("cancelled wakeup process={} correlationId={} cancelled={}",
-                processId, correlationId, cancelled);
+        log.debug("cancelled wakeup process={} correlationId={} cancelled={}", processId, correlationId, cancelled);
         return cancelled;
     }
 
@@ -199,8 +195,7 @@ public class WakeupRegistry {
      */
     @PreDestroy
     public void shutdown() {
-        log.info("WakeupRegistry shutdown — dropping {} processes worth of timers",
-                entries.size());
+        log.info("WakeupRegistry shutdown — dropping {} processes worth of timers", entries.size());
         entries.clear();
         scheduler.shutdownNow();
     }
@@ -218,14 +213,12 @@ public class WakeupRegistry {
     private void fire(String processId, String correlationId) {
         Map<String, Entry> processEntries = entries.get(processId);
         if (processEntries == null) {
-            log.debug("wakeup fired for unknown process={} correlationId={}",
-                    processId, correlationId);
+            log.debug("wakeup fired for unknown process={} correlationId={}", processId, correlationId);
             return;
         }
         Entry entry = processEntries.remove(correlationId);
         if (entry == null) {
-            log.debug("wakeup fire raced with cancellation process={} correlationId={}",
-                    processId, correlationId);
+            log.debug("wakeup fire raced with cancellation process={} correlationId={}", processId, correlationId);
             return;
         }
         // Drop the inner map when it goes empty so the outer map
@@ -235,8 +228,12 @@ public class WakeupRegistry {
         }
         ThinkProcessStatus status = statusOf(processId);
         if (status != null && SWALLOWS_WAKEUP.contains(status)) {
-            log.debug("wakeup dropped — process={} is {} correlationId={} label='{}'",
-                    processId, status, correlationId, entry.label);
+            log.debug(
+                    "wakeup dropped — process={} is {} correlationId={} label='{}'",
+                    processId,
+                    status,
+                    correlationId,
+                    entry.label);
             return;
         }
         try {
@@ -251,15 +248,17 @@ public class WakeupRegistry {
                     .build();
             boolean ok = routerProvider.getObject().dispatch(processId, processId, doc);
             if (!ok) {
-                log.warn("wakeup dispatch dropped process={} correlationId={}",
-                        processId, correlationId);
+                log.warn("wakeup dispatch dropped process={} correlationId={}", processId, correlationId);
             } else {
-                log.debug("wakeup fired process={} correlationId={} label='{}'",
-                        processId, correlationId, entry.label);
+                log.debug("wakeup fired process={} correlationId={} label='{}'", processId, correlationId, entry.label);
             }
         } catch (RuntimeException e) {
-            log.warn("wakeup dispatch failed process={} correlationId={}: {}",
-                    processId, correlationId, e.toString(), e);
+            log.warn(
+                    "wakeup dispatch failed process={} correlationId={}: {}",
+                    processId,
+                    correlationId,
+                    e.toString(),
+                    e);
         }
     }
 
@@ -270,7 +269,9 @@ public class WakeupRegistry {
      */
     private @org.jspecify.annotations.Nullable ThinkProcessStatus statusOf(String processId) {
         try {
-            return thinkProcessServiceProvider.getObject().findById(processId)
+            return thinkProcessServiceProvider
+                    .getObject()
+                    .findById(processId)
                     .map(ThinkProcessDocument::getStatus)
                     .orElse(null);
         } catch (RuntimeException e) {
@@ -313,6 +314,5 @@ public class WakeupRegistry {
             String label,
             Instant fireAt,
             @Nullable Map<String, Object> payload,
-            ScheduledFuture<?> future) {
-    }
+            ScheduledFuture<?> future) {}
 }

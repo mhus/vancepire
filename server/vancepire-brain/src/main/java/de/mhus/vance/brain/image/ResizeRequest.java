@@ -14,22 +14,34 @@ import org.jspecify.annotations.Nullable;
 public class ResizeRequest {
 
     String tenantId;
-    @Nullable String userId;
-    @Nullable String projectId;
-    @Nullable String processId;
+
+    @Nullable
+    String userId;
+
+    @Nullable
+    String projectId;
+
+    @Nullable
+    String processId;
+
     String path;
-    @Nullable String targetPath;
+
+    @Nullable
+    String targetPath;
 
     /** Default {@link ResizeMode#EXACT}. */
     ResizeMode mode;
 
     /** Pflicht für {@code exact}, {@code width}, {@code cover}, {@code contain}. */
-    @Nullable Integer width;
+    @Nullable
+    Integer width;
 
     /** Pflicht für {@code exact}, {@code height}, {@code cover}, {@code contain}. */
-    @Nullable Integer height;
+    @Nullable
+    Integer height;
 
     /** Padding color for {@link ResizeMode#CONTAIN}. Hex {@code #rrggbb} /
      *  {@code #aarrggbb}. Default transparent (PNG) / white (JPEG fallback). */
-    @Nullable String background;
+    @Nullable
+    String background;
 }

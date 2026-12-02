@@ -14,10 +14,10 @@ import de.mhus.vance.api.toolhealth.ToolHealthStatus;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -48,7 +48,8 @@ class ToolHealthServiceTest {
     void setUp() {
         MongoTemplate mongoTemplate = mock(MongoTemplate.class);
         repository = mock(ToolHealthRepository.class);
-        service = new ToolHealthService(mongoTemplate, repository, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
+        service = new ToolHealthService(
+                mongoTemplate, repository, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
     }
 
     // ──────────────── claimSpawnCooldown: atomic single-claim ────────────
@@ -67,12 +68,28 @@ class ToolHealthServiceTest {
             return d;
         });
 
-        boolean first = service.claimSpawnCooldown(TENANT, ToolHealthScope.PROJECT, "proj", TOOL,
-                SIG, "alice", ToolHealthClassification.UNCLEAR, Duration.ofHours(1), "n");
-        boolean second = service.claimSpawnCooldown(TENANT, ToolHealthScope.PROJECT, "proj", TOOL,
-                SIG, "alice", ToolHealthClassification.UNCLEAR, Duration.ofHours(1), "n");
+        boolean first = service.claimSpawnCooldown(
+                TENANT,
+                ToolHealthScope.PROJECT,
+                "proj",
+                TOOL,
+                SIG,
+                "alice",
+                ToolHealthClassification.UNCLEAR,
+                Duration.ofHours(1),
+                "n");
+        boolean second = service.claimSpawnCooldown(
+                TENANT,
+                ToolHealthScope.PROJECT,
+                "proj",
+                TOOL,
+                SIG,
+                "alice",
+                ToolHealthClassification.UNCLEAR,
+                Duration.ofHours(1),
+                "n");
 
-        assertThat(first).isTrue();   // won the claim
+        assertThat(first).isTrue(); // won the claim
         assertThat(second).isFalse(); // active cooldown already held → no second spawn
     }
 
@@ -108,8 +125,8 @@ class ToolHealthServiceTest {
         // existed — the protection broke exactly when it was needed.
         stubSession(docWithCooldown(cooldown(SIG, "bob", now.plusSeconds(60))));
 
-        Optional<ToolHealthCooldown> result = service.lookupActiveCooldown(
-                TENANT, ToolHealthScope.SESSION, "s-1", TOOL, null, "bob", now);
+        Optional<ToolHealthCooldown> result =
+                service.lookupActiveCooldown(TENANT, ToolHealthScope.SESSION, "s-1", TOOL, null, "bob", now);
 
         assertThat(result).isPresent();
     }
@@ -134,8 +151,8 @@ class ToolHealthServiceTest {
 
     @Test
     void noDocument_meansNoCooldown() {
-        when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(
-                TENANT, ToolHealthScope.SESSION, "s-1", TOOL)).thenReturn(Optional.empty());
+        when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(TENANT, ToolHealthScope.SESSION, "s-1", TOOL))
+                .thenReturn(Optional.empty());
 
         assertThat(lookup("bob")).isEmpty();
     }
@@ -144,14 +161,20 @@ class ToolHealthServiceTest {
 
     @Test
     void markUnavailable_setsDownWithClassificationAndHistory() {
-        when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(
-                TENANT, ToolHealthScope.TENANT, TENANT, TOOL)).thenReturn(Optional.empty());
+        when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(TENANT, ToolHealthScope.TENANT, TENANT, TOOL))
+                .thenReturn(Optional.empty());
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         Instant recovery = now.plus(1, ChronoUnit.HOURS);
         ToolHealthDocument saved = service.markUnavailable(
-                TENANT, ToolHealthScope.TENANT, TENANT, TOOL,
-                ToolHealthClassification.TECHNICALLY_BROKEN, recovery, "503s", "probe");
+                TENANT,
+                ToolHealthScope.TENANT,
+                TENANT,
+                TOOL,
+                ToolHealthClassification.TECHNICALLY_BROKEN,
+                recovery,
+                "503s",
+                "probe");
 
         assertThat(saved.getStatus()).isEqualTo(ToolHealthStatus.DOWN);
         assertThat(saved.getLastClassification()).isEqualTo(ToolHealthClassification.TECHNICALLY_BROKEN);
@@ -163,19 +186,33 @@ class ToolHealthServiceTest {
     @Test
     void history_isCappedAtMaxEntries_newestFirst() {
         ToolHealthDocument doc = ToolHealthDocument.builder()
-                .tenantId(TENANT).scope(ToolHealthScope.TENANT).scopeId(TENANT)
-                .toolName(TOOL).status(ToolHealthStatus.OK).build();
+                .tenantId(TENANT)
+                .scope(ToolHealthScope.TENANT)
+                .scopeId(TENANT)
+                .toolName(TOOL)
+                .status(ToolHealthStatus.OK)
+                .build();
         for (int i = 0; i < ToolHealthService.HISTORY_MAX_ENTRIES; i++) {
-            doc.getHistory().add(ToolHealthHistoryEntry.builder()
-                    .at(now.minusSeconds(i + 1)).status(ToolHealthStatus.OK).by("seed").build());
+            doc.getHistory()
+                    .add(ToolHealthHistoryEntry.builder()
+                            .at(now.minusSeconds(i + 1))
+                            .status(ToolHealthStatus.OK)
+                            .by("seed")
+                            .build());
         }
-        when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(
-                TENANT, ToolHealthScope.TENANT, TENANT, TOOL)).thenReturn(Optional.of(doc));
+        when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(TENANT, ToolHealthScope.TENANT, TENANT, TOOL))
+                .thenReturn(Optional.of(doc));
         when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         ToolHealthDocument saved = service.markDegraded(
-                TENANT, ToolHealthScope.TENANT, TENANT, TOOL,
-                ToolHealthClassification.INTERMITTENT, null, null, "flaky");
+                TENANT,
+                ToolHealthScope.TENANT,
+                TENANT,
+                TOOL,
+                ToolHealthClassification.INTERMITTENT,
+                null,
+                null,
+                "flaky");
 
         assertThat(saved.getHistory()).hasSize(ToolHealthService.HISTORY_MAX_ENTRIES);
         assertThat(saved.getHistory().get(0).getStatus()).isEqualTo(ToolHealthStatus.DEGRADED);
@@ -186,8 +223,11 @@ class ToolHealthServiceTest {
     @Test
     void successfulCall_flipsScopeToOk_andDropsOwnedCooldown() {
         ToolHealthDocument sessionDoc = ToolHealthDocument.builder()
-                .tenantId(TENANT).scope(ToolHealthScope.SESSION).scopeId("s-1")
-                .toolName(TOOL).status(ToolHealthStatus.DOWN)
+                .tenantId(TENANT)
+                .scope(ToolHealthScope.SESSION)
+                .scopeId("s-1")
+                .toolName(TOOL)
+                .status(ToolHealthStatus.DOWN)
                 .cooldowns(new ArrayList<>(List.of(cooldown(SIG, "bob", now.plusSeconds(60)))))
                 .build();
         stubScope(ToolHealthScope.SESSION, "s-1", sessionDoc);
@@ -216,8 +256,8 @@ class ToolHealthServiceTest {
 
         service.noteSuccessfulCall(TENANT, "s-1", "bob", "p-1", TOOL);
 
-        assertThat(sessionDoc.getStatus()).isEqualTo(ToolHealthStatus.OK);   // narrowest flips
-        assertThat(tenantDoc.getStatus()).isEqualTo(ToolHealthStatus.DOWN);  // outer stays down
+        assertThat(sessionDoc.getStatus()).isEqualTo(ToolHealthStatus.OK); // narrowest flips
+        assertThat(tenantDoc.getStatus()).isEqualTo(ToolHealthStatus.DOWN); // outer stays down
         // The outer scope was never re-saved (no change) — flip happened once.
         verify(repository, never()).save(tenantDoc);
     }
@@ -225,8 +265,7 @@ class ToolHealthServiceTest {
     // ──────────────── helpers ────────────────
 
     private Optional<ToolHealthCooldown> lookup(String userId) {
-        return service.lookupActiveCooldown(
-                TENANT, ToolHealthScope.SESSION, "s-1", TOOL, SIG, userId, now);
+        return service.lookupActiveCooldown(TENANT, ToolHealthScope.SESSION, "s-1", TOOL, SIG, userId, now);
     }
 
     private void stubSession(ToolHealthDocument doc) {
@@ -234,26 +273,36 @@ class ToolHealthServiceTest {
     }
 
     private void stubScope(ToolHealthScope scope, String scopeId, ToolHealthDocument doc) {
-        when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(
-                eq(TENANT), eq(scope), eq(scopeId), eq(TOOL)))
+        when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(eq(TENANT), eq(scope), eq(scopeId), eq(TOOL)))
                 .thenReturn(Optional.ofNullable(doc));
     }
 
     private ToolHealthCooldown cooldown(String signature, String userId, Instant nextAllowedAt) {
         return ToolHealthCooldown.builder()
-                .errorSignature(signature).userId(userId).nextSpawnAllowedAt(nextAllowedAt).build();
+                .errorSignature(signature)
+                .userId(userId)
+                .nextSpawnAllowedAt(nextAllowedAt)
+                .build();
     }
 
     private ToolHealthDocument docWithCooldown(ToolHealthCooldown c) {
         return ToolHealthDocument.builder()
-                .tenantId(TENANT).scope(ToolHealthScope.SESSION).scopeId("s-1")
-                .toolName(TOOL).status(ToolHealthStatus.DOWN)
-                .cooldowns(new ArrayList<>(List.of(c))).build();
+                .tenantId(TENANT)
+                .scope(ToolHealthScope.SESSION)
+                .scopeId("s-1")
+                .toolName(TOOL)
+                .status(ToolHealthStatus.DOWN)
+                .cooldowns(new ArrayList<>(List.of(c)))
+                .build();
     }
 
     private ToolHealthDocument downDoc(ToolHealthScope scope, String scopeId) {
         return ToolHealthDocument.builder()
-                .tenantId(TENANT).scope(scope).scopeId(scopeId)
-                .toolName(TOOL).status(ToolHealthStatus.DOWN).build();
+                .tenantId(TENANT)
+                .scope(scope)
+                .scopeId(scopeId)
+                .toolName(TOOL)
+                .status(ToolHealthStatus.DOWN)
+                .build();
     }
 }

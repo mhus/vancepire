@@ -58,8 +58,7 @@ public class RagCatalogService {
             int chunkOverlap) {
         if (repository.existsByTenantIdAndProjectIdAndName(tenantId, projectId, name)) {
             throw new RagAlreadyExistsException(
-                    "RAG '" + name + "' already exists in project '"
-                            + projectId + "' (tenant '" + tenantId + "')");
+                    "RAG '" + name + "' already exists in project '" + projectId + "' (tenant '" + tenantId + "')");
         }
         RagDocument doc = RagDocument.builder()
                 .tenantId(tenantId)
@@ -75,9 +74,15 @@ public class RagCatalogService {
                 .chunkCount(0)
                 .build();
         RagDocument saved = repository.save(doc);
-        log.info("Created RAG tenant='{}' project='{}' name='{}' model='{}/{}' dim={} id='{}'",
-                tenantId, projectId, name, embeddingProvider, embeddingModel,
-                embeddingDim, saved.getId());
+        log.info(
+                "Created RAG tenant='{}' project='{}' name='{}' model='{}/{}' dim={} id='{}'",
+                tenantId,
+                projectId,
+                name,
+                embeddingProvider,
+                embeddingModel,
+                embeddingDim,
+                saved.getId());
         return saved;
     }
 
@@ -115,8 +120,7 @@ public class RagCatalogService {
         RagDocument rag = opt.get();
         long chunks = backend.deleteByRag(rag.getTenantId(), rag.getId());
         repository.deleteById(id);
-        log.info("Deleted RAG tenant='{}' name='{}' chunks={} id='{}'",
-                rag.getTenantId(), rag.getName(), chunks, id);
+        log.info("Deleted RAG tenant='{}' name='{}' chunks={} id='{}'", rag.getTenantId(), rag.getName(), chunks, id);
         return true;
     }
 

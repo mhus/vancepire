@@ -50,18 +50,13 @@ public class BindingPhase {
      *  {@link ValidationCheck#getRule()} and from
      *  {@link RecoveryRequest#getReason()}. Stable strings so
      *  audit dumps are greppable. */
-    public static final String RULE_NO_DANGLING_CLAIM_REF =
-            "subgoal-claim-ref-resolves";
-    public static final String RULE_NO_DANGLING_CRITERION_REF =
-            "subgoal-criterion-ref-resolves";
-    public static final String RULE_EVIDENCE_OR_SPECULATIVE =
-            "subgoal-has-evidence-or-marked-speculative";
-    public static final String RULE_NOT_OPINION_ONLY =
-            "non-speculative-subgoal-needs-fact-or-example";
-    public static final String RULE_CRITERION_COVERAGE =
-            "every-criterion-addressed-by-subgoal";
-    public static final String RULE_SPECULATION_BOUND =
-            "speculation-ratio-within-bound";
+    public static final String RULE_NO_DANGLING_CLAIM_REF = "subgoal-claim-ref-resolves";
+
+    public static final String RULE_NO_DANGLING_CRITERION_REF = "subgoal-criterion-ref-resolves";
+    public static final String RULE_EVIDENCE_OR_SPECULATIVE = "subgoal-has-evidence-or-marked-speculative";
+    public static final String RULE_NOT_OPINION_ONLY = "non-speculative-subgoal-needs-fact-or-example";
+    public static final String RULE_CRITERION_COVERAGE = "every-criterion-addressed-by-subgoal";
+    public static final String RULE_SPECULATION_BOUND = "speculation-ratio-within-bound";
 
     /**
      * Mutates {@code state.validationReport} (rebuilt). On
@@ -69,24 +64,18 @@ public class BindingPhase {
      * at DECOMPOSING and appends a FAILED iteration; on pass
      * appends a PASSED iteration and leaves pendingRecovery null.
      */
-    public void execute(
-            ArchitectState state,
-            ThinkProcessDocument process,
-            ThinkEngineContext ctx) {
+    public void execute(ArchitectState state, ThinkProcessDocument process, ThinkEngineContext ctx) {
 
         if (state.getSubgoals().isEmpty()) {
             // Empty subgoals would already have failed
             // DecomposingPhase, but defend defensively here too.
-            state.setFailureReason("BINDING entered with empty subgoals — "
-                    + "DECOMPOSING must produce at least one");
+            state.setFailureReason("BINDING entered with empty subgoals — " + "DECOMPOSING must produce at least one");
             return;
         }
 
         List<ValidationCheck> report = new ArrayList<>();
-        Set<String> claimIds = collectIds(state.getEvidenceClaims(),
-                Claim::getId);
-        Set<String> criterionIds = collectIds(state.getAcceptanceCriteria(),
-                Criterion::getId);
+        Set<String> claimIds = collectIds(state.getEvidenceClaims(), Claim::getId);
+        Set<String> criterionIds = collectIds(state.getAcceptanceCriteria(), Criterion::getId);
 
         // 1. Per-subgoal checks: claim/criterion ref resolution,
         //    evidence-or-speculative invariant, FACT/EXAMPLE-tier.
@@ -103,9 +92,7 @@ public class BindingPhase {
                             .rule(RULE_NO_DANGLING_CLAIM_REF)
                             .passed(false)
                             .offendingId(sg.getId())
-                            .message("subgoal '" + sg.getId()
-                                    + "' references non-existent claim '"
-                                    + ref + "'")
+                            .message("subgoal '" + sg.getId() + "' references non-existent claim '" + ref + "'")
                             .build();
                     report.add(v);
                     if (firstFail == null) firstFail = v;
@@ -119,9 +106,7 @@ public class BindingPhase {
                             .rule(RULE_NO_DANGLING_CRITERION_REF)
                             .passed(false)
                             .offendingId(sg.getId())
-                            .message("subgoal '" + sg.getId()
-                                    + "' references non-existent criterion '"
-                                    + ref + "'")
+                            .message("subgoal '" + sg.getId() + "' references non-existent criterion '" + ref + "'")
                             .build();
                     report.add(v);
                     if (firstFail == null) firstFail = v;
@@ -141,9 +126,7 @@ public class BindingPhase {
                             .rule(RULE_EVIDENCE_OR_SPECULATIVE)
                             .passed(false)
                             .offendingId(sg.getId())
-                            .message("subgoal '" + sg.getId()
-                                    + "' is speculative but has no "
-                                    + "speculationRationale")
+                            .message("subgoal '" + sg.getId() + "' is speculative but has no " + "speculationRationale")
                             .build();
                     report.add(v);
                     if (firstFail == null) firstFail = v;
@@ -154,9 +137,7 @@ public class BindingPhase {
                         .rule(RULE_EVIDENCE_OR_SPECULATIVE)
                         .passed(false)
                         .offendingId(sg.getId())
-                        .message("subgoal '" + sg.getId()
-                                + "' has no evidenceRefs and is not marked "
-                                + "speculative")
+                        .message("subgoal '" + sg.getId() + "' has no evidenceRefs and is not marked " + "speculative")
                         .build();
                 report.add(v);
                 if (firstFail == null) firstFail = v;
@@ -199,8 +180,7 @@ public class BindingPhase {
                         .rule(RULE_CRITERION_COVERAGE)
                         .passed(false)
                         .offendingId(cid)
-                        .message("acceptance criterion '" + cid
-                                + "' is not addressed by any subgoal")
+                        .message("acceptance criterion '" + cid + "' is not addressed by any subgoal")
                         .build();
                 report.add(v);
                 if (firstFail == null) firstFail = v;
@@ -218,9 +198,8 @@ public class BindingPhase {
         //    an evidence kit. We still record the ratio so the audit
         //    chain shows the speculation level honestly.
         double ratio = (double) speculativeCount / state.getSubgoals().size();
-        boolean noEvidenceAvailable =
-                state.getEvidenceClaims().isEmpty()
-                        && state.getEvidenceSources().isEmpty();
+        boolean noEvidenceAvailable = state.getEvidenceClaims().isEmpty()
+                && state.getEvidenceSources().isEmpty();
         if (ratio > state.getMaxSpeculativeRatio() && !noEvidenceAvailable) {
             ValidationCheck v = ValidationCheck.builder()
                     .rule(RULE_SPECULATION_BOUND)
@@ -281,18 +260,20 @@ public class BindingPhase {
                     .offendingId(firstFail.getOffendingId())
                     .build());
 
-            appendIteration(state,
+            appendIteration(
+                    state,
                     state.getSubgoals().size() + " subgoals, "
                             + state.getAcceptanceCriteria().size() + " criteria",
-                    "FAILED — " + countFailed(report) + " violation(s); "
-                            + "rollback to DECOMPOSING",
+                    "FAILED — " + countFailed(report) + " violation(s); " + "rollback to DECOMPOSING",
                     PhaseIteration.IterationOutcome.REQUESTED_RECOVERY);
 
-            log.info("Slartibartfast id='{}' BINDING failed — {} violations, "
-                            + "requesting DECOMPOSING re-run",
-                    process.getId(), countFailed(report));
+            log.info(
+                    "Slartibartfast id='{}' BINDING failed — {} violations, " + "requesting DECOMPOSING re-run",
+                    process.getId(),
+                    countFailed(report));
         } else {
-            appendIteration(state,
+            appendIteration(
+                    state,
                     state.getSubgoals().size() + " subgoals, "
                             + state.getAcceptanceCriteria().size() + " criteria",
                     "passed — " + speculativeCount + " speculative ("
@@ -306,14 +287,16 @@ public class BindingPhase {
     private static String buildHint(List<ValidationCheck> report) {
         StringBuilder sb = new StringBuilder();
         sb.append("BINDING validation rejected the previous decomposing ")
-                .append("output. The following violations — address EVERY "
-                        + "one:\n");
+                .append("output. The following violations — address EVERY " + "one:\n");
         int shown = 0;
         for (ValidationCheck v : report) {
             if (v.isPassed()) continue;
             if (shown >= 5) break;
-            sb.append("- [").append(v.getRule()).append("] ")
-                    .append(v.getMessage()).append("\n");
+            sb.append("- [")
+                    .append(v.getRule())
+                    .append("] ")
+                    .append(v.getMessage())
+                    .append("\n");
             shown++;
         }
         sb.append("\nEmit a corrected subgoals list in which every "
@@ -329,8 +312,7 @@ public class BindingPhase {
         return report.stream().filter(v -> !v.isPassed()).count();
     }
 
-    private static <T> Set<String> collectIds(
-            List<T> items, java.util.function.Function<T, String> idOf) {
+    private static <T> Set<String> collectIds(List<T> items, java.util.function.Function<T, String> idOf) {
         Set<String> ids = new HashSet<>(items.size());
         for (T item : items) ids.add(idOf.apply(item));
         return ids;
@@ -344,12 +326,11 @@ public class BindingPhase {
     }
 
     private static void appendIteration(
-            ArchitectState state,
-            String inputSummary,
-            String outputSummary,
-            PhaseIteration.IterationOutcome outcome) {
+            ArchitectState state, String inputSummary, String outputSummary, PhaseIteration.IterationOutcome outcome) {
         int attempt = (int) state.getIterations().stream()
-                .filter(it -> it.getPhase() == ArchitectStatus.BINDING).count() + 1;
+                        .filter(it -> it.getPhase() == ArchitectStatus.BINDING)
+                        .count()
+                + 1;
         List<PhaseIteration> log = new ArrayList<>(state.getIterations());
         log.add(PhaseIteration.builder()
                 .iteration(attempt)

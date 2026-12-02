@@ -37,10 +37,9 @@ public class PlanSnapshotRenderer {
 
     /** Markers wrapping the snapshot — used by the memory rotator
      *  to detect older snapshots in chat history and replace them. */
-    public static final String OPEN_MARKER =
-            "┌─ LIVE PLAN (current state — supersedes any earlier view) ─";
-    public static final String CLOSE_MARKER =
-            "└─ end of plan ────────────────────────────────────────────";
+    public static final String OPEN_MARKER = "┌─ LIVE PLAN (current state — supersedes any earlier view) ─";
+
+    public static final String CLOSE_MARKER = "└─ end of plan ────────────────────────────────────────────";
 
     /**
      * Renders the snapshot.
@@ -50,9 +49,7 @@ public class PlanSnapshotRenderer {
      *                      marked {@code [YOU ARE HERE]}. May be
      *                      {@code null} when no node is in focus.
      */
-    public String render(
-            List<MarvinNodeDocument> allNodes,
-            @Nullable String currentNodeId) {
+    public String render(List<MarvinNodeDocument> allNodes, @Nullable String currentNodeId) {
         if (allNodes == null || allNodes.isEmpty()) {
             return wrap("(empty tree)");
         }
@@ -64,8 +61,8 @@ public class PlanSnapshotRenderer {
             if (n.getParentId() == null) {
                 root = n;
             } else {
-                byParent.computeIfAbsent(n.getParentId(),
-                        k -> new ArrayList<>()).add(n);
+                byParent.computeIfAbsent(n.getParentId(), k -> new ArrayList<>())
+                        .add(n);
             }
         }
         if (root == null) return wrap("(no root node)");
@@ -74,44 +71,36 @@ public class PlanSnapshotRenderer {
         }
 
         // First attempt: full render.
-        Set<String> ancestorChain = computeAncestorChain(
-                currentNodeId, byId);
+        Set<String> ancestorChain = computeAncestorChain(currentNodeId, byId);
         StringBuilder full = new StringBuilder();
-        renderNode(root, byParent, "", "ROOT",
-                currentNodeId, ancestorChain, full,
-                /* abbreviateDistant */ false);
+        renderNode(root, byParent, "", "ROOT", currentNodeId, ancestorChain, full, /* abbreviateDistant */ false);
         String result = full.toString();
         if (result.length() <= MAX_SNAPSHOT_CHARS) {
             return wrap(result);
         }
         // Fallback: abbreviate distant branches.
         StringBuilder pruned = new StringBuilder();
-        renderNode(root, byParent, "", "ROOT",
-                currentNodeId, ancestorChain, pruned,
-                /* abbreviateDistant */ true);
+        renderNode(root, byParent, "", "ROOT", currentNodeId, ancestorChain, pruned, /* abbreviateDistant */ true);
         String prunedStr = pruned.toString();
         if (prunedStr.length() > MAX_SNAPSHOT_CHARS) {
             // Last resort: hard truncate with notice.
-            prunedStr = prunedStr.substring(0, MAX_SNAPSHOT_CHARS - 40)
-                    + "\n  [snapshot truncated]";
+            prunedStr = prunedStr.substring(0, MAX_SNAPSHOT_CHARS - 40) + "\n  [snapshot truncated]";
         }
         return wrap(prunedStr);
     }
 
     private static String wrap(String body) {
-        return OPEN_MARKER + "\n" + body
-                + (body.endsWith("\n") ? "" : "\n") + CLOSE_MARKER;
+        return OPEN_MARKER + "\n" + body + (body.endsWith("\n") ? "" : "\n") + CLOSE_MARKER;
     }
 
     private static Set<String> computeAncestorChain(
-            @Nullable String currentNodeId,
-            Map<String, MarvinNodeDocument> byId) {
+            @Nullable String currentNodeId, Map<String, MarvinNodeDocument> byId) {
         Set<String> chain = new HashSet<>();
         if (currentNodeId == null) return chain;
         String cur = currentNodeId;
         while (cur != null) {
             if (!chain.add(cur)) break; // cycle guard: a corrupted parent chain
-                                        // (A.parent=B, B.parent=A) must not loop forever
+            // (A.parent=B, B.parent=A) must not loop forever
             MarvinNodeDocument n = byId.get(cur);
             if (n == null) break;
             cur = n.getParentId();
@@ -128,22 +117,23 @@ public class PlanSnapshotRenderer {
             Set<String> ancestorChain,
             StringBuilder out,
             boolean abbreviateDistant) {
-        boolean isCurrent = currentNodeId != null
-                && currentNodeId.equals(node.getId());
-        boolean isOnPath = node.getId() != null
-                && ancestorChain.contains(node.getId());
-        List<MarvinNodeDocument> kids = byParent.getOrDefault(
-                node.getId() == null ? "" : node.getId(), List.of());
+        boolean isCurrent = currentNodeId != null && currentNodeId.equals(node.getId());
+        boolean isOnPath = node.getId() != null && ancestorChain.contains(node.getId());
+        List<MarvinNodeDocument> kids = byParent.getOrDefault(node.getId() == null ? "" : node.getId(), List.of());
 
-        out.append(indent).append(label).append(" (")
-                .append(formatStatus(node.getStatus())).append(") — ")
+        out.append(indent)
+                .append(label)
+                .append(" (")
+                .append(formatStatus(node.getStatus()))
+                .append(") — ")
                 .append(truncate(safeTitle(node), 80));
         if (isCurrent) out.append("  [YOU ARE HERE]");
         out.append('\n');
 
         @Nullable String summary = extractSummary(node);
         if (summary != null && !isCurrent) {
-            out.append(indent).append("     └ ")
+            out.append(indent)
+                    .append("     └ ")
                     .append(truncate(summary, SUMMARY_TRUNCATE_CHARS))
                     .append('\n');
         }
@@ -166,16 +156,11 @@ public class PlanSnapshotRenderer {
         if (renderKidsFull) {
             int i = 1;
             String pathPrefix = label.equals("ROOT") ? "#" : label + ".";
-            String stripped = pathPrefix.startsWith("#")
-                    ? pathPrefix.substring(1)
-                    : pathPrefix;
+            String stripped = pathPrefix.startsWith("#") ? pathPrefix.substring(1) : pathPrefix;
             for (MarvinNodeDocument kid : kids) {
-                String childLabel = label.equals("ROOT")
-                        ? "#" + i
-                        : "#" + stripped + i;
-                renderNode(kid, byParent, indent + "  ",
-                        childLabel, currentNodeId, ancestorChain,
-                        out, abbreviateDistant);
+                String childLabel = label.equals("ROOT") ? "#" + i : "#" + stripped + i;
+                renderNode(
+                        kid, byParent, indent + "  ", childLabel, currentNodeId, ancestorChain, out, abbreviateDistant);
                 i++;
             }
         } else {
@@ -188,14 +173,15 @@ public class PlanSnapshotRenderer {
                     case FAILED -> failed++;
                     case RUNNING, WAITING -> running++;
                     case PENDING -> pending++;
-                    case SKIPPED -> { /* counted neither way */ }
+                    case SKIPPED -> {
+                        /* counted neither way */
+                    }
                 }
             }
-            out.append(indent).append("  (+ ").append(total)
-                    .append(" subtasks: ");
+            out.append(indent).append("  (+ ").append(total).append(" subtasks: ");
             List<String> parts = new ArrayList<>();
-            if (done > 0)    parts.add(done + " DONE");
-            if (failed > 0)  parts.add(failed + " FAILED");
+            if (done > 0) parts.add(done + " DONE");
+            if (failed > 0) parts.add(failed + " FAILED");
             if (running > 0) parts.add(running + " in-flight");
             if (pending > 0) parts.add(pending + " planned");
             out.append(String.join(", ", parts)).append(")\n");
@@ -207,8 +193,8 @@ public class PlanSnapshotRenderer {
             case PENDING -> "planned";
             case RUNNING -> "running";
             case WAITING -> "waiting";
-            case DONE    -> "DONE";
-            case FAILED  -> "FAILED";
+            case DONE -> "DONE";
+            case FAILED -> "FAILED";
             case SKIPPED -> "skipped";
         };
     }

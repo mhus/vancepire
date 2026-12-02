@@ -41,15 +41,13 @@ public class ExecListSnapshotHandler implements WsHandler {
     }
 
     @Override
-    public void handle(
-            ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
             throws IOException {
         ExecListSnapshot snapshot;
         try {
             snapshot = objectMapper.convertValue(envelope.getData(), ExecListSnapshot.class);
         } catch (RuntimeException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid exec-list-snapshot payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid exec-list-snapshot payload: " + e.getMessage());
             return;
         }
         ExecutionOwner owner = new ExecutionOwner.Foot(ctx.getEditorId());
@@ -71,8 +69,7 @@ public class ExecListSnapshotHandler implements WsHandler {
         }
 
         int dropped = registry.removeByFootClient(ctx.getEditorId());
-        log.debug("exec-list-snapshot: dropped {} stale entries for client '{}'",
-                dropped, ctx.getEditorId());
+        log.debug("exec-list-snapshot: dropped {} stale entries for client '{}'", dropped, ctx.getEditorId());
 
         if (snapshot == null || snapshot.getExecutions() == null) return;
         for (ExecEvent e : snapshot.getExecutions()) {

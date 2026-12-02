@@ -18,11 +18,7 @@ import java.util.Map;
  *
  * <p>Spec: {@code specification/public/doc-kind-records.md}.
  */
-public record RecordsDocument(
-        String kind,
-        List<String> schema,
-        List<RecordsItem> items,
-        Map<String, Object> extra) {
+public record RecordsDocument(String kind, List<String> schema, List<RecordsItem> items, Map<String, Object> extra) {
 
     public RecordsDocument {
         if (kind == null || kind.isBlank()) kind = "records";

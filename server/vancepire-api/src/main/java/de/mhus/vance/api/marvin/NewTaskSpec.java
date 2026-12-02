@@ -18,9 +18,7 @@ import org.jspecify.annotations.Nullable;
  *                  marvin-worker)
  */
 public record NewTaskSpec(
-        String goal,
-        TaskKind taskKind,
-        @Nullable Map<String, Object> taskSpec) {
+        String goal, TaskKind taskKind, @Nullable Map<String, Object> taskSpec) {
 
     public NewTaskSpec {
         if (taskSpec == null) {

@@ -1,6 +1,5 @@
 package de.mhus.vance.brain.tools.web;
 
-import de.mhus.vance.shared.document.DocumentDocument;
 import de.mhus.vance.shared.document.DocumentService;
 import de.mhus.vance.shared.settings.SettingService;
 import java.time.Duration;
@@ -62,8 +61,7 @@ public class WebToolLogService {
     private static final int MAX_RETENTION_DAYS = 365;
 
     private static final DateTimeFormatter STAMP_FMT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH-mm-ss'Z'")
-                    .withZone(ZoneOffset.UTC);
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH-mm-ss'Z'").withZone(ZoneOffset.UTC);
 
     private final DocumentService documentService;
     private final SettingService settingService;
@@ -74,18 +72,20 @@ public class WebToolLogService {
             DocumentService documentService,
             SettingService settingService,
             @Value("${vance.web.search.log.retention-days:7}") int defaultSearchRetentionDays,
-            @Value("${vance.web.fetch.log.retention-days:7}")  int defaultFetchRetentionDays) {
+            @Value("${vance.web.fetch.log.retention-days:7}") int defaultFetchRetentionDays) {
         this.documentService = documentService;
         this.settingService = settingService;
         // Clamp upper bound only; 0 = infinite, <0 = disabled are
         // valid tri-state signals.
         this.defaultSearchRetentionDays = Math.min(MAX_RETENTION_DAYS, defaultSearchRetentionDays);
-        this.defaultFetchRetentionDays  = Math.min(MAX_RETENTION_DAYS, defaultFetchRetentionDays);
-        log.info("WebToolLogService initialised — search={}d, fetch={}d "
+        this.defaultFetchRetentionDays = Math.min(MAX_RETENTION_DAYS, defaultFetchRetentionDays);
+        log.info(
+                "WebToolLogService initialised — search={}d, fetch={}d "
                         + "(0 = infinite, <0 = disabled; tenant overrides via '{}' / '{}')",
                 describe(this.defaultSearchRetentionDays),
                 describe(this.defaultFetchRetentionDays),
-                SETTING_SEARCH_RETENTION, SETTING_FETCH_RETENTION);
+                SETTING_SEARCH_RETENTION,
+                SETTING_FETCH_RETENTION);
     }
 
     private static String describe(int days) {
@@ -149,77 +149,104 @@ public class WebToolLogService {
             // scheduler-log does; skip silently.
             return;
         }
-        int days = retentionDaysFor(out.tenantId(), out.projectId(),
-                SETTING_SEARCH_RETENTION, defaultSearchRetentionDays);
+        int days =
+                retentionDaysFor(out.tenantId(), out.projectId(), SETTING_SEARCH_RETENTION, defaultSearchRetentionDays);
         if (days < 0) {
-            log.trace("WebToolLogService — search write skipped (disabled) for '{}/{}'",
-                    out.tenantId(), out.projectId());
+            log.trace(
+                    "WebToolLogService — search write skipped (disabled) for '{}/{}'", out.tenantId(), out.projectId());
             return;
         }
-        String path = LOG_FOLDER_SEARCH
-                + STAMP_FMT.format(out.firedAt()) + "-" + correlationId + ".md";
+        String path = LOG_FOLDER_SEARCH + STAMP_FMT.format(out.firedAt()) + "-" + correlationId + ".md";
         String body = renderSearchMarkdown(correlationId, out);
-        Instant expiresAt = days == 0 ? null
+        Instant expiresAt = days == 0
+                ? null
                 : out.firedAt().plusSeconds(Duration.ofDays(days).toSeconds());
-        upsert(out.tenantId(), out.projectId(), path,
+        upsert(
+                out.tenantId(),
+                out.projectId(),
+                path,
                 "web_search — " + truncate(out.query(), 80),
                 List.of(KIND_SEARCH, "web-log"),
-                body, expiresAt, correlationId);
+                body,
+                expiresAt,
+                correlationId);
     }
 
     public void recordFetch(String correlationId, FetchOutcome out) {
         if (out.projectId() == null || out.projectId().isBlank()) {
             return;
         }
-        int days = retentionDaysFor(out.tenantId(), out.projectId(),
-                SETTING_FETCH_RETENTION, defaultFetchRetentionDays);
+        int days =
+                retentionDaysFor(out.tenantId(), out.projectId(), SETTING_FETCH_RETENTION, defaultFetchRetentionDays);
         if (days < 0) {
-            log.trace("WebToolLogService — fetch write skipped (disabled) for '{}/{}'",
-                    out.tenantId(), out.projectId());
+            log.trace(
+                    "WebToolLogService — fetch write skipped (disabled) for '{}/{}'", out.tenantId(), out.projectId());
             return;
         }
-        String path = LOG_FOLDER_FETCH
-                + STAMP_FMT.format(out.firedAt()) + "-" + correlationId + ".md";
+        String path = LOG_FOLDER_FETCH + STAMP_FMT.format(out.firedAt()) + "-" + correlationId + ".md";
         String body = renderFetchMarkdown(correlationId, out);
-        Instant expiresAt = days == 0 ? null
+        Instant expiresAt = days == 0
+                ? null
                 : out.firedAt().plusSeconds(Duration.ofDays(days).toSeconds());
-        upsert(out.tenantId(), out.projectId(), path,
+        upsert(
+                out.tenantId(),
+                out.projectId(),
+                path,
                 "web_fetch — " + truncate(out.url(), 80),
                 List.of(KIND_FETCH, "web-log"),
-                body, expiresAt, correlationId);
+                body,
+                expiresAt,
+                correlationId);
     }
 
     // ─── Internals ───
 
-    private void upsert(String tenantId, String projectId, String path,
-                        String title, List<String> tags,
-                        String body, @Nullable Instant expiresAt,
-                        String correlationId) {
+    private void upsert(
+            String tenantId,
+            String projectId,
+            String path,
+            String title,
+            List<String> tags,
+            String body,
+            @Nullable Instant expiresAt,
+            String correlationId) {
         try {
             documentService.upsertEphemeralText(
-                    tenantId, projectId, path, title, tags, body,
-                    /*createdBy*/ "web-tool", expiresAt,
+                    tenantId,
+                    projectId,
+                    path,
+                    title,
+                    tags,
+                    body,
+                    /*createdBy*/ "web-tool",
+                    expiresAt,
                     de.mhus.vance.shared.permission.WriteActor.SYSTEM);
         } catch (RuntimeException ex) {
             // Diagnostics writes must never break the calling tool —
             // the engine already has its result; the document is just
             // an audit shadow.
-            log.warn("WebToolLogService upsert failed for '{}/{}' correlationId={} path='{}': {}",
-                    tenantId, projectId, correlationId, path, ex.toString());
+            log.warn(
+                    "WebToolLogService upsert failed for '{}/{}' correlationId={} path='{}': {}",
+                    tenantId,
+                    projectId,
+                    correlationId,
+                    path,
+                    ex.toString());
         }
     }
 
-    private int retentionDaysFor(String tenantId, String projectId,
-                                 String settingKey, int defaultDays) {
-        String raw = settingService.getStringValueCascade(
-                tenantId, projectId, /*thinkProcessId*/ null, settingKey);
+    private int retentionDaysFor(String tenantId, String projectId, String settingKey, int defaultDays) {
+        String raw = settingService.getStringValueCascade(tenantId, projectId, /*thinkProcessId*/ null, settingKey);
         int days = defaultDays;
         if (raw != null && !raw.isBlank()) {
             try {
                 days = Integer.parseInt(raw.trim());
             } catch (NumberFormatException ex) {
-                log.warn("WebToolLogService — setting '{}' is not an integer ('{}'), falling back to default {}d",
-                        settingKey, raw, defaultDays);
+                log.warn(
+                        "WebToolLogService — setting '{}' is not an integer ('{}'), falling back to default {}d",
+                        settingKey,
+                        raw,
+                        defaultDays);
             }
         }
         if (days <= 0) return days;
@@ -236,16 +263,24 @@ public class WebToolLogService {
         sb.append("returnedCount: ").append(out.returnedCount()).append('\n');
         sb.append("firedAt: ").append(out.firedAt()).append('\n');
         sb.append("durationMs: ").append(out.durationMs()).append('\n');
-        if (out.calledBy() != null) sb.append("calledBy: ").append(yamlScalar(out.calledBy())).append('\n');
+        if (out.calledBy() != null)
+            sb.append("calledBy: ").append(yamlScalar(out.calledBy())).append('\n');
         sb.append("---\n\n");
 
         sb.append("# web_search — ").append(truncate(out.query(), 100)).append("\n\n");
-        sb.append("- **Fired:** ").append(out.firedAt())
-                .append(" (").append(out.durationMs()).append(" ms)\n");
+        sb.append("- **Fired:** ")
+                .append(out.firedAt())
+                .append(" (")
+                .append(out.durationMs())
+                .append(" ms)\n");
         sb.append("- **Query:** `").append(out.query()).append("`\n");
-        sb.append("- **Results:** ").append(out.returnedCount())
-                .append(" / ").append(out.requestedNum()).append(" requested\n");
-        if (out.calledBy() != null) sb.append("- **Called by:** ").append(out.calledBy()).append('\n');
+        sb.append("- **Results:** ")
+                .append(out.returnedCount())
+                .append(" / ")
+                .append(out.requestedNum())
+                .append(" requested\n");
+        if (out.calledBy() != null)
+            sb.append("- **Called by:** ").append(out.calledBy()).append('\n');
 
         sb.append("\n## Hits\n\n");
         if (out.hits().isEmpty()) {
@@ -256,10 +291,15 @@ public class WebToolLogService {
                 Object titleObj = hit.get("title");
                 Object urlObj = hit.get("url");
                 Object snippetObj = hit.get("snippet");
-                sb.append(i++).append(". **").append(titleObj == null ? "(no title)" : titleObj.toString()).append("**\n");
+                sb.append(i++)
+                        .append(". **")
+                        .append(titleObj == null ? "(no title)" : titleObj.toString())
+                        .append("**\n");
                 if (urlObj != null) sb.append("   ").append(urlObj).append('\n');
                 if (snippetObj != null && !snippetObj.toString().isBlank()) {
-                    sb.append("   > ").append(snippetObj.toString().replace("\n", " ")).append('\n');
+                    sb.append("   > ")
+                            .append(snippetObj.toString().replace("\n", " "))
+                            .append('\n');
                 }
             }
         }
@@ -273,25 +313,34 @@ public class WebToolLogService {
         sb.append("correlationId: ").append(correlationId).append('\n');
         sb.append("url: ").append(yamlScalar(out.url())).append('\n');
         sb.append("statusCode: ").append(out.statusCode()).append('\n');
-        if (out.contentType() != null) sb.append("contentType: ").append(yamlScalar(out.contentType())).append('\n');
+        if (out.contentType() != null)
+            sb.append("contentType: ").append(yamlScalar(out.contentType())).append('\n');
         sb.append("fullLength: ").append(out.fullLength()).append('\n');
         sb.append("truncated: ").append(out.truncated()).append('\n');
         if (out.transformedFromHtml()) sb.append("transformedFromHtml: true\n");
         sb.append("firedAt: ").append(out.firedAt()).append('\n');
         sb.append("durationMs: ").append(out.durationMs()).append('\n');
-        if (out.calledBy() != null) sb.append("calledBy: ").append(yamlScalar(out.calledBy())).append('\n');
+        if (out.calledBy() != null)
+            sb.append("calledBy: ").append(yamlScalar(out.calledBy())).append('\n');
         sb.append("---\n\n");
 
         sb.append("# web_fetch — ").append(truncate(out.url(), 100)).append("\n\n");
-        sb.append("- **Fired:** ").append(out.firedAt())
-                .append(" (").append(out.durationMs()).append(" ms)\n");
+        sb.append("- **Fired:** ")
+                .append(out.firedAt())
+                .append(" (")
+                .append(out.durationMs())
+                .append(" ms)\n");
         sb.append("- **URL:** ").append(out.url()).append('\n');
         sb.append("- **Status:** ").append(out.statusCode()).append('\n');
-        if (out.contentType() != null) sb.append("- **Content-Type:** ").append(out.contentType()).append('\n');
-        sb.append("- **Length:** ").append(out.fullLength())
-                .append(out.truncated() ? " (truncated)" : "").append('\n');
+        if (out.contentType() != null)
+            sb.append("- **Content-Type:** ").append(out.contentType()).append('\n');
+        sb.append("- **Length:** ")
+                .append(out.fullLength())
+                .append(out.truncated() ? " (truncated)" : "")
+                .append('\n');
         if (out.transformedFromHtml()) sb.append("- **HTML → text** by the fetch tool\n");
-        if (out.calledBy() != null) sb.append("- **Called by:** ").append(out.calledBy()).append('\n');
+        if (out.calledBy() != null)
+            sb.append("- **Called by:** ").append(out.calledBy()).append('\n');
 
         sb.append("\n## Body (as seen by the LLM)\n\n");
         // Markdown fenced code block — keeps the body intact as

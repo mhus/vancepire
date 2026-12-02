@@ -57,11 +57,20 @@ class ProcessCommandHandlerTest {
     private static final String PROC_ID = "proc-1";
     private static final String PROC_NAME = "main";
 
-    @Mock private WebSocketSender sender;
-    @Mock private ThinkProcessService thinkProcessService;
-    @Mock private LaneScheduler laneScheduler;
-    @Mock private EngineCommandDispatcher dispatcher;
-    @Mock private RequestAuthority authority;
+    @Mock
+    private WebSocketSender sender;
+
+    @Mock
+    private ThinkProcessService thinkProcessService;
+
+    @Mock
+    private LaneScheduler laneScheduler;
+
+    @Mock
+    private EngineCommandDispatcher dispatcher;
+
+    @Mock
+    private RequestAuthority authority;
 
     private ProcessCommandHandler handler;
     private WebSocketSession wsSession;
@@ -69,14 +78,13 @@ class ProcessCommandHandlerTest {
     @BeforeEach
     void setUp() {
         handler = new ProcessCommandHandler(
-                JsonMapper.builder().build(), sender, thinkProcessService,
-                laneScheduler, dispatcher, authority);
+                JsonMapper.builder().build(), sender, thinkProcessService, laneScheduler, dispatcher, authority);
         wsSession = mock(WebSocketSession.class);
     }
 
     private ConnectionContext boundContext() {
-        ConnectionContext ctx = new ConnectionContext(
-                TENANT, "wile.coyote", "Wile", "foot", "1.0", "cli", "ed-1", "10.0.0.1");
+        ConnectionContext ctx =
+                new ConnectionContext(TENANT, "wile.coyote", "Wile", "foot", "1.0", "cli", "ed-1", "10.0.0.1");
         SessionDocument session = new SessionDocument();
         session.setSessionId(SESSION);
         session.setTenantId(TENANT);
@@ -117,8 +125,7 @@ class ProcessCommandHandlerTest {
 
     @Test
     void unknownProcess_is404AndNeverReachesTheLane() throws Exception {
-        when(thinkProcessService.findByName(TENANT, SESSION, "ghost"))
-                .thenReturn(Optional.empty());
+        when(thinkProcessService.findByName(TENANT, SESSION, "ghost")).thenReturn(Optional.empty());
 
         handler.handle(boundContext(), wsSession, envelope(request("ghost", "ping")));
 
@@ -128,26 +135,26 @@ class ProcessCommandHandlerTest {
 
     @Test
     void enforcesExecuteOnTheTargetProcess() throws Exception {
-        when(thinkProcessService.findByName(TENANT, SESSION, PROC_NAME))
-                .thenReturn(Optional.of(process()));
+        when(thinkProcessService.findByName(TENANT, SESSION, PROC_NAME)).thenReturn(Optional.of(process()));
 
         handler.handle(boundContext(), wsSession, envelope(request(PROC_NAME, "ping")));
 
-        verify(authority).enforce(
-                any(ConnectionContext.class),
-                eq(new Resource.ThinkProcess(TENANT, "proj", SESSION, PROC_ID)),
-                eq(Action.EXECUTE));
+        verify(authority)
+                .enforce(
+                        any(ConnectionContext.class),
+                        eq(new Resource.ThinkProcess(TENANT, "proj", SESSION, PROC_ID)),
+                        eq(Action.EXECUTE));
     }
 
     @Test
     void deniedExecute_stopsBeforeTheLaneHandOff() {
-        when(thinkProcessService.findByName(TENANT, SESSION, PROC_NAME))
-                .thenReturn(Optional.of(process()));
+        when(thinkProcessService.findByName(TENANT, SESSION, PROC_NAME)).thenReturn(Optional.of(process()));
         doThrow(new PermissionDeniedException(
-                SecurityContext.SYSTEM,
-                new Resource.ThinkProcess(TENANT, "proj", SESSION, PROC_ID),
-                Action.EXECUTE))
-                .when(authority).enforce(any(ConnectionContext.class), any(), any());
+                        SecurityContext.SYSTEM,
+                        new Resource.ThinkProcess(TENANT, "proj", SESSION, PROC_ID),
+                        Action.EXECUTE))
+                .when(authority)
+                .enforce(any(ConnectionContext.class), any(), any());
 
         ConnectionContext ctx = boundContext();
         assertThatThrownBy(() -> handler.handle(ctx, wsSession, envelope(request(PROC_NAME, "ping"))))
@@ -158,8 +165,7 @@ class ProcessCommandHandlerTest {
 
     @Test
     void authorisedCommand_isHandedToTheProcessLane() throws Exception {
-        when(thinkProcessService.findByName(TENANT, SESSION, PROC_NAME))
-                .thenReturn(Optional.of(process()));
+        when(thinkProcessService.findByName(TENANT, SESSION, PROC_NAME)).thenReturn(Optional.of(process()));
 
         handler.handle(boundContext(), wsSession, envelope(request(PROC_NAME, "ping")));
 
@@ -169,8 +175,8 @@ class ProcessCommandHandlerTest {
 
     @Test
     void unboundConnection_cannotAddressAProcess() throws Exception {
-        ConnectionContext unbound = new ConnectionContext(
-                TENANT, "wile.coyote", "Wile", "foot", "1.0", "cli", "ed-1", "10.0.0.1");
+        ConnectionContext unbound =
+                new ConnectionContext(TENANT, "wile.coyote", "Wile", "foot", "1.0", "cli", "ed-1", "10.0.0.1");
 
         handler.handle(unbound, wsSession, envelope(request(PROC_NAME, "ping")));
 

@@ -14,7 +14,6 @@ import de.mhus.vance.brain.tools.client.CortexTurnSelectionHolder;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -37,10 +36,8 @@ class ClientTurnContextResolverTest {
         CortexPromptResolver cortex = mock(CortexPromptResolver.class);
         when(cortex.resolve(any())).thenReturn(new CortexPromptResolver.CortexContext(false));
         CollabContextResolver collab = mock(CollabContextResolver.class);
-        when(collab.resolve(any(), any()))
-                .thenReturn(CollabContextResolver.CollabContext.INACTIVE);
-        resolver = new ClientTurnContextResolver(
-                cortex, boundDocs, selections, collab);
+        when(collab.resolve(any(), any())).thenReturn(CollabContextResolver.CollabContext.INACTIVE);
+        resolver = new ClientTurnContextResolver(cortex, boundDocs, selections, collab);
     }
 
     @Test
@@ -48,8 +45,8 @@ class ClientTurnContextResolverTest {
         // An autonomous wake or a tool result: nobody is looking at
         // anything, and carrying the previous turn's document forward would
         // point the agent at something the reader may have closed.
-        ClientTurnContextResolver.ClientTurnContext ctx = resolver.resolve(process(),
-                List.of(new SteerMessage.ExternalCommand(Instant.now(), null, "ping", null)));
+        ClientTurnContextResolver.ClientTurnContext ctx = resolver.resolve(
+                process(), List.of(new SteerMessage.ExternalCommand(Instant.now(), null, "ping", null)));
 
         assertThat(ctx.boundDocPath()).isNull();
         assertThat(ctx.voiceMode()).isFalse();
@@ -59,14 +56,13 @@ class ClientTurnContextResolverTest {
     void boundDocumentAndSelection_reachContextAndSelectionHolder() {
         when(boundDocs.resolvePath(any(), any(), any())).thenReturn("apps/bistromath1/main.js");
 
-        ClientTurnContextResolver.ClientTurnContext ctx = resolver.resolve(process(),
-                List.of(input("doc-7", new BoundDocSelection(10, 20))));
+        ClientTurnContextResolver.ClientTurnContext ctx =
+                resolver.resolve(process(), List.of(input("doc-7", new BoundDocSelection(10, 20))));
 
         assertThat(ctx.applyTo(PromptContextBuilder.create()).build())
                 .containsEntry("cortexBoundDocPath", "apps/bistromath1/main.js")
                 .containsEntry("cortexBoundDocSelection", "10:20");
-        assertThat(selections.get(PROC))
-                .isEqualTo(new CortexTurnSelectionHolder.Selection("doc-7", 10, 20));
+        assertThat(selections.get(PROC)).isEqualTo(new CortexTurnSelectionHolder.Selection("doc-7", 10, 20));
     }
 
     @Test
@@ -90,10 +86,16 @@ class ClientTurnContextResolverTest {
         return p;
     }
 
-    private static SteerMessage.UserChatInput input(
-            String boundDocumentId, BoundDocSelection selection) {
+    private static SteerMessage.UserChatInput input(String boundDocumentId, BoundDocSelection selection) {
         return new SteerMessage.UserChatInput(
-                Instant.parse("2026-08-25T11:58:13Z"), null, "road.runner", "Road Runner",
-                "fix it", List.of(), false, boundDocumentId, selection);
+                Instant.parse("2026-08-25T11:58:13Z"),
+                null,
+                "road.runner",
+                "Road Runner",
+                "fix it",
+                List.of(),
+                false,
+                boundDocumentId,
+                selection);
     }
 }

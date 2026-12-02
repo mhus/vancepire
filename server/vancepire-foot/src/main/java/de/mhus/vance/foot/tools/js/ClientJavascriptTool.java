@@ -29,16 +29,19 @@ public class ClientJavascriptTool implements ClientTool {
 
     private static final Map<String, Object> SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    "code", Map.of(
-                            "type", "string",
-                            "description",
-                                    "JavaScript source. The value of the LAST "
-                                            + "expression is returned."),
-                    "timeoutMs", Map.of(
-                            "type", "integer",
-                            "description",
-                                    "Wall-clock timeout in milliseconds (default 5000, max 30000).")),
+            "properties",
+                    Map.of(
+                            "code",
+                                    Map.of(
+                                            "type",
+                                            "string",
+                                            "description",
+                                            "JavaScript source. The value of the LAST " + "expression is returned."),
+                            "timeoutMs",
+                                    Map.of(
+                                            "type", "integer",
+                                            "description",
+                                                    "Wall-clock timeout in milliseconds (default 5000, max 30000).")),
             "required", List.of("code"));
 
     private final ClientScriptExecutor executor;
@@ -76,8 +79,7 @@ public class ClientJavascriptTool implements ClientTool {
     public Map<String, Object> invoke(Map<String, Object> params) {
         Object raw = params == null ? null : params.get("code");
         if (!(raw instanceof String code) || code.isBlank()) {
-            throw new IllegalArgumentException(
-                    "'code' is required and must be a non-empty string");
+            throw new IllegalArgumentException("'code' is required and must be a non-empty string");
         }
         Duration timeout = resolveTimeout(params);
         SessionService.BoundSession bound = sessionService.current();
@@ -86,8 +88,8 @@ public class ClientJavascriptTool implements ClientTool {
                 bound == null ? null : bound.sessionId(),
                 bound == null ? null : bound.projectId());
         try {
-            ClientScriptResult result = executor.run(
-                    new ClientScriptRequest("js", code, "client_javascript", ctx, timeout));
+            ClientScriptResult result =
+                    executor.run(new ClientScriptRequest("js", code, "client_javascript", ctx, timeout));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("value", result.value());
             out.put("durationMs", result.duration().toMillis());

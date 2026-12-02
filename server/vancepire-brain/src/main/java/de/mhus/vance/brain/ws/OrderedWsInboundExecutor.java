@@ -90,8 +90,7 @@ public class OrderedWsInboundExecutor implements WsInboundExecutor {
             inbox.queue.clear();
         }
         if (dropped > 0) {
-            log.debug("Dropped {} unprocessed inbound frame(s) of closed WebSocket {}.",
-                    dropped, wsSessionId);
+            log.debug("Dropped {} unprocessed inbound frame(s) of closed WebSocket {}.", dropped, wsSessionId);
         }
     }
 
@@ -117,8 +116,11 @@ public class OrderedWsInboundExecutor implements WsInboundExecutor {
                 // that throws on the read thread — kept identical here so
                 // moving the work off that thread does not quietly turn a
                 // fatal frame into a connection that limps on.
-                log.warn("Inbound frame handling failed on WebSocket {} — closing: {}",
-                        wsSession.getId(), t.toString(), t);
+                log.warn(
+                        "Inbound frame handling failed on WebSocket {} — closing: {}",
+                        wsSession.getId(),
+                        t.toString(),
+                        t);
                 forget(wsSession.getId());
                 close(wsSession, CloseStatus.SERVER_ERROR);
                 return;
@@ -130,8 +132,7 @@ public class OrderedWsInboundExecutor implements WsInboundExecutor {
         try {
             wsSession.close(status);
         } catch (Exception e) {
-            log.trace("Close of WebSocket {} failed (ignored): {}",
-                    wsSession.getId(), e.toString());
+            log.trace("Close of WebSocket {} failed (ignored): {}", wsSession.getId(), e.toString());
         }
     }
 

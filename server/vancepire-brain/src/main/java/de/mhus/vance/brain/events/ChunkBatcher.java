@@ -38,8 +38,7 @@ public final class ChunkBatcher {
             flush();
             return;
         }
-        if (flushIntervalMs > 0
-                && System.currentTimeMillis() - firstTokenAt >= flushIntervalMs) {
+        if (flushIntervalMs > 0 && System.currentTimeMillis() - firstTokenAt >= flushIntervalMs) {
             flush();
         }
     }

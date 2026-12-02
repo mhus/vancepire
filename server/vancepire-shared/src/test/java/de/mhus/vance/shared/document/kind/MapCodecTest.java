@@ -324,11 +324,19 @@ class MapCodecTest {
 
     @Test
     void serializeJson_canonicalKeyOrder() {
-        MapDocument doc = new MapDocument("map", null,
-                List.of(new MapMarker("altona", "Altona",
+        MapDocument doc = new MapDocument(
+                "map",
+                null,
+                List.of(new MapMarker(
+                        "altona",
+                        "Altona",
                         new MapLocation(null, 53.55, 9.92),
-                        "#3b82f6", null, new java.util.LinkedHashMap<>())),
-                List.of(), List.of(), new java.util.LinkedHashMap<>());
+                        "#3b82f6",
+                        null,
+                        new java.util.LinkedHashMap<>())),
+                List.of(),
+                List.of(),
+                new java.util.LinkedHashMap<>());
 
         String out = MapCodec.serialize(doc, "application/json");
 
@@ -347,11 +355,14 @@ class MapCodecTest {
 
     @Test
     void serializeJson_omitsUnsetOptionals() {
-        MapDocument doc = new MapDocument("map", null,
-                List.of(new MapMarker("x", null,
-                        new MapLocation(null, 1.0, 2.0),
-                        null, null, new java.util.LinkedHashMap<>())),
-                List.of(), List.of(), new java.util.LinkedHashMap<>());
+        MapDocument doc = new MapDocument(
+                "map",
+                null,
+                List.of(new MapMarker(
+                        "x", null, new MapLocation(null, 1.0, 2.0), null, null, new java.util.LinkedHashMap<>())),
+                List.of(),
+                List.of(),
+                new java.util.LinkedHashMap<>());
 
         String out = MapCodec.serialize(doc, "application/json");
 

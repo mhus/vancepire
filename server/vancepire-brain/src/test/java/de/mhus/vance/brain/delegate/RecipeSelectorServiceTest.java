@@ -82,16 +82,14 @@ class RecipeSelectorServiceTest {
         // signal and the semantic LLM stage decides. The old blind
         // recipe-NAME match is gone: naming a recipe no longer short-
         // circuits routing.
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stub("marvin", "marvin"),
-                stub("essay-pipeline", "marvin")));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(List.of(stub("marvin", "marvin"), stub("essay-pipeline", "marvin")));
         whenLlmReturns(Map.of(
                 "decision", "MATCH",
                 "recipe", "marvin",
                 "rationale", "user explicitly asked for marvin"));
 
-        RecipeSelectorService.Result r = selector.select(caller,
-                "nutze Marvin um die Notizen zu sortieren");
+        RecipeSelectorService.Result r = selector.select(caller, "nutze Marvin um die Notizen zu sortieren");
 
         assertThat(r.decision()).isEqualTo(RecipeSelectorService.Result.Decision.MATCH);
         assertThat(r.recipeName()).isEqualTo("marvin");
@@ -106,17 +104,15 @@ class RecipeSelectorServiceTest {
         // gone, the semantic LLM decides — here it picks a document-
         // authoring recipe, and the python recipe is never auto-selected
         // from the content word.
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stub("python", "ford"),
-                stub("creator", "ford"),
-                stub("default", "ford")));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(List.of(stub("python", "ford"), stub("creator", "ford"), stub("default", "ford")));
         whenLlmReturns(Map.of(
                 "decision", "MATCH",
                 "recipe", "creator",
                 "rationale", "authoring a mindmap document, not python execution"));
 
-        RecipeSelectorService.Result r = selector.select(caller,
-                "erstelle eine mindmap über programmiersprachen: python, java, scala");
+        RecipeSelectorService.Result r =
+                selector.select(caller, "erstelle eine mindmap über programmiersprachen: python, java, scala");
 
         assertThat(r.decision()).isEqualTo(RecipeSelectorService.Result.Decision.MATCH);
         assertThat(r.recipeName())
@@ -127,12 +123,11 @@ class RecipeSelectorServiceTest {
 
     @Test
     void goalContainsTriggerKeyword_singleMatchNoLlm() {
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stubWithTriggers("hactar", "hactar",
-                        List.of("hactar", "javascript script"))));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(List.of(stubWithTriggers("hactar", "hactar", List.of("hactar", "javascript script"))));
 
-        RecipeSelectorService.Result r = selector.select(caller,
-                "Generiere mir bitte ein javascript script zur Verarbeitung");
+        RecipeSelectorService.Result r =
+                selector.select(caller, "Generiere mir bitte ein javascript script zur Verarbeitung");
 
         assertThat(r.decision()).isEqualTo(RecipeSelectorService.Result.Decision.MATCH);
         assertThat(r.recipeName()).isEqualTo("hactar");
@@ -143,16 +138,15 @@ class RecipeSelectorServiceTest {
     void noTrigger_routesToLlm_matchUsed() {
         // Zero trigger hits no longer short-circuits to NONE — the
         // semantic stage runs over the full inventory and a MATCH is used.
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stubWithTriggers("marvin", "marvin", List.of("deep think")),
-                stub("summary", "ford")));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(
+                        List.of(stubWithTriggers("marvin", "marvin", List.of("deep think")), stub("summary", "ford")));
         whenLlmReturns(Map.of(
                 "decision", "MATCH",
                 "recipe", "summary",
                 "rationale", "a plain summary — general worker fits"));
 
-        RecipeSelectorService.Result r = selector.select(caller,
-                "schreib mir eine zusammenfassung");
+        RecipeSelectorService.Result r = selector.select(caller, "schreib mir eine zusammenfassung");
 
         assertThat(r.decision()).isEqualTo(RecipeSelectorService.Result.Decision.MATCH);
         assertThat(r.recipeName()).isEqualTo("summary");
@@ -164,16 +158,15 @@ class RecipeSelectorServiceTest {
         // No trigger fired and the LLM finds no fitting recipe. The NONE
         // must carry triggerObserved=false so the caller falls back to the
         // `default` recipe (which has doc_write), not routing.fallback.recipe.
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stubWithTriggers("marvin", "marvin", List.of("deep think")),
-                stub("summary", "ford")));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(
+                        List.of(stubWithTriggers("marvin", "marvin", List.of("deep think")), stub("summary", "ford")));
         whenLlmReturns(Map.of(
                 "decision", "NONE",
                 "recipe", "",
                 "rationale", "no existing recipe fits"));
 
-        RecipeSelectorService.Result r = selector.select(caller,
-                "schreib mir eine zusammenfassung");
+        RecipeSelectorService.Result r = selector.select(caller, "schreib mir eine zusammenfassung");
 
         assertThat(r.decision()).isEqualTo(RecipeSelectorService.Result.Decision.NONE);
         assertThat(r.triggerObserved())
@@ -187,16 +180,16 @@ class RecipeSelectorServiceTest {
         // Trigger fires (two candidates), but the LLM rejects both —
         // caller must spawn the configurable fallback recipe, not
         // the default. The triggerObserved flag carries that.
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stubWithTriggers("essay-a", "marvin", List.of("essay")),
-                stubWithTriggers("essay-b", "vogon", List.of("essay"))));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(List.of(
+                        stubWithTriggers("essay-a", "marvin", List.of("essay")),
+                        stubWithTriggers("essay-b", "vogon", List.of("essay"))));
         whenLlmReturns(Map.of(
                 "decision", "NONE",
                 "recipe", "",
                 "rationale", "neither candidate truly fits"));
 
-        RecipeSelectorService.Result r = selector.select(caller,
-                "schreib mir ein essay über depressive roboter");
+        RecipeSelectorService.Result r = selector.select(caller, "schreib mir ein essay über depressive roboter");
 
         assertThat(r.decision()).isEqualTo(RecipeSelectorService.Result.Decision.NONE);
         assertThat(r.triggerObserved()).isTrue();
@@ -208,11 +201,9 @@ class RecipeSelectorServiceTest {
         // _slart/*, _* and `internal: true` recipes never appear in
         // the routing inventory — including the selector's own
         // {@code recipe-selector} recipe would create a self-loop.
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stub("_slart/abc/x", "marvin")));
+        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(stub("_slart/abc/x", "marvin")));
 
-        RecipeSelectorService.Result r = selector.select(caller,
-                "_slart/abc/x"); // even mentioning the path → no match
+        RecipeSelectorService.Result r = selector.select(caller, "_slart/abc/x"); // even mentioning the path → no match
 
         assertThat(r.decision()).isEqualTo(RecipeSelectorService.Result.Decision.NONE);
         verify(lightLlm, never()).callForJson(any());
@@ -222,18 +213,16 @@ class RecipeSelectorServiceTest {
 
     @Test
     void multipleTriggerMatches_runLlmDisambiguation() {
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stubWithTriggers("essay-pipeline", "marvin",
-                        List.of("essay")),
-                stubWithTriggers("school-essay", "vogon",
-                        List.of("essay"))));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(List.of(
+                        stubWithTriggers("essay-pipeline", "marvin", List.of("essay")),
+                        stubWithTriggers("school-essay", "vogon", List.of("essay"))));
         whenLlmReturns(Map.of(
                 "decision", "MATCH",
                 "recipe", "school-essay",
                 "rationale", "school context fits better"));
 
-        RecipeSelectorService.Result r = selector.select(caller,
-                "schreib mir ein essay über depressive roboter");
+        RecipeSelectorService.Result r = selector.select(caller, "schreib mir ein essay über depressive roboter");
 
         assertThat(r.decision()).isEqualTo(RecipeSelectorService.Result.Decision.MATCH);
         assertThat(r.recipeName()).isEqualTo("school-essay");
@@ -242,16 +231,16 @@ class RecipeSelectorServiceTest {
 
     @Test
     void llmReturnsNone_propagatedAsNone() {
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stubWithTriggers("essay-a", "marvin", List.of("essay")),
-                stubWithTriggers("essay-b", "vogon", List.of("essay"))));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(List.of(
+                        stubWithTriggers("essay-a", "marvin", List.of("essay")),
+                        stubWithTriggers("essay-b", "vogon", List.of("essay"))));
         whenLlmReturns(Map.of(
                 "decision", "NONE",
                 "recipe", "",
                 "rationale", "user goal too ambiguous"));
 
-        RecipeSelectorService.Result r = selector.select(caller,
-                "essay something");
+        RecipeSelectorService.Result r = selector.select(caller, "essay something");
 
         assertThat(r.decision()).isEqualTo(RecipeSelectorService.Result.Decision.NONE);
         assertThat(r.rationale()).contains("ambiguous");
@@ -259,9 +248,10 @@ class RecipeSelectorServiceTest {
 
     @Test
     void llmHallucinatesRecipeName_caughtAndReturnedAsNone() {
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stubWithTriggers("essay-a", "marvin", List.of("essay")),
-                stubWithTriggers("essay-b", "vogon", List.of("essay"))));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(List.of(
+                        stubWithTriggers("essay-a", "marvin", List.of("essay")),
+                        stubWithTriggers("essay-b", "vogon", List.of("essay"))));
         whenLlmReturns(Map.of(
                 "decision", "MATCH",
                 "recipe", "fabricated-recipe",
@@ -270,17 +260,16 @@ class RecipeSelectorServiceTest {
         RecipeSelectorService.Result r = selector.select(caller, "essay task");
 
         assertThat(r.decision()).isEqualTo(RecipeSelectorService.Result.Decision.NONE);
-        assertThat(r.rationale())
-                .contains("unknown recipe 'fabricated-recipe'");
+        assertThat(r.rationale()).contains("unknown recipe 'fabricated-recipe'");
     }
 
     @Test
     void llmCallFailure_returnsNoneAfterTrigger() {
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stubWithTriggers("essay-a", "marvin", List.of("essay")),
-                stubWithTriggers("essay-b", "vogon", List.of("essay"))));
-        when(lightLlm.callForJson(any()))
-                .thenThrow(new LightLlmException("provider 503"));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(List.of(
+                        stubWithTriggers("essay-a", "marvin", List.of("essay")),
+                        stubWithTriggers("essay-b", "vogon", List.of("essay"))));
+        when(lightLlm.callForJson(any())).thenThrow(new LightLlmException("provider 503"));
 
         RecipeSelectorService.Result r = selector.select(caller, "essay task");
 
@@ -291,11 +280,11 @@ class RecipeSelectorServiceTest {
 
     @Test
     void llmSchemaBudgetExhausted_returnsNoneAfterTriggerWithAttemptCount() {
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stubWithTriggers("essay-a", "marvin", List.of("essay")),
-                stubWithTriggers("essay-b", "vogon", List.of("essay"))));
-        when(lightLlm.callForJson(any()))
-                .thenThrow(new SchemaValidationException(2, Map.of(), "missing 'decision'"));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(List.of(
+                        stubWithTriggers("essay-a", "marvin", List.of("essay")),
+                        stubWithTriggers("essay-b", "vogon", List.of("essay"))));
+        when(lightLlm.callForJson(any())).thenThrow(new SchemaValidationException(2, Map.of(), "missing 'decision'"));
 
         RecipeSelectorService.Result r = selector.select(caller, "essay task");
 
@@ -306,9 +295,10 @@ class RecipeSelectorServiceTest {
 
     @Test
     void llmDisambiguation_passesCandidatesAndTaskAsPebbleVars() {
-        when(recipeLoader.listAll(anyString(), any())).thenReturn(List.of(
-                stubWithTriggers("essay-a", "marvin", List.of("essay")),
-                stubWithTriggers("essay-b", "vogon", List.of("essay"))));
+        when(recipeLoader.listAll(anyString(), any()))
+                .thenReturn(List.of(
+                        stubWithTriggers("essay-a", "marvin", List.of("essay")),
+                        stubWithTriggers("essay-b", "vogon", List.of("essay"))));
         whenLlmReturns(Map.of(
                 "decision", "MATCH",
                 "recipe", "essay-a",
@@ -328,8 +318,7 @@ class RecipeSelectorServiceTest {
         @SuppressWarnings("unchecked")
         List<Map<String, String>> cands =
                 (List<Map<String, String>>) req.getPebbleVars().get("candidates");
-        assertThat(cands).extracting(m -> m.get("name"))
-                .containsExactly("essay-a", "essay-b");
+        assertThat(cands).extracting(m -> m.get("name")).containsExactly("essay-a", "essay-b");
     }
 
     // ──────────────────── helpers ────────────────────
@@ -342,8 +331,7 @@ class RecipeSelectorServiceTest {
         return stubWithTriggers(name, engine, List.of());
     }
 
-    private static ResolvedRecipe stubWithTriggers(
-            String name, String engine, List<String> triggerKeywords) {
+    private static ResolvedRecipe stubWithTriggers(String name, String engine, List<String> triggerKeywords) {
         return new ResolvedRecipe(
                 name,
                 "stub recipe " + name,
@@ -365,6 +353,7 @@ class RecipeSelectorServiceTest {
                 false, // listed
                 null, // title
                 java.util.List.of(),
-                List.of(), RecipeSource.PROJECT);
+                List.of(),
+                RecipeSource.PROJECT);
     }
 }

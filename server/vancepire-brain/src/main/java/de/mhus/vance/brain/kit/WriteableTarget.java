@@ -47,7 +47,8 @@ public interface WriteableTarget extends AutoCloseable {
     Optional<String> commitAndPublish(String commitMessage, @Nullable String actor);
 
     /** Optional credentials token for git pushes; {@code null} for folder. */
-    @Nullable String token();
+    @Nullable
+    String token();
 
     /** Releases resources (closes JGit handles for the git impl). */
     @Override

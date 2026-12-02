@@ -23,9 +23,7 @@ public class ProcessCreateCommand implements SlashCommand {
     private final SessionService sessions;
     private final ChatTerminal terminal;
 
-    public ProcessCreateCommand(ConnectionService connection,
-                                SessionService sessions,
-                                ChatTerminal terminal) {
+    public ProcessCreateCommand(ConnectionService connection, SessionService sessions, ChatTerminal terminal) {
         this.connection = connection;
         this.sessions = sessions;
         this.terminal = terminal;
@@ -52,10 +50,7 @@ public class ProcessCreateCommand implements SlashCommand {
 
         ProcessCreateResponse response = connection.request(
                 MessageType.PROCESS_CREATE,
-                ProcessCreateRequest.builder()
-                        .recipe(recipe)
-                        .name(processName)
-                        .build(),
+                ProcessCreateRequest.builder().recipe(recipe).name(processName).build(),
                 ProcessCreateResponse.class,
                 Duration.ofSeconds(15));
 

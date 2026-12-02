@@ -16,7 +16,6 @@ public class MarvinMongoConfig {
 
     @Bean
     public MongoCustomConversions marvinMongoConversions() {
-        return new MongoCustomConversions(List.of(
-                new TaskKindReadConverter()));
+        return new MongoCustomConversions(List.of(new TaskKindReadConverter()));
     }
 }

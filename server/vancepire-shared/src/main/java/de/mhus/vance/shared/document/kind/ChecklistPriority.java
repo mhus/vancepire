@@ -14,7 +14,6 @@ import org.jspecify.annotations.Nullable;
  * <p>Spec: {@code specification/public/doc-kind-checklist.md} §2.3.
  */
 public enum ChecklistPriority {
-
     HIGH("high"),
     LOW("low");
 

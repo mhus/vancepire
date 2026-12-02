@@ -24,22 +24,22 @@ class ArthurActionSchemaTest {
     @Test
     void typesForMode_normal_includesAllOriginalActions_plusStartPlan() {
         Set<String> normal = ArthurActionSchema.typesForMode(ProcessMode.NORMAL);
-        assertThat(normal).contains(
-                ArthurActionSchema.TYPE_ANSWER,
-                ArthurActionSchema.TYPE_ASK_USER,
-                ArthurActionSchema.TYPE_DELEGATE,
-                ArthurActionSchema.TYPE_RELAY,
-                ArthurActionSchema.TYPE_WAIT,
-                ArthurActionSchema.TYPE_REJECT,
-                ArthurActionSchema.TYPE_START_PLAN);
+        assertThat(normal)
+                .contains(
+                        ArthurActionSchema.TYPE_ANSWER,
+                        ArthurActionSchema.TYPE_ASK_USER,
+                        ArthurActionSchema.TYPE_DELEGATE,
+                        ArthurActionSchema.TYPE_RELAY,
+                        ArthurActionSchema.TYPE_WAIT,
+                        ArthurActionSchema.TYPE_REJECT,
+                        ArthurActionSchema.TYPE_START_PLAN);
     }
 
     @Test
     void typesForMode_normal_excludesPlanModeInternalActions() {
         Set<String> normal = ArthurActionSchema.typesForMode(ProcessMode.NORMAL);
-        assertThat(normal).doesNotContain(
-                ArthurActionSchema.TYPE_PROPOSE_PLAN,
-                ArthurActionSchema.TYPE_START_EXECUTION);
+        assertThat(normal)
+                .doesNotContain(ArthurActionSchema.TYPE_PROPOSE_PLAN, ArthurActionSchema.TYPE_START_EXECUTION);
     }
 
     @Test
@@ -49,12 +49,13 @@ class ArthurActionSchemaTest {
         // so it stays available in EXPLORING even though "write" tools
         // are blocked. DISCOVER is read-only (lookup against the
         // knowledge surface) and so also stays available.
-        assertThat(exploring).containsExactlyInAnyOrder(
-                ArthurActionSchema.TYPE_ANSWER,
-                ArthurActionSchema.TYPE_LEARN,
-                ArthurActionSchema.TYPE_DISCOVER,
-                ArthurActionSchema.TYPE_PROPOSE_PLAN,
-                ArthurActionSchema.TYPE_START_PLAN);
+        assertThat(exploring)
+                .containsExactlyInAnyOrder(
+                        ArthurActionSchema.TYPE_ANSWER,
+                        ArthurActionSchema.TYPE_LEARN,
+                        ArthurActionSchema.TYPE_DISCOVER,
+                        ArthurActionSchema.TYPE_PROPOSE_PLAN,
+                        ArthurActionSchema.TYPE_START_PLAN);
     }
 
     @Test
@@ -69,58 +70,61 @@ class ArthurActionSchemaTest {
     @Test
     void typesForMode_exploring_blocksWriteAndDelegateActions() {
         Set<String> exploring = ArthurActionSchema.typesForMode(ProcessMode.EXPLORING);
-        assertThat(exploring).doesNotContain(
-                ArthurActionSchema.TYPE_DELEGATE,
-                ArthurActionSchema.TYPE_RELAY,
-                ArthurActionSchema.TYPE_START_EXECUTION,
-                ArthurActionSchema.TYPE_TODO_UPDATE,
-                ArthurActionSchema.TYPE_REJECT,
-                ArthurActionSchema.TYPE_WAIT,
-                ArthurActionSchema.TYPE_ASK_USER);
+        assertThat(exploring)
+                .doesNotContain(
+                        ArthurActionSchema.TYPE_DELEGATE,
+                        ArthurActionSchema.TYPE_RELAY,
+                        ArthurActionSchema.TYPE_START_EXECUTION,
+                        ArthurActionSchema.TYPE_TODO_UPDATE,
+                        ArthurActionSchema.TYPE_REJECT,
+                        ArthurActionSchema.TYPE_WAIT,
+                        ArthurActionSchema.TYPE_ASK_USER);
     }
 
     @Test
     void typesForMode_planning_allowsApprovalEditAndClarification() {
         Set<String> planning = ArthurActionSchema.typesForMode(ProcessMode.PLANNING);
-        assertThat(planning).contains(
-                ArthurActionSchema.TYPE_START_EXECUTION,
-                ArthurActionSchema.TYPE_PROPOSE_PLAN,
-                ArthurActionSchema.TYPE_ANSWER,
-                ArthurActionSchema.TYPE_START_PLAN);
+        assertThat(planning)
+                .contains(
+                        ArthurActionSchema.TYPE_START_EXECUTION,
+                        ArthurActionSchema.TYPE_PROPOSE_PLAN,
+                        ArthurActionSchema.TYPE_ANSWER,
+                        ArthurActionSchema.TYPE_START_PLAN);
     }
 
     @Test
     void typesForMode_planning_blocksDelegationAndExecutionActions() {
         Set<String> planning = ArthurActionSchema.typesForMode(ProcessMode.PLANNING);
-        assertThat(planning).doesNotContain(
-                ArthurActionSchema.TYPE_DELEGATE,
-                ArthurActionSchema.TYPE_RELAY,
-                ArthurActionSchema.TYPE_TODO_UPDATE,
-                ArthurActionSchema.TYPE_WAIT,
-                ArthurActionSchema.TYPE_REJECT,
-                ArthurActionSchema.TYPE_ASK_USER);
+        assertThat(planning)
+                .doesNotContain(
+                        ArthurActionSchema.TYPE_DELEGATE,
+                        ArthurActionSchema.TYPE_RELAY,
+                        ArthurActionSchema.TYPE_TODO_UPDATE,
+                        ArthurActionSchema.TYPE_WAIT,
+                        ArthurActionSchema.TYPE_REJECT,
+                        ArthurActionSchema.TYPE_ASK_USER);
     }
 
     @Test
     void typesForMode_executing_includesTodoUpdateAndFullWorkVocabulary() {
         Set<String> executing = ArthurActionSchema.typesForMode(ProcessMode.EXECUTING);
-        assertThat(executing).contains(
-                ArthurActionSchema.TYPE_ANSWER,
-                ArthurActionSchema.TYPE_DELEGATE,
-                ArthurActionSchema.TYPE_RELAY,
-                ArthurActionSchema.TYPE_WAIT,
-                ArthurActionSchema.TYPE_REJECT,
-                ArthurActionSchema.TYPE_TODO_UPDATE,
-                ArthurActionSchema.TYPE_START_PLAN,
-                ArthurActionSchema.TYPE_ASK_USER);
+        assertThat(executing)
+                .contains(
+                        ArthurActionSchema.TYPE_ANSWER,
+                        ArthurActionSchema.TYPE_DELEGATE,
+                        ArthurActionSchema.TYPE_RELAY,
+                        ArthurActionSchema.TYPE_WAIT,
+                        ArthurActionSchema.TYPE_REJECT,
+                        ArthurActionSchema.TYPE_TODO_UPDATE,
+                        ArthurActionSchema.TYPE_START_PLAN,
+                        ArthurActionSchema.TYPE_ASK_USER);
     }
 
     @Test
     void typesForMode_executing_blocksPlanModeInternalActions() {
         Set<String> executing = ArthurActionSchema.typesForMode(ProcessMode.EXECUTING);
-        assertThat(executing).doesNotContain(
-                ArthurActionSchema.TYPE_PROPOSE_PLAN,
-                ArthurActionSchema.TYPE_START_EXECUTION);
+        assertThat(executing)
+                .doesNotContain(ArthurActionSchema.TYPE_PROPOSE_PLAN, ArthurActionSchema.TYPE_START_EXECUTION);
     }
 
     // ─── Schema shape ─────────────────────────────────────────────
@@ -150,13 +154,14 @@ class ArthurActionSchemaTest {
         Map<String, Object> root = ArthurActionSchema.schema();
         @SuppressWarnings("unchecked")
         Map<String, Object> properties = (Map<String, Object>) root.get("properties");
-        assertThat(properties).containsKeys(
-                ArthurActionSchema.PARAM_GOAL,
-                ArthurActionSchema.PARAM_PLAN,
-                ArthurActionSchema.PARAM_SUMMARY,
-                ArthurActionSchema.PARAM_TODOS,
-                ArthurActionSchema.PARAM_NOTES,
-                ArthurActionSchema.PARAM_UPDATES);
+        assertThat(properties)
+                .containsKeys(
+                        ArthurActionSchema.PARAM_GOAL,
+                        ArthurActionSchema.PARAM_PLAN,
+                        ArthurActionSchema.PARAM_SUMMARY,
+                        ArthurActionSchema.PARAM_TODOS,
+                        ArthurActionSchema.PARAM_NOTES,
+                        ArthurActionSchema.PARAM_UPDATES);
     }
 
     @Test
@@ -188,7 +193,6 @@ class ArthurActionSchemaTest {
         Map<String, Object> statusProp = (Map<String, Object>) itemProps.get("status");
         @SuppressWarnings("unchecked")
         List<String> statusEnum = (List<String>) statusProp.get("enum");
-        assertThat(statusEnum).containsExactlyInAnyOrder(
-                "PENDING", "IN_PROGRESS", "COMPLETED");
+        assertThat(statusEnum).containsExactlyInAnyOrder("PENDING", "IN_PROGRESS", "COMPLETED");
     }
 }

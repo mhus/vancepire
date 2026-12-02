@@ -56,11 +56,7 @@ public class WebOriginOverviewService {
      * not cache" and the existing row (if any) is deleted instead.
      */
     public WebOriginOverviewDocument record(
-            String origin,
-            OverviewStatus status,
-            @Nullable String content,
-            int contentLength,
-            Duration ttl) {
+            String origin, OverviewStatus status, @Nullable String content, int contentLength, Duration ttl) {
         if (ttl.isZero() || ttl.isNegative()) {
             repository.deleteByOrigin(origin);
             return WebOriginOverviewDocument.builder()
@@ -71,10 +67,10 @@ public class WebOriginOverviewService {
                     .build();
         }
         Instant now = clock.instant();
-        WebOriginOverviewDocument doc = repository.findByOrigin(origin)
-                .orElseGet(() -> WebOriginOverviewDocument.builder()
-                        .origin(origin)
-                        .build());
+        WebOriginOverviewDocument doc = repository
+                .findByOrigin(origin)
+                .orElseGet(
+                        () -> WebOriginOverviewDocument.builder().origin(origin).build());
         doc.setStatus(status);
         doc.setContent(content);
         doc.setContentLength(contentLength);
@@ -105,9 +101,8 @@ public class WebOriginOverviewService {
         scheme = scheme.toLowerCase();
         host = host.toLowerCase();
         int port = uri.getPort();
-        boolean defaultPort = port < 0
-                || (port == 80 && "http".equals(scheme))
-                || (port == 443 && "https".equals(scheme));
+        boolean defaultPort =
+                port < 0 || (port == 80 && "http".equals(scheme)) || (port == 443 && "https".equals(scheme));
         if (defaultPort) {
             return Optional.of(scheme + "://" + host);
         }

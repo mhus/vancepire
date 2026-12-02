@@ -19,7 +19,6 @@ public record AgrajagCheckResult(
 
     public static AgrajagCheckResult unmatched() {
         return new AgrajagCheckResult(
-                "unmatched", ToolHealthClassification.UNCLEAR, "unclassified",
-                false, false, null);
+                "unmatched", ToolHealthClassification.UNCLEAR, "unclassified", false, false, null);
     }
 }

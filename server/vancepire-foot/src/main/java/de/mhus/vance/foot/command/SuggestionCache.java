@@ -121,7 +121,10 @@ public class SuggestionCache {
                 FETCH_TIMEOUT);
         return resp.getProcesses() == null
                 ? List.of()
-                : resp.getProcesses().stream().map(ProcessSummary::getName).filter(s -> s != null && !s.isBlank()).toList();
+                : resp.getProcesses().stream()
+                        .map(ProcessSummary::getName)
+                        .filter(s -> s != null && !s.isBlank())
+                        .toList();
     }
 
     private List<String> fetchSessions() throws Exception {
@@ -133,7 +136,10 @@ public class SuggestionCache {
                 FETCH_TIMEOUT);
         return resp.getSessions() == null
                 ? List.of()
-                : resp.getSessions().stream().map(SessionSummary::getSessionId).filter(s -> s != null && !s.isBlank()).toList();
+                : resp.getSessions().stream()
+                        .map(SessionSummary::getSessionId)
+                        .filter(s -> s != null && !s.isBlank())
+                        .toList();
     }
 
     private List<String> fetchProjects() throws Exception {
@@ -145,19 +151,22 @@ public class SuggestionCache {
                 FETCH_TIMEOUT);
         return resp.getProjects() == null
                 ? List.of()
-                : resp.getProjects().stream().map(ProjectSummary::getName).filter(s -> s != null && !s.isBlank()).toList();
+                : resp.getProjects().stream()
+                        .map(ProjectSummary::getName)
+                        .filter(s -> s != null && !s.isBlank())
+                        .toList();
     }
 
     private List<String> fetchProjectGroups() throws Exception {
         if (!connection.isOpen()) return List.of();
-        ProjectGroupListResponse resp = connection.request(
-                MessageType.PROJECTGROUP_LIST,
-                null,
-                ProjectGroupListResponse.class,
-                FETCH_TIMEOUT);
+        ProjectGroupListResponse resp =
+                connection.request(MessageType.PROJECTGROUP_LIST, null, ProjectGroupListResponse.class, FETCH_TIMEOUT);
         return resp.getGroups() == null
                 ? List.of()
-                : resp.getGroups().stream().map(ProjectGroupSummary::getName).filter(s -> s != null && !s.isBlank()).toList();
+                : resp.getGroups().stream()
+                        .map(ProjectGroupSummary::getName)
+                        .filter(s -> s != null && !s.isBlank())
+                        .toList();
     }
 
     // ───────────────────────────────────────────────── bucket

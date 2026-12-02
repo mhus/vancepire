@@ -55,11 +55,13 @@ class DocumentExpanderTest {
                 """);
 
         DocumentExpander.ExpansionPlan plan = expander.expand(
-                TENANT, PROJECT,
+                TENANT,
+                PROJECT,
                 ref("chapters"),
-                template("Write the chapter: {{item.text}}", "WORKER",
-                        Map.of("recipe", "write-section",
-                                "steerContent", "Section: {{item.text}} (idx {{index}})")),
+                template(
+                        "Write the chapter: {{item.text}}",
+                        "WORKER",
+                        Map.of("recipe", "write-section", "steerContent", "Section: {{item.text}} (idx {{index}})")),
                 "RECURSIVE",
                 "Write the book",
                 false);
@@ -72,8 +74,7 @@ class DocumentExpanderTest {
         assertThat(first.taskSpec())
                 .containsEntry("recipe", "write-section")
                 .containsEntry("steerContent", "Section: Introduction (idx 0)");
-        assertThat(plan.nodes().get(2).spec().taskSpec().get("steerContent"))
-                .isEqualTo("Section: Results (idx 2)");
+        assertThat(plan.nodes().get(2).spec().taskSpec().get("steerContent")).isEqualTo("Section: Results (idx 2)");
     }
 
     @Test
@@ -88,18 +89,16 @@ class DocumentExpanderTest {
         doc.setTitle("Master Outline");
 
         DocumentExpander.ExpansionPlan plan = expander.expand(
-                TENANT, PROJECT,
+                TENANT,
+                PROJECT,
                 ref("outline"),
-                template("{{root.title}} — {{parent.goal}} — {{item.text}}",
-                        "WORKER", Map.of()),
+                template("{{root.title}} — {{parent.goal}} — {{item.text}}", "WORKER", Map.of()),
                 "RECURSIVE",
                 "Decompose outline",
                 false);
 
-        assertThat(plan.nodes().get(0).spec().goal())
-                .isEqualTo("Master Outline — Decompose outline — Alpha");
-        assertThat(plan.nodes().get(1).spec().goal())
-                .isEqualTo("Master Outline — Decompose outline — Beta");
+        assertThat(plan.nodes().get(0).spec().goal()).isEqualTo("Master Outline — Decompose outline — Alpha");
+        assertThat(plan.nodes().get(1).spec().goal()).isEqualTo("Master Outline — Decompose outline — Beta");
     }
 
     @Test
@@ -111,10 +110,7 @@ class DocumentExpanderTest {
                 """);
 
         DocumentExpander.ExpansionPlan plan = expander.expand(
-                TENANT, PROJECT,
-                ref("empty"),
-                template("noop", "WORKER", Map.of()),
-                "RECURSIVE", "g", false);
+                TENANT, PROJECT, ref("empty"), template("noop", "WORKER", Map.of()), "RECURSIVE", "g", false);
 
         assertThat(plan.nodes()).isEmpty();
     }
@@ -129,10 +125,13 @@ class DocumentExpanderTest {
                 """);
 
         DocumentExpander.ExpansionPlan plan = expander.expand(
-                TENANT, PROJECT,
+                TENANT,
+                PROJECT,
                 ref("chapters"),
                 template("Hello {{item.text}} ({{item.author}})", "WORKER", Map.of()),
-                "RECURSIVE", null, false);
+                "RECURSIVE",
+                null,
+                false);
 
         assertThat(plan.nodes().get(0).spec().goal()).isEqualTo("Hello One ()");
     }
@@ -147,10 +146,13 @@ class DocumentExpanderTest {
                 """);
 
         assertThatThrownBy(() -> expander.expand(
-                TENANT, PROJECT,
-                ref("chapters"),
-                template("Hello {{item.author}}", "WORKER", Map.of()),
-                "RECURSIVE", null, /*strictMissing*/ true))
+                        TENANT,
+                        PROJECT,
+                        ref("chapters"),
+                        template("Hello {{item.author}}", "WORKER", Map.of()),
+                        "RECURSIVE",
+                        null, /*strictMissing*/
+                        true))
                 .isInstanceOf(DocumentExpander.ExpandError.class)
                 .hasMessageContaining("item.author")
                 .hasMessageContaining("strict");
@@ -171,11 +173,13 @@ class DocumentExpanderTest {
                 """);
 
         DocumentExpander.ExpansionPlan plan = expander.expand(
-                TENANT, PROJECT,
+                TENANT,
+                PROJECT,
                 ref("plan"),
-                template("Write: {{item.text}}", "WORKER",
-                        Map.of("recipe", "write-section")),
-                "RECURSIVE", null, false);
+                template("Write: {{item.text}}", "WORKER", Map.of("recipe", "write-section")),
+                "RECURSIVE",
+                null,
+                false);
 
         assertThat(plan.nodes()).hasSize(2);
         DocumentExpander.TemplatedNode ch1 = plan.nodes().get(0);
@@ -200,10 +204,13 @@ class DocumentExpanderTest {
                 """);
 
         DocumentExpander.ExpansionPlan plan = expander.expand(
-                TENANT, PROJECT,
+                TENANT,
+                PROJECT,
                 ref("plan"),
                 template("Write: {{item.text}}", "WORKER", Map.of()),
-                "FLAT", null, false);
+                "FLAT",
+                null,
+                false);
 
         assertThat(plan.nodes()).hasSize(2);
         assertThat(plan.nodes().get(0).children()).isEmpty();
@@ -224,18 +231,20 @@ class DocumentExpanderTest {
                 """);
 
         DocumentExpander.ExpansionPlan plan = expander.expand(
-                TENANT, PROJECT,
+                TENANT,
+                PROJECT,
                 ref("people"),
-                template("Contact {{record.name}} as {{record.role}}",
+                template(
+                        "Contact {{record.name}} as {{record.role}}",
                         "WORKER",
-                        Map.of("recipe", "write-email",
-                                "steerContent", "Dear {{record.name}}")),
-                "RECURSIVE", null, false);
+                        Map.of("recipe", "write-email", "steerContent", "Dear {{record.name}}")),
+                "RECURSIVE",
+                null,
+                false);
 
         assertThat(plan.nodes()).hasSize(2);
         assertThat(plan.nodes().get(0).spec().goal()).isEqualTo("Contact Alice as Author");
-        assertThat(plan.nodes().get(0).spec().taskSpec())
-                .containsEntry("steerContent", "Dear Alice");
+        assertThat(plan.nodes().get(0).spec().taskSpec()).containsEntry("steerContent", "Dear Alice");
         assertThat(plan.nodes().get(1).spec().goal()).isEqualTo("Contact Bob as Editor");
     }
 
@@ -246,10 +255,7 @@ class DocumentExpanderTest {
         stubDoc("g", "graph", "application/json", "{\"$meta\":{\"kind\":\"graph\"}}");
 
         assertThatThrownBy(() -> expander.expand(
-                TENANT, PROJECT,
-                ref("g"),
-                template("x", "WORKER", Map.of()),
-                "RECURSIVE", null, false))
+                        TENANT, PROJECT, ref("g"), template("x", "WORKER", Map.of()), "RECURSIVE", null, false))
                 .isInstanceOf(DocumentExpander.ExpandError.class)
                 .hasMessageContaining("graph");
     }
@@ -263,10 +269,7 @@ class DocumentExpanderTest {
                 """);
 
         assertThatThrownBy(() -> expander.expand(
-                TENANT, PROJECT,
-                ref("x"),
-                template("y", "WORKER", Map.of()),
-                "RECURSIVE", null, false))
+                        TENANT, PROJECT, ref("x"), template("y", "WORKER", Map.of()), "RECURSIVE", null, false))
                 .isInstanceOf(DocumentExpander.ExpandError.class)
                 .hasMessageContaining("unsupported kind")
                 .hasMessageContaining("weirdkind");
@@ -284,16 +287,12 @@ class DocumentExpanderTest {
                 .storageId("blob-test-49483")
                 .build();
         String body = "# Just a heading\nno kind here.";
-        when(documentService.findByPath(eq(TENANT), eq(PROJECT), eq("plain")))
-                .thenReturn(Optional.of(doc));
+        when(documentService.findByPath(eq(TENANT), eq(PROJECT), eq("plain"))).thenReturn(Optional.of(doc));
         when(documentService.loadContent(any()))
                 .thenAnswer(inv -> new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
 
         assertThatThrownBy(() -> expander.expand(
-                TENANT, PROJECT,
-                ref("plain"),
-                template("y", "WORKER", Map.of()),
-                "RECURSIVE", null, false))
+                        TENANT, PROJECT, ref("plain"), template("y", "WORKER", Map.of()), "RECURSIVE", null, false))
                 .isInstanceOf(DocumentExpander.ExpandError.class)
                 .hasMessageContaining("no kind header");
     }
@@ -302,17 +301,14 @@ class DocumentExpanderTest {
 
     @Test
     void documentNotFound_throwsExpandErrorWithRefDescription() {
-        when(documentService.findByPath(eq(TENANT), eq(PROJECT), eq("missing")))
-                .thenReturn(Optional.empty());
+        when(documentService.findByPath(eq(TENANT), eq(PROJECT), eq("missing"))).thenReturn(Optional.empty());
         when(documentService.listByProject(TENANT, PROJECT)).thenReturn(List.of());
 
         Map<String, Object> ref = new LinkedHashMap<>();
         ref.put("name", "missing");
 
         assertThatThrownBy(() -> expander.expand(
-                TENANT, PROJECT, ref,
-                template("y", "WORKER", Map.of()),
-                "RECURSIVE", null, false))
+                        TENANT, PROJECT, ref, template("y", "WORKER", Map.of()), "RECURSIVE", null, false))
                 .isInstanceOf(DocumentExpander.ExpandError.class)
                 .hasMessageContaining("document not found")
                 .hasMessageContaining("name=missing");
@@ -339,9 +335,7 @@ class DocumentExpanderTest {
         ref.put("id", "doc-42");
 
         DocumentExpander.ExpansionPlan plan = expander.expand(
-                TENANT, PROJECT, ref,
-                template("{{item.text}}", "WORKER", Map.of()),
-                "RECURSIVE", null, false);
+                TENANT, PROJECT, ref, template("{{item.text}}", "WORKER", Map.of()), "RECURSIVE", null, false);
 
         assertThat(plan.nodes()).hasSize(1);
         assertThat(plan.nodes().get(0).spec().goal()).isEqualTo("only");
@@ -359,10 +353,13 @@ class DocumentExpanderTest {
                 """);
 
         assertThatThrownBy(() -> expander.expand(
-                TENANT, PROJECT,
-                ref("chapters"),
-                template("g", "NOT_A_REAL_KIND", Map.of()),
-                "RECURSIVE", null, false))
+                        TENANT,
+                        PROJECT,
+                        ref("chapters"),
+                        template("g", "NOT_A_REAL_KIND", Map.of()),
+                        "RECURSIVE",
+                        null,
+                        false))
                 .isInstanceOf(DocumentExpander.ExpandError.class)
                 .hasMessageContaining("NOT_A_REAL_KIND");
     }
@@ -385,17 +382,12 @@ class DocumentExpanderTest {
         taskSpec.put("tags", List.of("auto", "{{item.text}}"));
 
         DocumentExpander.ExpansionPlan plan = expander.expand(
-                TENANT, PROJECT,
-                ref("chapters"),
-                template("g", "WORKER", taskSpec),
-                "RECURSIVE", null, false);
+                TENANT, PROJECT, ref("chapters"), template("g", "WORKER", taskSpec), "RECURSIVE", null, false);
 
         Map<String, Object> resolved = plan.nodes().get(0).spec().taskSpec();
         @SuppressWarnings("unchecked")
         Map<String, Object> resolvedParams = (Map<String, Object>) resolved.get("params");
-        assertThat(resolvedParams)
-                .containsEntry("model", "default:fast")
-                .containsEntry("prompt", "About Alpha");
+        assertThat(resolvedParams).containsEntry("model", "default:fast").containsEntry("prompt", "About Alpha");
         @SuppressWarnings("unchecked")
         List<Object> resolvedTags = (List<Object>) resolved.get("tags");
         assertThat(resolvedTags).containsExactly("auto", "Alpha");
@@ -421,8 +413,7 @@ class DocumentExpanderTest {
                 .mimeType(mime)
                 .storageId(sid)
                 .build();
-        when(documentService.findByPath(eq(TENANT), eq(PROJECT), eq(path)))
-                .thenReturn(Optional.of(doc));
+        when(documentService.findByPath(eq(TENANT), eq(PROJECT), eq(path))).thenReturn(Optional.of(doc));
         when(documentService.loadContent(doc))
                 .thenAnswer(inv -> new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
         return doc;
@@ -434,8 +425,7 @@ class DocumentExpanderTest {
         return m;
     }
 
-    private static Map<String, Object> template(
-            String goal, String taskKind, Map<String, Object> taskSpec) {
+    private static Map<String, Object> template(String goal, String taskKind, Map<String, Object> taskSpec) {
         Map<String, Object> t = new LinkedHashMap<>();
         t.put("goal", goal);
         t.put("taskKind", taskKind);

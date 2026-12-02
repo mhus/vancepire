@@ -41,8 +41,7 @@ public interface ClientTool extends Tool {
     Map<String, Object> invoke(Map<String, Object> params);
 
     @Override
-    default Map<String, Object> invoke(
-            Map<String, Object> params, ToolInvocationContext ctx) {
+    default Map<String, Object> invoke(Map<String, Object> params, ToolInvocationContext ctx) {
         return invoke(params);
     }
 

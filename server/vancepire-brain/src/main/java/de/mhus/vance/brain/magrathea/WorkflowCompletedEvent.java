@@ -23,5 +23,4 @@ public record WorkflowCompletedEvent(
         MagratheaRunStatus status,
         @Nullable JsonNode result,
         @Nullable String parentMagratheaProcessId,
-        @Nullable String parentState) {
-}
+        @Nullable String parentState) {}

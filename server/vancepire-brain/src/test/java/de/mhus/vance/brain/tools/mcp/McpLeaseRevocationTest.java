@@ -89,8 +89,7 @@ class McpLeaseRevocationTest {
     void pool_closesOnlyTheSessionThatHoldsTheRevokedToken() {
         McpLeaseSupport leaseSupport = mock(McpLeaseSupport.class);
         when(leaseSupport.createGuard(any(), any(), any(), any())).thenReturn(new FixedTokenGuard("rl-current"));
-        McpConnectionPool pool =
-                new McpConnectionPool(new PackHttpClient(), SecretResolver.PASSTHROUGH, leaseSupport);
+        McpConnectionPool pool = new McpConnectionPool(new PackHttpClient(), SecretResolver.PASSTHROUGH, leaseSupport);
         ServerToolDocument doc = ServerToolDocument.builder()
                 .id("doc-1")
                 .name("browser")
@@ -121,10 +120,7 @@ class McpLeaseRevocationTest {
             when(loader.load(eq("acme"), eq("proj"), eq("browser"))).thenReturn(Optional.of(cfg));
         }
         return new McpToolPackFactory(
-                resolver,
-                mock(McpLeaseSupport.class),
-                loader,
-                new HostCapabilities(new ExecProperties(), List.of()));
+                resolver, mock(McpLeaseSupport.class), loader, new HostCapabilities(new ExecProperties(), List.of()));
     }
 
     private LeaseHolderInfo deadHolder(String sessionEndpoint) {

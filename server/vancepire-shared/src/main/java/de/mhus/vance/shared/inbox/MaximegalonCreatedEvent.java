@@ -10,5 +10,4 @@ package de.mhus.vance.shared.inbox;
  * want to ping the user about an item that's already resolved should
  * filter on {@code item.status} themselves.
  */
-public record MaximegalonCreatedEvent(MaximegalonDocument item) {
-}
+public record MaximegalonCreatedEvent(MaximegalonDocument item) {}

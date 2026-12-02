@@ -142,6 +142,5 @@ public class IdeSelectionState implements IdeBridgeListener {
         return "[" + displayStart + ":" + displayEnd + "]";
     }
 
-    private record Display(String text) {
-    }
+    private record Display(String text) {}
 }

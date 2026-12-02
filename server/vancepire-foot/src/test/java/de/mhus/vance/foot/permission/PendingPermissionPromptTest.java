@@ -31,8 +31,7 @@ class PendingPermissionPromptTest {
 
     @Test
     void await_userAnswers_returnsChoice() {
-        CompletableFuture<PermissionChoice> result =
-                CompletableFuture.supplyAsync(() -> prompt.await(() -> {}, 5_000));
+        CompletableFuture<PermissionChoice> result = CompletableFuture.supplyAsync(() -> prompt.await(() -> {}, 5_000));
 
         awaitActive();
         assertThat(prompt.offerAnswer("2")).isTrue();
@@ -51,23 +50,21 @@ class PendingPermissionPromptTest {
 
     @Test
     void offerAnswer_invalidInput_consumedButKeepsWaiting() {
-        CompletableFuture<PermissionChoice> result =
-                CompletableFuture.supplyAsync(() -> prompt.await(() -> {}, 5_000));
+        CompletableFuture<PermissionChoice> result = CompletableFuture.supplyAsync(() -> prompt.await(() -> {}, 5_000));
         awaitActive();
 
-        assertThat(prompt.offerAnswer("9")).isTrue();   // out of range — consumed, re-prompt
-        assertThat(prompt.hasActive()).isTrue();         // still waiting
+        assertThat(prompt.offerAnswer("9")).isTrue(); // out of range — consumed, re-prompt
+        assertThat(prompt.hasActive()).isTrue(); // still waiting
         assertThat(prompt.offerAnswer("nonsense")).isTrue();
         assertThat(prompt.hasActive()).isTrue();
 
-        assertThat(prompt.offerAnswer("3")).isTrue();    // finally a valid answer
+        assertThat(prompt.offerAnswer("3")).isTrue(); // finally a valid answer
         assertThat(result.join()).isEqualTo(PermissionChoice.DENY_ONCE);
     }
 
     @Test
     void offerAnswer_blankLine_passesThrough() {
-        CompletableFuture<PermissionChoice> result =
-                CompletableFuture.supplyAsync(() -> prompt.await(() -> {}, 5_000));
+        CompletableFuture<PermissionChoice> result = CompletableFuture.supplyAsync(() -> prompt.await(() -> {}, 5_000));
         awaitActive();
 
         assertThat(prompt.offerAnswer("   ")).isFalse(); // blank → not consumed

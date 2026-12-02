@@ -26,7 +26,8 @@ import org.jspecify.annotations.Nullable;
 public class UserCreateRequest {
 
     @NotBlank
-    @Pattern(regexp = "^[a-z0-9][a-z0-9_.-]*$",
+    @Pattern(
+            regexp = "^[a-z0-9][a-z0-9_.-]*$",
             message = "must be lower-case alphanumerics with optional '.', '-' or '_'")
     private String name;
 

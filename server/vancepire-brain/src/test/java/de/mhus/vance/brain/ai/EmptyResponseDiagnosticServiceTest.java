@@ -221,5 +221,4 @@ class EmptyResponseDiagnosticServiceTest {
                                 call(), request("use doc_write", "user text", null, "doc_read"), "glm-5.3", 3))
                 .doesNotThrowAnyException();
     }
-
 }

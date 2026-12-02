@@ -179,8 +179,7 @@ public class AccountCreateTool implements Tool {
             roles.add(applyRole(ctx, RoleRequestService.Target.tenantGrant(ctx.tenantId(), name, tenantRole)));
         }
         for (ProjectGrant g : projectGrants) {
-            roles.add(applyRole(
-                    ctx, RoleRequestService.Target.projectGrant(g.project(), name, g.role())));
+            roles.add(applyRole(ctx, RoleRequestService.Target.projectGrant(g.project(), name, g.role())));
         }
 
         Map<String, Object> out = AccountRows.summary(created, admin.tenantRoleOf(ctx.tenantId(), name));

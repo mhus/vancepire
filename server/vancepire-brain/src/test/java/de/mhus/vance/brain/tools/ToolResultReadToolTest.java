@@ -21,8 +21,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 class ToolResultReadToolTest {
 
-    private static final ToolInvocationContext CTX =
-            new ToolInvocationContext("acme", "proj", "sess", "proc", "user");
+    private static final ToolInvocationContext CTX = new ToolInvocationContext("acme", "proj", "sess", "proc", "user");
 
     @TempDir
     Path tempDir;
@@ -51,9 +50,7 @@ class ToolResultReadToolTest {
                 .containsKey("content")
                 .containsKey("returnedChars")
                 .containsKey("totalChars");
-        assertThat((String) out.get("content"))
-                .contains("xxxxxx")
-                .contains("stdout");
+        assertThat((String) out.get("content")).contains("xxxxxx").contains("stdout");
         assertThat(out.get("returnedChars")).isEqualTo(((String) out.get("content")).length());
         assertThat(out.get("totalChars")).isEqualTo(out.get("returnedChars"));
     }
@@ -76,8 +73,7 @@ class ToolResultReadToolTest {
         ToolResultPayload p = storage.truncateIfLarge(big, CTX);
         String resultId = (String) p.result().get(ToolResultStorage.STUB_RESULT_ID_KEY);
 
-        Map<String, Object> first = tool.invoke(
-                Map.of("id", resultId, "maxChars", 1000), CTX);
+        Map<String, Object> first = tool.invoke(Map.of("id", resultId, "maxChars", 1000), CTX);
 
         assertThat(first).containsEntry("offset", 0).containsEntry("hasMore", true);
         assertThat((String) first.get("content")).hasSize(1000);
@@ -85,16 +81,14 @@ class ToolResultReadToolTest {
         assertThat(next).isEqualTo(1000);
         int total = (int) first.get("totalChars");
 
-        Map<String, Object> second = tool.invoke(
-                Map.of("id", resultId, "offset", next, "maxChars", 1000), CTX);
+        Map<String, Object> second = tool.invoke(Map.of("id", resultId, "offset", next, "maxChars", 1000), CTX);
         assertThat(second).containsEntry("offset", 1000);
         assertThat((int) second.get("totalChars")).isEqualTo(total);
 
         // The two adjacent windows must reconstruct the single [0,2000)
         // window exactly — proves offset paging is contiguous, no gap
         // and no overlap.
-        Map<String, Object> whole = tool.invoke(
-                Map.of("id", resultId, "maxChars", 2000), CTX);
+        Map<String, Object> whole = tool.invoke(Map.of("id", resultId, "maxChars", 2000), CTX);
         assertThat((String) first.get("content") + (String) second.get("content"))
                 .isEqualTo((String) whole.get("content"));
     }
@@ -106,11 +100,9 @@ class ToolResultReadToolTest {
         ToolResultPayload p = storage.truncateIfLarge(big, CTX);
         String resultId = (String) p.result().get(ToolResultStorage.STUB_RESULT_ID_KEY);
 
-        Map<String, Object> out = tool.invoke(
-                Map.of("id", resultId, "maxChars", Integer.MAX_VALUE), CTX);
+        Map<String, Object> out = tool.invoke(Map.of("id", resultId, "maxChars", Integer.MAX_VALUE), CTX);
 
-        assertThat((int) out.get("returnedChars"))
-                .isLessThanOrEqualTo(ToolResultReadTool.MAX_WINDOW_CHARS);
+        assertThat((int) out.get("returnedChars")).isLessThanOrEqualTo(ToolResultReadTool.MAX_WINDOW_CHARS);
         assertThat(out).containsEntry("hasMore", true);
     }
 
@@ -120,8 +112,7 @@ class ToolResultReadToolTest {
         ToolResultPayload p = storage.truncateIfLarge(big, CTX);
         String resultId = (String) p.result().get(ToolResultStorage.STUB_RESULT_ID_KEY);
 
-        Map<String, Object> out = tool.invoke(
-                Map.of("id", resultId, "offset", 10_000_000), CTX);
+        Map<String, Object> out = tool.invoke(Map.of("id", resultId, "offset", 10_000_000), CTX);
 
         assertThat((String) out.get("content")).isEmpty();
         assertThat(out).containsEntry("hasMore", false);
@@ -159,8 +150,8 @@ class ToolResultReadToolTest {
 
     @Test
     void invoke_unknownId_wraps_ioException_as_toolException() {
-        assertThatThrownBy(() -> tool.invoke(
-                Map.of("id", java.util.UUID.randomUUID().toString()), CTX))
+        assertThatThrownBy(() ->
+                        tool.invoke(Map.of("id", java.util.UUID.randomUUID().toString()), CTX))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("not found");
     }

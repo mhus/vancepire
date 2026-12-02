@@ -40,8 +40,10 @@ public final class DocumentServiceDocRefs implements DocRefs {
 
     @Override
     public @Nullable String kindOf(String path) {
-        return documentService.findByPath(tenantId, projectId, path)
-                .map(DocumentDocument::getKind).orElse(null);
+        return documentService
+                .findByPath(tenantId, projectId, path)
+                .map(DocumentDocument::getKind)
+                .orElse(null);
     }
 
     @Override

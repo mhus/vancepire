@@ -56,8 +56,7 @@ class TrillianCharacterCatalogTest {
 
         catalog().generate(TENANT, PROJECT, new Random(1));
 
-        org.mockito.Mockito.verify(documentService)
-                .lookupCascade(TENANT, PROJECT, TrillianCharacterCatalog.PATH);
+        org.mockito.Mockito.verify(documentService).lookupCascade(TENANT, PROJECT, TrillianCharacterCatalog.PATH);
     }
 
     @Test
@@ -65,8 +64,7 @@ class TrillianCharacterCatalogTest {
         when(documentService.lookupCascade(anyString(), anyString(), anyString()))
                 .thenReturn(Optional.empty());
 
-        assertThat(catalog().generate(TENANT, PROJECT, new Random(1)))
-                .containsKeys("name", "gender", "character");
+        assertThat(catalog().generate(TENANT, PROJECT, new Random(1))).containsKeys("name", "gender", "character");
     }
 
     @Test
@@ -75,8 +73,7 @@ class TrillianCharacterCatalogTest {
         // Trillian that cannot be created.
         given("names: [ unclosed");
 
-        assertThat(catalog().generate(TENANT, PROJECT, new Random(1)))
-                .containsKeys("name", "gender", "character");
+        assertThat(catalog().generate(TENANT, PROJECT, new Random(1))).containsKeys("name", "gender", "character");
     }
 
     @Test
@@ -89,8 +86,7 @@ class TrillianCharacterCatalogTest {
                   - "Terse."
                 """);
 
-        assertThat(catalog().generate(TENANT, PROJECT, new Random(1)))
-                .containsEntry("name", "Ada");
+        assertThat(catalog().generate(TENANT, PROJECT, new Random(1))).containsEntry("name", "Ada");
     }
 
     @Test
@@ -110,8 +106,7 @@ class TrillianCharacterCatalogTest {
 
     private void given(String yaml) {
         when(documentService.lookupCascade(anyString(), anyString(), anyString()))
-                .thenReturn(Optional.of(new LookupResult(
-                        TrillianCharacterCatalog.PATH, yaml,
-                        LookupResult.Source.RESOURCE, null)));
+                .thenReturn(Optional.of(
+                        new LookupResult(TrillianCharacterCatalog.PATH, yaml, LookupResult.Source.RESOURCE, null)));
     }
 }

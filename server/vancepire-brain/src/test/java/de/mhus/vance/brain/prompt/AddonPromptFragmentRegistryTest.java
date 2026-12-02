@@ -36,9 +36,7 @@ class AddonPromptFragmentRegistryTest {
     void scan_picksUpTestFragmentsInAlphabeticalOrder() {
         List<AddonPromptFragment> fragments = registry.getFragments(TEST_ENGINE);
 
-        assertThat(fragments)
-                .extracting(AddonPromptFragment::addonId)
-                .containsExactly("aaa", "zzz");
+        assertThat(fragments).extracting(AddonPromptFragment::addonId).containsExactly("aaa", "zzz");
     }
 
     @Test
@@ -63,12 +61,9 @@ class AddonPromptFragmentRegistryTest {
         PromptTemplateRenderer renderer = new PromptTemplateRenderer();
         // Test fixtures: aaa.md = "A-Fragment for tier={{ tier }}.",
         //                zzz.md = "Z-Fragment, plain markdown."
-        String joined = registry.renderAndJoin(
-                TEST_ENGINE, Map.of("tier", "small"), renderer);
+        String joined = registry.renderAndJoin(TEST_ENGINE, Map.of("tier", "small"), renderer);
 
-        assertThat(joined)
-                .contains("A-Fragment for tier=small.")
-                .contains("Z-Fragment, plain markdown.");
+        assertThat(joined).contains("A-Fragment for tier=small.").contains("Z-Fragment, plain markdown.");
         int aIdx = joined.indexOf("A-Fragment");
         int zIdx = joined.indexOf("Z-Fragment");
         assertThat(aIdx).isLessThan(zIdx);
@@ -88,9 +83,7 @@ class AddonPromptFragmentRegistryTest {
 
         assertThat(aaa.engine()).isEqualTo(TEST_ENGINE);
         assertThat(aaa.addonId()).isEqualTo("aaa");
-        assertThat(aaa.sourcePath())
-                .endsWith("vance-defaults/_vance/prompts/"
-                        + TEST_ENGINE + "/aaa.md");
+        assertThat(aaa.sourcePath()).endsWith("vance-defaults/_vance/prompts/" + TEST_ENGINE + "/aaa.md");
         assertThat(aaa.template()).contains("A-Fragment");
     }
 }

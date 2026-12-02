@@ -1,6 +1,5 @@
 package de.mhus.vance.brain.thinkengine;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -36,12 +35,23 @@ import org.springframework.beans.factory.ObjectProvider;
 @ExtendWith(MockitoExtension.class)
 class ProcessEventEmitterTest {
 
-    @Mock private ThinkProcessService thinkProcessService;
-    @Mock private LaneScheduler laneScheduler;
-    @Mock private ObjectProvider<ThinkEngineService> thinkEngineServiceProvider;
-    @Mock private ThinkEngineService thinkEngineService;
-    @Mock private ProgressEmitter progressEmitter;
-    @Mock private ObjectProvider<EngineMessageRouter> messageRouterProvider;
+    @Mock
+    private ThinkProcessService thinkProcessService;
+
+    @Mock
+    private LaneScheduler laneScheduler;
+
+    @Mock
+    private ObjectProvider<ThinkEngineService> thinkEngineServiceProvider;
+
+    @Mock
+    private ThinkEngineService thinkEngineService;
+
+    @Mock
+    private ProgressEmitter progressEmitter;
+
+    @Mock
+    private ObjectProvider<EngineMessageRouter> messageRouterProvider;
 
     private ProcessEventEmitter emitter;
     private ThinkProcessDocument process;
@@ -49,8 +59,7 @@ class ProcessEventEmitterTest {
     @BeforeEach
     void setUp() {
         emitter = new ProcessEventEmitter(
-                thinkProcessService, laneScheduler, thinkEngineServiceProvider,
-                progressEmitter, messageRouterProvider);
+                thinkProcessService, laneScheduler, thinkEngineServiceProvider, progressEmitter, messageRouterProvider);
         process = ThinkProcessDocument.builder()
                 .id("proc-1")
                 .name("chat")
@@ -63,24 +72,21 @@ class ProcessEventEmitterTest {
         when(thinkProcessService.findById("proc-1")).thenReturn(Optional.of(process));
         when(thinkEngineServiceProvider.getObject()).thenReturn(thinkEngineService);
         doThrow(new NoClassDefFoundError("com/example/Gone"))
-                .when(thinkEngineService).runTurn(process);
+                .when(thinkEngineService)
+                .runTurn(process);
 
-        assertThatThrownBy(() -> emitter.runTurnNow("proc-1"))
-                .isInstanceOf(NoClassDefFoundError.class);
+        assertThatThrownBy(() -> emitter.runTurnNow("proc-1")).isInstanceOf(NoClassDefFoundError.class);
     }
 
     @Test
     void runTurnNow_engineThrowsError_stillEmitsTurnEnd() {
         when(thinkProcessService.findById("proc-1")).thenReturn(Optional.of(process));
         when(thinkEngineServiceProvider.getObject()).thenReturn(thinkEngineService);
-        doThrow(new IllegalStateException("boom"))
-                .when(thinkEngineService).runTurn(process);
+        doThrow(new IllegalStateException("boom")).when(thinkEngineService).runTurn(process);
 
-        assertThatThrownBy(() -> emitter.runTurnNow("proc-1"))
-                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> emitter.runTurnNow("proc-1")).isInstanceOf(IllegalStateException.class);
 
-        verify(progressEmitter).emitStatus(
-                eq(process), eq(StatusTag.ENGINE_TURN_END), any());
+        verify(progressEmitter).emitStatus(eq(process), eq(StatusTag.ENGINE_TURN_END), any());
     }
 
     @Test

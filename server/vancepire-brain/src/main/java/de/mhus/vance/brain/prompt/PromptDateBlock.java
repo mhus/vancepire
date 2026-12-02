@@ -46,7 +46,11 @@ public final class PromptDateBlock {
 
     private PromptDateBlock() {}
 
-    public enum Granularity { NONE, DAY, HOUR }
+    public enum Granularity {
+        NONE,
+        DAY,
+        HOUR
+    }
 
     /** Recipe-param key engines read to drive the date-injection. */
     public static final String RECIPE_PARAM = "promptDateGranularity";
@@ -96,18 +100,20 @@ public final class PromptDateBlock {
     public static String render(Granularity granularity, Clock clock) {
         if (granularity == Granularity.NONE) return "";
         ZonedDateTime now = ZonedDateTime.now(clock);
-        String body = switch (granularity) {
-            case DAY -> now.format(DAY_FORMAT);
-            // Hour-precision needs a zone tag — "14h" alone is
-            // meaningless to the LLM if the wall clock isn't pinned to
-            // a frame of reference. Offset is the cheapest unambiguous
-            // form (LLMs read ISO-8601 fluently); we display "Z" as
-            // "UTC" because the bare "Z" reads as a typo in prose.
-            case HOUR -> now.format(DAY_FORMAT)
-                    + " " + String.format(Locale.ROOT, "%02dh", now.getHour())
-                    + " " + zoneLabel(now);
-            case NONE -> "";
-        };
+        String body =
+                switch (granularity) {
+                    case DAY -> now.format(DAY_FORMAT);
+                    // Hour-precision needs a zone tag — "14h" alone is
+                    // meaningless to the LLM if the wall clock isn't pinned to
+                    // a frame of reference. Offset is the cheapest unambiguous
+                    // form (LLMs read ISO-8601 fluently); we display "Z" as
+                    // "UTC" because the bare "Z" reads as a typo in prose.
+                    case HOUR ->
+                        now.format(DAY_FORMAT)
+                                + " " + String.format(Locale.ROOT, "%02dh", now.getHour())
+                                + " " + zoneLabel(now);
+                    case NONE -> "";
+                };
         return "Current date: " + body;
     }
 
@@ -124,9 +130,7 @@ public final class PromptDateBlock {
      * didn't opt in or when the rendered body is blank.
      */
     public static void appendDynamicMessage(
-            List<ChatMessage> messages,
-            ThinkProcessDocument process,
-            @Nullable ModelSize tier) {
+            List<ChatMessage> messages, ThinkProcessDocument process, @Nullable ModelSize tier) {
         appendDynamicMessage(messages, process, tier, ZoneId.systemDefault());
     }
 
@@ -140,10 +144,7 @@ public final class PromptDateBlock {
      * which lifts the session→userId→zone resolution for you.
      */
     public static void appendDynamicMessage(
-            List<ChatMessage> messages,
-            ThinkProcessDocument process,
-            @Nullable ModelSize tier,
-            ZoneId zone) {
+            List<ChatMessage> messages, ThinkProcessDocument process, @Nullable ModelSize tier, ZoneId zone) {
         Map<String, Object> params = process == null ? null : process.getEngineParams();
         Object raw = params == null ? null : params.get(RECIPE_PARAM);
         String paramValue = raw instanceof String s ? s : null;

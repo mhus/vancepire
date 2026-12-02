@@ -28,10 +28,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "rag_chunks")
 @CompoundIndexes({
-        @CompoundIndex(name = "tenant_rag_idx",
-                def = "{ 'tenantId': 1, 'ragId': 1 }"),
-        @CompoundIndex(name = "tenant_rag_source_idx",
-                def = "{ 'tenantId': 1, 'ragId': 1, 'sourceRef': 1 }")
+    @CompoundIndex(name = "tenant_rag_idx", def = "{ 'tenantId': 1, 'ragId': 1 }"),
+    @CompoundIndex(name = "tenant_rag_source_idx", def = "{ 'tenantId': 1, 'ragId': 1, 'sourceRef': 1 }")
 })
 @Data
 @Builder

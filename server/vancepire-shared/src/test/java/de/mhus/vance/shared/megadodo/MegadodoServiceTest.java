@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -44,16 +44,21 @@ class MegadodoServiceTest {
         // Real cache over a mocked settings service: the retention lookup goes
         // through it in production, and the parsing / fallback behaviour these
         // tests assert now lives there. A mocked cache would assert nothing.
-        service = new MegadodoService(
-                mongoTemplate, new RetentionSettingCache(settingService), 90);
+        service = new MegadodoService(mongoTemplate, new RetentionSettingCache(settingService), 90);
     }
 
     // ──── Emitting ───────────────────────────────────────────────────
 
     @Test
     void schedulerRunFailed_isAnErrorRowCarryingTheCause() {
-        service.schedulerRunFinished(TENANT, PROJECT, "nightly", "run_1",
-                /*success*/ false, "cleanup.js line 14: todo is not defined", "_vance/logs/x.md");
+        service.schedulerRunFinished(
+                TENANT,
+                PROJECT,
+                "nightly",
+                "run_1",
+                /*success*/ false,
+                "cleanup.js line 14: todo is not defined",
+                "_vance/logs/x.md");
 
         MegadodoEventDocument saved = captureInsert();
         assertThat(saved.getSeverity()).isEqualTo(MegadodoSeverity.ERROR);
@@ -88,8 +93,7 @@ class MegadodoServiceTest {
 
     @Test
     void longMessage_isTruncatedRatherThanStored() {
-        service.schedulerRunFinished(TENANT, PROJECT, "nightly", "run_1",
-                false, "x".repeat(5000), null);
+        service.schedulerRunFinished(TENANT, PROJECT, "nightly", "run_1", false, "x".repeat(5000), null);
 
         String message = captureInsert().getMessage();
         assertThat(message).hasSize(MegadodoService.MAX_MESSAGE_CHARS);
@@ -100,8 +104,8 @@ class MegadodoServiceTest {
     void settingChange_neverRecordsTheValue() {
         // A key that looks harmless today holds a token tomorrow, and a feed
         // row is far easier to read than the settings collection.
-        service.settingChanged(TENANT, PROJECT, "project", PROJECT,
-                "ai.provider.openai.apiKey", /*encrypted*/ true, "marvin");
+        service.settingChanged(
+                TENANT, PROJECT, "project", PROJECT, "ai.provider.openai.apiKey", /*encrypted*/ true, "marvin");
 
         MegadodoEventDocument saved = captureInsert();
         assertThat(saved.getMessage()).contains("ai.provider.openai.apiKey");
@@ -114,8 +118,8 @@ class MegadodoServiceTest {
 
     @Test
     void settingChange_tenantScoped_hasNoProject() {
-        service.settingChanged(TENANT, /*projectId*/ null, "tenant", TENANT,
-                "chat.language", /*encrypted*/ false, null);
+        service.settingChanged(
+                TENANT, /*projectId*/ null, "tenant", TENANT, "chat.language", /*encrypted*/ false, null);
 
         MegadodoEventDocument saved = captureInsert();
         assertThat(saved.getProjectId()).isNull();
@@ -137,8 +141,7 @@ class MegadodoServiceTest {
 
     @Test
     void retention_zeroMeansForever_soNoTtlAnchorIsWritten() {
-        when(settingService.getStringValueCascade(
-                eq(TENANT), any(), any(), eq(MegadodoService.SETTING_RETENTION_DAYS)))
+        when(settingService.getStringValueCascade(eq(TENANT), any(), any(), eq(MegadodoService.SETTING_RETENTION_DAYS)))
                 .thenReturn("0");
 
         service.userCreated(TENANT, "marvin", false);
@@ -148,8 +151,7 @@ class MegadodoServiceTest {
 
     @Test
     void retention_negativeMeansDoNotWriteAtAll() {
-        when(settingService.getStringValueCascade(
-                eq(TENANT), any(), any(), eq(MegadodoService.SETTING_RETENTION_DAYS)))
+        when(settingService.getStringValueCascade(eq(TENANT), any(), any(), eq(MegadodoService.SETTING_RETENTION_DAYS)))
                 .thenReturn("-1");
 
         service.userCreated(TENANT, "marvin", false);
@@ -159,8 +161,7 @@ class MegadodoServiceTest {
 
     @Test
     void retention_unparseableSettingFallsBackToTheDefault() {
-        when(settingService.getStringValueCascade(
-                eq(TENANT), any(), any(), eq(MegadodoService.SETTING_RETENTION_DAYS)))
+        when(settingService.getStringValueCascade(eq(TENANT), any(), any(), eq(MegadodoService.SETTING_RETENTION_DAYS)))
                 .thenReturn("soon");
 
         service.userCreated(TENANT, "marvin", false);
@@ -172,8 +173,7 @@ class MegadodoServiceTest {
 
     @Test
     void mongoFailure_isSwallowed_soDiagnosticsNeverBreakTheRun() {
-        doThrow(new RuntimeException("mongo down"))
-                .when(mongoTemplate).insert(any(MegadodoEventDocument.class));
+        doThrow(new RuntimeException("mongo down")).when(mongoTemplate).insert(any(MegadodoEventDocument.class));
 
         // No exception escapes to the scheduler that emitted this.
         service.schedulerRunStarted(TENANT, PROJECT, "nightly", "run_1", "marvin", null);
@@ -186,8 +186,7 @@ class MegadodoServiceTest {
         when(mongoTemplate.find(any(Query.class), eq(MegadodoEventDocument.class)))
                 .thenReturn(List.of(row("a"), row("b")));
 
-        MegadodoService.MegadodoPage page =
-                service.query(MegadodoQuery.ofProject(TENANT, PROJECT, 10));
+        MegadodoService.MegadodoPage page = service.query(MegadodoQuery.ofProject(TENANT, PROJECT, 10));
 
         assertThat(page.items()).hasSize(2);
         assertThat(page.nextCursor()).isNull();
@@ -200,8 +199,7 @@ class MegadodoServiceTest {
         when(mongoTemplate.find(any(Query.class), eq(MegadodoEventDocument.class)))
                 .thenReturn(List.of(row("a"), row("b"), row("c")));
 
-        MegadodoService.MegadodoPage page =
-                service.query(MegadodoQuery.ofProject(TENANT, PROJECT, 2));
+        MegadodoService.MegadodoPage page = service.query(MegadodoQuery.ofProject(TENANT, PROJECT, 2));
 
         assertThat(page.items()).hasSize(2);
         assertThat(page.nextCursor()).isNotBlank();
@@ -228,8 +226,7 @@ class MegadodoServiceTest {
     // ──── helpers ────────────────────────────────────────────────────
 
     private MegadodoEventDocument captureInsert() {
-        ArgumentCaptor<MegadodoEventDocument> captor =
-                ArgumentCaptor.forClass(MegadodoEventDocument.class);
+        ArgumentCaptor<MegadodoEventDocument> captor = ArgumentCaptor.forClass(MegadodoEventDocument.class);
         verify(mongoTemplate).insert(captor.capture());
         return captor.getValue();
     }

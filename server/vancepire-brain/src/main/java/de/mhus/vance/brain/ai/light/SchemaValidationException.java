@@ -16,10 +16,7 @@ public class SchemaValidationException extends LightLlmException {
     private final @Nullable Object lastInvalidValue;
     private final @Nullable String lastError;
 
-    public SchemaValidationException(
-            int attempts,
-            @Nullable Object lastInvalidValue,
-            @Nullable String lastError) {
+    public SchemaValidationException(int attempts, @Nullable Object lastInvalidValue, @Nullable String lastError) {
         super("Schema not satisfied after " + attempts
                 + " attempt(s); last error: "
                 + (lastError == null ? "(none)" : lastError));

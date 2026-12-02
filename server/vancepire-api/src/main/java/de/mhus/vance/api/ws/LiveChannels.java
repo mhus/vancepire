@@ -28,6 +28,5 @@ public final class LiveChannels {
      */
     public static final String CLIENTS = "clients";
 
-    private LiveChannels() {
-    }
+    private LiveChannels() {}
 }

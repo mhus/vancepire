@@ -55,15 +55,13 @@ public class AttachmentUploadService {
             return List.of();
         }
         if (projectId == null || projectId.isBlank()) {
-            throw new IllegalStateException(
-                    "no project bound to this session — cannot upload attachments");
+            throw new IllegalStateException("no project bound to this session — cannot upload attachments");
         }
         BrainRestClientService rest = restProvider.getIfAvailable();
         if (rest == null) {
             throw new IllegalStateException("no connection to the brain");
         }
-        String path = "/brain/" + config.getAuth().getTenant()
-                + "/documents/upload?projectId=" + urlEncode(projectId);
+        String path = "/brain/" + config.getAuth().getTenant() + "/documents/upload?projectId=" + urlEncode(projectId);
         List<AttachmentRef> refs = new ArrayList<>(files.size());
         for (Path file : files) {
             refs.add(uploadOne(rest, path, file));
@@ -77,12 +75,10 @@ public class AttachmentUploadService {
         try {
             doc = rest.postMultipartFile(url, file, "file", DocumentDto.class, "path", target);
         } catch (Exception e) {
-            throw new IllegalStateException(
-                    "upload failed for " + fileName(file) + ": " + e.getMessage(), e);
+            throw new IllegalStateException("upload failed for " + fileName(file) + ": " + e.getMessage(), e);
         }
         if (doc == null || doc.getId() == null || doc.getId().isBlank()) {
-            throw new IllegalStateException(
-                    "upload of " + fileName(file) + " returned no document id");
+            throw new IllegalStateException("upload of " + fileName(file) + " returned no document id");
         }
         log.debug("attachment uploaded: {} → {} (id={})", file, doc.getPath(), doc.getId());
         return new AttachmentRef(doc.getId());

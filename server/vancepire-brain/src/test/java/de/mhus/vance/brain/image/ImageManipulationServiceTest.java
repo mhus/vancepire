@@ -61,14 +61,13 @@ class ImageManipulationServiceTest {
                 .thenReturn(de.mhus.vance.shared.permission.WriteActor.SYSTEM);
 
         when(settingService.getBooleanValueCascade(
-                anyString(), any(), any(), eq(ImageManipulationService.SETTING_ENABLED), anyBoolean()))
+                        anyString(), any(), any(), eq(ImageManipulationService.SETTING_ENABLED), anyBoolean()))
                 .thenReturn(true);
         when(settingService.getStringValueCascade(anyString(), any(), any(), anyString()))
                 .thenReturn(null);
 
         service = new ImageManipulationService(
-                documentService, settingService, progressEmitter,
-                thinkProcessService, metricService, contextFactory);
+                documentService, settingService, progressEmitter, thinkProcessService, metricService, contextFactory);
 
         redPng40x40 = renderSolidPng(40, 40, Color.RED);
     }
@@ -84,11 +83,18 @@ class ImageManipulationServiceTest {
 
         ArgumentCaptor<byte[]> bytesCap = ArgumentCaptor.forClass(byte[].class);
         ArgumentCaptor<String> pathCap = ArgumentCaptor.forClass(String.class);
-        verify(documentService).createOrReplaceBinary(
-                eq("acme"), eq("p1"), pathCap.capture(),
-                bytesCap.capture(), eq("image/png"),
-                any(), any(), any(), eq("alice"),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(documentService)
+                .createOrReplaceBinary(
+                        eq("acme"),
+                        eq("p1"),
+                        pathCap.capture(),
+                        bytesCap.capture(),
+                        eq("image/png"),
+                        any(),
+                        any(),
+                        any(),
+                        eq("alice"),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
         // Security regression (code-review-2): the write actor is built from the
         // acting user + target path, not the hardcoded WriteActor.SYSTEM.
         verify(contextFactory).writeActor(eq("acme"), eq("alice"), eq("images/cat.png"));
@@ -116,18 +122,31 @@ class ImageManipulationServiceTest {
         stubCreateOrReplaceBinaryEcho();
 
         CropRequest request = CropRequest.builder()
-                .tenantId("acme").userId("alice").projectId("p1").processId("proc-1")
+                .tenantId("acme")
+                .userId("alice")
+                .projectId("p1")
+                .processId("proc-1")
                 .path(source.getPath())
                 .targetPath("images/cat-crop.png")
-                .x(0).y(0).width(15).height(15)
+                .x(0)
+                .y(0)
+                .width(15)
+                .height(15)
                 .build();
         service.crop(request);
 
-        verify(documentService).createOrReplaceBinary(
-                eq("acme"), eq("p1"), eq("images/cat-crop.png"),
-                any(byte[].class), eq("image/png"),
-                any(), any(), any(), eq("alice"),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(documentService)
+                .createOrReplaceBinary(
+                        eq("acme"),
+                        eq("p1"),
+                        eq("images/cat-crop.png"),
+                        any(byte[].class),
+                        eq("image/png"),
+                        any(),
+                        any(),
+                        any(),
+                        eq("alice"),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
     }
 
     @Test
@@ -141,9 +160,18 @@ class ImageManipulationServiceTest {
                 .extracting(e -> ((ImageManipulationException) e).getReason())
                 .isEqualTo(ImageManipulationException.Reason.PARAMETER_INVALID);
 
-        verify(documentService, never()).createOrReplaceBinary(
-                any(), any(), any(), any(byte[].class), any(), any(), any(), any(), any(),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(documentService, never())
+                .createOrReplaceBinary(
+                        any(),
+                        any(),
+                        any(),
+                        any(byte[].class),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
     }
 
     @Test
@@ -156,8 +184,7 @@ class ImageManipulationServiceTest {
 
     @Test
     void crop_source_not_found_when_document_missing() {
-        when(documentService.findByPath("acme", "p1", "images/missing.png"))
-                .thenReturn(Optional.empty());
+        when(documentService.findByPath("acme", "p1", "images/missing.png")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.crop(cropOf("images/missing.png", 0, 0, 5, 5)))
                 .isInstanceOf(ImageManipulationException.class)
@@ -190,7 +217,7 @@ class ImageManipulationServiceTest {
     @Test
     void crop_disabled_when_setting_off() {
         when(settingService.getBooleanValueCascade(
-                anyString(), any(), any(), eq(ImageManipulationService.SETTING_ENABLED), anyBoolean()))
+                        anyString(), any(), any(), eq(ImageManipulationService.SETTING_ENABLED), anyBoolean()))
                 .thenReturn(false);
 
         assertThatThrownBy(() -> service.crop(cropOf("images/cat.png", 0, 0, 5, 5)))
@@ -202,7 +229,7 @@ class ImageManipulationServiceTest {
     @Test
     void crop_limit_exceeded_when_input_too_large() {
         when(settingService.getStringValueCascade(
-                anyString(), any(), any(), eq(ImageManipulationService.SETTING_MAX_INPUT_BYTES)))
+                        anyString(), any(), any(), eq(ImageManipulationService.SETTING_MAX_INPUT_BYTES)))
                 .thenReturn("100");
 
         DocumentDocument big = imageDoc("images/big.png", "image/png", redPng40x40.length);
@@ -224,19 +251,31 @@ class ImageManipulationServiceTest {
         stubCreateOrReplaceBinaryEcho();
 
         ImageOpResult result = service.resize(ResizeRequest.builder()
-                .tenantId("acme").userId("alice").projectId("p1").processId("proc-1")
+                .tenantId("acme")
+                .userId("alice")
+                .projectId("p1")
+                .processId("proc-1")
                 .path(source.getPath())
-                .mode(ResizeMode.EXACT).width(80).height(20)
+                .mode(ResizeMode.EXACT)
+                .width(80)
+                .height(20)
                 .build());
 
         assertThat(result.width()).isEqualTo(80);
         assertThat(result.height()).isEqualTo(20);
         ArgumentCaptor<byte[]> bytes = ArgumentCaptor.forClass(byte[].class);
-        verify(documentService).createOrReplaceBinary(
-                eq("acme"), eq("p1"), eq("images/cat.png"),
-                bytes.capture(), eq("image/png"),
-                any(), any(), any(), any(),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(documentService)
+                .createOrReplaceBinary(
+                        eq("acme"),
+                        eq("p1"),
+                        eq("images/cat.png"),
+                        bytes.capture(),
+                        eq("image/png"),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
         ImmutableImage rt = decodePngOrFail(bytes.getValue());
         assertThat(rt.width).isEqualTo(80);
         assertThat(rt.height).isEqualTo(20);
@@ -248,9 +287,12 @@ class ImageManipulationServiceTest {
         stubFindByPath(source.getPath(), source);
 
         assertThatThrownBy(() -> service.resize(ResizeRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
-                .mode(ResizeMode.EXACT).width(100)
-                .build()))
+                        .tenantId("acme")
+                        .projectId("p1")
+                        .path(source.getPath())
+                        .mode(ResizeMode.EXACT)
+                        .width(100)
+                        .build()))
                 .isInstanceOf(ImageManipulationException.class)
                 .extracting(e -> ((ImageManipulationException) e).getReason())
                 .isEqualTo(ImageManipulationException.Reason.PARAMETER_INVALID);
@@ -264,8 +306,11 @@ class ImageManipulationServiceTest {
         stubCreateOrReplaceBinaryEcho();
 
         ImageOpResult result = service.resize(ResizeRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
-                .mode(ResizeMode.WIDTH).width(20)
+                .tenantId("acme")
+                .projectId("p1")
+                .path(source.getPath())
+                .mode(ResizeMode.WIDTH)
+                .width(20)
                 .build());
 
         // Source is 40x40, target width=20 → height should be 20 (preserves 1:1).
@@ -276,17 +321,20 @@ class ImageManipulationServiceTest {
     @Test
     void resize_rejects_when_target_dimension_exceeds_limit() {
         when(settingService.getStringValueCascade(
-                anyString(), any(), any(),
-                eq(ImageManipulationService.SETTING_MAX_OUTPUT_DIMENSION)))
+                        anyString(), any(), any(), eq(ImageManipulationService.SETTING_MAX_OUTPUT_DIMENSION)))
                 .thenReturn("50");
         DocumentDocument source = imageDoc("images/cat.png", "image/png", redPng40x40.length);
         stubFindByPath(source.getPath(), source);
         stubLoadContent(source, redPng40x40);
 
         assertThatThrownBy(() -> service.resize(ResizeRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
-                .mode(ResizeMode.EXACT).width(100).height(100)
-                .build()))
+                        .tenantId("acme")
+                        .projectId("p1")
+                        .path(source.getPath())
+                        .mode(ResizeMode.EXACT)
+                        .width(100)
+                        .height(100)
+                        .build()))
                 .isInstanceOf(ImageManipulationException.class)
                 .extracting(e -> ((ImageManipulationException) e).getReason())
                 .isEqualTo(ImageManipulationException.Reason.LIMIT_EXCEEDED);
@@ -306,7 +354,9 @@ class ImageManipulationServiceTest {
         stubCreateOrReplaceBinaryEcho();
 
         ImageOpResult result = service.rotate(RotateRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
+                .tenantId("acme")
+                .projectId("p1")
+                .path(source.getPath())
                 .degrees(90)
                 .build());
 
@@ -326,7 +376,9 @@ class ImageManipulationServiceTest {
         stubCreateOrReplaceBinaryEcho();
 
         ImageOpResult result = service.flip(FlipRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
+                .tenantId("acme")
+                .projectId("p1")
+                .path(source.getPath())
                 .axis(FlipAxis.HORIZONTAL)
                 .build());
 
@@ -340,8 +392,10 @@ class ImageManipulationServiceTest {
         stubFindByPath(source.getPath(), source);
 
         assertThatThrownBy(() -> service.flip(FlipRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
-                .build()))
+                        .tenantId("acme")
+                        .projectId("p1")
+                        .path(source.getPath())
+                        .build()))
                 .isInstanceOf(ImageManipulationException.class)
                 .extracting(e -> ((ImageManipulationException) e).getReason())
                 .isEqualTo(ImageManipulationException.Reason.PARAMETER_INVALID);
@@ -355,8 +409,10 @@ class ImageManipulationServiceTest {
         stubFindByPath(source.getPath(), source);
 
         assertThatThrownBy(() -> service.adjust(AdjustRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
-                .build()))
+                        .tenantId("acme")
+                        .projectId("p1")
+                        .path(source.getPath())
+                        .build()))
                 .isInstanceOf(ImageManipulationException.class)
                 .extracting(e -> ((ImageManipulationException) e).getReason())
                 .isEqualTo(ImageManipulationException.Reason.PARAMETER_INVALID);
@@ -368,9 +424,11 @@ class ImageManipulationServiceTest {
         stubFindByPath(source.getPath(), source);
 
         assertThatThrownBy(() -> service.adjust(AdjustRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
-                .brightness(2.5)
-                .build()))
+                        .tenantId("acme")
+                        .projectId("p1")
+                        .path(source.getPath())
+                        .brightness(2.5)
+                        .build()))
                 .isInstanceOf(ImageManipulationException.class)
                 .extracting(e -> ((ImageManipulationException) e).getReason())
                 .isEqualTo(ImageManipulationException.Reason.PARAMETER_INVALID);
@@ -384,15 +442,24 @@ class ImageManipulationServiceTest {
         stubCreateOrReplaceBinaryEcho();
 
         service.adjust(AdjustRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
+                .tenantId("acme")
+                .projectId("p1")
+                .path(source.getPath())
                 .brightness(0.2)
                 .build());
 
-        verify(documentService).createOrReplaceBinary(
-                eq("acme"), eq("p1"), eq("images/cat.png"),
-                any(byte[].class), eq("image/png"),
-                any(), any(), any(), any(),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(documentService)
+                .createOrReplaceBinary(
+                        eq("acme"),
+                        eq("p1"),
+                        eq("images/cat.png"),
+                        any(byte[].class),
+                        eq("image/png"),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
     }
 
     // ─────────────────── Filter ───────────────────
@@ -405,7 +472,9 @@ class ImageManipulationServiceTest {
         stubCreateOrReplaceBinaryEcho();
 
         ImageOpResult result = service.filter(FilterRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
+                .tenantId("acme")
+                .projectId("p1")
+                .path(source.getPath())
                 .filter(FilterName.GRAYSCALE)
                 .build());
 
@@ -420,10 +489,12 @@ class ImageManipulationServiceTest {
         stubLoadContent(source, redPng40x40);
 
         assertThatThrownBy(() -> service.filter(FilterRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
-                .filter(FilterName.BLUR_GAUSSIAN)
-                .param("radius", 100)
-                .build()))
+                        .tenantId("acme")
+                        .projectId("p1")
+                        .path(source.getPath())
+                        .filter(FilterName.BLUR_GAUSSIAN)
+                        .param("radius", 100)
+                        .build()))
                 .isInstanceOf(ImageManipulationException.class)
                 .extracting(e -> ((ImageManipulationException) e).getReason())
                 .isEqualTo(ImageManipulationException.Reason.PARAMETER_INVALID);
@@ -441,16 +512,25 @@ class ImageManipulationServiceTest {
         stubCreateOrReplaceBinaryEcho();
 
         ImageOpResult result = service.autoEnhance(AutoEnhanceRequest.builder()
-                .tenantId("acme").projectId("p1").path(source.getPath())
+                .tenantId("acme")
+                .projectId("p1")
+                .path(source.getPath())
                 .build());
 
         assertThat(result.width()).isEqualTo(40);
         assertThat(result.height()).isEqualTo(40);
-        verify(documentService).createOrReplaceBinary(
-                eq("acme"), eq("p1"), eq("images/flat.png"),
-                any(byte[].class), eq("image/png"),
-                any(), any(), any(), any(),
-                any(de.mhus.vance.shared.permission.WriteActor.class));
+        verify(documentService)
+                .createOrReplaceBinary(
+                        eq("acme"),
+                        eq("p1"),
+                        eq("images/flat.png"),
+                        any(byte[].class),
+                        eq("image/png"),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(de.mhus.vance.shared.permission.WriteActor.class));
     }
 
     // ─────────────────── Helpers ───────────────────
@@ -462,7 +542,10 @@ class ImageManipulationServiceTest {
                 .projectId("p1")
                 .processId("proc-1")
                 .path(path)
-                .x(x).y(y).width(w).height(h)
+                .x(x)
+                .y(y)
+                .width(w)
+                .height(h)
                 .build();
     }
 
@@ -477,24 +560,29 @@ class ImageManipulationServiceTest {
     }
 
     private void stubFindByPath(String path, DocumentDocument doc) {
-        when(documentService.findByPath("acme", "p1", path))
-                .thenReturn(Optional.of(doc));
+        when(documentService.findByPath("acme", "p1", path)).thenReturn(Optional.of(doc));
     }
 
     private void stubFindByPathEmpty(String path) {
-        when(documentService.findByPath("acme", "p1", path))
-                .thenReturn(Optional.empty());
+        when(documentService.findByPath("acme", "p1", path)).thenReturn(Optional.empty());
     }
 
     private void stubLoadContent(DocumentDocument source, byte[] bytes) {
-        when(documentService.loadContent(source))
-                .thenReturn(new ByteArrayInputStream(bytes));
+        when(documentService.loadContent(source)).thenReturn(new ByteArrayInputStream(bytes));
     }
 
     private void stubCreateOrReplaceBinaryEcho() {
         when(documentService.createOrReplaceBinary(
-                any(), any(), any(), any(byte[].class), any(), any(), any(), any(), any(),
-                any(de.mhus.vance.shared.permission.WriteActor.class)))
+                        any(),
+                        any(),
+                        any(),
+                        any(byte[].class),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(de.mhus.vance.shared.permission.WriteActor.class)))
                 .thenAnswer(inv -> {
                     String path = inv.getArgument(2);
                     byte[] bytes = inv.getArgument(3);

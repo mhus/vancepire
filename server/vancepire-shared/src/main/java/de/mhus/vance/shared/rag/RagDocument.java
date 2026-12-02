@@ -24,9 +24,10 @@ import org.springframework.data.mongodb.core.mapping.Document;
  */
 @Document(collection = "rags")
 @CompoundIndexes({
-        @CompoundIndex(name = "tenant_project_name_idx",
-                def = "{ 'tenantId': 1, 'projectId': 1, 'name': 1 }",
-                unique = true)
+    @CompoundIndex(
+            name = "tenant_project_name_idx",
+            def = "{ 'tenantId': 1, 'projectId': 1, 'name': 1 }",
+            unique = true)
 })
 @Data
 @Builder

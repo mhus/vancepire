@@ -1,7 +1,6 @@
 package de.mhus.vance.brain.tools.inbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -16,7 +15,6 @@ import de.mhus.vance.shared.inbox.MaximegalonDocument;
 import de.mhus.vance.shared.inbox.MaximegalonService;
 import de.mhus.vance.shared.permission.PermissionService;
 import de.mhus.vance.shared.permission.SecurityContext;
-import de.mhus.vance.toolpack.ToolException;
 import de.mhus.vance.toolpack.ToolInvocationContext;
 import java.util.Map;
 import java.util.Optional;
@@ -47,8 +45,7 @@ class InboxArchiveToolTest {
         when(contextFactory.forToolSubject(any(), any()))
                 .thenReturn(SecurityContext.user(OWNER, TENANT, java.util.List.of()));
         when(permissionService.check(any(), any(), any())).thenReturn(true);
-        tool = new InboxArchiveTool(threads,
-                new InboxToolSupport(threads, permissionService, contextFactory, authz));
+        tool = new InboxArchiveTool(threads, new InboxToolSupport(threads, permissionService, contextFactory, authz));
     }
 
     private static ToolInvocationContext ctx() {
@@ -60,7 +57,8 @@ class InboxArchiveToolTest {
 
     private MaximegalonDocument given(MaximegalonStatus status, boolean requiresAction) {
         MaximegalonDocument doc = MaximegalonDocument.builder()
-                .id("t1").tenantId(TENANT)
+                .id("t1")
+                .tenantId(TENANT)
                 .type(MaximegalonType.APPROVAL)
                 .status(status)
                 .assignedToUserId(OWNER)
@@ -78,8 +76,7 @@ class InboxArchiveToolTest {
         Map<String, Object> out = tool.invoke(Map.of("threadIds", java.util.List.of("t1")), ctx());
 
         assertThat((java.util.List<?>) out.get("archived")).isEmpty();
-        assertThat(out.get("skipped").toString())
-                .contains("open request").contains("add a contribution");
+        assertThat(out.get("skipped").toString()).contains("open request").contains("add a contribution");
         verify(threads, never()).archive(any(), any(), any());
     }
 
@@ -87,7 +84,10 @@ class InboxArchiveToolTest {
     void archive_settledThread_goesThrough() {
         MaximegalonDocument doc = given(MaximegalonStatus.ANSWERED, true);
         MaximegalonDocument archived = MaximegalonDocument.builder()
-                .id("t1").tenantId(TENANT).status(MaximegalonStatus.ARCHIVED).build();
+                .id("t1")
+                .tenantId(TENANT)
+                .status(MaximegalonStatus.ARCHIVED)
+                .build();
         when(threads.archive(TENANT, "t1", OWNER)).thenReturn(Optional.of(archived));
 
         Map<String, Object> out = tool.invoke(Map.of("threadIds", java.util.List.of("t1")), ctx());
@@ -102,10 +102,14 @@ class InboxArchiveToolTest {
         // requiresAction is the discriminator, not status: an OUTPUT_* item sits
         // PENDING until read and blocks nobody.
         given(MaximegalonStatus.PENDING, false);
-        when(threads.archive(TENANT, "t1", OWNER)).thenReturn(Optional.of(
-                MaximegalonDocument.builder().id("t1").status(MaximegalonStatus.ARCHIVED).build()));
+        when(threads.archive(TENANT, "t1", OWNER))
+                .thenReturn(Optional.of(MaximegalonDocument.builder()
+                        .id("t1")
+                        .status(MaximegalonStatus.ARCHIVED)
+                        .build()));
 
-        assertThat(tool.invoke(Map.of("threadIds", java.util.List.of("t1")), ctx()).get("archived"))
+        assertThat(tool.invoke(Map.of("threadIds", java.util.List.of("t1")), ctx())
+                        .get("archived"))
                 .isEqualTo(java.util.List.of("t1"));
     }
 
@@ -117,8 +121,7 @@ class InboxArchiveToolTest {
         Map<String, Object> out = tool.invoke(Map.of("threadIds", java.util.List.of("t1")), ctx());
 
         assertThat((java.util.List<?>) out.get("archived")).isEmpty();
-        assertThat(out.get("skipped").toString())
-                .contains("may read").contains("not settle it");
+        assertThat(out.get("skipped").toString()).contains("may read").contains("not settle it");
     }
 
     @Test

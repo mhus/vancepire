@@ -18,10 +18,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
 class ConversationAuditServiceTest {
 
     @TempDir
@@ -35,8 +31,7 @@ class ConversationAuditServiceTest {
 
     private SessionService sessionsWith(String sessionId, String projectId) {
         SessionService mock = mock(SessionService.class);
-        when(mock.current()).thenReturn(new SessionService.BoundSession(
-                sessionId, projectId, null, null));
+        when(mock.current()).thenReturn(new SessionService.BoundSession(sessionId, projectId, null, null));
         return mock;
     }
 
@@ -56,8 +51,7 @@ class ConversationAuditServiceTest {
         FootConfig config = new FootConfig();
         config.getConversationCapture().setEnabled(false);
         SessionService sessions = sessionsWith("sess-123", "proj-1");
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions);
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions);
 
         svc.append(msg(ChatRole.USER, "hello", "arthur"));
 
@@ -70,8 +64,7 @@ class ConversationAuditServiceTest {
         config.getConversationCapture().setEnabled(true);
         SessionService sessions = mock(SessionService.class);
         when(sessions.current()).thenReturn(null);
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions);
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions);
 
         svc.append(msg(ChatRole.USER, "hello", "arthur"));
 
@@ -83,10 +76,8 @@ class ConversationAuditServiceTest {
         FootConfig config = new FootConfig();
         config.getConversationCapture().setEnabled(true);
         SessionService sessions = sessionsWith("sess-123", "proj-1");
-        Clock fixedClock = Clock.fixed(
-                Instant.parse("2026-08-03T10:30:00Z"), ZoneId.systemDefault());
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions, fixedClock);
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-08-03T10:30:00Z"), ZoneId.systemDefault());
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions, fixedClock);
 
         svc.append(msg(ChatRole.USER, "what is 2+2?", "arthur"));
         svc.append(msg(ChatRole.ASSISTANT, "4", "arthur"));
@@ -112,10 +103,8 @@ class ConversationAuditServiceTest {
         FootConfig config = new FootConfig();
         config.getConversationCapture().setEnabled(true);
         SessionService sessions = sessionsWith("sess-456", "proj-1");
-        Clock fixedClock = Clock.fixed(
-                Instant.parse("2026-12-15T08:00:00Z"), ZoneId.systemDefault());
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions, fixedClock);
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-12-15T08:00:00Z"), ZoneId.systemDefault());
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions, fixedClock);
 
         svc.append(msg(ChatRole.USER, "winter", "arthur"));
 
@@ -129,8 +118,7 @@ class ConversationAuditServiceTest {
         config.getConversationCapture().setEnabled(true);
         config.getConversationCapture().setDir("chat-logs");
         SessionService sessions = sessionsWith("sess-789", "proj-1");
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions);
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions);
 
         svc.append(msg(ChatRole.USER, "hello", "arthur"));
 
@@ -144,8 +132,7 @@ class ConversationAuditServiceTest {
         FootConfig config = new FootConfig();
         config.getConversationCapture().setEnabled(true);
         SessionService sessions = sessionsWith("sess-meta", "proj-1");
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions);
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions);
 
         ChatMessageAppendedData data = ChatMessageAppendedData.builder()
                 .chatMessageId("msg-meta")
@@ -173,8 +160,8 @@ class ConversationAuditServiceTest {
     void isEnabled_reflectsConfig() {
         FootConfig config = new FootConfig();
         config.getConversationCapture().setEnabled(true);
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), mock(SessionService.class));
+        ConversationAuditService svc =
+                new ConversationAuditService(config, vancePathsMock(), mock(SessionService.class));
         assertThat(svc.isEnabled()).isTrue();
 
         config.getConversationCapture().setEnabled(false);
@@ -186,10 +173,8 @@ class ConversationAuditServiceTest {
         FootConfig config = new FootConfig();
         config.getConversationCapture().setEnabled(true);
         SessionService sessions = sessionsWith("sess-multi", "proj-1");
-        Clock fixedClock = Clock.fixed(
-                Instant.parse("2026-08-03T10:00:00Z"), ZoneId.systemDefault());
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions, fixedClock);
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-08-03T10:00:00Z"), ZoneId.systemDefault());
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions, fixedClock);
 
         for (int i = 0; i < 5; i++) {
             svc.append(msg(ChatRole.USER, "msg-" + i, "arthur"));
@@ -211,10 +196,8 @@ class ConversationAuditServiceTest {
         FootConfig config = new FootConfig();
         config.getConversationCapture().setEnabled(true);
         SessionService sessions = sessionsWith("sess-usr", "proj-1");
-        Clock fixedClock = Clock.fixed(
-                Instant.parse("2026-08-03T10:30:00Z"), ZoneId.systemDefault());
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions, fixedClock);
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-08-03T10:30:00Z"), ZoneId.systemDefault());
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions, fixedClock);
 
         svc.appendUserInput("arthur", "what is 2+2?", false);
 
@@ -238,10 +221,8 @@ class ConversationAuditServiceTest {
         FootConfig config = new FootConfig();
         config.getConversationCapture().setEnabled(true);
         SessionService sessions = sessionsWith("sess-voice", "proj-1");
-        Clock fixedClock = Clock.fixed(
-                Instant.parse("2026-08-03T10:30:00Z"), ZoneId.systemDefault());
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions, fixedClock);
+        Clock fixedClock = Clock.fixed(Instant.parse("2026-08-03T10:30:00Z"), ZoneId.systemDefault());
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions, fixedClock);
 
         svc.appendUserInput("arthur", "speak this", true);
 
@@ -256,8 +237,7 @@ class ConversationAuditServiceTest {
         FootConfig config = new FootConfig();
         config.getConversationCapture().setEnabled(false);
         SessionService sessions = sessionsWith("sess-dis", "proj-1");
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions);
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions);
 
         svc.appendUserInput("arthur", "hello", false);
 
@@ -270,8 +250,7 @@ class ConversationAuditServiceTest {
         config.getConversationCapture().setEnabled(true);
         SessionService sessions = mock(SessionService.class);
         when(sessions.current()).thenReturn(null);
-        ConversationAuditService svc = new ConversationAuditService(
-                config, vancePathsMock(), sessions);
+        ConversationAuditService svc = new ConversationAuditService(config, vancePathsMock(), sessions);
 
         svc.appendUserInput("arthur", "hello", false);
 

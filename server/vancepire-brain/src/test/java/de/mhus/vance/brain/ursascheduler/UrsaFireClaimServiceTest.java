@@ -33,16 +33,14 @@ class UrsaFireClaimServiceTest {
 
     @Test
     void claim_firstInsertWins_returnsTrue_withSlotScopedId() {
-        when(mongoTemplate.insert(any(FireClaimDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(mongoTemplate.insert(any(FireClaimDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assertThat(service.claim("acme", "p-1", "nightly", slot)).isTrue();
 
         ArgumentCaptor<FireClaimDocument> cap = ArgumentCaptor.forClass(FireClaimDocument.class);
         verify(mongoTemplate).insert(cap.capture());
         // id must scope the claim to (tenant, project, scheduler, second-slot).
-        assertThat(cap.getValue().getId())
-                .isEqualTo("acme/p-1/nightly/" + slot.getEpochSecond());
+        assertThat(cap.getValue().getId()).isEqualTo("acme/p-1/nightly/" + slot.getEpochSecond());
         assertThat(cap.getValue().getClaimedAt()).isNotNull();
     }
 
@@ -56,15 +54,15 @@ class UrsaFireClaimServiceTest {
 
     @Test
     void claim_distinctSecondSlots_useDistinctIds() {
-        when(mongoTemplate.insert(any(FireClaimDocument.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(mongoTemplate.insert(any(FireClaimDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
         service.claim("acme", "p-1", "nightly", slot);
         service.claim("acme", "p-1", "nightly", slot.plusSeconds(1));
 
         ArgumentCaptor<FireClaimDocument> cap = ArgumentCaptor.forClass(FireClaimDocument.class);
         verify(mongoTemplate, org.mockito.Mockito.times(2)).insert(cap.capture());
-        assertThat(cap.getAllValues()).extracting(FireClaimDocument::getId)
+        assertThat(cap.getAllValues())
+                .extracting(FireClaimDocument::getId)
                 .containsExactly(
                         "acme/p-1/nightly/" + slot.getEpochSecond(),
                         "acme/p-1/nightly/" + slot.plusSeconds(1).getEpochSecond());

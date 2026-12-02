@@ -51,29 +51,20 @@ public class FollowUpController {
         authority.enforce(request, new Resource.Project(tenant, project), Action.READ);
 
         if (body.getText() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "'text' is required");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'text' is required");
         }
         Integer cursor = body.getCursor();
         if (cursor != null && (cursor < 0 || cursor > body.getText().length())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "'cursor' must be in [0, text.length()] when set");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "'cursor' must be in [0, text.length()] when set");
         }
         if (body.getCount() < 1) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "'count' must be >= 1");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'count' must be >= 1");
         }
 
-        List<FollowUpSuggestionDto> suggestions = followUpService.suggest(
-                body.getText(),
-                cursor,
-                body.getCount(),
-                body.getMode(),
-                tenant,
-                project);
+        List<FollowUpSuggestionDto> suggestions =
+                followUpService.suggest(body.getText(), cursor, body.getCount(), body.getMode(), tenant, project);
 
-        return FollowUpResponseDto.builder()
-                .suggestions(suggestions)
-                .build();
+        return FollowUpResponseDto.builder().suggestions(suggestions).build();
     }
 }

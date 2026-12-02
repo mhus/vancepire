@@ -59,40 +59,43 @@ class MemoryContextLoaderParentContextTest {
         // Strip unrelated layers — the agent-doc / client-agent-doc /
         // RAG / settings paths are covered by other tests; we assert
         // exclusively on the Parent-Context surface.
-        when(settingService.findByPrefixCascade(any(), any(), any(), any()))
-                .thenReturn(Map.of());
-        when(languageResolver.findChatLanguage(any(), any(), any(), any()))
-                .thenReturn(null);
-        when(languageResolver.findContentLanguage(any(), any(), any()))
-                .thenReturn(null);
+        when(settingService.findByPrefixCascade(any(), any(), any(), any())).thenReturn(Map.of());
+        when(languageResolver.findChatLanguage(any(), any(), any(), any())).thenReturn(null);
+        when(languageResolver.findContentLanguage(any(), any(), any())).thenReturn(null);
         // Own-process archived-chat: empty (we're testing parent, not self)
-        when(memoryService.activeByProcessAndKind(
-                eq("acme"), eq("worker-1"), eq(MemoryKind.ARCHIVED_CHAT)))
+        when(memoryService.activeByProcessAndKind(eq("acme"), eq("worker-1"), eq(MemoryKind.ARCHIVED_CHAT)))
                 .thenReturn(List.of());
 
-        org.springframework.beans.factory.ObjectProvider<
-                de.mhus.vance.brain.rag.RagAutoInjectService> noRag =
+        org.springframework.beans.factory.ObjectProvider<de.mhus.vance.brain.rag.RagAutoInjectService> noRag =
                 new org.springframework.beans.factory.ObjectProvider<>() {
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getObject() {
                         throw new UnsupportedOperationException();
                     }
+
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getObject(Object... args) {
                         throw new UnsupportedOperationException();
                     }
+
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getIfAvailable() {
                         return null;
                     }
+
                     @Override
                     public de.mhus.vance.brain.rag.RagAutoInjectService getIfUnique() {
                         return null;
                     }
                 };
         loader = new MemoryContextLoader(
-                settingService, sessionService, documentService,
-                languageResolver, readStateService, noRag, memoryService,
+                settingService,
+                sessionService,
+                documentService,
+                languageResolver,
+                readStateService,
+                noRag,
+                memoryService,
                 thinkProcessService);
     }
 
@@ -109,12 +112,10 @@ class MemoryContextLoaderParentContextTest {
     @Test
     void sameProject_withoutParentSummary_emitsIdentityOnly() {
         ThinkProcessDocument worker = process("worker-1", "proj-1", "parent-1");
-        ThinkProcessDocument parent = parent("parent-1", "proj-1",
-                "arthur-main", "default", "arthur", "Implement payments");
-        when(thinkProcessService.findById("parent-1"))
-                .thenReturn(Optional.of(parent));
-        when(memoryService.activeByProcessAndKind(
-                "acme", "parent-1", MemoryKind.ARCHIVED_CHAT))
+        ThinkProcessDocument parent =
+                parent("parent-1", "proj-1", "arthur-main", "default", "arthur", "Implement payments");
+        when(thinkProcessService.findById("parent-1")).thenReturn(Optional.of(parent));
+        when(memoryService.activeByProcessAndKind("acme", "parent-1", MemoryKind.ARCHIVED_CHAT))
                 .thenReturn(List.of());
 
         String block = loader.composeBlock(worker);
@@ -131,14 +132,12 @@ class MemoryContextLoaderParentContextTest {
     @Test
     void sameProject_withParentSummary_emitsIdentityPlusSummary() {
         ThinkProcessDocument worker = process("worker-1", "proj-1", "parent-1");
-        ThinkProcessDocument parent = parent("parent-1", "proj-1",
-                "arthur-main", "default", "arthur", "Implement payments");
-        when(thinkProcessService.findById("parent-1"))
-                .thenReturn(Optional.of(parent));
-        MemoryDocument summary = archivedChat("acme", "parent-1",
-                "User asked about stripe integration. We decided on payment-intents.");
-        when(memoryService.activeByProcessAndKind(
-                "acme", "parent-1", MemoryKind.ARCHIVED_CHAT))
+        ThinkProcessDocument parent =
+                parent("parent-1", "proj-1", "arthur-main", "default", "arthur", "Implement payments");
+        when(thinkProcessService.findById("parent-1")).thenReturn(Optional.of(parent));
+        MemoryDocument summary =
+                archivedChat("acme", "parent-1", "User asked about stripe integration. We decided on payment-intents.");
+        when(memoryService.activeByProcessAndKind("acme", "parent-1", MemoryKind.ARCHIVED_CHAT))
                 .thenReturn(List.of(summary));
 
         String block = loader.composeBlock(worker);
@@ -152,11 +151,14 @@ class MemoryContextLoaderParentContextTest {
     @Test
     void crossProject_emitsIdentityOnly_neverQueriesParentSummary() {
         ThinkProcessDocument worker = process("worker-1", "proj-2", "parent-1");
-        ThinkProcessDocument parent = parent("parent-1", "proj-1",
-                "trillian-control", "trillian-control", "trillian-control",
+        ThinkProcessDocument parent = parent(
+                "parent-1",
+                "proj-1",
+                "trillian-control",
+                "trillian-control",
+                "trillian-control",
                 "Cross-project orchestration");
-        when(thinkProcessService.findById("parent-1"))
-                .thenReturn(Optional.of(parent));
+        when(thinkProcessService.findById("parent-1")).thenReturn(Optional.of(parent));
 
         String block = loader.composeBlock(worker);
 
@@ -167,15 +169,14 @@ class MemoryContextLoaderParentContextTest {
                 .doesNotContain("Parent Conversation Summary");
         // Critical: confidentiality boundary — the parent's summary must
         // never be queried when projects differ, even if a summary exists.
-        verify(memoryService, never()).activeByProcessAndKind(
-                anyString(), eq("parent-1"), eq(MemoryKind.ARCHIVED_CHAT));
+        verify(memoryService, never())
+                .activeByProcessAndKind(anyString(), eq("parent-1"), eq(MemoryKind.ARCHIVED_CHAT));
     }
 
     @Test
     void parentNotFound_gracefullySkipsWholeBlock() {
         ThinkProcessDocument worker = process("worker-1", "proj-1", "ghost");
-        when(thinkProcessService.findById("ghost"))
-                .thenReturn(Optional.empty());
+        when(thinkProcessService.findById("ghost")).thenReturn(Optional.empty());
 
         String block = loader.composeBlock(worker);
 
@@ -187,8 +188,7 @@ class MemoryContextLoaderParentContextTest {
     @Test
     void parentLookupThrows_swallowedAndBlockBuildContinues() {
         ThinkProcessDocument worker = process("worker-1", "proj-1", "parent-1");
-        when(thinkProcessService.findById("parent-1"))
-                .thenThrow(new RuntimeException("mongo down"));
+        when(thinkProcessService.findById("parent-1")).thenThrow(new RuntimeException("mongo down"));
 
         String block = loader.composeBlock(worker);
 
@@ -201,12 +201,10 @@ class MemoryContextLoaderParentContextTest {
     @Test
     void parentMissingName_rendersQuestionMarkPlaceholder() {
         ThinkProcessDocument worker = process("worker-1", "proj-1", "parent-1");
-        ThinkProcessDocument parent = parent("parent-1", "proj-1",
-                /*name*/ null, /*recipe*/ null, /*engine*/ null, /*title*/ null);
-        when(thinkProcessService.findById("parent-1"))
-                .thenReturn(Optional.of(parent));
-        when(memoryService.activeByProcessAndKind(
-                "acme", "parent-1", MemoryKind.ARCHIVED_CHAT))
+        ThinkProcessDocument parent =
+                parent("parent-1", "proj-1", /*name*/ null, /*recipe*/ null, /*engine*/ null, /*title*/ null);
+        when(thinkProcessService.findById("parent-1")).thenReturn(Optional.of(parent));
+        when(memoryService.activeByProcessAndKind("acme", "parent-1", MemoryKind.ARCHIVED_CHAT))
                 .thenReturn(List.of());
 
         String block = loader.composeBlock(worker);
@@ -224,8 +222,7 @@ class MemoryContextLoaderParentContextTest {
     // ─── helpers ────────────────────────────────────────────────────────
 
     private static ThinkProcessDocument process(
-            String id, String projectId,
-            @org.jspecify.annotations.Nullable String parentProcessId) {
+            String id, String projectId, @org.jspecify.annotations.Nullable String parentProcessId) {
         return ThinkProcessDocument.builder()
                 .id(id)
                 .tenantId("acme")
@@ -236,7 +233,8 @@ class MemoryContextLoaderParentContextTest {
     }
 
     private static ThinkProcessDocument parent(
-            String id, String projectId,
+            String id,
+            String projectId,
             @org.jspecify.annotations.Nullable String name,
             @org.jspecify.annotations.Nullable String recipe,
             @org.jspecify.annotations.Nullable String engine,
@@ -253,8 +251,7 @@ class MemoryContextLoaderParentContextTest {
                 .build();
     }
 
-    private static MemoryDocument archivedChat(
-            String tenantId, String processId, String content) {
+    private static MemoryDocument archivedChat(String tenantId, String processId, String content) {
         return MemoryDocument.builder()
                 .tenantId(tenantId)
                 .thinkProcessId(processId)

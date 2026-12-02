@@ -16,7 +16,6 @@ import de.mhus.vance.shared.document.DocumentService;
 import de.mhus.vance.shared.document.LookupResult;
 import de.mhus.vance.shared.permission.PermissionService;
 import de.mhus.vance.shared.permission.SecurityContext;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -32,8 +31,7 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 class ReportThemeResolverTest {
 
     /** The subject every fixture below uses; permissions are mocked permissive. */
-    private static final SecurityContext SUBJECT =
-            SecurityContext.user("mhus", "t", java.util.List.of());
+    private static final SecurityContext SUBJECT = SecurityContext.user("mhus", "t", java.util.List.of());
 
     private static ReportThemeResolver resolverWith(DocumentService ds, DocumentRefResolver drr) {
         return resolverWith(ds, drr, permissiveMock());
@@ -41,8 +39,7 @@ class ReportThemeResolverTest {
 
     private static ReportThemeResolver resolverWith(
             DocumentService ds, DocumentRefResolver drr, PermissionService permissions) {
-        return new ReportThemeResolver(ds, drr,
-                new PathMatchingResourcePatternResolver(), permissions);
+        return new ReportThemeResolver(ds, drr, new PathMatchingResourcePatternResolver(), permissions);
     }
 
     private static PermissionService permissiveMock() {
@@ -61,8 +58,7 @@ class ReportThemeResolverTest {
 
     @Test
     void resolve_noThemeNoCss_returnsDefaultOnly() {
-        String css = resolverWith(docServiceMock(), refResolverMock())
-                .resolveStylesheet("t", "p", null, null, SUBJECT);
+        String css = resolverWith(docServiceMock(), refResolverMock()).resolveStylesheet("t", "p", null, null, SUBJECT);
 
         // The default carries the @page rule and the body font — a stable
         // fingerprint that also proves the bundled file loaded at all.
@@ -76,8 +72,7 @@ class ReportThemeResolverTest {
     @Test
     void resolve_invalidThemeName_skipsTheme_logsAndFallsBack() {
         DocumentService ds = docServiceMock();
-        String css = resolverWith(ds, refResolverMock())
-                .resolveStylesheet("t", "p", "../traversal", null, SUBJECT);
+        String css = resolverWith(ds, refResolverMock()).resolveStylesheet("t", "p", "../traversal", null, SUBJECT);
 
         // An invalid name must NOT reach the cascade — otherwise a crafted
         // name could probe arbitrary paths. The default still comes through.
@@ -95,8 +90,7 @@ class ReportThemeResolverTest {
                         LookupResult.Source.PROJECT,
                         null)));
 
-        String css = resolverWith(ds, refResolverMock())
-                .resolveStylesheet("t", "p", "acme", null, SUBJECT);
+        String css = resolverWith(ds, refResolverMock()).resolveStylesheet("t", "p", "acme", null, SUBJECT);
 
         // Default first, theme after — so the theme's h1 rule wins the cascade.
         int defaultIdx = css.indexOf("Times New Roman");
@@ -108,11 +102,9 @@ class ReportThemeResolverTest {
     @Test
     void resolve_themeNotInCascade_fallsBackToDefault() {
         DocumentService ds = docServiceMock();
-        when(ds.lookupCascade(anyString(), anyString(), anyString()))
-                .thenReturn(Optional.empty());
+        when(ds.lookupCascade(anyString(), anyString(), anyString())).thenReturn(Optional.empty());
 
-        String css = resolverWith(ds, refResolverMock())
-                .resolveStylesheet("t", "p", "missing", null, SUBJECT);
+        String css = resolverWith(ds, refResolverMock()).resolveStylesheet("t", "p", "missing", null, SUBJECT);
 
         // Missing theme is fail-open: default only, no throw.
         assertThat(css).contains("@page");
@@ -124,15 +116,14 @@ class ReportThemeResolverTest {
         DocumentService ds = docServiceMock();
         DocumentRefResolver drr = refResolverMock();
         DocumentRef ref = DocumentRef.of("p", "styles/round.css");
-        when(drr.resolve("vance:/styles/round.css",
-                DocumentRefContext.root("p"))).thenReturn(ref);
+        when(drr.resolve("vance:/styles/round.css", DocumentRefContext.root("p")))
+                .thenReturn(ref);
         DocumentDocument doc = mock(DocumentDocument.class);
         when(doc.getPath()).thenReturn("styles/round.css");
         when(ds.findByPath("t", "p", "styles/round.css")).thenReturn(Optional.of(doc));
         when(ds.readContent(doc)).thenReturn("pre { border-radius: 8px; }");
 
-        String css = resolverWith(ds, drr)
-                .resolveStylesheet("t", "p", null, "vance:/styles/round.css", SUBJECT);
+        String css = resolverWith(ds, drr).resolveStylesheet("t", "p", null, "vance:/styles/round.css", SUBJECT);
 
         int defaultIdx = css.indexOf("Times New Roman");
         int refIdx = css.indexOf("border-radius");
@@ -170,8 +161,7 @@ class ReportThemeResolverTest {
         DocumentService ds = docServiceMock();
         DocumentRefResolver drr = refResolverMock();
 
-        String css = resolverWith(ds, drr)
-                .resolveStylesheet("t", "p", null, "vance:/styles/round.css", null);
+        String css = resolverWith(ds, drr).resolveStylesheet("t", "p", null, "vance:/styles/round.css", null);
 
         // No subject means nobody to read on behalf of — fail closed, and do
         // not fall through to a permissive default.
@@ -186,8 +176,7 @@ class ReportThemeResolverTest {
         when(drr.resolve(anyString(), any(DocumentRefContext.class)))
                 .thenThrow(new de.mhus.vance.shared.document.DocumentRefException("bad ref"));
 
-        String css = resolverWith(docServiceMock(), drr)
-                .resolveStylesheet("t", "p", null, "vance:/nope.css", SUBJECT);
+        String css = resolverWith(docServiceMock(), drr).resolveStylesheet("t", "p", null, "vance:/nope.css", SUBJECT);
 
         // Fail-open: bad ref does not abort the render.
         assertThat(css).contains("@page");
@@ -201,8 +190,7 @@ class ReportThemeResolverTest {
         when(drr.resolve(anyString(), any(DocumentRefContext.class))).thenReturn(ref);
         when(ds.findByPath(anyString(), anyString(), anyString())).thenReturn(Optional.empty());
 
-        String css = resolverWith(ds, drr)
-                .resolveStylesheet("t", "p", null, "styles/missing.css", SUBJECT);
+        String css = resolverWith(ds, drr).resolveStylesheet("t", "p", null, "styles/missing.css", SUBJECT);
 
         assertThat(css).contains("@page");
         // The dangling ref must not inject anything.
@@ -215,18 +203,14 @@ class ReportThemeResolverTest {
         DocumentRefResolver drr = refResolverMock();
         when(ds.lookupCascade("t", "p", "_vance/report-themes/acme.css"))
                 .thenReturn(Optional.of(new LookupResult(
-                        "_vance/report-themes/acme.css",
-                        "h1 { color: purple; }",
-                        LookupResult.Source.PROJECT,
-                        null)));
+                        "_vance/report-themes/acme.css", "h1 { color: purple; }", LookupResult.Source.PROJECT, null)));
         DocumentRef ref = DocumentRef.of("p", "styles/round.css");
         when(drr.resolve(anyString(), any(DocumentRefContext.class))).thenReturn(ref);
         DocumentDocument doc = mock(DocumentDocument.class);
         when(ds.findByPath("t", "p", "styles/round.css")).thenReturn(Optional.of(doc));
         when(ds.readContent(doc)).thenReturn("pre { border-radius: 8px; }");
 
-        String css = resolverWith(ds, drr)
-                .resolveStylesheet("t", "p", "acme", "vance:/styles/round.css", SUBJECT);
+        String css = resolverWith(ds, drr).resolveStylesheet("t", "p", "acme", "vance:/styles/round.css", SUBJECT);
 
         // Order: default < theme < css-ref — last wins the cascade.
         int defaultIdx = css.indexOf("Times New Roman");
@@ -239,8 +223,7 @@ class ReportThemeResolverTest {
     @Test
     void resolve_blankThemeAndCss_areTreatedAsAbsent() {
         DocumentService ds = docServiceMock();
-        String css = resolverWith(ds, refResolverMock())
-                .resolveStylesheet("t", "p", "   ", "   ", SUBJECT);
+        String css = resolverWith(ds, refResolverMock()).resolveStylesheet("t", "p", "   ", "   ", SUBJECT);
 
         // Blank values must not trigger cascade/ref lookups.
         verify(ds, never()).lookupCascade(anyString(), anyString(), anyString());

@@ -34,9 +34,7 @@ public interface ScriptExecutor {
             code = Files.readString(path, StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new ScriptExecutionException(
-                    ScriptExecutionException.ErrorClass.HOST_EXCEPTION,
-                    "Failed to read script file: " + path,
-                    e);
+                    ScriptExecutionException.ErrorClass.HOST_EXCEPTION, "Failed to read script file: " + path, e);
         }
         return run(new ScriptRequest("js", code, path.toString(), tools, timeout));
     }

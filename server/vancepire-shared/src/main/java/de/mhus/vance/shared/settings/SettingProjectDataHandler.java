@@ -46,8 +46,11 @@ public class SettingProjectDataHandler extends MappedProjectDataHandler {
 
     @Override
     protected Query scope(String tenantId, String projectId) {
-        return new Query(Criteria.where("tenantId").is(tenantId)
-                .and("referenceType").is(SettingService.SCOPE_PROJECT)
-                .and("referenceId").is(projectId));
+        return new Query(Criteria.where("tenantId")
+                .is(tenantId)
+                .and("referenceType")
+                .is(SettingService.SCOPE_PROJECT)
+                .and("referenceId")
+                .is(projectId));
     }
 }

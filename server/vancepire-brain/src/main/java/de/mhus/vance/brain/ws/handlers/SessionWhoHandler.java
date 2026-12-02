@@ -47,8 +47,7 @@ public class SessionWhoHandler implements WsHandler {
     }
 
     @Override
-    public void handle(
-            ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
+    public void handle(ConnectionContext ctx, WebSocketSession wsSession, WebSocketEnvelope envelope)
             throws IOException {
         String sessionId = ctx.getSessionId();
         List<ConnectionEntry> entries = connectionRegistry.snapshotEntries(sessionId);

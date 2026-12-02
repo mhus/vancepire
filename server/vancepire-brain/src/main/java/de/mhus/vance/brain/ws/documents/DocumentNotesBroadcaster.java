@@ -89,7 +89,8 @@ public class DocumentNotesBroadcaster {
                 event.noteId(),
                 event.editorId());
         try {
-            messaging.publish(tenant, CHANNEL, encodePayload(path, kind, event.noteId(), event.note(), event.editorId()));
+            messaging.publish(
+                    tenant, CHANNEL, encodePayload(path, kind, event.noteId(), event.note(), event.editorId()));
         } catch (RuntimeException ex) {
             log.warn("documents.notes[local] publish failed for '{}/{}': {}", tenant, path, ex.toString());
         }

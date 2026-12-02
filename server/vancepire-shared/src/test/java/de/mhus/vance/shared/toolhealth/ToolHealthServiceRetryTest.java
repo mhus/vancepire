@@ -31,14 +31,17 @@ class ToolHealthServiceRetryTest {
     void setUp() {
         repository = mock(ToolHealthRepository.class);
         MongoTemplate mongoTemplate = mock(MongoTemplate.class);
-        service = new ToolHealthService(mongoTemplate, repository, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
+        service = new ToolHealthService(
+                mongoTemplate, repository, mock(de.mhus.vance.shared.megadodo.MegadodoService.class));
         // Each read returns a FRESH document — models Mongo re-reads on retry
         // (the failed attempt's in-memory mutations are not persisted).
-        when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(
-                any(), any(), any(), any()))
+        when(repository.findByTenantIdAndScopeAndScopeIdAndToolName(any(), any(), any(), any()))
                 .thenAnswer(inv -> Optional.of(ToolHealthDocument.builder()
-                        .tenantId("acme").scope(ToolHealthScope.PROJECT)
-                        .scopeId("proj").toolName("github.merge_pr").build()));
+                        .tenantId("acme")
+                        .scope(ToolHealthScope.PROJECT)
+                        .scopeId("proj")
+                        .toolName("github.merge_pr")
+                        .build()));
     }
 
     @Test
@@ -49,9 +52,15 @@ class ToolHealthServiceRetryTest {
                 .thenAnswer(inv -> inv.getArgument(0));
 
         var cooldown = service.setCooldown(
-                "acme", ToolHealthScope.PROJECT, "proj", "github.merge_pr",
-                "sig-1", "alice", ToolHealthClassification.UNCLEAR,
-                Duration.ofMinutes(5), "note");
+                "acme",
+                ToolHealthScope.PROJECT,
+                "proj",
+                "github.merge_pr",
+                "sig-1",
+                "alice",
+                ToolHealthClassification.UNCLEAR,
+                Duration.ofMinutes(5),
+                "note");
 
         assertThat(cooldown).isNotNull();
         assertThat(cooldown.getErrorSignature()).isEqualTo("sig-1");
@@ -60,13 +69,18 @@ class ToolHealthServiceRetryTest {
 
     @Test
     void setCooldown_propagatesWhenRetryBudgetExhausted() {
-        when(repository.save(any()))
-                .thenThrow(new OptimisticLockingFailureException("always conflicts"));
+        when(repository.save(any())).thenThrow(new OptimisticLockingFailureException("always conflicts"));
 
         assertThatThrownBy(() -> service.setCooldown(
-                "acme", ToolHealthScope.PROJECT, "proj", "github.merge_pr",
-                "sig-1", "alice", ToolHealthClassification.UNCLEAR,
-                Duration.ofMinutes(5), "note"))
+                        "acme",
+                        ToolHealthScope.PROJECT,
+                        "proj",
+                        "github.merge_pr",
+                        "sig-1",
+                        "alice",
+                        ToolHealthClassification.UNCLEAR,
+                        Duration.ofMinutes(5),
+                        "note"))
                 .isInstanceOf(OptimisticLockingFailureException.class);
     }
 }

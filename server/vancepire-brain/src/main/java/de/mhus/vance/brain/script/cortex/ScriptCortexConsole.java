@@ -52,8 +52,6 @@ public final class ScriptCortexConsole {
 
     private static String format(@Nullable Object[] args) {
         if (args == null || args.length == 0) return "";
-        return Arrays.stream(args)
-                .map(a -> a == null ? "null" : a.toString())
-                .collect(Collectors.joining(" "));
+        return Arrays.stream(args).map(a -> a == null ? "null" : a.toString()).collect(Collectors.joining(" "));
     }
 }

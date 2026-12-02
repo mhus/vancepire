@@ -40,10 +40,7 @@ import org.springframework.stereotype.Service;
  * </pre>
  */
 @Service
-@ConditionalOnProperty(
-        value = "vance.services.magrathea",
-        havingValue = "true",
-        matchIfMissing = false)
+@ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)
 @Slf4j
 public class MagratheaExpressionEvaluator {
 
@@ -54,8 +51,8 @@ public class MagratheaExpressionEvaluator {
                 org.springframework.expression.spel.SpelCompilerMode.IMMEDIATE,
                 this.getClass().getClassLoader(),
                 /* autoGrowNullReferences */ false,
-                /* autoGrowCollections */    false,
-                /* maximumAutoGrowSize */    0);
+                /* autoGrowCollections */ false,
+                /* maximumAutoGrowSize */ 0);
         this.parser = new SpelExpressionParser(cfg);
     }
 
@@ -69,14 +66,13 @@ public class MagratheaExpressionEvaluator {
      *              state name. Empty for early evaluations.
      */
     public boolean evaluateBoolean(
-            String expression,
-            Map<String, Object> params,
-            Map<String, Object> vars,
-            Map<String, Object> tasks) {
+            String expression, Map<String, Object> params, Map<String, Object> vars, Map<String, Object> tasks) {
         Object raw = evaluate(expression, params, vars, tasks);
         if (raw instanceof Boolean b) return b;
-        log.warn("Magrathea expression '{}' returned non-boolean {} — treating as false",
-                expression, raw == null ? "null" : raw.getClass().getSimpleName());
+        log.warn(
+                "Magrathea expression '{}' returned non-boolean {} — treating as false",
+                expression,
+                raw == null ? "null" : raw.getClass().getSimpleName());
         return false;
     }
 
@@ -86,10 +82,7 @@ public class MagratheaExpressionEvaluator {
      * — but future {@code if:} guards on other types might).
      */
     public Object evaluate(
-            String expression,
-            Map<String, Object> params,
-            Map<String, Object> vars,
-            Map<String, Object> tasks) {
+            String expression, Map<String, Object> params, Map<String, Object> vars, Map<String, Object> tasks) {
         EvaluationContext ctx = sandboxedContext(params, vars, tasks);
         try {
             Expression parsed = parser.parseExpression(expression);
@@ -101,20 +94,16 @@ public class MagratheaExpressionEvaluator {
     }
 
     private static EvaluationContext sandboxedContext(
-            Map<String, Object> params,
-            Map<String, Object> vars,
-            Map<String, Object> tasks) {
+            Map<String, Object> params, Map<String, Object> vars, Map<String, Object> tasks) {
         // Read-only data binding + MapAccessor: no methods, no ctors, no
         // type refs, no bean refs, no assignment — only reading properties
         // and map keys off the three exposed variable maps.
-        SimpleEvaluationContext ctx = SimpleEvaluationContext
-                .forPropertyAccessors(
-                        new MapAccessor(/* allowWrite */ false),
-                        DataBindingPropertyAccessor.forReadOnlyAccess())
+        SimpleEvaluationContext ctx = SimpleEvaluationContext.forPropertyAccessors(
+                        new MapAccessor(/* allowWrite */ false), DataBindingPropertyAccessor.forReadOnlyAccess())
                 .build();
         ctx.setVariable("params", params == null ? Map.of() : params);
-        ctx.setVariable("state",  vars   == null ? Map.of() : vars);
-        ctx.setVariable("tasks",  tasks  == null ? Map.of() : tasks);
+        ctx.setVariable("state", vars == null ? Map.of() : vars);
+        ctx.setVariable("tasks", tasks == null ? Map.of() : tasks);
         return ctx;
     }
 

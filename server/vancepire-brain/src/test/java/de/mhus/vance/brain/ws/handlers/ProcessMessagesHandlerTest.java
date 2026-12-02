@@ -53,10 +53,17 @@ class ProcessMessagesHandlerTest {
     private static final String PROC_ID = "proc-1";
     private static final String PROC_NAME = "worker-a";
 
-    @Mock private WebSocketSender sender;
-    @Mock private ThinkProcessService thinkProcessService;
-    @Mock private ChatMessageService chatMessageService;
-    @Mock private RequestAuthority authority;
+    @Mock
+    private WebSocketSender sender;
+
+    @Mock
+    private ThinkProcessService thinkProcessService;
+
+    @Mock
+    private ChatMessageService chatMessageService;
+
+    @Mock
+    private RequestAuthority authority;
 
     private ProcessMessagesHandler handler;
     private WebSocketSession wsSession;
@@ -64,15 +71,17 @@ class ProcessMessagesHandlerTest {
     @BeforeEach
     void setUp() {
         handler = new ProcessMessagesHandler(
-                sender, thinkProcessService, chatMessageService,
-                JsonMapper.builder().build(), authority);
+                sender,
+                thinkProcessService,
+                chatMessageService,
+                JsonMapper.builder().build(),
+                authority);
         wsSession = mock(WebSocketSession.class);
     }
 
     @Test
     void byName_returnsTheProcessConversation() throws Exception {
-        when(thinkProcessService.findByName(TENANT, SESSION, PROC_NAME))
-                .thenReturn(Optional.of(process(SESSION)));
+        when(thinkProcessService.findByName(TENANT, SESSION, PROC_NAME)).thenReturn(Optional.of(process(SESSION)));
         when(chatMessageService.activeHistoryWithInterim(TENANT, SESSION, PROC_ID))
                 .thenReturn(List.of(msg("m1", ChatRole.USER), msg("m2", ChatRole.ASSISTANT)));
 
@@ -84,27 +93,24 @@ class ProcessMessagesHandlerTest {
         assertThat(out.getMessages()).extracting("messageId").containsExactly("m1", "m2");
         // Every row is tagged with the producing process — that's what makes
         // the client render it as a worker note.
-        assertThat(out.getMessages()).allSatisfy(
-                m -> assertThat(m.getProcessName()).isEqualTo(PROC_NAME));
+        assertThat(out.getMessages())
+                .allSatisfy(m -> assertThat(m.getProcessName()).isEqualTo(PROC_NAME));
         assertThat(out.getOlderTruncated()).isNull();
     }
 
     @Test
     void byId_ofAnotherSession_is404() throws Exception {
-        when(thinkProcessService.findById(PROC_ID))
-                .thenReturn(Optional.of(process(OTHER_SESSION)));
+        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(process(OTHER_SESSION)));
 
         handler.handle(boundContext(), wsSession, envelope(byId(PROC_ID)));
 
         verify(sender).sendError(eq(wsSession), any(), eq(404), anyString());
-        verify(chatMessageService, never()).activeHistoryWithInterim(
-                anyString(), anyString(), anyString());
+        verify(chatMessageService, never()).activeHistoryWithInterim(anyString(), anyString(), anyString());
     }
 
     @Test
     void byId_ofTheBoundSession_isServed() throws Exception {
-        when(thinkProcessService.findById(PROC_ID))
-                .thenReturn(Optional.of(process(SESSION)));
+        when(thinkProcessService.findById(PROC_ID)).thenReturn(Optional.of(process(SESSION)));
         when(chatMessageService.activeHistoryWithInterim(TENANT, SESSION, PROC_ID))
                 .thenReturn(List.of(msg("m1", ChatRole.ASSISTANT)));
 
@@ -115,8 +121,7 @@ class ProcessMessagesHandlerTest {
 
     @Test
     void unknownName_is404() throws Exception {
-        when(thinkProcessService.findByName(TENANT, SESSION, "ghost"))
-                .thenReturn(Optional.empty());
+        when(thinkProcessService.findByName(TENANT, SESSION, "ghost")).thenReturn(Optional.empty());
 
         handler.handle(boundContext(), wsSession, envelope(byName("ghost", null)));
 
@@ -125,7 +130,9 @@ class ProcessMessagesHandlerTest {
 
     @Test
     void neitherNameNorId_is400() throws Exception {
-        handler.handle(boundContext(), wsSession,
+        handler.handle(
+                boundContext(),
+                wsSession,
                 envelope(ProcessMessagesRequest.builder().build()));
 
         verify(sender).sendError(eq(wsSession), any(), eq(400), anyString());
@@ -138,8 +145,7 @@ class ProcessMessagesHandlerTest {
         for (int i = 1; i <= 5; i++) {
             many.add(msg("m" + i, ChatRole.ASSISTANT));
         }
-        when(thinkProcessService.findByName(TENANT, SESSION, PROC_NAME))
-                .thenReturn(Optional.of(process(SESSION)));
+        when(thinkProcessService.findByName(TENANT, SESSION, PROC_NAME)).thenReturn(Optional.of(process(SESSION)));
         when(chatMessageService.activeHistoryWithInterim(TENANT, SESSION, PROC_ID))
                 .thenReturn(many);
 
@@ -154,14 +160,13 @@ class ProcessMessagesHandlerTest {
 
     private ProcessMessagesResponse captureReply() throws Exception {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
-        verify(sender).sendReply(eq(wsSession), any(),
-                eq(MessageType.PROCESS_MESSAGES), payload.capture());
+        verify(sender).sendReply(eq(wsSession), any(), eq(MessageType.PROCESS_MESSAGES), payload.capture());
         return (ProcessMessagesResponse) payload.getValue();
     }
 
     private ConnectionContext boundContext() {
-        ConnectionContext ctx = new ConnectionContext(
-                TENANT, "wile.coyote", "Wile", "foot", "1.0", "cli", "ed-1", "10.0.0.1");
+        ConnectionContext ctx =
+                new ConnectionContext(TENANT, "wile.coyote", "Wile", "foot", "1.0", "cli", "ed-1", "10.0.0.1");
         SessionDocument session = new SessionDocument();
         session.setSessionId(SESSION);
         session.setTenantId(TENANT);
@@ -196,7 +201,10 @@ class ProcessMessagesHandlerTest {
 
     private static ChatMessageDocument msg(String id, ChatRole role) {
         ChatMessageDocument doc = ChatMessageDocument.builder()
-                .role(role).content("c").thinkProcessId(PROC_ID).build();
+                .role(role)
+                .content("c")
+                .thinkProcessId(PROC_ID)
+                .build();
         doc.setId(id);
         return doc;
     }

@@ -45,22 +45,21 @@ class ContextToolsApiHealthAnnotationTest {
         api = new ContextToolsApi(
                 mock(ToolDispatcher.class),
                 new ToolInvocationContext(TENANT, PROJECT, SESSION, "proc-1", USER),
-                java.util.Set.of(),               // allowed
-                java.util.Set.of(),               // primary
-                java.util.Set.of(),               // deferred
-                java.util.Set.of(),               // activated
+                java.util.Set.of(), // allowed
+                java.util.Set.of(), // primary
+                java.util.Set.of(), // deferred
+                java.util.Set.of(), // activated
                 ToolInvocationListener.NOOP,
-                null,                              // refresh
-                null,                              // historyTagBuilder
-                null,                              // historyTagSink
-                null,                              // toolResultStorage
+                null, // refresh
+                null, // historyTagBuilder
+                null, // historyTagSink
+                null, // toolResultStorage
                 healthService);
     }
 
     @Test
     void annotateDescription_okStatus_returnsBaseUnchanged() {
-        when(healthService.lookup(eq(TENANT), eq(SESSION), eq(USER),
-                eq(PROJECT), eq("mcp_search")))
+        when(healthService.lookup(eq(TENANT), eq(SESSION), eq(USER), eq(PROJECT), eq("mcp_search")))
                 .thenReturn(Optional.of(doc(ToolHealthStatus.OK, null, "all good")));
 
         String out = api.annotateDescription(tool, Instant.now());
@@ -157,10 +156,7 @@ class ContextToolsApiHealthAnnotationTest {
         assertThat(out).isEqualTo("Search the indexed corpus.");
     }
 
-    private static ToolHealthDocument doc(
-            ToolHealthStatus status,
-            java.time.Instant eta,
-            String note) {
+    private static ToolHealthDocument doc(ToolHealthStatus status, java.time.Instant eta, String note) {
         return ToolHealthDocument.builder()
                 .tenantId(TENANT)
                 .toolName("mcp_search")

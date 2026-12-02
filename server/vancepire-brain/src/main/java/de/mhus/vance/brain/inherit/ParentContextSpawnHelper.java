@@ -55,27 +55,21 @@ public class ParentContextSpawnHelper {
      * @return the (potentially wrapped) prompt, never {@code null}
      */
     public String wrap(
-            @Nullable String inheritContextRaw,
-            @Nullable String callerProcessId,
-            @Nullable String originalPrompt) {
+            @Nullable String inheritContextRaw, @Nullable String callerProcessId, @Nullable String originalPrompt) {
         String taskBody = originalPrompt == null ? "" : originalPrompt;
         if (callerProcessId == null || callerProcessId.isBlank()) {
             return taskBody;
         }
-        ThinkProcessDocument parent = thinkProcessService.findById(callerProcessId).orElse(null);
+        ThinkProcessDocument parent =
+                thinkProcessService.findById(callerProcessId).orElse(null);
         if (parent == null) return taskBody;
-        String parentName = parent.getName() == null || parent.getName().isBlank()
-                ? callerProcessId : parent.getName();
+        String parentName = parent.getName() == null || parent.getName().isBlank() ? callerProcessId : parent.getName();
 
         InheritLevel level = InheritLevel.parse(inheritContextRaw);
         String contextBlock = null;
         if (!(level instanceof InheritLevel.None)) {
             contextBlock = parentContextRenderer.render(
-                    callerProcessId,
-                    parent.getTenantId(),
-                    parent.getSessionId(),
-                    level,
-                    DEFAULT_BUDGET_CHARS);
+                    callerProcessId, parent.getTenantId(), parent.getSessionId(), level, DEFAULT_BUDGET_CHARS);
         }
 
         StringBuilder out = new StringBuilder();
@@ -93,9 +87,12 @@ public class ParentContextSpawnHelper {
             if (!taskBody.endsWith("\n")) out.append('\n');
             out.append('\n');
             out.append("---\n");
-            out.append("Parent process: `").append(parentName)
+            out.append("Parent process: `")
+                    .append(parentName)
                     .append("` (in your session). Pull its history on demand via:\n")
-                    .append("  process_history_text(name=\"").append(parentName).append("\")\n");
+                    .append("  process_history_text(name=\"")
+                    .append(parentName)
+                    .append("\")\n");
         }
         return out.toString();
     }

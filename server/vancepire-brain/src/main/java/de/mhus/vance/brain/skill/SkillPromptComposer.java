@@ -64,8 +64,7 @@ public class SkillPromptComposer {
      * available; a body without {@code {% %}} or {@code {{ }}} tokens
      * round-trips through Pebble unchanged.
      */
-    public @Nullable String compose(
-            List<ResolvedSkill> skills, Map<String, Object> pebbleContext) {
+    public @Nullable String compose(List<ResolvedSkill> skills, Map<String, Object> pebbleContext) {
         return compose(skills, pebbleContext, Map.of());
     }
 
@@ -88,9 +87,7 @@ public class SkillPromptComposer {
      * activation.
      */
     public @Nullable String compose(
-            List<ResolvedSkill> skills,
-            Map<String, Object> pebbleContext,
-            Map<String, String> rawArgsBySkill) {
+            List<ResolvedSkill> skills, Map<String, Object> pebbleContext, Map<String, String> rawArgsBySkill) {
         if (skills == null || skills.isEmpty()) {
             return null;
         }
@@ -101,15 +98,12 @@ public class SkillPromptComposer {
         for (ResolvedSkill skill : skills) {
             String renderedBody;
             try {
-                renderedBody = renderBody(skill,
-                        withArgs(skill, pebbleContext, rawArgsBySkill.get(skill.name())));
+                renderedBody = renderBody(skill, withArgs(skill, pebbleContext, rawArgsBySkill.get(skill.name())));
             } catch (PromptTemplateException e) {
-                log.warn("Skill '{}' has invalid Pebble template — skipping: {}",
-                        skill.name(), e.getMessage());
+                log.warn("Skill '{}' has invalid Pebble template — skipping: {}", skill.name(), e.getMessage());
                 continue;
             } catch (SkillArgumentException e) {
-                log.warn("Skill '{}' arguments no longer bind — skipping: {}",
-                        skill.name(), e.getMessage());
+                log.warn("Skill '{}' arguments no longer bind — skipping: {}", skill.name(), e.getMessage());
                 continue;
             }
             out.append("\n--- Skill: ").append(skill.name()).append(" ---\n");
@@ -150,8 +144,7 @@ public class SkillPromptComposer {
      * controlled data, not templates, and rendering them would surprise
      * skills that include literal {@code {% %}} text in a reference.
      */
-    private @Nullable String renderBody(
-            ResolvedSkill skill, Map<String, Object> pebbleContext) {
+    private @Nullable String renderBody(ResolvedSkill skill, Map<String, Object> pebbleContext) {
         String body = skill.promptExtension();
         if (body == null || body.isBlank()) return body;
         return templateRenderer.render(body, pebbleContext);
@@ -213,5 +206,4 @@ public class SkillPromptComposer {
         }
         return out;
     }
-
 }

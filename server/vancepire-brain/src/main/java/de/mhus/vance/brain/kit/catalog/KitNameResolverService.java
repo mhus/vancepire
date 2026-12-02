@@ -54,31 +54,39 @@ public class KitNameResolverService {
 
     /** Reply field names — kept as constants so tests can pin them. */
     static final String FIELD_DECISION = "decision";
+
     static final String FIELD_KIT_NAME = "kitName";
     static final String FIELD_RATIONALE = "rationale";
 
     /** Closed-vocabulary contract for the resolver reply. */
     static final Map<String, Object> RESOLVER_SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
-                    FIELD_DECISION, Map.of(
-                            "type", "string",
-                            "enum", List.of("MATCH", "NONE"),
-                            "description", "MATCH when the wish maps "
-                                    + "cleanly to one catalog entry; "
-                                    + "NONE otherwise."),
-                    // kitName intentionally has no `type` constraint:
-                    // the JsonSchemaLight dialect doesn't support
-                    // string-or-null unions, and the post-call catalog
-                    // cross-check is the real source of truth anyway.
-                    FIELD_KIT_NAME, Map.of(
-                            "description", "Catalog `name` verbatim "
-                                    + "when MATCH; null when NONE."),
-                    FIELD_RATIONALE, Map.of(
-                            "type", "string",
-                            "description", "1-2 sentences explaining "
-                                    + "the choice. Shown to the user "
-                                    + "on NONE.")),
+            "properties",
+                    Map.of(
+                            FIELD_DECISION,
+                                    Map.of(
+                                            "type",
+                                            "string",
+                                            "enum",
+                                            List.of("MATCH", "NONE"),
+                                            "description",
+                                            "MATCH when the wish maps "
+                                                    + "cleanly to one catalog entry; "
+                                                    + "NONE otherwise."),
+                            // kitName intentionally has no `type` constraint:
+                            // the JsonSchemaLight dialect doesn't support
+                            // string-or-null unions, and the post-call catalog
+                            // cross-check is the real source of truth anyway.
+                            FIELD_KIT_NAME,
+                                    Map.of("description", "Catalog `name` verbatim " + "when MATCH; null when NONE."),
+                            FIELD_RATIONALE,
+                                    Map.of(
+                                            "type",
+                                            "string",
+                                            "description",
+                                            "1-2 sentences explaining "
+                                                    + "the choice. Shown to the user "
+                                                    + "on NONE.")),
             "required", List.of(FIELD_DECISION, FIELD_RATIONALE));
 
     private final LightLlmService lightLlm;
@@ -111,11 +119,9 @@ public class KitNameResolverService {
         }
 
         ProjectKitsCatalogDto catalog = catalogService.load(tenantId);
-        List<ProjectKitEntry> entries = catalog == null || catalog.getKits() == null
-                ? List.of() : catalog.getKits();
+        List<ProjectKitEntry> entries = catalog == null || catalog.getKits() == null ? List.of() : catalog.getKits();
         if (entries.isEmpty()) {
-            return Result.none(
-                    "tenant catalog is empty — nothing to match '" + wish + "' against");
+            return Result.none("tenant catalog is empty — nothing to match '" + wish + "' against");
         }
 
         Map<String, Object> raw;
@@ -123,22 +129,28 @@ public class KitNameResolverService {
             raw = lightLlm.callForJson(LightLlmRequest.builder()
                     .recipeName(RECIPE_NAME)
                     .userPrompt(wish)
-                    .pebbleVars(Map.of(
-                            "wish", wish,
-                            "entries", renderEntries(entries)))
+                    .pebbleVars(Map.of("wish", wish, "entries", renderEntries(entries)))
                     .schema(RESOLVER_SCHEMA)
                     .tenantId(tenantId)
                     .projectId(projectId)
                     .build());
         } catch (SchemaValidationException e) {
-            log.warn("KitNameResolver: resolver schema budget exhausted tenant='{}' "
+            log.warn(
+                    "KitNameResolver: resolver schema budget exhausted tenant='{}' "
                             + "project='{}' wish='{}' attempts={}: {}",
-                    tenantId, projectId, wish, e.getAttempts(), e.getMessage());
-            return Result.none("resolver could not produce a valid reply within "
-                    + e.getAttempts() + " attempts");
+                    tenantId,
+                    projectId,
+                    wish,
+                    e.getAttempts(),
+                    e.getMessage());
+            return Result.none("resolver could not produce a valid reply within " + e.getAttempts() + " attempts");
         } catch (LightLlmException e) {
-            log.warn("KitNameResolver: resolver call failed tenant='{}' project='{}' wish='{}': {}",
-                    tenantId, projectId, wish, e.toString());
+            log.warn(
+                    "KitNameResolver: resolver call failed tenant='{}' project='{}' wish='{}': {}",
+                    tenantId,
+                    projectId,
+                    wish,
+                    e.toString());
             return Result.none("resolver call failed: " + e.getMessage());
         }
 
@@ -147,31 +159,33 @@ public class KitNameResolverService {
             return Result.none("resolver returned an unparseable reply");
         }
 
-        if ("MATCH".equals(parsed.decision())
-                && parsed.kitName != null && !parsed.kitName.isBlank()) {
+        if ("MATCH".equals(parsed.decision()) && parsed.kitName != null && !parsed.kitName.isBlank()) {
             // Closed-vocab guard: cross-check the LLM pick against the
             // catalog. Catches the rare case where the model returns a
             // plausible-sounding name that doesn't exist (matching the
             // wish description but missing from the catalog list).
             ProjectKitEntry verified = catalogService.findByName(tenantId, parsed.kitName);
             if (verified != null) {
-                log.info("KitNameResolver: wish='{}' → kit='{}' (rationale: {})",
-                        wish, verified.getName(), abbrev(parsed.rationale, 120));
+                log.info(
+                        "KitNameResolver: wish='{}' → kit='{}' (rationale: {})",
+                        wish,
+                        verified.getName(),
+                        abbrev(parsed.rationale, 120));
                 return Result.match(verified.getName(), parsed.rationale);
             }
-            log.warn("KitNameResolver: model picked '{}' but catalog has no such entry"
-                            + " (wish='{}', rationale='{}')",
-                    parsed.kitName, wish, abbrev(parsed.rationale, 120));
-            return Result.none(
-                    "resolver picked '" + parsed.kitName
-                            + "', but that name is not in the catalog");
+            log.warn(
+                    "KitNameResolver: model picked '{}' but catalog has no such entry" + " (wish='{}', rationale='{}')",
+                    parsed.kitName,
+                    wish,
+                    abbrev(parsed.rationale, 120));
+            return Result.none("resolver picked '" + parsed.kitName + "', but that name is not in the catalog");
         }
 
-        log.info("KitNameResolver: wish='{}' → NONE (rationale: {})",
-                wish, abbrev(parsed.rationale, 120));
-        return Result.none(parsed.rationale == null || parsed.rationale.isBlank()
-                ? "resolver returned NONE without rationale"
-                : parsed.rationale);
+        log.info("KitNameResolver: wish='{}' → NONE (rationale: {})", wish, abbrev(parsed.rationale, 120));
+        return Result.none(
+                parsed.rationale == null || parsed.rationale.isBlank()
+                        ? "resolver returned NONE without rationale"
+                        : parsed.rationale);
     }
 
     // ──────────────────── Reply parsing ────────────────────
@@ -230,9 +244,11 @@ public class KitNameResolverService {
         public static Result match(String kitName, String rationale) {
             return new Result(true, kitName, rationale);
         }
+
         public static Result none(String rationale) {
             return new Result(false, null, rationale);
         }
+
         public Optional<String> asOptional() {
             return matched ? Optional.ofNullable(kitName) : Optional.empty();
         }
@@ -241,7 +257,8 @@ public class KitNameResolverService {
     /** Internal — LightLlm reply parsed but not yet cross-checked against the catalog. */
     record ParsedReply(String decision, @Nullable String kitName, String rationale) {
         // Compact-canonical accessor so callers can branch on decision uppercase.
-        @Override public String decision() {
+        @Override
+        public String decision() {
             return decision == null ? "" : decision.toUpperCase(Locale.ROOT);
         }
     }

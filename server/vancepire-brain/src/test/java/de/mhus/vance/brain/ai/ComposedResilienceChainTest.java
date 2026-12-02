@@ -28,9 +28,8 @@ import org.junit.jupiter.api.Test;
  */
 class ComposedResilienceChainTest {
 
-    private static final ChatRequest REQUEST = ChatRequest.builder()
-            .messages(UserMessage.from("hi"))
-            .build();
+    private static final ChatRequest REQUEST =
+            ChatRequest.builder().messages(UserMessage.from("hi")).build();
 
     /**
      * Flat 400ms backoff against a 600ms budget: entry one can afford
@@ -38,16 +37,16 @@ class ComposedResilienceChainTest {
      * the outcome follows from the arithmetic rather than from how fast
      * the machine happens to be.
      */
-    private static final RetryPolicy SLOW_BACKOFF = new RetryPolicy(
-            3, Duration.ofMillis(400), Duration.ofMillis(400), List.of("overloaded"));
+    private static final RetryPolicy SLOW_BACKOFF =
+            new RetryPolicy(3, Duration.ofMillis(400), Duration.ofMillis(400), List.of("overloaded"));
 
     /** Same shape, negligible backoff — for the cases that are not about time. */
-    private static final RetryPolicy FAST_BACKOFF = new RetryPolicy(
-            3, Duration.ofMillis(1), Duration.ofMillis(1), List.of("overloaded"));
+    private static final RetryPolicy FAST_BACKOFF =
+            new RetryPolicy(3, Duration.ofMillis(1), Duration.ofMillis(1), List.of("overloaded"));
 
     /** What {@code ChainedAiChat} puts around the entries: try once, then move on. */
-    private static final RetryPolicy ADVANCE_ONLY = new RetryPolicy(
-            1, Duration.ofMillis(1), Duration.ofMillis(1), List.of());
+    private static final RetryPolicy ADVANCE_ONLY =
+            new RetryPolicy(1, Duration.ofMillis(1), Duration.ofMillis(1), List.of());
 
     private static ChatResponse response(String text) {
         return ChatResponse.builder().aiMessage(AiMessage.from(text)).build();
@@ -80,14 +79,12 @@ class ComposedResilienceChainTest {
      * levels are configured from the same {@code AiChatOptions}, hence the
      * same deadline on both.
      */
-    private static ChatModel composed(
-            Duration deadline, RetryPolicy innerPolicy, List<ChatModel> raw) {
+    private static ChatModel composed(Duration deadline, RetryPolicy innerPolicy, List<ChatModel> raw) {
         List<SyncChainEntry> outerChain = new ArrayList<>();
         for (int i = 0; i < raw.size(); i++) {
             String label = "entry-" + i;
             ChatModel inner = new ResilientChatModel(
-                    List.of(new SyncChainEntry(raw.get(i), label, innerPolicy)),
-                    null, null, deadline, null);
+                    List.of(new SyncChainEntry(raw.get(i), label, innerPolicy)), null, null, deadline, null);
             outerChain.add(new SyncChainEntry(inner, label, ADVANCE_ONLY));
         }
         return new ResilientChatModel(outerChain, null, null, deadline, null);
@@ -98,10 +95,10 @@ class ComposedResilienceChainTest {
         AtomicInteger first = new AtomicInteger();
         AtomicInteger second = new AtomicInteger();
         AtomicInteger third = new AtomicInteger();
-        ChatModel model = composed(Duration.ofMillis(600), SLOW_BACKOFF,
-                List.of(alwaysOverloaded(first),
-                        alwaysOverloaded(second),
-                        alwaysOverloaded(third)));
+        ChatModel model = composed(
+                Duration.ofMillis(600),
+                SLOW_BACKOFF,
+                List.of(alwaysOverloaded(first), alwaysOverloaded(second), alwaysOverloaded(third)));
 
         long startMs = System.currentTimeMillis();
         assertThatThrownBy(() -> model.chat(REQUEST)).isInstanceOf(AiChatException.class);
@@ -121,8 +118,8 @@ class ComposedResilienceChainTest {
         // The shared budget must not turn into a reason never to reach the
         // fallback: with time left, the chain behaves exactly as before.
         AtomicInteger first = new AtomicInteger();
-        ChatModel model = composed(Duration.ofSeconds(30), FAST_BACKOFF,
-                List.of(alwaysOverloaded(first), answers("from the fallback")));
+        ChatModel model = composed(
+                Duration.ofSeconds(30), FAST_BACKOFF, List.of(alwaysOverloaded(first), answers("from the fallback")));
 
         assertThat(model.chat(REQUEST).aiMessage().text()).isEqualTo("from the fallback");
         assertThat(first.get()).as("inner retries still happen").isEqualTo(3);
@@ -131,8 +128,7 @@ class ComposedResilienceChainTest {
     @Test
     void withoutADeadline_bothLayersBehaveAsBefore() {
         AtomicInteger first = new AtomicInteger();
-        ChatModel model = composed(null, FAST_BACKOFF,
-                List.of(alwaysOverloaded(first), answers("ok")));
+        ChatModel model = composed(null, FAST_BACKOFF, List.of(alwaysOverloaded(first), answers("ok")));
 
         assertThat(model.chat(REQUEST).aiMessage().text()).isEqualTo("ok");
         assertThat(first.get()).isEqualTo(3);
@@ -144,8 +140,8 @@ class ComposedResilienceChainTest {
         // instance that installed it. A second call on the same thread has
         // to get a full budget, not the expired one.
         AtomicInteger first = new AtomicInteger();
-        ChatModel model = composed(Duration.ofSeconds(30), FAST_BACKOFF,
-                List.of(alwaysOverloaded(first), answers("ok")));
+        ChatModel model =
+                composed(Duration.ofSeconds(30), FAST_BACKOFF, List.of(alwaysOverloaded(first), answers("ok")));
 
         assertThat(model.chat(REQUEST).aiMessage().text()).isEqualTo("ok");
         first.set(0);

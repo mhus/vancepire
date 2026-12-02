@@ -70,8 +70,8 @@ public final class KitTree {
 
     private static void rejectSymlink(Path root, Path entry) {
         if (Files.isSymbolicLink(entry)) {
-            throw new KitException("kit contains a symbolic link, which is not "
-                    + "allowed: " + safeRelativize(root, entry));
+            throw new KitException(
+                    "kit contains a symbolic link, which is not " + "allowed: " + safeRelativize(root, entry));
         }
     }
 

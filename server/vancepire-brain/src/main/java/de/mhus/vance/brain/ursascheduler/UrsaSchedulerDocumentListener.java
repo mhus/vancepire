@@ -62,9 +62,12 @@ public class UrsaSchedulerDocumentListener {
             // double-firing the local TaskScheduler design rules out by
             // assuming one active server per project
             // ({@code specification/public/scheduler.md} §12).
-            log.debug("UrsaSchedulerDocumentListener: '{}/{}' is not active on this server — "
+            log.debug(
+                    "UrsaSchedulerDocumentListener: '{}/{}' is not active on this server — "
                             + "ignoring change to '{}'",
-                    event.tenantId(), event.projectId(), path);
+                    event.tenantId(),
+                    event.projectId(),
+                    path);
             return;
         }
         String name = UrsaSchedulerLoader.nameFromPath(path);
@@ -72,8 +75,12 @@ public class UrsaSchedulerDocumentListener {
         try {
             schedulerService.refreshOne(event.tenantId(), event.projectId(), name);
         } catch (RuntimeException ex) {
-            log.warn("UrsaSchedulerDocumentListener: refreshOne failed for '{}/{}/{}': {}",
-                    event.tenantId(), event.projectId(), name, ex.toString());
+            log.warn(
+                    "UrsaSchedulerDocumentListener: refreshOne failed for '{}/{}/{}': {}",
+                    event.tenantId(),
+                    event.projectId(),
+                    name,
+                    ex.toString());
         }
     }
 }

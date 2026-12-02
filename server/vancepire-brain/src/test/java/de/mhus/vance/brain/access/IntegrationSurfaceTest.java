@@ -28,8 +28,8 @@ class IntegrationSurfaceTest {
 
     @Test
     void matches_tolerates_aTrailingSlash() {
-        assertThat(IntegrationSurface.of("GET", "/addon/links/scan")
-                .matches("GET", "/addon/links/scan/")).isTrue();
+        assertThat(IntegrationSurface.of("GET", "/addon/links/scan").matches("GET", "/addon/links/scan/"))
+                .isTrue();
     }
 
     /** A surface is not a prefix — a longer path needs an explicit {@code **}. */
@@ -42,12 +42,12 @@ class IntegrationSurfaceTest {
 
     @Test
     void matches_supportsAntWildcards() {
-        assertThat(IntegrationSurface.of("GET", "/addon/links/**")
-                .matches("GET", "/addon/links/a/b")).isTrue();
-        assertThat(IntegrationSurface.of("GET", "/documents/*/content")
-                .matches("GET", "/documents/abc/content")).isTrue();
-        assertThat(IntegrationSurface.of("GET", "/documents/*/content")
-                .matches("GET", "/documents/abc/def/content")).isFalse();
+        assertThat(IntegrationSurface.of("GET", "/addon/links/**").matches("GET", "/addon/links/a/b"))
+                .isTrue();
+        assertThat(IntegrationSurface.of("GET", "/documents/*/content").matches("GET", "/documents/abc/content"))
+                .isTrue();
+        assertThat(IntegrationSurface.of("GET", "/documents/*/content").matches("GET", "/documents/abc/def/content"))
+                .isFalse();
     }
 
     @Test
@@ -71,9 +71,7 @@ class IntegrationSurfaceTest {
 
     @Test
     void rejects_blankMethodOrPattern() {
-        assertThatThrownBy(() -> IntegrationSurface.of(" ", "/x"))
-                .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> IntegrationSurface.of("GET", " "))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> IntegrationSurface.of(" ", "/x")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> IntegrationSurface.of("GET", " ")).isInstanceOf(IllegalArgumentException.class);
     }
 }

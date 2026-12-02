@@ -41,7 +41,6 @@ public class ToolsRegisterCommand implements SlashCommand {
             return;
         }
         clientTools.registerAll();
-        terminal.info("→ announced " + names.size() + " client tool(s) to brain: "
-                + String.join(", ", names));
+        terminal.info("→ announced " + names.size() + " client tool(s) to brain: " + String.join(", ", names));
     }
 }

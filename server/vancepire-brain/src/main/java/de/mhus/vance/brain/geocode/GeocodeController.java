@@ -32,11 +32,9 @@ public class GeocodeController {
 
     @GetMapping
     public ResponseEntity<GeocodeResult> lookup(
-            @PathVariable("tenant") String tenant,
-            @RequestParam("q") String query) {
+            @PathVariable("tenant") String tenant, @RequestParam("q") String query) {
         Optional<GeocodeResult> result = geocodeService.lookup(query);
-        return result
-                .map(ResponseEntity::ok)
+        return result.map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
     }
 }

@@ -59,8 +59,8 @@ public class GeocodeService {
     private final RestClient restClient;
     // Bounded LRU (access-order + removeEldestEntry), synchronized so the
     // get()-reorders and put()-evictions are thread-safe.
-    private final Map<String, GeocodeResult> cache = java.util.Collections.synchronizedMap(
-            new java.util.LinkedHashMap<>(256, 0.75f, true) {
+    private final Map<String, GeocodeResult> cache =
+            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(256, 0.75f, true) {
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<String, GeocodeResult> eldest) {
                     return size() > CACHE_MAX;
@@ -95,8 +95,7 @@ public class GeocodeService {
      * UI, not as an error condition).
      */
     public Optional<GeocodeResult> lookup(String query) {
-        Counter lookups = metricService.counter(METRIC_LOOKUPS,
-                "outcome", "hit");
+        Counter lookups = metricService.counter(METRIC_LOOKUPS, "outcome", "hit");
         if (query == null || query.isBlank()) {
             metricService.counter(METRIC_LOOKUPS, "outcome", "empty").increment();
             return Optional.empty();
@@ -109,8 +108,8 @@ public class GeocodeService {
         }
         Optional<GeocodeResult> fresh = callUpstream(query);
         fresh.ifPresent(r -> cache.put(key, r));
-        metricService.counter(METRIC_LOOKUPS,
-                "outcome", fresh.isPresent() ? "miss_resolved" : "miss_unresolved")
+        metricService
+                .counter(METRIC_LOOKUPS, "outcome", fresh.isPresent() ? "miss_resolved" : "miss_unresolved")
                 .increment();
         return fresh;
     }
@@ -118,15 +117,18 @@ public class GeocodeService {
     private Optional<GeocodeResult> callUpstream(String query) {
         try {
             @SuppressWarnings("unchecked")
-            List<Map<String, Object>> body = restClient.get()
+            List<Map<String, Object>> body = restClient
+                    .get()
                     .uri(NOMINATIM_URL + "?format=json&limit=1&q={q}", query)
                     .retrieve()
                     .onStatus(HttpStatusCode::isError, (req, resp) -> {
-                        metricService.counter(METRIC_UPSTREAM,
-                                "outcome", "http_" + resp.getStatusCode().value())
+                        metricService
+                                .counter(
+                                        METRIC_UPSTREAM,
+                                        "outcome",
+                                        "http_" + resp.getStatusCode().value())
                                 .increment();
-                        throw new RestClientException(
-                                "Nominatim returned status " + resp.getStatusCode());
+                        throw new RestClientException("Nominatim returned status " + resp.getStatusCode());
                     })
                     .body(List.class);
 

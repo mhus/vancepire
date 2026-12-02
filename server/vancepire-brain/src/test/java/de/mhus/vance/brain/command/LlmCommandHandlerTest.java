@@ -25,7 +25,8 @@ import org.mockito.quality.Strictness;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class LlmCommandHandlerTest {
 
-    @Mock private ThinkProcessService thinkProcessService;
+    @Mock
+    private ThinkProcessService thinkProcessService;
 
     private LlmCommandHandler handler;
 
@@ -163,10 +164,8 @@ class LlmCommandHandlerTest {
 
     @Test
     void boundaryValues_areAccepted() {
-        assertThat(handler.handle(process(), cmd("temperature 0")).outcome())
-                .isEqualTo(EngineCommandOutcome.OK);
-        assertThat(handler.handle(process(), cmd("temperature 2")).outcome())
-                .isEqualTo(EngineCommandOutcome.OK);
+        assertThat(handler.handle(process(), cmd("temperature 0")).outcome()).isEqualTo(EngineCommandOutcome.OK);
+        assertThat(handler.handle(process(), cmd("temperature 2")).outcome()).isEqualTo(EngineCommandOutcome.OK);
         assertThat(handler.handle(process(), cmd("presencePenalty -2")).outcome())
                 .isEqualTo(EngineCommandOutcome.OK);
     }

@@ -18,10 +18,7 @@ import java.util.Set;
  * isn't satisfied. The markdown stays the full unfiltered render;
  * filtering happens at use time so the cache stays engine-agnostic.
  */
-public record CatalogSnapshot(
-        String markdown,
-        String contentHash,
-        Map<String, EntrySpec> entries) {
+public record CatalogSnapshot(String markdown, String contentHash, Map<String, EntrySpec> entries) {
 
     public CatalogSnapshot {
         entries = entries == null ? Map.of() : Collections.unmodifiableMap(entries);
@@ -41,8 +38,7 @@ public record CatalogSnapshot(
      */
     public record EntrySpec(String type, Set<String> requiredTools) {
         public EntrySpec {
-            requiredTools = requiredTools == null
-                    ? Set.of() : Set.copyOf(requiredTools);
+            requiredTools = requiredTools == null ? Set.of() : Set.copyOf(requiredTools);
         }
     }
 }

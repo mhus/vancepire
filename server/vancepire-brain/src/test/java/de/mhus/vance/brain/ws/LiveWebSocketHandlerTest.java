@@ -55,19 +55,23 @@ class LiveWebSocketHandlerTest {
                 mock(de.mhus.vance.brain.ws.signals.SignalBroadcaster.class);
         WebSocketKeepAliveService keepAlive = mock(WebSocketKeepAliveService.class);
         handler = new LiveWebSocketHandler(
-                chatHandler, objectMapper, sender,
-                documentChannelHandler, documentSubscriberRegistry,
-                pointerChannelHandler, pointerBroadcaster,
-                signalChannelHandler, signalBroadcaster,
+                chatHandler,
+                objectMapper,
+                sender,
+                documentChannelHandler,
+                documentSubscriberRegistry,
+                pointerChannelHandler,
+                pointerBroadcaster,
+                signalChannelHandler,
+                signalBroadcaster,
                 mock(de.mhus.vance.brain.ws.clients.RemoteClientChannelHandler.class),
-                keepAlive, new DirectWsInboundExecutor(), new VanceBrainProperties());
+                keepAlive,
+                new DirectWsInboundExecutor(),
+                new VanceBrainProperties());
 
         wsSession = mock(WebSocketSession.class);
-        ctx = new ConnectionContext(
-                "acme", "alice", null, "default", "1.0", "vance-foot",
-                "conn-1", "10.0.0.1");
-        when(wsSession.getAttributes()).thenReturn(Map.of(
-                VanceHandshakeInterceptor.ATTR_CONNECTION, ctx));
+        ctx = new ConnectionContext("acme", "alice", null, "default", "1.0", "vance-foot", "conn-1", "10.0.0.1");
+        when(wsSession.getAttributes()).thenReturn(Map.of(VanceHandshakeInterceptor.ATTR_CONNECTION, ctx));
     }
 
     @Test
@@ -86,8 +90,7 @@ class LiveWebSocketHandlerTest {
 
     @Test
     void missingChannel_yields400Error_andNoDispatch() throws Exception {
-        LiveEnvelope outer = new LiveEnvelope("", null,
-                WebSocketEnvelope.request("req-1", "ping", null));
+        LiveEnvelope outer = new LiveEnvelope("", null, WebSocketEnvelope.request("req-1", "ping", null));
 
         handler.handleTextMessage(wsSession, frame(outer));
 
@@ -102,8 +105,7 @@ class LiveWebSocketHandlerTest {
 
         handler.handleTextMessage(wsSession, frame(outer));
 
-        verify(sender).sendError(eq(wsSession), isNull(), eq(400),
-                contains("not supported"));
+        verify(sender).sendError(eq(wsSession), isNull(), eq(400), contains("not supported"));
         verify(chatHandler, never()).dispatch(any(), any(), any());
     }
 
@@ -123,8 +125,7 @@ class LiveWebSocketHandlerTest {
 
         handler.handleTextMessage(wsSession, broken);
 
-        verify(sender).sendError(eq(wsSession), isNull(), eq(400),
-                contains("Invalid live envelope"));
+        verify(sender).sendError(eq(wsSession), isNull(), eq(400), contains("Invalid live envelope"));
         verify(chatHandler, never()).dispatch(any(), any(), any());
     }
 

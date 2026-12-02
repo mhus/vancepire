@@ -9,7 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.mhus.vance.brain.permission.RequestAuthority;
-import de.mhus.vance.brain.tools.report.CssSanitizer;
 import de.mhus.vance.brain.tools.report.CssScopePrefixer;
 import de.mhus.vance.brain.tools.report.MarkdownReportService;
 import de.mhus.vance.brain.tools.report.ReportThemeResolver;
@@ -25,9 +24,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -48,21 +47,28 @@ class DocumentControllerThemeCssTest {
     private static final String TENANT = "acme";
     private static final String PROJECT = "proj";
 
-    @Mock private DocumentService documentService;
-    @Mock private RequestAuthority authority;
-    @Mock private MarkdownReportService markdownReportService;
-    @Mock private ReportThemeResolver reportThemeResolver;
-    @Mock private HttpServletRequest httpRequest;
+    @Mock
+    private DocumentService documentService;
+
+    @Mock
+    private RequestAuthority authority;
+
+    @Mock
+    private MarkdownReportService markdownReportService;
+
+    @Mock
+    private ReportThemeResolver reportThemeResolver;
+
+    @Mock
+    private HttpServletRequest httpRequest;
 
     private DocumentController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new DocumentController(
-                documentService, authority, markdownReportService, reportThemeResolver);
+        controller = new DocumentController(documentService, authority, markdownReportService, reportThemeResolver);
         when(httpRequest.getAttribute(AccessFilterBase.ATTR_USERNAME)).thenReturn("alice");
-        when(authority.contextOf(httpRequest))
-                .thenReturn(SecurityContext.user("alice", TENANT, List.of()));
+        when(authority.contextOf(httpRequest)).thenReturn(SecurityContext.user("alice", TENANT, List.of()));
     }
 
     @Test
@@ -77,9 +83,13 @@ class DocumentControllerThemeCssTest {
     @Test
     void themeCss_tenantMismatch_throws404() {
         DocumentDocument otherTenantDoc = DocumentDocument.builder()
-                .id("doc-1").tenantId("other").projectId(PROJECT)
-                .path("notes/x.md").name("x.md")
-                .mimeType("text/markdown").build();
+                .id("doc-1")
+                .tenantId("other")
+                .projectId(PROJECT)
+                .path("notes/x.md")
+                .name("x.md")
+                .mimeType("text/markdown")
+                .build();
         when(documentService.findById("doc-1")).thenReturn(Optional.of(otherTenantDoc));
         assertThatThrownBy(() -> controller.themeCss(TENANT, "doc-1", httpRequest))
                 .isInstanceOf(ResponseStatusException.class)
@@ -96,8 +106,7 @@ class DocumentControllerThemeCssTest {
 
         assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(resp.getBody()).isEmpty();
-        assertThat(resp.getHeaders().getContentType())
-            .isEqualTo(MediaType.valueOf("text/css;charset=utf-8"));
+        assertThat(resp.getHeaders().getContentType()).isEqualTo(MediaType.valueOf("text/css;charset=utf-8"));
         // Non-markdown short-circuits before content is read.
         verify(documentService, never()).readContent(any());
         verify(reportThemeResolver, never()).resolveStylesheet(any(), any(), any(), any(), any());
@@ -110,7 +119,7 @@ class DocumentControllerThemeCssTest {
         when(documentService.readContent(doc)).thenReturn("# Hello\n");
         // Resolver returns the default layer (always loaded).
         when(reportThemeResolver.resolveStylesheet(eq(TENANT), eq(PROJECT), any(), any(), any()))
-            .thenReturn("body { font-family: serif; }\nh1 { color: black; }");
+                .thenReturn("body { font-family: serif; }\nh1 { color: black; }");
 
         ResponseEntity<String> resp = controller.themeCss(TENANT, "doc-1", httpRequest);
 
@@ -119,8 +128,7 @@ class DocumentControllerThemeCssTest {
         // Every selector is scoped under .markdown-document-preview.
         assertThat(css).contains(CssScopePrefixer.SCOPE + " body { font-family: serif; }");
         assertThat(css).contains(CssScopePrefixer.SCOPE + " h1 { color: black; }");
-        assertThat(resp.getHeaders().getContentType())
-            .isEqualTo(MediaType.valueOf("text/css;charset=utf-8"));
+        assertThat(resp.getHeaders().getContentType()).isEqualTo(MediaType.valueOf("text/css;charset=utf-8"));
         assertThat(resp.getHeaders().getCacheControl()).contains("max-age=60");
         // `private`, not `public`: the body depends on a per-document READ
         // check, so a shared cache in front would hand one reader's answer
@@ -133,16 +141,14 @@ class DocumentControllerThemeCssTest {
     void themeCss_withThemeFrontmatter_passesThemeToResolver() {
         DocumentDocument doc = doc("doc-1", "notes/x.md", "text/markdown");
         when(documentService.findById("doc-1")).thenReturn(Optional.of(doc));
-        when(documentService.readContent(doc))
-            .thenReturn("---\ntheme: acme\n---\n# Hello\n");
+        when(documentService.readContent(doc)).thenReturn("---\ntheme: acme\n---\n# Hello\n");
         when(reportThemeResolver.resolveStylesheet(eq(TENANT), eq(PROJECT), eq("acme"), any(), any()))
-            .thenReturn("h1 { color: #8a6d1a; }");
+                .thenReturn("h1 { color: #8a6d1a; }");
 
         ResponseEntity<String> resp = controller.themeCss(TENANT, "doc-1", httpRequest);
 
         assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(resp.getBody())
-            .contains(CssScopePrefixer.SCOPE + " h1 { color: #8a6d1a; }");
+        assertThat(resp.getBody()).contains(CssScopePrefixer.SCOPE + " h1 { color: #8a6d1a; }");
         verify(reportThemeResolver).resolveStylesheet(eq(TENANT), eq(PROJECT), eq("acme"), eq(null), any());
     }
 
@@ -150,16 +156,15 @@ class DocumentControllerThemeCssTest {
     void themeCss_withCssRefFrontmatter_passesCssToResolver() {
         DocumentDocument doc = doc("doc-1", "notes/x.md", "text/markdown");
         when(documentService.findById("doc-1")).thenReturn(Optional.of(doc));
-        when(documentService.readContent(doc))
-            .thenReturn("---\ntheme: acme\ncss: vance:/styles/x.css\n---\n# Hello\n");
-        when(reportThemeResolver.resolveStylesheet(eq(TENANT), eq(PROJECT), eq("acme"), eq("vance:/styles/x.css"), any()))
-            .thenReturn("h1 { color: red; }");
+        when(documentService.readContent(doc)).thenReturn("---\ntheme: acme\ncss: vance:/styles/x.css\n---\n# Hello\n");
+        when(reportThemeResolver.resolveStylesheet(
+                        eq(TENANT), eq(PROJECT), eq("acme"), eq("vance:/styles/x.css"), any()))
+                .thenReturn("h1 { color: red; }");
 
         ResponseEntity<String> resp = controller.themeCss(TENANT, "doc-1", httpRequest);
 
         assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(resp.getBody())
-            .contains(CssScopePrefixer.SCOPE + " h1 { color: red; }");
+        assertThat(resp.getBody()).contains(CssScopePrefixer.SCOPE + " h1 { color: red; }");
     }
 
     @Test
@@ -169,14 +174,14 @@ class DocumentControllerThemeCssTest {
         when(documentService.readContent(doc)).thenReturn("# Hello\n");
         // Resolver returns CSS with a dangerous external url() inside a real rule.
         when(reportThemeResolver.resolveStylesheet(any(), any(), any(), any(), any()))
-            .thenReturn(".note { background: url('https://evil/x.png') red; }\nh1 { color: red; }");
+                .thenReturn(".note { background: url('https://evil/x.png') red; }\nh1 { color: red; }");
 
         ResponseEntity<String> resp = controller.themeCss(TENANT, "doc-1", httpRequest);
 
         assertThat(resp.getBody())
-            .doesNotContain("evil")
-            .contains("url()")
-            .contains(CssScopePrefixer.SCOPE + " h1 { color: red; }");
+                .doesNotContain("evil")
+                .contains("url()")
+                .contains(CssScopePrefixer.SCOPE + " h1 { color: red; }");
     }
 
     @Test
@@ -185,13 +190,11 @@ class DocumentControllerThemeCssTest {
         when(documentService.findById("doc-1")).thenReturn(Optional.of(doc));
         when(documentService.readContent(doc)).thenReturn("# Hello\n");
         when(reportThemeResolver.resolveStylesheet(any(), any(), any(), any(), any()))
-            .thenReturn("@import 'https://evil/x.css';\nh1 { color: red; }");
+                .thenReturn("@import 'https://evil/x.css';\nh1 { color: red; }");
 
         ResponseEntity<String> resp = controller.themeCss(TENANT, "doc-1", httpRequest);
 
-        assertThat(resp.getBody())
-            .doesNotContain("@import")
-            .doesNotContain("evil");
+        assertThat(resp.getBody()).doesNotContain("@import").doesNotContain("evil");
     }
 
     @Test
@@ -200,7 +203,7 @@ class DocumentControllerThemeCssTest {
         when(documentService.findById("doc-1")).thenReturn(Optional.of(doc));
         when(documentService.readContent(doc)).thenReturn("# Hello\n");
         when(reportThemeResolver.resolveStylesheet(any(), any(), any(), any(), any()))
-            .thenReturn("h1 { color: red; }");
+                .thenReturn("h1 { color: red; }");
 
         controller.themeCss(TENANT, "doc-1", httpRequest);
 
@@ -209,8 +212,11 @@ class DocumentControllerThemeCssTest {
 
     private static DocumentDocument doc(String id, String path, String mime) {
         return DocumentDocument.builder()
-                .id(id).tenantId(TENANT).projectId(PROJECT)
-                .path(path).name(path.substring(path.lastIndexOf('/') + 1))
+                .id(id)
+                .tenantId(TENANT)
+                .projectId(PROJECT)
+                .path(path)
+                .name(path.substring(path.lastIndexOf('/') + 1))
                 .mimeType(mime)
                 .build();
     }

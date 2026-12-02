@@ -13,5 +13,4 @@ import org.jspecify.annotations.Nullable;
 public record ClientExecutionContext(
         String requestId,
         @Nullable String sessionId,
-        @Nullable String projectId) {
-}
+        @Nullable String projectId) {}

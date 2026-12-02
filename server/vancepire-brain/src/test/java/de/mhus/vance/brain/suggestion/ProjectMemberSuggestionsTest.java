@@ -58,8 +58,7 @@ class ProjectMemberSuggestionsTest {
 
     @Test
     void skipsServiceAccountsAndAnswersNothingWithoutProject() {
-        when(assignments.forScope(eq("acme"), eq(RoleScopeType.PROJECT), any()))
-                .thenReturn(List.of(member("_bot")));
+        when(assignments.forScope(eq("acme"), eq(RoleScopeType.PROJECT), any())).thenReturn(List.of(member("_bot")));
         user("_bot", null, true);
 
         assertThat(source.suggest(request("p1", "bot"))).isEmpty();

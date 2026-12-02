@@ -84,9 +84,11 @@ public class DaemonRegistry {
 
         /** Compact 5-arg constructor for callers that don't care about stale-state. */
         public DaemonRef(
-                DaemonKey key, WebSocketSession wsSession,
+                DaemonKey key,
+                WebSocketSession wsSession,
                 Map<String, ToolSpec> manifest,
-                Instant registeredAt, Instant lastSeenAt) {
+                Instant registeredAt,
+                Instant lastSeenAt) {
             this(key, wsSession, manifest, registeredAt, lastSeenAt, false, null);
         }
     }
@@ -111,8 +113,7 @@ public class DaemonRegistry {
     // Lives here (not in ClientToolRegistry) because the pending lifecycle
     // is tied to the daemon's WS, not to any chat session.
     private final Map<String, DaemonPending> pendingByCorr = new ConcurrentHashMap<>();
-    private final java.util.concurrent.atomic.AtomicLong corrSeq =
-            new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong corrSeq = new java.util.concurrent.atomic.AtomicLong();
 
     /**
      * Attempts to register {@code key} for {@code wsSession} with the
@@ -121,8 +122,7 @@ public class DaemonRegistry {
      * the key (first-wins policy). The WS-session caller should not
      * close on a collision — let the foot's retry logic figure it out.
      */
-    public Optional<DaemonRef> register(
-            DaemonKey key, WebSocketSession wsSession, List<ToolSpec> tools) {
+    public Optional<DaemonRef> register(DaemonKey key, WebSocketSession wsSession, List<ToolSpec> tools) {
         Instant now = Instant.now();
         Map<String, ToolSpec> manifest = indexByName(tools);
 
@@ -133,17 +133,15 @@ public class DaemonRegistry {
         // listing placeholder.
         DaemonRef existing = byKey.get(key);
         if (existing != null && existing.wsSession() != wsSession && !existing.stale()) {
-            log.warn("DaemonRegistry collision: {} already held by another live connection — "
+            log.warn(
+                    "DaemonRegistry collision: {} already held by another live connection — "
                             + "rejecting new registration",
                     key);
             return Optional.empty();
         }
 
         boolean wasStale = existing != null && existing.stale();
-        DaemonRef ref = new DaemonRef(
-                key, wsSession, manifest,
-                existing == null ? now : existing.registeredAt(),
-                now);
+        DaemonRef ref = new DaemonRef(key, wsSession, manifest, existing == null ? now : existing.registeredAt(), now);
         byKey.put(key, ref);
         byWs.put(wsSession, key);
         if (existing == null) {
@@ -183,10 +181,9 @@ public class DaemonRegistry {
                 // Mark stale so listings keep the sub-tools visible briefly;
                 // invokes fail fast (factory checks the stale flag). Sweep
                 // drops the entry once {@link #staleTtlSeconds} has passed.
-                byKey.put(key, new DaemonRef(
-                        ref.key(), ref.wsSession(), ref.manifest(),
-                        ref.registeredAt(), now,
-                        true, now));
+                byKey.put(
+                        key,
+                        new DaemonRef(ref.key(), ref.wsSession(), ref.manifest(), ref.registeredAt(), now, true, now));
             }
         }
         // Fail any in-flight invocations that targeted this daemon — they
@@ -198,11 +195,14 @@ public class DaemonRegistry {
         for (String corr : toFail) {
             DaemonPending p = pendingByCorr.remove(corr);
             if (p != null) {
-                p.future().completeExceptionally(new java.io.IOException(
-                        "daemon '" + key.daemonName() + "' disconnected during invocation"));
+                p.future()
+                        .completeExceptionally(new java.io.IOException(
+                                "daemon '" + key.daemonName() + "' disconnected during invocation"));
             }
         }
-        log.info("DaemonRegistry unregistered {}{}{}", key,
+        log.info(
+                "DaemonRegistry unregistered {}{}{}",
+                key,
                 staleTtlSeconds > 0 ? " (stale, ttl=" + staleTtlSeconds + "s)" : "",
                 toFail.isEmpty() ? "" : " — failed " + toFail.size() + " pending");
         return Optional.of(key);
@@ -230,8 +230,7 @@ public class DaemonRegistry {
             }
         }
         for (DaemonKey key : dropped) {
-            log.info("DaemonRegistry swept stale daemon {} (ttl={}s elapsed)",
-                    key, staleTtlSeconds);
+            log.info("DaemonRegistry swept stale daemon {} (ttl={}s elapsed)", key, staleTtlSeconds);
             onStaleDrop.accept(key);
         }
     }
@@ -242,20 +241,21 @@ public class DaemonRegistry {
      * refresh the project's server-tool registry so vanished sub-tools
      * disappear from listings. Tests can swap a no-op or a probe.
      */
-    private volatile java.util.function.Consumer<DaemonKey> onStaleDrop = key -> { };
+    private volatile java.util.function.Consumer<DaemonKey> onStaleDrop = key -> {};
 
     /** Wires a callback for the stale-sweep — set by the WS-handler at boot. */
     public void setOnStaleDrop(java.util.function.Consumer<DaemonKey> cb) {
-        this.onStaleDrop = cb == null ? key -> { } : cb;
+        this.onStaleDrop = cb == null ? key -> {} : cb;
     }
 
     /** Bump {@code lastSeenAt} (used by heartbeat / message activity). */
     public void touch(WebSocketSession wsSession) {
         DaemonKey key = byWs.get(wsSession);
         if (key == null) return;
-        byKey.computeIfPresent(key, (k, prev) -> new DaemonRef(
-                prev.key(), prev.wsSession(), prev.manifest(),
-                prev.registeredAt(), Instant.now()));
+        byKey.computeIfPresent(
+                key,
+                (k, prev) -> new DaemonRef(
+                        prev.key(), prev.wsSession(), prev.manifest(), prev.registeredAt(), Instant.now()));
     }
 
     /** Look up by composite key — used by the {@code foot_daemon} ServerTool when invoking. */
@@ -312,10 +312,8 @@ public class DaemonRegistry {
      */
     public DaemonPending beginInvocation(DaemonKey key, String toolName) {
         String corr = "dt-" + corrSeq.incrementAndGet();
-        DaemonPending p = new DaemonPending(
-                corr, key, toolName,
-                new java.util.concurrent.CompletableFuture<>(),
-                Instant.now());
+        DaemonPending p =
+                new DaemonPending(corr, key, toolName, new java.util.concurrent.CompletableFuture<>(), Instant.now());
         pendingByCorr.put(corr, p);
         return p;
     }
@@ -328,8 +326,10 @@ public class DaemonRegistry {
      * owns).
      */
     public Optional<DaemonPending> completeInvocation(
-            String correlationId, WebSocketSession deliveringWs,
-            @Nullable Map<String, Object> result, @Nullable String error) {
+            String correlationId,
+            WebSocketSession deliveringWs,
+            @Nullable Map<String, Object> result,
+            @Nullable String error) {
         DaemonPending p = pendingByCorr.get(correlationId);
         if (p == null) return Optional.empty();
         // Ownership: the result must arrive on the same WS connection that owns
@@ -338,14 +338,18 @@ public class DaemonRegistry {
         // complete a foreign daemon's future with forged content. Mismatch →
         // reject without removing/completing (the real daemon may still answer).
         if (!p.daemonKey().equals(byWs.get(deliveringWs))) {
-            log.warn("daemon-tool result correlation='{}' delivered by a connection that does not "
-                    + "own daemon key='{}' — rejected", correlationId, p.daemonKey());
+            log.warn(
+                    "daemon-tool result correlation='{}' delivered by a connection that does not "
+                            + "own daemon key='{}' — rejected",
+                    correlationId,
+                    p.daemonKey());
             return Optional.empty();
         }
         pendingByCorr.remove(correlationId);
         if (error != null) {
-            p.future().completeExceptionally(new java.io.IOException(
-                    "daemon tool '" + p.toolName() + "' failed: " + error));
+            p.future()
+                    .completeExceptionally(
+                            new java.io.IOException("daemon tool '" + p.toolName() + "' failed: " + error));
         } else {
             p.future().complete(result == null ? Map.of() : result);
         }

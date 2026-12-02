@@ -49,6 +49,7 @@ public final class KitPolicy {
      * somebody who writes one has thought about this kit.
      */
     private final KitPolicyAction documentDefault;
+
     private final KitPolicyAction settingDefault;
     private final List<KitPolicyRuleDto> rules;
 
@@ -64,10 +65,7 @@ public final class KitPolicy {
      */
     private final boolean secretsReplaceable;
 
-    private KitPolicy(
-            KitPolicyAction documentDefault,
-            KitPolicyAction settingDefault,
-            List<KitPolicyRuleDto> rules) {
+    private KitPolicy(KitPolicyAction documentDefault, KitPolicyAction settingDefault, List<KitPolicyRuleDto> rules) {
         this(documentDefault, settingDefault, rules, false);
     }
 
@@ -95,10 +93,8 @@ public final class KitPolicy {
 
     public static KitPolicy of(@Nullable KitPolicyDto dto) {
         if (dto == null) return defaults();
-        KitPolicyAction written =
-                dto.getDefaultAction() == null ? KitPolicyAction.KEEP : dto.getDefaultAction();
-        return new KitPolicy(written, written,
-                dto.getRules() == null ? List.of() : List.copyOf(dto.getRules()));
+        KitPolicyAction written = dto.getDefaultAction() == null ? KitPolicyAction.KEEP : dto.getDefaultAction();
+        return new KitPolicy(written, written, dto.getRules() == null ? List.of() : List.copyOf(dto.getRules()));
     }
 
     /**
@@ -110,8 +106,7 @@ public final class KitPolicy {
      * author's rules into theirs would produce behaviour neither of them
      * wrote down.
      */
-    public static KitPolicy of(
-            @Nullable KitPolicyDto userConfigured, @Nullable KitPolicyDto kitSuggested) {
+    public static KitPolicy of(@Nullable KitPolicyDto userConfigured, @Nullable KitPolicyDto kitSuggested) {
         KitPolicyDto written = userConfigured != null ? userConfigured : kitSuggested;
         return written != null ? of(written) : defaults();
     }
@@ -186,8 +181,11 @@ public final class KitPolicy {
      *        it cannot be computed
      * @return what the installer should do
      */
-    public static Decision decide(KitPolicyAction action, boolean exists,
-            @Nullable String recordedHash, @Nullable String currentHash,
+    public static Decision decide(
+            KitPolicyAction action,
+            boolean exists,
+            @Nullable String recordedHash,
+            @Nullable String currentHash,
             @Nullable String incomingHash) {
         return decide(action, exists, recordedHash, currentHash, incomingHash, Set.of());
     }
@@ -204,9 +202,13 @@ public final class KitPolicy {
      * @param otherKitHashes hashes recorded by the project's other install
      *        records for this same artefact
      */
-    public static Decision decide(KitPolicyAction action, boolean exists,
-            @Nullable String recordedHash, @Nullable String currentHash,
-            @Nullable String incomingHash, Set<String> otherKitHashes) {
+    public static Decision decide(
+            KitPolicyAction action,
+            boolean exists,
+            @Nullable String recordedHash,
+            @Nullable String currentHash,
+            @Nullable String incomingHash,
+            Set<String> otherKitHashes) {
         if (action == KitPolicyAction.IGNORE) return Decision.SKIP_IGNORED;
         if (action == KitPolicyAction.OVERWRITE) return Decision.WRITE;
         // KEEP and MERGE agree on everything except what to do about a

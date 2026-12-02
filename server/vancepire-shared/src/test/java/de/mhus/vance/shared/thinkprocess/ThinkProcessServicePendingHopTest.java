@@ -45,12 +45,9 @@ class ThinkProcessServicePendingHopTest {
         repository = mock(ThinkProcessRepository.class);
         engineMessages = mock(EngineMessageService.class);
         service = new ThinkProcessService(
-                repository,
-                mock(MongoTemplate.class),
-                mock(ApplicationEventPublisher.class),
-                engineMessages);
-        ThinkProcessDocument target = ThinkProcessDocument.builder()
-                .id(PROCESS).tenantId("acme").build();
+                repository, mock(MongoTemplate.class), mock(ApplicationEventPublisher.class), engineMessages);
+        ThinkProcessDocument target =
+                ThinkProcessDocument.builder().id(PROCESS).tenantId("acme").build();
         when(repository.findById(PROCESS)).thenReturn(Optional.of(target));
     }
 
@@ -65,7 +62,9 @@ class ThinkProcessServicePendingHopTest {
                 .boundDocumentId("doc-1")
                 .boundDocSelection(BoundDocSelection.builder().from(1).to(9).build())
                 .activeInbox(ActiveInboxContext.builder()
-                        .threadId("t1").messageId("m7").build())
+                        .threadId("t1")
+                        .messageId("m7")
+                        .build())
                 .build();
     }
 
@@ -73,8 +72,7 @@ class ThinkProcessServicePendingHopTest {
     void appendPending_carriesEveryTurnHintIntoTheEngineMessage() {
         service.appendPending(PROCESS, turnWithHints());
 
-        ArgumentCaptor<EngineMessageDocument> captor =
-                ArgumentCaptor.forClass(EngineMessageDocument.class);
+        ArgumentCaptor<EngineMessageDocument> captor = ArgumentCaptor.forClass(EngineMessageDocument.class);
         verify(engineMessages).acceptDelivery(captor.capture());
         EngineMessageDocument stored = captor.getValue();
 
@@ -90,11 +88,9 @@ class ThinkProcessServicePendingHopTest {
     @Test
     void drainPending_bringsEveryTurnHintBackOut() {
         service.appendPending(PROCESS, turnWithHints());
-        ArgumentCaptor<EngineMessageDocument> captor =
-                ArgumentCaptor.forClass(EngineMessageDocument.class);
+        ArgumentCaptor<EngineMessageDocument> captor = ArgumentCaptor.forClass(EngineMessageDocument.class);
         verify(engineMessages).acceptDelivery(captor.capture());
-        when(engineMessages.drainInbox(PROCESS))
-                .thenReturn(List.of(captor.getValue()));
+        when(engineMessages.drainInbox(PROCESS)).thenReturn(List.of(captor.getValue()));
 
         List<PendingMessageDocument> drained = service.drainPending(PROCESS);
 

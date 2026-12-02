@@ -57,17 +57,12 @@ public class ConversationAuditService {
     private final Clock clock;
 
     @Autowired
-    public ConversationAuditService(FootConfig config,
-                                    VancePaths vancePaths,
-                                    SessionService sessions) {
+    public ConversationAuditService(FootConfig config, VancePaths vancePaths, SessionService sessions) {
         this(config, vancePaths, sessions, Clock.systemDefaultZone());
     }
 
     /** Test constructor with a custom clock. */
-    ConversationAuditService(FootConfig config,
-                             VancePaths vancePaths,
-                             SessionService sessions,
-                             Clock clock) {
+    ConversationAuditService(FootConfig config, VancePaths vancePaths, SessionService sessions, Clock clock) {
         this.config = config;
         this.vancePaths = vancePaths;
         this.sessions = sessions;
@@ -139,7 +134,9 @@ public class ConversationAuditService {
 
     private void writeLine(Path file, String jsonLine) {
         try {
-            Files.writeString(file, jsonLine + System.lineSeparator(),
+            Files.writeString(
+                    file,
+                    jsonLine + System.lineSeparator(),
                     StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE,
                     StandardOpenOption.APPEND);
@@ -239,8 +236,7 @@ public class ConversationAuditService {
      * server's {@code chat-message-appended} frame and would be stale
      * or absent here.
      */
-    private String buildUserInputLine(String processName, String content,
-                                      boolean voiceMode, String sessionId) {
+    private String buildUserInputLine(String processName, String content, boolean voiceMode, String sessionId) {
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("timestamp", Instant.now(clock).toString());
         entry.put("sessionId", sessionId);

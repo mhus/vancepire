@@ -65,8 +65,7 @@ public class ProcessStopHandler implements WsHandler {
         try {
             request = objectMapper.convertValue(envelope.getData(), ProcessStopRequest.class);
         } catch (IllegalArgumentException e) {
-            sender.sendError(wsSession, envelope, 400,
-                    "Invalid process-stop payload: " + e.getMessage());
+            sender.sendError(wsSession, envelope, 400, "Invalid process-stop payload: " + e.getMessage());
             return;
         }
         String tenantId = ctx.getTenantId();
@@ -75,9 +74,9 @@ public class ProcessStopHandler implements WsHandler {
             sender.sendError(wsSession, envelope, 500, "Session bound but sessionId missing");
             return;
         }
-        authority.enforce(ctx,
-                new Resource.Session(tenantId,
-                        ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
+        authority.enforce(
+                ctx,
+                new Resource.Session(tenantId, ctx.getProjectId() == null ? "" : ctx.getProjectId(), sessionId),
                 Action.EXECUTE);
 
         String processName = request == null ? null : request.getProcessName();
@@ -88,39 +87,37 @@ public class ProcessStopHandler implements WsHandler {
             // Broadcast: stop active workers under the chat-process.
             List<String> stopped = sessionLifecycle.stopChildrenOfChat(sessionId);
             log.info("process-stop sessionId='{}' stopped={}", sessionId, stopped);
-            ProcessStopResponse response = ProcessStopResponse.builder()
-                    .stoppedProcessNames(stopped)
-                    .build();
+            ProcessStopResponse response =
+                    ProcessStopResponse.builder().stoppedProcessNames(stopped).build();
             sender.sendReply(wsSession, envelope, MessageType.PROCESS_STOP, response);
             return;
         }
 
         // Single named process — orchestrator-tool style.
-        Optional<ThinkProcessDocument> processOpt =
-                thinkProcessService.findByName(tenantId, sessionId, processName);
+        Optional<ThinkProcessDocument> processOpt = thinkProcessService.findByName(tenantId, sessionId, processName);
         if (processOpt.isEmpty()) {
-            sender.sendError(wsSession, envelope, 404,
-                    "Think-process '" + processName + "' not found in session '"
-                            + sessionId + "'");
+            sender.sendError(
+                    wsSession,
+                    envelope,
+                    404,
+                    "Think-process '" + processName + "' not found in session '" + sessionId + "'");
             return;
         }
         ThinkProcessDocument process = processOpt.get();
 
         if (process.getStatus() != ThinkProcessStatus.CLOSED) {
-            progressEmitter.emitStatus(process, StatusTag.ENGINE_HALT_REQUESTED,
-                    process.getName() + " stop requested");
+            progressEmitter.emitStatus(process, StatusTag.ENGINE_HALT_REQUESTED, process.getName() + " stop requested");
             try {
                 sessionLifecycle.stopProcess(process);
             } catch (RuntimeException e) {
                 log.warn("process-stop failed id='{}': {}", process.getId(), e.toString());
-                sender.sendError(wsSession, envelope, 500,
-                        "Engine stop failed: " + e.getMessage());
+                sender.sendError(wsSession, envelope, 500, "Engine stop failed: " + e.getMessage());
                 return;
             }
         }
 
-        ThinkProcessDocument refreshed = thinkProcessService.findById(process.getId())
-                .orElse(process);
+        ThinkProcessDocument refreshed =
+                thinkProcessService.findById(process.getId()).orElse(process);
         ProcessStopResponse response = ProcessStopResponse.builder()
                 .stoppedProcessNames(List.of(refreshed.getName()))
                 .status(refreshed.getStatus())
@@ -131,8 +128,7 @@ public class ProcessStopHandler implements WsHandler {
 
     /** Same logic as in {@code ProcessPauseHandler} — kept inline to avoid coupling. */
     private void emitHaltRequestedForActiveWorkers(String tenantId, String sessionId) {
-        java.util.List<ThinkProcessDocument> all =
-                thinkProcessService.findBySession(tenantId, sessionId);
+        java.util.List<ThinkProcessDocument> all = thinkProcessService.findBySession(tenantId, sessionId);
         ThinkProcessDocument chat = all.stream()
                 .filter(p -> p.getParentProcessId() == null)
                 .filter(p -> "chat".equals(p.getName()))
@@ -143,8 +139,7 @@ public class ProcessStopHandler implements WsHandler {
             if (!chat.getId().equals(p.getParentProcessId())) continue;
             ThinkProcessStatus s = p.getStatus();
             if (s == ThinkProcessStatus.CLOSED) continue;
-            progressEmitter.emitStatus(p, StatusTag.ENGINE_HALT_REQUESTED,
-                    p.getName() + " stop requested");
+            progressEmitter.emitStatus(p, StatusTag.ENGINE_HALT_REQUESTED, p.getName() + " stop requested");
         }
     }
 }

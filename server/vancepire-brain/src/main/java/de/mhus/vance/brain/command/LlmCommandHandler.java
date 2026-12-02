@@ -54,10 +54,11 @@ public class LlmCommandHandler implements EngineCommandHandler {
      * provider-side 400 would surface far away from the command that
      * caused it.
      */
-    private record Param(String canonical,
-                         Function<String, Object> parse,
-                         @Nullable Double min,
-                         @Nullable Double max) {}
+    private record Param(
+            String canonical,
+            Function<String, Object> parse,
+            @Nullable Double min,
+            @Nullable Double max) {}
 
     @Override
     public String verb() {
@@ -106,8 +107,7 @@ public class LlmCommandHandler implements EngineCommandHandler {
         try {
             value = param.parse().apply(rawValue.trim());
         } catch (NumberFormatException e) {
-            return EngineCommandResult.error(
-                    param.canonical() + " must be a number, got '" + rawValue.trim() + "'");
+            return EngineCommandResult.error(param.canonical() + " must be a number, got '" + rawValue.trim() + "'");
         }
         String rangeError = checkRange(param, value);
         if (rangeError != null) {
@@ -116,8 +116,7 @@ public class LlmCommandHandler implements EngineCommandHandler {
         if (!thinkProcessService.setEngineParamOverride(process.getId(), param.canonical(), value)) {
             return EngineCommandResult.error("process not found");
         }
-        return EngineCommandResult.ok(
-                param.canonical() + " set to " + value + " (from next turn)", null);
+        return EngineCommandResult.ok(param.canonical() + " set to " + value + " (from next turn)", null);
     }
 
     private EngineCommandResult clear(ThinkProcessDocument process, String canonical) {
@@ -151,10 +150,7 @@ public class LlmCommandHandler implements EngineCommandHandler {
     }
 
     private static String knownKeys() {
-        return PARAMS.values().stream()
-                .map(Param::canonical)
-                .distinct()
-                .collect(Collectors.joining(" | "));
+        return PARAMS.values().stream().map(Param::canonical).distinct().collect(Collectors.joining(" | "));
     }
 
     private static Map<String, Param> buildParams() {
@@ -164,10 +160,8 @@ public class LlmCommandHandler implements EngineCommandHandler {
         m.put("topk", new Param("topK", LlmCommandHandler::asInt, 1.0, 1_000.0));
         m.put("maxtokens", new Param("maxTokens", LlmCommandHandler::asInt, 1.0, 1_000_000.0));
         m.put("seed", new Param("seed", LlmCommandHandler::asLong, null, null));
-        m.put("frequencypenalty",
-                new Param("frequencyPenalty", LlmCommandHandler::asDouble, -2.0, 2.0));
-        m.put("presencepenalty",
-                new Param("presencePenalty", LlmCommandHandler::asDouble, -2.0, 2.0));
+        m.put("frequencypenalty", new Param("frequencyPenalty", LlmCommandHandler::asDouble, -2.0, 2.0));
+        m.put("presencepenalty", new Param("presencePenalty", LlmCommandHandler::asDouble, -2.0, 2.0));
         return Map.copyOf(m);
     }
 

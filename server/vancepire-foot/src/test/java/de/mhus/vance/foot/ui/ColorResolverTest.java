@@ -50,8 +50,7 @@ class ColorResolverTest {
         ColorResolver cr = new ColorResolver(mockConfig());
         AttributedStyle s = cr.info();
         assertNotNull(s);
-        assertEquals(AttributedStyle.DEFAULT.foreground(
-                AttributedStyle.BRIGHT + AttributedStyle.BLACK), s);
+        assertEquals(AttributedStyle.DEFAULT.foreground(AttributedStyle.BRIGHT + AttributedStyle.BLACK), s);
     }
 
     @Test
@@ -97,8 +96,11 @@ class ColorResolverTest {
         ColorResolver cr = new ColorResolver(mockConfig());
         AttributedStyle s = cr.ghostText();
         assertNotNull(s);
-        assertEquals(AttributedStyle.DEFAULT.foreground(
-                AttributedStyle.BRIGHT + AttributedStyle.BLACK).faint(), s);
+        assertEquals(
+                AttributedStyle.DEFAULT
+                        .foreground(AttributedStyle.BRIGHT + AttributedStyle.BLACK)
+                        .faint(),
+                s);
     }
 
     @Test
@@ -113,8 +115,11 @@ class ColorResolverTest {
         ColorResolver cr = new ColorResolver(mockConfig());
         AttributedStyle s = cr.statusDim();
         assertNotNull(s);
-        assertEquals(AttributedStyle.DEFAULT.foreground(
-                AttributedStyle.BRIGHT + AttributedStyle.BLACK).faint(), s);
+        assertEquals(
+                AttributedStyle.DEFAULT
+                        .foreground(AttributedStyle.BRIGHT + AttributedStyle.BLACK)
+                        .faint(),
+                s);
     }
 
     @Test
@@ -129,8 +134,11 @@ class ColorResolverTest {
         ColorResolver cr = new ColorResolver(mockConfig());
         AttributedStyle s = cr.systemMessage();
         assertNotNull(s);
-        assertEquals(AttributedStyle.DEFAULT.foreground(
-                AttributedStyle.BRIGHT + AttributedStyle.BLACK).faint(), s);
+        assertEquals(
+                AttributedStyle.DEFAULT
+                        .foreground(AttributedStyle.BRIGHT + AttributedStyle.BLACK)
+                        .faint(),
+                s);
     }
 
     // ── Custom config ─────────────────────────────────────────────
@@ -192,8 +200,7 @@ class ColorResolverTest {
 
     @Test
     void toAnsi_fgBrightBlack_producesCorrectSGR() {
-        AttributedStyle s = AttributedStyle.DEFAULT.foreground(
-                AttributedStyle.BRIGHT + AttributedStyle.BLACK);
+        AttributedStyle s = AttributedStyle.DEFAULT.foreground(AttributedStyle.BRIGHT + AttributedStyle.BLACK);
         assertTrue(ColorResolver.toAnsi(s).contains("90"));
     }
 
@@ -235,10 +242,8 @@ class ColorResolverTest {
 
     @Test
     void toAnsi_multipleModifiers_combined() {
-        AttributedStyle s = AttributedStyle.DEFAULT
-                .foreground(AttributedStyle.RED)
-                .bold()
-                .italic();
+        AttributedStyle s =
+                AttributedStyle.DEFAULT.foreground(AttributedStyle.RED).bold().italic();
         String ansi = ColorResolver.toAnsi(s);
         // JLine's toAnsi() returns the SGR parameter string (e.g. "3;31;1")
         assertTrue(ansi.contains("31"), "Expected red (31) in: " + ansi);
@@ -248,9 +253,8 @@ class ColorResolverTest {
 
     @Test
     void toAnsi_fgAndBg_combined() {
-        AttributedStyle s = AttributedStyle.DEFAULT
-                .foreground(AttributedStyle.WHITE)
-                .background(AttributedStyle.RED);
+        AttributedStyle s =
+                AttributedStyle.DEFAULT.foreground(AttributedStyle.WHITE).background(AttributedStyle.RED);
         String ansi = ColorResolver.toAnsi(s);
         assertTrue(ansi.contains("37"), "Expected white fg (37) in: " + ansi);
         assertTrue(ansi.contains("41"), "Expected red bg (41) in: " + ansi);

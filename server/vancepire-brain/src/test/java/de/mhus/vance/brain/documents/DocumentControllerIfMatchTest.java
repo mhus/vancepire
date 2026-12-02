@@ -49,11 +49,20 @@ class DocumentControllerIfMatchTest {
     private static final String TENANT = "acme";
     private static final String PROJECT = "proj";
 
-    @Mock private DocumentService documentService;
-    @Mock private RequestAuthority authority;
-    @Mock private MarkdownReportService markdownReportService;
-    @Mock private ReportThemeResolver reportThemeResolver;
-    @Mock private HttpServletRequest httpRequest;
+    @Mock
+    private DocumentService documentService;
+
+    @Mock
+    private RequestAuthority authority;
+
+    @Mock
+    private MarkdownReportService markdownReportService;
+
+    @Mock
+    private ReportThemeResolver reportThemeResolver;
+
+    @Mock
+    private HttpServletRequest httpRequest;
 
     private DocumentController controller;
 
@@ -61,8 +70,7 @@ class DocumentControllerIfMatchTest {
     void setUp() throws IOException {
         controller = new DocumentController(documentService, authority, markdownReportService, reportThemeResolver);
         when(httpRequest.getAttribute(AccessFilterBase.ATTR_USERNAME)).thenReturn("alice");
-        when(authority.contextOf(httpRequest))
-                .thenReturn(SecurityContext.user("alice", TENANT, List.of()));
+        when(authority.contextOf(httpRequest)).thenReturn(SecurityContext.user("alice", TENANT, List.of()));
         when(httpRequest.getInputStream()).thenReturn(body("new body"));
     }
 
@@ -73,8 +81,8 @@ class DocumentControllerIfMatchTest {
         when(documentService.findById("doc-1")).thenReturn(Optional.of(before));
         when(documentService.replaceContent(any(), any(), any(), any(), any())).thenReturn(after);
 
-        ResponseEntity<?> response = controller.replaceContent(
-                TENANT, "doc-1", "text/yaml", "\"store-1\"", null, httpRequest);
+        ResponseEntity<?> response =
+                controller.replaceContent(TENANT, "doc-1", "text/yaml", "\"store-1\"", null, httpRequest);
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         verify(documentService).replaceContent(any(), any(), any(), any(), any());
@@ -89,8 +97,8 @@ class DocumentControllerIfMatchTest {
         DocumentDocument current = doc("doc-1", "apps/a/rows/1.yaml", "store-2");
         when(documentService.findById("doc-1")).thenReturn(Optional.of(current));
 
-        assertThatThrownBy(() -> controller.replaceContent(
-                TENANT, "doc-1", "text/yaml", "\"store-1\"", null, httpRequest))
+        assertThatThrownBy(
+                        () -> controller.replaceContent(TENANT, "doc-1", "text/yaml", "\"store-1\"", null, httpRequest))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("apps/a/rows/1.yaml")
                 .extracting(e -> ((ResponseStatusException) e).getStatusCode())
@@ -104,8 +112,7 @@ class DocumentControllerIfMatchTest {
     void withoutTheHeader_writesUnconditionally() throws IOException {
         DocumentDocument current = doc("doc-1", "apps/a/rows/1.yaml", "store-2");
         when(documentService.findById("doc-1")).thenReturn(Optional.of(current));
-        when(documentService.replaceContent(any(), any(), any(), any(), any()))
-                .thenReturn(current);
+        when(documentService.replaceContent(any(), any(), any(), any(), any())).thenReturn(current);
 
         controller.replaceContent(TENANT, "doc-1", "text/yaml", null, null, httpRequest);
 
@@ -117,8 +124,7 @@ class DocumentControllerIfMatchTest {
     void star_matchesAnyExistingDocument() throws IOException {
         DocumentDocument current = doc("doc-1", "apps/a/rows/1.yaml", "store-9");
         when(documentService.findById("doc-1")).thenReturn(Optional.of(current));
-        when(documentService.replaceContent(any(), any(), any(), any(), any()))
-                .thenReturn(current);
+        when(documentService.replaceContent(any(), any(), any(), any(), any())).thenReturn(current);
 
         controller.replaceContent(TENANT, "doc-1", "text/yaml", "*", null, httpRequest);
 
@@ -140,8 +146,8 @@ class DocumentControllerIfMatchTest {
         when(documentService.findById("doc-1")).thenReturn(Optional.of(before));
         when(documentService.replaceContent(any(), any(), any(), any(), any())).thenReturn(after);
 
-        ResponseEntity<?> response = controller.replaceContent(
-                TENANT, "doc-1", "text/yaml", "\"store-1\"", null, httpRequest);
+        ResponseEntity<?> response =
+                controller.replaceContent(TENANT, "doc-1", "text/yaml", "\"store-1\"", null, httpRequest);
 
         assertThat(response.getHeaders().getFirst(HttpHeaders.ETAG)).isEqualTo("\"store-2\"");
     }
@@ -155,11 +161,9 @@ class DocumentControllerIfMatchTest {
     void documentWithoutStorageId_matchesOnItsId() throws IOException {
         DocumentDocument legacy = doc("doc-old", "notes/legacy.md", null);
         when(documentService.findById("doc-old")).thenReturn(Optional.of(legacy));
-        when(documentService.replaceContent(any(), any(), any(), any(), any()))
-                .thenReturn(legacy);
+        when(documentService.replaceContent(any(), any(), any(), any(), any())).thenReturn(legacy);
 
-        controller.replaceContent(TENANT, "doc-old", "text/markdown", "\"doc-old\"",
-                null, httpRequest);
+        controller.replaceContent(TENANT, "doc-old", "text/markdown", "\"doc-old\"", null, httpRequest);
 
         verify(documentService).replaceContent(any(), any(), any(), any(), any());
     }
@@ -170,25 +174,36 @@ class DocumentControllerIfMatchTest {
 
     private static DocumentDocument doc(String id, String path, String storageId) {
         return DocumentDocument.builder()
-                .id(id).tenantId(TENANT).projectId(PROJECT)
-                .path(path).name(path.substring(path.lastIndexOf('/') + 1))
-                .mimeType("text/plain").storageId(storageId)
+                .id(id)
+                .tenantId(TENANT)
+                .projectId(PROJECT)
+                .path(path)
+                .name(path.substring(path.lastIndexOf('/') + 1))
+                .mimeType("text/plain")
+                .storageId(storageId)
                 .build();
     }
 
     private static ServletInputStream body(String text) {
         ByteArrayInputStream in = new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
         return new ServletInputStream() {
-            @Override public int read() {
+            @Override
+            public int read() {
                 return in.read();
             }
-            @Override public boolean isFinished() {
+
+            @Override
+            public boolean isFinished() {
                 return in.available() == 0;
             }
-            @Override public boolean isReady() {
+
+            @Override
+            public boolean isReady() {
                 return true;
             }
-            @Override public void setReadListener(jakarta.servlet.ReadListener listener) {
+
+            @Override
+            public void setReadListener(jakarta.servlet.ReadListener listener) {
                 throw new UnsupportedOperationException();
             }
         };

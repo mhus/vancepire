@@ -18,9 +18,9 @@ import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.api.ws.WebSocketEnvelope;
 import de.mhus.vance.brain.eddie.plan.PlanFusionService;
 import de.mhus.vance.brain.events.ClientEventPublisher;
-import de.mhus.vance.shared.thinkprocess.WorkerLinkSnapshot;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
+import de.mhus.vance.shared.thinkprocess.WorkerLinkSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -42,23 +42,31 @@ class EddiePlanFrameHandlerTest {
     private final ClientEventPublisher publisher = mock(ClientEventPublisher.class);
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
-    private final EddiePlanFrameHandler handler = new EddiePlanFrameHandler(
-            thinkProcessService, pool, fusionService, publisher, objectMapper);
+    private final EddiePlanFrameHandler handler =
+            new EddiePlanFrameHandler(thinkProcessService, pool, fusionService, publisher, objectMapper);
 
     @Test
     void todosUpdated_mirrorsTodos_persists_andPushesFusion() {
         WorkerLinkSnapshot link = link("w-1");
         when(pool.findEddieIdForWorker("w-1")).thenReturn(Optional.of("eddie-1"));
-        when(thinkProcessService.findById("eddie-1")).thenReturn(Optional.of(eddieWithLink(link,
-                List.of(TodoItem.builder().id("2.1").status(TodoStatus.PENDING)
-                        .content("Migration in 3 Schritten").build()))));
+        when(thinkProcessService.findById("eddie-1"))
+                .thenReturn(Optional.of(eddieWithLink(
+                        link,
+                        List.of(TodoItem.builder()
+                                .id("2.1")
+                                .status(TodoStatus.PENDING)
+                                .content("Migration in 3 Schritten")
+                                .build()))));
 
         TodosUpdatedNotification incoming = TodosUpdatedNotification.builder()
                 .processId("w-1")
                 .processName("arthur")
                 .sessionId("worker-sess")
-                .todos(List.of(TodoItem.builder().id("2.1").status(TodoStatus.PENDING)
-                        .content("Migration in 3 Schritten").build()))
+                .todos(List.of(TodoItem.builder()
+                        .id("2.1")
+                        .status(TodoStatus.PENDING)
+                        .content("Migration in 3 Schritten")
+                        .build()))
                 .build();
 
         handler.onPlanFrame(envelope(MessageType.TODOS_UPDATED, incoming), link);
@@ -67,25 +75,24 @@ class EddiePlanFrameHandlerTest {
         assertThat(link.getLastSeen()).isNotNull();
         verify(thinkProcessService).upsertWorkerLink(eq("eddie-1"), eq(link));
 
-        ArgumentCaptor<TodosUpdatedNotification> pushed =
-                ArgumentCaptor.forClass(TodosUpdatedNotification.class);
+        ArgumentCaptor<TodosUpdatedNotification> pushed = ArgumentCaptor.forClass(TodosUpdatedNotification.class);
         verify(publisher).publish(eq("sess-1"), eq(MessageType.TODOS_UPDATED), pushed.capture());
         // Fused notification carries Eddie's processId — and the worker
         // todo got the source-prefix from the fusion service.
         assertThat(pushed.getValue().getProcessId()).isEqualTo("eddie-1");
-        assertThat(pushed.getValue().getTodos()).extracting(TodoItem::getId)
-                .containsExactly("arthur-projA/2.1");
+        assertThat(pushed.getValue().getTodos()).extracting(TodoItem::getId).containsExactly("arthur-projA/2.1");
     }
 
     @Test
     void planProposed_updatesPlanVersion_andPushesFusion() {
         WorkerLinkSnapshot link = link("w-1");
         when(pool.findEddieIdForWorker("w-1")).thenReturn(Optional.of("eddie-1"));
-        when(thinkProcessService.findById("eddie-1"))
-                .thenReturn(Optional.of(eddieWithLink(link, List.of())));
+        when(thinkProcessService.findById("eddie-1")).thenReturn(Optional.of(eddieWithLink(link, List.of())));
 
         PlanProposedNotification incoming = PlanProposedNotification.builder()
-                .processId("w-1").processName("arthur").sessionId("worker-sess")
+                .processId("w-1")
+                .processName("arthur")
+                .sessionId("worker-sess")
                 .summary("Auth-Refactor in 3 Schritten")
                 .planVersion(7)
                 .build();
@@ -101,11 +108,12 @@ class EddiePlanFrameHandlerTest {
     void processModeChanged_updatesWorkerMode() {
         WorkerLinkSnapshot link = link("w-1");
         when(pool.findEddieIdForWorker("w-1")).thenReturn(Optional.of("eddie-1"));
-        when(thinkProcessService.findById("eddie-1"))
-                .thenReturn(Optional.of(eddieWithLink(link, List.of())));
+        when(thinkProcessService.findById("eddie-1")).thenReturn(Optional.of(eddieWithLink(link, List.of())));
 
         ProcessModeChangedNotification incoming = ProcessModeChangedNotification.builder()
-                .processId("w-1").processName("arthur").sessionId("worker-sess")
+                .processId("w-1")
+                .processName("arthur")
+                .sessionId("worker-sess")
                 .oldMode(ProcessMode.NORMAL)
                 .newMode(ProcessMode.PLANNING)
                 .build();
@@ -133,7 +141,9 @@ class EddiePlanFrameHandlerTest {
         when(pool.findEddieIdForWorker("w-orphan")).thenReturn(Optional.empty());
 
         TodosUpdatedNotification incoming = TodosUpdatedNotification.builder()
-                .processId("w-orphan").todos(new ArrayList<>()).build();
+                .processId("w-orphan")
+                .todos(new ArrayList<>())
+                .build();
 
         handler.onPlanFrame(envelope(MessageType.TODOS_UPDATED, incoming), link);
 
@@ -152,8 +162,7 @@ class EddiePlanFrameHandlerTest {
                 .build();
     }
 
-    private static ThinkProcessDocument eddieWithLink(
-            WorkerLinkSnapshot link, List<TodoItem> mirroredTodos) {
+    private static ThinkProcessDocument eddieWithLink(WorkerLinkSnapshot link, List<TodoItem> mirroredTodos) {
         // Use the actual instance, with workerTodos populated by the
         // handler before fusion runs. We simulate the read-after-persist
         // by giving the doc the same link (with whatever the handler

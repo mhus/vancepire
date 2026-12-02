@@ -24,8 +24,7 @@ import org.junit.jupiter.api.Test;
 
 class ResearchInvestigateToolTest {
 
-    private static final ToolInvocationContext CTX =
-            new ToolInvocationContext("acme", "alpha", null, null, null);
+    private static final ToolInvocationContext CTX = new ToolInvocationContext("acme", "alpha", null, null, null);
 
     private ZarniwoopResearchService service;
     private ResearchInvestigateTool tool;
@@ -48,22 +47,18 @@ class ResearchInvestigateToolTest {
 
     @Test
     void invoke_rejects_missing_question() {
-        assertThatThrownBy(() -> tool.invoke(Map.of(), CTX))
-                .isInstanceOf(ToolException.class);
+        assertThatThrownBy(() -> tool.invoke(Map.of(), CTX)).isInstanceOf(ToolException.class);
     }
 
     @Test
     void invoke_rejects_blank_question() {
-        assertThatThrownBy(() -> tool.invoke(Map.of("question", "  "), CTX))
-                .isInstanceOf(ToolException.class);
+        assertThatThrownBy(() -> tool.invoke(Map.of("question", "  "), CTX)).isInstanceOf(ToolException.class);
     }
 
     @Test
     void invoke_rejects_missing_project_scope() {
-        ToolInvocationContext noProject =
-                new ToolInvocationContext("acme", null, null, null, null);
-        assertThatThrownBy(() ->
-                tool.invoke(Map.of("question", "topic"), noProject))
+        ToolInvocationContext noProject = new ToolInvocationContext("acme", null, null, null, null);
+        assertThatThrownBy(() -> tool.invoke(Map.of("question", "topic"), noProject))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("project");
     }
@@ -81,13 +76,18 @@ class ResearchInvestigateToolTest {
     @Test
     void invoke_shapes_result_into_llm_friendly_map() {
         RankedHit kept = new RankedHit(
-                "Some Title", "https://example/",
-                0.72, 0.8, 0.9,
-                SearchModality.WEB, "serper-main",
-                "snippet", "ranked one", Map.of("position", 1));
-        DroppedHit dropped = new DroppedHit(
-                "Off Topic", "https://off/",
-                SearchModality.WEB, "serper-main", "irrelevant");
+                "Some Title",
+                "https://example/",
+                0.72,
+                0.8,
+                0.9,
+                SearchModality.WEB,
+                "serper-main",
+                "snippet",
+                "ranked one",
+                Map.of("position", 1));
+        DroppedHit dropped =
+                new DroppedHit("Off Topic", "https://off/", SearchModality.WEB, "serper-main", "irrelevant");
         RankedHitSet hitSet = new RankedHitSet(
                 "topic",
                 List.of(kept),
@@ -96,8 +96,7 @@ class ResearchInvestigateToolTest {
                 Set.of("serper-main"),
                 Map.of("modality:web", 0.9),
                 List.of("no academic coverage"));
-        when(service.investigate(eq("topic"), any(SearchScope.class), eq(CTX)))
-                .thenReturn(hitSet);
+        when(service.investigate(eq("topic"), any(SearchScope.class), eq(CTX))).thenReturn(hitSet);
 
         Map<String, Object> out = tool.invoke(Map.of("question", "topic"), CTX);
 

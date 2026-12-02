@@ -33,9 +33,7 @@ class HeaderStrategyStreamingTest {
         Optional<DocumentHeader> header = markdown.parse(stream(body));
         assertThat(header).isPresent();
         assertThat(header.get().getKind()).isEqualTo("list");
-        assertThat(header.get().getValues())
-                .containsEntry("kind", "list")
-                .containsEntry("schema", "requirement");
+        assertThat(header.get().getValues()).containsEntry("kind", "list").containsEntry("schema", "requirement");
     }
 
     @Test
@@ -70,9 +68,7 @@ class HeaderStrategyStreamingTest {
         Optional<DocumentHeader> header = json.parse(stream(body));
         assertThat(header).isPresent();
         assertThat(header.get().getKind()).isEqualTo("list");
-        assertThat(header.get().getValues())
-                .containsEntry("kind", "list")
-                .containsEntry("schema", "requirement");
+        assertThat(header.get().getValues()).containsEntry("kind", "list").containsEntry("schema", "requirement");
     }
 
     @Test
@@ -141,9 +137,7 @@ class HeaderStrategyStreamingTest {
         Optional<DocumentHeader> header = yaml.parse(stream(body));
         assertThat(header).isPresent();
         assertThat(header.get().getKind()).isEqualTo("list");
-        assertThat(header.get().getValues())
-                .containsEntry("kind", "list")
-                .containsEntry("schema", "requirement");
+        assertThat(header.get().getValues()).containsEntry("kind", "list").containsEntry("schema", "requirement");
     }
 
     @Test
@@ -204,9 +198,7 @@ class HeaderStrategyStreamingTest {
                 """;
         Optional<DocumentHeader> header = yaml.parse(stream(body));
         assertThat(header).isPresent();
-        assertThat(header.get().getValues())
-                .containsKeys("kind", "schema")
-                .doesNotContainKeys("nested", "arr");
+        assertThat(header.get().getValues()).containsKeys("kind", "schema").doesNotContainKeys("nested", "arr");
     }
 
     private static InputStream stream(String s) {

@@ -54,9 +54,8 @@ public class IntellijMcpRegistrationService {
      * {@code ConnectionService → MessageDispatcher → handlers}
      * dependency cycle.
      */
-    public IntellijMcpRegistrationService(FootConfig config,
-                                          @Lazy ConnectionService connection,
-                                          ChatTerminal terminal) {
+    public IntellijMcpRegistrationService(
+            FootConfig config, @Lazy ConnectionService connection, ChatTerminal terminal) {
         this.config = config;
         this.connection = connection;
         this.terminal = terminal;

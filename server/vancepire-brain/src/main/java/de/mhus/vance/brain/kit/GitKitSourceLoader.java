@@ -27,8 +27,7 @@ public class GitKitSourceLoader implements KitSourceLoader {
     }
 
     @Override
-    public KitRepoLoader.LoadedKit load(
-            KitInheritDto source, KitSourceDto config, KitAccess access, Path target) {
+    public KitRepoLoader.LoadedKit load(KitInheritDto source, KitSourceDto config, KitAccess access, Path target) {
         return repoLoader.load(source, access.token(), target);
     }
 }

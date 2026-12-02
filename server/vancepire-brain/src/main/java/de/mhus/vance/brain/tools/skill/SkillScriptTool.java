@@ -51,10 +51,7 @@ public final class SkillScriptTool implements Tool {
     private final ResolvedSkill.Script script;
     private final ScriptExecutor scriptExecutor;
 
-    public SkillScriptTool(
-            String skillName,
-            ResolvedSkill.Script script,
-            ScriptExecutor scriptExecutor) {
+    public SkillScriptTool(String skillName, ResolvedSkill.Script script, ScriptExecutor scriptExecutor) {
         this.skillName = skillName;
         this.script = script;
         this.scriptExecutor = scriptExecutor;
@@ -78,8 +75,8 @@ public final class SkillScriptTool implements Tool {
         if (desc != null && !desc.isBlank()) {
             return desc + " (skill-script — from skill '" + skillName + "')";
         }
-        return "Skill-script '" + script.name() + "' contributed by skill '"
-                + skillName + "'. See the skill's body for invocation guidance.";
+        return "Skill-script '" + script.name() + "' contributed by skill '" + skillName
+                + "'. See the skill's body for invocation guidance.";
     }
 
     @Override
@@ -97,10 +94,7 @@ public final class SkillScriptTool implements Tool {
         if (params.isEmpty()) {
             // Free-form bag — the script does its own shape checks.
             // Scripts that declare no params keep this v1 behaviour.
-            return Map.of(
-                    "type", "object",
-                    "properties", Map.of(),
-                    "additionalProperties", true);
+            return Map.of("type", "object", "properties", Map.of(), "additionalProperties", true);
         }
         // Declared params → real JSON-Schema so even weak models get an
         // explicit, typed parameter list instead of relying on the
@@ -132,14 +126,12 @@ public final class SkillScriptTool implements Tool {
 
     @Override
     public Map<String, Object> invoke(Map<String, Object> params, ToolInvocationContext ctx) {
-        throw new ToolException(
-                "skill-script tool '" + name() + "' requires the bound tools surface "
-                        + "— call via the engine's ContextToolsApi");
+        throw new ToolException("skill-script tool '" + name() + "' requires the bound tools surface "
+                + "— call via the engine's ContextToolsApi");
     }
 
     @Override
-    public Map<String, Object> invoke(
-            Map<String, Object> params, ToolInvocationContext ctx, ToolBus busArg) {
+    public Map<String, Object> invoke(Map<String, Object> params, ToolInvocationContext ctx, ToolBus busArg) {
         ContextToolsApi tools = (ContextToolsApi) busArg;
         // The 'vance' binding is injected automatically by the executor.
         // We expose the caller's params under a top-level 'args' so the
@@ -148,12 +140,7 @@ public final class SkillScriptTool implements Tool {
         bindings.put("args", params == null ? Map.of() : params);
         try {
             ScriptResult result = scriptExecutor.run(new ScriptRequest(
-                    "js",
-                    script.body(),
-                    "skill:" + skillName + "/" + script.name(),
-                    tools,
-                    DEFAULT_TIMEOUT,
-                    bindings));
+                    "js", script.body(), "skill:" + skillName + "/" + script.name(), tools, DEFAULT_TIMEOUT, bindings));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("value", result.value());
             out.put("durationMs", result.duration().toMillis());

@@ -36,7 +36,16 @@ class LeaseRevocationDispatcherTest {
 
     private static LeaseHolderInfo holder(String instanceId, boolean instanceBound) {
         return new LeaseHolderInfo(
-                "rl-1", "test", "tex2pdf", "ref", "acme", null, null, instanceId, instanceBound, Map.of("jobId", "j-42"));
+                "rl-1",
+                "test",
+                "tex2pdf",
+                "ref",
+                "acme",
+                null,
+                null,
+                instanceId,
+                instanceBound,
+                Map.of("jobId", "j-42"));
     }
 
     private LeaseHolderInfo capturedDispatch() {

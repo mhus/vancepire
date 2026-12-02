@@ -54,23 +54,19 @@ public class ExecutionValidatingPhase {
     /** Quoted file paths in subgoal goal text, e.g.
      *  {@code 'essay/chapters/01-introduction.md'} or
      *  {@code "essay/final-essay.md"}. */
-    private static final Pattern PATH_PATTERN = Pattern.compile(
-            "['\"]([a-zA-Z0-9._/-]+\\.(?:md|json|yaml|yml|txt))['\"]");
+    private static final Pattern PATH_PATTERN =
+            Pattern.compile("['\"]([a-zA-Z0-9._/-]+\\.(?:md|json|yaml|yml|txt))['\"]");
 
     /** Below this many characters the artifact is considered
      *  effectively empty (LLM wrote a stub or hit an error). */
     private static final int MIN_ARTIFACT_CHARS = 200;
 
-    public static final String RULE_ARTIFACTS_PRESENT =
-            "executed-recipe-produced-expected-artifacts";
+    public static final String RULE_ARTIFACTS_PRESENT = "executed-recipe-produced-expected-artifacts";
 
     private final DocumentService documentService;
     private final ContentValidatingPhase contentValidatingPhase;
 
-    public void execute(
-            ArchitectState state,
-            ThinkProcessDocument process,
-            ThinkEngineContext ctx) {
+    public void execute(ArchitectState state, ThinkProcessDocument process, ThinkEngineContext ctx) {
 
         if (state.getSubgoals().isEmpty()) {
             // Nothing planned structurally — still run the
@@ -79,7 +75,9 @@ public class ExecutionValidatingPhase {
             // content judge adds the most value.
             contentValidatingPhase.executeIfApplicable(state, process, ctx);
             if (state.getPendingRecovery() != null) return;
-            appendIteration(state, "no subgoals to validate",
+            appendIteration(
+                    state,
+                    "no subgoals to validate",
                     "passed (vacuous structural; content not blocking)",
                     PhaseIteration.IterationOutcome.PASSED);
             return;
@@ -111,11 +109,12 @@ public class ExecutionValidatingPhase {
             // through. This is the *most important* case for the
             // content judge — exactly when structural fails to
             // give signal.
-            boolean contentRan = contentValidatingPhase
-                    .executeIfApplicable(state, process, ctx);
+            boolean contentRan = contentValidatingPhase.executeIfApplicable(state, process, ctx);
             if (state.getPendingRecovery() != null) return;
             if (!contentRan) {
-                appendIteration(state, state.getSubgoals().size() + " subgoals",
+                appendIteration(
+                        state,
+                        state.getSubgoals().size() + " subgoals",
                         "passed (no parseable expected paths, no user criteria)",
                         PhaseIteration.IterationOutcome.PASSED);
             }
@@ -126,8 +125,8 @@ public class ExecutionValidatingPhase {
         List<String> tooSmall = new ArrayList<>();
         List<String> present = new ArrayList<>();
         for (String path : expectedPaths) {
-            Optional<DocumentDocument> doc = documentService.findByPath(
-                    process.getTenantId(), process.getProjectId(), path);
+            Optional<DocumentDocument> doc =
+                    documentService.findByPath(process.getTenantId(), process.getProjectId(), path);
             if (doc.isEmpty()) {
                 missing.add(path);
                 continue;
@@ -154,22 +153,20 @@ public class ExecutionValidatingPhase {
             // Structural artifacts present. Hand off to the
             // content judge if the user actually provided
             // criteria — otherwise we're done.
-            boolean contentRan = contentValidatingPhase
-                    .executeIfApplicable(state, process, ctx);
+            boolean contentRan = contentValidatingPhase.executeIfApplicable(state, process, ctx);
             if (state.getPendingRecovery() != null) {
                 // Content judge flagged a gap — recovery
                 // hint already attached.
                 return;
             }
             if (!contentRan) {
-                appendIteration(state,
+                appendIteration(
+                        state,
                         expectedPaths.size() + " expected artifacts",
-                        "passed — structural ok, no user criteria for "
-                                + "content judge",
+                        "passed — structural ok, no user criteria for " + "content judge",
                         PhaseIteration.IterationOutcome.PASSED);
             }
-            log.info("Slartibartfast id='{}' EXECUTION_VALIDATING passed",
-                    process.getId());
+            log.info("Slartibartfast id='{}' EXECUTION_VALIDATING passed", process.getId());
             return;
         }
 
@@ -181,20 +178,21 @@ public class ExecutionValidatingPhase {
                 .hint(hint)
                 .build());
 
-        appendIteration(state,
+        appendIteration(
+                state,
                 expectedPaths.size() + " expected artifacts",
-                "FAILED — missing=" + missing.size()
-                        + " tooSmall=" + tooSmall.size()
-                        + "; rollback to PROPOSING",
+                "FAILED — missing=" + missing.size() + " tooSmall=" + tooSmall.size() + "; rollback to PROPOSING",
                 PhaseIteration.IterationOutcome.REQUESTED_RECOVERY);
 
-        log.info("Slartibartfast id='{}' EXECUTION_VALIDATING failed — "
+        log.info(
+                "Slartibartfast id='{}' EXECUTION_VALIDATING failed — "
                         + "missing={} tooSmall={}, requesting PROPOSING re-run",
-                process.getId(), missing, tooSmall);
+                process.getId(),
+                missing,
+                tooSmall);
     }
 
-    private static String buildCheckMessage(
-            Set<String> expected, List<String> missing, List<String> tooSmall) {
+    private static String buildCheckMessage(Set<String> expected, List<String> missing, List<String> tooSmall) {
         StringBuilder sb = new StringBuilder();
         sb.append(expected.size()).append(" paths expected from subgoals; ");
         if (missing.isEmpty() && tooSmall.isEmpty()) {
@@ -211,16 +209,13 @@ public class ExecutionValidatingPhase {
         return sb.toString();
     }
 
-    private static String buildRecoveryHint(
-            List<String> missing, List<String> tooSmall,
-            List<String> present) {
+    private static String buildRecoveryHint(List<String> missing, List<String> tooSmall, List<String> present) {
         StringBuilder sb = new StringBuilder();
         sb.append("The previously generated recipe ran to completion "
                 + "but did not produce all expected artifacts.\n\n");
         // ✓-list first so the LLM keeps the working phases.
         if (!present.isEmpty()) {
-            sb.append("✓ ALREADY PRODUCED — keep the recipe phases "
-                    + "that wrote these:\n");
+            sb.append("✓ ALREADY PRODUCED — keep the recipe phases " + "that wrote these:\n");
             for (String p : present) {
                 sb.append("- ").append(p).append("\n");
             }
@@ -229,15 +224,17 @@ public class ExecutionValidatingPhase {
         sb.append("✗ MISSING OR TOO SMALL — fix only these:\n");
         if (!missing.isEmpty()) {
             sb.append("- Missing entirely (no document at path): ")
-                    .append(missing).append("\n");
+                    .append(missing)
+                    .append("\n");
         }
         if (!tooSmall.isEmpty()) {
             sb.append("- Below minimum content (")
                     .append(MIN_ARTIFACT_CHARS)
-                    .append(" chars): ").append(tooSmall).append("\n");
+                    .append(" chars): ")
+                    .append(tooSmall)
+                    .append("\n");
         }
-        sb.append("\nPOSSIBLE OPTIONS to fix this — choose one or "
-                + "combine:\n");
+        sb.append("\nPOSSIBLE OPTIONS to fix this — choose one or " + "combine:\n");
         sb.append("- Add a dedicated phase that uses worker 'ford' "
                 + "with a workerInput that explicitly says "
                 + "\"doc_write kind=text path=<MISSING-PATH> content=...\"; "
@@ -259,19 +256,16 @@ public class ExecutionValidatingPhase {
                 + "(or whatever the kit's OUTPUT manual specifies) "
                 + "via doc_write; it's the most common phase "
                 + "to silently skip.\n");
-        sb.append("\nKEEP what worked: phases that DID produce their "
-                + "artifacts. Only rewrite the broken parts.");
+        sb.append("\nKEEP what worked: phases that DID produce their " + "artifacts. Only rewrite the broken parts.");
         return sb.toString();
     }
 
     private static void appendIteration(
-            ArchitectState state,
-            String inputSummary,
-            String outputSummary,
-            PhaseIteration.IterationOutcome outcome) {
+            ArchitectState state, String inputSummary, String outputSummary, PhaseIteration.IterationOutcome outcome) {
         int attempt = (int) state.getIterations().stream()
-                .filter(it -> it.getPhase() == ArchitectStatus.EXECUTION_VALIDATING)
-                .count() + 1;
+                        .filter(it -> it.getPhase() == ArchitectStatus.EXECUTION_VALIDATING)
+                        .count()
+                + 1;
         PhaseIteration it = PhaseIteration.builder()
                 .iteration(attempt)
                 .phase(ArchitectStatus.EXECUTION_VALIDATING)

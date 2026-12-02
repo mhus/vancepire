@@ -48,16 +48,16 @@ public class UserMemoryService {
     public static final int FACTS_PROMPT_BUDGET_CHARS = 8_000;
 
     public static final String SCOPE_PERSONA = "persona";
-    public static final String SCOPE_FACT    = "fact";
-    public static final Set<String> SCOPES   = Set.of(SCOPE_PERSONA, SCOPE_FACT);
+    public static final String SCOPE_FACT = "fact";
+    public static final Set<String> SCOPES = Set.of(SCOPE_PERSONA, SCOPE_FACT);
 
-    public static final String MODE_APPEND   = "append";
-    public static final String MODE_REPLACE  = "replace";
+    public static final String MODE_APPEND = "append";
+    public static final String MODE_REPLACE = "replace";
 
     private static final String PERSONA_DOC_TITLE = "User persona summary";
-    private static final String FACTS_DOC_TITLE   = "User facts journal";
+    private static final String FACTS_DOC_TITLE = "User facts journal";
     private static final List<String> PERSONA_TAGS = List.of("user", "persona");
-    private static final List<String> FACTS_TAGS   = List.of("user", "facts");
+    private static final List<String> FACTS_TAGS = List.of("user", "facts");
 
     private final DocumentService documentService;
 
@@ -83,9 +83,7 @@ public class UserMemoryService {
         if (text == null || text.isBlank()) {
             return null;
         }
-        return "## How to talk to this user\n\n"
-                + text.trim()
-                + "\n\n_Maintain this via `LEARN scope=persona`._";
+        return "## How to talk to this user\n\n" + text.trim() + "\n\n_Maintain this via `LEARN scope=persona`._";
     }
 
     /**
@@ -107,9 +105,7 @@ public class UserMemoryService {
             trimmed = (nl >= 0 ? trimmed.substring(nl + 1) : trimmed.substring(from))
                     + "\n\n_(older entries omitted — consider consolidating into persona)_";
         }
-        return "## What I know about this user\n\n"
-                + trimmed
-                + "\n\n_Append new facts via `LEARN scope=fact`._";
+        return "## What I know about this user\n\n" + trimmed + "\n\n_Append new facts via `LEARN scope=fact`._";
     }
 
     // ──────────────────── Write ────────────────────
@@ -119,13 +115,18 @@ public class UserMemoryService {
      * {@code mode}. Returns the new total length in chars.
      */
     public int learnPersona(
-            String tenantId, String userProjectName,
-            String content, @Nullable String mode, String authorTag) {
+            String tenantId, String userProjectName, String content, @Nullable String mode, String authorTag) {
         String newContent = MODE_APPEND.equals(mode)
                 ? mergeAppend(loadPersona(tenantId, userProjectName), content)
                 : content.trim();
-        documentService.upsertText(tenantId, userProjectName, PERSONA_DOC_PATH,
-                PERSONA_DOC_TITLE, PERSONA_TAGS, newContent, authorTag,
+        documentService.upsertText(
+                tenantId,
+                userProjectName,
+                PERSONA_DOC_PATH,
+                PERSONA_DOC_TITLE,
+                PERSONA_TAGS,
+                newContent,
+                authorTag,
                 de.mhus.vance.shared.permission.WriteActor.SYSTEM);
         return newContent.length();
     }
@@ -134,17 +135,19 @@ public class UserMemoryService {
      * Appends a date-stamped fact entry to the facts journal. Returns
      * the new total length in chars.
      */
-    public int learnFact(
-            String tenantId, String userProjectName,
-            String content, String authorTag) {
+    public int learnFact(String tenantId, String userProjectName, String content, String authorTag) {
         String today = LocalDate.now().toString();
         String entry = "[" + today + "] " + content.trim();
         String existing = loadFacts(tenantId, userProjectName);
-        String newContent = (existing == null || existing.isBlank())
-                ? entry
-                : existing.stripTrailing() + "\n" + entry;
-        documentService.upsertText(tenantId, userProjectName, FACTS_DOC_PATH,
-                FACTS_DOC_TITLE, FACTS_TAGS, newContent, authorTag,
+        String newContent = (existing == null || existing.isBlank()) ? entry : existing.stripTrailing() + "\n" + entry;
+        documentService.upsertText(
+                tenantId,
+                userProjectName,
+                FACTS_DOC_PATH,
+                FACTS_DOC_TITLE,
+                FACTS_TAGS,
+                newContent,
+                authorTag,
                 de.mhus.vance.shared.permission.WriteActor.SYSTEM);
         return newContent.length();
     }
@@ -159,7 +162,8 @@ public class UserMemoryService {
      */
     @FunctionalInterface
     public interface LlmConsolidator {
-        @Nullable String consolidate(String systemPrompt, String currentText);
+        @Nullable
+        String consolidate(String systemPrompt, String currentText);
     }
 
     /**
@@ -171,8 +175,7 @@ public class UserMemoryService {
      * content stays on disk.
      */
     public void runConsolidation(
-            String scope, String tenantId, String userProjectName,
-            String authorTag, LlmConsolidator llm) {
+            String scope, String tenantId, String userProjectName, String authorTag, LlmConsolidator llm) {
         if (!SCOPES.contains(scope)) {
             return;
         }
@@ -193,7 +196,9 @@ public class UserMemoryService {
                 tags = FACTS_TAGS;
                 systemPrompt = FACTS_CONSOLIDATE_SYSTEM;
             }
-            default -> { return; }
+            default -> {
+                return;
+            }
         }
 
         String current = readDocText(tenantId, userProjectName, docPath);
@@ -211,34 +216,46 @@ public class UserMemoryService {
         try {
             consolidated = llm.consolidate(systemPrompt, current);
         } catch (RuntimeException e) {
-            log.warn("UserMemory consolidation scope='{}' project='{}' llm-call failed: {}",
-                    scope, userProjectName, e.toString());
+            log.warn(
+                    "UserMemory consolidation scope='{}' project='{}' llm-call failed: {}",
+                    scope,
+                    userProjectName,
+                    e.toString());
             return;
         }
         if (consolidated == null || consolidated.isBlank()) {
-            log.warn("UserMemory consolidation scope='{}' project='{}' produced no text — keeping raw",
-                    scope, userProjectName);
+            log.warn(
+                    "UserMemory consolidation scope='{}' project='{}' produced no text — keeping raw",
+                    scope,
+                    userProjectName);
             return;
         }
         consolidated = stripFences(consolidated.trim());
         if (consolidated.equals(trimmed)) {
-            log.debug("UserMemory consolidation scope='{}' project='{}': no changes",
-                    scope, userProjectName);
+            log.debug("UserMemory consolidation scope='{}' project='{}': no changes", scope, userProjectName);
             return;
         }
-        documentService.upsertText(tenantId, userProjectName, docPath,
-                title, tags, consolidated, authorTag,
+        documentService.upsertText(
+                tenantId,
+                userProjectName,
+                docPath,
+                title,
+                tags,
+                consolidated,
+                authorTag,
                 de.mhus.vance.shared.permission.WriteActor.SYSTEM);
-        log.info("UserMemory consolidation scope='{}' project='{}' {} → {} chars",
-                scope, userProjectName, current.length(), consolidated.length());
+        log.info(
+                "UserMemory consolidation scope='{}' project='{}' {} → {} chars",
+                scope,
+                userProjectName,
+                current.length(),
+                consolidated.length());
     }
 
     // ──────────────────── Internals ────────────────────
 
-    private @Nullable String readDocText(
-            String tenantId, String projectId, String path) {
-        Optional<DocumentDocument> docOpt =
-                documentService.findByPath(tenantId, projectId, path);
+    private @Nullable String readDocText(String tenantId, String projectId, String path) {
+        Optional<DocumentDocument> docOpt = documentService.findByPath(tenantId, projectId, path);
         if (docOpt.isEmpty()) {
             return null;
         }

@@ -3,7 +3,6 @@ package de.mhus.vance.brain.tools.mcp;
 import de.mhus.vance.brain.tools.HostCapabilities;
 import de.mhus.vance.brain.tools.rest.SettingsSecretResolver;
 import de.mhus.vance.brain.tools.types.ToolFactory;
-import de.mhus.vance.brain.tools.types.ToolPackUnavailableException;
 import de.mhus.vance.shared.lease.LeaseHolderInfo;
 import de.mhus.vance.shared.net.SsrfGuard;
 import de.mhus.vance.shared.servertool.ServerToolConfig;
@@ -28,7 +27,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**

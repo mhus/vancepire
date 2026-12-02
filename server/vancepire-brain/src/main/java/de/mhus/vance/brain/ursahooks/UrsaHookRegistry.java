@@ -24,13 +24,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class UrsaHookRegistry {
 
-    private final Map<String, Map<UrsaHookEventName, List<UrsaHookDef>>> byProject =
-            new ConcurrentHashMap<>();
+    private final Map<String, Map<UrsaHookEventName, List<UrsaHookDef>>> byProject = new ConcurrentHashMap<>();
 
     /** Replace the project's hooks atomically. */
-    public void replace(
-            String tenantId, String projectId,
-            Map<UrsaHookEventName, List<UrsaHookDef>> hooksByEvent) {
+    public void replace(String tenantId, String projectId, Map<UrsaHookEventName, List<UrsaHookDef>> hooksByEvent) {
         Map<UrsaHookEventName, List<UrsaHookDef>> deepCopy = new java.util.EnumMap<>(UrsaHookEventName.class);
         for (Map.Entry<UrsaHookEventName, List<UrsaHookDef>> e : hooksByEvent.entrySet()) {
             deepCopy.put(e.getKey(), List.copyOf(e.getValue()));
@@ -44,12 +41,9 @@ public class UrsaHookRegistry {
     }
 
     /** Replace a single event's slot for a project (delta refresh). */
-    public void replaceEvent(
-            String tenantId, String projectId,
-            UrsaHookEventName event, List<UrsaHookDef> defs) {
+    public void replaceEvent(String tenantId, String projectId, UrsaHookEventName event, List<UrsaHookDef> defs) {
         Map<UrsaHookEventName, List<UrsaHookDef>> snap = byProject.computeIfAbsent(
-                key(tenantId, projectId),
-                k -> new java.util.EnumMap<>(UrsaHookEventName.class));
+                key(tenantId, projectId), k -> new java.util.EnumMap<>(UrsaHookEventName.class));
         if (defs.isEmpty()) {
             snap.remove(event);
         } else {
@@ -58,8 +52,7 @@ public class UrsaHookRegistry {
     }
 
     /** Hooks listening for this event in this project. Empty list if none. */
-    public List<UrsaHookDef> hooksFor(
-            String tenantId, String projectId, UrsaHookEventName event) {
+    public List<UrsaHookDef> hooksFor(String tenantId, String projectId, UrsaHookEventName event) {
         Map<UrsaHookEventName, List<UrsaHookDef>> snap = byProject.get(key(tenantId, projectId));
         if (snap == null) return List.of();
         List<UrsaHookDef> defs = snap.get(event);

@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.mhus.vance.api.thinkprocess.TodoItem;
 import de.mhus.vance.api.thinkprocess.TodoStatus;
 import de.mhus.vance.api.thinkprocess.TodosUpdatedNotification;
-import de.mhus.vance.shared.thinkprocess.WorkerLinkSnapshot;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
+import de.mhus.vance.shared.thinkprocess.WorkerLinkSnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -40,9 +40,9 @@ class PlanFusionServiceTest {
 
         TodosUpdatedNotification fused = service.fuse(eddie);
 
-        assertThat(fused.getTodos()).extracting(TodoItem::getId)
-                .containsExactly("eddie/1.1", "eddie/1.2");
-        assertThat(fused.getTodos()).extracting(TodoItem::getContent)
+        assertThat(fused.getTodos()).extracting(TodoItem::getId).containsExactly("eddie/1.1", "eddie/1.2");
+        assertThat(fused.getTodos())
+                .extracting(TodoItem::getContent)
                 .containsExactly("Recherche fertig", "Optionen aufstellen");
     }
 
@@ -50,13 +50,16 @@ class PlanFusionServiceTest {
     void workerTodos_getSourcePrefix_eddieFirst() {
         ThinkProcessDocument eddie = eddie("eddie-1");
         eddie.setTodos(new ArrayList<>(List.of(todo("e1", TodoStatus.PENDING, "eddie step"))));
-        eddie.setWorkerLinks(new ArrayList<>(List.of(
-                link("w-A", "arthur", "auth-refactor",
-                        List.of(todo("2.1", TodoStatus.PENDING, "Migration in 3 Schritten"))))));
+        eddie.setWorkerLinks(new ArrayList<>(List.of(link(
+                "w-A",
+                "arthur",
+                "auth-refactor",
+                List.of(todo("2.1", TodoStatus.PENDING, "Migration in 3 Schritten"))))));
 
         TodosUpdatedNotification fused = service.fuse(eddie);
 
-        assertThat(fused.getTodos()).extracting(TodoItem::getId)
+        assertThat(fused.getTodos())
+                .extracting(TodoItem::getId)
                 .containsExactly("eddie/e1", "arthur-auth-refactor/2.1");
     }
 
@@ -66,38 +69,40 @@ class PlanFusionServiceTest {
         eddie.setWorkerLinks(new ArrayList<>(List.of(
                 link("w-noplan", "ford", "p", null),
                 link("w-empty", "arthur", "p", List.of()),
-                link("w-A", "marvin", "research",
-                        List.of(todo("3.1", TodoStatus.IN_PROGRESS, "deep dive"))))));
+                link("w-A", "marvin", "research", List.of(todo("3.1", TodoStatus.IN_PROGRESS, "deep dive"))))));
 
         TodosUpdatedNotification fused = service.fuse(eddie);
 
-        assertThat(fused.getTodos()).extracting(TodoItem::getId)
-                .containsExactly("marvin-research/3.1");
+        assertThat(fused.getTodos()).extracting(TodoItem::getId).containsExactly("marvin-research/3.1");
     }
 
     @Test
     void sourceLabel_fallsBack_throughAvailableFields() {
         assertThat(PlanFusionService.sourceLabel(WorkerLinkSnapshot.builder()
-                .workerProcessId("id").workerProcessName("arthur").workerProjectName("p").build()))
+                        .workerProcessId("id")
+                        .workerProcessName("arthur")
+                        .workerProjectName("p")
+                        .build()))
                 .isEqualTo("arthur-p");
         assertThat(PlanFusionService.sourceLabel(WorkerLinkSnapshot.builder()
-                .workerProcessId("id").workerProcessName("ford").build()))
+                        .workerProcessId("id")
+                        .workerProcessName("ford")
+                        .build()))
                 .isEqualTo("ford");
-        assertThat(PlanFusionService.sourceLabel(WorkerLinkSnapshot.builder()
-                .workerProcessId("only-id").build()))
+        assertThat(PlanFusionService.sourceLabel(
+                        WorkerLinkSnapshot.builder().workerProcessId("only-id").build()))
                 .isEqualTo("only-id");
     }
 
     @Test
     void itemFields_areCopied_throughPrefixWrap() {
         ThinkProcessDocument eddie = eddie("eddie-1");
-        eddie.setTodos(new ArrayList<>(List.of(
-                TodoItem.builder()
-                        .id("x")
-                        .status(TodoStatus.IN_PROGRESS)
-                        .content("the content")
-                        .activeForm("doing the content")
-                        .build())));
+        eddie.setTodos(new ArrayList<>(List.of(TodoItem.builder()
+                .id("x")
+                .status(TodoStatus.IN_PROGRESS)
+                .content("the content")
+                .activeForm("doing the content")
+                .build())));
 
         TodosUpdatedNotification fused = service.fuse(eddie);
 
@@ -118,8 +123,8 @@ class PlanFusionServiceTest {
                 .build();
     }
 
-    private static WorkerLinkSnapshot link(String pid, String name, String project,
-                                           @org.jspecify.annotations.Nullable List<TodoItem> todos) {
+    private static WorkerLinkSnapshot link(
+            String pid, String name, String project, @org.jspecify.annotations.Nullable List<TodoItem> todos) {
         return WorkerLinkSnapshot.builder()
                 .workerProcessId(pid)
                 .workerProcessName(name)

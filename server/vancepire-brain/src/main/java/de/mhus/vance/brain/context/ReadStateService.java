@@ -98,19 +98,13 @@ public class ReadStateService {
      * negligible.
      */
     public void recordRead(
-            ThinkProcessDocument process,
-            String key,
-            String contentHash,
-            boolean partialView,
-            @Nullable Long bytes) {
+            ThinkProcessDocument process, String key, String contentHash, boolean partialView, @Nullable Long bytes) {
         if (process == null || process.getId() == null) return;
         if (key == null || key.isBlank() || contentHash == null || contentHash.isBlank()) {
             return;
         }
-        ReadStateEntry entry = new ReadStateEntry(
-                key, contentHash, Instant.now(), partialView, bytes);
-        thinkProcessService.appendReadStateEntry(
-                process.getId(), entry, readStateMaxEntries);
+        ReadStateEntry entry = new ReadStateEntry(key, contentHash, Instant.now(), partialView, bytes);
+        thinkProcessService.appendReadStateEntry(process.getId(), entry, readStateMaxEntries);
     }
 
     /**
@@ -119,8 +113,7 @@ public class ReadStateService {
      */
     public boolean wasShown(ThinkProcessDocument process, String marker) {
         if (process == null || marker == null) return false;
-        return process.getShownOnce() != null
-                && process.getShownOnce().contains(marker);
+        return process.getShownOnce() != null && process.getShownOnce().contains(marker);
     }
 
     /**
@@ -138,11 +131,12 @@ public class ReadStateService {
     public boolean tryMarkShown(ThinkProcessDocument process, String marker) {
         if (process == null || process.getId() == null) return false;
         if (marker == null || marker.isBlank()) return false;
-        if (process.getShownOnce() != null
-                && process.getShownOnce().size() >= shownOnceMaxEntries) {
-            log.warn("shownOnce cap exceeded for process {} (size={}, cap={}) — "
-                            + "check producer for runaway markers",
-                    process.getId(), process.getShownOnce().size(), shownOnceMaxEntries);
+        if (process.getShownOnce() != null && process.getShownOnce().size() >= shownOnceMaxEntries) {
+            log.warn(
+                    "shownOnce cap exceeded for process {} (size={}, cap={}) — " + "check producer for runaway markers",
+                    process.getId(),
+                    process.getShownOnce().size(),
+                    shownOnceMaxEntries);
         }
         return thinkProcessService.tryAddShownOnce(process.getId(), marker);
     }

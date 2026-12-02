@@ -34,8 +34,7 @@ final class GlobMatchers {
         if (pathGlob == null) return null;
         PathMatcher full = FileSystems.getDefault().getPathMatcher("glob:" + pathGlob);
         if (!pathGlob.startsWith("**/")) return full;
-        PathMatcher rootVariant = FileSystems.getDefault().getPathMatcher(
-                "glob:" + pathGlob.substring(3));
+        PathMatcher rootVariant = FileSystems.getDefault().getPathMatcher("glob:" + pathGlob.substring(3));
         return p -> full.matches(p) || rootVariant.matches(p);
     }
 }

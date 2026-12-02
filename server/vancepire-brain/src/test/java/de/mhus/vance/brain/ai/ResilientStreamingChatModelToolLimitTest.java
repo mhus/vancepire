@@ -32,8 +32,7 @@ import org.junit.jupiter.api.Test;
  */
 class ResilientStreamingChatModelToolLimitTest {
 
-    private static final RetryPolicy FAST = new RetryPolicy(
-            3, Duration.ofMillis(1), Duration.ofMillis(2), List.of());
+    private static final RetryPolicy FAST = new RetryPolicy(3, Duration.ofMillis(1), Duration.ofMillis(2), List.of());
 
     private static final String REJECTION =
             "{\"error\":{\"message\":\"Invalid 'tools': array too long. Expected an array "
@@ -44,7 +43,10 @@ class ResilientStreamingChatModelToolLimitTest {
     private static ChatRequest requestWithTools(int count) {
         List<ToolSpecification> specs = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            specs.add(ToolSpecification.builder().name("tool_" + i).description("d").build());
+            specs.add(ToolSpecification.builder()
+                    .name("tool_" + i)
+                    .description("d")
+                    .build());
         }
         return ChatRequest.builder()
                 .messages(UserMessage.from("hi"))
@@ -119,9 +121,7 @@ class ResilientStreamingChatModelToolLimitTest {
         model.chat(requestWithTools(163), errorOnly(error, done));
 
         assertThat(done.await(2, TimeUnit.SECONDS)).isTrue();
-        assertThat(error.get().getMessage())
-                .contains("128")
-                .contains("retry the turn");
+        assertThat(error.get().getMessage()).contains("128").contains("retry the turn");
     }
 
     @Test
@@ -140,16 +140,14 @@ class ResilientStreamingChatModelToolLimitTest {
         model.chat(requestWithTools(163), errorOnly(error, done));
 
         assertThat(done.await(2, TimeUnit.SECONDS)).isTrue();
-        assertThat(error.get().getMessage())
-                .doesNotContain("retry the turn")
-                .contains("maxTools");
+        assertThat(error.get().getMessage()).doesNotContain("retry the turn").contains("maxTools");
     }
 
     @Test
     void withoutALearner_alsoDoesNotPromiseARetry() throws Exception {
         AtomicInteger calls = new AtomicInteger();
-        ResilientStreamingChatModel model = new ResilientStreamingChatModel(
-                List.of(new ChainEntry(failing(calls, REJECTION), "openai:sol", FAST)));
+        ResilientStreamingChatModel model =
+                new ResilientStreamingChatModel(List.of(new ChainEntry(failing(calls, REJECTION), "openai:sol", FAST)));
 
         AtomicReference<Throwable> error = new AtomicReference<>();
         CountDownLatch done = new CountDownLatch(1);
@@ -163,9 +161,7 @@ class ResilientStreamingChatModelToolLimitTest {
     void learnerThatThrows_doesNotChangeTheOutcome() throws Exception {
         AtomicInteger calls = new AtomicInteger();
         ResilientStreamingChatModel model = new ResilientStreamingChatModel(
-                List.of(new ChainEntry(failing(calls, REJECTION), "openai:sol", FAST)),
-                null,
-                (l, t, count) -> {
+                List.of(new ChainEntry(failing(calls, REJECTION), "openai:sol", FAST)), null, (l, t, count) -> {
                     throw new IllegalStateException("registry down");
                 });
 
@@ -194,12 +190,10 @@ class ResilientStreamingChatModelToolLimitTest {
         assertThat(fallbackCalls.get()).isEqualTo(1);
     }
 
-    private static StreamingChatResponseHandler errorOnly(
-            AtomicReference<Throwable> sink, CountDownLatch done) {
+    private static StreamingChatResponseHandler errorOnly(AtomicReference<Throwable> sink, CountDownLatch done) {
         return new StreamingChatResponseHandler() {
             @Override
-            public void onPartialResponse(String partial) {
-            }
+            public void onPartialResponse(String partial) {}
 
             @Override
             public void onCompleteResponse(dev.langchain4j.model.chat.response.ChatResponse r) {

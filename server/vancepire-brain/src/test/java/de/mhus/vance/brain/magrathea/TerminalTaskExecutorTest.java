@@ -43,8 +43,7 @@ class TerminalTaskExecutorTest {
     @Test
     void result_block_is_serialised_into_output() {
         MagratheaStateSpec state = terminal(Map.of(
-                "outcome", "success",
-                "result", Map.of("summary", "merged", "merged_at", "2024-01-01T00:00:00Z")));
+                "outcome", "success", "result", Map.of("summary", "merged", "merged_at", "2024-01-01T00:00:00Z")));
 
         Optional<TaskOutcome> outcome = executor.execute(ctx(state));
 
@@ -55,9 +54,7 @@ class TerminalTaskExecutorTest {
 
     @Test
     void result_block_with_failure_outcome_still_emitted() {
-        MagratheaStateSpec state = terminal(Map.of(
-                "outcome", "failure",
-                "result", Map.of("reason", "checks failed")));
+        MagratheaStateSpec state = terminal(Map.of("outcome", "failure", "result", Map.of("reason", "checks failed")));
 
         Optional<TaskOutcome> outcome = executor.execute(ctx(state));
 
@@ -69,8 +66,13 @@ class TerminalTaskExecutorTest {
         return new MagratheaStateSpec(
                 "done",
                 MagratheaTaskType.TERMINAL,
-                null, null, null, null, java.util.List.of(),
-                Map.of(), Map.of(),
+                null,
+                null,
+                null,
+                null,
+                java.util.List.of(),
+                Map.of(),
+                Map.of(),
                 List.of(),
                 MagratheaRetrySpec.none(),
                 spec);
@@ -78,11 +80,29 @@ class TerminalTaskExecutorTest {
 
     private static MagratheaTaskContext ctx(MagratheaStateSpec state) {
         return new MagratheaTaskContext(
-                "acme", "proj", "r1", "task-1", "alice",
-                new ResolvedMagratheaWorkflow("noop", "", MagratheaWorkflowSource.PROJECT,
-                        null, null, null, null, "start",
-                        Map.of(), Map.of(), MagratheaBoundsSpec.empty(), List.of(), List.of()),
-                state, Map.of(), Map.of(),
-                null, null);
+                "acme",
+                "proj",
+                "r1",
+                "task-1",
+                "alice",
+                new ResolvedMagratheaWorkflow(
+                        "noop",
+                        "",
+                        MagratheaWorkflowSource.PROJECT,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "start",
+                        Map.of(),
+                        Map.of(),
+                        MagratheaBoundsSpec.empty(),
+                        List.of(),
+                        List.of()),
+                state,
+                Map.of(),
+                Map.of(),
+                null,
+                null);
     }
 }

@@ -75,9 +75,7 @@ public record ImapConfig(
         String host = stringOrThrow(params.get("host"), "host");
         boolean tls = boolWithDefault(params.get("tls"), true);
         boolean starttls = boolWithDefault(params.get("starttls"), false);
-        int port = intOrDefault(
-                params.get("port"),
-                tls && !starttls ? DEFAULT_TLS_PORT : DEFAULT_PLAIN_PORT);
+        int port = intOrDefault(params.get("port"), tls && !starttls ? DEFAULT_TLS_PORT : DEFAULT_PLAIN_PORT);
         String user = stringOrEmpty(params.get("user"));
         String password = stringOrEmpty(params.get("password"));
         String folder = stringOrDefault(params.get("defaultFolder"), DEFAULT_FOLDER);
@@ -98,8 +96,7 @@ public record ImapConfig(
 
     private static String stringOrThrow(@Nullable Object v, String field) {
         if (!(v instanceof String s) || s.isBlank()) {
-            throw new IllegalArgumentException(
-                    "imap_mailbox: '" + field + "' is required");
+            throw new IllegalArgumentException("imap_mailbox: '" + field + "' is required");
         }
         return s.trim();
     }
@@ -121,8 +118,11 @@ public record ImapConfig(
     private static int intOrDefault(@Nullable Object v, int def) {
         if (v instanceof Number n) return n.intValue();
         if (v instanceof String s && !s.isBlank()) {
-            try { return Integer.parseInt(s.trim()); }
-            catch (NumberFormatException ignored) { return def; }
+            try {
+                return Integer.parseInt(s.trim());
+            } catch (NumberFormatException ignored) {
+                return def;
+            }
         }
         return def;
     }

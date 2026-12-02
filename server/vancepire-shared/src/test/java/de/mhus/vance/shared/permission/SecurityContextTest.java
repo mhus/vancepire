@@ -36,8 +36,7 @@ class SecurityContextTest {
     void teams_areImmutable_afterConstruction() {
         SecurityContext ctx = SecurityContext.user("alice", "acme", List.of("dev"));
 
-        assertThatThrownBy(() -> ctx.teams().add("ops"))
-                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> ctx.teams().add("ops")).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

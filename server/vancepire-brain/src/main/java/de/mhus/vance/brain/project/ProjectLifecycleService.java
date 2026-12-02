@@ -15,11 +15,11 @@ import de.mhus.vance.shared.session.SessionService;
 import de.mhus.vance.shared.thinkprocess.PendingMessageDocument;
 import de.mhus.vance.shared.thinkprocess.PendingMessageType;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
+import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
-import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -515,15 +515,17 @@ public class ProjectLifecycleService {
         if (ProjectService.isHomeless(projectName)) {
             return false;
         }
-        ProjectDocument project = projectService
-                .findByTenantAndName(tenantId, projectName)
-                .orElse(null);
+        ProjectDocument project =
+                projectService.findByTenantAndName(tenantId, projectName).orElse(null);
         if (project == null) {
             return false;
         }
         if (!ProjectService.wantsToRun(project.getStatus())) {
-            log.debug("Project '{}/{}' is {} — a machine trigger does not start it",
-                    tenantId, projectName, project.getStatus());
+            log.debug(
+                    "Project '{}/{}' is {} — a machine trigger does not start it",
+                    tenantId,
+                    projectName,
+                    project.getStatus());
             return false;
         }
         bring(tenantId, projectName);

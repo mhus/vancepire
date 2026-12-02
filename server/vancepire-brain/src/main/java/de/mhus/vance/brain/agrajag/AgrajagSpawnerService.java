@@ -81,8 +81,7 @@ public class AgrajagSpawnerService {
             @Nullable String note) {
 
         try {
-            SessionDocument session = ensureAgrajagSession(tenantId,
-                    projectId == null ? "" : projectId);
+            SessionDocument session = ensureAgrajagSession(tenantId, projectId == null ? "" : projectId);
 
             Map<String, Object> callerParams = new LinkedHashMap<>();
             callerParams.put("toolName", toolName);
@@ -98,8 +97,8 @@ public class AgrajagSpawnerService {
             // back on ai.default.* with no model of our own.
             AppliedRecipe applied = applyRecipe(tenantId, projectId, callerParams);
 
-            String processName = "diagnose-" + toolName + "-"
-                    + UUID.randomUUID().toString().substring(0, 8);
+            String processName =
+                    "diagnose-" + toolName + "-" + UUID.randomUUID().toString().substring(0, 8);
 
             ThinkProcessDocument process;
             try {
@@ -132,14 +131,17 @@ public class AgrajagSpawnerService {
                 try {
                     engines.start(process);
                 } catch (RuntimeException e) {
-                    log.warn("Agrajag engine.start failed id='{}': {}",
-                            process.getId(), e.toString());
+                    log.warn("Agrajag engine.start failed id='{}': {}", process.getId(), e.toString());
                 }
                 return null;
             });
         } catch (RuntimeException e) {
-            log.warn("Agrajag spawnDiagnosis failed tool='{}' tenant='{}' project='{}': {}",
-                    toolName, tenantId, projectId, e.toString());
+            log.warn(
+                    "Agrajag spawnDiagnosis failed tool='{}' tenant='{}' project='{}': {}",
+                    toolName,
+                    tenantId,
+                    projectId,
+                    e.toString());
         }
     }
 
@@ -159,43 +161,54 @@ public class AgrajagSpawnerService {
      * diagnosis into something else. We log it and stay on
      * {@link AgrajagEngine}.
      */
-    private AppliedRecipe applyRecipe(
-            String tenantId,
-            @Nullable String projectId,
-            Map<String, Object> callerParams) {
-        AppliedRecipe applied = recipeResolverProvider.getObject().applyDefaulting(
-                tenantId, projectId,
-                /*recipeName*/ AgrajagEngine.NAME,
-                // No connection profile: nothing is connected to a
-                // diagnostic process, so the recipe's "default" block
-                // applies. Open-string semantics make this a no-op for the
-                // bundled recipe, which carries no profiles at all.
-                /*connectionProfile*/ null,
-                callerParams);
+    private AppliedRecipe applyRecipe(String tenantId, @Nullable String projectId, Map<String, Object> callerParams) {
+        AppliedRecipe applied = recipeResolverProvider
+                .getObject()
+                .applyDefaulting(
+                        tenantId,
+                        projectId,
+                        /*recipeName*/ AgrajagEngine.NAME,
+                        // No connection profile: nothing is connected to a
+                        // diagnostic process, so the recipe's "default" block
+                        // applies. Open-string semantics make this a no-op for the
+                        // bundled recipe, which carries no profiles at all.
+                        /*connectionProfile*/ null,
+                        callerParams);
         if (!AgrajagEngine.NAME.equals(applied.engine())) {
-            log.warn("Agrajag recipe '{}' (source={}) declares engine '{}' — ignoring, "
+            log.warn(
+                    "Agrajag recipe '{}' (source={}) declares engine '{}' — ignoring, "
                             + "diagnostics always run on '{}'",
-                    applied.name(), applied.source(), applied.engine(), AgrajagEngine.NAME);
+                    applied.name(),
+                    applied.source(),
+                    applied.engine(),
+                    AgrajagEngine.NAME);
         }
         return applied;
     }
 
     /** Lazy-create the per-project _agrajag system session. Thread-safe via Mongo upsert semantics. */
     private SessionDocument ensureAgrajagSession(String tenantId, String projectId) {
-        return sessionService.findSystemSession(tenantId, projectId, AGRAJAG_SESSION_NAME)
+        return sessionService
+                .findSystemSession(tenantId, projectId, AGRAJAG_SESSION_NAME)
                 .orElseGet(() -> {
                     SessionDocument fresh = sessionService.create(
-                            tenantId, SessionService.SYSTEM_OWNER, projectId,
+                            tenantId,
+                            SessionService.SYSTEM_OWNER,
+                            projectId,
                             AGRAJAG_SESSION_NAME,
-                            Profiles.WEB,            // profile is informational here
+                            Profiles.WEB, // profile is informational here
                             /*clientVersion*/ "agrajag/" + AgrajagEngine.VERSION,
                             /*clientName*/ "agrajag-spawner",
                             /*system*/ true);
                     sessionService.markBootstrapped(fresh.getSessionId());
-                    log.info("Bootstrapped _agrajag system session for tenant='{}' project='{}' sessionId='{}'",
-                            tenantId, projectId, fresh.getSessionId());
+                    log.info(
+                            "Bootstrapped _agrajag system session for tenant='{}' project='{}' sessionId='{}'",
+                            tenantId,
+                            projectId,
+                            fresh.getSessionId());
                     // markBootstrapped flips INIT → IDLE so the next find sees the active state.
-                    return sessionService.findSystemSession(tenantId, projectId, AGRAJAG_SESSION_NAME)
+                    return sessionService
+                            .findSystemSession(tenantId, projectId, AGRAJAG_SESSION_NAME)
                             .orElse(fresh);
                 });
     }

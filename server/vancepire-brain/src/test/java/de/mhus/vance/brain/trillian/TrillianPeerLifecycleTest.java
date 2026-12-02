@@ -62,10 +62,8 @@ class TrillianPeerLifecycleTest {
                 eventEmitter,
                 mock(ChatMessageService.class),
                 laneScheduler,
-                new de.mhus.vance.brain.trillian.nature.TrillianNatureRegistry(
-                        java.util.List.of(
-                                new de.mhus.vance.brain.trillian.nature.TrillianNatureVoid(
-                                        thinkProcessService))));
+                new de.mhus.vance.brain.trillian.nature.TrillianNatureRegistry(java.util.List.of(
+                        new de.mhus.vance.brain.trillian.nature.TrillianNatureVoid(thinkProcessService))));
     }
 
     private static ThinkProcessDocument peer(ThinkProcessStatus status) {
@@ -169,8 +167,7 @@ class TrillianPeerLifecycleTest {
                 .submit(anyString(), ArgumentMatchers.<Callable<Object>>any());
 
         ThinkProcessStatus now = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
-                java.time.Duration.ofSeconds(2),
-                () -> api.pausePeer(peer(ThinkProcessStatus.RUNNING)));
+                java.time.Duration.ofSeconds(2), () -> api.pausePeer(peer(ThinkProcessStatus.RUNNING)));
 
         assertThat(now).isEqualTo(ThinkProcessStatus.PAUSED);
         verify(thinkProcessService).requestHalt(PEER_ID);

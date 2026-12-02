@@ -10,9 +10,8 @@ import org.junit.jupiter.api.Test;
  */
 class ObservedToolLimitRegistryTest {
 
-    private static final String BODY =
-            "Invalid 'tools': array too long. Expected an array with maximum length 128, "
-                    + "but got an array with length 163 instead.";
+    private static final String BODY = "Invalid 'tools': array too long. Expected an array with maximum length 128, "
+            + "but got an array with length 163 instead.";
 
     private final ObservedToolLimitRegistry registry = new ObservedToolLimitRegistry();
 
@@ -84,9 +83,11 @@ class ObservedToolLimitRegistryTest {
         // front of the one about tools, and parseLimit takes the first hit.
         // Believing a 2 here would make ToolTriage throw ToolBudgetException
         // on every following turn of this model — with no TTL and no reset.
-        assertThat(registry.learnFrom("openai:m",
-                "Invalid 'name': string too long, maximum length 2. "
-                        + "Invalid 'tools': array too long, maximum length 128", 163))
+        assertThat(registry.learnFrom(
+                        "openai:m",
+                        "Invalid 'name': string too long, maximum length 2. "
+                                + "Invalid 'tools': array too long, maximum length 128",
+                        163))
                 .isEmpty();
         assertThat(registry.observedFor("openai:m")).isEmpty();
     }

@@ -24,5 +24,6 @@ public class ToolHealthHistoryEntry {
     private @Nullable String note;
     /** Identifier of the writer — system path, process id, or {@code "auto-clear"}. */
     private @Nullable String by;
+
     private @Nullable Instant expectedRecoveryAt;
 }

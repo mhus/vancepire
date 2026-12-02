@@ -11,10 +11,10 @@ import static org.mockito.Mockito.when;
 import de.mhus.vance.api.inbox.AnswerOutcome;
 import de.mhus.vance.api.inbox.AnswerPayload;
 import de.mhus.vance.api.inbox.MaximegalonType;
-import de.mhus.vance.shared.magrathea.MagratheaTaskDocument;
-import de.mhus.vance.shared.magrathea.MagratheaTaskService;
 import de.mhus.vance.shared.inbox.MaximegalonAnsweredEvent;
 import de.mhus.vance.shared.inbox.MaximegalonDocument;
+import de.mhus.vance.shared.magrathea.MagratheaTaskDocument;
+import de.mhus.vance.shared.magrathea.MagratheaTaskService;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -31,7 +31,7 @@ class MagratheaInboxCompletionListenerTest {
 
     @Test
     void non_workflow_gate_item_is_ignored() {
-        MaximegalonDocument item = inboxItem("inbox-1", MaximegalonType.APPROVAL, Map.of(/* no kind */));
+        MaximegalonDocument item = inboxItem("inbox-1", MaximegalonType.APPROVAL, Map.of(/* no kind */ ));
         item.setAnswer(approvalAnswer(true));
 
         listener.onAnswered(new MaximegalonAnsweredEvent(item));
@@ -169,8 +169,11 @@ class MagratheaInboxCompletionListenerTest {
     private void wireTask(String inboxItemId, String taskId) {
         MagratheaTaskDocument task = MagratheaTaskDocument.builder()
                 .id(taskId)
-                .tenantId("acme").projectId("proj").workflowRunId("r1")
-                .workflowName("demo").stateName("review")
+                .tenantId("acme")
+                .projectId("proj")
+                .workflowRunId("r1")
+                .workflowName("demo")
+                .stateName("review")
                 .inboxItemId(inboxItemId)
                 .build();
         when(taskService.findByInboxItemId(eq(inboxItemId))).thenReturn(Optional.of(task));

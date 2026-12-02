@@ -50,13 +50,14 @@ public class AesEncryptionService {
 
     /** v1 envelope constants. */
     private static final byte VERSION_1 = 0x01;
+
     private static final int SALT_LENGTH_BYTES = 16;
     private static final int KEY_LENGTH_BITS = 256;
     private static final String KDF_ALGORITHM = "PBKDF2WithHmacSHA256";
     /** OWASP-2023 floor for PBKDF2-HMAC-SHA256. */
     private static final int PBKDF2_ITERATIONS = 210_000;
-    private static final int V1_MIN_BYTES =
-            1 + SALT_LENGTH_BYTES + GCM_IV_LENGTH_BYTES + (GCM_TAG_LENGTH_BITS / 8);
+
+    private static final int V1_MIN_BYTES = 1 + SALT_LENGTH_BYTES + GCM_IV_LENGTH_BYTES + (GCM_TAG_LENGTH_BITS / 8);
 
     /**
      * Master key must not boot on the publicly-known default that older
@@ -68,6 +69,7 @@ public class AesEncryptionService {
     private final String password;
     /** Legacy SHA-256 key, kept only to decrypt pre-v1 blobs. */
     private final SecretKey legacyKey;
+
     private final SecureRandom secureRandom;
     /**
      * Amortizes the (deliberately slow) PBKDF2 derivation across repeated
@@ -75,24 +77,21 @@ public class AesEncryptionService {
      * decrypted on the LLM call path. Keyed by the per-blob salt; bounded
      * so it cannot grow without limit.
      */
-    private final Map<String, SecretKey> v1KeyCache =
-            Collections.synchronizedMap(new LinkedHashMap<>(64, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, SecretKey> eldest) {
-                    return size() > 256;
-                }
-            });
+    private final Map<String, SecretKey> v1KeyCache = Collections.synchronizedMap(new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, SecretKey> eldest) {
+            return size() > 256;
+        }
+    });
 
     public AesEncryptionService(@Value("${vance.encryption.password}") String password) {
         if (password == null || password.isBlank()) {
-            throw new IllegalStateException(
-                    "vance.encryption.password must be configured");
+            throw new IllegalStateException("vance.encryption.password must be configured");
         }
         if (KNOWN_INSECURE_DEFAULT.equals(password)) {
-            throw new IllegalStateException(
-                    "vance.encryption.password must not be the known default '"
-                            + KNOWN_INSECURE_DEFAULT + "' — set VANCE_ENCRYPTION_PASSWORD"
-                            + " to a strong, private value");
+            throw new IllegalStateException("vance.encryption.password must not be the known default '"
+                    + KNOWN_INSECURE_DEFAULT + "' — set VANCE_ENCRYPTION_PASSWORD"
+                    + " to a strong, private value");
         }
         this.password = password;
         this.legacyKey = deriveLegacyKey(password);
@@ -140,8 +139,7 @@ public class AesEncryptionService {
      * user-supplied vault passphrase for export. Same wire-format as
      * {@link #encrypt(String)} so blobs are interchangeable across keys.
      */
-    public static @Nullable String encryptWith(
-            @Nullable String plaintext, String password) {
+    public static @Nullable String encryptWith(@Nullable String plaintext, String password) {
         if (password == null || password.isEmpty()) {
             throw new EncryptionException("password must not be empty", null);
         }
@@ -157,8 +155,7 @@ public class AesEncryptionService {
      * to {@link #encryptWith(String, String)} for kit imports; also reads
      * legacy blobs.
      */
-    public static @Nullable String decryptWith(
-            @Nullable String ciphertext, String password) {
+    public static @Nullable String decryptWith(@Nullable String ciphertext, String password) {
         if (password == null || password.isEmpty()) {
             throw new EncryptionException("password must not be empty", null);
         }
@@ -185,8 +182,7 @@ public class AesEncryptionService {
         return decoded.length >= V1_MIN_BYTES && decoded[0] == VERSION_1;
     }
 
-    private static String encryptV1(
-            String plaintext, SecretKey key, byte[] salt, SecureRandom rng) {
+    private static String encryptV1(String plaintext, SecretKey key, byte[] salt, SecureRandom rng) {
         try {
             byte[] iv = new byte[GCM_IV_LENGTH_BYTES];
             rng.nextBytes(iv);
@@ -195,8 +191,7 @@ public class AesEncryptionService {
             cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv));
             byte[] encrypted = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
 
-            ByteBuffer buffer = ByteBuffer.allocate(
-                    1 + salt.length + iv.length + encrypted.length);
+            ByteBuffer buffer = ByteBuffer.allocate(1 + salt.length + iv.length + encrypted.length);
             buffer.put(VERSION_1);
             buffer.put(salt);
             buffer.put(iv);
@@ -223,8 +218,7 @@ public class AesEncryptionService {
             buffer.get(encrypted);
 
             Cipher cipher = Cipher.getInstance(ALGORITHM);
-            cipher.init(Cipher.DECRYPT_MODE, keyForSalt.apply(salt),
-                    new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv));
+            cipher.init(Cipher.DECRYPT_MODE, keyForSalt.apply(salt), new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv));
             return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
         } catch (Exception e) {
             throw new EncryptionException("AES decryption failed", e);
@@ -256,10 +250,10 @@ public class AesEncryptionService {
 
     private static SecretKey deriveKeyV1(String password, byte[] salt) {
         try {
-            KeySpec spec = new PBEKeySpec(
-                    password.toCharArray(), salt, PBKDF2_ITERATIONS, KEY_LENGTH_BITS);
+            KeySpec spec = new PBEKeySpec(password.toCharArray(), salt, PBKDF2_ITERATIONS, KEY_LENGTH_BITS);
             byte[] key = SecretKeyFactory.getInstance(KDF_ALGORITHM)
-                    .generateSecret(spec).getEncoded();
+                    .generateSecret(spec)
+                    .getEncoded();
             return new SecretKeySpec(key, "AES");
         } catch (Exception e) {
             throw new EncryptionException("Failed to derive AES key from password", e);
@@ -268,8 +262,7 @@ public class AesEncryptionService {
 
     private static SecretKey deriveLegacyKey(String password) {
         try {
-            byte[] hash = MessageDigest.getInstance("SHA-256")
-                    .digest(password.getBytes(StandardCharsets.UTF_8));
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(password.getBytes(StandardCharsets.UTF_8));
             return new SecretKeySpec(hash, "AES");
         } catch (Exception e) {
             throw new EncryptionException("Failed to derive AES key from password", e);

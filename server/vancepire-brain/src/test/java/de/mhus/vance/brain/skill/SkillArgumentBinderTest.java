@@ -17,13 +17,27 @@ import org.junit.jupiter.api.Test;
  */
 class SkillArgumentBinderTest {
 
-    private static ResolvedSkill skill(
-            boolean consumesArgs, List<ResolvedSkill.Argument> arguments) {
+    private static ResolvedSkill skill(boolean consumesArgs, List<ResolvedSkill.Argument> arguments) {
         return new ResolvedSkill(
-                "s", "S", "desc", "1.0.0",
-                List.of(), "body", List.of(), List.of(), List.of(), List.of(),
-                List.of(), true, SkillScope.PROJECT, List.of(), List.of(),
-                SkillLifecycle.SHOT, consumesArgs, arguments, null);
+                "s",
+                "S",
+                "desc",
+                "1.0.0",
+                List.of(),
+                "body",
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                true,
+                SkillScope.PROJECT,
+                List.of(),
+                List.of(),
+                SkillLifecycle.SHOT,
+                consumesArgs,
+                arguments,
+                null);
     }
 
     private static ResolvedSkill.Argument arg(String name, String type, boolean required) {
@@ -32,13 +46,13 @@ class SkillArgumentBinderTest {
 
     @Test
     void undeclaredSkill_getsNoArgsAtAll() {
-        assertThat(SkillArgumentBinder.bind(skill(false, List.of()), "some text")).isEmpty();
+        assertThat(SkillArgumentBinder.bind(skill(false, List.of()), "some text"))
+                .isEmpty();
     }
 
     @Test
     void rawConsume_exposesTextAndWords() {
-        Map<String, Object> args =
-                SkillArgumentBinder.bind(skill(true, List.of()), "  look at PR 42 ");
+        Map<String, Object> args = SkillArgumentBinder.bind(skill(true, List.of()), "  look at PR 42 ");
 
         assertThat(args).containsEntry("text", "look at PR 42");
         assertThat(args.get("words")).isEqualTo(List.of("look", "at", "PR", "42"));
@@ -64,8 +78,8 @@ class SkillArgumentBinderTest {
 
     @Test
     void nonStringLastArgument_bindsSingleToken() {
-        Map<String, Object> args = SkillArgumentBinder.bind(
-                skill(true, List.of(arg("depth", "integer", false))), "3 leftover words");
+        Map<String, Object> args =
+                SkillArgumentBinder.bind(skill(true, List.of(arg("depth", "integer", false))), "3 leftover words");
 
         assertThat(args).containsEntry("depth", 3L);
         // Surplus tokens are not an error — still reachable raw.
@@ -74,16 +88,14 @@ class SkillArgumentBinderTest {
 
     @Test
     void booleanArgument_acceptsCommonSpellings() {
-        Map<String, Object> args = SkillArgumentBinder.bind(
-                skill(true, List.of(arg("deep", "boolean", false))), "yes");
+        Map<String, Object> args = SkillArgumentBinder.bind(skill(true, List.of(arg("deep", "boolean", false))), "yes");
 
         assertThat(args).containsEntry("deep", Boolean.TRUE);
     }
 
     @Test
     void optionalArgumentWithoutToken_staysUnset() {
-        Map<String, Object> args = SkillArgumentBinder.bind(
-                skill(true, List.of(arg("scope", "string", false))), null);
+        Map<String, Object> args = SkillArgumentBinder.bind(skill(true, List.of(arg("scope", "string", false))), null);
 
         assertThat(args).doesNotContainKey("scope");
     }

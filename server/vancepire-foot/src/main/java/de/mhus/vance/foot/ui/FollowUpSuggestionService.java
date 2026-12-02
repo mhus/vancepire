@@ -63,6 +63,7 @@ public class FollowUpSuggestionService implements LiveRegion.IdleSuggestionProvi
      * message *content* would hold every reply of the session forever.
      */
     private static final int CACHE_MAX = 200;
+
     static final int HISTORY_LIMIT = 12;
     static final int CONTEXT_CHARACTER_LIMIT = 12_000;
 
@@ -95,13 +96,13 @@ public class FollowUpSuggestionService implements LiveRegion.IdleSuggestionProvi
         return t;
     });
 
-    public FollowUpSuggestionService(FootConfig config,
-                                     ObjectProvider<BrainRestClientService> restProvider,
-                                     SessionService sessions) {
+    public FollowUpSuggestionService(
+            FootConfig config, ObjectProvider<BrainRestClientService> restProvider, SessionService sessions) {
         this.config = config;
         this.restProvider = restProvider;
         this.sessions = sessions;
-        log.info("FollowUpSuggestionService instantiated — enabled={}, idleDelay={}ms",
+        log.info(
+                "FollowUpSuggestionService instantiated — enabled={}, idleDelay={}ms",
                 config.getUi().getFollowUp().isEnabled(),
                 config.getUi().getFollowUp().getIdleDelay().toMillis());
     }
@@ -195,14 +196,10 @@ public class FollowUpSuggestionService implements LiveRegion.IdleSuggestionProvi
     }
 
     private void loadContextAndFetch(
-            BrainRestClientService rest,
-            SessionService.BoundSession bound,
-            String projectId,
-            int seq) {
+            BrainRestClientService rest, SessionService.BoundSession bound, String projectId, int seq) {
         try {
             String context = buildConversationContext(
-                    rest.chatHistory(bound.sessionId(), HISTORY_LIMIT),
-                    sessions.activeProcess());
+                    rest.chatHistory(bound.sessionId(), HISTORY_LIMIT), sessions.activeProcess());
             if (context.isBlank() || seq != fetchSeq.get()) return;
             String key = cacheKey(projectId, context);
             if (accepted.containsKey(key)) return;
@@ -213,28 +210,26 @@ public class FollowUpSuggestionService implements LiveRegion.IdleSuggestionProvi
             }
             runFetch(rest, key, projectId, context, seq);
         } catch (Exception e) {
-            log.trace("fetchIfApplicable: history load failed — {}: {}",
-                    e.getClass().getSimpleName(), e.getMessage());
+            log.trace(
+                    "fetchIfApplicable: history load failed — {}: {}",
+                    e.getClass().getSimpleName(),
+                    e.getMessage());
         }
     }
 
     /** The follow-up REST round-trip. Runs on {@link #fetcher}. */
-    private void runFetch(
-            BrainRestClientService rest, String key, String projectId,
-            String context, int seq) {
+    private void runFetch(BrainRestClientService rest, String key, String projectId, String context, int seq) {
         try {
             FollowUpRequestDto body = FollowUpRequestDto.builder()
                     .text(context)
                     .count(1)
                     .mode("chat-reply")
                     .build();
-            String path = "/brain/" + config.getAuth().getTenant()
-                    + "/follow-up/" + urlEncode(projectId);
+            String path = "/brain/" + config.getAuth().getTenant() + "/follow-up/" + urlEncode(projectId);
             FollowUpResponseDto resp = rest.post(path, body, FollowUpResponseDto.class);
             // Stale check — a newer fetch may have superseded us.
             if (seq != fetchSeq.get()) {
-                log.trace("fetchIfApplicable: stale response (seq={}, current={}) — discarding",
-                        seq, fetchSeq.get());
+                log.trace("fetchIfApplicable: stale response (seq={}, current={}) — discarding", seq, fetchSeq.get());
                 return;
             }
             List<FollowUpSuggestionDto> suggestions = resp.getSuggestions();
@@ -249,13 +244,14 @@ public class FollowUpSuggestionService implements LiveRegion.IdleSuggestionProvi
             cache.put(key, text);
             currentSuggestion = text;
             currentKey = key;
-            log.trace("fetchIfApplicable: success — suggestion={}",
+            log.trace(
+                    "fetchIfApplicable: success — suggestion={}",
                     text == null ? "null" : "'" + (text.length() > 60 ? text.substring(0, 60) + "…" : text) + "'");
         } catch (Exception e) {
             // Expected on an unreachable brain, and this is a UX nicety —
             // warning here would spam the log once per idle period.
-            log.trace("fetchIfApplicable: REST call failed — {}: {}",
-                    e.getClass().getSimpleName(), e.getMessage());
+            log.trace(
+                    "fetchIfApplicable: REST call failed — {}: {}", e.getClass().getSimpleName(), e.getMessage());
             if (seq == fetchSeq.get()) {
                 // Do NOT cache the failure — otherwise the first transient
                 // error (e.g. JWT not yet minted, brain briefly unreachable)
@@ -271,9 +267,7 @@ public class FollowUpSuggestionService implements LiveRegion.IdleSuggestionProvi
         }
     }
 
-    static String buildConversationContext(
-            List<ChatMessageDto> messages,
-            @Nullable String mainProcessName) {
+    static String buildConversationContext(List<ChatMessageDto> messages, @Nullable String mainProcessName) {
         StringBuilder context = new StringBuilder();
         for (ChatMessageDto message : messages) {
             if (mainProcessName != null
@@ -283,7 +277,8 @@ public class FollowUpSuggestionService implements LiveRegion.IdleSuggestionProvi
             }
             String content = message.getContent();
             if (content == null || content.isBlank()) continue;
-            String role = message.getRole() == null ? "UNKNOWN" : message.getRole().name();
+            String role =
+                    message.getRole() == null ? "UNKNOWN" : message.getRole().name();
             String speaker = role;
             if (message.getRole() == ChatRole.USER
                     && message.getSenderDisplayName() != null

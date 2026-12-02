@@ -79,8 +79,7 @@ class KitRecordStoreLayerOrderTest {
         installed("new-bbbbbb", Instant.parse("2026-06-01T00:00:00Z"));
         rawConfig("old-aaaaaa", "sortIndex: soon\n");
 
-        assertThatCode(() -> store.listInLayerOrder(TENANT, PROJECT))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> store.listInLayerOrder(TENANT, PROJECT)).doesNotThrowAnyException();
         assertThat(store.listInLayerOrder(TENANT, PROJECT))
                 .extracting(KitInstalledRecordDto::getId)
                 .containsExactly("old-aaaaaa", "new-bbbbbb");
@@ -99,14 +98,14 @@ class KitRecordStoreLayerOrderTest {
                         .installedAt(installedAt)
                         .build())
                 .artefacts(KitArtefactsDto.builder()
-                        .documents(new ArrayList<>()).settings(new ArrayList<>()).build())
+                        .documents(new ArrayList<>())
+                        .settings(new ArrayList<>())
+                        .build())
                 .build();
         DocumentDocument doc = documentAt(KitRecordStore.recordPath(id));
         records.add(doc);
-        when(documentService.readContent(doc))
-                .thenReturn(KitYamlMapper.writeInstalledRecord(record));
-        when(documentService.listUnderFolder(
-                TENANT, PROJECT, KitRecordStore.INSTALLED_PREFIX))
+        when(documentService.readContent(doc)).thenReturn(KitYamlMapper.writeInstalledRecord(record));
+        when(documentService.listUnderFolder(TENANT, PROJECT, KitRecordStore.INSTALLED_PREFIX))
                 .thenReturn(new ArrayList<>(records));
     }
 
@@ -123,7 +122,9 @@ class KitRecordStoreLayerOrderTest {
 
     private static DocumentDocument documentAt(String path) {
         DocumentDocument doc = DocumentDocument.builder()
-                .tenantId(TENANT).projectId(PROJECT).path(path)
+                .tenantId(TENANT)
+                .projectId(PROJECT)
+                .path(path)
                 .mimeType("application/yaml")
                 .build();
         doc.setId("doc-" + path.hashCode());

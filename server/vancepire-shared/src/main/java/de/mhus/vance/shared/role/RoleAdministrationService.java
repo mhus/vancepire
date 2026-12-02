@@ -96,11 +96,7 @@ public class RoleAdministrationService {
 
     /** Makes a user a member of {@code project} with {@code role}. */
     public RoleAssignmentDocument assignProjectRole(
-            SecurityContext actor,
-            String tenantId,
-            String project,
-            String subjectId,
-            ProjectRole role) {
+            SecurityContext actor, String tenantId, String project, String subjectId, ProjectRole role) {
         permissionService.enforce(actor, new Resource.Project(tenantId, project), Action.ADMIN);
         requireMemberProject(tenantId, project);
         requireUser(tenantId, subjectId);
@@ -117,8 +113,7 @@ public class RoleAdministrationService {
     }
 
     /** Removes the membership of a user. True if there was one. */
-    public boolean removeProjectRole(
-            SecurityContext actor, String tenantId, String project, String subjectId) {
+    public boolean removeProjectRole(SecurityContext actor, String tenantId, String project, String subjectId) {
         permissionService.enforce(actor, new Resource.Project(tenantId, project), Action.ADMIN);
         return assignments.remove(tenantId, RoleScopeType.PROJECT, project, subjectId);
     }

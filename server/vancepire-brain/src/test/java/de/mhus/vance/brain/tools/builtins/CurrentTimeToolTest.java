@@ -17,8 +17,7 @@ import org.junit.jupiter.api.Test;
 
 class CurrentTimeToolTest {
 
-    private static final Clock FIXED =
-            Clock.fixed(Instant.parse("2026-06-24T12:00:00Z"), ZoneOffset.UTC);
+    private static final Clock FIXED = Clock.fixed(Instant.parse("2026-06-24T12:00:00Z"), ZoneOffset.UTC);
 
     private final TimezoneResolver timezoneResolver = mock(TimezoneResolver.class);
     private final CurrentTimeTool tool = new CurrentTimeTool(FIXED, timezoneResolver);
@@ -35,7 +34,8 @@ class CurrentTimeToolTest {
 
         assertThat(out.get("zone")).isEqualTo("Asia/Kolkata");
         assertThat(out.get("iso")).isEqualTo("2026-06-24T17:30:00+05:30");
-        assertThat(out.get("epochSeconds")).isEqualTo(Instant.parse("2026-06-24T12:00:00Z").getEpochSecond());
+        assertThat(out.get("epochSeconds"))
+                .isEqualTo(Instant.parse("2026-06-24T12:00:00Z").getEpochSecond());
     }
 
     @Test

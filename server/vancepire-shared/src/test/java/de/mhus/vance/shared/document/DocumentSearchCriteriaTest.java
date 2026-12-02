@@ -31,20 +31,17 @@ class DocumentSearchCriteriaTest {
 
     @Test
     void noPrefixNoQuery_buildsWithoutCollision() {
-        assertThatCode(() -> assemble(null, null).getQueryObject())
-                .doesNotThrowAnyException();
+        assertThatCode(() -> assemble(null, null).getQueryObject()).doesNotThrowAnyException();
     }
 
     @Test
     void prefixOnly_buildsWithoutCollision() {
-        assertThatCode(() -> assemble("studium-ws26/", null).getQueryObject())
-                .doesNotThrowAnyException();
+        assertThatCode(() -> assemble("studium-ws26/", null).getQueryObject()).doesNotThrowAnyException();
     }
 
     @Test
     void queryOnly_buildsWithoutCollision() {
-        assertThatCode(() -> assemble(null, "noten").getQueryObject())
-                .doesNotThrowAnyException();
+        assertThatCode(() -> assemble(null, "noten").getQueryObject()).doesNotThrowAnyException();
     }
 
     @Test
@@ -52,8 +49,7 @@ class DocumentSearchCriteriaTest {
         // This is the combination that previously threw.
         assertThatCode(() -> assemble("studium-ws26/", "noten").getQueryObject())
                 .doesNotThrowAnyException();
-        assertThat(assemble("studium-ws26/", "noten").getQueryObject())
-                .containsKey("$and");
+        assertThat(assemble("studium-ws26/", "noten").getQueryObject()).containsKey("$and");
     }
 
     // ── searchProjectDocumentsMeta helpers (scoreOf / buildSnippet) ──
@@ -90,7 +86,6 @@ class DocumentSearchCriteriaTest {
     void buildSnippet_fallsBackToSummaryHeadThenTitle() {
         assertThat(DocumentService.buildSnippet(doc("T", "short summary"), "absent"))
                 .isEqualTo("short summary");
-        assertThat(DocumentService.buildSnippet(doc("Only title", null), "x"))
-                .isEqualTo("Only title");
+        assertThat(DocumentService.buildSnippet(doc("Only title", null), "x")).isEqualTo("Only title");
     }
 }

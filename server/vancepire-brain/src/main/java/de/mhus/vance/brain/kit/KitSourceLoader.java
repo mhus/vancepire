@@ -4,7 +4,6 @@ import de.mhus.vance.api.kit.KitInheritDto;
 import de.mhus.vance.api.kit.KitSourceDto;
 import de.mhus.vance.api.kit.KitSourceType;
 import java.nio.file.Path;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Materialises a kit reference into a local directory.
@@ -34,9 +33,5 @@ public interface KitSourceLoader {
      *        assembles per project cannot be served from the url alone.
      * @param target an empty directory allocated by {@link KitWorkspace}
      */
-    KitRepoLoader.LoadedKit load(
-            KitInheritDto source,
-            KitSourceDto config,
-            KitAccess access,
-            Path target);
+    KitRepoLoader.LoadedKit load(KitInheritDto source, KitSourceDto config, KitAccess access, Path target);
 }

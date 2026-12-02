@@ -45,12 +45,7 @@ class TrillianOwnSessionsTest {
     private final ChatMessageService chatMessageService = mock(ChatMessageService.class);
 
     private final TrillianOwnSessions own = new TrillianOwnSessions(
-            sessionService,
-            thinkProcessService,
-            permissionService,
-            contextFactory,
-            messageRouter,
-            chatMessageService);
+            sessionService, thinkProcessService, permissionService, contextFactory, messageRouter, chatMessageService);
 
     private final ToolInvocationContext ctx =
             new ToolInvocationContext("acme", "_user_" + ACCOUNT, "s-loop", "loop-1", ACCOUNT);

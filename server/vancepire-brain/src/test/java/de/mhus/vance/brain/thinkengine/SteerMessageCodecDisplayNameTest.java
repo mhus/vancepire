@@ -31,8 +31,7 @@ class SteerMessageCodecDisplayNameTest {
 
         assertThat(encoded.getFromUserDisplayName()).isEqualTo("Alice Smith");
 
-        SteerMessage.UserChatInput decoded =
-                (SteerMessage.UserChatInput) SteerMessageCodec.toMessage(encoded);
+        SteerMessage.UserChatInput decoded = (SteerMessage.UserChatInput) SteerMessageCodec.toMessage(encoded);
 
         assertThat(decoded.fromUser()).isEqualTo("alice");
         assertThat(decoded.fromUserDisplayName()).isEqualTo("Alice Smith");
@@ -41,11 +40,8 @@ class SteerMessageCodecDisplayNameTest {
 
     @Test
     void encode_nullDisplayName_storesNull() {
-        SteerMessage.UserChatInput original = new SteerMessage.UserChatInput(
-                Instant.now(),
-                null,
-                "alice",
-                "no display name here");
+        SteerMessage.UserChatInput original =
+                new SteerMessage.UserChatInput(Instant.now(), null, "alice", "no display name here");
 
         PendingMessageDocument encoded = SteerMessageCodec.toDocument(original);
 
@@ -61,8 +57,7 @@ class SteerMessageCodecDisplayNameTest {
                 .content("hi")
                 .build();
 
-        SteerMessage.UserChatInput decoded =
-                (SteerMessage.UserChatInput) SteerMessageCodec.toMessage(legacy);
+        SteerMessage.UserChatInput decoded = (SteerMessage.UserChatInput) SteerMessageCodec.toMessage(legacy);
 
         assertThat(decoded.fromUserDisplayName()).isNull();
     }

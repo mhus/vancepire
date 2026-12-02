@@ -71,11 +71,8 @@ public class RemoteClientRegistry {
     }
 
     /** A foot connected to this server. */
-    public record LocalClient(String clientId,
-                              String tenantId,
-                              String userId,
-                              WebSocketSession wsSession,
-                              RemoteClientInfo info) {}
+    public record LocalClient(
+            String clientId, String tenantId, String userId, WebSocketSession wsSession, RemoteClientInfo info) {}
 
     // ─── registration ───────────────────────────────────────────────────
 
@@ -86,10 +83,8 @@ public class RemoteClientRegistry {
      * old binding, which is correct — the process is the same, the transport
      * is not.
      */
-    public LocalClient announce(WebSocketSession wsSession,
-                                String tenantId,
-                                String userId,
-                                RemoteClientAnnounce announce) {
+    public LocalClient announce(
+            WebSocketSession wsSession, String tenantId, String userId, RemoteClientAnnounce announce) {
         // A clientId already held by somebody else is not takeable. Ids are
         // random enough that this is not a realistic attack, but they show up
         // in rosters and logs — and the consequence of getting it wrong is
@@ -97,10 +92,8 @@ public class RemoteClientRegistry {
         // frames would be dropped as "unannounced", and its owner could no
         // longer attach to their own machine.
         LocalClient held = byClientId.get(announce.getClientId());
-        if (held != null
-                && (!held.tenantId().equals(tenantId) || !held.userId().equals(userId))) {
-            throw new IllegalStateException(
-                    "clientId '" + announce.getClientId() + "' is held by another user");
+        if (held != null && (!held.tenantId().equals(tenantId) || !held.userId().equals(userId))) {
+            throw new IllegalStateException("clientId '" + announce.getClientId() + "' is held by another user");
         }
         RemoteClientInfo info = RemoteClientInfo.builder()
                 .clientId(announce.getClientId())
@@ -115,8 +108,7 @@ public class RemoteClientRegistry {
                 .lastSeenAt(Instant.now().toString())
                 .instanceId(serverName)
                 .build();
-        LocalClient client = new LocalClient(
-                announce.getClientId(), tenantId, userId, wsSession, info);
+        LocalClient client = new LocalClient(announce.getClientId(), tenantId, userId, wsSession, info);
 
         LocalClient previous = byClientId.put(announce.getClientId(), client);
         if (previous != null && !previous.wsSession().getId().equals(wsSession.getId())) {
@@ -124,8 +116,12 @@ public class RemoteClientRegistry {
         }
         byWsSession.put(wsSession.getId(), client);
         writeRoster(client);
-        log.debug("remote client announced: clientId={} user={} tenant={} server={}",
-                announce.getClientId(), userId, tenantId, serverName);
+        log.debug(
+                "remote client announced: clientId={} user={} tenant={} server={}",
+                announce.getClientId(),
+                userId,
+                tenantId,
+                serverName);
         return client;
     }
 
@@ -201,8 +197,7 @@ public class RemoteClientRegistry {
             }
         }
         List<RemoteClientInfo> out = new ArrayList<>(merged.values());
-        out.sort(Comparator.comparing(
-                (RemoteClientInfo i) -> i.getLastSeenAt() == null ? "" : i.getLastSeenAt())
+        out.sort(Comparator.comparing((RemoteClientInfo i) -> i.getLastSeenAt() == null ? "" : i.getLastSeenAt())
                 .reversed());
         return out;
     }
@@ -244,8 +239,12 @@ public class RemoteClientRegistry {
 
     private void writeRoster(LocalClient client) {
         try {
-            messaging.hashPut(client.tenantId(), hashSubKey(client.userId()),
-                    client.clientId(), objectMapper.writeValueAsString(client.info()), ROSTER_TTL);
+            messaging.hashPut(
+                    client.tenantId(),
+                    hashSubKey(client.userId()),
+                    client.clientId(),
+                    objectMapper.writeValueAsString(client.info()),
+                    ROSTER_TTL);
         } catch (RuntimeException e) {
             log.debug("remote roster write failed for {}: {}", client.clientId(), e.toString());
         }
