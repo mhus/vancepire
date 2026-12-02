@@ -1,151 +1,151 @@
-# Vancetope — Hotblack Audio-Service (TTS, STT, Musik)
+# Vancetope — Hotblack Audio Service (TTS, STT, Music)
 
-> Vancetope's einziger Pfad für **erzeugte und konsumierte Audio-Dokumente**: Sprachsynthese (TTS), Transkription (STT) und Musik-/Sound-Generierung. Persona: Hotblack Desiato, Rockstar von *Disaster Area*, der lautesten Band der Galaxie (*The Restaurant at the End of the Universe*) — Musik, Bühne, Sound. Implementiert als **Service + Tool-Set**, nicht als Worker-Engine — genau wie [Fenchurch](fenchurch-service.md) für Bilder: synchron, einzelner Provider-Call pro Vorgang, kein eigener `ThinkProcess`-Lifecycle.
+> Vancetope's only path for **generated and consumed audio documents**: speech synthesis (TTS), transcription (STT) and music/sound generation. Persona: Hotblack Desiato, rock star of *Disaster Area*, the loudest band in the galaxy (*The Restaurant at the End of the Universe*) — music, stage, sound. Implemented as a **service + tool set**, not as a worker engine — just like [Fenchurch](fenchurch-service.md) for images: synchronous, a single provider call per operation, no `ThinkProcess` lifecycle of its own.
 >
-> Fünf Tools sind im Default-Tool-Inventar jeder Engine: `audio_speak` (Text → Sprachdokument), `audio_transcribe` (Audio-Dokument → Text), `audio_analyze` (Audio-Dokument + Frage → Beschreibung), `audio_music` (Prompt → Musik-/Sound-Clip) und `audio_voices` (Stimmenliste, read-only). Erzeugte Dateien werden über den normalen `DocumentService`-Pfad geschrieben und stehen damit allen Document-Editoren / Markdown-Renderern / Playern ohne Sonderbehandlung zur Verfügung.
+> Five tools are in the default tool inventory of every engine: `audio_speak` (text → speech document), `audio_transcribe` (audio document → text), `audio_analyze` (audio document + question → description), `audio_music` (prompt → music/sound clip) and `audio_voices` (voice list, read-only). Generated files are written via the normal `DocumentService` path and are thus available to all document editors / markdown renderers / players without special treatment.
 >
-> Siehe auch: [fenchurch-service](fenchurch-service.md) | [light-llm-service](light-llm-service.md) | [llm-resource-management](llm-resource-management.md) | [voice-mode](voice-mode.md) | [user-progress-channel](user-progress-channel.md) | Design-Historie: `planning/archive/hotblack-audio.md`
+> See also: [fenchurch-service](fenchurch-service.md) | [light-llm-service](light-llm-service.md) | [llm-resource-management](llm-resource-management.md) | [voice-mode](voice-mode.md) | [user-progress-channel](user-progress-channel.md) | design history: `planning/archive/hotblack-audio.md`
 
 ---
 
-## 1. Zweck & Abgrenzung
+## 1. Purpose & delineation
 
-**Problem.** Vancetope braucht eine sauber abgegrenzte Stelle, die vier Fragen beantwortet: „sprich das hier", „was steht in dieser Aufnahme", „was ist das für ein Stück" und „mach mir Musik dafür".
+**Problem.** Vancetope needs a cleanly delimited place that answers four questions: "speak this", "what is said in this recording", "what kind of piece is this" and "make me music for it".
 
-- Chat-User: „Lies mir die Zusammenfassung vor", „Transkribiere dieses Meeting", „Ein Jingle für den Intro-Clip".
-- Workflows (Marvin-Plans): Voice-Over pro Slide, Transkript pro Interview, Musikbett pro Video.
-- `video_transcript` nutzt dieselbe ASR-Engine für seinen Fallback.
+- Chat user: "Read the summary to me", "Transcribe this meeting", "A jingle for the intro clip".
+- Workflows (Marvin plans): voice-over per slide, transcript per interview, music bed per video.
+- `video_transcript` uses the same ASR engine for its fallback.
 
-Alle drei Vorgänge sind **Single-Shot** ohne Multi-Turn-Reasoning, ohne Tool-Use-Loop. Eine Worker-Engine mit `ThinkProcessDocument`-Lifecycle wäre Overkill — das Pattern ist dasselbe wie [Fenchurch](fenchurch-service.md), [Discovery](how-do-i.md), Fook: ein Spring-`@Service`, der eine externe API mit Setting-Cascade-Kontext aufruft.
+All three operations are **single shot** without multi-turn reasoning, without a tool-use loop. A worker engine with a `ThinkProcessDocument` lifecycle would be overkill — the pattern is the same as [Fenchurch](fenchurch-service.md), [Discovery](how-do-i.md), Fook: a Spring `@Service` that calls an external API with setting-cascade context.
 
-**Was es nicht ist:**
+**What it is not:**
 
-- **Kein Worker-Engine.** Kein `HotblackEngine`, kein Spawn-Pfad, kein Session-Browser-Knoten. Tool-Calls erscheinen im normalen Tool-Call-Verlauf des Caller-Prozesses.
-- **Kein Realtime-Voice-Assistent.** Kein Audio-Streaming-Loop, kein WebRTC, kein Speech-to-Speech.
-- **Kein Live-TTS im Chat.** Der Chat-Speaker bleibt Browser-TTS (`MarkdownToSpeech` / `speechWeb.ts`, siehe [voice-mode](voice-mode.md)). Hotblack erzeugt **Audio-Dokumente**. (Server-TTS für den Foot-Client ist ein v2-Kapitel von voice-mode.)
-- **Kein Editing im Hotblack-Service.** Kein Schneiden, Mischen, Mastering, kein Stem-Splitting — `audio_music` liefert einen fertigen Clip. Die Bearbeitung existiert als **lokale** Gegenstück-Schicht außerhalb von Hotblack: `AudioManipulationService` + `audio_trim`/`audio_mix`/`audio_concat`/`audio_convert`/`audio_info` (ffmpeg, deterministisch, ohne Provider/Quota/Ledger — analog zu `ImageManipulationService` und den `image_*`-Tools; Bericht `planning/archive/audio-edit-tools.md`). Hotblack und die Edit-Familie teilen nur die `audio_*`-Tool-Namensfamilie und das Dokument-IO. Die Edit-Tools verlangen die Capability `audio-tools`: `FfmpegAudioEditor` bietet sie an, wenn `ffmpeg -version` und `ffprobe -version` auf dem Pod laufen; sonst fehlen die Tools im Inventar und das Manual `audio-editing` (eigenes Manual, `requires-capabilities: audio-tools`) ist nicht lesbar. Lokale Transkription (Provider `local`, ASR-Weg von `video_transcript`) prüft whisper bzw. yt-dlp einmal beim ersten Gebrauch und meldet ohne sie „not available on this server“ — das Cloud-Image trägt beide nicht.
-- **Kein Ersatz für `video_transcript`.** Das Tool bleibt; sein ASR-Fallback ruft dieselbe Whisper-Engine auf (§4.3).
-- **Kein Inline-Audio-Verständnis im Chat-Dispatch** — das agentengetriebene `audio_analyze` existiert (eigener Analyse-Modell-Alias); Audio-Attachments direkt an ein multimodales Chat-Modell (`ModelCapability.AUDIO_INPUT`) bleibt der offene P8-Rest (§11).
+- **Not a worker engine.** No `HotblackEngine`, no spawn path, no session browser node. Tool calls appear in the normal tool call history of the caller process.
+- **Not a real-time voice assistant.** No audio streaming loop, no WebRTC, no speech-to-speech.
+- **No live TTS in chat.** The chat speaker stays browser TTS (`MarkdownToSpeech` / `speechWeb.ts`, see [voice-mode](voice-mode.md)). Hotblack produces **audio documents**. (Server TTS for the foot client is a v2 chapter of voice-mode.)
+- **No editing in the Hotblack service.** No cutting, mixing, mastering, no stem splitting — `audio_music` delivers a finished clip. Editing exists as a **local** counterpart layer outside Hotblack: `AudioManipulationService` + `audio_trim`/`audio_mix`/`audio_concat`/`audio_convert`/`audio_info` (ffmpeg, deterministic, without provider/quota/ledger — analogous to `ImageManipulationService` and the `image_*` tools; report `planning/archive/audio-edit-tools.md`). Hotblack and the edit family share only the `audio_*` tool name family and the document IO. The edit tools require the capability `audio-tools`: `FfmpegAudioEditor` offers it if `ffmpeg -version` and `ffprobe -version` run on the pod; otherwise the tools are missing from the inventory and the manual `audio-editing` (a manual of its own, `requires-capabilities: audio-tools`) is not readable. Local transcription (provider `local`, ASR path of `video_transcript`) checks for whisper or yt-dlp once on first use and reports "not available on this server" without them — the cloud image carries neither.
+- **No replacement for `video_transcript`.** The tool stays; its ASR fallback calls the same Whisper engine (§4.3).
+- **No inline audio understanding in the chat dispatch** — the agent-driven `audio_analyze` exists (own analysis model alias); audio attachments directly to a multimodal chat model (`ModelCapability.AUDIO_INPUT`) stay the open P8 remainder (§11).
 
 ---
 
-## 2. Architektur
+## 2. Architecture
 
 ```
-┌─ Engine (Arthur / Eddie / Ford / Marvin-Worker / …) ────────────────┐
-│  Tool-Call audio_speak / audio_transcribe / audio_analyze /          │
+┌─ Engine (Arthur / Eddie / Ford / Marvin worker / …) ────────────────┐
+│  Tool call audio_speak / audio_transcribe / audio_analyze /          │
 │             audio_music / audio_voices                              │
 └──────────────────────────────┬──────────────────────────────────────┘
                                ▼
-┌─ HotblackService (per Pod) ─────────────────────────────────────────┐
+┌─ HotblackService (per pod) ─────────────────────────────────────────┐
 │  1. validate + ensure ai.hotblack[.modality].enabled                │
 │  2. resolve alias → (provider, instance, model) → catalog gate      │
 │     (kind: tts | stt | music | au)                                  │
 │  3. language: request > chat.language (TTS/Music/Au), auto (STT)    │
-│  4. voice/format-Gates, Text-Längen-Gate                            │
-│  5. Title + Slug via LightLlm-Recipe `audio-title` (optional)       │
-│  6. AudioCallTracker.reserve(...) — Quota-Slot vor dem Call         │
-│  7. ProgressEmitter.emitStatus(WAITING) + Heartbeat-Ticker          │
+│  4. voice/format gates, text length gate                            │
+│  5. title + slug via LightLlm recipe `audio-title` (optional)       │
+│  6. AudioCallTracker.reserve(...) — quota slot before the call      │
+│  7. ProgressEmitter.emitStatus(WAITING) + heartbeat ticker          │
 │  8. AiAudioService.<op>(config, …)                                  │
 │     └─ DocumentAudioDestinationStream.commit via                    │
 │        DocumentService.createOrReplaceBinary                        │
 │  9. AudioCallRecord(success|failure) + UsageMeasurement.audio       │
-│ 10. reload Document, return typed result                           │
+│ 10. reload document, return typed result                            │
 └─────────────────────────────────────────────────────────────────────┘
                                │
               ┌────────────────┼───────────────────────┐
               ▼                ▼                       ▼
-   OpenRouterAudioProvider   LocalWhisperProvider   (weitere Provider
-   /audio/speech             faster-whisper via      später, z.B.
-   /audio/transcriptions     Python-Wrapper          ElevenLabsMusic)
+   OpenRouterAudioProvider   LocalWhisperProvider   (further providers
+   /audio/speech             faster-whisper via      later, e.g.
+   /audio/transcriptions     Python wrapper          ElevenLabsMusic)
    chat-shaped music
 ```
 
-Bausteine (Namens-Analogie zu Fenchurch):
+Building blocks (naming analogy to Fenchurch):
 
-- `HotblackService` (`de.mhus.vance.brain.hotblack`) — ein Einstiegspunkt pro Modalität: `speak`, `transcribe`, `analyze`, `compose`.
-- `AiAudioService` + `AiAudioModelProvider` (`de.mhus.vance.brain.ai.audio`) — Provider-Dispatch-Layer parallel zu `ai/image/`.
-- `AudioDestinationStream` (`vance-shared/document/`) + `DocumentAudioDestinationStream` — Schreibziel; Commit beim `close()` über `DocumentService.createOrReplaceBinary` (erbt Document-Versioning, Tags `["audio","ai-generated","hotblack"]`).
-- `AudioSource` — Lesequelle für STT: Bytes + Wire-Format aus einem Dokument (Attachment-Pipeline) oder direkt (interne Caller).
-- `AudioCallTracker` + `audio_call_records` (`vance-shared/hotblack/`) — Quota + Audit, mit `AudioCallProjectDataHandler`/`AudioCallUserDataHandler` für Project-/User-Maintenance.
-- Recipe `audio-title` (`internal: true`, LightLlm) — Titel + Slug für die erzeugten Dokumente.
+- `HotblackService` (`de.mhus.vance.brain.hotblack`) — one entry point per modality: `speak`, `transcribe`, `analyze`, `compose`.
+- `AiAudioService` + `AiAudioModelProvider` (`de.mhus.vance.brain.ai.audio`) — provider dispatch layer parallel to `ai/image/`.
+- `AudioDestinationStream` (`vance-shared/document/`) + `DocumentAudioDestinationStream` — write target; commit on `close()` via `DocumentService.createOrReplaceBinary` (inherits document versioning, tags `["audio","ai-generated","hotblack"]`).
+- `AudioSource` — read source for STT: bytes + wire format from a document (attachment pipeline) or directly (internal callers).
+- `AudioCallTracker` + `audio_call_records` (`vance-shared/hotblack/`) — quota + audit, with `AudioCallProjectDataHandler`/`AudioCallUserDataHandler` for project/user maintenance.
+- Recipe `audio-title` (`internal: true`, LightLlm) — title + slug for the generated documents.
 
 ---
 
-## 3. Tool-API
+## 3. Tool API
 
-Alle fünf Tools sind im Default-Tool-Inventar und müssen nicht im Recipe whitelisted werden.
+All five tools are in the default tool inventory and need not be whitelisted in the recipe.
 
 ### 3.1 `audio_speak` (TTS)
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `text` | string | ✓ | Zu sprechender Text. Markdown wird vor dem Call über `MarkdownToSpeech` gestrippt (sonst liest TTS „# Headline" vor). |
-| `language` | string | ✗ | ISO-639-1. Default: das `chat.language`-Setting (die Sprache, in der der Assistent antwortet). |
-| `voice` | string | ✗ | Voice-ID aus `audio_voices`; Default aus `ai.hotblack.default-voice`, sonst Modell-Default. |
-| `path` | string | ✗ | Document-Pfad; Default `audio/<uuid8>-<slug>.<ext>` (`ext` = `mp3`/`wav` je Format). Existierende Datei wird überschrieben (Versioning archiviert). |
-| `title` | string | ✗ | Override des auto-Titels (Recipe `audio-title`). |
-| `format` | enum | ✗ | `mp3` / `wav`. Explizite Angabe wird gegen die `supportedFormats` des Modells geprüft (`pcm` ≙ `wav` — der Provider wrapped pcm in einen WAV-Container); ohne Angabe gilt `ai.hotblack.default-format` als **Präferenz** und weicht auf `wav` aus, wenn das Modell kein `mp3` serviert. |
-| `speed` | number | ✗ | Nur bei Modellen mit Speed-Support (Katalog-Flag `supportsSpeed`). |
+| `text` | string | ✓ | Text to be spoken. Markdown is stripped before the call via `MarkdownToSpeech` (otherwise TTS reads "# Headline" aloud). |
+| `language` | string | ✗ | ISO 639-1. Default: the `chat.language` setting (the language in which the assistant answers). |
+| `voice` | string | ✗ | Voice ID from `audio_voices`; default from `ai.hotblack.default-voice`, otherwise the model default. |
+| `path` | string | ✗ | Document path; default `audio/<uuid8>-<slug>.<ext>` (`ext` = `mp3`/`wav` depending on format). An existing file is overwritten (versioning archives). |
+| `title` | string | ✗ | Override of the auto title (recipe `audio-title`). |
+| `format` | enum | ✗ | `mp3` / `wav`. An explicit specification is checked against the `supportedFormats` of the model (`pcm` ≙ `wav` — the provider wraps pcm in a WAV container); without it `ai.hotblack.default-format` counts as a **preference** and falls back to `wav` if the model does not serve `mp3`. |
+| `speed` | number | ✗ | Only for models with speed support (catalog flag `supportsSpeed`). |
 
 **Response:** `{path, mimeType, sizeBytes, modelUsed, language, voice, durationMs, costUsd, title}`.
 
 ### 3.2 `audio_transcribe` (STT)
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `documentId` | string | ✓ | Audio-Dokument im Projekt des Callers. Resolution über die Attachment-Pipeline (Scope-Check, MIME-Allowlist, Size-Caps). |
-| `language` | string | ✗ | ISO-639-1. Default: **auto-detect** (der User spricht, was er spricht). |
-| `path` | string | ✗ | Optionaler Document-Pfad — das Transkript wird zusätzlich als Text-Dokument (`text/markdown`) abgelegt. Ohne `path` nur Tool-Result. |
+| `documentId` | string | ✓ | Audio document in the project of the caller. Resolution via the attachment pipeline (scope check, MIME allowlist, size caps). |
+| `language` | string | ✗ | ISO 639-1. Default: **auto-detect** (the user speaks what they speak). |
+| `path` | string | ✗ | Optional document path — the transcript is additionally stored as a text document (`text/markdown`). Without `path` only the tool result. |
 
 **Response:** `{text, language, durationSeconds?, modelUsed, costUsd, transcriptPath?, durationMs}`.
 
-### 3.3 `audio_analyze` (Audio-Verständnis)
+### 3.3 `audio_analyze` (audio understanding)
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `documentId` | string | ✓ | Audio-Dokument im Projekt des Callers. Resolution über die Attachment-Pipeline wie bei `audio_transcribe`. |
-| `prompt` | string | ✓ | Was herausgefunden wird („Describe genre, instruments, tempo, mood and structure", „Passt der Clip als ruhiges Intro?"). Der Service wrappt die Frage in die Analyse-Rolle: *beschreiben, nicht transkribieren*. |
-| `language` | string | ✗ | ISO-639-1 für die **Antwort**; Default `chat.language` (die Analyse ist user-facing Text). |
-| `path` | string | ✗ | Optionaler Document-Pfad — die Analyse wird zusätzlich als `text/markdown` abgelegt. |
+| `documentId` | string | ✓ | Audio document in the project of the caller. Resolution via the attachment pipeline as with `audio_transcribe`. |
+| `prompt` | string | ✓ | What is to be found out ("Describe genre, instruments, tempo, mood and structure", "Does the clip fit as a calm intro?"). The service wraps the question in the analysis role: *describe, do not transcribe*. |
+| `language` | string | ✗ | ISO 639-1 for the **answer**; default `chat.language` (the analysis is user-facing text). |
+| `path` | string | ✗ | Optional document path — the analysis is additionally stored as `text/markdown`. |
 
 **Response:** `{analysis, language, modelUsed, costUsd?, analysisPath?, durationMs}`.
 
-Abgrenzung zu `audio_transcribe`: transcribe mappt Gesprochenes auf Text, analyze beschreibt das Audio selbst (Genre, Instrumente, Tempo, Stimmung, Struktur, Qualität) — eine Musikstück-Analyse enthält keine Lyrics. Typische Paarung: `audio_music` erzeugt, `audio_analyze` prüft („ist das wirklich ruhiges Klavier?").
+Delineation from `audio_transcribe`: transcribe maps spoken words to text, analyze describes the audio itself (genre, instruments, tempo, mood, structure, quality) — an analysis of a piece of music contains no lyrics. Typical pairing: `audio_music` produces, `audio_analyze` checks ("is that really calm piano?").
 
-### 3.4 `audio_music` (Musik/SFX)
+### 3.4 `audio_music` (music/SFX)
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `prompt` | string | ✓ | Stil/Inhalt („gentle piano melody, 8 seconds, calm, instrumental"). |
-| `language` | string | ✗ | Lyrics-Sprache bei vokaler Musik; Default `chat.language`, `none` = instrumental. |
-| `durationSeconds` | int | ✗ | Ziel-Länge (Hint an das Modell); Katalog-Gate `maxDurationSeconds`. |
-| `path` / `title` / `format` | | ✗ | wie `audio_speak`. |
+| `prompt` | string | ✓ | Style/content ("gentle piano melody, 8 seconds, calm, instrumental"). |
+| `language` | string | ✗ | Lyrics language for vocal music; default `chat.language`, `none` = instrumental. |
+| `durationSeconds` | int | ✗ | Target length (hint to the model); catalog gate `maxDurationSeconds`. |
+| `path` / `title` / `format` | | ✗ | as `audio_speak`. |
 
-**Response** wie `audio_speak` (ohne `language`/`voice`).
+**Response** as `audio_speak` (without `language`/`voice`).
 
-### 3.5 `audio_voices` (Stimmenliste, read-only)
+### 3.5 `audio_voices` (voice list, read-only)
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
 | `alias` | string | ✗ | Default `default:tts`. |
-| `language` | string | ✗ | Filter auf `locale`-Prefix (`de` → `de-DE-*`). |
+| `language` | string | ✗ | Filter on `locale` prefix (`de` → `de-DE-*`). |
 
-**Response:** `{model, voices: [{id, locale?, gender?, description?}]}` — Quelle ist `TtsModelInfo.supportedVoices` aus dem Katalog. Modelle ohne Katalog-Liste antworten `{voices: [], hint: …}` statt Ratespiel.
+**Response:** `{model, voices: [{id, locale?, gender?, description?}]}` — the source is `TtsModelInfo.supportedVoices` from the catalog. Models without a catalog list answer `{voices: [], hint: …}` instead of guessing.
 
-### 3.6 Fehler-Response (typisierte Map, kein Throw)
+### 3.6 Error response (typed map, no throw)
 
 ```json
 { "error": "disabled|quota_exceeded|invalid_choice|audio_too_long|unsupported_format|unsupported_language|text_too_long|timeout|content_policy|provider_error|cancelled",
-  "message": "User-readable Erklärung",
+  "message": "User-readable explanation",
   "retryable": true }
 ```
 
-`retryable` ist fest pro `error`-Wert (§9).
+`retryable` is fixed per `error` value (§9).
 
 ---
 
-## 4. Provider-Abstraktion
+## 4. Provider abstraction
 
 ### 4.1 `AiAudioModelProvider`
 
@@ -160,174 +160,174 @@ public interface AiAudioModelProvider {
                                  @Nullable String language);       // STT
     default void generateMusic(AiAudioConfig config, String prompt,
                                int durationSeconds,
-                               AudioDestinationStream destination); // Musik
+                               AudioDestinationStream destination); // music
 
     default AnalysisResult analyze(AiAudioConfig config, AudioSource source,
-                                   String prompt);                   // Analyse
+                                   String prompt);                   // analysis
 }
 ```
 
-Ein Interface, vier Operationen — ein Provider implementiert nur die, die sein Backend kann; die übrigen behalten ihren Default und werfen `AiAudioException.unsupportedOperation(...)` (→ `invalid_choice`). Dispatch in `AiAudioService` **instance-first, protocol-second** (wie `AiImageService`): ein Provider mit `getInstanceName()`-Claim gewinnt gegen den Protokoll-Dispatch.
+One interface, four operations — a provider implements only those its backend can do; the others keep their default and throw `AiAudioException.unsupportedOperation(...)` (→ `invalid_choice`). Dispatch in `AiAudioService` **instance-first, protocol-second** (like `AiImageService`): a provider with a `getInstanceName()` claim wins against the protocol dispatch.
 
-### 4.2 `OpenRouterAudioProvider` (Bundled-Instance `openrouter`)
+### 4.2 `OpenRouterAudioProvider` (bundled instance `openrouter`)
 
-Vier Wire-Formen, alle live verifiziert (TTS/STT/Musik 2026-10-05, Analyse 2026-10-12):
+Four wire forms, all verified live (TTS/STT/music 2026-10-05, analysis 2026-10-12):
 
-- **TTS:** `POST /api/v1/audio/speech` — `{model, input, voice, response_format, speed?}` → roher Audio-Byte-Stream. **Manche Modelle servieren nur `pcm`** (Gemini-TTS lehnt alles andere mit 400 ab, die Meldung nennt `response_format`) — der Provider retryt genau diesen Fall einmalig als `pcm` und wrapped die Bytes in einen WAV-Container (`PcmWav`, Rate/Kanäle aus dem `Content-Type: audio/pcm;rate=24000;channels=1`).
-- **STT:** `POST /api/v1/audio/transcriptions` — `{model, input_audio:{data: base64, format}, language?}` → `{text, usage:{seconds, cost}}`. Die Vendor-Kosten (`usage.cost`) werden zurückgegeben und gebucht.
-- **Musik:** `POST /api/v1/chat/completions` mit `modalities:["text","audio"]` und **`stream:true`** (non-streaming antwortet 400 „Audio output requires stream: true"). Die Audio-Bytes kommen als base64-Chunks in `choices[].delta.audio.data`, `usage.cost` im Schluss-Chunk. **Der angeforderte Format-Wert ist kein Vertrag:** Lyria antwortet auf `format:"wav"` mit MP3-Bytes — der committed Mime-Typ wird deshalb **immer gesniffed** (`AudioMimeTypeSniffer`: ID3/Frame-Sync → `audio/mpeg`, RIFF → `audio/wav`, fLaC/OggS/ftyp), nie angenommen.
+- **TTS:** `POST /api/v1/audio/speech` — `{model, input, voice, response_format, speed?}` → raw audio byte stream. **Some models serve only `pcm`** (Gemini TTS rejects everything else with 400, the message names `response_format`) — the provider retries exactly this case once as `pcm` and wraps the bytes in a WAV container (`PcmWav`, rate/channels from `Content-Type: audio/pcm;rate=24000;channels=1`).
+- **STT:** `POST /api/v1/audio/transcriptions` — `{model, input_audio:{data: base64, format}, language?}` → `{text, usage:{seconds, cost}}`. The vendor costs (`usage.cost`) are returned and booked.
+- **Music:** `POST /api/v1/chat/completions` with `modalities:["text","audio"]` and **`stream:true`** (non-streaming answers 400 "Audio output requires stream: true"). The audio bytes arrive as base64 chunks in `choices[].delta.audio.data`, `usage.cost` in the final chunk. **The requested format value is no contract:** Lyria answers `format:"wav"` with MP3 bytes — the committed MIME type is therefore **always sniffed** (`AudioMimeTypeSniffer`: ID3/frame sync → `audio/mpeg`, RIFF → `audio/wav`, fLaC/OggS/ftyp), never assumed.
 
-- **Analyse:** `POST /api/v1/chat/completions` mit einem Text-Block **zuerst** und einem `input_audio`-Block (base64 + Format) danach, non-streaming. Die Block-Reihenfolge ist Vertrag: GPT-Audio verweigert die Beschreibung, wenn das Audio vor der Frage kommt, Voxtral akzeptiert beides. `usage.cost` reist in der Non-Stream-Response. Der Provider enforced kein Eingangsformat (Voxtral nahm `format:"xyz"` still an) — der `supportedFormats`-Katalog-Gate ist die einzige echte Format-Prüfung.
+- **Analysis:** `POST /api/v1/chat/completions` with a text block **first** and an `input_audio` block (base64 + format) after it, non-streaming. The block order is contract: GPT-Audio refuses the description if the audio comes before the question, Voxtral accepts both. `usage.cost` travels in the non-stream response. The provider enforces no input format (Voxtral silently accepted `format:"xyz"`) — the `supportedFormats` catalog gate is the only real format check.
 
-Failures reisen als `{error:{message, code}}`; die Meldung wird verbatim durchgereicht, damit der Service-Classifier Timeouts/Policy-Rejections mappt. Herstellereigene Kosten (`usage.cost`) gewinnen immer über Katalog-Schätzungen (`effectiveCostUsd`-Pattern wie Fenchurch).
+Failures travel as `{error:{message, code}}`; the message is passed through verbatim so that the service classifier maps timeouts/policy rejections. Vendor-own costs (`usage.cost`) always win over catalog estimates (`effectiveCostUsd` pattern like Fenchurch).
 
-### 4.3 `LocalWhisperProvider` (Bundled-Instance `local`, offline)
+### 4.3 `LocalWhisperProvider` (bundled instance `local`, offline)
 
-`WhisperTranscriber` (faster-whisper via `python3`, Setup: `readme/video-transcript-setup.md`) — umgelagert von `tools/video` nach `ai/audio/local`. Modell-Docs `local:faster-whisper-small|medium`, unpriced im Ledger. **Eine ASR-Engine, zwei Konsumenten:** der Hotblack-Adapter und der ASR-Fallback von `video_transcript`. Das Tool ruft die Engine weiter direkt auf, weil es Segment-Timestamps und Progress-Pings formattet, die das schlanke `SttResult` bewusst nicht trägt — sobald `detail:"segments"` (v1.1) existiert, kann es auf den Provider-Dispatch umsteigen.
+`WhisperTranscriber` (faster-whisper via `python3`, setup: `readme/video-transcript-setup.md`) — relocated from `tools/video` to `ai/audio/local`. Model docs `local:faster-whisper-small|medium`, unpriced in the ledger. **One ASR engine, two consumers:** the Hotblack adapter and the ASR fallback of `video_transcript`. The tool continues to call the engine directly, because it formats segment timestamps and progress pings that the slim `SttResult` deliberately does not carry — as soon as `detail:"segments"` (v1.1) exists, it can switch to the provider dispatch.
 
 ---
 
-## 5. Sprache & Stimmen
+## 5. Language & voices
 
-**Sprache ist First-Class**, mit drei Defaults:
+**Language is first class**, with three defaults:
 
-| Modalität | Default | Begründung |
+| Modality | Default | Rationale |
 |---|---|---|
-| `audio_speak` | `chat.language`-Cascade (`LanguageResolver`) | TTS spricht die Sprache, in der der Assistent antwortet — ohne dass das LLM den Parameter setzen muss |
-| `audio_transcribe` | **auto-detect** | der User spricht, was er spricht |
-| `audio_music` | `chat.language` für Lyrics, `none` = instrumental | |
-| `audio_analyze` | `chat.language`-Cascade | Die Analyse ist user-facing Text. **Kein** `supportedLanguages`-Gate: Eingabe ist beliebiges Audio, die Ausgabesprache ist eine Prompt-Anweisung (der Service komponiert sie aus der effective language). |
+| `audio_speak` | `chat.language` cascade (`LanguageResolver`) | TTS speaks the language in which the assistant answers — without the LLM having to set the parameter |
+| `audio_transcribe` | **auto-detect** | the user speaks what they speak |
+| `audio_music` | `chat.language` for lyrics, `none` = instrumental | |
+| `audio_analyze` | `chat.language` cascade | The analysis is user-facing text. **No** `supportedLanguages` gate: the input is arbitrary audio, the output language is a prompt instruction (the service composes it from the effective language). |
 
-Alle Defaults sind überschreibbar pro Call. Das Katalog-Feld `supportedLanguages` gated vor dem Call (`unsupported_language`, leer = jede Sprache); Prefix-Matching macht `de` zu `de-DE-*` gültig.
+All defaults are overridable per call. The catalog field `supportedLanguages` gates before the call (`unsupported_language`, empty = any language); prefix matching makes `de` valid for `de-DE-*`.
 
-**Stimmen** leben im Katalog (`supportedVoices`: id, locale, gender, description) und werden dem LLM über `audio_voices` sichtbar gemacht. Ein expliziter `voice`-Parameter wird gegen die Liste geprüft (`invalid_choice`, mit Verweis auf `audio_voices`); eine Voice ohne passendes `locale` zur gewählten Sprache wird mit `unsupported_language` abgewiesen. `ai.hotblack.default-voice` ist der Scope-Default. Persistente Voice-Presets (`audio_voice_set/get`, Fenchurch-Style-Pendant) sind v1.1.
+**Voices** live in the catalog (`supportedVoices`: id, locale, gender, description) and are made visible to the LLM via `audio_voices`. An explicit `voice` parameter is checked against the list (`invalid_choice`, with a pointer to `audio_voices`); a voice without a `locale` matching the chosen language is rejected with `unsupported_language`. `ai.hotblack.default-voice` is the scope default. Persistent voice presets (`audio_voice_set/get`, Fenchurch-style counterpart) are v1.1.
 
 ---
 
-## 6. Modell-Katalog & Aliase
+## 6. Model catalog & aliases
 
-Discriminator `kind`: `chat | image | tts | stt | music | au` — disjunkte Lookups (`lookupTts`/`lookupStt`/`lookupMusic`/`lookupAu`, `listAll*`); der Chat-Picker bleibt sauber, ein Audio-Modell ohne passenden `kind`-Eintrag wird **vor** dem Provider-Call mit `invalid_choice` abgewiesen („No TTS model entry … add it with kind: tts").
+Discriminator `kind`: `chat | image | tts | stt | music | au` — disjoint lookups (`lookupTts`/`lookupStt`/`lookupMusic`/`lookupAu`, `listAll*`); the chat picker stays clean, an audio model without a matching `kind` entry is rejected **before** the provider call with `invalid_choice` ("No TTS model entry … add it with kind: tts").
 
-Info-Records:
+Info records:
 
 - `TtsModelInfo`: `supportedVoices`, `supportedLanguages`, `supportedFormats`, `maxInputChars`, `supportsSpeed`, `costPerChar`/`costPerSecond`, `timeoutSeconds`.
 - `SttModelInfo`: `supportedFormats`, `maxDurationSeconds`, `supportedLanguages`, `costPerSecond`/`costPerMinute`, `timeoutSeconds`.
 - `MusicModelInfo`: `maxDurationSeconds`, `supportedLanguages`, `costPerSecond`/`costPerTrack`, `supportedFormats`.
-- `AuModelInfo`: `supportedFormats` (die einzige echte Format-Prüfung), `maxDurationSeconds` (eigene Cost-/Payload-Grenze, kein Provider-Vertrag), `costPerSecond`, `timeoutSeconds`. Bewusst **ohne** `supportedLanguages` — Analyse-Eingabe ist beliebiges Audio.
+- `AuModelInfo`: `supportedFormats` (the only real format check), `maxDurationSeconds` (own cost/payload limit, no provider contract), `costPerSecond`, `timeoutSeconds`. Deliberately **without** `supportedLanguages` — analysis input is arbitrary audio.
 
-**Bundled Model-Docs** (alle live verifiziert — TTS/STT/Musik 2026-10-05, Analyse 2026-10-12):
+**Bundled model docs** (all verified live — TTS/STT/music 2026-10-05, analysis 2026-10-12):
 
-| Doc | kind | Anmerkung |
+| Doc | kind | Remark |
 |---|---|---|
-| `openrouter/google/gemini-3.8-flash-lite-tts` | tts | 30 Voices (API-Liste), nur `pcm`, `costPerChar` |
-| `openrouter/openai/gpt-transcribe` | stt | unpriced — Vendor-`usage.cost` wird gebucht |
-| `openrouter/google/lyria-3-clip-preview` | music | `maxDurationSeconds: 300`, `costPerTrack: 0.04` (Schätzung; Vendor-Cost gewinnt) |
-| `openrouter/mistralai/voxtral-small-24b-2507` | au | ~1 Audio-Token/s; `costPerSecond: 0.0001` |
-| `openrouter/openai/gpt-audio` | au | ~10 Audio-Token/s; `costPerSecond: 0.00032`; braucht text-first/audio-last; `gpt-audio-mini` verweigert die Analyse generell und ist bewusst nicht gebundelt |
+| `openrouter/google/gemini-3.8-flash-lite-tts` | tts | 30 voices (API list), only `pcm`, `costPerChar` |
+| `openrouter/openai/gpt-transcribe` | stt | unpriced — vendor `usage.cost` is booked |
+| `openrouter/google/lyria-3-clip-preview` | music | `maxDurationSeconds: 300`, `costPerTrack: 0.04` (estimate; vendor cost wins) |
+| `openrouter/mistralai/voxtral-small-24b-2507` | au | ~1 audio token/s; `costPerSecond: 0.0001` |
+| `openrouter/openai/gpt-audio` | au | ~10 audio tokens/s; `costPerSecond: 0.00032`; needs text-first/audio-last; `gpt-audio-mini` refuses analysis in general and is deliberately not bundled |
 | `local/faster-whisper-small` / `-medium` | stt | offline, unpriced |
 
-**Aliase** `ai.alias.default.tts` / `.stt` / `.music` / `.au` — Felder in der `llm-setup.yaml` mit den `choicesFrom`-Quellen `ai-tts-models` / `ai-stt-models` / `ai-music-models` / `ai-au-models`.
+**Aliases** `ai.alias.default.tts` / `.stt` / `.music` / `.au` — fields in the `llm-setup.yaml` with the `choicesFrom` sources `ai-tts-models` / `ai-stt-models` / `ai-music-models` / `ai-au-models`.
 
-**`kind: au` nur für audio-native Modelle.** Der Katalog keyed Docs als `(providerInstance, modelName)` — ein au-Doc für ein Chat-Modell (z.B. Gemini) würde von dessen Chat-Doc still überschrieben und der Alias verlöre sein Modell. Bundled-Docs deshalb nur für Modelle ohne Chat-Zwilling; Gemini als Analyse-Modell bleibt dem Chat-Pfad (§11) vorbehalten. **Ohne gesetzten Alias greift der `ai.default.*`-Chat-Fallback und der Kind-Gate lehnt sauber ab** — ein frischer Tenant konfiguriert die drei Aliase einmalig über die LLM-Setup-Form (gleicher bekannter Fenchurch-Mechanismus).
+**`kind: au` only for audio-native models.** The catalog keys docs as `(providerInstance, modelName)` — an au doc for a chat model (e.g. Gemini) would be silently overwritten by its chat doc and the alias would lose its model. Bundled docs are therefore only for models without a chat twin; Gemini as an analysis model stays reserved for the chat path (§11). **Without a set alias the `ai.default.*` chat fallback applies and the kind gate rejects cleanly** — a fresh tenant configures the three aliases once via the LLM setup form (the same known Fenchurch mechanism).
 
 ---
 
-## 7. Quota & Tracking
+## 7. Quota & tracking
 
-**`audio_call_records`** (append-only, `vance-shared/hotblack/`): `tenantId`, `accountId`, `projectId`, `processId`, `modality` (`tts|stt|music|au`), `modelUsed`, `alias`, `costUsd`, `inputUnits` (Zeichen bzw. Sekunden), `outcome`, `at`, `durationMs`. Die Indizes und die Maintenance-Handler (`audio-calls`) folgen `image_call_records`.
+**`audio_call_records`** (append-only, `vance-shared/hotblack/`): `tenantId`, `accountId`, `projectId`, `processId`, `modality` (`tts|stt|music|au`), `modelUsed`, `alias`, `costUsd`, `inputUnits` (characters or seconds), `outcome`, `at`, `durationMs`. The indexes and the maintenance handlers (`audio-calls`) follow `image_call_records`.
 
-**Quota-Gate pro Modalität und pro Call:** `ai.hotblack.daily-tts-calls` / `monthly-tts-calls`, `daily-stt-calls` / `monthly-stt-calls`, `daily-music-calls` / `monthly-music-calls`, `daily-au-calls` / `monthly-au-calls` (tenant-weite Zählung, Cascade-Overrides möglich). Die Limits zählen **Aufrufe, nicht Einheiten** — das Reserve-Muster (pending-Row vor dem Call, Finalize in-place, TOCTOU-sicher wie bei Fenchurch) kann die Zeichen-/Sekundenmenge vor dem Call nicht wissen. Die Einheiten stehen in `inputUnits` im Audit-Log und sind die Grundlage für eine spätere units-basierte Grenze. Verwaiste `pending`-Rows (Abbruch/Crash zwischen Reserve und Finalize) finalisiert ein stündlicher Sweep (`AudioCallTracker.sweepAbandonedReserves`, ab 24 h) als `cancelled` — der Versuch zählt weiter gegen das Limit, verschwindet aber nicht als offene `pending`-Row; ein späteres Finalize derselben Zeile überschreibt das Outcome.
+**Quota gate per modality and per call:** `ai.hotblack.daily-tts-calls` / `monthly-tts-calls`, `daily-stt-calls` / `monthly-stt-calls`, `daily-music-calls` / `monthly-music-calls`, `daily-au-calls` / `monthly-au-calls` (tenant-wide counting, cascade overrides possible). The limits count **calls, not units** — the reserve pattern (pending row before the call, finalize in place, TOCTOU-safe as with Fenchurch) cannot know the amount of characters/seconds before the call. The units stand in `inputUnits` in the audit log and are the basis for a later unit-based limit. Orphaned `pending` rows (abort/crash between reserve and finalize) are finalized by an hourly sweep (`AudioCallTracker.sweepAbandonedReserves`, from 24 h) as `cancelled` — the attempt continues to count against the limit, but does not disappear as an open `pending` row; a later finalize of the same row overwrites the outcome.
 
-**Usage-Ledger:** jeder Call bucht eine `UsageMeasurement.audio(...)` mit `CALLER_HOTBLACK` (neben der Quota-Row — die eine ist ein Permit, die andere eine Tatsache). Kosten: Vendor-`usage.cost` (STT/Music) > Katalog-Schätzung (`costPerChar` × Zeichen, `costPerTrack`) > `null` (unpriced, gezählt nicht berechnet).
+**Usage ledger:** every call books a `UsageMeasurement.audio(...)` with `CALLER_HOTBLACK` (next to the quota row — one is a permit, the other a fact). Costs: vendor `usage.cost` (STT/music) > catalog estimate (`costPerChar` × characters, `costPerTrack`) > `null` (unpriced, counted not charged).
 
-**Metrics:** `vance.hotblack.calls` (Tags: `outcome`, `modality`, `model` = Alias).
+**Metrics:** `vance.hotblack.calls` (tags: `outcome`, `modality`, `model` = alias).
 
 ---
 
 ## 8. Settings (`ai.hotblack.*`, kebab-case)
 
-| Key | Typ | Default | Cascade |
+| Key | Type | Default | Cascade |
 |-----|-----|---------|---------|
-| `ai.hotblack.enabled` | boolean | `true` | Tenant → System |
-| `ai.hotblack.tts.enabled` / `.stt.enabled` / `.music.enabled` / `.au.enabled` | boolean | `true` | Tenant → System |
-| `ai.hotblack.default-voice` | string | leer | Process → Project → User → Tenant |
-| `ai.hotblack.default-format` | string | `mp3` (Präferenz, kein Gate — weicht auf `wav` aus, wenn das Modell kein `mp3` serviert; siehe §3 `format`) | Process → Project → User → Tenant |
-| `ai.hotblack.timeout` | int (sec) | aus Model-Info | Process → Project → User → Tenant |
-| `ai.hotblack.heartbeat-interval-sec` | int | `30` | Tenant |
-| `ai.hotblack.daily-tts-calls` / `monthly-tts-calls` / `daily-stt-calls` / `monthly-stt-calls` / `daily-music-calls` / `monthly-music-calls` / `daily-au-calls` / `monthly-au-calls` | long | 0 (= unlimited) | Process → User → Project → Tenant |
-| `ai.hotblack.auto-title-from-prompt` | boolean | `true` | Process → Project → User → Tenant |
+| `ai.hotblack.enabled` | boolean | `true` | tenant → system |
+| `ai.hotblack.tts.enabled` / `.stt.enabled` / `.music.enabled` / `.au.enabled` | boolean | `true` | tenant → system |
+| `ai.hotblack.default-voice` | string | empty | process → project → user → tenant |
+| `ai.hotblack.default-format` | string | `mp3` (preference, no gate — falls back to `wav` if the model does not serve `mp3`; see §3 `format`) | process → project → user → tenant |
+| `ai.hotblack.timeout` | int (sec) | from model info | process → project → user → tenant |
+| `ai.hotblack.heartbeat-interval-sec` | int | `30` | tenant |
+| `ai.hotblack.daily-tts-calls` / `monthly-tts-calls` / `daily-stt-calls` / `monthly-stt-calls` / `daily-music-calls` / `monthly-music-calls` / `daily-au-calls` / `monthly-au-calls` | long | 0 (= unlimited) | process → user → project → tenant |
+| `ai.hotblack.auto-title-from-prompt` | boolean | `true` | process → project → user → tenant |
 
-Kein `language`-Setting — die Sprache kommt aus `chat.language` (§5). Setting-Form: `_vance/setting_forms/hotblack.yaml` (Availability, Defaults, Quotas, Performance).
+No `language` setting — the language comes from `chat.language` (§5). Setting form: `_vance/setting_forms/hotblack.yaml` (availability, defaults, quotas, performance).
 
 ---
 
-## 9. Failure-Modes
+## 9. Failure modes
 
-Alle Fehler werden als `HotblackException(Reason, message)` geworfen und von den Tools zur JSON-Error-Form (§3.6) gemappt:
+All errors are thrown as `HotblackException(Reason, message)` and mapped by the tools to the JSON error form (§3.6):
 
-| `Reason` | `error`-Wire | `retryable` | Auslöser |
+| `Reason` | `error` wire | `retryable` | Trigger |
 |----------|--------------|-------------|----------|
-| `DISABLED` | `disabled` | false | `ai.hotblack.enabled` oder Modality-Flag aus |
-| `QUOTA_EXCEEDED` | `quota_exceeded` | false | Tages-/Monatslimit der Modalität |
-| `INVALID_CHOICE` | `invalid_choice` | false | Modell ohne `kind`-Eintrag / ohne die Operation, unbekannte Voice, Dauer > `maxDurationSeconds`, widersprüchliche Audio-Quelle |
-| `TEXT_TOO_LONG` | `text_too_long` | false | Text > `maxInputChars` |
-| `AUDIO_TOO_LONG` | `audio_too_long` | false | Audio > Upload-/Dauer-Cap |
-| `UNSUPPORTED_FORMAT` | `unsupported_format` | false | `format` weder `mp3` noch `wav`, oder vom Modell nicht serviert (Output) bzw. nicht akzeptiert (STT-Eingang) |
-| `UNSUPPORTED_LANGUAGE` | `unsupported_language` | false | `language` nicht in `supportedLanguages` bzw. Voice ohne passendes `locale` |
-| `TIMEOUT` | `timeout` | true | Provider-Timeout (Upstream capped ~60 s pro Request) |
-| `CONTENT_POLICY` | `content_policy` | false | Provider lehnt Prompt ab (Musik, Analyse) |
-| `PROVIDER_ERROR` | `provider_error` | true | generischer 5xx / SDK-Fehler |
-| `CANCELLED` | `cancelled` | false | User-/Prozess-Abbruch |
+| `DISABLED` | `disabled` | false | `ai.hotblack.enabled` or modality flag off |
+| `QUOTA_EXCEEDED` | `quota_exceeded` | false | daily/monthly limit of the modality |
+| `INVALID_CHOICE` | `invalid_choice` | false | model without a `kind` entry / without the operation, unknown voice, duration > `maxDurationSeconds`, contradictory audio source |
+| `TEXT_TOO_LONG` | `text_too_long` | false | text > `maxInputChars` |
+| `AUDIO_TOO_LONG` | `audio_too_long` | false | audio > upload/duration cap |
+| `UNSUPPORTED_FORMAT` | `unsupported_format` | false | `format` neither `mp3` nor `wav`, or not served (output) / not accepted (STT input) by the model |
+| `UNSUPPORTED_LANGUAGE` | `unsupported_language` | false | `language` not in `supportedLanguages` or voice without a matching `locale` |
+| `TIMEOUT` | `timeout` | true | provider timeout (upstream caps ~60 s per request) |
+| `CONTENT_POLICY` | `content_policy` | false | provider rejects the prompt (music, analysis) |
+| `PROVIDER_ERROR` | `provider_error` | true | generic 5xx / SDK error |
+| `CANCELLED` | `cancelled` | false | user/process abort |
 
-Provider-Error-Klassifikation wie bei Fenchurch: Message-Heuristik auf `timeout`/`safety`/`content`/`policy`/`cancel`; `retryable` fest pro Wire-Wert. Non-Hotblack-`RuntimeException` wird zu `PROVIDER_ERROR` gewrappt; `IllegalArgumentException` (Caller-Validation) geht als `ToolException` an die Tool-Schicht.
-
----
-
-## 10. Manual & Prompt-Hooks
-
-- Manual `_vance/manuals/audio-generation.md`: Tool-Verträge (inkl. Transcribe-vs-Analyze-Abgrenzung), Sprach-Defaults, Voice-Cheatsheet, Kosten (Musik pro Clip!), Error-Mapping, Anti-Patterns (Dokumente vorlesen statt verlinken, Musik als Argument, pro Absatz ein `audio_speak`). Frontmatter `triggers:` DE+EN — der Discovery-Catalog findet das Manual via `how_do_i('Musik komponieren')` oder `how_do_i('Audio beschreiben lassen')` ohne Sonderverdrahtung.
-- **Prompt-Hooks** (englisch, Hook-Konvention: exakter `manual_read('audio-generation')`-Syntax + Trigger + Negation):
-  - `arthur-prompt.md` — Block „Working with audio" neben „Generating images".
-  - `eddie-prompt.md` — Block „Working with audio" neben „Generating images".
-  - `ford-prompt.md` — Eintrag in der Manual-Liste neben `image-generation`.
-- Worker-Prompts bekommen wie bei Fenchurch keinen Pflicht-Hook — die Recipes entscheiden selbst.
+Provider error classification as with Fenchurch: message heuristic on `timeout`/`safety`/`content`/`policy`/`cancel`; `retryable` fixed per wire value. A non-Hotblack `RuntimeException` is wrapped to `PROVIDER_ERROR`; `IllegalArgumentException` (caller validation) goes as `ToolException` to the tool layer.
 
 ---
 
-## 11. Audio-Verständnis (Tool-Pfad umgesetzt, Chat-Pfad vorbereitet)
+## 10. Manual & prompt hooks
 
-**Tool-Pfad (umgesetzt):** `audio_analyze` — der Agent schickt ein Audio-Dokument an ein `kind: au`-Modell und stellt die Frage per `prompt` (§3.3). Funktioniert mit jedem Chat-Modell als Engine, hat Quota, Ledger und Heartbeat.
-
-**Chat-Pfad (vorbereitet, nicht umgesetzt):** Audio-Attachments direkt an ein multimodales Chat-Modell. Der Attachment-Pfad ist vorbereitet: `AttachmentResolver` materialisiert Audio-MIMEs (`audio/wav`, `audio/mpeg`, `audio/mp4`, `audio/ogg`, `audio/webm`, `audio/flac`, `audio/pcm` …), `AudioSource.formatForMime` mappt sie auf Wire-Formate. Der Chat-Content-Block-Dispatcher (`StandardAiChat.toContentBlock`) weist Audio-Attachments sauber mit „Unsupported attachment MIME" ab — der Dispatch (`input_audio` an Modelle mit `ModelCapability.AUDIO_INPUT`) ist der offene P8-Rest und bringt das Capability-Flag dann mit. Bis dahin existiert bewusst **kein** unread-Flag (toter Code).
+- Manual `_vance/manuals/audio-generation.md`: tool contracts (incl. the transcribe-vs-analyze delineation), language defaults, voice cheat sheet, costs (music per clip!), error mapping, anti-patterns (reading documents aloud instead of linking, music as an argument, one `audio_speak` per paragraph). Frontmatter `triggers:` DE+EN — the discovery catalog finds the manual via `how_do_i('Musik komponieren')` or `how_do_i('Audio beschreiben lassen')` without special wiring.
+- **Prompt hooks** (English, hook convention: exact `manual_read('audio-generation')` syntax + trigger + negation):
+  - `arthur-prompt.md` — block "Working with audio" next to "Generating images".
+  - `eddie-prompt.md` — block "Working with audio" next to "Generating images".
+  - `ford-prompt.md` — entry in the manual list next to `image-generation`.
+- Worker prompts get, as with Fenchurch, no mandatory hook — the recipes decide themselves.
 
 ---
 
-## 12. Status & Designentscheidungen
+## 11. Audio understanding (tool path implemented, chat path prepared)
 
-| Phase | Ergebnis | Status |
+**Tool path (implemented):** `audio_analyze` — the agent sends an audio document to a `kind: au` model and asks the question via `prompt` (§3.3). Works with any chat model as the engine, has quota, ledger and heartbeat.
+
+**Chat path (prepared, not implemented):** audio attachments directly to a multimodal chat model. The attachment path is prepared: `AttachmentResolver` materializes audio MIMEs (`audio/wav`, `audio/mpeg`, `audio/mp4`, `audio/ogg`, `audio/webm`, `audio/flac`, `audio/pcm` …), `AudioSource.formatForMime` maps them to wire formats. The chat content block dispatcher (`StandardAiChat.toContentBlock`) cleanly rejects audio attachments with "Unsupported attachment MIME" — the dispatch (`input_audio` to models with `ModelCapability.AUDIO_INPUT`) is the open P8 remainder and brings the capability flag along then. Until then there is deliberately **no** unread flag (dead code).
+
+---
+
+## 12. Status & design decisions
+
+| Phase | Result | Status |
 |-------|----------|--------|
-| **P0** | Musik-Spike: OpenRouter `google/lyria-3-*` über chat-shaped Audio-Output reicht; kein Direkt-Provider nötig | erledigt |
-| **P1** | Provider-Abstraktion: `AiAudioModelProvider`/`AiAudioService`/`AudioSource`/`AudioDestinationStream`, `ModelCatalog` `kind: tts/stt/music` | erledigt |
-| **P2** | `OpenRouterAudioProvider` (TTS/STT/Music), Bundled Model-Docs, Alias-Picker `ai-tts/stt/music-models` | erledigt |
-| **P3** | `HotblackService`, `AudioCallTracker` + `audio_call_records`, Recipe `audio-title`, Tools `audio_speak`/`audio_transcribe`/`audio_voices` | erledigt |
-| **P4** | `LocalWhisperProvider` (WhisperTranscriber umgelagert nach `ai/audio/local`) | erledigt |
-| **P5** | `audio_music` + Lyria-Pfad | erledigt |
-| **P6** | Setting-Form `hotblack.yaml`, Manual `audio-generation.md`, Prompt-Hooks Arthur/Eddie/Ford | erledigt |
-| **P7** | Diese Spec, `agent/subsystems.md`-Eintrag, readme | erledigt |
-| **P7b** | Audio-Edit-Familie lokal: `AudioManipulationService` + `FfmpegAudioEditor`, Tools `audio_info`/`audio_trim`/`audio_mix`/`audio_concat`/`audio_convert` (Bericht `planning/archive/audio-edit-tools.md`) | erledigt |
-| **P8a** | Audio-Verständnis als Tool: `audio_analyze` + `kind: au` + `default:au` + Provider-Op `analyze` (OpenRouter `input_audio`-Chat-Wire) | erledigt (2026-10-12, Plan `planning/archive/audio-analyze.md`) |
-| **P8b** *(v1.1)* | Audio-Verständnis im Chat-Dispatch (`ModelCapability.AUDIO_INPUT` + `input_audio`-Content-Block), `detail:"segments"` (STT-Timestamps/Diarization), Voice-Presets, units-basierte Quota, Discovery-Erweiterung (`output_modalities`, `supported_voices`) | offen |
+| **P0** | Music spike: OpenRouter `google/lyria-3-*` via chat-shaped audio output suffices; no direct provider needed | done |
+| **P1** | Provider abstraction: `AiAudioModelProvider`/`AiAudioService`/`AudioSource`/`AudioDestinationStream`, `ModelCatalog` `kind: tts/stt/music` | done |
+| **P2** | `OpenRouterAudioProvider` (TTS/STT/Music), bundled model docs, alias picker `ai-tts/stt/music-models` | done |
+| **P3** | `HotblackService`, `AudioCallTracker` + `audio_call_records`, recipe `audio-title`, tools `audio_speak`/`audio_transcribe`/`audio_voices` | done |
+| **P4** | `LocalWhisperProvider` (WhisperTranscriber relocated to `ai/audio/local`) | done |
+| **P5** | `audio_music` + Lyria path | done |
+| **P6** | Setting form `hotblack.yaml`, manual `audio-generation.md`, prompt hooks Arthur/Eddie/Ford | done |
+| **P7** | This spec, `agent/subsystems.md` entry, readme | done |
+| **P7b** | Local audio edit family: `AudioManipulationService` + `FfmpegAudioEditor`, tools `audio_info`/`audio_trim`/`audio_mix`/`audio_concat`/`audio_convert` (report `planning/archive/audio-edit-tools.md`) | done |
+| **P8a** | Audio understanding as a tool: `audio_analyze` + `kind: au` + `default:au` + provider op `analyze` (OpenRouter `input_audio` chat wire) | done (2026-10-12, plan `planning/archive/audio-analyze.md`) |
+| **P8b** *(v1.1)* | Audio understanding in the chat dispatch (`ModelCapability.AUDIO_INPUT` + `input_audio` content block), `detail:"segments"` (STT timestamps/diarization), voice presets, unit-based quota, discovery extension (`output_modalities`, `supported_voices`) | open |
 
-**Tests:** Unit-Tests (Sniffer, WAV-Wrap, `AudioSource`, `AudioCallTracker`, Service-Helfer, Katalog-Pins der bundled Audio-Model-Docs) grün; `BundledSettingFormsTest` pinnt die Alias-Felder der `llm-setup.yaml`. Live-Test `qa/ai-test/OpenRouterAudioLiveTest` (`@Tag("manual")`, `VANCE_OPENROUTER_LIVE=1 scripts/qa.sh OpenRouterAudioLiveTest`) verifiziert TTS→STT-Roundtrip mit Kosten-Booking, Lyria-Clip mit gesniffedem Mime + `usage.cost`, den Musik-Generator-Kritiker-Roundtrip (`audio_music` erzeugt den Clip, `audio_analyze` beschreibt ihn via Voxtral, `usage.cost` als Modality `au` gebucht) und die zwei Katalog-Gate-Negativpfade — 4/4 grün (2026-10-12). Edit-Familie: `AudioManipulationServiceTest` (Pipeline mit gemocktem Editor: Validierung, Limits, Target-Guards, Mime-Sniffing) und `FfmpegAudioEditorTest` (Golden-Tests gegen echtes ffmpeg mit generierten Sine-Tönen — Trim/Mix/Concat/Convert samt Dauer-Assertions; übersprungen ohne ffmpeg auf der `PATH`).
+**Tests:** unit tests (sniffer, WAV wrap, `AudioSource`, `AudioCallTracker`, service helpers, catalog pins of the bundled audio model docs) green; `BundledSettingFormsTest` pins the alias fields of the `llm-setup.yaml`. The live test `qa/ai-test/OpenRouterAudioLiveTest` (`@Tag("manual")`, `VANCE_OPENROUTER_LIVE=1 scripts/qa.sh OpenRouterAudioLiveTest`) verifies the TTS→STT round trip with cost booking, the Lyria clip with sniffed MIME + `usage.cost`, the music generator critic round trip (`audio_music` produces the clip, `audio_analyze` describes it via Voxtral, `usage.cost` booked as modality `au`) and the two catalog gate negative paths — 4/4 green (2026-10-12). Edit family: `AudioManipulationServiceTest` (pipeline with a mocked editor: validation, limits, target guards, MIME sniffing) and `FfmpegAudioEditorTest` (golden tests against real ffmpeg with generated sine tones — trim/mix/concat/convert including duration assertions; skipped without ffmpeg on the `PATH`).
 
-**Designentscheidungen (geklärt):**
+**Design decisions (settled):**
 
-- **Tool, nicht Engine** — Single-Shot-Charakter rechtfertigt keinen ThinkProcess-Lifecycle (wie Fenchurch).
-- **Eine Familie `audio_*`** — kurze, verb-geführt Namen mit Schlüsselwörtern (`speak`/`transcribe`/`music`/`voices`) für robuste LLM-Tool-Auswahl.
-- **Sprach-Defaults aus `chat.language`** für erzeugendes Audio, auto-detect für STT — die Sprache des Users steuert, nicht die des Prompt-Autors.
-- **Quota pro Call, nicht pro Einheit** — das TOCTOU-sichere Reserve-Muster zählt Rows; Einheiten liegen im Audit-Log (§7).
-- **Mime immer sniffen, Format downshiften können** — Provider-Antworten sind kein Format-Vertrag (Lyria liefert MP3 für `wav`; Gemini-TTS liefert nur `pcm`). Der Adapter retryt Format-400 einmalig als `pcm` und wrapped nach WAV.
-- **Ein Interface, vier Operationen, Default-fail** — Provider können Teilfähigkeiten; der Katalog-Gate (§6) fängt Fehlbelegungen vor dem Call ab.
-- **Vendor-`usage.cost` gewinnt** über Katalog-Schätzung — unpriced bleibt unpriced statt geraten.
-- **Geteilte ASR-Engine statt geteiltem Dispatch** für `video_transcript` (§4.3) — Feature-Erhalt (Timestamps/Progress) vor Pseudo-Einheitlichkeit; Aufradierung mit `detail:"segments"`.
-- **Audio-Allowlist jetzt, Capability-Flag später** (§11) — das lebende „vorsehen" ist die Materialisierung, nicht ein unread-Flag.
+- **Tool, not engine** — the single-shot character does not justify a ThinkProcess lifecycle (like Fenchurch).
+- **One family `audio_*`** — short, verb-led names with keywords (`speak`/`transcribe`/`music`/`voices`) for robust LLM tool selection.
+- **Language defaults from `chat.language`** for generating audio, auto-detect for STT — the language of the user steers, not that of the prompt author.
+- **Quota per call, not per unit** — the TOCTOU-safe reserve pattern counts rows; units lie in the audit log (§7).
+- **Always sniff the MIME, be able to downshift the format** — provider answers are no format contract (Lyria delivers MP3 for `wav`; Gemini TTS delivers only `pcm`). The adapter retries a format 400 once as `pcm` and wraps to WAV.
+- **One interface, four operations, default-fail** — providers can have partial capabilities; the catalog gate (§6) catches mis-assignments before the call.
+- **Vendor `usage.cost` wins** over the catalog estimate — unpriced stays unpriced instead of guessed.
+- **Shared ASR engine instead of shared dispatch** for `video_transcript` (§4.3) — feature preservation (timestamps/progress) before pseudo-uniformity; to be erased with `detail:"segments"`.
+- **Audio allowlist now, capability flag later** (§11) — the living "provision" is the materialization, not an unread flag.

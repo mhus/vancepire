@@ -1,115 +1,115 @@
-# Vancetope — User-Progress-Channel
+# Vancetope — User Progress Channel
 
-> Live-Status für den User während Engines arbeiten. **Eine** Message-Klasse `PROCESS_PROGRESS` mit drei Payload-Varianten, getrennt vom autoritativen Chat-Stream. Flüchtig, nicht in Conversation-History.
+> Live status for the user while engines work. **One** message class `PROCESS_PROGRESS` with three payload variants, separate from the authoritative chat stream. Ephemeral, not in the conversation history.
 >
-> Ergänzung zu: [client-protocol-extensibility](client-protocol-extensibility.md) | [websocket-protocol](websocket-protocol.md) | [arthur-engine](arthur-engine.md) | [eddie-engine](eddie-engine.md)
+> Complement to: [client-protocol-extensibility](client-protocol-extensibility.md) | [websocket-protocol](websocket-protocol.md) | [arthur-engine](arthur-engine.md) | [eddie-engine](eddie-engine.md)
 
 ---
 
-## 1. Warum es das gibt
+## 1. Why this exists
 
-Heute sieht der User während Engine-Arbeit **nichts**:
+Today the user sees **nothing** during engine work:
 
-- Tool-Calls (Web-Search, File-Write, `process_spawn`) laufen blackbox — der User bekommt erst das Ergebnis nach Lane-Turn-Ende.
-- Sub-Engine-Spawn (Eddie spawnt Arthur) ist für den User unsichtbar bis das `ProcessEvent(DONE)` über `pendingMessages` zurückläuft. Eddie wartet auf der Lane, der User wartet auf Eddie.
-- Token-Verbrauch und LLM-Roundtrip-Anzahl liegen nur im TRACE-Log (`AiTraceLogger`), nicht beim User.
-- Plan-getriebene Engines (Marvin's Task-Tree, Vogon's Phasen-Gate) tracken ihren Fortschritt intern — der User sieht erst die finale Zusammenfassung.
+- Tool calls (web search, file write, `process_spawn`) run as a black box — the user gets the result only after the lane turn ends.
+- A sub-engine spawn (Eddie spawns Arthur) is invisible to the user until the `ProcessEvent(DONE)` runs back via `pendingMessages`. Eddie waits on the lane, the user waits on Eddie.
+- Token consumption and LLM round trip count lie only in the TRACE log (`AiTraceLogger`), not with the user.
+- Plan-driven engines (Marvin's task tree, Vogon's phase gates) track their progress internally — the user sees only the final summary.
 
-Der bestehende Chat-Pfad (`CHAT_MESSAGE_STREAM_CHUNK` → `CHAT_MESSAGE_APPENDED`) ist **autoritativ**: Was dort durchläuft, ist Teil der Conversation-History, geht in den LLM-Kontext zurück, ist persistiert. Status-Pings, Tool-Beginn-Markierungen und Token-Counter haben dort nichts verloren — sie würden den Kontext kontaminieren und den Chat unleserlich machen.
+The existing chat path (`CHAT_MESSAGE_STREAM_CHUNK` → `CHAT_MESSAGE_APPENDED`) is **authoritative**: what runs through it is part of the conversation history, goes back into the LLM context, is persisted. Status pings, tool-start markers and token counters have no place there — they would contaminate the context and make the chat unreadable.
 
-Deshalb: **eigener Side-Channel mit eigener Message-Klasse, ohne Kontext-Rückkopplung, ohne Persistenz**.
+Therefore: **a side channel of its own with a message class of its own, without context feedback, without persistence**.
 
-**Begriffsabgrenzung**: „Feedback" beschreibt die Anforderung („der User braucht Feedback"). Die Lösung dieser Anforderung heißt im System `progress` — laufender Fortschritts-Kanal, technisch wie semantisch.
+**Terminology**: "feedback" describes the requirement ("the user needs feedback"). The solution to this requirement is called `progress` in the system — running progress channel, technically as well as semantically.
 
 ---
 
-## 2. Eine Message, drei Varianten
+## 2. One message, three variants
 
-| Variante | Frequenz | Inhalt | Wer erzeugt? |
+| Variant | Frequency | Content | Who produces? |
 |---|---|---|---|
-| `metrics` | hoch (pro LLM-Roundtrip) | numerisch: Tokens, LLM-Calls, Wall-Clock | zentral im AI-Layer |
-| `plan` | niedrig (bei Plan-Mutation) | strukturiert: Tree / Phasen-Snapshot | engine-eigen (Marvin, Vogon) |
-| `status` | mittel (Tool-Boundaries, Status-Asides) | freier Text + Tag | Tool-Layer + Engine |
+| `metrics` | high (per LLM round trip) | numeric: tokens, LLM calls, wall clock | centrally in the AI layer |
+| `plan` | low (on plan mutation) | structured: tree / phase snapshot | engine-own (Marvin, Vogon) |
+| `status` | medium (tool boundaries, status asides) | free text + tag | tool layer + engine |
 
-**Eine** `MessageType.PROCESS_PROGRESS`, ein Envelope mit `source` und `kind`, drei optionale Payload-Felder. Der Client unterscheidet per `kind`-Discriminator und rendert entsprechend (Counter-HUD vs. Plan-Panel vs. Toast-Stream).
+**One** `MessageType.PROCESS_PROGRESS`, one envelope with `source` and `kind`, three optional payload fields. The client distinguishes by the `kind` discriminator and renders accordingly (counter HUD vs. plan panel vs. toast stream).
 
-Vorteile gegenüber drei separaten Message-Typen:
+Advantages over three separate message types:
 
-- Routing/Filtering im Client einheitlich (ein Subscribe-Punkt statt drei).
-- `source`-Block wird genau einmal definiert und überall mitgeschickt.
-- Spätere Varianten (z.B. `quota_warn`, `model_fallback`) sind additiv ohne neuen Top-Level-Typ.
+- Routing/filtering in the client uniform (one subscribe point instead of three).
+- The `source` block is defined exactly once and sent along everywhere.
+- Later variants (e.g. `quota_warn`, `model_fallback`) are additive without a new top-level type.
 
 ---
 
 ## 3. Envelope
 
-Jede `PROCESS_PROGRESS`-Message trägt **immer** den Source-Block. Der User sieht in einer Session oft mehrere Processes parallel (Eddie + spawned Arthur), und der Client muss zuordnen können, wer das Update produziert hat.
+Every `PROCESS_PROGRESS` message **always** carries the source block. In a session the user often sees several processes in parallel (Eddie + spawned Arthur), and the client must be able to assign who produced the update.
 
 ```
 ProcessProgressNotification {
-  // === Source (Pflicht) ===
-  processId         String           // Mongo ObjectId — eindeutig
-  processName       String           // technischer Name (z.B. "security_audit")
-  processTitle      String?          // Display-Name (z.B. "Security Audit Q2")
+  // === Source (mandatory) ===
+  processId         String           // Mongo ObjectId — unique
+  processName       String           // technical name (e.g. "security_audit")
+  processTitle      String?          // display name (e.g. "Security Audit Q2")
   engine            String           // "arthur" | "eddie" | "marvin" | "vogon" | ...
-  sessionId         String           // Routing-Key für ClientEventPublisher
-  parentProcessId   String?          // wenn Sub-Process — für Hierarchie-Rendering
+  sessionId         String           // routing key for ClientEventPublisher
+  parentProcessId   String?          // if sub-process — for hierarchy rendering
 
   // === Discriminator ===
   kind              ProgressKind     // METRICS | PLAN | STATUS
 
-  // === Payload (genau eines gesetzt, abhängig von kind) ===
+  // === Payload (exactly one set, depending on kind) ===
   metrics           MetricsPayload?
   plan              PlanPayload?
   status            StatusPayload?
 
-  // === Telemetrie ===
-  emittedAt         Instant          // Server-Timestamp
+  // === Telemetry ===
+  emittedAt         Instant          // server timestamp
 }
 
 enum ProgressKind { METRICS, PLAN, STATUS }
 ```
 
-`processName`/`processTitle`/`engine` sind redundant zum `processId`-Lookup, werden aber **mitgeliefert**, damit der Client ohne zusätzlichen REST-Call rendern kann (auch bei Late-Join, bevor er die Process-Liste hat).
+`processName`/`processTitle`/`engine` are redundant to the `processId` lookup, but are **delivered along** so that the client can render without an additional REST call (also on late join, before it has the process list).
 
 ---
 
-## 4. Variante `METRICS`
+## 4. Variant `METRICS`
 
 ### Trigger
 
-Pro LLM-Roundtrip ein Push, ausgelöst im AI-Layer (Hook in / nach `AiTraceLogger`). Werte werden ohnehin am `ThinkProcessDocument` gepflegt (für spätere Quota-Auswertung); `metrics` ist nur das Push-Event bei Update.
+One push per LLM round trip, triggered in the AI layer (hook in / after `AiTraceLogger`). Values are maintained on the `ThinkProcessDocument` anyway (for later quota evaluation); `metrics` is only the push event on update.
 
 ### Payload
 
 ```
 MetricsPayload {
-  tokensInTotal     long             // kumuliert seit Process-Start
-  tokensOutTotal    long             // kumuliert
-  llmCallCount      int              // kumuliert
-  elapsedMs         long             // kumuliert (Wall-Clock-Summe der Roundtrips)
-  modelAlias        String?          // welches Modell der letzte Call genutzt hat
-  lastCallTokensIn  int?             // Delta des letzten Calls (für inkrementelle UI)
+  tokensInTotal     long             // cumulative since process start
+  tokensOutTotal    long             // cumulative
+  llmCallCount      int              // cumulative
+  elapsedMs         long             // cumulative (wall-clock sum of the round trips)
+  modelAlias        String?          // which model the last call used
+  lastCallTokensIn  int?             // delta of the last call (for incremental UI)
   lastCallTokensOut int?
 }
 ```
 
-### Rendering (Empfehlung)
+### Rendering (recommendation)
 
-CLI / Web zeigt einen kompakten Status-Indikator („Iron-Man-HUD"): `arthur · 4 calls · 12k in / 3k out · 8.2s`. Updates ersetzen den Indikator, kein Scroll.
+CLI / web shows a compact status indicator ("Iron Man HUD"): `arthur · 4 calls · 12k in / 3k out · 8.2s`. Updates replace the indicator, no scrolling.
 
 ---
 
-Eine leere Antwort, die der Resilient-Layer wiederholt oder an das Fallback-Modell weiterreicht, sieht die Engine nie, kostet aber Tokens. `EngineChatFactory` meldet sie über die `DiscardedResponseSink` an `LlmCallTracker.record`, sie zählt also in Totalen und Aufrufzähler mit (je verworfener Antwort genau einmal), als Aufruf, aber ohne Dauer (`LlmCallTracker.recordDiscarded`; eine Null-Dauer verfälschte die Latenz-Metrik).
+An empty answer that the resilient layer repeats or passes to the fallback model is never seen by the engine, but costs tokens. `EngineChatFactory` reports it via the `DiscardedResponseSink` to `LlmCallTracker.record`, so it counts in totals and call counter (exactly once per discarded answer), as a call, but without duration (`LlmCallTracker.recordDiscarded`; a zero duration would distort the latency metric).
 
-## 5. Variante `PLAN`
+## 5. Variant `PLAN`
 
-Optional und engine-spezifisch. Engines ohne Plan (Arthur, Eddie) emittieren das nicht.
+Optional and engine-specific. Engines without a plan (Arthur, Eddie) do not emit it.
 
-### Welche Engines
+### Which engines
 
-- **Marvin** — Task-Tree (PLAN, WORKER, USER_INPUT, AGGREGATE), pre-order DFS
-- **Vogon** — Phasen mit Gates / Checkpoints / Loops / Forks
+- **Marvin** — task tree (PLAN, WORKER, USER_INPUT, AGGREGATE), pre-order DFS
+- **Vogon** — phases with gates / checkpoints / loops / forks
 
 ### Payload
 
@@ -119,46 +119,46 @@ PlanPayload {
 }
 
 PlanNode {
-  id                String           // engine-intern, stabil
-  kind              String           // engine-spezifisch ("plan", "worker", "phase", "gate")
-  title             String           // Display
+  id                String           // engine-internal, stable
+  kind              String           // engine-specific ("plan", "worker", "phase", "gate")
+  title             String           // display
   status            String           // "pending" | "running" | "done" | "failed" | "blocked"
   children          List<PlanNode>?
-  meta              Map<String, Object>?  // engine-spezifisch (Phase-Index, Loop-Iteration, …)
+  meta              Map<String, Object>?  // engine-specific (phase index, loop iteration, …)
 }
 ```
 
-### Frequenz
+### Frequency
 
-Snapshot-Push bei jeder Plan-Mutation (Knoten erzeugt, Status-Wechsel, Knoten beendet). **Kein Diff-Protokoll in v1** — der ganze Tree fliegt durch. Bei Marvin mit hunderten Knoten später Optimierung möglich (Patch-Format), nicht jetzt.
+Snapshot push on every plan mutation (node created, status change, node finished). **No diff protocol in v1** — the whole tree flies through. With Marvin and hundreds of nodes an optimization is possible later (patch format), not now.
 
-### Persistenz
+### Persistence
 
-Der Plan **selbst** ist persistiert (Marvin's `taskTreeNodes` in Mongo, Vogon's Phasen-Status am Engine-Doc). Die `PROCESS_PROGRESS`-Message ist nur der Push, dass sich was geändert hat — Late-Joiner können den aktuellen Stand via REST nachladen.
+The plan **itself** is persisted (Marvin's `taskTreeNodes` in Mongo, Vogon's phase status on the engine doc). The `PROCESS_PROGRESS` message is only the push that something changed — late joiners can reload the current state via REST.
 
 ---
 
-## 6. Variante `STATUS`
+## 6. Variant `STATUS`
 
 ### Payload
 
 ```
 StatusPayload {
-  tag               StatusTag        // siehe unten
-  text              String           // Empfehlung: ≤ 120 Zeichen, kein hartes Limit
-  detail            String?          // optional, längerer Kontext (Tooltip / Click-to-Expand)
-  tool              String?          // nur an TOOL_START/TOOL_END: der nackte Tool-Name
-  teaser            String?          // Call-Teaser am _START, Outcome-Teaser am _END (siehe unten)
-  failed            Boolean?         // nur an Close-Pings: Operation endete im Fehler
-  operationId       String?          // korreliert _START ↔ _END / NODE_DONE / PHASE_DONE
-  usage             UsageDelta?      // nur an „fertig"-Tags gefüllt (siehe §6a)
+  tag               StatusTag        // see below
+  text              String           // recommendation: ≤ 120 characters, no hard limit
+  detail            String?          // optional, longer context (tooltip / click-to-expand)
+  tool              String?          // only on TOOL_START/TOOL_END: the bare tool name
+  teaser            String?          // call teaser at _START, outcome teaser at _END (see below)
+  failed            Boolean?         // only on close pings: operation ended in error
+  operationId       String?          // correlates _START ↔ _END / NODE_DONE / PHASE_DONE
+  usage             UsageDelta?      // filled only on "done" tags (see §6a)
 }
 ```
 
-`tool` und `failed` stehen **strukturiert neben** der Prosa in `text`, nicht statt ihr. Grund ist der Client: `text` ist ein englischer Satz („Calling tool: doc_read"), aus dem sich weder eine kompakte lokalisierte Zeile („doc_read · 4s") noch eine Erfolgs-/Fehler-Aussage gewinnen lässt, ohne die Formulierung zu parsen — und damit einen Prosa-String zum Wire-Contract zu machen.
-`teaser` ist der **Call-Teaser** am `TOOL_START` (Betreff der Aktion: „src/Main.java, 42 lines, 1234 chars“; bei `file_write`/`file_edit` zusätzlich ein gecappter Vorschau-Block der geschriebenen Zeilen in Patch-Notation) und der **Outcome-Teaser** am `TOOL_END` („Wrote 1234 chars“). Erzeugt wird er serverseitig von `ToolTeasers` (`vance-toolpack`) — eine zentrale, name-keyed Umsetzung, die Fuß-Terminal (`ClientToolPrettyRenderer`) und Web-UI teilen, damit Terminal und Browser nicht auseinanderlaufen. Wichtig: der Teaser ist **destilliert, nie roh** — er benennt das Subjekt des Aufrufs (Pfad, Command, Query) und kapped alles; Parameterwerte wie Dateiinhalte oder Secret-Werte kreuzen die Leitung nie. Soft-Caps: erste Zeile ≤ 120 Zeichen, insgesamt ≤ 8 Zeilen / 480 Zeichen. `text` bleibt die Prosa-Fallback-Zeile für Tools ohne Teaser; Clients rendern den Teaser als-is (er ist Wire-Contract, aber kein Format zum Parsen).
+`tool` and `failed` stand in a **structured way next to** the prose in `text`, not instead of it. The reason is the client: `text` is an English sentence ("Calling tool: doc_read"), from which neither a compact localized line ("doc_read · 4s") nor a success/error statement can be derived without parsing the wording — and thereby making a prose string into a wire contract.
+`teaser` is the **call teaser** at `TOOL_START` (subject of the action: "src/Main.java, 42 lines, 1234 chars"; for `file_write`/`file_edit` additionally a capped preview block of the written lines in patch notation) and the **outcome teaser** at `TOOL_END` ("Wrote 1234 chars"). It is produced server-side by `ToolTeasers` (`vance-toolpack`) — a central, name-keyed implementation that the foot terminal (`ClientToolPrettyRenderer`) and web UI share, so that terminal and browser do not diverge. Important: the teaser is **distilled, never raw** — it names the subject of the call (path, command, query) and caps everything; parameter values like file contents or secret values never cross the wire. Soft caps: first line ≤ 120 characters, overall ≤ 8 lines / 480 characters. `text` stays the prose fallback line for tools without a teaser; clients render the teaser as is (it is wire contract, but not a format to parse).
 
-`failed` ist absichtlich drei-wertig: `null` heißt *nicht anwendbar* (Open-Pings, Einzel-Pings). Wäre es ein primitives `false`, könnte ein Client die Abwesenheit eines Fehler-Flags am Open-Ping nicht von einem erfolgreichen Abschluss unterscheiden. Die Ursache steht menschenlesbar in `detail`.
+`failed` is deliberately three-valued: `null` means *not applicable* (open pings, single pings). If it were a primitive `false`, a client could not distinguish the absence of an error flag on the open ping from a successful completion. The cause stands human-readable in `detail`.
 
 ```
 
@@ -171,230 +171,230 @@ enum StatusTag {
   FILE_READ,
   DELEGATING,        // "Spawning sub-process: arthur (security_audit)"
   WAITING,           // "Waiting for user input on inbox item #42"
-  NODE_DONE,         // Marvin: Task-Tree-Knoten beendet (mit usage)
-  PHASE_DONE,        // Vogon: Phase abgeschlossen (mit usage)
-  SCRIPT_PROGRESS,   // expliziter `vance.process.progress(...)` aus dem Skript (Hactar)
-  INFO               // catch-all für Engine-eigene Status-Asides
+  NODE_DONE,         // Marvin: task tree node finished (with usage)
+  PHASE_DONE,        // Vogon: phase completed (with usage)
+  SCRIPT_PROGRESS,   // explicit `vance.process.progress(...)` from the script (Hactar)
+  INFO               // catch-all for engine-own status asides
 }
 
 UsageDelta {
-  tokensIn          int              // Delta dieses Vorgangs
+  tokensIn          int              // delta of this operation
   tokensOut         int
-  llmCalls          int              // 0 für rein lokale Tools (kein LLM beteiligt)
-  elapsedMs         long             // server-seitig gemessen — Vorgangsdauer
-  modelAlias        String?          // dominanter Modell-Alias des Vorgangs
-  costMicros        long?            // 1/1_000_000 EUR, optional (aus ai-models.yaml)
+  llmCalls          int              // 0 for purely local tools (no LLM involved)
+  elapsedMs         long             // measured server-side — operation duration
+  modelAlias        String?          // dominant model alias of the operation
+  costMicros        long?            // 1/1_000_000 EUR, optional (from ai-models.yaml)
 }
 ```
 
-### Wichtig
+### Important
 
-- **Nicht in der Conversation-History.** Der Text fließt NICHT in `pendingMessages`, NICHT in den LLM-Kontext beim nächsten Roundtrip. Reiner Side-Channel-Push.
-- **Flüchtig.** Wer den Moment verpasst, sieht's nicht. Kein Mongo-Persist, kein Reconnect-Replay. Past-Status ist irrelevant — `status` ist ein Real-Time-Ping, kein Audit-Log.
-- **Soft-Limit 120 Zeichen.** Empfehlung in der Engine-Implementierung; kein Server-side Cut. Hartes 140-Zeichen-Cut führte zu kryptischen Abkürzungen, das wollen wir nicht.
-- **`usage` ist optional.** Server-Aufwand pro Vorgang ist eine Subtraktion auf den Process-Totalen — keine zusätzliche Messung. Wenn die Werte unbekannt oder uninteressant sind (z.B. reines Filesystem-Tool), Feld weglassen. Das `metrics`-Variant bleibt der hochfrequente Push pro LLM-Roundtrip; `status.usage` ist die seltenere „Etappe fertig"-Sicht.
+- **Not in the conversation history.** The text does NOT flow into `pendingMessages`, NOT into the LLM context at the next round trip. A pure side-channel push.
+- **Ephemeral.** Whoever misses the moment does not see it. No Mongo persist, no reconnect replay. Past status is irrelevant — `status` is a real-time ping, no audit log.
+- **Soft limit 120 characters.** A recommendation in the engine implementation; no server-side cut. A hard 140-character cut led to cryptic abbreviations, which we do not want.
+- **`usage` is optional.** The server effort per operation is a subtraction on the process totals — no additional measurement. If the values are unknown or uninteresting (e.g. a pure filesystem tool), omit the field. The `metrics` variant stays the high-frequency push per LLM round trip; `status.usage` is the rarer "stage done" view.
 
-### Tool-Reporting konkret
+### Tool reporting concretely
 
-**Lokale Tools** (im `vance-brain` ausgeführt — `web_search`, `process_spawn`, `process_steer`, etc.):
+**Local tools** (executed in `vance-brain` — `web_search`, `process_spawn`, `process_steer`, etc.):
 
-- Wrapper / Listener am Tool-Executor (analog zu `ArthurEngine.invokeOne`) emittiert `status(TOOL_START)` vor Execution, `status(TOOL_END)` danach. Beim `TOOL_END` wird `usage` aus dem Token-Delta des Process-Totals seit dem Start berechnet (siehe §6a) — bei Tools mit verschachteltem LLM-Call (Sub-Engines, Summarize, RAG) sind das die echten Kosten dieses Tools, bei reinen FS-Tools `tokensIn=tokensOut=llmCalls=0` mit gefülltem `elapsedMs`.
-- Tool-Implementierung kann zusätzlich engine-eigene Pings senden (z.B. `web_search` pusht `status(SEARCH, query)` mit dem konkreten Query-String, nicht nur dem Tool-Namen).
-- Der Teaser wird am Dispatch-Ort berechnet (`ContextToolsApi` → `ToolTeasers.describe`) und an beide Pings gehängt; der `ToolInvocationListener` sieht nur den destillierten Teaser, nie die rohen Args/Results.
-- **Delegated Legs emittieren keinen eigenen Ping.** Ein Wrapper (`file_write`) dispatcht sein Backend (`client_file_write`) via `invokeDelegate`; der Wrapper-Ping trägt denselben Teaser — eine zweite, identische Zeile pro Aufruf wäre nur Rauschen in der Aktivitätsliste. Analog zählt der Usage-Counter delegated legs nicht mit (gemessen 2026-08-12).
+- A wrapper / listener on the tool executor (analogous to `ArthurEngine.invokeOne`) emits `status(TOOL_START)` before execution, `status(TOOL_END)` after. At `TOOL_END`, `usage` is computed from the token delta of the process total since the start (see §6a) — for tools with a nested LLM call (sub-engines, summarize, RAG) these are the real costs of this tool, for pure FS tools `tokensIn=tokensOut=llmCalls=0` with a filled `elapsedMs`.
+- The tool implementation can additionally send engine-own pings (e.g. `web_search` pushes `status(SEARCH, query)` with the concrete query string, not only the tool name).
+- The teaser is computed at the dispatch place (`ContextToolsApi` → `ToolTeasers.describe`) and attached to both pings; the `ToolInvocationListener` sees only the distilled teaser, never the raw args/results.
+- **Delegated legs emit no ping of their own.** A wrapper (`file_write`) dispatches its backend (`client_file_write`) via `invokeDelegate`; the wrapper ping carries the same teaser — a second, identical line per call would only be noise in the activity list. Analogously the usage counter does not count delegated legs (measured 2026-08-12).
 
-**Workspace-Tools** (im Client ausgeführt via `CLIENT_TOOL_INVOKE` — File-Operations auf User-Maschine):
+**Workspace tools** (executed in the client via `CLIENT_TOOL_INVOKE` — file operations on the user machine):
 
-- **Brain pusht den `status(TOOL_START)`-Ping**, sobald er den `CLIENT_TOOL_INVOKE` rausschickt. Begründung: einheitlicher Code-Pfad, der Client braucht keine eigene Status-Logik. Kosten ist eine zusätzliche WS-Message — vernachlässigbar.
-- Bei `CLIENT_TOOL_RESULT` zurück: `status(TOOL_END)`. `usage.elapsedMs` ist die Brain-Innenarbeit (Aussenden bis Resultat) — nicht die Client-seitige Wall-Clock.
+- **The brain pushes the `status(TOOL_START)` ping** as soon as it sends out the `CLIENT_TOOL_INVOKE`. Rationale: a uniform code path, the client needs no status logic of its own. The cost is an additional WS message — negligible.
+- On the return of `CLIENT_TOOL_RESULT`: `status(TOOL_END)`. `usage.elapsedMs` is the brain's inner work (sending out until result) — not the client-side wall clock.
 
 ---
 
-## 6a. Operation-Lifecycle
+## 6a. Operation lifecycle
 
-`operationId` koppelt einen `_START`-Ping an seinen `_END`-Ping. Damit:
+`operationId` couples a `_START` ping to its `_END` ping. Thereby:
 
-- **läuft bei parallelen Operationen kein Tool-Trace durcheinander** (Eddie startet drei Sub-Tools nacheinander, die TOOL_END-Pings können in beliebiger Reihenfolge eintreffen);
-- **kann der Client End-to-End-Wall-Clock messen** (siehe unten);
-- **kann der Client einen Spinner pro Operation rendern** (mehrere gleichzeitig, jede mit eigenem Label).
+- **no tool trace gets mixed up with parallel operations** (Eddie starts three sub-tools in a row, the TOOL_END pings can arrive in any order);
+- **the client can measure end-to-end wall clock** (see below);
+- **the client can render a spinner per operation** (several simultaneously, each with its own label).
 
-### Vergabe
+### Assignment
 
-`ProgressEmitter` vergibt eine ULID/UUID beim Erzeugen der `_START`-Variante und liefert sie an den Aufrufer zurück. Aufrufer (Tool-Wrapper, Engine-Knoten-Code) trägt die ID bis zum `_END`-Aufruf. Bei `CLIENT_TOOL_INVOKE` wird die ID außerdem über die `CLIENT_TOOL_INVOKE`-Message an den Client gegeben — der `CLIENT_TOOL_RESULT` zurück trägt sie, damit der Brain den passenden `TOOL_END`-Ping baut.
+`ProgressEmitter` assigns a ULID/UUID when creating the `_START` variant and returns it to the caller. The caller (tool wrapper, engine node code) carries the ID until the `_END` call. For `CLIENT_TOOL_INVOKE` the ID is additionally passed to the client via the `CLIENT_TOOL_INVOKE` message — the returning `CLIENT_TOOL_RESULT` carries it so that the brain builds the matching `TOOL_END` ping.
 
-### Welche Tags öffnen / schließen
+### Which tags open / close
 
-| Open | Close | Wer |
+| Open | Close | Who |
 |---|---|---|
-| `TOOL_START` | `TOOL_END` | Tool-Executor-Decorator (Brain) |
-| `DELEGATING` | `TOOL_END` (oder eigener `NODE_DONE`) | Eddie / Marvin (Sub-Process-Spawn) |
-| (Knoten-Status `running`) | `NODE_DONE` | Marvin (Knoten-Übergang `done`/`failed`) |
-| (Phase-Start `INFO`) | `PHASE_DONE` | Vogon (Phasen-Wechsel) |
+| `TOOL_START` | `TOOL_END` | tool executor decorator (brain) |
+| `DELEGATING` | `TOOL_END` (or own `NODE_DONE`) | Eddie / Marvin (sub-process spawn) |
+| (node status `running`) | `NODE_DONE` | Marvin (node transition `done`/`failed`) |
+| (phase start `INFO`) | `PHASE_DONE` | Vogon (phase change) |
 
-`SEARCH`, `FETCH`, `FILE_*`, `WAITING`, `SCRIPT_PROGRESS`, `INFO` haben **kein** Lifecycle-Pendant — sie sind Einzel-Pings ohne `operationId`. Wer Lifecycle braucht, nimmt `TOOL_START`/`TOOL_END` und beschreibt das Tool in `text`.
+`SEARCH`, `FETCH`, `FILE_*`, `WAITING`, `SCRIPT_PROGRESS`, `INFO` have **no** lifecycle counterpart — they are single pings without `operationId`. Whoever needs a lifecycle takes `TOOL_START`/`TOOL_END` and describes the tool in `text`.
 
-> **Baustand weicht ab (Stand 2026-08-25).** Nur `TOOL_START`/`TOOL_END` ist tatsächlich korreliert (`ProgressToolListener`). `DELEGATING` (Marvin, Magrathea), `NODE_DONE` (Marvin) und `PHASE_DONE` (Slartibartfast) gehen alle durch schlichtes `emitStatus` **ohne** `operationId`, sind also faktisch Einzel-Pings. Clients müssen sie deshalb als abgeschlossen behandeln — als offene Operation modelliert dreht ihre Zeile ewig. Die Tabelle beschreibt das Ziel, nicht den Ist-Zustand; wer sie einlöst, zieht die Client-Reduktion (`chatActivity.ts`, §6b) mit.
+> **The actual build deviates (as of 2026-08-25).** Only `TOOL_START`/`TOOL_END` is actually correlated (`ProgressToolListener`). `DELEGATING` (Marvin, Magrathea), `NODE_DONE` (Marvin) and `PHASE_DONE` (Slartibartfast) all go through plain `emitStatus` **without** `operationId`, so they are de facto single pings. Clients must therefore treat them as completed — modeled as an open operation their row spins forever. The table describes the target, not the actual state; whoever fulfills it also pulls along the client reduction (`chatActivity.ts`, §6b).
 
-### Token-Delta-Berechnung (Server)
+### Token delta calculation (server)
 
-Der Tool-Executor-Decorator nimmt vor dem Tool-Aufruf einen Snapshot der Process-Totale (`tokensInTotal`, `tokensOutTotal`, `llmCallCount` aus `ThinkProcessDocument` — selbe Quelle wie `metrics`-Variant). Nach Tool-Ende wird die Differenz gebildet und an `UsageDelta` gehängt. Damit zählen auch LLM-Calls, die _innerhalb_ eines Sub-Engine-Tools liefen, korrekt zur aufrufenden Operation.
+The tool executor decorator takes a snapshot of the process totals before the tool call (`tokensInTotal`, `tokensOutTotal`, `llmCallCount` from `ThinkProcessDocument` — the same source as the `metrics` variant). After the tool ends the difference is formed and attached to `UsageDelta`. Thus LLM calls that ran _inside_ a sub-engine tool also count correctly toward the calling operation.
 
-Marvin- und Vogon-Knoten halten denselben Snapshot beim Knoten-Eintritt und rechnen beim `NODE_DONE`/`PHASE_DONE`-Ping. Sub-Knoten-Subtotale rollen über die Tree-Aggregation des jeweiligen Engines hoch — die Spec dort ist die autoritative.
+Marvin and Vogon nodes hold the same snapshot on node entry and compute at the `NODE_DONE`/`PHASE_DONE` ping. Sub-node subtotals roll up via the tree aggregation of the respective engine — the spec there is the authoritative one.
 
-### Wall-Clock im Client
+### Wall clock in the client
 
-Der Client misst Wall-Clock **selbst** vom `_START`- bis zum `_END`-Eintreffen, gekeyt auf `operationId`. Das ist die Latenz, die der User _fühlt_ (inkl. WS-Roundtrip, Render-Verzögerung). Server-`usage.elapsedMs` zeigt die Brain-Innenarbeit — beide Werte sind sinnvoll, primär rendert der Client seine eigene Messung. Bei verbose-Mode kann er die Server-Zeit zusätzlich zeigen (`2.8s · brain 2.4s`).
+The client measures wall clock **itself** from the arrival of `_START` to the arrival of `_END`, keyed on `operationId`. That is the latency the user _feels_ (incl. WS round trip, render delay). Server `usage.elapsedMs` shows the brain's inner work — both values are sensible, primarily the client renders its own measurement. In verbose mode it can additionally show the server time (`2.8s · brain 2.4s`).
 
-Implementation v1 (vance-foot): `Map<operationId, Instant started>` füllt sich bei `_START`, beim `_END` wird die Differenz gerendert, der Eintrag verfällt nach kurzem Fade (~5 s). Spinner-Repaint-Loop läuft nur, solange die Map nicht leer ist.
+Implementation v1 (vance-foot): `Map<operationId, Instant started>` fills at `_START`, at `_END` the difference is rendered, the entry expires after a short fade (~5 s). The spinner repaint loop runs only as long as the map is not empty.
 
-### 6b. Aktivitäts-Strip (Web-UI)
+### 6b. Activity strip (web UI)
 
-Die Web-UI rendert den Kanal an **zwei** Orten, und die Trennung ist die zwischen Nachschlagen und Wahrnehmen:
+The web UI renders the channel in **two** places, and the separation is the one between looking up and perceiving:
 
-- **`ProgressFeed`** im rechten Panel von `/chat` — die vollständige Liste aller Kinds, aufzuschlagen wenn man etwas wissen will.
-- **`ChatActivityStrip`** in `ChatView` — *eine* Zeile zwischen Transkript und Composer, die beantwortet, ob überhaupt noch etwas passiert. Weil sie in `ChatView` sitzt, gilt sie für `/chat` **und** für das Cortex-Seitenpanel (`ChatSidePanel`), das vorher gar nichts vom Kanal abonnierte und damit während langer Tool-Läufe stumm blieb.
+- **`ProgressFeed`** in the right panel of `/chat` — the complete list of all kinds, to be opened when one wants to know something.
+- **`ChatActivityStrip`** in `ChatView` — *one* line between transcript and composer that answers whether anything is still happening at all. Because it sits in `ChatView`, it applies to `/chat` **and** to the Cortex side panel (`ChatSidePanel`), which previously subscribed to nothing of the channel and thereby stayed mute during long tool runs.
 
-Der Strip ist **keine Chat-Message**, und das ist die tragende Entscheidung: der Kanal ist per Definition flüchtig (nicht persistiert, kein Replay). Als Bubbles gerendert wären Tool-Calls nach jedem Reload verschwunden und hinterließen Lücken im Transkript — eine Historie, die lügt. Eine Zeile, die im Leerlauf zur Zusammenfassung kollabiert, hat dieses Problem nicht: sie behauptet nie, Historie zu sein.
+The strip is **not a chat message**, and that is the load-bearing decision: the channel is by definition ephemeral (not persisted, no replay). Rendered as bubbles, tool calls would have disappeared after every reload and left gaps in the transcript — a history that lies. A line that collapses to a summary when idle does not have this problem: it never claims to be history.
 
-Reduktion in `chatActivity.ts` (framework-frei, damit die Korrelation testbar ist ohne Komponenten-Mount):
+Reduction in `chatActivity.ts` (framework-free, so that the correlation is testable without a component mount):
 
-- `TOOL_START`/`TOOL_END` werden über `operationId` gepaart; ein Close ohne offenes Gegenstück wird als bereits fertiger Eintrag aufgenommen statt verworfen.
-- **Einzel-Pings** über Vergangenes, die nie eine laufende Uhr starten: `PROVIDER`, `COMPACTION`, `SCRIPT_PROGRESS`, `DELEGATING`, `SEARCH`, `FETCH`, `FILE_READ`, `FILE_WRITE`, `NODE_DONE`, `PHASE_DONE`, `INFO`. Dass `DELEGATING` und `PHASE_DONE` hier stehen, **widerspricht der Lifecycle-Tabelle in §6a** und folgt der Realität: Marvin, Magrathea und Slartibartfast senden sie durch schlichtes `emitStatus` ohne `operationId`. Als korrelierte Opens modelliert würden ihre Zeilen ewig drehen. (`SEARCH`, `FILE_READ`, `FILE_WRITE` haben aktuell **keinen** Emitter im Baum — abgebildet weil sie zum Wire-Enum gehören, nicht weil sie vorkommen. `INFO` erreicht den Client nur bei `progress=verbose`.)
-- `ENGINE_TURN_START`/`_END` dienen **nur** als Klammer (Liste leeren, auf Zusammenfassung umschalten), sie werden nicht als Zeilen angezeigt. Gezählt wird die Klammer ausschließlich vom **eigenen Chat-Process**: das Turn-Ende eines Workers darf den Strip nicht kollabieren, während der Chat noch arbeitet.
-- Läuft etwas **ohne** aktiven Chat-Turn (Hintergrund-Worker), bleibt der Strip sichtbar — genau diese Stille will er erklären.
+- `TOOL_START`/`TOOL_END` are paired via `operationId`; a close without an open counterpart is taken in as an already finished entry instead of being discarded.
+- **Single pings** about the past that never start a running clock: `PROVIDER`, `COMPACTION`, `SCRIPT_PROGRESS`, `DELEGATING`, `SEARCH`, `FETCH`, `FILE_READ`, `FILE_WRITE`, `NODE_DONE`, `PHASE_DONE`, `INFO`. That `DELEGATING` and `PHASE_DONE` stand here **contradicts the lifecycle table in §6a** and follows reality: Marvin, Magrathea and Slartibartfast send them through plain `emitStatus` without `operationId`. Modeled as correlated opens their rows would spin forever. (`SEARCH`, `FILE_READ`, `FILE_WRITE` currently have **no** emitter in the tree — mapped because they belong to the wire enum, not because they occur. `INFO` reaches the client only with `progress=verbose`.)
+- `ENGINE_TURN_START`/`_END` serve **only** as brackets (clear the list, switch to summary), they are not displayed as lines. The brackets are counted exclusively from the **own chat process**: the turn end of a worker must not collapse the strip while the chat is still working.
+- If something runs **without** an active chat turn (background worker), the strip stays visible — precisely this silence is what it wants to explain.
 
-**`WAITING` bekommt einen eigenen Slot** statt einer Listenzeile, aus zwei gemessenen Gründen. Fenchurch heartbeatet denselben Wartezustand alle paar Sekunden mit *wechselndem* Text („… 1:23 elapsed") — als Liste wären das Dutzende Fast-Duplikate. Und ein Wartezustand ist kein Ereignis, das passiert ist, sondern eine Bedingung, die anhält: die interessante Zahl ist ihre **Dauer**, und die überlebt nur, wenn der Ping einen Slot auffrischt statt eine Zeile anzulegen (`since` bleibt beim ersten Ping der Strecke stehen).
+**`WAITING` gets a slot of its own** instead of a list line, for two measured reasons. Fenchurch heartbeats the same waiting state every few seconds with *changing* text ("… 1:23 elapsed") — as a list those would be dozens of near-duplicates. And a waiting state is not an event that happened, but a condition that persists: the interesting number is its **duration**, and that survives only if the ping refreshes a slot instead of creating a line (`since` stays at the first ping of the stretch).
 
-Daraus folgen drei Regeln:
+Three rules follow:
 
-- **Koexistenz mit dem laufenden Tool.** Eine Bildgenerierung ist ein laufendes `image_generate` **und** ein Warten auf den Provider. Der Strip zeigt beides: das Tool in der Kopfzeile (es benennt, *was* passiert), den Wartezustand als zweite Zeile (er erklärt, *warum es dauert*). Die Dauer in der Kopfzeile gehört immer zum Text daneben.
-- **Geräumt wird prozess-scoped.** Ein Tool-Boundary oder Einzel-Ping löscht den Slot nur, wenn er vom **selben Process** kommt. Die Tool-Arbeit eines Workers sagt nichts darüber aus, ob der Chat-Process noch an seinem Gate hängt.
-- **`ENGINE_TURN_END` räumt den Slot NICHT.** Am Gate zu parken *ist* die Art, wie ein Turn endet (Vogon geht `BLOCKED` und yieldet) — dort zu löschen würde genau die Zeile tilgen, die erklärt, warum nichts mehr folgt. Ein Wartezustand, der nur *innerhalb* des Turns saß, wird vom Close seines eigenen Tools geräumt; er braucht die Turn-Klammer dafür nicht.
+- **Coexistence with the running tool.** An image generation is a running `image_generate` **and** a wait for the provider. The strip shows both: the tool in the header line (it names *what* is happening), the waiting state as a second line (it explains *why it takes long*). The duration in the header line always belongs to the text next to it.
+- **Clearing is process-scoped.** A tool boundary or single ping clears the slot only if it comes from the **same process**. A worker's tool work says nothing about whether the chat process is still stuck at its gate.
+- **`ENGINE_TURN_END` does NOT clear the slot.** Parking at the gate *is* the way a turn ends (Vogon goes `BLOCKED` and yields) — clearing there would erase exactly the line that explains why nothing more follows. A waiting state that sat only *within* the turn is cleared by the close of its own tool; it does not need the turn bracket for that.
 
-Angezeigt wird ein Wartezustand mit `⏳`, nie mit dem Spinner: Warten ist kein Fortschritt, und ein Spinner würde Arbeit behaupten, die nicht stattfindet.
+A waiting state is shown with `⏳`, never with the spinner: waiting is not progress, and a spinner would claim work that is not taking place.
 
 ---
 
-## 7. Transport — Side-Channel via `ClientEventPublisher`
+## 7. Transport — side channel via `ClientEventPublisher`
 
-Bestehende Infrastruktur reicht aus, keine neuen Komponenten nötig:
+Existing infrastructure suffices, no new components needed:
 
 ```
-Engine / AI-Layer / Tool-Wrapper
+Engine / AI layer / tool wrapper
         │
         ▼
-ProgressEmitter.emit(notification)         // dünner Wrapper, setzt source-Block
+ProgressEmitter.emit(notification)         // thin wrapper, sets the source block
         │
         ▼
 ClientEventPublisher.publish(sessionId, notification)
         │
         ├─► SessionConnectionRegistry.find(sessionId)
         │       │
-        │       └─► (kein Client verbunden) → silent drop
+        │       └─► (no client connected) → silent drop
         │
         └─► WebSocketSender.sendNotification(connection, message)   // non-blocking
 ```
 
-- **Asynchron** (non-blocking) — Engine/Lane-Turn wird nicht blockiert.
-- **Silent-Drop** bei fehlender Verbindung — Pings sind ephemer, kein Buffering.
-- **`ProgressEmitter`** ist der einzige Aufrufer für `PROCESS_PROGRESS`. Verantwortung: Source-Block befüllen (`processId`, `processName`, `processTitle`, `engine`, `sessionId`, `parentProcessId`) anhand des aktuellen Engine-Contexts. Engines/Tools bauen nur den Payload; das Envelope ist zentral. So sehen wir nie eine `PROCESS_PROGRESS`-Message ohne Source.
-- **Multi-Pod-Routing**: solange `SessionConnectionRegistry` single-pod ist, gehen Cross-Pod-Pings verloren. Wenn Eddie auf Pod A läuft und der User auf Pod B verbunden ist, braucht der Registry-Lookup ein Cluster-Backplane (Redis-Pub/Sub o.ä.) — Skalierungs-Followup, nicht v1.
+- **Asynchronous** (non-blocking) — the engine/lane turn is not blocked.
+- **Silent drop** on a missing connection — pings are ephemeral, no buffering.
+- **`ProgressEmitter`** is the only caller for `PROCESS_PROGRESS`. Responsibility: fill the source block (`processId`, `processName`, `processTitle`, `engine`, `sessionId`, `parentProcessId`) from the current engine context. Engines/tools build only the payload; the envelope is central. Thus we never see a `PROCESS_PROGRESS` message without a source.
+- **Multi-pod routing**: as long as `SessionConnectionRegistry` is single-pod, cross-pod pings are lost. If Eddie runs on pod A and the user is connected to pod B, the registry lookup needs a cluster backplane (Redis pub/sub or similar) — a scaling follow-up, not v1.
 
-### Neuer `MessageType`-Eintrag
+### New `MessageType` entry
 
 In `vance-api/src/main/java/de/mhus/vance/api/ws/MessageType.java`:
 
-- `PROCESS_PROGRESS` — Server→Client, ohne Request-Korrelation
+- `PROCESS_PROGRESS` — server→client, without request correlation
 
-**Genau einer**, nicht drei.
+**Exactly one**, not three.
 
 ---
 
-## 8. Eddie & Sub-Engine-Topologie
+## 8. Eddie & sub-engine topology
 
-Kritischer Use-Case:
+Critical use case:
 
 ```
-User ──"analysiere das"──▶ Eddie ──spawn──▶ Arthur (Sub-Process)
+User ──"analyze this"──▶ Eddie ──spawn──▶ Arthur (sub-process)
                             │
-                            wartet auf ProcessEvent(DONE)
-                            via pendingMessages-Lane
+                            waits for ProcessEvent(DONE)
+                            via the pendingMessages lane
 ```
 
-Heute: Während Arthur arbeitet (Minuten-Range), sieht der User nichts. Eddie ist auf seiner Lane geparkt, Arthur kommuniziert über Mongo-Messages „nach oben".
+Today: while Arthur works (minutes range), the user sees nothing. Eddie is parked on its lane, Arthur communicates "upward" via Mongo messages.
 
-**Lösung**: Arthur (und jede Sub-Engine) pusht `PROCESS_PROGRESS`-Messages **direkt an die `sessionId`** über `ProgressEmitter`/`ClientEventPublisher`, **nicht** über die Eddie-Lane. Eddie hört das nicht — der User schon. `parentProcessId` im Envelope macht die Hierarchie für den Client sichtbar.
+**Solution**: Arthur (and every sub-engine) pushes `PROCESS_PROGRESS` messages **directly to the `sessionId`** via `ProgressEmitter`/`ClientEventPublisher`, **not** via the Eddie lane. Eddie does not hear that — the user does. `parentProcessId` in the envelope makes the hierarchy visible to the client.
 
 ```
-Arthur ──PROCESS_PROGRESS (source=arthur, parent=eddie)──▶ User-WS
+Arthur ──PROCESS_PROGRESS (source=arthur, parent=eddie)──▶ user WS
    │
    └──ProcessEvent(DONE)─────────────────────────────────▶ Eddie's pendingMessages
-                                                            (autoritativ, Lane-Turn)
+                                                            (authoritative, lane turn)
 ```
 
-**Trennung**:
+**Separation**:
 
-- **Side-Channel** (`PROCESS_PROGRESS`): direkt an Session, ephemer, für User-Sichtbarkeit.
-- **Lane-Channel** (`pendingMessages` / `ProcessEvent`): Engine-zu-Engine, persistent, autoritativ.
+- **Side channel** (`PROCESS_PROGRESS`): directly to the session, ephemeral, for user visibility.
+- **Lane channel** (`pendingMessages` / `ProcessEvent`): engine to engine, persistent, authoritative.
 
-Eddie reagiert beim nächsten Lane-Turn auf `DONE` und produziert seine User-facing Antwort als regulären Chat-Stream. Der Side-Channel hat darauf keinen Einfluss.
+Eddie reacts at the next lane turn to `DONE` and produces its user-facing answer as a regular chat stream. The side channel has no influence on that.
 
-Der Client kann anhand `parentProcessId` entscheiden, ob er Sub-Process-Updates eingerückt unter dem Parent rendert oder als eigenständigen HUD-Eintrag — Rendering-Frage, nicht Protokoll-Frage.
+The client can decide based on `parentProcessId` whether to render sub-process updates indented under the parent or as a standalone HUD entry — a rendering question, not a protocol question.
 
 ---
 
-## 9. Konfiguration
+## 9. Configuration
 
-Pro Process via Recipe-Param (siehe [recipes](recipes.md)):
+Per process via recipe param (see [recipes](recipes.md)):
 
 ```yaml
 params:
   progress: normal      # off | normal | verbose
 ```
 
-- `off` — keine `metrics`, keine `status`-Asides, `plan` **und die Turn-Boundaries** (`ENGINE_TURN_START`/`ENGINE_TURN_END`) weiterhin — beides ist strukturell, nicht plaudernd: Busy-Spinner, foots One-Shot-Turn-Gate und Remote-Treiber tracken Turns darüber, und seit dem persist-gebundenen `process-steer`-Ack (`planning/archive/active-message-queue.md` §2) sind die Turn-Pings das einzige Signal, dass ein Turn läuft
-- `normal` — `metrics` aggregiert, `status` für Tool-Boundaries und expliziter `SCRIPT_PROGRESS` aus Skripten
-- `verbose` — zusätzlich Engine-eigene `INFO`-Pings, jedes Tool-Detail
+- `off` — no `metrics`, no `status` asides, `plan` **and the turn boundaries** (`ENGINE_TURN_START`/`ENGINE_TURN_END`) continue — both are structural, not chatty: busy spinner, foot's one-shot turn gate and remote drivers track turns through them, and since the persist-bound `process-steer` ack (`planning/archive/active-message-queue.md` §2) the turn pings are the only signal that a turn is running
+- `normal` — `metrics` aggregated, `status` for tool boundaries and explicit `SCRIPT_PROGRESS` from scripts
+- `verbose` — additionally engine-own `INFO` pings, every tool detail
 
-`SCRIPT_PROGRESS` ist bewusst kein `INFO`: ein expliziter `vance.process.progress(...)`-Aufruf im Skript wird vom Skript-Autor *gewollt* — der gehört nicht in den filterbaren Engine-Aside-Bucket.
+`SCRIPT_PROGRESS` is deliberately no `INFO`: an explicit `vance.process.progress(...)` call in the script is *wanted* by the script author — it does not belong in the filterable engine aside bucket.
 
-Default: `normal`. User-globaler Override später über Settings (`ux.progress.default`), nicht v1.
-
----
-
-## 10. v1-Scope
-
-**Drin**:
-
-- `MessageType.PROCESS_PROGRESS` + Envelope-DTO + drei Payload-Klassen + `UsageDelta` in `vance-api`
-- `ProgressEmitter`-Service in `vance-brain` (zentraler Source-Block-Filler, vergibt `operationId` für `_START`-Pings)
-- AI-Layer-Hook für `metrics` (an `AiTraceLogger`-Erweiterung gekoppelt)
-- Tool-Executor-Decorator für `status(TOOL_START/END)` mit Token-Delta-Snapshot → `usage` am `TOOL_END`
-- `CLIENT_TOOL_INVOKE`-Path emittiert `status(TOOL_START)` beim Aussenden, `operationId` wandert über `CLIENT_TOOL_INVOKE`/`CLIENT_TOOL_RESULT`
-- Marvin & Vogon emittieren `plan` bei Mutation, plus `status(NODE_DONE)` / `status(PHASE_DONE)` mit `usage` am Knoten-/Phasen-Ende
-- Arthur emittiert `status` für Tool-Boundaries und Sub-Process-Spawn
-- Eddie emittiert `status(DELEGATING)` beim Sub-Engine-Spawn (gepaart mit `TOOL_END` beim Sub-Process-Ergebnis)
-- vance-foot rendert alle drei Varianten (HUD-Zeile, Plan-Panel, Toast-Stream) und misst Wall-Clock pro `operationId` clientseitig
-- `params.progress` honoriert
-
-**Draußen**:
-
-- Web-UI-Rendering (Plan-Panel-Komponente, HUD-Widget) — Followup mit Web-UI-Editor-Arbeit
-- Cross-Pod-Routing über Cluster-Backplane
-- Plan-Diff-Protokoll (volle Snapshots reichen)
-- Persistenz von `status`-Verlauf (per Definition flüchtig)
-- Late-Join-Replay (Reconnect zeigt aktuellen `metrics`/`plan`-State per REST-Pull, kein Event-Replay)
-- Per-User-globales Default-Setting (`params`-Override reicht v1)
+Default: `normal`. A user-global override later via settings (`ux.progress.default`), not v1.
 
 ---
 
-## 11. Umsetzungsschritte
+## 10. v1 scope
 
-1. `MessageType.PROCESS_PROGRESS` + Envelope-DTO (`ProcessProgressNotification`) + Enums (`ProgressKind`, `StatusTag`) + drei Payload-Klassen (`MetricsPayload`, `PlanPayload`, `StatusPayload`) + `UsageDelta` + `PlanNode` in `vance-api/ws`. Alle mit `@GenerateTypeScript` für Web-UI.
-2. `ProgressEmitter` in `vance-brain/events`: zentraler Service, der den Source-Block aus `ThinkProcessDocument`/Engine-Context befüllt und an `ClientEventPublisher` weiterreicht. Methoden: `emitMetrics(...)`, `emitPlan(...)`, `emitStatus(...)` plus `openOperation(tag, text)` (vergibt `operationId`, pusht `_START`) / `closeOperation(operationId, tag, text, usage)` (pusht `_END`-Variante mit gefülltem `usage`).
-3. AI-Layer-Hook (an `AiTraceLogger` oder `ChatResponse`-Wrapper): kumuliert Tokens am Process-Doc, ruft `ProgressEmitter.emitMetrics(...)` nach jedem Roundtrip. Token-Totale am `ThinkProcessDocument` sind die Quelle für die `UsageDelta`-Snapshots in §6a.
-4. `ToolExecutionInterceptor` in `vance-brain`: Decorator um den Tool-Executor-Pfad (Arthur's `invokeOne`). Vor Execution: `openOperation(TOOL_START, …)` + Snapshot (`tokensInTotal`, `tokensOutTotal`, `llmCallCount`, `Instant.now()`). Nach Execution: Differenz bilden, `closeOperation(operationId, TOOL_END, …, usage)`. Bei reinen FS-Tools sind die Token-Felder 0 — `elapsedMs` bleibt gefüllt.
-5. `CLIENT_TOOL_INVOKE`-Path: Brain pusht `status(TOOL_START)` beim Aussenden, hängt `operationId` an die `CLIENT_TOOL_INVOKE`-Message; bei `CLIENT_TOOL_RESULT` zurück baut der Brain den `TOOL_END`-Ping mit `usage` (`elapsedMs` = Brain-Roundtrip-Zeit).
-6. Marvin & Vogon: `emitPlanSnapshot()` an Mutationspunkten, ruft `ProgressEmitter.emitPlan(...)` mit aktuellem Tree. Beim Knoten-Eintritt Snapshot der Process-Totale halten; beim Knoten-Übergang auf `done`/`failed` `closeOperation(NODE_DONE, …, usage)` (Marvin) bzw. `PHASE_DONE` (Vogon).
-7. `params.progress` in `RecipeResolver` als Default-Param; `ProgressEmitter` filtert vor Push (kein Konstanten-Check in jeder Engine).
-8. vance-foot: drei Renderer (HUD-Zeile mit `\r`-Overwrite, Plan-Panel via Lanterna, Toast-Stream als ANSI-Dim-Lines unter dem Chat) — alle hängen am gleichen `PROCESS_PROGRESS`-Subscribe-Punkt, dispatchen per `kind`. Pro `operationId` wird `Instant started` lokal gehalten; bei `_END` wird Wall-Clock-Differenz gerendert (Spinner-Tick ~250 ms, läuft nur bei nicht-leerer Operation-Map).
+**In**:
+
+- `MessageType.PROCESS_PROGRESS` + envelope DTO + three payload classes + `UsageDelta` in `vance-api`
+- `ProgressEmitter` service in `vance-brain` (central source block filler, assigns `operationId` for `_START` pings)
+- AI layer hook for `metrics` (coupled to the `AiTraceLogger` extension)
+- Tool executor decorator for `status(TOOL_START/END)` with token delta snapshot → `usage` at `TOOL_END`
+- The `CLIENT_TOOL_INVOKE` path emits `status(TOOL_START)` on sending out, `operationId` travels via `CLIENT_TOOL_INVOKE`/`CLIENT_TOOL_RESULT`
+- Marvin & Vogon emit `plan` on mutation, plus `status(NODE_DONE)` / `status(PHASE_DONE)` with `usage` at node/phase end
+- Arthur emits `status` for tool boundaries and sub-process spawn
+- Eddie emits `status(DELEGATING)` on sub-engine spawn (paired with `TOOL_END` at the sub-process result)
+- vance-foot renders all three variants (HUD line, plan panel, toast stream) and measures wall clock per `operationId` client-side
+- `params.progress` honored
+
+**Out**:
+
+- Web UI rendering (plan panel component, HUD widget) — follow-up with web UI editor work
+- Cross-pod routing via a cluster backplane
+- Plan diff protocol (full snapshots suffice)
+- Persistence of the `status` history (ephemeral by definition)
+- Late-join replay (reconnect shows the current `metrics`/`plan` state via REST pull, no event replay)
+- Per-user global default setting (`params` override suffices in v1)
+
+---
+
+## 11. Implementation steps
+
+1. `MessageType.PROCESS_PROGRESS` + envelope DTO (`ProcessProgressNotification`) + enums (`ProgressKind`, `StatusTag`) + three payload classes (`MetricsPayload`, `PlanPayload`, `StatusPayload`) + `UsageDelta` + `PlanNode` in `vance-api/ws`. All with `@GenerateTypeScript` for the web UI.
+2. `ProgressEmitter` in `vance-brain/events`: a central service that fills the source block from `ThinkProcessDocument`/engine context and passes it on to `ClientEventPublisher`. Methods: `emitMetrics(...)`, `emitPlan(...)`, `emitStatus(...)` plus `openOperation(tag, text)` (assigns `operationId`, pushes `_START`) / `closeOperation(operationId, tag, text, usage)` (pushes the `_END` variant with filled `usage`).
+3. AI layer hook (on `AiTraceLogger` or a `ChatResponse` wrapper): accumulates tokens on the process doc, calls `ProgressEmitter.emitMetrics(...)` after every round trip. Token totals on the `ThinkProcessDocument` are the source for the `UsageDelta` snapshots in §6a.
+4. `ToolExecutionInterceptor` in `vance-brain`: a decorator around the tool executor path (Arthur's `invokeOne`). Before execution: `openOperation(TOOL_START, …)` + snapshot (`tokensInTotal`, `tokensOutTotal`, `llmCallCount`, `Instant.now()`). After execution: form the difference, `closeOperation(operationId, TOOL_END, …, usage)`. For pure FS tools the token fields are 0 — `elapsedMs` stays filled.
+5. `CLIENT_TOOL_INVOKE` path: the brain pushes `status(TOOL_START)` on sending out, attaches `operationId` to the `CLIENT_TOOL_INVOKE` message; on the return of `CLIENT_TOOL_RESULT` the brain builds the `TOOL_END` ping with `usage` (`elapsedMs` = brain round-trip time).
+6. Marvin & Vogon: `emitPlanSnapshot()` at mutation points, calls `ProgressEmitter.emitPlan(...)` with the current tree. On node entry hold a snapshot of the process totals; on node transition to `done`/`failed` `closeOperation(NODE_DONE, …, usage)` (Marvin) or `PHASE_DONE` (Vogon).
+7. `params.progress` in `RecipeResolver` as a default param; `ProgressEmitter` filters before the push (no constant check in every engine).
+8. vance-foot: three renderers (HUD line with `\r` overwrite, plan panel via Lanterna, toast stream as ANSI-dim lines under the chat) — all hang on the same `PROCESS_PROGRESS` subscribe point, dispatch by `kind`. Per `operationId` an `Instant started` is held locally; at `_END` the wall-clock difference is rendered (spinner tick ~250 ms, runs only with a non-empty operation map).

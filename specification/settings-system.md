@@ -1,339 +1,339 @@
 # Vancetope — Settings System
 
-> Einheitliches, typisiertes Settings-System für alle Konfigurationen.
-> Kernprinzip: Alles ist ein Setting mit einem Typ. Secrets werden verschlüsselt. Kein separates Config/Secret-System.
-> Siehe auch: identity-credentials | [llm-resource-management](llm-resource-management.md) | [architecture-scopes-clients](architecture-scopes-clients.md)
+> A uniform, typed settings system for all configuration.
+> Core principle: everything is a setting with a type. Secrets are encrypted. No separate config/secret system.
+> See also: identity-credentials | [llm-resource-management](llm-resource-management.md) | [architecture-scopes-clients](architecture-scopes-clients.md)
 
 ---
 
-## 1. Designprinzip
+## 1. Design principle
 
-Kein separates Config-System und Secret-System. Alles sind **typisierte Settings** auf verschiedenen Scope-Ebenen. Die beiden verschlüsselten Typen (`password`, `hidden`) werden verschlüsselt gespeichert und nie im Klartext zurückgegeben. Alles andere ist transparent lesbar.
+No separate config system and secret system. Everything is **typed settings** on different scope levels. The two encrypted types (`password`, `hidden`) are stored encrypted and never returned in plaintext. Everything else is transparently readable.
 
-Wie GitHub Repository Settings oder K8s ConfigMaps + Secrets — aber in einem System.
+Like GitHub repository settings or K8s ConfigMaps + Secrets — but in one system.
 
 ---
 
-## 2. Setting-Typen
+## 2. Setting types
 
-| Typ | Speicherung | Rückgabe via API | Beispiel |
+| Type | Storage | Return via API | Example |
 |-----|------------|-----------------|---------|
-| `string` | Klartext | Klartext | `project.name = "Literature Review"` |
-| `int` | Klartext | Klartext | `ai.fenchurch.daily_images = 50` |
-| `double` | Klartext | Klartext | `linker.confidence_threshold = 0.7` |
-| `boolean` | Klartext | Klartext | `features.brain_linker_enabled = true` |
-| `hidden` | **Verschlüsselt** | **`"[set]"`** (maskiert) | `deploy-token` (ein Skript löst ihn auf) |
-| `password` | **Verschlüsselt** | **`"[set]"`** (maskiert) | `smtp.password`, `ai.provider.default.apiKey` |
+| `string` | plaintext | plaintext | `project.name = "Literature Review"` |
+| `int` | plaintext | plaintext | `ai.fenchurch.daily_images = 50` |
+| `double` | plaintext | plaintext | `linker.confidence_threshold = 0.7` |
+| `boolean` | plaintext | plaintext | `features.brain_linker_enabled = true` |
+| `hidden` | **encrypted** | **`"[set]"`** (masked) | `deploy-token` (a script resolves it) |
+| `password` | **encrypted** | **`"[set]"`** (masked) | `smtp.password`, `ai.provider.default.apiKey` |
 
-### 2.1 Zwei Dimensionen: Werttyp und Schutzklasse
+### 2.1 Two dimensions: value type and protection class
 
-Der Enum trägt zwei Dinge. `string`/`int`/`double`/`boolean` sagen, **wie der Wert
-geparst wird**. `hidden` und `password` sind keine Werttypen, sondern
-**Schutzklassen über einem String** — eine Strecke steigenden Schutzes:
+The enum carries two things. `string`/`int`/`double`/`boolean` say **how the value is
+parsed**. `hidden` and `password` are not value types, but
+**protection classes over a string** — a stretch of increasing protection:
 
 ```
-string  →  hidden  →  password        zunehmender Schutz
+string  →  hidden  →  password        increasing protection
 ```
 
-Sauber modelliert wären sie ein Flag an jedem Typ. Als Enum-Stufe passen sie in
-das bestehende Konzept; der Preis ist, dass es **keinen geschützten `int`/`boolean`**
-gibt (praktisch irrelevant, aber die Grenze). Zwei Prädikate auf
-`SettingType` sind genau die Schwellen auf dieser Strecke, beide monoton:
+Cleanly modeled they would be a flag on every type. As an enum step they fit into
+the existing concept; the price is that there is **no protected `int`/`boolean`**
+(practically irrelevant, but the boundary). Two predicates on
+`SettingType` are exactly the thresholds on this stretch, both monotonic:
 
-| Stufe | `encrypted()` — verschlüsselt at rest | `referenceReadable()` — für dynamische Elemente auflösbar |
+| Level | `encrypted()` — encrypted at rest | `referenceReadable()` — resolvable for dynamic elements |
 |---|---|---|
-| `string` (und die anderen Werttypen) | nein | ja |
-| `hidden` | **ja** | ja |
-| `password` | ja | **nein** |
+| `string` (and the other value types) | no | yes |
+| `hidden` | **yes** | yes |
+| `password` | yes | **no** |
 
-Eine künftige Stufe wird eingeordnet, indem man sagt, zwischen welchen Schwellen
-sie liegt — anhängen, Prädikate setzen. Kein weiterer Vergleich im Code.
+A future level is slotted in by saying between which thresholds
+it lies — append, set predicates. No further comparison in the code.
 
-### 2.2 Regeln für beide verschlüsselten Typen
+### 2.2 Rules for both encrypted types
 
-- Werden beim Schreiben verschlüsselt (AES-256, Master-Key aus Environment) —
-  einziger Schreibpfad ist `setEncryptedSecret`, der generische `set()` lehnt sie ab
-- Werden beim Lesen via API **nie** im Klartext zurückgegeben, nur `"[set]"`
-- Werden **nur intern** im Brain entschlüsselt, im Moment des Tool-/LLM-Calls
-- Erscheinen **nie** in Logs, Chat-Output, Think-Process-Ergebnissen oder Exports
-- Können überschrieben und gelöscht werden, aber nicht gelesen
-- Leere Eingabe heißt „nicht ändern", nicht „explizit leer" (§4)
-- Beide teilen das **Ciphertext-Format**: ein Typwechsel `password` ↔ `hidden` ist
-  ein reines Typ-Update, der Wert muss nicht neu eingegeben werden
+- Are encrypted on writing (AES-256, master key from environment) —
+  the only write path is `setEncryptedSecret`, the generic `set()` rejects them
+- Are **never** returned in plaintext on reading via API, only `"[set]"`
+- Are decrypted **only internally** in the brain, at the moment of the tool/LLM call
+- **Never** appear in logs, chat output, think process results or exports
+- Can be overwritten and deleted, but not read
+- Empty input means "do not change", not "explicitly empty" (§4)
+- Both share the **ciphertext format**: a type change `password` ↔ `hidden` is
+  a pure type update, the value does not have to be re-entered
 
-### 2.3 `password` vs. `hidden` — wer den Wert liest
+### 2.3 `password` vs. `hidden` — who reads the value
 
-Der einzige Unterschied, und er entscheidet über den **Leser**, nicht über die
-Verschlüsselung:
+The only difference, and it decides about the **reader**, not about the
+encryption:
 
-- **`password`** — echtes Geheimnis. Gelesen von kompiliertem Server-Code
-  (LLM-Provider-Keys, `vault.clientSecret`) **und von Konnektoren**: einem
-  SMTP-/IMAP-Tool-Dokument, einem REST- oder MCP-Tool-Pack. Für **dynamische
-  Elemente** — Agenten und Skripte — ist es weder lesbar noch schreibbar.
-- **`hidden`** — verschlüsselt, aber zusätzlich von dynamischen Elementen
-  auflösbar: `vance.secret(…)` in einem Skript, ein `secrets:`-Block in Compose,
-  ein per `vault_secret_generate` provisioniertes Secret.
+- **`password`** — a real secret. Read by compiled server code
+  (LLM provider keys, `vault.clientSecret`) **and by connectors**: an
+  SMTP/IMAP tool document, a REST or MCP tool pack. For **dynamic
+  elements** — agents and scripts — it is neither readable nor writable.
+- **`hidden`** — encrypted, but additionally resolvable by dynamic elements:
+  `vance.secret(…)` in a script, a `secrets:` block in compose,
+  a secret provisioned via `vault_secret_generate`.
 
-**Ein Konnektor ist kein dynamisches Element**, auch wenn seine Config eine
-`{{secret:…}}`-Referenz enthält — sie ist Operator-Konfiguration. Deshalb bleibt
-ein SMTP-Passwort oder ein Jira-Token `password`: **benutzbar, aber für Agenten
-und Skripte unsichtbar.** Genau das ist der Sinn der beiden Typen. Wäre jede
-Referenz gleich „dynamisch", würde jede eingerichtete Tool-Credential `hidden`
-und `password` bliebe nur für kompilierten Code — die Unterscheidung wäre wertlos.
+**A connector is not a dynamic element**, even if its config contains a
+`{{secret:…}}` reference — that is operator configuration. Therefore
+an SMTP password or a Jira token stays `password`: **usable, but invisible to agents
+and scripts.** That is precisely the point of the two types. If every
+reference counted as "dynamic", every configured tool credential would become `hidden`
+and `password` would remain only for compiled code — the distinction would be worthless.
 
-Ein dynamisches Element, das auf ein `password`-Setting trifft, scheitert mit
-einem **benannten Fehler** statt mit einer leeren Substitution. Die Frage bei der
-Wahl ist also nicht „wie geheim ist das", sondern **„muss ein Skript oder ein
-Compose-Task den Wert selbst auflösen"**.
+A dynamic element that meets a `password` setting fails with
+a **named error** instead of an empty substitution. The question when
+choosing is therefore not "how secret is it", but **"does a script or a
+compose task have to resolve the value itself"**.
 
-Die Unterscheidung ist bewusst **keine Permission**: ein Agent handelt mit dem
-`SecurityContext` des Menschen, deshalb kann keine Rollenprüfung „der Mensch hat
-den Wert getippt" von „das Modell hat ein Tool gerufen" trennen. Details,
-Schreibregeln und die Herleitung: [`vault-access.md`](vault-access.md) §4 sowie
+The distinction is deliberately **not a permission**: an agent acts with the
+`SecurityContext` of the human, so no role check can separate "the human
+typed the value" from "the model called a tool". Details,
+write rules and the derivation: [`vault-access.md`](vault-access.md) §4 as well as
 `planning/setting-type-hidden.md`.
 
-#### Reservierte Keys — die zweite Schranke
+#### Reserved keys — the second barrier
 
-Weil Konnektoren `password` lesen, ist der **Typ** nicht mehr das, was eine
-Referenz von `ai.provider.<instance>.apiKey` fernhält. Ein Tool-Dokument deklariert
-seine Ziel-URL direkt neben seinen Headern; eine Referenz auf den Provider-Key im
-Header würde ihn also dorthin schicken, wohin das Dokument zeigt. Konnektor-Dokumente
-liegen im reservierten `_vance/`-Namensraum und brauchen ADMIN zum Schreiben — das
-ist eine Autorisierungs-, keine Containment-Grenze.
+Because connectors read `password`, the **type** is no longer what keeps a
+reference away from `ai.provider.<instance>.apiKey`. A tool document declares
+its target URL directly next to its headers; a reference to the provider key in the
+header would thus send it wherever the document points. Connector documents
+lie in the reserved `_vance/` namespace and need ADMIN to write — that
+is an authorization boundary, not a containment boundary.
 
-Deshalb prüft `SecretReferenceKeyPolicy` **vor jedem Lookup** und auf **beiden**
-Pfaden (`resolve` wie `resolveForConnector`) den Key-Namen gegen
-`vance.settings.secret-reference-deny-keys` (Default `ai.provider.*,vault.*`). Ein
-Treffer wirft — wie beim Typ-Verstoß — einen benannten Fehler, keine leere
-Substitution. Die Liste ist getrennt von `vance.settings.agent-write-deny-keys`
-(gleiche Grammatik, gleicher Default): „ein Agent darf das nicht schreiben" und
-„keine Referenz darf das auflösen" sind verschiedene Fragen, und eine geteilte
-Liste hieße, dass das Härten der einen Seite still die andere verändert. Beides
-sind Operator-Properties aus `application.yml`, **keine** Settings — sonst könnte
-ein Agent mit Settings-Schreibrecht seine eigene Reichweite erweitern.
+Therefore `SecretReferenceKeyPolicy` checks **before every lookup** and on **both**
+paths (`resolve` as well as `resolveForConnector`) the key name against
+`vance.settings.secret-reference-deny-keys` (default `ai.provider.*,vault.*`). A
+hit throws — like the type violation — a named error, no empty
+substitution. The list is separate from `vance.settings.agent-write-deny-keys`
+(same grammar, same default): "an agent must not write that" and
+"no reference may resolve that" are different questions, and a shared
+list would mean that hardening one side silently changes the other. Both
+are operator properties from `application.yml`, **not** settings — otherwise
+an agent with settings write rights could extend its own reach.
 
-Der `vault:`-Scope ist ausgenommen: dessen Key benennt einen Eintrag im
-Namensraum des Vaults, kein Setting.
+The `vault:` scope is exempt: its key names an entry in the
+namespace of the vault, not a setting.
 
-#### Schreibschutz — drei Schichten, ein Operator-Ausweg
+#### Write protection — three layers, one operator escape
 
-Der Lese-Schutz durch reservierte Keys betrifft nur die `{{secret:…}}`-Auflösung.
-Die **Schreib-Seite** hat einen analogen, aber eigenständigen Schutz — der Kern
-der Schnittstelle zwischen Brain (policy-pflichtig) und `anus` (Operator-Escape):
+The read protection through reserved keys concerns only the `{{secret:…}}` resolution.
+The **write side** has an analogous but independent protection — the core
+of the interface between brain (policy-bound) and `anus` (operator escape):
 
-**Schicht 1 — hartkodierter System-Namespace.** Keys mit dem Prefix
-`vancetope.` sind im Code als Operator-Settings markiert. Sie sind über den
-normalen `set`-Pfad nie schreibbar, weder in `_tenant` noch in User-Projekten.
-Das Prefix ist im Code (`VancetopePolicy.SYSTEM_KEY_PREFIX`) — nicht
-überschreibbar per YAML, damit eine Deployment-Konfiguration den Schutz nicht
-aus Versehen deaktivieren kann. Damit kann sich ein Agent nicht selbst eine
-Schreib-Permitence auf Operator-Settings geben.
+**Layer 1 — hard-coded system namespace.** Keys with the prefix
+`vancetope.` are marked in the code as operator settings. They are never
+writable via the normal `set` path, neither in `_tenant` nor in user projects.
+The prefix is in the code (`VancetopePolicy.SYSTEM_KEY_PREFIX`) — not
+overridable via YAML, so that a deployment configuration cannot accidentally
+deactivate the protection. Thus an agent cannot give itself
+write permission on operator settings.
 
-**Schicht 2 — Tenant-Deny-Liste.** Setting `vancetope.denied.tenant` im
-`_tenant`-Projekt. Eine komma-separierte Liste von Patterns (gleiche Grammatik
-wie `vance.settings.agent-write-deny-keys` — exakter Key oder Prefix mit `*`).
-`set` in das `_tenant`-Projekt wirft `SecretAccessDeniedException`, wenn der Key
-eines der Patterns matcht. Wird vom Cache im `SettingService` gehalten und über
-`vancetope.denied.tenant`-Schreibvorgänge refresht.
+**Layer 2 — tenant deny list.** Setting `vancetope.denied.tenant` in the
+`_tenant` project. A comma-separated list of patterns (same grammar
+as `vance.settings.agent-write-deny-keys` — exact key or prefix with `*`).
+`set` into the `_tenant` project throws `SecretAccessDeniedException` if the key
+matches one of the patterns. Held by the cache in the `SettingService` and refreshed via
+writes of `vancetope.denied.tenant`.
 
-**Schicht 3 — Project-Deny-Liste.** Setting `vancetope.denied.project`, gleiche
-Grammatik. `set` in ein User-Projekt (jedes `referenceType=project`-Scope, das
-nicht `_tenant` ist) wirft, wenn der Key eines der Patterns matcht. Das schützt
-davor, dass ein Operator zwar Operator-Settings in `_tenant` konfigurieren darf,
-aber nicht-projekt-eigene Defaults per User-Projekt überschrieben werden.
+**Layer 3 — project deny list.** Setting `vancetope.denied.project`, same
+grammar. `set` into a user project (every `referenceType=project` scope that is
+not `_tenant`) throws if the key matches one of the patterns. This protects
+against the case that an operator may configure operator settings in `_tenant`,
+but non-project-own defaults are overwritten via a user project.
 
-**Force-Ausweg für anus.** `anus` (Admin-Shell) umgeht die Listen mit der
-`forceSet`-Familie: `forceSet`, `forceSetAs`, `forceDelete`, `forceDeleteByPrefix`,
+**Force escape for anus.** `anus` (admin shell) bypasses the lists with the
+`forceSet` family: `forceSet`, `forceSetAs`, `forceDelete`, `forceDeleteByPrefix`,
 `forceSetEncryptedSecret`, `forceSetEncryptedPassword`, `forceGetStringValue`.
-Diese Methoden prüfen **nichts**: der Betreiber darf jeden Key schreiben, auch
-jeden `vancetope.*`-Key (so entstehen solche Settings überhaupt, z. B. die
-Deny-Listen selbst oder `vancetope.model.source`). Der Schutz gilt dem
-`set`-Pfad, den Brain, Agenten und Admins benutzen; die Admin-Shell ist der
-Betreiber-Zugang und per Passwort geschützt.
+These methods check **nothing**: the operator may write every key, also
+every `vancetope.*` key (that is how such settings arise in the first place, e.g. the
+deny lists themselves or `vancetope.model.source`). The protection applies to the
+`set` path that brain, agents and admins use; the admin shell is the
+operator access and protected by password.
 
-**Warum getrennte Lese- und Schreib-Schutz-Policies?** Wie bei
-`agent-write-deny-keys` vs. `secret-reference-deny-keys`: das Falten der
-beiden Listen auf eine hätte zur Folge, dass das Härten der einen Seite still
-die andere verändert. „Niemand darf das lesen" und „Niemand außer anus darf
-das schreiben" sind verschiedene Fragen.
+**Why separate read and write protection policies?** As with
+`agent-write-deny-keys` vs. `secret-reference-deny-keys`: folding the
+two lists into one would result in hardening one side silently
+changing the other. "Nobody may read that" and "nobody except anus may
+write that" are different questions.
 
-**Diagnose-Sicht.** `anus` schreibt die Deny-Listen über `forceSet`, liest sie
-für Reports über `forceGetStringValue`/`forceFindAll` — der normale `getStringValue`-Pfad
-filtert `vancetope.*` aus der User-Sicht heraus, was konsistent ist mit dem
-Schutz der Konfiguration vor dem User.
+**Diagnostic view.** `anus` writes the deny lists via `forceSet`, reads them
+for reports via `forceGetStringValue`/`forceFindAll` — the normal `getStringValue` path
+filters `vancetope.*` out of the user view, which is consistent with the
+protection of the configuration from the user.
 
-**Beispiel-Ablauf:**
+**Example flow:**
 
 ```yaml
-# _tenant-Projekt, gesetzt via anus forceSet:
+# _tenant project, set via anus forceSet:
 vancetope.denied.tenant: "ai.llm.budget.*,storage.quota.*"
 vancetope.denied.project: "billing.*,internal.*"
 ```
 
 ```java
-// In brain — schlägt fehl:
+// In brain — fails:
 settingService.set(tenant, "project", "_tenant", "ai.llm.budget.daily", "100", INT, null);
 // → SecretAccessDeniedException("ai.llm.budget.daily",
 //     WRITE_TENANT_DENY_LIST, "matches vancetope.denied.tenant in _tenant")
 
-// In anus — geht durch:
+// In anus — goes through:
 settingService.forceSet(tenant, "project", "_tenant", "ai.llm.budget.daily", "100", INT, null);
 ```
 
-**Cache.** Die Listen sind pro Tenant und Prozess 30 s gecacht
-(`VancetopePolicy.CACHE_TTL`, ein `TtlTenantCache`). anus ist ein eigener
-Prozess — eine Änderung, die anus via `forceSet`/`forceDelete` schreibt, erreicht
-jeden Brain-Pod also spätestens nach dieser TTL; im schreibenden Prozess selbst
-wird der Eintrag sofort verworfen. Eine prozessübergreifende Invalidierung gibt
-es bewusst nicht: für eine Operator-Einstellung reichen 30 s.
+**Cache.** The lists are cached per tenant and process for 30 s
+(`VancetopePolicy.CACHE_TTL`, a `TtlTenantCache`). anus is a process of its own
+— a change that anus writes via `forceSet`/`forceDelete` thus reaches
+every brain pod at the latest after this TTL; in the writing process itself
+the entry is discarded immediately. A cross-process invalidation does not
+exist deliberately: for an operator setting 30 s suffice.
 
-**Alle Schreibwege, nicht nur `set`.** Die Policy gilt für jeden Weg, der im
-Brain einen Wert ablegt:
+**All write paths, not only `set`.** The policy applies to every path that stores a value
+in the brain:
 
-- `setAgentSecret` (Agenten-Tools wie `vault_secret_set`) prüft sie zusätzlich zu
-  `agent-write-deny-keys` — ein Agent kann damit weder einen gesperrten Key noch
-  eine `vancetope.denied.*`-Liste schreiben.
-- `storeServerEncrypted` (Kit-Import eines bereits server-verschlüsselten Blobs)
-  prüft sie, obwohl es am `set` vorbei schreibt.
-- `deleteByPrefix` prüft **jeden** Key, den der Prefix abdeckt — nicht den
-  Prefix-String. Sonst entfernte `"oauth."` einen gesperrten
-  `oauth.provider.apiKey`, und `"v"` die Deny-Listen selbst. Ein abgelehnter Key
-  lehnt das ganze Löschen ab. `forceDeleteByPrefix` prüft analog jeden Key gegen
-  den System-Namespace.
+- `setAgentSecret` (agent tools like `vault_secret_set`) checks it in addition to
+  `agent-write-deny-keys` — an agent can thereby write neither a blocked key nor
+  a `vancetope.denied.*` list.
+- `storeServerEncrypted` (kit import of an already server-encrypted blob)
+  checks it, although it writes past `set`.
+- `deleteByPrefix` checks **every** key that the prefix covers — not the
+  prefix string. Otherwise `"oauth."` would remove a blocked
+  `oauth.provider.apiKey`, and `"v"` the deny lists themselves. One rejected key
+  rejects the whole deletion. `forceDeleteByPrefix` analogously checks every key against
+  the system namespace.
 
-Die Policy unterscheidet nicht zwischen User- und Server-Schreibvorgängen im
-Brain: sperrt ein Operator einen Key, den der Server selbst pflegt (etwa
-`oauth.*`, das der Token-Refresh schreibt), scheitert auch dieser Write. Die
-Listen gehören deshalb auf Keys, die nur Menschen setzen.
+The policy does not distinguish between user and server writes in the
+brain: if an operator blocks a key that the server itself maintains (e.g.
+`oauth.*`, which the token refresh writes), this write fails too. The
+lists therefore belong on keys that only humans set.
 
-**Lese-Sicht in anus.** `findAll`/`findByKey` filtern `vancetope.*` heraus;
-`anus setting list` nutzt `forceFindAll`/`forceFindByKey`, damit der Operator
-die Listen sieht, die er schreibt.
+**Read view in anus.** `findAll`/`findByKey` filter out `vancetope.*`;
+`anus setting list` uses `forceFindAll`/`forceFindByKey` so that the operator
+sees the lists that he writes.
 
 ---
 
-## 3. Scope-Ebenen
+## 3. Scope levels
 
-Settings sind **project attributes**: jedes Setting hängt an einem Project (oder einem Think-Process). Tenant- und User-Scopes sind syntactic sugar — sie kollabieren auf das `_tenant`-System-Project bzw. die per-user `_user_<login>`-Projects.
+Settings are **project attributes**: every setting hangs on a project (or a think process). Tenant and user scopes are syntactic sugar — they collapse onto the `_tenant` system project or the per-user `_user_<login>` projects.
 
-### Storage-Layer (was wirklich in Mongo steht)
+### Storage layer (what really stands in Mongo)
 
-Nur zwei `referenceType`-Werte werden persistiert:
+Only two `referenceType` values are persisted:
 
-| `referenceType` | `referenceId` | Bedeutung |
+| `referenceType` | `referenceId` | Meaning |
 |---|---|---|
-| `project` | `_tenant` | Tenant-weite Defaults |
-| `project` | `_user_<login>` | Per-user Settings |
-| `project` | `<projectId>` | Project-spezifisch |
-| `think-process` | `<processId>` | Innermost — nur für die Lebenszeit des Process |
+| `project` | `_tenant` | Tenant-wide defaults |
+| `project` | `_user_<login>` | Per-user settings |
+| `project` | `<projectId>` | Project-specific |
+| `think-process` | `<processId>` | Innermost — only for the lifetime of the process |
 
-### Wire-Layer (was die Admin-API zeigt)
+### Wire layer (what the admin API shows)
 
-Der `AdminSettingsController` mappt Wire ↔ Storage transparent. Die UI sieht weiterhin vier Reference-Types und muss nichts vom `_tenant`/`_user_<login>`-Trick wissen:
+The `AdminSettingsController` maps wire ↔ storage transparently. The UI continues to see four reference types and need not know anything about the `_tenant`/`_user_<login>` trick:
 
-| Wire-`referenceType` | Wire-`referenceId` | wird gemappt auf Storage |
+| Wire `referenceType` | Wire `referenceId` | mapped to storage |
 |---|---|---|
-| `tenant` | (egal) | `project / _tenant` |
+| `tenant` | (any) | `project / _tenant` |
 | `user` | `<login>` | `project / _user_<login>` |
 | `project` | `<projectId>` | passthrough |
 | `think-process` | `<processId>` | passthrough |
 
-Reads übersetzen die Storage-Reference zurück in die Wire-Form. Das ist auch der Grund, warum es `tenant`-Settings im UI weiterhin gibt — nur die Persistenz wurde konsolidiert.
+Reads translate the storage reference back into the wire form. That is also the reason why `tenant` settings continue to exist in the UI — only the persistence was consolidated.
 
-### Resolution — zwei getrennte Cascaden
+### Resolution — two separate cascades
 
-`SettingService` exposiert **zwei** Lookup-APIs, mit unterschiedlichem Scope. Sie sind absichtlich getrennt, damit per-User-Präferenzen nicht versehentlich Tenant-/Project-Defaults für sicherheitsrelevante Keys (LLM-Provider, API-Keys) überschreiben.
+`SettingService` exposes **two** lookup APIs, with different scope. They are deliberately separate so that per-user preferences do not accidentally override tenant/project defaults for security-relevant keys (LLM provider, API keys).
 
-#### a) Project-Cascade — `getStringValueCascade(tenantId, projectId, processId, key)`
+#### a) Project cascade — `getStringValueCascade(tenantId, projectId, processId, key)`
 
-Inner-to-outer, erstes-Treffer-gewinnt. **Kein User-Layer**:
+Inner-to-outer, first hit wins. **No user layer**:
 
 ```
-1. Think-Process tp:                  storage think-process/tp
-2. <projectId>-Project (z.B. "p"):    storage project/p
-3. _tenant-Project:                    storage project/_tenant
+1. Think process tp:                  storage think-process/tp
+2. <projectId> project (e.g. "p"):    storage project/p
+3. _tenant project:                    storage project/_tenant
 4. → null
 ```
 
-Für alles, was sich auf den Worker-Kontext bezieht: `ai.*` (Provider, Modell, Aliase, API-Keys), `web.*` (Search-Keys), `memory.*`-Hints. Eine Cascade-Variante für Passwords gibt es als `getDecryptedPasswordCascade(...)` — gleiche Reihenfolge.
+For everything related to the worker context: `ai.*` (provider, model, aliases, API keys), `web.*` (search keys), `memory.*` hints. A cascade variant for passwords exists as `getDecryptedPasswordCascade(...)` — same order.
 
-#### Empty vs. Unset — `""` bricht die Cascade, `null` nicht
+#### Empty vs. unset — `""` breaks the cascade, `null` does not
 
-Die Cascade fragt **nicht** „ist hier ein nicht-leerer Wert?", sondern „ist der Key hier gesetzt?". Damit sind drei Zustände pro Schicht unterscheidbar, und der mittlere ist der wichtige:
+The cascade does **not** ask "is there a non-empty value here?", but "is the key set here?". Thus three states per layer are distinguishable, and the middle one is the important one:
 
-| Zustand der Schicht | Cascade |
+| State of the layer | Cascade |
 |---|---|
-| Key existiert nicht | läuft weiter nach außen |
-| Key existiert, Wert `null` | läuft weiter nach außen |
-| Key existiert, Wert `""` | **stoppt hier** und liefert `""` |
+| Key does not exist | continues outward |
+| Key exists, value `null` | continues outward |
+| Key exists, value `""` | **stops here** and returns `""` |
 
-`""` ist also die kanonische Repräsentation für **„auf dieser Ebene explizit nichts"**. Consumer behandeln blank durchgängig als „nicht konfiguriert" und fallen auf ihren eigenen Default zurück (`ChatBehaviorBuilder.resolveBaseUrl` → `null` → Provider-Default; `getIntValue`/`getBooleanValue*` → `defaultValue`). Der Effekt: eine innere Schicht kann einen äußeren Wert **abschalten**, ohne ihn zu ersetzen — z.B. Tenant leitet OpenAI-Verkehr über einen Firmen-Proxy (`ai.provider.openai.baseUrl`), ein Projekt läuft mit `""` gegen den echten Provider-Default.
+`""` is thus the canonical representation for **"explicitly nothing at this level"**. Consumers uniformly treat blank as "not configured" and fall back to their own default (`ChatBehaviorBuilder.resolveBaseUrl` → `null` → provider default; `getIntValue`/`getBooleanValue*` → `defaultValue`). The effect: an inner layer can **switch off** an outer value without replacing it — e.g. the tenant routes OpenAI traffic via a company proxy (`ai.provider.openai.baseUrl`), a project runs with `""` against the real provider default.
 
-Es gibt dafür **keinen Platzhalter-Sentinel** (kein `-`, kein `__none__` auf dieser Ebene). Ein Magic-Value müsste jeder der Dutzenden Cascade-Consumer kennen und würde überall sonst als Literal durchschlagen. Wer explizit leer schreiben will, schreibt `""`:
+There is **no placeholder sentinel** for this (no `-`, no `__none__` at this level). A magic value would have to be known by each of the dozens of cascade consumers and would elsewhere come through as a literal. Whoever wants to write explicitly empty writes `""`:
 
-- **Setting Forms:** Feld leeren — die Form-Engine entscheidet anhand der Live-Schicht zwischen `DELETE` (eigener Override) und `WRITE ""` (geerbt), siehe [setting-forms.md §6.4](setting-forms.md).
-- **Admin-REST / Raw-Editor:** `PUT .../admin/settings/{referenceType}/{referenceId}/{key}` mit `{"value": "", "type": "STRING"}`. `value: null` (oder weggelassen) legt dagegen eine Zeile an, die **weiter kaskadiert** — das ist selten das, was gemeint ist.
+- **Setting forms:** clear the field — the form engine decides based on the live layer between `DELETE` (own override) and `WRITE ""` (inherited), see [setting-forms.md §6.4](setting-forms.md).
+- **Admin REST / raw editor:** `PUT .../admin/settings/{referenceType}/{referenceId}/{key}` with `{"value": "", "type": "STRING"}`. `value: null` (or omitted) on the other hand creates a row that **continues to cascade** — that is rarely what is meant.
 
-**Ausnahme verschlüsselte Typen (`password`/`hidden`):** dort bedeutet eine leere Eingabe „nicht ändern", nicht „explizit leer" — ein Credential wird nie durch eine Leer-Eingabe gecleart (siehe §2.2).
+**Exception encrypted types (`password`/`hidden`):** there an empty input means "do not change", not "explicitly empty" — a credential is never cleared by an empty input (see §2.2).
 
-#### b) User-API — `getUserStringValue(tenantId, userId, key)` und `getUserStringValueWithDefault(...)`
+#### b) User API — `getUserStringValue(tenantId, userId, key)` and `getUserStringValueWithDefault(...)`
 
-Direkter Read im `_user_<login>`-Project. **Kein Project-Layer**, optional Fallback auf `_tenant`:
+A direct read in the `_user_<login>` project. **No project layer**, optional fallback to `_tenant`:
 
 ```
 getUserStringValue(tenantId, userId, key) :=
   storage project/_user_<userId>
-  → null (kein Fallback)
+  → null (no fallback)
 
 getUserStringValueWithDefault(tenantId, userId, key) :=
   1. storage project/_user_<userId>
-  2. storage project/_tenant              (kein <projectId>-Layer!)
+  2. storage project/_tenant              (no <projectId> layer!)
   3. → null
 ```
 
-Für rein per-user Präferenzen die **nicht** mit dem Projekt-Kontext gemischt werden sollen: `webui.language`, `display.timezone`, `telegram.conversation_id`, `notification.channel`, Terminal-Theme, … Der `<projectId>`-Layer wird absichtlich übersprungen — sonst „verändert" das Wechseln in ein anderes Projekt unerwartet die UI-Sprache oder die angezeigte Uhrzeit.
+For purely per-user preferences that should **not** be mixed with the project context: `webui.language`, `display.timezone`, `telegram.conversation_id`, `notification.channel`, terminal theme, … The `<projectId>` layer is deliberately skipped — otherwise switching to another project would unexpectedly "change" the UI language or the displayed time.
 
-#### Sprache: drei Settings, drei Cascades
+#### Language: three settings, three cascades
 
-Sprache zerfällt in drei Konzepte mit unterschiedlichen Cascades. Aufgelöst über `LanguageResolver`:
+Language splits into three concepts with different cascades. Resolved via `LanguageResolver`:
 
-| Setting | Bedeutung | Cascade |
+| Setting | Meaning | Cascade |
 |---|---|---|
-| `webui.language` | UI-Chrome (Buttons, Labels). | User-only (keine Cascade). |
-| `chat.language` | Sprache, in der der Assistent antwortet/zuhört. | `think-process → _user_<userId> → <projectId> → _tenant` — User-Default kann durch ein Projekt überschrieben werden (z.B. ein englisches Code-Review-Projekt für einen deutschsprachigen User). |
-| `content.language` | Sprache, in der Documents/Insights/Memory-Einträge geschrieben werden. | `think-process → <projectId> → _tenant` — bewusst **ohne** User-Layer, weil Inhalte dem Projekt gehören (sonst Projekt mit Documents in drei Sprachen je nach Autor). |
+| `webui.language` | UI chrome (buttons, labels). | User-only (no cascade). |
+| `chat.language` | Language in which the assistant answers/listens. | `think-process → _user_<userId> → <projectId> → _tenant` — the user default can be overridden by a project (e.g. an English code review project for a German-speaking user). |
+| `content.language` | Language in which documents/insights/memory entries are written. | `think-process → <projectId> → _tenant` — deliberately **without** a user layer, because content belongs to the project (otherwise a project with documents in three languages depending on the author). |
 
-Default-Fallback: konfigurierbar über die Property `vance.language.default` (`application.yml`), Code-Default `en`. `LanguageResolver` fällt auf diesen Wert zurück, wenn kein Scope-Setting greift — lokale Installationen setzen so eine installationsweite Default-Sprache (z.B. `de`), ohne per-User-Settings zu pflegen. Der Fallback wirkt über die **defaultenden** Methoden `chatLanguage()` / `contentLanguage()` (Wizard-/Template-/Setting-Form-Rendering). Die **nullable** `findChatLanguage()` / `findContentLanguage()` bleiben davon unberührt (`null` bei echter Absence). Der MemoryContextLoader rendert beide Sprachen in einem `## Languages`-Block in den System-Prompt — Engines bekommen damit ohne weiteres Zutun den richtigen Sprach-Kontext. **Hinweis:** `formatLanguageBlock` nutzt die `find*`-Auflösung und bleibt bei fehlendem Setting leer („no opinion") — der `vance.language.default`-Fallback steuert damit die Rendering-Defaults, aber (noch) nicht den Engine-Sprachblock; ihn dort greifen zu lassen ist ein bewusster Verhaltenswechsel, der zur Umstellung der Prompts auf Englisch gehört (siehe `planning/archive/prompt-language-english-migration.md`). Der historische `context.language`-Key existiert nicht mehr; eine Migration ist „manuell" (Settings-Rows ersetzen, der Resolver liest den alten Key nicht).
+Default fallback: configurable via the property `vance.language.default` (`application.yml`), code default `en`. `LanguageResolver` falls back to this value if no scope setting applies — local installations thus set an installation-wide default language (e.g. `de`) without maintaining per-user settings. The fallback acts via the **defaulting** methods `chatLanguage()` / `contentLanguage()` (wizard/template/setting form rendering). The **nullable** `findChatLanguage()` / `findContentLanguage()` remain unaffected (`null` on true absence). The MemoryContextLoader renders both languages in a `## Languages` block in the system prompt — engines thereby get the right language context without further ado. **Note:** `formatLanguageBlock` uses the `find*` resolution and stays empty if the setting is missing ("no opinion") — the `vance.language.default` fallback thus controls the rendering defaults, but (not yet) the engine language block; letting it apply there is a deliberate behavior change that belongs with the switch of the prompts to English (see `planning/archive/prompt-language-english-migration.md`). The historical `context.language` key no longer exists; a migration is "manual" (replace settings rows, the resolver does not read the old key).
 
 #### Timezone: `display.timezone`
 
-Die anzuzeigende Zeitzone des Users ist ein einzelnes per-user Setting `display.timezone` (IANA-ID, z.B. `Europe/Berlin`), aufgelöst über `TimezoneResolver` via `getUserStringValueWithDefault` — Cascade `_user_<userId> → _tenant`, Code-Fallback `UTC`. Konsumenten:
+The timezone to be displayed for the user is a single per-user setting `display.timezone` (IANA ID, e.g. `Europe/Berlin`), resolved via `TimezoneResolver` via `getUserStringValueWithDefault` — cascade `_user_<userId> → _tenant`, code fallback `UTC`. Consumers:
 
-- der **Current-Date-Block** im Prompt (rendert in der User-Zone statt Server-Zone — siehe [prompt-caching](prompt-caching.md) §5b),
-- das **`current_time`**-Tool (Default-Zone ohne expliziten `zone`-Parameter),
-- der **Scheduler** (`scheduler_set` schreibt die User-Zone beim Anlegen ins YAML — [scheduler](scheduler.md) §10c).
+- the **current-date block** in the prompt (renders in the user zone instead of the server zone — see [prompt-caching](prompt-caching.md) §5b),
+- the **`current_time`** tool (default zone without an explicit `zone` parameter),
+- the **scheduler** (`scheduler_set` writes the user zone into the YAML on creation — [scheduler](scheduler.md) §10c).
 
-Der `PromptDateContextResolver` (vance-brain) liftet dafür `Process → Session → userId` und ist headless-fest. Gesetzt wird `display.timezone` im Web-UI-Profil (Timezone-Selektor mit Browser-Default-Seed beim ersten Laden) oder im Foot-CLI über `/timezone`; beide schreiben über den self-service `PUT /brain/{tenant}/profile/settings/display.timezone`-Pfad (Key steht in der Profile-Allowlist).
+The `PromptDateContextResolver` (vance-brain) lifts `process → session → userId` for that and is headless-proof. `display.timezone` is set in the web UI profile (timezone selector with browser-default seed on first load) or in the foot CLI via `/timezone`; both write via the self-service `PUT /brain/{tenant}/profile/settings/display.timezone` path (the key is in the profile allowlist).
 
-Für Passwords analog: `getDecryptedUserPassword(tenantId, userId, key)` — direct, kein Fallback (per-user Secrets sind explicit).
+For passwords analogously: `getDecryptedUserPassword(tenantId, userId, key)` — direct, no fallback (per-user secrets are explicit).
 
 
 ---
 
-## 4. Datenmodell
+## 4. Data model
 
-### MongoDB Collection: `settings`
+### MongoDB collection: `settings`
 
 ```javascript
 {
   _id: ObjectId,
   tenantId: "acme",
   referenceType: "project",                  // project | think-process
-  referenceId: "_tenant",                     // siehe Storage-Layer §3
-  key: "ai.providers.anthropic.api_key",     // Dot-Notation, hierarchisch
+  referenceId: "_tenant",                     // see storage layer §3
+  key: "ai.providers.anthropic.api_key",     // dot notation, hierarchical
   type: "PASSWORD",                          // STRING | INT | LONG | DOUBLE | BOOLEAN | HIDDEN | PASSWORD
-  value: "enc:aes256:...",                   // bei PASSWORD/HIDDEN verschlüsselt, sonst Klartext
-  description: "Anthropic API Key",          // optional, für UI/Doku
+  value: "enc:aes256:...",                   // for PASSWORD/HIDDEN encrypted, otherwise plaintext
+  description: "Anthropic API Key",          // optional, for UI/docs
   createdAt: ISODate,
   updatedAt: ISODate
 }
@@ -342,20 +342,20 @@ Für Passwords analog: `getDecryptedUserPassword(tenantId, userId, key)` — dir
 // { tenantId: 1, referenceType: 1, referenceId: 1, key: 1 }  — unique
 ```
 
-### Bootstrap-Reihenfolge
+### Bootstrap order
 
-Damit Settings ins `_tenant`-Project geschrieben werden können, muss das Project bei Settings-Operationen bereits existieren. Zwei Pfade:
+So that settings can be written into the `_tenant` project, the project must already exist for settings operations. Two paths:
 
-- **Demo-Tenant `acme`:** `InitBrainService` ruft `homeBootstrapService.ensureVance(ACME)` direkt vor `InitSettingsLoader.loadIfPresent()` — der Loader landet seine YAML-Einträge in `(project, _tenant)` ohne dass der Caller das wissen muss.
-- **Andere Tenants:** `_tenant` wird beim ersten User-Login per `AccessController` lazy angelegt (idempotent), bevor Settings über die Admin-REST gesetzt werden können.
+- **Demo tenant `acme`:** `InitBrainService` calls `homeBootstrapService.ensureVance(ACME)` directly before `InitSettingsLoader.loadIfPresent()` — the loader lands its YAML entries in `(project, _tenant)` without the caller needing to know.
+- **Other tenants:** `_tenant` is created lazily on the first user login via `AccessController` (idempotent), before settings can be set via the admin REST.
 
 ---
 
-## 5. Namenskonventionen (Keys)
+## 5. Naming conventions (keys)
 
-Dot-Notation, gruppiert nach Bereich:
+Dot notation, grouped by area:
 
-### Präferenzen (per-user)
+### Preferences (per-user)
 
 ```
 display.timezone                     string     "Europe/Berlin"
@@ -363,7 +363,7 @@ webui.language                       string     "de"
 chat.language                        string     "de"
 ```
 
-Per-user Keys (Storage im `_user_<login>`-Project, Cascade User → `_tenant`). `display.timezone` + `webui.language` sind über den self-service Profile-Endpoint schreibbar; siehe §3b.
+Per-user keys (storage in the `_user_<login>` project, cascade user → `_tenant`). `display.timezone` + `webui.language` are writable via the self-service profile endpoint; see §3b.
 
 ### LLM
 
@@ -382,11 +382,11 @@ llm.failover.max_retries             int        2
 llm.failover.fallback_to_local       boolean    true
 ```
 
-### Credentials (externe Services)
+### Credentials (external services)
 
 ```
 credentials.jira.type                string     "oauth2"
-credentials.jira.access_token        password   "eyJ..."      # der Jira-Konnektor nutzt ihn
+credentials.jira.access_token        password   "eyJ..."      # the Jira connector uses it
 credentials.jira.refresh_token       password   "dGhp..."
 credentials.jira.instance_url        string     "https://acme.atlassian.net"
 credentials.google_drive.type        string     "oauth2"
@@ -403,7 +403,7 @@ features.max_think_processes_per_project   int        20
 features.max_concurrent_think_processes    int        5
 ```
 
-### Think-Process-Defaults
+### Think process defaults
 
 ```
 process.stop_after_each_task         boolean    true
@@ -425,28 +425,28 @@ connectors.max_per_project           int        10
 routing.fallback.recipe              string     hactar
 ```
 
-Recipe-Name, der beim selector-routed `process_spawn` gespawnt wird,
-wenn der Trigger-gated Selector NONE liefert (User-Text triggert keine
-Spezial-Recipe). Empty-String = kein Fallback (Caller bekommt NONE
-zurück und entscheidet selbst). Siehe
+Recipe name that is spawned on a selector-routed `process_spawn`
+when the trigger-gated selector returns NONE (the user text triggers no
+special recipe). Empty string = no fallback (the caller gets NONE
+back and decides itself). See
 [recipe-routing.md](recipe-routing.md) §6.
 
 ---
 
 ## 6. API
 
-### Settings lesen
+### Reading settings
 
 ```
 GET /api/settings?scope=account/acc_mike
-  → Alle Settings dieses Accounts (passwords maskiert)
+  → All settings of this account (passwords masked)
 
 GET /api/settings?scope=project/proj_5&key=llm.*
-  → Alle LLM-Settings dieses Projekts
+  → All LLM settings of this project
 
 GET /api/settings/resolved?scope=think-process/tp_12&account=acc_mike&project=proj_5
-  → Aufgelöste Settings (Kaskade angewendet), zeigt effektive Werte
-  → Inkl. "source" Feld: woher kommt der Wert (tenant/team/project/account/engine)
+  → Resolved settings (cascade applied), shows effective values
+  → Incl. "source" field: where the value comes from (tenant/team/project/account/engine)
 ```
 
 Response:
@@ -475,7 +475,7 @@ Response:
 }
 ```
 
-### Settings schreiben
+### Writing settings
 
 ```
 PUT /api/settings
@@ -485,17 +485,17 @@ PUT /api/settings
     "type": "password",
     "value": "sk-ant-new-key-123"
   }
-  → Gespeichert (verschlüsselt bei password)
+  → Stored (encrypted for password)
 ```
 
-### Settings löschen
+### Deleting settings
 
 ```
 DELETE /api/settings?scope=account/acc_mike&key=llm.default_model
-  → Override entfernt, fällt auf nächste Scope-Ebene zurück
+  → Override removed, falls back to the next scope level
 ```
 
-### Bulk-Operations
+### Bulk operations
 
 ```
 PUT /api/settings/bulk
@@ -535,45 +535,45 @@ vance settings delete llm.default_model
   Effective value now: claude-sonnet-4 (from: tenant/tenant_acme)
 
 vance settings resolved --engine tp_12
-  → Zeigt alle effektiven Settings mit Herkunft
+  → Shows all effective settings with origin
 ```
 
 ---
 
-## 8. Im Brain (intern)
+## 8. In the brain (internal)
 
 ```java
 @Service
 public class SettingsService {
 
-    // Resolvet einen Setting-Wert durch die Scope-Kaskade
+    // Resolves a setting value through the scope cascade
     public <T> T get(String key, Class<T> type, SettingsContext ctx) {
-        // ctx enthält: thinkProcessId, accountId, projectId, teamId, tenantId
-        // Prüft: engine → account → project → team → tenant → default
+        // ctx contains: thinkProcessId, accountId, projectId, teamId, tenantId
+        // Checks: engine → account → project → team → tenant → default
     }
 
-    // Resolvet ein Secret (entschlüsselt) — der Pfad für kompilierten
-    // Server-Code mit festem Key. Liest beide verschlüsselten Typen.
-    // NUR intern nutzen, nie an API/Client zurückgeben
+    // Resolves a secret (decrypted) — the path for compiled
+    // server code with a fixed key. Reads both encrypted types.
+    // Use ONLY internally, never return to API/client
     public String getSecret(String key, SettingsContext ctx) {
         Setting s = resolve(key, ctx);
         if (!s.getType().encrypted()) throw ...;
         return decrypt(s.getValue());
     }
 
-    // Resolvet ein Secret für eine authored {{secret:…}}-Referenz.
-    // Gibt nur HIDDEN heraus, PASSWORD wirft SecretAccessDeniedException.
+    // Resolves a secret for an authored {{secret:…}} reference.
+    // Releases only HIDDEN, PASSWORD throws SecretAccessDeniedException.
     public String getReferenceSecret(String key, SettingsContext ctx) { ... }
 
-    // Alle Settings für einen Scope
+    // All settings for a scope
     public List<Setting> list(Scope scope) { ... }
 
-    // Alle effektiven Settings (Kaskade aufgelöst)
+    // All effective settings (cascade resolved)
     public List<ResolvedSetting> resolved(SettingsContext ctx) { ... }
 }
 ```
 
-### LLM-Factory nutzt Settings
+### LLM factory uses settings
 
 ```java
 public ChatClient createForSession(Session session, String purpose) {
@@ -592,9 +592,9 @@ public ChatClient createForSession(Session session, String purpose) {
 
 ---
 
-## 9. Desktop / Web UI
+## 9. Desktop / web UI
 
-Settings-Seite im Client, gruppiert nach Bereich:
+Settings page in the client, grouped by area:
 
 ```
 Settings
@@ -622,23 +622,23 @@ Settings
     ├── Brain Linker:      [✓]                       (tenant)
     └── Auto-continue:     [ ]                       (account)
 
-(source) zeigt woher der Wert kommt — hover für Details
+(source) shows where the value comes from — hover for details
 ```
 
 ---
 
-## 10. Zusammenfassung
+## 10. Summary
 
 ```
-Alles ist ein Setting.
-Settings haben Typen: string, int, double, boolean — plus die Schutzklassen hidden und password.
-Beide verschlüsselten Typen werden verschlüsselt gespeichert und nie im Klartext zurückgegeben.
-Nur hidden ist über eine {{secret:…}}-Referenz auflösbar; password liest nur Server-Code.
-Settings leben auf Scope-Ebenen: Tenant → Team → Projekt → Account → Think-Process.
-Niedrigere Ebene überschreibt höhere.
-Ein System, ein Codepfad, ein API.
+Everything is a setting.
+Settings have types: string, int, double, boolean — plus the protection classes hidden and password.
+Both encrypted types are stored encrypted and never returned in plaintext.
+Only hidden is resolvable via a {{secret:…}} reference; password is read only by server code.
+Settings live on scope levels: tenant → team → project → account → think process.
+A lower level overrides a higher one.
+One system, one code path, one API.
 ```
 
 ---
 
-*Siehe auch: identity-credentials | [llm-resource-management](llm-resource-management.md) | [architecture-scopes-clients](architecture-scopes-clients.md)*
+*See also: identity-credentials | [llm-resource-management](llm-resource-management.md) | [architecture-scopes-clients](architecture-scopes-clients.md)*
