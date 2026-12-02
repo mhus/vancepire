@@ -1,164 +1,164 @@
 # Vancetope — Ursahooks
 
-> **Stand Vancepire:** Es gibt genau einen Server-Prozess und keine Anzahl-Quotas für Hooks. Weiterleitung zwischen Pods beschreibt Vancetope.
+> **State in Vancepire:** There is exactly one server process and no count quotas for hooks. Forwarding between pods describes Vancetope.
 
-> **Ursahooks** sind projektspezifische, lifecycle-event-getriebene Trigger.
-> Sie sind konzeptuell dasselbe wie Scheduler und Events — nur mit
-> einem Brain-internen Anlass (Process abgeschlossen, Inbox-Item
-> erzeugt, Insight gespeichert, …) statt mit Zeit (Scheduler) oder
-> HTTP (Event). Sie liegen als YAML-Dokumente unter
-> `_vance/hooks/<event>/<name>.yaml` im Document-Layer und feuern eine
+> **Ursahooks** are project-specific, lifecycle-event-driven triggers.
+> Conceptually they are the same as schedulers and events — only with
+> a brain-internal occasion (process completed, inbox item
+> created, insight saved, …) instead of time (scheduler) or
+> HTTP (event). They lie as YAML documents under
+> `_vance/hooks/<event>/<name>.yaml` in the document layer and fire a
 > [`TriggerAction`](trigger-actions.md) (`recipe:` / `script:` /
-> `workflow:`) durch den zentralen `ActionExecutorRegistry`.
+> `workflow:`) through the central `ActionExecutorRegistry`.
 >
-> Ursahook-Läufe landen im generischen Event-Log (siehe
-> [scheduler §7](scheduler.md)) mit `source = hook:<event>:<name>`.
+> Ursahook runs land in the generic event log (see
+> [scheduler §7](scheduler.md)) with `source = hook:<event>:<name>`.
 >
-> Siehe auch: [trigger-actions](trigger-actions.md) | [scheduler](scheduler.md) | [events](events.md) | [script-engine](script-engine.md) | [recipes](recipes.md) | [user-interaction](user-interaction.md) | [knowledge-graph](knowledge-graph.md) | [integrations-external-systems](integrations-external-systems.md)
+> See also: [trigger-actions](trigger-actions.md) | [scheduler](scheduler.md) | [events](events.md) | [script-engine](script-engine.md) | [recipes](recipes.md) | [user-interaction](user-interaction.md) | [knowledge-graph](knowledge-graph.md) | [integrations-external-systems](integrations-external-systems.md)
 
 ---
 
-## 1. Begriffe und Abgrenzung
+## 1. Terms and delineation
 
-| Begriff | Was es ist |
+| Term | What it is |
 |---|---|
-| **Lifecycle-Event** | Ein im `UrsaHookEventName` registrierter Brain-internen Punkt (z.B. `insight.saved`, `process.completed`). Statisch katalogisiert, nicht user-definierbar. |
-| **Ursahook-Doc** | YAML-Document unter `_vance/hooks/<event>/<name>.yaml` im Projekt oder `_tenant`. Dateiname (ohne `.yaml`) ist der Ursahook-Name innerhalb des Events. |
-| **UrsaHookDispatcher** | Spring-Bean in `vance-brain`, der ein gefeuertes Lifecycle-Event auf alle aktiven Ursahooks fanned-out und pro Ursahook `actionExecutorRegistry.execute(action, ctx, TriggerKind.HOOK)` aufruft. |
-| **Ursahook-Action** | Die `TriggerAction` aus dem Ursahook-YAML — eine von drei Variants (`Recipe`, `Script`, `Workflow`). Dispatcher reicht sie unverändert an die Action-Executor-Pipeline. |
+| **Lifecycle event** | A brain-internal point registered in `UrsaHookEventName` (e.g. `insight.saved`, `process.completed`). Statically cataloged, not user-definable. |
+| **Ursahook doc** | YAML document under `_vance/hooks/<event>/<name>.yaml` in the project or `_tenant`. The file name (without `.yaml`) is the Ursahook name within the event. |
+| **UrsaHookDispatcher** | Spring bean in `vance-brain` that fans a fired lifecycle event out to all active Ursahooks and calls `actionExecutorRegistry.execute(action, ctx, TriggerKind.HOOK)` per Ursahook. |
+| **Ursahook action** | The `TriggerAction` from the Ursahook YAML — one of three variants (`Recipe`, `Script`, `Workflow`). The dispatcher passes it unchanged into the action executor pipeline. |
 
-**Verhältnis zu anderen Trigger-Quellen:**
+**Relation to other trigger sources:**
 
-| Trigger | Anlass | Pro Anlass eine YAML mit einer `TriggerAction` |
+| Trigger | Occasion | Per occasion one YAML with one `TriggerAction` |
 |---|---|---|
-| **Scheduler** | Cron / Einmal-Datum | `_vance/scheduler/<name>.yaml` |
-| **Event** | Inbound-HTTP (`POST /brain/.../event/...`) | `_vance/events/<name>.yaml` |
-| **Ursahook** | Brain-internes Lifecycle-Event | `_vance/hooks/<event>/<name>.yaml` |
+| **Scheduler** | Cron / one-time date | `_vance/scheduler/<name>.yaml` |
+| **Event** | Inbound HTTP (`POST /brain/.../event/...`) | `_vance/events/<name>.yaml` |
+| **Ursahook** | Brain-internal lifecycle event | `_vance/hooks/<event>/<name>.yaml` |
 
-Alle drei nutzen denselben `TriggerAction`-Vertrag und denselben
-`ActionExecutorRegistry`. Ursahooks sind nicht mehr eine Sonderform mit
-eigener Side-Effect-Surface; sie sind eine vollwertige Trigger-Quelle.
-Insbesondere dürfen Ursahooks **alle drei Action-Variants** feuern —
-inkl. `recipe:`, was einen ThinkProcess spawnt. Die alte
-"Ursahooks-dürfen-nicht-spawnen"-Regel ist mit der Pipeline-Vereinheitlichung
-entfallen; sandbox-seitig regelt der `TRIGGER_SCOPED`-Modus, was Scripts
-innerhalb eines Ursahook-Triggers dürfen (siehe [trigger-actions §8](trigger-actions.md)).
+All three use the same `TriggerAction` contract and the same
+`ActionExecutorRegistry`. Ursahooks are no longer a special form with
+their own side-effect surface; they are a full trigger source.
+In particular Ursahooks may fire **all three action variants** —
+incl. `recipe:`, which spawns a ThinkProcess. The old
+"Ursahooks-may-not-spawn" rule lapsed with the pipeline unification;
+on the sandbox side the `TRIGGER_SCOPED` mode regulates what scripts
+inside an Ursahook trigger may do (see [trigger-actions §8](trigger-actions.md)).
 
 ---
 
-## 2. Storage-Layout & Cascade
+## 2. Storage layout & cascade
 
 ```
-<project>/_vance/hooks/<event>/<name>.yaml      → Project-Ursahook
-_vance/hooks/<event>/<name>.yaml                → Tenant-Ursahook (gilt für alle Projekte des Tenants)
+<project>/_vance/hooks/<event>/<name>.yaml      → project Ursahook
+_vance/hooks/<event>/<name>.yaml                → tenant Ursahook (applies to all projects of the tenant)
 ```
 
-**Lookup** für ein gefeuertes Event in einem konkreten Projekt:
+**Lookup** for a fired event in a concrete project:
 
 ```
 load(tenantId, projectId, event) → List<UrsaHookDef> :=
   documentService.listByPrefixCascade(tenantId, projectId, "_vance/hooks/" + event + "/")
-    1. Project-Layer   → source = PROJECT
-    2. _tenant-Layer    → source = TENANT
+    1. Project layer   → source = PROJECT
+    2. _tenant layer    → source = TENANT
 ```
 
-**Merge per Ursahook-Name:** Project-Ursahook ersetzt Tenant-Ursahook gleichen Namens vollständig (kein Feld-Merge). Tenant-Ursahooks ohne gleichnamigen Project-Override sind in allen Projekten des Tenants aktiv. Die Reihenfolge der Ausführung pro Event ist **nicht spezifiziert** — Ursahooks sind unabhängig und dürfen sich nicht aufeinander verlassen.
+**Merge per Ursahook name:** a project Ursahook replaces a tenant Ursahook of the same name completely (no field merge). Tenant Ursahooks without a same-named project override are active in all projects of the tenant. The order of execution per event is **not specified** — Ursahooks are independent and must not rely on each other.
 
-**Resource-Layer-Defaults gibt es nicht.** Bundled-Ursahooks ergeben keinen Sinn — kein Vancetope-Default soll an externe Systeme schreiben. Wer Standard-Ursahooks für ein Projekt-Bootstrap will, liefert sie über ein Kit aus (siehe [kits](kits.md) — Ursahook-Files sind Documents und werden vom Kit-Apply mitgezogen).
+**There are no resource-layer defaults.** Bundled Ursahooks make no sense — no Vancetope default should write to external systems. Whoever wants standard Ursahooks for a project bootstrap delivers them via a kit (see [kits](kits.md) — Ursahook files are documents and are pulled along by the kit apply).
 
 ---
 
-## 3. Event-Katalog (v1)
+## 3. Event catalog (v1)
 
-Der Katalog ist als Enum `UrsaHookEventName` in `vance-api` zentralisiert; der Pfad-Schlüssel ist die Wire-Form (z.B. `process.completed`). Neue Events kommen nur per Spec-Erweiterung dazu. Pro Event ist das Payload-Schema des `event`-Objects festgelegt.
+The catalog is centralized as the enum `UrsaHookEventName` in `vance-api`; the path key is the wire form (e.g. `process.completed`). New events come only by spec extension. Per event the payload schema of the `event` object is fixed.
 
-| Event | Status | Wann es feuert | Payload-Highlights |
+| Event | Status | When it fires | Payload highlights |
 |---|---|---|---|
-| `process.completed` | **active** | `ThinkProcessStatusChangedEvent` mit `closeReason = DONE` | `event.process.{id, name, title, sessionId, engine, recipe, closeReason, status, parentProcessId}` |
-| `process.failed` | **active** | Status-Change mit `closeReason ∈ {STALE, STOPPED, AUTO_CLOSE, ARCHIVED, USER_DELETE, ABANDONED}` | wie oben |
-| `inbox.item.created` | **active** | `MaximegalonCreatedEvent` (jedes `MaximegalonService.create(...)`) | `event.item.{id, type, title, body, criticality, tags, requiresAction, recipientUserId, originatorUserId, processId?, sessionId?}` |
-| `session.suspended` | **reserved** — Dokumente werden akzeptiert, Ursahook feuert nicht. Kein Spring-Event in `SessionService.suspend(...)` (v2). | — | `event.session.{id, name, projectId, reason}` (geplant) |
-| `session.resumed` | **reserved** — wie oben für `SessionService.resume(...)`. | — | `event.session.{id, name, projectId}` (geplant) |
-| `insight.saved` | **reserved** — Knowledge-Graph-Service-Layer existiert noch nicht. | — | `event.insight.{name, title, body, scope, tags, sourceProcessId}` (geplant) |
-| `relation.created` | **reserved** — wie oben für Relations. | — | `event.relation.{from, to, type, label, weight}` (geplant) |
+| `process.completed` | **active** | `ThinkProcessStatusChangedEvent` with `closeReason = DONE` | `event.process.{id, name, title, sessionId, engine, recipe, closeReason, status, parentProcessId}` |
+| `process.failed` | **active** | Status change with `closeReason ∈ {STALE, STOPPED, AUTO_CLOSE, ARCHIVED, USER_DELETE, ABANDONED}` | as above |
+| `inbox.item.created` | **active** | `MaximegalonCreatedEvent` (every `MaximegalonService.create(...)`) | `event.item.{id, type, title, body, criticality, tags, requiresAction, recipientUserId, originatorUserId, processId?, sessionId?}` |
+| `session.suspended` | **reserved** — documents are accepted, the Ursahook does not fire. No Spring event in `SessionService.suspend(...)` (v2). | — | `event.session.{id, name, projectId, reason}` (planned) |
+| `session.resumed` | **reserved** — as above for `SessionService.resume(...)`. | — | `event.session.{id, name, projectId}` (planned) |
+| `insight.saved` | **reserved** — the knowledge graph service layer does not exist yet. | — | `event.insight.{name, title, body, scope, tags, sourceProcessId}` (planned) |
+| `relation.created` | **reserved** — as above for relations. | — | `event.relation.{from, to, type, label, weight}` (planned) |
 
-**Reserved-Events** sind im Enum eingetragen und durch alle Cascade-/Validierungspfade tragfähig — ein Ursahook-Dokument unter `_vance/hooks/session.suspended/...` lädt sauber. Sobald der jeweilige Domain-Service einen `UrsaHookFireableEvent` publisht, feuert der Ursahook ohne Code-Änderung an der Ursahook-Schicht.
+**Reserved events** are entered in the enum and carried by all cascade/validation paths — an Ursahook document under `_vance/hooks/session.suspended/...` loads cleanly. As soon as the respective domain service publishes an `UrsaHookFireableEvent`, the Ursahook fires without a code change in the Ursahook layer.
 
-**Was kein Event ist (v1):** Tool-Calls (`tool.before`/`tool.after`), LLM-Calls, Engine-Lifecycle-Schritte, User-Login, Document-Save. Begründung: Outbound für diese Punkte ist heute noch nicht klar gefordert, und `tool.before` wäre ein **Inbound-Ursahook** (entscheidet, ob ein Aufruf passiert) — das ist explizit v2-Thema (siehe §11).
+**What is no event (v1):** tool calls (`tool.before`/`tool.after`), LLM calls, engine lifecycle steps, user login, document save. Rationale: outbound for these points is not clearly demanded today, and `tool.before` would be an **inbound Ursahook** (decides whether a call happens) — that is explicitly a v2 topic (see §11).
 
-> **Kein `document.*`-Change-Hook — bewusste, dauerhafte Entscheidung (2026-06-29).**
-> Ein Hook, der auf Document-Writes (`document.created` / `document.updated`)
-> feuert, wird **nicht** eingeführt. Er würde **Flip-Flop-Kaskaden** ermöglichen:
-> ein Write triggert einen Hook → dessen Action (Script/Recipe) schreibt ein
-> anderes Document → das triggert wieder einen Hook → … (ggf. mit LLM dazwischen,
-> sodass der Output nie byte-identisch konvergiert und auch ein
-> Content-Hash-Short-Circuit nicht greift). Ein geeigneter Gegenmechanismus
-> (ein durch die Kette getragener „Stack-Trace" / Cascade-Guard, der die Tiefe
-> und Flip-Flops erkennt und abbricht) lässt sich **nicht praktikabel** umsetzen:
-> Der Kontext müsste fail-closed durch **jeden** Träger reisen — Recipe-Spawn,
-> Script (JS in-JVM **und** Python-Subprocess), Workflow-Run, Inbox-Item und das
-> Document-Event selbst (inkl. cross-pod). Jeder nicht abgedeckte Träger ist ein
-> Loch, durch das eine ungebremste Kaskade entweicht; ein Netz mit Löchern ist
-> keins. Analyse und verworfene Optionen: [`planning/rejected/ursa-cascade-guard.md`](../planning/rejected/ursa-cascade-guard.md).
-> Wer dynamische, abgeleitete Document-Updates braucht, baut sie **explizit
-> terminierend** in eine Engine/ein Script (deterministischer DAG, der selbst
-> entscheidet wann Schluss ist) — nicht über eine selbst-triggernde Hook-Kette.
-> Das konkrete Muster dafür ist das Application-Refresh-Modell: getriggerte,
-> endliche Umformung per Click (`app_rebuild`) oder einmaligem Save-Trigger —
-> siehe `doc-kind-application` §1 „Aktualisierung ist
-> getriggert, nicht kaskadierend".
+> **No `document.*` change hook — a deliberate, permanent decision (2026-06-29).**
+> A hook that fires on document writes (`document.created` / `document.updated`)
+> will **not** be introduced. It would enable **flip-flop cascades**:
+> a write triggers a hook → its action (script/recipe) writes another
+> document → that triggers a hook again → … (possibly with an LLM in between,
+> so that the output never converges byte-identically and even a
+> content-hash short circuit does not apply). A suitable counter-mechanism
+> (a "stack trace" / cascade guard carried through the chain that recognizes depth
+> and flip-flops and aborts) **cannot be implemented practically**:
+> the context would have to travel fail-closed through **every** carrier — recipe spawn,
+> script (JS in-JVM **and** Python subprocess), workflow run, inbox item and the
+> document event itself (incl. cross-pod). Every uncovered carrier is a
+> hole through which an unbraked cascade escapes; a net with holes is
+> none. Analysis and rejected options: [`planning/rejected/ursa-cascade-guard.md`](../planning/rejected/ursa-cascade-guard.md).
+> Whoever needs dynamic, derived document updates builds them **explicitly
+> terminating** into an engine/a script (a deterministic DAG that itself
+> decides when it is over) — not via a self-triggering hook chain.
+> The concrete pattern for that is the application refresh model: triggered,
+> finite transformation per click (`app_rebuild`) or a one-time save trigger —
+> see `doc-kind-application` §1 "Refresh is
+> triggered, not cascading".
 
-**Sync vs. Async:** Alle v1-Events feuern **asynchron** über `ApplicationEventPublisher` → `@EventListener @Async`-Listener des Dispatchers. Es gibt in v1 keinen synchronen Event-Pfad; Domain-Operationen blockieren nie auf Ursahook-Ende.
+**Sync vs. async:** All v1 events fire **asynchronously** via `ApplicationEventPublisher` → `@EventListener @Async` listener of the dispatcher. There is no synchronous event path in v1; domain operations never block on the end of an Ursahook.
 
 ---
 
-## 4. Ursahook-Definition
+## 4. Ursahook definition
 
-Eine YAML-Datei pro Ursahook. Das Action-Schema ist identisch zu Scheduler
-und Event — siehe [`specification/trigger-actions.md`](trigger-actions.md)
-für die vollständige Variante-Beschreibung. Genau eine der drei
-Action-Variants ist auf Top-Level gesetzt: `recipe:`, `script:` oder
+One YAML file per Ursahook. The action schema is identical to scheduler
+and event — see [`specification/trigger-actions.md`](trigger-actions.md)
+for the complete variant description. Exactly one of the three
+action variants is set at top level: `recipe:`, `script:` or
 `workflow:`.
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| `recipe` / `script` / `workflow` | — | **genau eines** | Die `TriggerAction`-Variante (Disjunktion erzwungen) |
-| `params` | `Map<String,Object>` | nein | An den Executor durchgereicht. Der Dispatcher merged das Event-Payload zusätzlich unter `params.event` |
-| `initialMessage` | `String` | nur `recipe:` | Erste USER-Message für den gespawnten ThinkProcess |
-| `runAs` | `String` | nein | User-Identität. Default: `createdByUserId` des Ursahook-Documents |
-| `enabled` | `boolean` | default `true` | Pausieren ohne Löschen |
-| `description` | `String` | empfohlen | Eine Zeile — UI, `hook_list` |
-| `timeout` | `Duration` | default `5s` | Pro-Ursahook-Wallclock-Ceiling (max. 30s). Pro Action gilt zusätzlich das action-spezifische Timeout (z.B. `script.timeoutSeconds`) |
-| `rateLimit` | `{ perMinute: N }` | default `vance.hooks.rate-limit-per-minute` (`60`) | Token-Bucket pro Ursahook, gleiche Form wie bei [Events](events.md); `0` = aus. Überlauf → Lauf übersprungen (§7.1) |
-| `maxConcurrent` | `int` | default `vance.hooks.max-concurrent` (`4`) | Läufe dieses Ursahooks gleichzeitig in Arbeit (laufend oder eingereiht); `0` = aus. Überlauf → Lauf übersprungen (§7.1) |
-| `tags` | `List<String>` | nein | Frei für Discovery |
+| `recipe` / `script` / `workflow` | — | **exactly one** | The `TriggerAction` variant (disjunction enforced) |
+| `params` | `Map<String,Object>` | no | Passed through to the executor. The dispatcher additionally merges the event payload under `params.event` |
+| `initialMessage` | `String` | `recipe:` only | First USER message for the spawned ThinkProcess |
+| `runAs` | `String` | no | User identity. Default: `createdByUserId` of the Ursahook document |
+| `enabled` | `boolean` | default `true` | Pause without deleting |
+| `description` | `String` | recommended | One line — UI, `hook_list` |
+| `timeout` | `Duration` | default `5s` | Per-Ursahook wall-clock ceiling (max. 30s). Per action the action-specific timeout additionally applies (e.g. `script.timeoutSeconds`) |
+| `rateLimit` | `{ perMinute: N }` | default `vance.hooks.rate-limit-per-minute` (`60`) | Token bucket per Ursahook, same form as for [events](events.md); `0` = off. Overflow → run skipped (§7.1) |
+| `maxConcurrent` | `int` | default `vance.hooks.max-concurrent` (`4`) | Runs of this Ursahook in progress at the same time (running or queued); `0` = off. Overflow → run skipped (§7.1) |
+| `tags` | `List<String>` | no | Free for discovery |
 
-### 4.1 Beispiel — Recipe-Ursahook
+### 4.1 Example — recipe Ursahook
 
-Spawnt einen Process via Recipe, wenn ein Process abschließt:
+Spawns a process via recipe when a process completes:
 
 ```yaml
 # _vance/hooks/process.completed/triage-notes.yaml
 
 enabled: true
-description: Triage notes für abgeschlossene Analyze-Runs
+description: Triage notes for completed analyze runs
 recipe: notes-triage
 params:
   parentProcessId: "${event.process.id}"
-initialMessage: "Bitte triage die Notes des Parent-Process."
+initialMessage: "Please triage the notes of the parent process."
 ```
 
-### 4.2 Beispiel — Script-Ursahook
+### 4.2 Example — script Ursahook
 
-Führt ein Document-Script aus, wenn ein Inbox-Item erzeugt wird. Das
-Script läuft im `TRIGGER_SCOPED`-Sandbox-Modus (Read-Tools erlaubt,
-Spawn-Tools blockiert) — Details in
+Executes a document script when an inbox item is created. The
+script runs in `TRIGGER_SCOPED` sandbox mode (read tools allowed,
+spawn tools blocked) — details in
 [trigger-actions §8](trigger-actions.md):
 
 ```yaml
 # _vance/hooks/inbox.item.created/classify-sales-relevance.yaml
 
-description: Klassifiziert Inbox-Items via LightLlm und taggt sie
+description: Classifies inbox items via LightLlm and tags them
 script:
   source: document
   path: scripts/triage-inbox.js
@@ -167,7 +167,7 @@ script:
 
 ```javascript
 // scripts/triage-inbox.js
-const e = vance.params.event;       // Lifecycle-Event-Payload
+const e = vance.params.event;       // lifecycle event payload
 const verdict = vance.lightllm.call({
   recipe: "inbox-triage",
   vars: { title: e.item.title, body: e.item.body }
@@ -177,128 +177,128 @@ if (verdict.relevance === "high") {
 }
 ```
 
-### 4.3 Beispiel — Workflow-Ursahook
+### 4.3 Example — workflow Ursahook
 
-Startet einen Magrathea-Workflow, wenn ein Process abschließt:
+Starts a Magrathea workflow when a process completes:
 
 ```yaml
 # _vance/hooks/process.completed/post-process.yaml
 
-description: Trigger der Nachbearbeitungs-Pipeline
+description: Trigger of the post-processing pipeline
 workflow: post-process-pipeline
 params:
   sourceProcessId: "${event.process.id}"
 ```
 
-### 4.4 Event-Payload-Binding
+### 4.4 Event payload binding
 
-Der `UrsaHookDispatcher` merged das Lifecycle-Event-Payload unter dem Key
-`event` in `params`. So sehen die drei Action-Variants es:
+The `UrsaHookDispatcher` merges the lifecycle event payload under the key
+`event` into `params`. This is how the three action variants see it:
 
-| Action | Wo das Payload auftaucht |
+| Action | Where the payload appears |
 |---|---|
-| `recipe:` | Recipe-`params.event` — verfügbar im gerenderten Prompt, in Engine-Param-Pebble-Templates |
-| `script:` | `vance.params.event` im Script |
-| `workflow:` | Magrathea-Workflow-Initial-State (`state.event`) |
+| `recipe:` | Recipe `params.event` — available in the rendered prompt, in engine param Pebble templates |
+| `script:` | `vance.params.event` in the script |
+| `workflow:` | Magrathea workflow initial state (`state.event`) |
 
-Mehr zur Action-Sandbox und der `VanceScriptApi`-Surface in
-[script-engine](script-engine.md) und
+More on the action sandbox and the `VanceScriptApi` surface in
+[script-engine](script-engine.md) and
 [trigger-actions §8](trigger-actions.md).
 
 ---
 
-## 5. Trigger-Pfad
+## 5. Trigger path
 
 ```
-1. Domain-Service / Lifecycle-Listener publisht UrsaHookFireableEvent
-   (Spring ApplicationEvent — siehe UrsaHookProcessLifecycleListener,
+1. A domain service / lifecycle listener publishes UrsaHookFireableEvent
+   (Spring ApplicationEvent — see UrsaHookProcessLifecycleListener,
    UrsaHookInboxLifecycleListener).
 
 2. UrsaHookDispatcher.onHookFireable(event) — @EventListener @Async.
-   Pro Event-Tick eine eigene Korrelations-ID je Ursahook.
+   Per event tick a correlation ID of its own per Ursahook.
 
 3. dispatch(event):
    a. defs = hookRegistry.hooksFor(tenantId, projectId, event)
-   b. für jedes enabled-Doc parallel (Bounded Pool, default 4):
-        - Event-Log: TRIGGERED mit source="hook:<event>:<name>",
+   b. for every enabled doc in parallel (bounded pool, default 4):
+        - Event log: TRIGGERED with source="hook:<event>:<name>",
           payload={actionType: recipe|script|workflow, description}
-        - action = def.action() mit eingefügtem params.event = event.payload()
+        - action = def.action() with inserted params.event = event.payload()
         - ctx = TriggerContext(tenant, project, runAs/createdBy,
                                correlationId, sourceTag="hook:<event>:<name>")
         - result = actionExecutorRegistry.execute(action, ctx, TriggerKind.HOOK)
-        - Event-Log: COMPLETED (für SCHEDULED|SUCCESS) | FAILED + durationMs
+        - Event log: COMPLETED (for SCHEDULED|SUCCESS) | FAILED + durationMs
           + spawnedId? + output?
 ```
 
-**Keine Retries** auf Ursahook-Ebene. Wer Retries braucht, baut sie ins
-Script (mit eigenem Budget innerhalb des `timeout`) oder konfiguriert
-sie im Workflow-Action (Magrathea-`catch:`).
+**No retries** at the Ursahook level. Whoever needs retries builds them into the
+script (with their own budget inside the `timeout`) or configures
+them in the workflow action (Magrathea `catch:`).
 
-**Keine Cross-Ursahook-Reihenfolge.** Ursahooks dürfen nicht voneinander
-abhängen. Pro Event laufen alle matching-Ursahooks parallel.
+**No cross-Ursahook order.** Ursahooks must not depend on each other.
+Per event all matching Ursahooks run in parallel.
 
-**Spawn-Aktionen sind erlaubt.** Anders als in der Pre-Unification-Spec
-darf ein `recipe:`-Ursahook einen ThinkProcess spawnen. Sandbox-Constraints
-für `script:`-Ursahooks (welche Tools dürfen aufgerufen werden) liegen
-einheitlich im `TRIGGER_SCOPED`-Modus aus
+**Spawn actions are allowed.** Unlike the pre-unification spec,
+a `recipe:` Ursahook may spawn a ThinkProcess. Sandbox constraints
+for `script:` Ursahooks (which tools may be called) lie
+uniformly in the `TRIGGER_SCOPED` mode from
 [trigger-actions §8](trigger-actions.md).
-- **Kein WebSocket-Versand.** Ursahooks sind nicht Teil des Client-Protokolls.
-- **Kein Pebble-Templating im JS-Ursahook.** Nur LLM-Ursahooks rendern Templates (für den Prompt) — JS hat die volle Sprache, das reicht.
+- **No WebSocket dispatch.** Ursahooks are not part of the client protocol.
+- **No Pebble templating in the JS Ursahook.** Only LLM Ursahooks render templates (for the prompt) — JS has the full language, that suffices.
 
 ---
 
-## 7. Sandbox & Resource-Limits
+## 7. Sandbox & resource limits
 
-Ursahooks teilen sich die Action-Sandbox aus
-[trigger-actions §8](trigger-actions.md). Für `script:`-Ursahooks gilt der
-`TRIGGER_SCOPED`-Scope: voller `VanceScriptApi` mit Read-Tools und
-sicheren Write-Tools, **alle `@SpawnTool`-Markierten Tools werden vom
-`ScriptToolsApi`-Filter blockiert** (`process_spawn`,
-`scheduler_*`, `event_*`, `hook_*`). Spawn passiert in Ursahooks daher nur
-explizit via `recipe:`- oder `workflow:`-Action, nicht aus
-Script-Action heraus.
+Ursahooks share the action sandbox from
+[trigger-actions §8](trigger-actions.md). For `script:` Ursahooks the
+`TRIGGER_SCOPED` scope applies: full `VanceScriptApi` with read tools and
+safe write tools, **all `@SpawnTool`-marked tools are blocked by the
+`ScriptToolsApi` filter** (`process_spawn`,
+`scheduler_*`, `event_*`, `hook_*`). Spawning in Ursahooks therefore happens only
+explicitly via a `recipe:` or `workflow:` action, not from within a
+script action.
 
-- GraalJS, `HostAccess` mit Allow-List (`@HostAccess.Export` auf
+- GraalJS, `HostAccess` with allow list (`@HostAccess.Export` on
   `VanceScriptApi`).
 - `IOAccess.NONE`, `allowNativeAccess=false`, `allowCreateThread=false`,
   `allowHostClassLoading=false`.
-- `ResourceLimits.statementLimit` aus Setting `vance.hooks.statementLimit`
-  (default 200 000 — kleiner als der reguläre Script-Limit, weil
-  Ursahooks tight bleiben sollen).
-- Wall-Clock-Timeout aus dem Ursahook-Doc (`timeout`) plus optional
-  `script.timeoutSeconds`. Hart via `ctx.close(true)`.
-- Frischer Context pro Run, kein Cross-Run-Leak.
+- `ResourceLimits.statementLimit` from setting `vance.hooks.statementLimit`
+  (default 200,000 — smaller than the regular script limit, because
+  Ursahooks should stay tight).
+- Wall-clock timeout from the Ursahook doc (`timeout`) plus optionally
+  `script.timeoutSeconds`. Hard via `ctx.close(true)`.
+- Fresh context per run, no cross-run leak.
 
-LLM-Aufrufe innerhalb eines Ursahook-Scripts laufen über
-`vance.lightllm.call(...)` (siehe [light-llm-service](light-llm-service.md))
-oder werden vom gespawnten Process / Workflow erledigt. Es gibt keinen
-hook-eigenen LLM-Runner mehr.
+LLM calls within an Ursahook script run via
+`vance.lightllm.call(...)` (see [light-llm-service](light-llm-service.md))
+or are done by the spawned process / workflow. There is no
+hook-own LLM runner any more.
 
-### 7.1 Rate und Parallelität pro Ursahook
+### 7.1 Rate and parallelism per Ursahook
 
-Ein Ursahook feuert aus dem Brain heraus: kein Aufrufer taktet ihn, ein häufiges Lifecycle-Event lässt ihn häufig laufen. Jeder Ursahook trägt darum zwei Grenzen neben dem Timeout (§4):
+An Ursahook fires from within the brain: no caller clocks it, a frequent lifecycle event makes it run frequently. Every Ursahook therefore carries two limits next to the timeout (§4):
 
-- **Rate** — ein Token-Bucket pro Ursahook (`rateLimit.perMinute`): bis zu `perMinute` Läufe auf einmal, danach füllt er sich mit dieser Rate. Dieselbe Klasse (`UrsaRateLimiter`) wie beim Event-Endpoint.
-- **Parallelität** — höchstens `maxConcurrent` Läufe desselben Ursahooks gleichzeitig in Arbeit, **eingereihte mitgezählt** (der Runner-Pool hat eine unbegrenzte Warteschlange; ohne diese Grenze wüchse sie mit einem langsamen Ursahook ohne Ende).
+- **Rate** — a token bucket per Ursahook (`rateLimit.perMinute`): up to `perMinute` runs at once, after that it refills at this rate. The same class (`UrsaRateLimiter`) as for the event endpoint.
+- **Parallelism** — at most `maxConcurrent` runs of the same Ursahook in progress at the same time, **queued ones counted** (the runner pool has an unbounded queue; without this limit it would grow endlessly with a slow Ursahook).
 
-Beides gilt pro `(Tenant, Projekt, Ursahook)`, liegt im Speicher und ist pro Pod — ein Projekt feuert auf dem Pod, der es hält, dort ist es exakt. Nach einem Neustart oder Handover starten die Buckets voll (ein Burst, sonst nichts). Der Check passiert **vor** allem anderen — keine Session, kein Param-Merge —, ein abgewiesener Lauf kostet also kaum etwas.
+Both apply per `(tenant, project, Ursahook)`, lie in memory and are per pod — a project fires on the pod that holds it, there it is exact. After a restart or handover the buckets start full (a burst, nothing else). The check happens **before** everything else — no session, no param merge —, so a rejected run costs hardly anything.
 
-**Überlauf = überspringen, nie einreihen.** Ein Queue verschöbe die Last nur und wüchse hinter einem Ursahook, der sich selbst füttert, endlos. Der übersprungene Lauf ist **verloren** (kein Retry, keine Dead-Letter-Queue, §12). Sichtbar bleibt er trotzdem: pro Ursahook und Stunde erscheint **eine** Zeile im [Aktivitäts-Feed](megadodo-system.md) (`outcome=skipped`, Severity WARN) mit dem Grund und der Zahl der Läufe, für die sie steht — der erste Skip meldet sofort, weitere werden gezählt und vom nächsten Eintrag getragen.
+**Overflow = skip, never queue.** A queue would only shift the load and would grow endlessly behind an Ursahook that feeds itself. The skipped run is **lost** (no retry, no dead-letter queue, §12). It stays visible nevertheless: per Ursahook and hour **one** line appears in the [activity feed](megadodo-system.md) (`outcome=skipped`, severity WARN) with the reason and the number of runs it stands for — the first skip reports immediately, further ones are counted and carried by the next entry.
 
-Beides ist die eine Hälfte der Last-Rechnung: **Maximallast = Zahl aktiver Ursahooks × Grenze pro Ursahook.** Die Zahl der Ursahooks pro Projekt begrenzt `ursa.quota.hook.maxActive` im `_tenant` (Setting-Form `ursa-quota`; leer oder `0` = unbegrenzt): ein Ursahook über der Grenze behält `enabled: true`, **läuft aber nicht** — die ältesten bleiben aktiv, das Dokument wird nie verändert, der Skip erscheint als gedrosselte Feed-Zeile. Gezählt werden nur Projekt-Ursahooks, keine aus `_tenant`; die Grenze gilt über alle Ereignisse zusammen. Einzelheiten: [trigger-actions §10](trigger-actions.md). Was ein Lauf kostet (ein `recipe:` spawnt einen Prozess), regeln die LLM-Kostenbudgets, nicht diese Grenzen.
+Both are one half of the load calculation: **maximum load = number of active Ursahooks × limit per Ursahook.** The number of Ursahooks per project is bounded by `ursa.quota.hook.maxActive` in `_tenant` (setting form `ursa-quota`; empty or `0` = unlimited): an Ursahook above the limit keeps `enabled: true`, **but does not run** — the oldest stay active, the document is never changed, the skip appears as a throttled feed line. Only project Ursahooks are counted, none from `_tenant`; the limit applies across all events together. Details: [trigger-actions §10](trigger-actions.md). What a run costs (a `recipe:` spawns a process) is regulated by the LLM cost budgets, not these limits.
 
 ---
 
-## 8. Event-Log-Integration
+## 8. Event log integration
 
-Ursahook-Runs nutzen das generische Event-Log aus [scheduler §7](scheduler.md):
+Ursahook runs use the generic event log from [scheduler §7](scheduler.md):
 
 ```
 EventLogDocument {
-  source        = "hook:<event>:<hookName>"   // z.B. "hook:process.completed:notify-slack"
+  source        = "hook:<event>:<hookName>"   // e.g. "hook:process.completed:notify-slack"
   type          ∈ { TRIGGERED, COMPLETED, FAILED }
-  correlationId = pro Ursahook-Run eindeutig ("hook_<uuid>")
-  payload       = type-spezifisch:
+  correlationId = unique per Ursahook run ("hook_<uuid>")
+  payload       = type-specific:
                     TRIGGERED → { actionType: "recipe"|"script"|"workflow",
                                   description?: <hook-description> }
                     COMPLETED → { durationMs, spawnedId?, output? }
@@ -306,121 +306,121 @@ EventLogDocument {
 }
 ```
 
-`spawnedId` ist gesetzt, wenn die Action einen Process oder
-Workflow-Run angestoßen hat (Recipe- / Workflow-Variante). `output`
-trägt die strukturierte Antwort eines `script:`-Ursahooks bzw. den
-Soft-Result einer Recipe-Action (z.B. `already_exists`). Detail-Schema
-siehe [trigger-actions §5](trigger-actions.md).
+`spawnedId` is set if the action kicked off a process or
+workflow run (recipe / workflow variant). `output`
+carries the structured answer of a `script:` Ursahook or the
+soft result of a recipe action (e.g. `already_exists`). Detail schema
+see [trigger-actions §5](trigger-actions.md).
 
-`correlationId` verknüpft `TRIGGERED` und den terminalen `COMPLETED`/`FAILED` eines Runs — der UI-Run-Detail kann beide Zeilen kombinieren. Ein explizites `triggerCorrelationId`-Feld auf das auslösende Process-/Inbox-Event ist in v1 nicht im Payload (Querverweis lässt sich aus dem Mongo-Index `(tenantId, source, timestamp)` herstellen).
+`correlationId` links `TRIGGERED` and the terminal `COMPLETED`/`FAILED` of a run — the UI run detail can combine both lines. An explicit `triggerCorrelationId` field on the triggering process/inbox event is not in the payload in v1 (a cross reference can be made from the Mongo index `(tenantId, source, timestamp)`).
 
-**Retention/TTL** — Setting-Key `hooks.eventLog.retentionDays` ist als Konvention reserviert (Default-Vorschlag 30 Tage), aber kein dedizierter Cleanup-Job für Ursahook-Rows läuft in v1. Wenn das Volumen wächst, kommt eine geplante TTL-Implementierung (analog zum Scheduler-Cleanup, sobald dort einer steht).
+**Retention/TTL** — the setting key `hooks.eventLog.retentionDays` is reserved as a convention (default proposal 30 days), but no dedicated cleanup job for Ursahook rows runs in v1. If the volume grows, a planned TTL implementation comes (analogous to the scheduler cleanup, as soon as one exists there).
 
 ---
 
-## 9. Bootstrap & Refresh
+## 9. Bootstrap & refresh
 
-### Projekt-Bootstrap
+### Project bootstrap
 
-Beim Aktivieren eines Projekts auf einem Brain-Pod:
+When activating a project on a brain pod:
 
-1. `UrsaHookProjectLifecycleListener` hört auf `ProjectEnginesStartRequested` und ruft `UrsaHookService.bootstrapProject(tenantId, projectId)`.
-2. Der Loader iteriert über `UrsaHookEventName`-Werte und ruft pro Event `documentService.listByPrefixCascade(tenantId, projectId, "_vance/hooks/<event>")` — `listByPrefixCascade` liefert genau eine Ebene unter dem Prefix, deshalb die Schleife.
-3. Pro Doc: YAML parsen via `UrsaHookYamlParser` → delegiert die Action-Validation an `TriggerActionParser` (Recipe-/Script-/Workflow-Disjunktion + Sub-Feld-Validation), prüft die Ursahook-Meta-Felder (`enabled`, `description`, `timeout` ≤ 30 s, `tags`) und wirft `UrsaHookParseException` mit klarem Migrations-Hint, falls noch die alte `type: js|llm`-Form vorliegt.
-4. Erfolgreiche Defs landen im `UrsaHookRegistry` (In-Memory, projektweise atomar via `replace(...)` neu gesetzt).
-5. Parse-Fehler werden **geloggt** und der Bootstrap geht weiter. `UrsaHookService.reportParseErrors(...)` als Helper für Inbox-Item-Dispatch existiert, ist aber heute nicht automatisch verdrahtet — Bootstrap-Fehler erscheinen nur im Brain-Log, nicht in der User-Inbox. Verdrahtung folgt zusammen mit der WebUI (§10).
+1. `UrsaHookProjectLifecycleListener` listens to `ProjectEnginesStartRequested` and calls `UrsaHookService.bootstrapProject(tenantId, projectId)`.
+2. The loader iterates over the `UrsaHookEventName` values and calls per event `documentService.listByPrefixCascade(tenantId, projectId, "_vance/hooks/<event>")` — `listByPrefixCascade` returns exactly one level below the prefix, hence the loop.
+3. Per doc: parse YAML via `UrsaHookYamlParser` → delegates the action validation to `TriggerActionParser` (recipe/script/workflow disjunction + sub-field validation), checks the Ursahook meta fields (`enabled`, `description`, `timeout` ≤ 30 s, `tags`) and throws `UrsaHookParseException` with a clear migration hint if the old `type: js|llm` form is still present.
+4. Successful defs land in the `UrsaHookRegistry` (in memory, reset atomically per project via `replace(...)`).
+5. Parse errors are **logged** and the bootstrap continues. `UrsaHookService.reportParseErrors(...)` as a helper for inbox item dispatch exists, but is not wired up automatically today — bootstrap errors appear only in the brain log, not in the user inbox. The wiring follows together with the web UI (§10).
 
 ### Refresh
 
-Drei Pfade:
+Three paths:
 
-- **Tool `hook_refresh`** — vom Agent aufrufbar (analog `scheduler_refresh`).
-- **WebUI-Button** im Ursahook-Editor.
-- **Automatisch nach `hook_set`/`hook_delete`** — Delta-Refresh nur für den betroffenen `<event>/<name>`.
+- **Tool `hook_refresh`** — callable by the agent (analogous to `scheduler_refresh`).
+- **Web UI button** in the Ursahook editor.
+- **Automatically after `hook_set`/`hook_delete`** — delta refresh only for the affected `<event>/<name>`.
 
-Hot-Reload ist Delta-basiert, nicht Full-Re-Bootstrap.
+Hot reload is delta-based, not a full re-bootstrap.
 
 ---
 
-## 9a. Ereignis für ein nicht residentes Projekt
+## 9a. Event for a non-resident project
 
-Die Hook-Registry liegt im Speicher des Pods, der das Projekt hält (§9). Ein Ereignis, das auf einem **anderen** Pod entsteht — ein Admin-Stop, ein Sweeper, ein Inbox-Eintrag über REST —, wurde früher still verworfen, obwohl das Projekt und seine Hooks woanders liefen. Seither entscheidet der `UrsaHookRouter`, wo ein Ereignis läuft:
+The hook registry lies in the memory of the pod that holds the project (§9). An event that arises on **another** pod — an admin stop, a sweeper, an inbox entry via REST — used to be silently discarded, although the project and its hooks were running elsewhere. Since then the `UrsaHookRouter` decides where an event runs:
 
-1. **Hooks in der Registry dieses Pods** → hier feuern (wie bisher).
-2. **Projekt hier aktiv, aber ohne Hook für das Ereignis** → nichts zu tun. Der `_tenant` wird nie geroutet.
-3. **Sonst** (Projekt nicht auf diesem Pod): auf einem eigenen, begrenzten Pool (2–8 Threads, Queue 500, bei Überlauf wird verworfen und geloggt) prüft der Router anhand der Hook-Dokumente — ohne Registry —, ob ein *aktiviertes* Hook für das Ereignis existiert. Wenn nein, endet es dort ohne Platzierung. Wenn ja, löst `ProjectLocator.locate(…, autoStart=true)` den Owner auf und bringt das Projekt, falls niemand es hält. Ist der Owner dieser Pod, feuert das Ereignis hier; sonst geht es an `POST /internal/hooks/fire` des Owners.
+1. **Hooks in the registry of this pod** → fire here (as before).
+2. **Project active here, but without a hook for the event** → nothing to do. The `_tenant` is never routed.
+3. **Otherwise** (project not on this pod): on a pool of its own, bounded (2–8 threads, queue 500, on overflow discarded and logged) the router checks based on the hook documents — without registry — whether an *enabled* hook exists for the event. If not, it ends there without placement. If yes, `ProjectLocator.locate(…, autoStart=true)` resolves the owner and brings the project up if nobody holds it. If the owner is this pod, the event fires here; otherwise it goes to `POST /internal/hooks/fire` of the owner.
 
-Der interne Endpunkt (`UrsaHookInternalController`, vom `InternalAccessFilter` mit dem Pod-Secret geschützt) **dispatcht nur lokal** und routet nie weiter — der zweite und letzte Hop, ein wandernder Lease kann ein Ereignis also nicht zwischen Pods hin- und herschicken. Hält der Pod das Projekt nicht (mehr), antwortet er `409`; der Absender loggt und verwirft. Das Ereignis wandert als Wire-Name (`process.completed`), ein Pod anderer Version scheitert mit lesbarer Meldung.
+The internal endpoint (`UrsaHookInternalController`, protected by the `InternalAccessFilter` with the pod secret) **dispatches only locally** and never routes on — the second and last hop, so a wandering lease cannot send an event back and forth between pods. If the pod no longer holds the project, it answers `409`; the sender logs and discards. The event travels as a wire name (`process.completed`), a pod of another version fails with a readable message.
 
-`IDLE` und `SUSPENDED` werden von einem Maschinen-Trigger nicht geweckt (`ProjectLocator`): das Ereignis wird mit einer Log-Zeile verworfen. Es gibt keine Wiederholung und keine Zustellgarantie — dasselbe wie bei jedem anderen Hook-Ereignis (§11).
+`IDLE` and `SUSPENDED` are not woken by a machine trigger (`ProjectLocator`): the event is discarded with a log line. There is no repetition and no delivery guarantee — the same as for every other hook event (§11).
 
-Das ist die Voraussetzung dafür, dass ein Projekt mit Hooks nicht mehr dauerhaft auf einem Pod stehen muss (`cluster-project-management.md` §2.2).
+That is the precondition for a project with hooks no longer having to stand permanently on one pod (`cluster-project-management.md` §2.2).
 
-## 10. Agent-Tools & REST
+## 10. Agent tools & REST
 
-Fünf Tools im `hook`-Toolset, in v1 implementiert:
+Five tools in the `hook` toolset, implemented in v1:
 
-| Tool | Labels | Wirkung |
+| Tool | Labels | Effect |
 |---|---|---|
-| `hook_list` | `read-only, hook` | Alle Ursahooks des Projekts (Event, Name, `actionType`, enabled, Source, letzter Lauf aus Event-Log). |
-| `hook_get(event, name)` | `read-only, hook` | Vollständiges YAML eines Ursahooks plus die geshapte Metadata (`UrsaHookDto` mit der Action-Variant). |
-| `hook_set(event, name, yaml)` | `write, hook` | Upsert: validiert YAML via `UrsaHookYamlParser` (Action-Disjunktion + Event-Existenz + timeout-Ceiling), legt den Ursahook an oder ersetzt das Body komplett (vorheriger Stand wird vom Document-Layer auto-archiviert), triggert Delta-Refresh. Antwort trägt `created: true|false`. |
-| `hook_delete(event, name)` | `write, hook` | Trasht das Document, entfernt den Eintrag aus `UrsaHookRegistry`. |
-| `hook_refresh` | `admin, hook` | Vollständiger Reload aller Ursahooks des Projekts; im Standard-Toolset nicht enthalten. |
+| `hook_list` | `read-only, hook` | All Ursahooks of the project (event, name, `actionType`, enabled, source, last run from event log). |
+| `hook_get(event, name)` | `read-only, hook` | Complete YAML of an Ursahook plus the shaped metadata (`UrsaHookDto` with the action variant). |
+| `hook_set(event, name, yaml)` | `write, hook` | Upsert: validates YAML via `UrsaHookYamlParser` (action disjunction + event existence + timeout ceiling), creates the Ursahook or replaces the body completely (the previous state is auto-archived by the document layer), triggers a delta refresh. The response carries `created: true|false`. |
+| `hook_delete(event, name)` | `write, hook` | Trashes the document, removes the entry from `UrsaHookRegistry`. |
+| `hook_refresh` | `admin, hook` | Complete reload of all Ursahooks of the project; not contained in the standard toolset. |
 
-REST-Endpunkte (alle in `vance-brain`, Tenant-Authority via `RequestAuthority.enforce`):
+REST endpoints (all in `vance-brain`, tenant authority via `RequestAuthority.enforce`):
 
 ```
-GET    /brain/{tenant}/project/{project}/hooks                              # alle Ursahooks, sortiert
-GET    /brain/{tenant}/project/{project}/hooks/{event}                      # Ursahooks zu einem Event
-GET    /brain/{tenant}/project/{project}/hooks/{event}/{name}               # Detail (UrsaHookDto)
+GET    /brain/{tenant}/project/{project}/hooks                              # all Ursahooks, sorted
+GET    /brain/{tenant}/project/{project}/hooks/{event}                      # Ursahooks of an event
+GET    /brain/{tenant}/project/{project}/hooks/{event}/{name}               # detail (UrsaHookDto)
 PUT    /brain/{tenant}/project/{project}/hooks/{event}/{name}               # create/update (idempotent)
 DELETE /brain/{tenant}/project/{project}/hooks/{event}/{name}
 POST   /brain/{tenant}/project/{project}/hooks/refresh
-GET    /brain/{tenant}/project/{project}/hooks/{event}/{name}/events        # Event-Log, paginiert via `limit`
+GET    /brain/{tenant}/project/{project}/hooks/{event}/{name}/events        # event log, paginated via `limit`
 ```
 
-**WebUI-Editor — geplant, in v1 nicht gebaut.** Tooling-Plan (`packages/vance-face/hooks.html`, MPA-Pattern):
-- Liste pro Event mit aktiviert/deaktiviert-Toggle
-- CodeMirror 6 für das YAML-Body
-- Action-Type-Dropdown (Recipe / Script / Workflow), analog Scheduler-Editor
-- Lauf-Historie pro Ursahook (rechtes Panel) aus dem Event-Log
-- Kein Live-Update (analog Scheduler — REST-Snapshots reichen)
+**Web UI editor — planned, not built in v1.** Tooling plan (`packages/vance-face/hooks.html`, MPA pattern):
+- List per event with enabled/disabled toggle
+- CodeMirror 6 for the YAML body
+- Action type dropdown (recipe / script / workflow), analogous to the scheduler editor
+- Run history per Ursahook (right panel) from the event log
+- No live update (analogous to scheduler — REST snapshots suffice)
 
-Die REST-Surface ist bereit; ein UI-Konsument kann auf ihr aufsetzen, sobald die Web-Roadmap das adressiert.
-
----
-
-## 11. Was v1 NICHT macht
-
-- **Keine Inbound-Ursahooks.** Insbesondere kein `tool.before`/`llm.before` (Policy-Gate). Begründung: ein Gate, das den Tool-Loop synchron blockiert, ist ein Latenz- und Korrektheits-Risiko (Ursahook-Crash blockiert Process). Wenn Policy-Gates kommen, brauchen sie eigene Spec inkl. Default-Allow-Verhalten bei Ursahook-Crash, Audit-Trail und separate Timeout-Klasse.
-- **Keine Ursahook-Ketten.** Ursahook A löst nicht Ursahook B aus — `event`-Feuern in einem Ursahook ist nicht in der Surface. Mit `recipe:`-/`workflow:`-Actions, die intern andere Lifecycle-Events triggern können (z.B. `process.completed` durch den gespawnten Worker), entsteht zwar de-facto eine Kette — der Ursahook-Mechanismus selbst kennt aber keine Cross-Ursahook-Reihenfolge oder -Abhängigkeit.
-- **Keine Field-Level-Merges** zwischen Tenant- und Project-Ursahooks gleichen Namens (Override ist all-or-nothing).
-- **Kein Override der Anzahl-Quota pro Ursahook.** Die Zahl aktiver Ursahooks pro Projekt ist ein Mandanten-Setting, kein Ursahook-Doc-Feld. (`rateLimit` und `maxConcurrent` sind dagegen bewusst Doc-Felder, §4.)
-- **Keine Ursahook-Versionierung.** Document-Layer trägt Audit/History; ein Ursahook hat keine eigene `version`-Semantik.
-- **Keine Sub-Selektion auf Event-Payload.** Wer "nur wenn `process.recipe == 'analyze'`" will, baut das in den Script-Body bzw. nutzt einen pre-Step im Workflow — kein deklaratives `when:`-Feld in v1, weil das eine zweite Sprache wäre.
-- **Kein Resource-Layer-Default.** Bundled-Ursahooks existieren nicht.
-- **Kein Streaming-Output** aus dem Ursahook. Rückgabewert eines Ursahooks ist nicht relevant für die auslösende Domain-Operation — das auslösende Service wartet nicht auf den Ursahook.
-- **Kein Auto-Disable nach Fehler-Quorum.** FAILED-Runs landen im Event-Log, der Ursahook bleibt aktiv. Operatoren können einen lärmenden Ursahook über `hook_set` (oder das Document direkt) auf `enabled: false` setzen. Soft-Disable mit Schwelle (z.B. 5 FAILEDs/10 min) ist ein v2-Thema (siehe §12).
-- **Kein Pro-Event/Pro-Projekt-Summenbudget.** Begrenzt wird pro Ursahook (§7.1: Rate + Parallelität) und über die Anzahl aktiver Ursahooks, nicht über eine Summe pro Event oder Projekt — die Rechnung Anzahl × Grenze geht ohne Summenzähler auf.
-- ~~Kein TTL-Cleanup für Ursahook-Event-Log-Rows.~~ **Erledigt (2026-08):** die `event_log`-Collection ist weg; die Lauf-Historie liegt im [Aktivitäts-Feed](megadodo-system.md), dessen Retention über `expiresAt` + Mongo-TTL läuft (`megadodo.retentionDays`, Default 90 Tage).
-- **Kein Inbox-Item bei Bootstrap-Parse-Fehlern.** Helper-Methode existiert (`UrsaHookService.reportParseErrors(...)`), wird aber heute nicht vom Bootstrap-Pfad gerufen — Fehler stehen nur im Brain-Log.
-- **Kein WebUI-Editor.** REST-Surface ist da, der Editor-Entry (`hooks.html`) folgt mit der Web-Roadmap (§10).
-- **Keine Session-/Knowledge-Trigger.** `session.suspended/resumed` und `insight.saved/relation.created` sind als Event-Namen im Katalog reserviert, feuern in v1 aber nicht — die jeweiligen Domain-Services publishen heute keinen `UrsaHookFireableEvent` (§3).
+The REST surface is ready; a UI consumer can build on it as soon as the web roadmap addresses that.
 
 ---
 
-## 12. Offene Punkte
+## 11. What v1 does NOT do
 
-1. **Sync-Ursahooks.** Brauchen wir je einen Event-Typ, der **synchron** zur auslösenden Operation läuft (z.B. Ursahook MUSS vor `insight.saved`-Commit gelaufen sein)? Aktueller Spec-Stand: nein. Falls ja, wäre das ein neuer Event-Suffix `*.before` mit eigener Timeout-/Default-Allow-Semantik.
-2. **Ursahook-Subscription-Filter.** Statt `<event>` als Pfadkomponente langfristig vielleicht `events: [a, b]` im Doc plus `when:`-Expression. v1 bleibt bei einem Ursahook pro Event-Pfad, einfacher zu reasonen.
-3. **Dead-Letter-Queue.** Heute geht ein FAILED-Ursahook ins Event-Log, kein Retry. Falls Use-Cases auftauchen ("Slack war 2min weg, schick mich nochmal"), separate DLQ-Spec.
-4. **Per-Ursahook-Identity.** Aktuell läuft jeder Ursahook unter dem `createdBy` seines Dokuments (oder `system:hook`, wenn das Feld leer ist). Soll ein Ursahook unter einer expliziten User-Identity laufen (analog Scheduler `runAs`)? Relevant, sobald `inbox.create` Recipient-Validation greift.
-5. **HTTP-Tool-Security für Ursahook-Scripts.** Ursahooks nutzen das Standard-`web_fetch`-Tool. Die alten Ursahook-spezifischen Settings (`vance.hooks.http.allowPrivateNetworks`, `vance.brain.publicHosts`-Block) sind im Standard-Tool nicht ausgewertet. Backlog: Allowlist + Private-Network-Block in `web_fetch` nachziehen, sobald ein Ursahook das selfhosted-VPN-Szenario braucht.
-6. **Auto-Disable nach Fehler-Quorum.** Lärmende Ursahooks sollen nach z.B. 5 FAILEDs in 10 min automatisch auf `enabled: false` gehen und ein Inbox-Item an `createdBy` schicken (siehe §11). Zähler-Storage und Reset-Strategie noch offen.
-7. **Bundled-Konventions-Ursahooks.** Spec sagt heute "keine Bundled-Ursahooks". Falls wir doch eine kleine Standard-Library ausliefern wollen (z.B. "Slack-Webhook ab Setting X"), muss der Resource-Layer dafür geöffnet werden.
-8. **Project-Owner-Auflösung.** `inbox.create({recipient: "owner"})` ist heute Alias auf `createdBy`. Sobald `ProjectDocument` ein Owner-Feld hat, soll `"owner"` darauf umschalten — entscheidbar mit dem Multi-User-Spec-Update.
+- **No inbound Ursahooks.** In particular no `tool.before`/`llm.before` (policy gate). Rationale: a gate that blocks the tool loop synchronously is a latency and correctness risk (an Ursahook crash blocks the process). If policy gates come, they need a spec of their own incl. default-allow behavior on Ursahook crash, audit trail and a separate timeout class.
+- **No Ursahook chains.** Ursahook A does not trigger Ursahook B — firing `event` in an Ursahook is not in the surface. With `recipe:`/`workflow:` actions that can internally trigger other lifecycle events (e.g. `process.completed` through the spawned worker), a chain de facto arises — the Ursahook mechanism itself however knows no cross-Ursahook order or dependency.
+- **No field-level merges** between tenant and project Ursahooks of the same name (override is all-or-nothing).
+- **No override of the count quota per Ursahook.** The number of active Ursahooks per project is a tenant setting, not an Ursahook doc field. (`rateLimit` and `maxConcurrent` on the other hand are deliberately doc fields, §4.)
+- **No Ursahook versioning.** The document layer carries audit/history; an Ursahook has no `version` semantics of its own.
+- **No sub-selection on the event payload.** Whoever wants "only if `process.recipe == 'analyze'`" builds that into the script body or uses a pre-step in the workflow — no declarative `when:` field in v1, because that would be a second language.
+- **No resource-layer default.** Bundled Ursahooks do not exist.
+- **No streaming output** from the Ursahook. The return value of an Ursahook is irrelevant for the triggering domain operation — the triggering service does not wait for the Ursahook.
+- **No auto-disable after an error quorum.** FAILED runs land in the event log, the Ursahook stays active. Operators can set a noisy Ursahook to `enabled: false` via `hook_set` (or the document directly). A soft disable with a threshold (e.g. 5 FAILEDs/10 min) is a v2 topic (see §12).
+- **No per-event/per-project total budget.** Bounded is per Ursahook (§7.1: rate + parallelism) and via the number of active Ursahooks, not via a sum per event or project — the calculation number × limit works out without a sum counter.
+- ~~No TTL cleanup for Ursahook event log rows.~~ **Done (2026-08):** the `event_log` collection is gone; the run history lies in the [activity feed](megadodo-system.md), whose retention runs via `expiresAt` + Mongo TTL (`megadodo.retentionDays`, default 90 days).
+- **No inbox item on bootstrap parse errors.** A helper method exists (`UrsaHookService.reportParseErrors(...)`), but is not called by the bootstrap path today — errors stand only in the brain log.
+- **No web UI editor.** The REST surface is there, the editor entry (`hooks.html`) follows with the web roadmap (§10).
+- **No session/knowledge triggers.** `session.suspended/resumed` and `insight.saved/relation.created` are reserved as event names in the catalog, but do not fire in v1 — the respective domain services publish no `UrsaHookFireableEvent` today (§3).
 
 ---
 
-*Siehe auch: [scheduler](scheduler.md) | [script-engine](script-engine.md) | [recipes](recipes.md) | [user-interaction](user-interaction.md) | [knowledge-graph](knowledge-graph.md) | [llm-resource-management](llm-resource-management.md) | [settings-system](settings-system.md) | [kits](kits.md) | [integrations-external-systems](integrations-external-systems.md)*
+## 12. Open points
+
+1. **Sync Ursahooks.** Do we ever need an event type that runs **synchronously** to the triggering operation (e.g. the Ursahook MUST have run before the `insight.saved` commit)? Current spec state: no. If yes, that would be a new event suffix `*.before` with its own timeout/default-allow semantics.
+2. **Ursahook subscription filter.** Instead of `<event>` as a path component, perhaps in the long term `events: [a, b]` in the doc plus a `when:` expression. v1 stays with one Ursahook per event path, easier to reason about.
+3. **Dead-letter queue.** Today a FAILED Ursahook goes into the event log, no retry. If use cases arise ("Slack was away for 2 min, send me again"), a separate DLQ spec.
+4. **Per-Ursahook identity.** Currently every Ursahook runs under the `createdBy` of its document (or `system:hook` if the field is empty). Should an Ursahook run under an explicit user identity (analogous to scheduler `runAs`)? Relevant as soon as `inbox.create` recipient validation applies.
+5. **HTTP tool security for Ursahook scripts.** Ursahooks use the standard `web_fetch` tool. The old Ursahook-specific settings (`vance.hooks.http.allowPrivateNetworks`, `vance.brain.publicHosts` block) are not evaluated in the standard tool. Backlog: add allowlist + private network block in `web_fetch`, as soon as an Ursahook needs the self-hosted VPN scenario.
+6. **Auto-disable after an error quorum.** Noisy Ursahooks should after e.g. 5 FAILEDs in 10 min automatically go to `enabled: false` and send an inbox item to `createdBy` (see §11). Counter storage and reset strategy still open.
+7. **Bundled convention Ursahooks.** The spec today says "no bundled Ursahooks". If we do want to ship a small standard library (e.g. "Slack webhook from setting X"), the resource layer would have to be opened for that.
+8. **Project owner resolution.** `inbox.create({recipient: "owner"})` is today an alias for `createdBy`. As soon as `ProjectDocument` has an owner field, `"owner"` should switch to it — decidable with the multi-user spec update.
+
+---
+
+*See also: [scheduler](scheduler.md) | [script-engine](script-engine.md) | [recipes](recipes.md) | [user-interaction](user-interaction.md) | [knowledge-graph](knowledge-graph.md) | [llm-resource-management](llm-resource-management.md) | [settings-system](settings-system.md) | [kits](kits.md) | [integrations-external-systems](integrations-external-systems.md)*

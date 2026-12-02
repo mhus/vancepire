@@ -1,158 +1,158 @@
 # Vancetope — Frankie Think Engine
 
-> **Frankie** ist die **generische Pi-style Executor-Engine**. Sie
-> arbeitet einen Task in mehreren Turns ab — LLM-Call → Tool-Calls →
-> nächster Turn — bis eine von vier Stop-Bedingungen feuert. Frankie
-> kennt **kein `maxIterations`-Cap**: ist endless-by-design. Stop
-> kommt aus *natürlicher Konversation*, *expliziter Tool-Terminate*,
-> *externem Interrupt* oder *Safety-Net*.
+> **Frankie** is the **generic Pi-style executor engine**. It
+> works off a task in several turns — LLM call → tool calls →
+> next turn — until one of four stop conditions fires. Frankie
+> knows **no `maxIterations` cap**: it is endless by design. Stop
+> comes from *natural conversation*, *explicit tool terminate*,
+> *external interrupt* or *safety net*.
 >
-> Frankie ist die Vancetope-Adaption des Pi-Coding-Agent-Loop-Patterns
-> (siehe `instructions/pi-analyse.md`). Wo Arthur **Hub/Gastgeber**
-> ist und Marvin einen **dynamischen Task-Tree** baut, ist Frankie
-> der **fokussierte Leaf-Worker**: drainPending → LLM → Tools →
-> repeat, bis fertig.
+> Frankie is the Vancetope adaptation of the Pi coding agent loop pattern
+> (see `instructions/pi-analyse.md`). Where Arthur is **hub/host**
+> and Marvin builds a **dynamic task tree**, Frankie is
+> the **focused leaf worker**: drainPending → LLM → tools →
+> repeat, until done.
 >
-> Siehe auch: [think-engines](think-engines.md) | [arthur-engine](arthur-engine.md) | [marvin-engine](marvin-engine.md) | [recipes](recipes.md) | [shooty](shooty.md) (sitzt an Frankies beiden Stop-Pfaden)
+> See also: [think-engines](think-engines.md) | [arthur-engine](arthur-engine.md) | [marvin-engine](marvin-engine.md) | [recipes](recipes.md) | [shooty](shooty.md) (sits at Frankie's two stop paths)
 
 ---
 
-## 1. Rolle und Einordnung
+## 1. Role and classification
 
-| Engine | Charakter | Stop |
+| Engine | Character | Stop |
 |---|---|---|
-| `arthur` | Reactive Session-Chat-Hub | nie DONE — nur STOPPED/SUSPENDED |
-| `ford` | Single-purpose Worker, eine Frage → eine Antwort | DONE pro Turn |
-| `marvin` | Plan-Tree mit 5-Phasen-Knoten | DONE wenn Root-WORKER abschließt |
-| **`frankie`** | **Multi-Turn-Worker, terminate-driven** | **natural / `_terminate` / external / safety-net** |
+| `arthur` | Reactive session chat hub | never DONE — only STOPPED/SUSPENDED |
+| `ford` | Single-purpose worker, one question → one answer | DONE per turn |
+| `marvin` | Plan tree with 5-phase nodes | DONE when the root WORKER completes |
+| **`frankie`** | **Multi-turn worker, terminate-driven** | **natural / `_terminate` / external / safety net** |
 
-**Use Cases:**
+**Use cases:**
 
-- **Coding-Worker** (`coding`-Recipe) — Files lesen/editieren, Tests
-  laufen lassen, Build-Output prüfen. Der eigentliche Validator der
-  Engine.
-- **Service-Recipes** (später) — `frankie-repair` (MCP-Reconnect /
-  Token-Refresh), `frankie-fook-upstream` (GitHub-Ticket-Worker),
-  weitere wenn der Bedarf konkret wird.
+- **Coding worker** (`coding` recipe) — read/edit files, run tests,
+  check build output. The actual validator of the
+  engine.
+- **Service recipes** (later) — `frankie-repair` (MCP reconnect /
+  token refresh), `frankie-fook-upstream` (GitHub ticket worker),
+  more when the need becomes concrete.
 
-Was Frankie **nicht** ist:
+What Frankie is **not**:
 
-- Kein Hub (das ist Arthur)
-- Kein Plan-Tree (das ist Marvin)
-- Kein State-Machine-Runner (das ist Vogon/Slartibartfast)
-- Kein Single-Shot mit Schema-Validation (das ist Jeltz/Ford)
+- No hub (that is Arthur)
+- No plan tree (that is Marvin)
+- No state machine runner (that is Vogon/Slartibartfast)
+- No single shot with schema validation (that is Jeltz/Ford)
 
-## 2. Zwei Betriebs-Modi
+## 2. Two operating modes
 
-Frankie läuft entweder als **Worker** unter einem Parent (klassisch,
-gespawnt via `process_spawn`) oder als **Session-Primary** (direkt
-am Chat-Endpoint einer Session — Bootstrap mit
+Frankie runs either as a **worker** under a parent (classic,
+spawned via `process_spawn`) or as **session primary** (directly
+at the chat endpoint of a session — bootstrap with
 `engine=frankie, recipe=<name>, parentProcessId=null`).
 
 ```
 isWorker = process.getParentProcessId() != null
 ```
 
-Der Loop ist identisch — der einzige Verhaltens-Unterschied liegt
-im Tool-Terminate-Branch (§4.2). Service-Wiring, Stream-Behaviour,
-Prompt-Assembly: identisch.
+The loop is identical — the only behavioral difference lies
+in the tool terminate branch (§4.2). Service wiring, stream behavior,
+prompt assembly: identical.
 
-## 3. Datenmodell
+## 3. Data model
 
-Frankie lebt **vollständig** im `ThinkProcessDocument`. Kein
-externer State, kein eigener Collection-Footprint.
+Frankie lives **entirely** in the `ThinkProcessDocument`. No
+external state, no collection footprint of its own.
 
-| Feld | Quelle | Bedeutung |
+| Field | Source | Meaning |
 |---|---|---|
-| `process.engineParams.workTarget` | Recipe-Default oder `work_target_set`-Tool | Wohin generische `file_*` / `exec_*` Tools dispatchen — siehe [work-target-and-tool-rename](../planning/archive/work-target-and-tool-rename.md) |
-| `chatMessageService.activeHistory(...)` | Standard | Konversations-Historie, persistent |
+| `process.engineParams.workTarget` | Recipe default or `work_target_set` tool | Where generic `file_*` / `exec_*` tools dispatch to — see [work-target-and-tool-rename](../planning/archive/work-target-and-tool-rename.md) |
+| `chatMessageService.activeHistory(...)` | Standard | Conversation history, persistent |
 | `engineMessageService.drainInbox(processId)` | Standard | Inbox: USER_CHAT_INPUT, PROCESS_EVENT, TOOL_RESULT, EXTERNAL_COMMAND |
 
-Frankie nutzt **keine** eigenen MongoDB-Collections. Alles über
-bestehende Shared-Services.
+Frankie uses **no** MongoDB collections of its own. Everything via
+existing shared services.
 
-## 4. Stop-Pfade
+## 4. Stop paths
 
-Frankie hat **vier hartcodierte Stop-Pfade**. Es gibt **kein
-Recipe-Feld zur Stop-Konfiguration** — keine `maxIterations`, keine
-`stopConditions`. Stop kommt aus dem Loop selbst.
+Frankie has **four hard-coded stop paths**. There is **no
+recipe field for stop configuration** — no `maxIterations`, no
+`stopConditions`. Stop comes from the loop itself.
 
-### 4.1 Natural Stop
+### 4.1 Natural stop
 
-LLM antwortet ohne Tool-Calls → finale Antwort persistieren, Status
-**`IDLE`** (Kontext bleibt am Leben, Folge-Input weckt den Loop
-ohne State-Verlust). Worker- und Session-Primary-Mode identisch.
+The LLM answers without tool calls → persist the final answer, status
+**`IDLE`** (context stays alive, follow-up input wakes the loop
+without state loss). Worker and session primary mode identical.
 
-### 4.2 Tool-Driven Terminate
+### 4.2 Tool-driven terminate
 
-Tool-Result enthält Key `_terminate: true` (Konstante
-`FrankieTermination.RESULT_TERMINATE_KEY`). Wenn mindestens ein Tool
-im Batch terminiert: Loop-Exit nach diesem Batch.
+A tool result contains the key `_terminate: true` (constant
+`FrankieTermination.RESULT_TERMINATE_KEY`). If at least one tool
+in the batch terminates: loop exit after this batch.
 
-Verhalten **modus-abhängig**:
+Behavior **mode-dependent**:
 
-| Mode | Aktion |
+| Mode | Action |
 |---|---|
-| **Worker** (`parent ≠ null`) | `CloseReason.DONE` — Process closes, Parent's Delegation-Pointer released, DONE-Event mit Last-Assistant-Reply via `ParentNotificationListener.enrichWithLastReply` |
-| **Session-Primary** (`parent = null`) | Status `IDLE` — Task fertig, Session bleibt offen für nächsten Task |
+| **Worker** (`parent ≠ null`) | `CloseReason.DONE` — process closes, the parent's delegation pointer is released, DONE event with last assistant reply via `ParentNotificationListener.enrichWithLastReply` |
+| **Session primary** (`parent = null`) | Status `IDLE` — task done, session stays open for the next task |
 
-Tool-Konventionen pro Recipe. Die Konvention gehört dem **Tool** (es setzt `_terminate` in sein Ergebnis), nicht der Engine — Frankie prüft nur den Key. Entsprechend hat nicht jedes Recipe ein solches Tool:
+Tool conventions per recipe. The convention belongs to the **tool** (it sets `_terminate` in its result), not the engine — Frankie only checks the key. Accordingly not every recipe has such a tool:
 
-- **trillian-worker-void** / **trillian-worker-adam** — `trillian_done(summary=...)`, optional mit `data` für eine strukturierte Payload. Zweiter benannter Exit ist `trillian_ask(question=...)`, das den Worker geparkt zurücklässt statt ihn zu beenden.
-- **coding** — **keins**. Der Coding-Worker endet per Natural-Stop mit einer Textantwort (was geändert wurde, welche Dateien betroffen waren).
-- **frankie-repair** / **frankie-fook-upstream** (beide geplant, Recipe und Tool existieren nicht) — würden `repair_complete(component=..., status=...)` bzw. `ticket_handed_off(ticketId=..., action=...)` mitbringen.
+- **trillian-worker-void** / **trillian-worker-adam** — `trillian_done(summary=...)`, optionally with `data` for a structured payload. The second named exit is `trillian_ask(question=...)`, which leaves the worker parked instead of ending it.
+- **coding** — **none**. The coding worker ends by natural stop with a text answer (what was changed, which files were affected).
+- **frankie-repair** / **frankie-fook-upstream** (both planned, recipe and tool do not exist) — would bring `repair_complete(component=..., status=...)` or `ticket_handed_off(ticketId=..., action=...)`.
 
-> `task_complete` / `task_failed` / `task_needs_input` sind die Report-Back-Tools der **`trillian-user`**-Engine (`taskId` + `result`), nicht Frankies. Die Engine-Manuals hatten sie bis 2026-08-11 als Frankie-Konvention geführt und dabei zusätzlich `summary` statt `result` genannt — beides falsch, inzwischen korrigiert.
+> `task_complete` / `task_failed` / `task_needs_input` are the report-back tools of the **`trillian-user`** engine (`taskId` + `result`), not Frankie's. The engine manuals had listed them until 2026-08-11 as a Frankie convention and additionally named `summary` instead of `result` — both wrong, since corrected.
 
-### 4.3 External Interrupt
+### 4.3 External interrupt
 
-Process-Status wird von außen auf `SUSPENDED` oder `CLOSED` gesetzt
-(via [Process-Control-Tools](#62-control-tools), UI-Stop-Button,
-Session-Suspend-Cascade, Lane-Kill). Frankie liest den Status am
-Anfang **jeder** Loop-Iteration aus Mongo nach (`thinkProcessService.
-findById(id).getStatus()`) und exit-t graceful zwischen den Turns.
+The process status is set from outside to `SUSPENDED` or `CLOSED`
+(via [process control tools](#62-control-tools), UI stop button,
+session suspend cascade, lane kill). Frankie re-reads the status from Mongo at the
+start of **every** loop iteration (`thinkProcessService.
+findById(id).getStatus()`) and exits gracefully between turns.
 
-Kein Thread-Interrupt, kein Cancellation-Token. Der Status-Read ist
-ein indexed `_id`-Lookup (<1 ms), Vernachlässigbar gegen LLM-Latenz.
+No thread interrupt, no cancellation token. The status read is
+an indexed `_id` lookup (<1 ms), negligible against LLM latency.
 
-### 4.4 Safety-Nets
+### 4.4 Safety nets
 
-Beide setzen Status `BLOCKED` (kein Auto-Close):
+Both set status `BLOCKED` (no auto-close):
 
-**Wallclock-Timeout** (`vance.frankie.maxWallclockMinutes`, Default 60,
-pro Recipe übersteuerbar via `params.maxWallclockMinutes`): pro
-Loop-Iteration wird gegen eine Deadline geprüft, die **pro Turn** neu
-gesetzt wird — `runTurn`-Beginn plus Budget, **nicht** ab
-`process.createdAt`. Das ist wesentlich: ein Worker, der auf eine
-Antwort wartet und Stunden später wieder angesteuert wird, würde sonst
-mit der ersten Iteration in den Safety-Net laufen, nur weil sein Prozess
-alt ist. Gemessen wird die Zeit, die er *arbeitet*, nicht die, die er
-existiert.
+**Wall-clock timeout** (`vance.frankie.maxWallclockMinutes`, default 60,
+overridable per recipe via `params.maxWallclockMinutes`): per
+loop iteration it is checked against a deadline that is set anew **per turn**
+— `runTurn` start plus budget, **not** from
+`process.createdAt`. That is essential: a worker that waits for an
+answer and is addressed again hours later would otherwise
+run into the safety net with the first iteration, merely because its process
+is old. What is measured is the time it *works*, not the time it
+exists.
 
-Der Recipe-Override existiert, weil eine Zahl nicht für beide Fälle
-passt: ein Coding-Worker an einem Refactoring braucht die Stunde, ein
-Worker, der Dokumente auflisten soll, hängt, wenn er zehn Minuten
-braucht. `0` ist gültig und heißt „sofort überschritten"; ein negativer
-oder nicht-numerischer Wert ist ein Tippfehler und fällt mit WARN auf
-die Property zurück, statt den Safety-Net stillzulegen.
+The recipe override exists because one number does not fit both cases:
+a coding worker on a refactoring needs the hour, a
+worker that is to list documents hangs if it
+takes ten minutes. `0` is valid and means "exceeded immediately"; a negative
+or non-numeric value is a typo and falls back with WARN to
+the property, instead of disabling the safety net.
 
-**Idle-Stuck-Detection** (`vance.frankie.idleStuckThreshold`, Default 5):
-Sliding-Window der letzten N Tool-Call-Batch-Hashes (Tool-Name +
-JSON-Hash der Args). Wenn alle N Hashes identisch → Loop dreht sich
-auf falscher Spur, BLOCKED mit Diagnose-Hint.
+**Idle-stuck detection** (`vance.frankie.idleStuckThreshold`, default 5):
+a sliding window of the last N tool call batch hashes (tool name +
+JSON hash of the args). If all N hashes are identical → the loop is spinning
+on the wrong track, BLOCKED with a diagnosis hint.
 
-### 4.5 Empty-LLM-Response
+### 4.5 Empty LLM response
 
-Sonderfall: LLM antwortet **weder Text noch Tool-Calls** (typisch
-Provider-Collapse bei zu großem Tool-Pool oder bei Modell-Bug). Loop
-würde sonst "natural stop mit 0 chars" interpretieren — silent drop,
-User sieht nichts.
+Special case: the LLM answers **neither text nor tool calls** (typically
+provider collapse with too large a tool pool or a model bug). The loop
+would otherwise interpret "natural stop with 0 chars" — silent drop,
+the user sees nothing.
 
-Stattdessen: persistiere eine sichtbare Fehler-Nachricht
-(`FrankieEngine.MODEL_COLLAPSE_MESSAGE`) als Assistant-Reply, Status
-`BLOCKED`. Damit ist der Worker im Inbox sichtbar und nicht IDLE-still.
+Instead: persist a visible error message
+(`FrankieEngine.MODEL_COLLAPSE_MESSAGE`) as an assistant reply, status
+`BLOCKED`. Thus the worker is visible in the inbox and not IDLE-silent.
 
-## 5. Loop-Skizze
+## 5. Loop sketch
 
 ```java
 public void runTurn(ThinkProcessDocument process, ThinkEngineContext ctx) {
@@ -161,10 +161,10 @@ public void runTurn(ThinkProcessDocument process, ThinkEngineContext ctx) {
     ThinkProcessStatus exitStatus = IDLE;
     Deque<String> recentToolHashes = new ArrayDeque<>();
 
-    // Leere Inbox → kein Turn, Status unverändert. Jedes Inbox-Append
-    // plant einen eigenen Lane-Turn, der erste drained aber alles; die
-    // nachlaufenden Wakes dürfen kein LLM rufen (sonst antwortet das
-    // Modell auf seine eigene letzte Reply). Gleicher Vertrag wie Ford.
+    // Empty inbox → no turn, status unchanged. Every inbox append
+    // schedules a lane turn of its own, the first drains everything; the
+    // trailing wakes must not call an LLM (otherwise the model answers
+    // its own last reply). Same contract as Ford.
     List<SteerMessage> drained = ctx.drainPending();
     if (drained.isEmpty()) return;
 
@@ -231,136 +231,135 @@ public void runTurn(ThinkProcessDocument process, ThinkEngineContext ctx) {
 }
 ```
 
-Gesamtumfang produktiv: ~150 Zeilen Loop + ~300 Zeilen Helper
-(Prompt-Assembly, Tool-Dispatch, Stream-Handling). Klein und
-auditierbar.
+Total productive size: ~150 lines of loop + ~300 lines of helpers
+(prompt assembly, tool dispatch, stream handling). Small and
+auditable.
 
-## 6. Service- und Tool-Wiring
+## 6. Service and tool wiring
 
-### 6.1 Pflicht-Wiederverwendung
+### 6.1 Mandatory reuse
 
-Frankie teilt mit Arthur (und allen LLM-getriebenen Engines) die
-folgenden Services — Drift-frei:
+Frankie shares with Arthur (and all LLM-driven engines) the
+following services — drift-free:
 
-| Service | Wofür |
+| Service | What for |
 |---|---|
-| `EngineMessageService` | Inbox-Drain + markDrained |
-| `CompactionTriggerService` + `MemoryCompactionService` | 3-tier Compaction (geplant für Frankie, noch nicht aktiv) |
-| `EngineChatFactory` | Prompt-Render + Modell-Bind + Tool-Allowed-Set |
-| `ToolPermissionService` | Recipe-Check pro Tool-Call |
-| `ToolResultStorage` | Output-Truncation (32 KB Threshold) |
-| `ResilientStreamingChatModel` | LLM-Stream mit Retry / Idle-Timeout |
-| `LlmCallTracker` / `LlmTraceRecorder` | Token-Usage + Trace-Persist (automatisch via EngineChatFactory) |
-| `MetricService` | Counter / Timer / Distribution |
+| `EngineMessageService` | Inbox drain + markDrained |
+| `CompactionTriggerService` + `MemoryCompactionService` | 3-tier compaction (planned for Frankie, not yet active) |
+| `EngineChatFactory` | Prompt render + model bind + tool allowed set |
+| `ToolPermissionService` | Recipe check per tool call |
+| `ToolResultStorage` | Output truncation (32 KB threshold) |
+| `ResilientStreamingChatModel` | LLM stream with retry / idle timeout |
+| `LlmCallTracker` / `LlmTraceRecorder` | Token usage + trace persist (automatically via EngineChatFactory) |
+| `MetricService` | Counter / timer / distribution |
 
-### 6.2 Control-Tools
+### 6.2 Control tools
 
-Frankie wird von außen via existierende `vance-brain/.../tools/process/`-Toolfamilie gesteuert:
+Frankie is steered from outside via the existing `vance-brain/.../tools/process/` tool family:
 
-| Tool | Effekt auf Frankie |
+| Tool | Effect on Frankie |
 |---|---|
-| `ProcessStopTool` | `status = STOPPED` → exit beim nächsten Iter |
+| `ProcessStopTool` | `status = STOPPED` → exit at the next iter |
 | `ProcessPauseTool` | `status = SUSPENDED` → graceful pause |
-| `ProcessResumeTool` | `status = RUNNING` → Loop nimmt Arbeit wieder auf |
-| `ProcessSteerTool` | Steer-Message in Inbox |
+| `ProcessResumeTool` | `status = RUNNING` → the loop resumes work |
+| `ProcessSteerTool` | Steer message into the inbox |
 
-Trigger-Quellen:
-- User-Chat sagt "stopp" → Parent-Engine (Arthur) ruft `ProcessStopTool`
-- Arthur entscheidet autonom (Worker obsolet, Plan geändert) → ruft `ProcessStopTool`/`ProcessPauseTool`
-- UI-Stop-Button (bestehender REST/WS-Pfad)
-- Session-Suspend-Cascade (Session pausiert → alle Children erben)
-- Lane-Kill (Operator)
+Trigger sources:
+- User chat says "stop" → parent engine (Arthur) calls `ProcessStopTool`
+- Arthur decides autonomously (worker obsolete, plan changed) → calls `ProcessStopTool`/`ProcessPauseTool`
+- UI stop button (existing REST/WS path)
+- Session suspend cascade (session pauses → all children inherit)
+- Lane kill (operator)
 
-### 6.3 Tool-Fläche: Kern + Worker-Pool
+### 6.3 Tool surface: core + worker pool
 
-Frankie ist ein Worker wie Ford und teilt dessen Fläche
+Frankie is a worker like Ford and shares its surface
 ([server-tools.md §15](server-tools.md)):
 
-- **Kern (`allowedTools()`)** = `WorkerEngineTools.CORE` (Discovery,
-  `process_spawn`/`process_status`, `vance_notify`, Basics, Scratchpad,
-  Dokument-Lese-Seite, Recherche/Web/Memory, `setting_get`, die
-  Work-Target-Schicht) **plus** die Plan-Tools `todo_create`/`todo_update`/
-  `todo_remove` (§9). Das ist das Manifest.
-- **Pool (`toolPoolLabels()` = `{worker}`)** — jedes Tool, das für Worker
-  freigegeben ist, kommt pro Turn **deferred** dazu: Dokument-Schreiben,
-  Kinds und Apps, Scripting (`execute_javascript`,
-  `script_run_*`, `python_*`/`node_*`), Medien, Inbox, Prozess-Steuerung …
-  Erreichbar über den Discovery-Block, Schema auf Abruf; ein aktiviertes Tool
-  steht in der nächsten Runde desselben Turns im Manifest.
+- **Core (`allowedTools()`)** = `WorkerEngineTools.CORE` (discovery,
+  `process_spawn`/`process_status`, `vance_notify`, basics, scratchpad,
+  document read side, research/web/memory, `setting_get`, the
+  work target layer) **plus** the plan tools `todo_create`/`todo_update`/
+  `todo_remove` (§9). That is the manifest.
+- **Pool (`toolPoolLabels()` = `{worker}`)** — every tool that is
+  released for workers is added per turn **deferred**: document writing,
+  kinds and apps, scripting (`execute_javascript`,
+  `script_run_*`, `python_*`/`node_*`), media, inbox, process control …
+  Reachable via the discovery block, schema on demand; an activated tool
+  stands in the manifest in the next round of the same turn.
 
-Recipes schneiden weiter per `allowedToolsAdd` (ins Manifest ziehen),
-`allowedToolsDefer` und `allowedToolsRemove` (auch per Label). Effektive
-Allow-Set beim Spawn bleibt `(Kern ∪ recipe.add) ∖ recipe.remove`
-(`RecipeResolver.computeAllowed`); der Pool liegt pro Turn darüber und ist
-nicht eingefroren — ein neu freigegebenes Tool erreicht auch laufende
-Prozesse. `params.toolPool: false` schaltet ihn ab; `all` — so im gebündelten
-`frankie`-Recipe — öffnet ihn für jedes Tool außer den destruktiven
-Operationen ([server-tools.md §15.3](server-tools.md)).
+Recipes continue to cut via `allowedToolsAdd` (pull into the manifest),
+`allowedToolsDefer` and `allowedToolsRemove` (also by label). The effective
+allow set at spawn stays `(core ∪ recipe.add) ∖ recipe.remove`
+(`RecipeResolver.computeAllowed`); the pool lies above it per turn and is
+not frozen — a newly released tool also reaches running
+processes. `params.toolPool: false` switches it off; `all` — as in the bundled
+`frankie` recipe — opens it for every tool except the destructive
+operations ([server-tools.md §15.3](server-tools.md)).
 
-Bis 2026-10 war die Allowlist die ganze Fläche: Frankie hatte 12 Baseline-
-Tools, das `coding`-Recipe ergänzte Dateien/Exec/Docs, alles andere
-existierte nicht — `execute_javascript` und `setting_get` fehlten, und ein
-Coding-Worker umging das, indem er HIDDEN-Settings selbst aus Mongo
-entschlüsselte.
+Until 2026-10 the allowlist was the whole surface: Frankie had 12 baseline
+tools, the `coding` recipe added files/exec/docs, everything else
+did not exist — `execute_javascript` and `setting_get` were missing, and a
+coding worker got around that by decrypting HIDDEN settings from Mongo itself.
 
-## 7. Prompt-Assembly
+## 7. Prompt assembly
 
-Frankie nutzt das Standard-Prompt-Pipeline-Pattern:
+Frankie uses the standard prompt pipeline pattern:
 
-1. **Engine-Default-Prompt** — `_vance/prompts/frankie-prompt.md`
-   via Document-Cascade. Beschreibt beide Modi (Worker /
-   Session-Primary) neutral, Loop-Discipline, Anti-Patterns.
-2. **Recipe-Overlay** — `params.promptPrefix` aus dem Recipe wird
-   von `SystemPromptComposer` über den Engine-Default gerendert
-   (Pebble-Template).
-3. **Profile-Append** — `profiles.<profile>.params.promptPrefixAppend`
-4. **Chat-History** — `chatMessageService.activeHistory(...)`
-5. **Inbox-Extras** — Non-UCI-Messages (ProcessEvent, ToolResult,
-   ExternalCommand) als `<process-event>` / `<tool-result>` /
-   `<external-command>` XML-User-Messages
+1. **Engine default prompt** — `_vance/prompts/frankie-prompt.md`
+   via document cascade. Describes both modes (worker /
+   session primary) neutrally, loop discipline, anti-patterns.
+2. **Recipe overlay** — `params.promptPrefix` from the recipe is
+   rendered by `SystemPromptComposer` over the engine default
+   (Pebble template).
+3. **Profile append** — `profiles.<profile>.params.promptPrefixAppend`
+4. **Chat history** — `chatMessageService.activeHistory(...)`
+5. **Inbox extras** — non-UCI messages (ProcessEvent, ToolResult,
+   ExternalCommand) as `<process-event>` / `<tool-result>` /
+   `<external-command>` XML user messages
 
-Last-Resort-Fallback (`FrankieEngine.ENGINE_FALLBACK_PROMPT`) ist
-genau eine Zeile lang — verhindert dass ein misconfigured Spawn
-einen unprompted LLM produziert.
+The last-resort fallback (`FrankieEngine.ENGINE_FALLBACK_PROMPT`) is
+exactly one line long — prevents a misconfigured spawn
+from producing an unprompted LLM.
 
-### 7.1 Manual-Pool
+### 7.1 Manual pool
 
-Frankie hat einen eigenen Manual-Pool:
+Frankie has a manual pool of its own:
 
 ```
 _vance/frankie/manuals/
   frankie-loop.md          # engine-intrinsic
   frankie-task-complete.md # engine-intrinsic
   frankie-spawn.md         # engine-intrinsic
-  coding-*.md               # coding-recipe-spezifisch
-  repair-*.md               # (geplant)
-  fook-upstream-*.md        # (geplant)
+  coding-*.md               # coding-recipe-specific
+  repair-*.md               # (planned)
+  fook-upstream-*.md        # (planned)
 ```
 
-Recipes referenzieren via `params.manualPaths`:
+Recipes reference via `params.manualPaths`:
 
 ```yaml
 manualPaths:
-  - frankie/manuals/   # engine-intrinsic zuerst
-  - manuals/            # global Vancetope als Fallback
+  - frankie/manuals/   # engine-intrinsic first
+  - manuals/            # global Vancetope as fallback
 ```
 
-Recipe-Präfix-Pflicht: Recipe-spezifische Manuals tragen den
-Recipe-Namen als Präfix (`coding-bug-fix.md` etc.) — damit beim
-Lazy-Load über `manual_read('coding-bug-fix')` sofort klar ist, zu
-welchem Recipe das Manual gehört.
+Recipe prefix obligation: recipe-specific manuals carry the
+recipe name as a prefix (`coding-bug-fix.md` etc.) — so that on
+lazy load via `manual_read('coding-bug-fix')` it is immediately clear to
+which recipe the manual belongs.
 
 ### 7.2 Skills
 
-Frankie unterstützt das engine-agnostische Skill-System aus
-`specification/skills.md`. Skills sind YAML-Bundles im Kit
-(Prompt-Fragment + Tool-Liste + optionale Scripts) und werden auf
-zwei Wegen aktiviert:
+Frankie supports the engine-agnostic skill system from
+`specification/skills.md`. Skills are YAML bundles in the kit
+(prompt fragment + tool list + optional scripts) and are activated
+in two ways:
 
-**Layer 1 — Recipe-Pin (`defaultActiveSkills`)**
+**Layer 1 — recipe pin (`defaultActiveSkills`)**
 
 ```yaml
-# z.B. recipes.yaml oder Project-Recipe-Override
+# e.g. recipes.yaml or project recipe override
 coding:
   engine: frankie
   defaultActiveSkills:
@@ -368,114 +367,114 @@ coding:
     - project-glossary
 ```
 
-`RecipeLoader` validiert die Namen gegen die Skill-Allowlist;
-`ThinkProcessService.seedActiveSkills` pinnt sie beim Spawn ins
-`ThinkProcessDocument.activeSkills`. Nutze das für Skills, die
-thematisch zum Recipe gehören und immer dabei sein sollen
-(Projekt-Style-Guide, Domain-Glossar).
+`RecipeLoader` validates the names against the skill allowlist;
+`ThinkProcessService.seedActiveSkills` pins them at spawn into
+`ThinkProcessDocument.activeSkills`. Use this for skills that
+thematically belong to the recipe and should always be there
+(project style guide, domain glossary).
 
-**Layer 2 — Manuell zur Laufzeit**
+**Layer 2 — manually at runtime**
 
-Foot-CLI (`/skill add <name>`, `/skill clear`, `/skill list`) und
-Web-UI hängen über `ProcessSkillCommand` an `process.activeSkills`
-an oder entfernen Einträge. Engine-agnostisch — Frankie-Worker
-verhalten sich hier identisch zu Ford-Processes.
+Foot CLI (`/skill add <name>`, `/skill clear`, `/skill list`) and
+web UI attach via `ProcessSkillCommand` entries to `process.activeSkills`
+or remove entries. Engine-agnostic — Frankie workers
+behave identically here to Ford processes.
 
-**Wie die Skill-Aktivierung in den Turn fließt:**
+**How the skill activation flows into the turn:**
 
-1. `runTurn` resolved `process.activeSkills` via `SkillResolver`
-   durch die User → Projekt → Tenant → Bundled Cascade.
-2. `SkillPromptComposer.mergedTools(skills)` wird auf die per-Turn
-   `ContextToolsApi` via `withAdditional(...)` aufgemerged — die
-   persistierte `allowedToolsOverride` bleibt unverändert.
-3. `SkillPromptComposer.compose(skills, pebbleContext)` rendert
-   einen Skill-System-Block, der **nach** Engine-Default-Prompt +
-   Recipe-Overlay als zusätzliche `SystemMessage` angehängt wird.
-4. Im `finally`-Block: `dropOneShotSkills(process)` entfernt
-   `oneShot`-Skills nach dem Turn (analog Ford).
+1. `runTurn` resolves `process.activeSkills` via `SkillResolver`
+   through the user → project → tenant → bundled cascade.
+2. `SkillPromptComposer.mergedTools(skills)` is merged onto the per-turn
+   `ContextToolsApi` via `withAdditional(...)` — the
+   persisted `allowedToolsOverride` stays unchanged.
+3. `SkillPromptComposer.compose(skills, pebbleContext)` renders
+   a skill system block that is attached **after** the engine default prompt +
+   recipe overlay as an additional `SystemMessage`.
+4. In the `finally` block: `dropOneShotSkills(process)` removes
+   `oneShot` skills after the turn (analogous to Ford).
 
-**Kein Auto-Trigger.** Anders als Ford / Arthur ruft Frankie
-**keinen** `SkillTriggerMatcher` auf. Begründung: Frankie ist
-endless-by-design und drained pro Turn oft tool-induzierte
-Inboxen (`EXEC_FINISHED`, Child-Events) ohne neuen User-Input — pro-Turn-Trigger
-wären Spam. Wenn ein Skill ohne expliziten Recipe-Pin und ohne
-`/skill add` automatisch andocken soll, ist Layer 3 (Spawn-Time-
-und ProcessEvent-Trigger) der spätere Erweiterungspunkt; er ist
-v1 bewusst nicht gebaut.
+**No auto-trigger.** Unlike Ford / Arthur, Frankie calls
+**no** `SkillTriggerMatcher`. Rationale: Frankie is
+endless by design and per turn often drains tool-induced
+inboxes (`EXEC_FINISHED`, child events) without new user input — per-turn triggers
+would be spam. If a skill is to dock on automatically without an explicit recipe pin and without
+`/skill add`, layer 3 (spawn-time
+and ProcessEvent trigger) is the later extension point; it is deliberately
+not built in v1.
 
-## 8. Lifecycle / Status-Transitions
+## 8. Lifecycle / status transitions
 
 ```
 INIT → RUNNING → IDLE (await steer / user)
-              ↘ BLOCKED (safety-net / collapse)
+              ↘ BLOCKED (safety net / collapse)
               ↘ SUSPENDED (external)
-              ↘ CLOSED (worker tool-terminate)
+              ↘ CLOSED (worker tool terminate)
 
 SUSPENDED → RUNNING (resume)
 ```
 
-Keine Mode-Übergänge (kein EXPLORING/PLANNING/EXECUTING — das ist
-das vollständige Plan-Mode-Konzept aus [plan-mode.md](plan-mode.md),
-das nur Hub-Engines wie Arthur und Eddie führen). Frankie nutzt die
-**reduzierte Plan-Tracking-Variante** aus §9 — eine TodoList ohne
-Mode-Maschine. Status-Werte stammen aus dem shared
-`ThinkProcessStatus`-Enum.
+No mode transitions (no EXPLORING/PLANNING/EXECUTING — that is
+the full plan mode concept from [plan-mode.md](plan-mode.md),
+which only hub engines like Arthur and Eddie carry). Frankie uses the
+**reduced plan tracking variant** from §9 — a todo list without
+a mode machine. Status values come from the shared
+`ThinkProcessStatus` enum.
 
-## 9. Plan-Tracking (reduzierte Plan-Mode-Variante)
+## 9. Plan tracking (reduced plan mode variant)
 
-Frankie bekommt für große Tasks (Multi-File-Refactor, Architektur-
-Eingriff, längere Coding-Strecken) **TodoList-Tracking** — sichtbare
-Struktur für den User, Self-Anchor für das LLM gegen Plan-Drift.
+For large tasks (multi-file refactor, architectural
+intervention, longer coding stretches) Frankie gets **todo list tracking** — a visible
+structure for the user, self-anchor for the LLM against plan drift.
 
-**Bewusst keine vollständige Plan-Mode-Mechanik aus [plan-mode.md](plan-mode.md):**
+**Deliberately not the full plan mode mechanics from [plan-mode.md](plan-mode.md):**
 
-- Keine Modes (kein EXPLORING/PLANNING/EXECUTING)
-- Kein Action-Schema (Frankie ist `implements ThinkEngine`, kein
-  `StructuredActionEngine` — siehe §5)
-- Kein User-Approval-Schritt (der Parent hat den Worker authorisiert,
-  ein zweites Approval wäre Doppelung)
-- Kein Read-Only-Tool-Filter
+- No modes (no EXPLORING/PLANNING/EXECUTING)
+- No action schema (Frankie is `implements ThinkEngine`, no
+  `StructuredActionEngine` — see §5)
+- No user approval step (the parent has authorized the worker,
+  a second approval would be duplication)
+- No read-only tool filter
 
-Übernommen aus Plan-Mode: dieselbe **`ThinkProcessDocument.todos`**-
-Persistenz, dieselben **`todos-updated`-WS-Notifications**, dieselbe
-**TodoItem-Granularität** (3-8 Einträge, logische Phasen, siehe
+Taken over from plan mode: the same **`ThinkProcessDocument.todos`**
+persistence, the same **`todos-updated` WS notifications**, the same
+**TodoItem granularity** (3-8 entries, logical phases, see
 [plan-mode.md §4](plan-mode.md#4-todolist-konvention)).
 
-### 9.1 Drei Tools (CRUD)
+### 9.1 Three tools (CRUD)
 
-Alle drei engine-intrinsisch, in `ENGINE_DEFAULT_TOOLS` (§6.3).
-LLM-Schema bleibt kompakt — keine ID muss vom LLM erfunden werden,
-keine Hard-Rule-Erklärungen im Prompt.
+All three engine-intrinsic, in `ENGINE_DEFAULT_TOOLS` (§6.3).
+The LLM schema stays compact — no ID has to be invented by the LLM,
+no hard-rule explanations in the prompt.
 
-| Tool | Schema | Effekt |
+| Tool | Schema | Effect |
 |---|---|---|
-| `todo_create` | `{ items: [{ content, activeForm? }] }` | Append. **IDs werden server-vergeben** (sequenziell, `max(existing numeric IDs) + 1`, Start bei 1, **nie wiederverwendet** — gelöschte IDs lassen Lücken). Status immer `PENDING`. Item ohne `content` wird silent verworfen. Return: `{ ok, created: [{id, content, activeForm?}, ...] }`. |
-| `todo_update` | `{ items: [{ id, status?, content?, activeForm? }] }` | Per-Item Partial-Mutate. `id` Pflicht. Übergebene Felder überschreiben, weggelassene bleiben. Unbekannte IDs silent skip. **Auto-Clear**: wenn nach dem Update alle persistierten Items `COMPLETED` sind, wird die Liste komplett geleert. Return: `{ ok, applied, changed, cleared }`. |
-| `todo_remove` | `{ ids: ["3", "5"] }` | Per-ID löschen. Unbekannte IDs silent skip. Return: `{ ok, removed }`. |
+| `todo_create` | `{ items: [{ content, activeForm? }] }` | Append. **IDs are server-assigned** (sequential, `max(existing numeric IDs) + 1`, start at 1, **never reused** — deleted IDs leave gaps). Status always `PENDING`. An item without `content` is silently discarded. Return: `{ ok, created: [{id, content, activeForm?}, ...] }`. |
+| `todo_update` | `{ items: [{ id, status?, content?, activeForm? }] }` | Per-item partial mutate. `id` mandatory. Passed fields overwrite, omitted ones stay. Unknown IDs silently skipped. **Auto-clear**: if after the update all persisted items are `COMPLETED`, the list is cleared completely. Return: `{ ok, applied, changed, cleared }`. |
+| `todo_remove` | `{ ids: ["3", "5"] }` | Delete per ID. Unknown IDs silently skipped. Return: `{ ok, removed }`. |
 
-Alle drei mutierend (Label `write`). Alle drei delegieren an drei
-neue Service-Methoden auf `ThinkProcessService` — `addTodos`,
-`updateTodos(List<TodoPatch>)`, `removeTodos` — jeweils mit
-Optimistic-Locking-Retry analog zum bestehenden
-`updateTodoStatuses`. Letzteres bleibt für Arthur/Eddie-Plan-Mode
-in Verwendung; die neuen Methoden sind Frankie-spezifisch.
+All three mutating (label `write`). All three delegate to three
+new service methods on `ThinkProcessService` — `addTodos`,
+`updateTodos(List<TodoPatch>)`, `removeTodos` — each with
+optimistic-locking retry analogous to the existing
+`updateTodoStatuses`. The latter stays in use for Arthur/Eddie plan mode;
+the new methods are Frankie-specific.
 
-`PlanModeEventEmitter.emitTodosUpdated` wird nach jeder erfolgreichen
-Mutation gefeuert. `emitPlanProposed` wird **nur** beim allerersten
-`todo_create` einer leeren Liste gefeuert (Banner-Hint für UI).
+`PlanModeEventEmitter.emitTodosUpdated` is fired after every successful
+mutation. `emitPlanProposed` is fired **only** on the very first
+`todo_create` of an empty list (banner hint for the UI).
 
-### 9.2 Per-Turn Prompt-Block
+### 9.2 Per-turn prompt block
 
-`FrankieEngine.buildTodoListBlock` rendert **immer** etwas — entweder
-einen Empty-State-Hint oder die aktuelle Liste:
+`FrankieEngine.buildTodoListBlock` **always** renders something — either
+an empty-state hint or the current list:
 
-**Leere Liste:**
+**Empty list:**
 ```
 No active plan. Use `todo_create({"items":[{"content":"..."}, ...]})` to start one when the task needs structure.
 ```
 
-**Liste mit Items** — **nur non-`COMPLETED` werden gerendert**, IDs
-sichtbar:
+**List with items** — **only non-`COMPLETED` ones are rendered**, IDs
+visible:
 
 ```
 ## Plan
@@ -487,187 +486,187 @@ sichtbar:
 Use `todo_update` to mark progress, `todo_create` to add steps, `todo_remove` to drop them.
 ```
 
-Status-Marker: `[ ]` PENDING, `[~]` IN_PROGRESS. `COMPLETED` ist
-unsichtbar — der Plan **schrumpft** im Prompt mit jedem Schritt,
-genau der Punkt der reduzierten Variante. Sobald alle Items
-`COMPLETED` sind, übernimmt der Auto-Clear in §9.1 und der Block
-fällt zurück in den Empty-State.
+Status markers: `[ ]` PENDING, `[~]` IN_PROGRESS. `COMPLETED` is
+invisible — the plan **shrinks** in the prompt with every step,
+exactly the point of the reduced variant. As soon as all items
+are `COMPLETED`, the auto-clear in §9.1 takes over and the block
+falls back into the empty state.
 
-Keine Hard-Rule-Erklärungen im Block, keine ausführlichen
-Tool-Beispiele — alles Detail lebt im Manual `frankie-plan`
+No hard-rule explanations in the block, no extensive
+tool examples — all detail lives in the manual `frankie-plan`
 (§9.3).
 
-### 9.3 Trigger-Konvention und Manual
+### 9.3 Trigger convention and manual
 
-Recipe-spezifisch im `promptPrefix`. `coding` enthält eine
-„Plan-First für große Tasks"-Klausel:
+Recipe-specific in the `promptPrefix`. `coding` contains a
+"plan first for large tasks" clause:
 
-> Bei Tasks die mehr als 2-3 File-Edits oder mehrere logische Phasen
-> brauchen: erst `todo_create` mit 3-8 Schritten, dann arbeiten.
-> Kleine Tasks (ein File, ein Fix) brauchen keine TodoList.
+> For tasks that need more than 2-3 file edits or several logical phases:
+> first `todo_create` with 3-8 steps, then work.
+> Small tasks (one file, one fix) need no todo list.
 
-Soft-Konvention — keine technische Erzwingung, kein Mode-Lock.
+A soft convention — no technical enforcement, no mode lock.
 
 **Manual `frankie-plan`** (`_vance/frankie/manuals/frankie-plan.md`)
-liefert dem LLM die Details: Wann-planen / Granularität / Tool-Shapes /
-Auto-Clear / Abgrenzung zu Marvin und Arthur-Plan-Mode. Triggers
-decken `plan`, `plan machen`, `todolist`, `todo_create`, `multi
-step`, `große aufgabe` und Synonyme ab, damit sowohl
-Substring-Suche (`manual_list`) als auch Semantik-Suche
-(`how_do_i`) es finden. Der Engine-Prompt hookt direkt darauf:
-„Before planning a non-trivial task, call
+gives the LLM the details: when to plan / granularity / tool shapes /
+auto-clear / delineation from Marvin and Arthur plan mode. Triggers
+cover `plan`, `plan machen`, `todolist`, `todo_create`, `multi
+step`, `große aufgabe` and synonyms, so that both
+substring search (`manual_list`) and semantic search
+(`how_do_i`) find it. The engine prompt hooks directly onto it:
+"Before planning a non-trivial task, call
 `manual_read('frankie-plan')`."
 
-### 9.4 WS-Notifications
+### 9.4 WS notifications
 
-Wiederverwendung der Plan-Mode-Notification-Typen aus
+Reuse of the plan mode notification types from
 plan-mode.md §8:
 
-| Typ | Wann |
+| Type | When |
 |---|---|
-| `todos-updated` (`TodosUpdatedNotification`) | Nach jedem `todo_create`, `todo_update`, `todo_remove`; zusätzlich beim Auto-Clear mit leerer Liste |
-| `plan-proposed` (`PlanProposedNotification`) | **Nur** wenn `todo_create` auf eine leere Liste angewendet wird (Hint an Foot/Web-UI, dass jetzt ein Plan da ist) |
+| `todos-updated` (`TodosUpdatedNotification`) | After every `todo_create`, `todo_update`, `todo_remove`; additionally on auto-clear with an empty list |
+| `plan-proposed` (`PlanProposedNotification`) | **Only** when `todo_create` is applied to an empty list (a hint to foot/web UI that a plan is now there) |
 
-Kein neuer Channel-Typ. Foot- und Web-UI-Renderer aus Plan-Mode
-behandeln die Notifications engine-agnostisch.
+No new channel type. Foot and web UI renderers from plan mode
+handle the notifications engine-agnostically.
 
-### 9.5 Was Frankie-Plan-Tracking nicht macht
+### 9.5 What Frankie plan tracking does not do
 
-- **Keine `plan-proposed → User-Approval`-Pipeline**. Der Plan wird
-  geschrieben und sofort abgearbeitet — kein PLANNING-State, keine
-  Chat-Frage „passt der Plan?". Wenn der User abbricht/steuert,
-  geschieht das über die normalen Control-Tools (§6.2).
-- **Kein Mode-aware Tool-Filter**. Alle Tools die im Recipe erlaubt
-  sind, bleiben in allen Phasen erlaubt — auch wenn der Plan leer
-  ist, auch wenn er voll ist.
-- **Kein `MODE:plan`/`MODE:execute`-History-Tagging**. Frankie hat
-  keine Modes; Recompaction-Hook aus plan-mode.md §15
-  springt für Frankie nicht an. Worker-Sessions kompaktieren über
-  andere Mechaniken.
-- **Kein `todo_read`-Tool**. Der Per-Turn-Prompt-Block ist der
-  Read-Pfad — ein Tool dafür würde Tokens verbrennen ohne
-  Informationsgewinn.
-- **Keine LLM-supplied IDs**. Auf `todo_create` kann der LLM keine
-  ID setzen; der Server vergibt. Damit gibt es keine Kollisionen,
-  keine LLM-Convention-Confusion, keine Stale-Reference-Bugs.
+- **No `plan-proposed → user approval` pipeline**. The plan is
+  written and worked off immediately — no PLANNING state, no
+  chat question "does the plan fit?". If the user aborts/steers,
+  that happens via the normal control tools (§6.2).
+- **No mode-aware tool filter**. All tools that are allowed in the recipe
+  stay allowed in all phases — even if the plan is empty,
+  even if it is full.
+- **No `MODE:plan`/`MODE:execute` history tagging**. Frankie has
+  no modes; the recompaction hook from plan-mode.md §15
+  does not kick in for Frankie. Worker sessions compact via
+  other mechanisms.
+- **No `todo_read` tool**. The per-turn prompt block is the
+  read path — a tool for it would burn tokens without
+  information gain.
+- **No LLM-supplied IDs**. On `todo_create` the LLM cannot set an
+  ID; the server assigns. Thus there are no collisions,
+  no LLM convention confusion, no stale reference bugs.
 
-## 10. Konfiguration (`vance.frankie.*`)
+## 10. Configuration (`vance.frankie.*`)
 
 ```yaml
 vance:
   frankie:
-    maxWallclockMinutes: 60       # Safety-Net §4.4
-    idleStuckThreshold: 5         # Safety-Net §4.4
+    maxWallclockMinutes: 60       # safety net §4.4
+    idleStuckThreshold: 5         # safety net §4.4
 ```
 
-Beides Tenant-Setting-überschreibbar via Cascade. Recipe-Felder zu
-Stop-Conditions gibt es **nicht** — Stop ist hartcodiert (siehe §4).
+Both tenant-setting-overridable via cascade. Recipe fields for
+stop conditions do **not** exist — stop is hard-coded (see §4).
 
-## 11. Recipes auf Frankie
+## 11. Recipes on Frankie
 
-### 11.1 Default-Recipe (`frankie`)
+### 11.1 Default recipe (`frankie`)
 
-`_vance/recipes/frankie.yaml` — minimaler Fallback wenn ein Process
-mit `engine=frankie` ohne spezifischeres Recipe gespawnt wird. Keine
-Domain-Tools, nur Engine-Defaults.
+`_vance/recipes/frankie.yaml` — a minimal fallback if a process
+is spawned with `engine=frankie` without a more specific recipe. No
+domain tools, only engine defaults.
 
-### 11.2 Erstes produktives Recipe (`coding`)
+### 11.2 First productive recipe (`coding`)
 
-`_vance/recipes/coding.yaml` — Pi-Style Coding-Worker. Setzt
-`allowedToolsAdd` für Foot-Client-Tools (`client_file_*`,
-`client_exec_*`), eigener `promptPrefix` mit Coding-Operating-Principles
-und Anti-Patterns, eigene Coding-Manuals. Detail in
+`_vance/recipes/coding.yaml` — Pi-style coding worker. Sets
+`allowedToolsAdd` for foot client tools (`client_file_*`,
+`client_exec_*`), its own `promptPrefix` with coding operating principles
+and anti-patterns, own coding manuals. Detail in
 [coding-recipe.md (planning)](../planning/archive/coding-recipe.md).
 
-### 11.3 Geplante Service-Recipes
+### 11.3 Planned service recipes
 
-`frankie-repair` (MCP-Reconnect / Token-Refresh, system-spawned),
-`frankie-fook-upstream` (GitHub-Ticket-Worker). Kein Engine-Code
-nötig — pure Recipe + Manuals + ggf. Service-Trigger-Wiring.
+`frankie-repair` (MCP reconnect / token refresh, system-spawned),
+`frankie-fook-upstream` (GitHub ticket worker). No engine code
+needed — pure recipe + manuals + possibly service trigger wiring.
 
-### 11.4 Ableitungen (Engine-Forks)
+### 11.4 Derivations (engine forks)
 
-Ein Recipe ändert Prompt, Modell und Tool-Klassifikation — nicht die
-Konsequenz eines Ausgangs, nicht die Tool-Mitgliedschaft einer Engine und
-nicht, wie Steer-Messages ins Prompt kommen. Wo genau das anders sein muss,
-wird Frankie **abgeleitet**, statt kopiert oder per Recipe verbogen. Zwei
-Ableitungen gibt es:
+A recipe changes prompt, model and tool classification — not the
+consequence of an outcome, not the tool membership of an engine and
+not how steer messages come into the prompt. Where exactly that has to be different,
+Frankie is **derived**, instead of copied or bent via recipe. There are two
+derivations:
 
-| Engine | Klasse | Wozu | Spec |
+| Engine | Class | What for | Spec |
 |---|---|---|---|
-| `trillian-worker` | `TrillianWorkerEngine` | Per-Task-Worker eines Trillian, der fragen darf und dabei IDLE parkt (`trillian_ask`) | [trillian-engine](trillian-engine.md) §4.3 |
-| `trillian-head` | `TrillianHeadEngine` | Gesprächskopf eines MultiHead-Trillian: antwortet im Thread, arbeitet mit den Hub-Dokumenten, gibt Langläufer an den Loop | [trillian-engine](trillian-engine.md) §6f |
+| `trillian-worker` | `TrillianWorkerEngine` | Per-task worker of a Trillian that may ask and parks IDLE doing so (`trillian_ask`) | [trillian-engine](trillian-engine.md) §4.3 |
+| `trillian-head` | `TrillianHeadEngine` | Conversation head of a MultiHead Trillian: answers in the thread, works with the hub documents, hands long runners to the loop | [trillian-engine](trillian-engine.md) §6f |
 
-**Die Nahtstellen (Vertrag).** Alles andere — Loop, Stop-Pfade (§4),
-Wallclock-Netz, Guard, Plan-Tracking — bleibt Frankies und wird nicht
-überschrieben. Wer Frankie ändert, prüft die Ableitungen mit:
+**The seams (contract).** Everything else — loop, stop paths (§4),
+wall-clock net, guard, plan tracking — stays Frankie's and is not
+overridden. Whoever changes Frankie checks the derivations too:
 
-| Nahtstelle | Default (Frankie) | Überschrieben von |
+| Seam | Default (Frankie) | Overridden by |
 |---|---|---|
-| `onWorkerTerminate(process)` | schließt CLOSED/DONE | `trillian-worker` (parkt IDLE, wenn eine Frage offen ist) |
-| `renderForLlm(SteerMessage)` | generisches Rendering | `trillian-head` (Beiträge mit Provenance, volle Task-Ergebnisse) |
-| `persistUserInputAndCollectExtras(...)` | nur User-Input in die History, Rest turn-lokal | `trillian-head` (alles in die History — ein Gespräch lebt über Turns) |
-| `defaultPromptPath()` / `engineFallbackPrompt()` | `frankie-prompt.md` (Worker-Doktrin) | `trillian-head` (`trillian-head-prompt.md` — Gesprächsdoktrin; Frankies „kein Chat-Partner" wäre falsch, ein `promptPrefix` kann es nicht zurücknehmen) |
-| `systemPromptAddendum(process)` | keins | `trillian-head` (Persona + Nature-Text) |
-| `onNaturalStop(process, finalText)` | nichts (die Antwort steht im Chat, wo Parent/User lesen) | `trillian-head` (postet den Abschlusstext in den Thread — die Gegenstelle liest nur dort) |
-| `allowedTools()` / `toolPoolLabels()` / `roles()` | Worker-Kern, Worker-Pool | `trillian-head` (Gesprächsfläche, kein Pool, Rolle `trillian-task-requester`) |
+| `onWorkerTerminate(process)` | closes CLOSED/DONE | `trillian-worker` (parks IDLE if a question is open) |
+| `renderForLlm(SteerMessage)` | generic rendering | `trillian-head` (contributions with provenance, full task results) |
+| `persistUserInputAndCollectExtras(...)` | only user input into the history, rest turn-local | `trillian-head` (everything into the history — a conversation lives across turns) |
+| `defaultPromptPath()` / `engineFallbackPrompt()` | `frankie-prompt.md` (worker doctrine) | `trillian-head` (`trillian-head-prompt.md` — conversation doctrine; Frankie's "no chat partner" would be wrong, a `promptPrefix` cannot take it back) |
+| `systemPromptAddendum(process)` | none | `trillian-head` (persona + nature text) |
+| `onNaturalStop(process, finalText)` | nothing (the answer stands in the chat, where parent/user read) | `trillian-head` (posts the closing text into the thread — the counterpart reads only there) |
+| `allowedTools()` / `toolPoolLabels()` / `roles()` | worker core, worker pool | `trillian-head` (conversation surface, no pool, role `trillian-task-requester`) |
 
-Recipe-Param `promptDocument` überschreibt den Prompt-Pfad weiterhin pro
-Spawn — auch bei den Ableitungen.
+The recipe param `promptDocument` continues to override the prompt path per
+spawn — also for the derivations.
 
-## 12. Reply-Channel und Parent-Notification
+## 12. Reply channel and parent notification
 
-Frankie emittiert seine Antworten via Standard-Mechanismen:
+Frankie emits its answers via standard mechanisms:
 
-- **`ctx.emitReply(text, inResponseToAt, payload)`** — pro Natural-Stop.
-  Push an UI (`PROCESS_PROGRESS`/`REPLY`) immer, Parent-Inbox-Append
-  nur wenn Parent existiert (Worker-Mode).
-- **`closeProcess(DONE)`** — pro Tool-Terminate im Worker-Mode.
-  `ParentNotificationListener` queued einen DONE-`ProcessEvent`,
-  `enrichWithLastReply` hängt die letzte Assistant-Message an.
+- **`ctx.emitReply(text, inResponseToAt, payload)`** — per natural stop.
+  Push to the UI (`PROCESS_PROGRESS`/`REPLY`) always, parent inbox append
+  only if a parent exists (worker mode).
+- **`closeProcess(DONE)`** — per tool terminate in worker mode.
+  `ParentNotificationListener` queues a DONE `ProcessEvent`,
+  `enrichWithLastReply` attaches the last assistant message.
 
-**Per-Source-Collapse in Arthur**: bei Frankie landen damit
-typischerweise zwei Events in Arthurs Inbox (Reply + DONE,
-beide vom selben `sourceProcessId`). Arthur's
-`resolveRelayEvent`-Tier-2 kollabiert pro `sourceProcessId` zu
-einem Repräsentanten (BLOCKED > SUMMARY > DONE > FAILED > STOPPED),
-damit Arthur ohne expliziten `eventRef` einen sauberen RELAY machen
-kann. Siehe `arthur-engine.md` §RELAY-Resolution.
+**Per-source collapse in Arthur**: with Frankie typically
+two events thus land in Arthur's inbox (reply + DONE,
+both from the same `sourceProcessId`). Arthur's
+`resolveRelayEvent` tier 2 collapses per `sourceProcessId` into
+a representative (BLOCKED > SUMMARY > DONE > FAILED > STOPPED),
+so that Arthur can make a clean RELAY without an explicit `eventRef`. See
+`arthur-engine.md` §RELAY resolution.
 
 ## 13. `producesUserFacingOutput()`
 
-Frankie returnt `true` (Default). Seine ASSISTANT-Messages sind
-natürlichsprachliche Antworten — kein technisches Plumbing wie bei
-Hactar/Slart, die per `engine-output-translator` durchgeschickt
-werden müssten.
+Frankie returns `true` (default). Its ASSISTANT messages are
+natural-language answers — no technical plumbing as with
+Hactar/Slart, which would have to be sent through the
+`engine-output-translator`.
 
-## 14. Was Frankie NICHT kann
+## 14. What Frankie cannot do
 
-- **Kein vollständiger Plan-Mode** mit Modes / Approval / Read-Only-
-  Filter — das bleibt Arthur/Eddie (siehe [plan-mode.md](plan-mode.md)).
-  Frankie hat nur die reduzierte TodoList-Variante (§9). Wer
-  strategisch planen will (Architektur-Entscheidung, Multi-Aspekt-
-  Tradeoff), spawnt Marvin via `process_spawn(recipe='marvin')` und
-  wartet auf den Reply
-- **Keine Multi-Phase-State-Machine** — wer Phasen braucht, nutzt
+- **No full plan mode** with modes / approval / read-only
+  filter — that stays Arthur/Eddie (see [plan-mode.md](plan-mode.md)).
+  Frankie has only the reduced todo list variant (§9). Whoever wants to plan
+  strategically (architecture decision, multi-aspect
+  trade-off) spawns Marvin via `process_spawn(recipe='marvin')` and
+  waits for the reply
+- **No multi-phase state machine** — whoever needs phases uses
   Vogon / Slartibartfast
-- **Keine Schema-Output-Garantie** — wer strukturierten Output
-  braucht, nutzt Jeltz
-- **Keine User-Hub-Funktionalität** — wer User-Chat hostet, nutzt
-  Arthur (oder spawnt Arthur als Parent)
-- **Kein Auto-Trigger für Skills** — Skills kommen ausschließlich
-  über Recipe-Pin (`defaultActiveSkills`) oder manuell via
-  `/skill add` rein. Trigger-basierte Aktivierung wie in Ford ist
-  bewusst nicht implementiert (siehe §7.2)
+- **No schema output guarantee** — whoever needs structured output
+  uses Jeltz
+- **No user hub functionality** — whoever hosts user chat uses
+  Arthur (or spawns Arthur as parent)
+- **No auto-trigger for skills** — skills come in exclusively
+  via recipe pin (`defaultActiveSkills`) or manually via
+  `/skill add`. Trigger-based activation as in Ford is
+  deliberately not implemented (see §7.2)
 
 ## 15. Tests
 
 In `vance-brain/src/test/java/.../frankie/`:
 
-- `FrankieEngineSkeletonTest` — Metadata, Lifecycle-Status-Writes,
-  vier Stop-Pfade (natural / tool-terminate worker+session /
-  external-interrupt / wallclock / idle-stuck), Empty-Response,
-  `allowedTools()`-Baseline
+- `FrankieEngineSkeletonTest` — metadata, lifecycle status writes,
+  four stop paths (natural / tool-terminate worker+session /
+  external-interrupt / wallclock / idle-stuck), empty response,
+  `allowedTools()` baseline
 - `tools/TodoCreateToolTest` — server-assigned IDs (sequential
   max+1), no `id` field on input, `plan-proposed` only on first
   insert into an empty list, malformed-input handling
@@ -675,31 +674,31 @@ In `vance-brain/src/test/java/.../frankie/`:
   content / activeForm), unknown IDs silent skip, auto-clear when
   every item becomes COMPLETED
 - `tools/TodoRemoveToolTest` — id-list removal, unknown IDs silent
-  skip, `removed`-counter return
-- `FrankieTodoBlockTest` — Prompt-Block-Renderer: empty list →
+  skip, `removed` counter return
+- `FrankieTodoBlockTest` — prompt block renderer: empty list →
   empty-state hint; populated list → only non-COMPLETED items
   rendered; all-COMPLETED defensive fallback to empty-state
 
 In `vance-brain/src/test/java/.../arthur/`:
 
-- `ArthurEngineRelayCollapseTest` — Per-Source-Event-Collapse-Logik
-  (siehe §11)
+- `ArthurEngineRelayCollapseTest` — per-source event collapse logic
+  (see §11)
 
-E2E-Tests pro Recipe in `qa/ai-test/` kommen mit den jeweiligen
-Recipes — nicht in dieser Engine-Spec.
+E2E tests per recipe in `qa/ai-test/` come with the respective
+recipes — not in this engine spec.
 
-## 16. Bezug
+## 16. Relation
 
-- `instructions/pi-analyse.md` — Pi-Vergleichsnotizen
-- `packages/agent/src/agent-loop.ts` — Pi-Loop-Referenz
-- `planning/archive/frankie-engine.md` — Design-Notizen vor Implementierung
-- `planning/archive/coding-recipe.md` — Coding-Recipe-Design
-- `planning/archive/agent-stop-conditions.md` — Stop-Pfad-Katalog
-- `planning/archive/work-target-and-tool-rename.md` — geplante work-target /
-  generic-dispatch-Erweiterung (separates Capitel)
-- `specification/think-engines.md` — Engine-Framework-Vertrag
-- `specification/arthur-engine.md` — Vergleichs-Engine (Hub)
-- `specification/marvin-engine.md` — Vergleichs-Engine (Plan-Tree)
-- `specification/recipes.md` — Recipe-System
-- `specification/prompts-and-manuals.md` — Prompt-Disziplin
-- `specification/skills.md` — Skill-System (User-Nachrüstung von Verhalten)
+- `instructions/pi-analyse.md` — Pi comparison notes
+- `packages/agent/src/agent-loop.ts` — Pi loop reference
+- `planning/archive/frankie-engine.md` — design notes before implementation
+- `planning/archive/coding-recipe.md` — coding recipe design
+- `planning/archive/agent-stop-conditions.md` — stop path catalog
+- `planning/archive/work-target-and-tool-rename.md` — planned work-target /
+  generic dispatch extension (separate chapter)
+- `specification/think-engines.md` — engine framework contract
+- `specification/arthur-engine.md` — comparison engine (hub)
+- `specification/marvin-engine.md` — comparison engine (plan tree)
+- `specification/recipes.md` — recipe system
+- `specification/prompts-and-manuals.md` — prompt discipline
+- `specification/skills.md` — skill system (user retrofitting of behavior)

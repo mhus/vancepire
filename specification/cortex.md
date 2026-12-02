@@ -1,84 +1,84 @@
-# Vancetope Cortex — Spezifikation
+# Vancetope Cortex — Specification
 
-> Status: v1. Verbindliche Produkt-Spec für die vereinte Chat + Document + Execute-Arbeitsumgebung der Web-UI. Implementierung lebt in `client_web/packages/vance-face/src/cortex/` plus dem Backend unter `vance-brain/src/main/java/de/mhus/vance/brain/{python,script}/cortex/`.
+> Status: v1. Binding product spec for the unified chat + document + execute work environment of the web UI. The implementation lives in `client_web/packages/vance-face/src/cortex/` plus the backend under `vance-brain/src/main/java/de/mhus/vance/brain/{python,script}/cortex/`.
 >
-> Siehe auch: [web-ui.md](web-ui.md) | [script-engine.md](script-engine.md) | [user-interaction.md](user-interaction.md)
+> See also: [web-ui.md](web-ui.md) | [script-engine.md](script-engine.md) | [user-interaction.md](user-interaction.md)
 
-## 1. Begriff und Abgrenzung
+## 1. Term and delineation
 
-**Cortex** ist die projekt-gebundene Arbeitsumgebung der Web-UI: Chat, Dokumente und Skript-Ausführung in einer Browser-Session, mit dem Chat-Agent als aktivem Begleiter eines bearbeiteten Doc-Tabs. Cortex ersetzt den älteren ScriptCortex (`scripts.html`), den es nicht mehr gibt.
+**Cortex** is the project-bound work environment of the web UI: chat, documents and script execution in one browser session, with the chat agent as an active companion of an edited doc tab. Cortex replaces the older ScriptCortex (`scripts.html`), which no longer exists.
 
-**Was Cortex ist:**
+**What Cortex is:**
 
-- Eine Route (`/cortex`) im Arbeitsbereich — siehe [web-ui](web-ui.md) §3.
-- File-Tree des Projekts, mehrere Dokumente als Tabs, persistentes Chat-Panel rechts mit Help-Sub-Tab.
-- Dynamisch beim Brain registrierte Client-Tools (WS), mit denen der Agent das chat-gebundene Doc direkt editieren kann.
-- Run-Surface für ausführbare Doc-Typen (`.py` sowie `.js` mit `@server`-Header — §5.1), mit Validate + Slart-Generate/Update als zusätzliche Aktionen für JavaScript.
+- A route (`/cortex`) in the work area — see [web-ui](web-ui.md) §3.
+- File tree of the project, several documents as tabs, a persistent chat panel on the right with a help sub-tab.
+- Client tools dynamically registered with the brain (WS), with which the agent can edit the chat-bound doc directly.
+- A run surface for executable doc types (`.py` as well as `.js` with an `@server` header — §5.1), with validate + Slart generate/update as additional actions for JavaScript.
 
-**Was Cortex nicht ist:**
+**What Cortex is not:**
 
-- Kein Echtzeit-Status-Mirror jenseits des Chats — andere Editoren-Daten kommen per REST-Snapshot beim Page-Load (siehe [web-ui.md](web-ui.md) §1).
-- Kein zweiter Auth-Kontext: dieselbe JWT-Session wie `/chat`.
-- Keine eigene Persistenz-Schicht: alle Edits gehen über die normalen `documents`-REST-Endpoints.
-- Keine eigene Scripting-Sprache. Cortex hängt am Brain-seitigen `ScriptCortexController` (JavaScript via GraalJS) und `PythonCortexController` (Python auf dem Runner, `_python`-RootDir; ohne `vance`-Helper).
+- No real-time status mirror beyond the chat — other editor data come via REST snapshot on page load (see [web-ui.md](web-ui.md) §1).
+- No second auth context: the same JWT session as `/chat`.
+- No persistence layer of its own: all edits go via the normal `documents` REST endpoints.
+- No scripting language of its own. Cortex hangs on the brain-side `ScriptCortexController` (JavaScript via GraalJS) and `PythonCortexController` (Python on the runner, `_python` root dir; without the `vance` helper).
 
-## 2. Eintritt und Datenmodell
+## 2. Entry and data model
 
-Cortex wird aus einem Chat heraus geöffnet (`/chat?sessionId=X` hat einen Button *"In Cortex öffnen"* → `/cortex?sessionId=X`) sowie direkt aus dem Datei-Explorer (`/documents`, Klick auf eine Zeile → `/cortex?project=…&doc=…`). Der Chat hat ein Projekt (Pflicht im Chat-Modell), damit ist das Cortex-Projekt bekannt. Kein in-place-Projekt-Wechsel — anderes Projekt = neue Cortex-Session (neuer Browser-Tab oder Close+Open).
+Cortex is opened from a chat (`/chat?sessionId=X` has a button *"Open in Cortex"* → `/cortex?sessionId=X`) as well as directly from the file explorer (`/documents`, click on a row → `/cortex?project=…&doc=…`). The chat has a project (mandatory in the chat model), so the Cortex project is known. No in-place project switch — another project = a new Cortex session (new browser tab or close+open).
 
-`ChatSessionDocument` trägt zwei Cortex-Felder:
+`ChatSessionDocument` carries two Cortex fields:
 
-- `openDocumentIds: List<String>` — Reihenfolge der offenen Tabs beim letzten Cortex-Besuch.
-- `chatBoundDocumentId: String?` — das Doc, an dem der Agent arbeitet (Tools operieren darauf). Muss in `openDocumentIds` enthalten sein oder `null`.
+- `openDocumentIds: List<String>` — order of the open tabs at the last Cortex visit.
+- `chatBoundDocumentId: String?` — the doc on which the agent works (tools operate on it). Must be contained in `openDocumentIds` or `null`.
 
-Persistiert via `PUT /brain/{tenant}/sessions/{id}/cortex-state` mit Body `{ openDocumentIds, chatBoundDocumentId }`. Restore beim Mount der Cortex-App.
+Persisted via `PUT /brain/{tenant}/sessions/{id}/cortex-state` with body `{ openDocumentIds, chatBoundDocumentId }`. Restore on mount of the Cortex app.
 
 ## 3. Layout
 
 ```
 +---------------------------------------------------------+
-| Cortex · <Projekt> · <Chat-Titel>                  [x] |
+| Cortex · <project> · <chat title>                  [x] |
 +-----------+----------------------------------+----------+
 |           | [Tab A *] [Tab B] [Tab C]  [+]  | [Chat][Help]
-| File-Tree +----------------------------------+----------+
+| File tree +----------------------------------+----------+
 |           |                                  |          |
-|           |   Document Tab Shell             | Chat-    |
-|           |   (Toolbar + Body)               | Verlauf  |
+|           |   Document tab shell             | Chat     |
+|           |   (toolbar + body)               | history  |
 |           |                                  |          |
 |           |                                  | [input]  |
 +-----------+----------------------------------+----------+
 ```
 
-Drei Zonen:
+Three zones:
 
-- **Sidebar (links):** `FileTreeSidebar` über alle Doc-Pfade des Projekts (gleiche `documents`-API wie `/documents`).
-- **Main (Mitte):** `EditorTabs` über die offenen Docs plus ein `DocumentTabShell` für das aktive Tab.
-- **Right-Panel (rechts):** `CortexRightPanel` mit zwei Sub-Tabs — `Chat` und `Help`. Help ändert sich pro aktivem Doc (siehe §6).
+- **Sidebar (left):** `FileTreeSidebar` over all doc paths of the project (same `documents` API as `/documents`).
+- **Main (middle):** `EditorTabs` over the open docs plus a `DocumentTabShell` for the active tab.
+- **Right panel (right):** `CortexRightPanel` with two sub-tabs — `Chat` and `Help`. Help changes per active doc (see §6).
 
-## 4. DocumentTabShell — Body-Dispatch
+## 4. DocumentTabShell — body dispatch
 
-Ein einziger Tab-Shell, der jede Doc-Kind rendert. Resolver: `resolveBinding(doc): DocTypeBinding`. Lookup-Reihenfolge:
+A single tab shell that renders every doc kind. Resolver: `resolveBinding(doc): DocTypeBinding`. Lookup order:
 
-1. **`@vance/kind-registry`** zuerst — `resolveKindFor(doc.kind, doc.mimeType)`. Erfasst addon-contributed Kinds (z.B. Calendar) plus alle Built-ins, die in die Registry migriert sind. Mountet `kindEntry.editor ?? kindEntry.view`. Nutzt `kindEntry.parse` / `kindEntry.serialize` wenn vorhanden, sonst wird die View mit `:document="DocumentDto"` statt `:doc="model"` gefüttert.
-2. **Hand-rolled Bindings** für die Kinds, die `DocumentApp.vue` (in `src/document/`) noch hardcodiert dispatcht: `tree`, `list`, `checklist`, `records`, `chart`, `sheet`, `graph`, `mindmap`, `slides`, `diagram`, plus `image`. Bindings referenzieren die Views aus `src/document/` direkt — keine Cortex-eigenen Renderer-Klassen.
-3. **Catch-all `code`-Binding** — `CodeEditor` aus `@vance/components` auf dem Roh-`inlineText`.
+1. **`@vance/kind-registry`** first — `resolveKindFor(doc.kind, doc.mimeType)`. Captures addon-contributed kinds (e.g. calendar) plus all built-ins that have been migrated into the registry. Mounts `kindEntry.editor ?? kindEntry.view`. Uses `kindEntry.parse` / `kindEntry.serialize` if present, otherwise the view is fed with `:document="DocumentDto"` instead of `:doc="model"`.
+2. **Hand-rolled bindings** for the kinds that `DocumentApp.vue` (in `src/document/`) still dispatches hard-coded: `tree`, `list`, `checklist`, `records`, `chart`, `sheet`, `graph`, `mindmap`, `slides`, `diagram`, plus `image`. Bindings reference the views from `src/document/` directly — no Cortex-own renderer classes.
+3. **Catch-all `code` binding** — `CodeEditor` from `@vance/components` on the raw `inlineText`.
 
-Vier Modes der `BindingMode`-Enum:
+Four modes of the `BindingMode` enum:
 
-- `'code'` — CodeEditor mit Text-Selection-Mirroring in den Cortex-Store (für `doc_get_selection`).
+- `'code'` — CodeEditor with text selection mirroring into the Cortex store (for `doc_get_selection`).
 - `'image'` — `ImageView`, read-only.
-- `'typed-model'` — Codec-parsed `inlineText` → typed Model → View mit `:doc`. Bei `@update:doc` wird zurückserialisiert.
-- `'kind-registry'` — strukturell identisch zu `typed-model`, Source der Pair ist der `KindEntry`.
+- `'typed-model'` — codec-parsed `inlineText` → typed model → view with `:doc`. On `@update:doc` it is serialized back.
+- `'kind-registry'` — structurally identical to `typed-model`, the source of the pair is the `KindEntry`.
 
-**Toolbar des Shells (immer):** Reload, Path, View/Edit-Toggle (nur typed-model + kind-registry), Properties-Deep-Link (`↗`) zu `/documents`, Dirty-Indicator (`●`), Debug-Pill `[binding-id] mime-type` mit Tooltip `binding=… mode=… kind=… mime=…`.
+**Toolbar of the shell (always):** reload, path, view/edit toggle (only typed-model + kind-registry), properties deep link (`↗`) to `/documents`, dirty indicator (`●`), debug pill `[binding-id] mime-type` with tooltip `binding=… mode=… kind=… mime=…`.
 
-**Toolbar pro Mode zusätzlich** (siehe §5).
+**Toolbar per mode additionally** (see §5).
 
-**Parse-Error-Fallback:** typed-model + kind-registry parsen `inlineText` on-render. Bei Fehler zeigt der Shell einen Error-Banner und einen `CodeEditor` auf dem Roh-Text, sodass der User die malformed Datei reparieren kann.
+**Parse error fallback:** typed-model + kind-registry parse `inlineText` on render. On error the shell shows an error banner and a `CodeEditor` on the raw text, so that the user can repair the malformed file.
 
-## 5. Run / Validate / Slart — Sprach-Adapter
+## 5. Run / validate / Slart — language adapters
 
-Run-Capability ist orthogonal zum Doc-Type-Binding. `resolveRunAdapter(doc): RunAdapter | null` findet pro Doc den passenden Sprach-Adapter.
+Run capability is orthogonal to the doc type binding. `resolveRunAdapter(doc): RunAdapter | null` finds the matching language adapter per doc.
 
 ### 5.1 RunAdapter
 
@@ -104,274 +104,274 @@ interface RunHandle {
 }
 ```
 
-Aktive Adapter:
+Active adapters:
 
-| Adapter | Match | Backend-Endpunkt | Transport | Log-Streaming |
+| Adapter | Match | Backend endpoint | Transport | Log streaming |
 |---|---|---|---|---|
-| `jsRunner` | (`.js` / `.mjs` / `.mjsh` / `.cjs` oder `*/javascript`) **und** `@server` im Header | `POST /brain/{tenant}/scripts/execute` + `script-execution-*` WS-Events | WebSocket-Push + Polling-Fallback | Live |
-| `pythonRunner` | `.py` oder `text/x-python` | `POST /brain/{tenant}/python/execute` + `GET /brain/{tenant}/python/executions/{id}` | REST + Polling (1.5 s Takt) | ~1.5 s Latenz |
+| `jsRunner` | (`.js` / `.mjs` / `.mjsh` / `.cjs` or `*/javascript`) **and** `@server` in the header | `POST /brain/{tenant}/scripts/execute` + `script-execution-*` WS events | WebSocket push + polling fallback | Live |
+| `pythonRunner` | `.py` or `text/x-python` | `POST /brain/{tenant}/python/execute` + `GET /brain/{tenant}/python/executions/{id}` | REST + polling (1.5 s beat) | ~1.5 s latency |
 
-Ein Adapter ist registriert in `cortex/runners/runnerRegistry.ts`. Neue Sprache (Shell, R, …) = neuer Adapter-Eintrag, Shell + Backend-REST analog.
+An adapter is registered in `cortex/runners/runnerRegistry.ts`. A new language (shell, R, …) = a new adapter entry, shell + backend REST analogous.
 
-**`@server` — Sprache ≠ Ausführbarkeit (§5.1b).** `matches` beantwortet nicht „welche Sprache", sondern „kann *dieses* Dokument der Adapter ausführen". Für JS sind das zwei Fragen: seit im selben Editor auch **Frontend-JS** liegt, ist die Endung kein Beleg mehr dafür, dass der Brain das Skript ausführen soll. Deklariert wird es deshalb vom Author — eine wertlose Flag-Zeile `@server` im ersten JSDoc-Block (`hasServerTag` in `cortex/runners/jsDocument.ts`, Block-Erkennung deckungsgleich mit dem `ScriptHeaderParser` des Brains, damit eine spätere Erwähnung in normaler Doku den Button nicht scharf schaltet). Dafür trägt `RunnerDocument` ein optionales `inlineText` — ein Matcher, der eine Deklaration *im* Dokument liest, braucht den Body; ein noch nicht geladener Tab liest als „nicht deklariert" und re-evaluiert, sobald der Inhalt da ist.
+**`@server` — language ≠ executability (§5.1b).** `matches` answers not "which language", but "can the adapter execute *this* document". For JS those are two questions: since **frontend JS** also lies in the same editor, the extension is no longer evidence that the brain should execute the script. It is therefore declared by the author — a valueless flag line `@server` in the first JSDoc block (`hasServerTag` in `cortex/runners/jsDocument.ts`, block recognition congruent with the `ScriptHeaderParser` of the brain, so that a later mention in normal documentation does not arm the button). For that, `RunnerDocument` carries an optional `inlineText` — a matcher that reads a declaration *in* the document needs the body; a tab not yet loaded reads as "not declared" and re-evaluates as soon as the content is there.
 
-Die Grenze läuft entlang **Fähigkeit vs. Sprache**, nicht entlang „JS ja/nein": Validate ist ein Sprach-Feature und gilt für beide Sorten (§5.3), Run ist eine Fähigkeit und braucht die Deklaration. Konsequenz für die Konsumenten: `isJsLanguage` und die Help-Auflösung (§6) hängen an `isJsDocument`, **nicht** mehr an einem gefundenen Adapter.
+The boundary runs along **capability vs. language**, not along "JS yes/no": validate is a language feature and applies to both kinds (§5.3), run is a capability and needs the declaration. Consequence for the consumers: `isJsLanguage` and the help resolution (§6) hang on `isJsDocument`, **no longer** on a found adapter.
 
-Bewusst **nur UI**: `POST /scripts/execute` prüft den Tag nicht. Eine Backend-Durchsetzung würde jedes Bestandsskript brechen (Guards, Kit-Skripte, `hactar_run`, Scheduler tragen den Tag nicht), und der Tag beantwortet eine Editor-Frage — „biete ich diesen Knopf an" —, keine Sicherheitsfrage. Der `ScriptHeaderParser` kennt `@server` deshalb nicht; weil sein `TAG_PATTERN` einen Wert verlangt, fällt die wertlose Zeile stillschweigend durch (kein Unknown-Tag-Warn).
+Deliberately **UI only**: `POST /scripts/execute` does not check the tag. A backend enforcement would break every existing script (guards, kit scripts, `hactar_run`, schedulers do not carry the tag), and the tag answers an editor question — "do I offer this button" —, not a security question. The `ScriptHeaderParser` therefore does not know `@server`; because its `TAG_PATTERN` demands a value, the valueless line silently falls through (no unknown-tag warn).
 
-**Save-vor-Run:** Wenn der Tab dirty ist, flusht der Shell synchron vor dem Adapter-Aufruf (`store.saveTab`). Der Backend-Pfad lädt den Doc-Body via `scriptId` aus MongoDB — ohne Pre-Save würde der vorige Stand laufen.
+**Save before run:** if the tab is dirty, the shell flushes synchronously before the adapter call (`store.saveTab`). The backend path loads the doc body via `scriptId` from MongoDB — without a pre-save the previous state would run.
 
-**UI im Toolbar:** `▶ Run X` Button, Args-Input (single-line JSON, default `{}`), Cancel-Button während Running. Log-Panel fährt unter dem Editor auf (collapsible, max 45 % Höhe), zeigt Status-Badge + Duration + farb-codierte Logzeilen + Result. Schließt-Button entkoppelt den Handle (Backend-Job läuft weiter).
+**UI in the toolbar:** a `▶ Run X` button, args input (single-line JSON, default `{}`), cancel button while running. The log panel slides up under the editor (collapsible, max 45 % height), shows status badge + duration + color-coded log lines + result. The close button decouples the handle (the backend job keeps running).
 
-### 5.1a Script Document API
+### 5.1a Script document API
 
-Jeder Cortex-Run hat von innen Zugriff auf die Projekt-Dokumente seines Owner-Projekts via `vance.documents.*` — `read`, `write`, `list`, `exists`, `delete`, `meta`. JS sieht das als nativen Host-Binding, Python via gebundeltem `import vance` über loopback-REST. Vertrag, ENV-Variablen, SCRIPT_RUN-JWT-Format und Label-Konvention sind in [script-document-api.md](script-document-api.md) festgelegt — der dort beschriebene `cortex.runId`-Label fließt zurück in die Runs-Listing-Logik (zukünftiges Cortex Runs-Panel).
+Every Cortex run has from within access to the project documents of its owner project via `vance.documents.*` — `read`, `write`, `list`, `exists`, `delete`, `meta`. JS sees this as a native host binding, Python via a bundled `import vance` over loopback REST. Contract, ENV variables, SCRIPT_RUN JWT format and label convention are fixed in [script-document-api.md](script-document-api.md) — the `cortex.runId` label described there flows back into the runs listing logic (future Cortex runs panel).
 
-### 5.2 PEP 723 Inline-Dependencies (Python)
+### 5.2 PEP 723 inline dependencies (Python)
 
-`PythonExecutionService` parst PEP-723-Block (`# /// script ... # ///`) im Python-Source und installiert deklarierte `dependencies` ins projekt-eigene venv bevor das Skript läuft. Hash-Marker `.vance_inline_deps_hash` im RootDir cached den letzten erfolgreich installierten Stand — unveränderte Deps überspringen den pip-Schritt. Fehlgeschlagenes pip lässt den Marker unverändert, der nächste Run versucht's nochmal.
+`PythonExecutionService` parses a PEP 723 block (`# /// script ... # ///`) in the Python source and installs declared `dependencies` into the project's own venv before the script runs. A hash marker `.vance_inline_deps_hash` in the root dir caches the last successfully installed state — unchanged deps skip the pip step. A failed pip leaves the marker unchanged, the next run tries again.
 
 ### 5.3 Validate + Slart (JavaScript only)
 
-Zusätzliche Toolbar-Buttons wenn `isJsDocument(doc)` — **Sprache, nicht Adapter** (§5.1). Ein Frontend-JS ohne `@server` hat keinen Run-Adapter, bekommt aber dieselben Sprach-Aktionen, soweit sie ohne Server-Semantik Sinn ergeben:
+Additional toolbar buttons when `isJsDocument(doc)` — **language, not adapter** (§5.1). A frontend JS without `@server` has no run adapter, but gets the same language actions as far as they make sense without server semantics:
 
-- **`✓ Validate`** (Quick: Parse + JSDoc-Header + Tool-Allowlist via `POST /scripts/validate`) und **`🔍 Deep Review`** (LLM-Review via `POST /scripts/validate-deep`, server-seitig per Content-Hash gecached) sind **zwei eigene Toolbar-Buttons**. Backend delegiert beide Endpoints intern an `HactarService.validate(...)` bzw. `HactarService.deepValidate(...)`. Ergebnisse rendert `CortexValidatePanel` **inline unter dem Editor** in der Bauform des Run-Log-Panels; beide Panels dürfen gleichzeitig offen sein (Deep-Review nach einem FAILED-Run ist genau der Fall, wo man beides will). Cached Deep-Review erscheint mit Indikator *"matches current"* / *"content changed since"*. State liegt in `useScriptValidation` und wird beim Tab-Wechsel verworfen — ein Ergebnis gehört zu dem Dokument, für das es entstand.
+- **`✓ Validate`** (quick: parse + JSDoc header + tool allowlist via `POST /scripts/validate`) and **`🔍 Deep Review`** (LLM review via `POST /scripts/validate-deep`, cached server-side by content hash) are **two separate toolbar buttons**. The backend internally delegates both endpoints to `HactarService.validate(...)` or `HactarService.deepValidate(...)`. Results are rendered by `CortexValidatePanel` **inline under the editor** in the build form of the run log panel; both panels may be open at the same time (a deep review after a FAILED run is exactly the case where one wants both). A cached deep review appears with the indicator *"matches current"* / *"content changed since"*. The state lies in `useScriptValidation` and is discarded on tab switch — a result belongs to the document for which it arose.
 
-  Der frühere `CortexValidateDialog` ist **entfernt**: das Modal bot beide Läufe hinter einem Button an, war also ein Klick, der keine Entscheidung trug, und verdeckte dabei genau den Code, auf den seine Warnungen zeigen.
-- **`✨ Generate`** (sichtbar wenn Editor leer / neuer Script-Doc) öffnet `CortexHactarDialog` mit `mode=CREATE`. Description-Input + Submit via `POST /scripts/generate { mode: "CREATE", prompt }` mit Polling auf `GET /scripts/generations/{id}/result`. Backend spawnt Slart mit `outputSchemaType=SCRIPT_JS`. Bleibt bewusst **ohne** `@server`-Gate: bei leerer Datei gibt es noch keinen Header, ein Gate hier machte den Bootstrap-Pfad unerreichbar. Stattdessen schreibt der `JsScriptArchitect` das Flag als Pflicht-Tag in den generierten Header — sonst landete jedes generierte Skript ohne Run-Button.
-- **`✨ Update`** (sichtbar wenn Editor Inhalt hat **und** das Dokument `@server` deklariert — Slart's `JsScriptArchitect` schreibt gegen die server-seitige `vance.*`-API, für ein Frontend-Skript wäre das Ergebnis falsch) öffnet denselben Dialog mit `mode=UPDATE`, sendet zusätzlich `existingScriptId` + optional `failureReason` (von einem letzten FAILED-Run aus dem Run-Panel). Slart's `JsScriptArchitect` injects das existierende Script als „EXISTING SCRIPT"-Block + den Failure-Reason als „what to fix"-Hint in den User-Prompt. *"Apply to editor"* schreibt den neuen Code via `update`-Emit durch die normale Pipeline (dirty → auto-save).
+  The former `CortexValidateDialog` is **removed**: the modal offered both runs behind one button, so it was a click that carried no decision, and covered precisely the code to which its warnings point.
+- **`✨ Generate`** (visible when the editor is empty / a new script doc) opens `CortexHactarDialog` with `mode=CREATE`. Description input + submit via `POST /scripts/generate { mode: "CREATE", prompt }` with polling on `GET /scripts/generations/{id}/result`. The backend spawns Slart with `outputSchemaType=SCRIPT_JS`. Deliberately stays **without** the `@server` gate: with an empty file there is no header yet, a gate here would make the bootstrap path unreachable. Instead the `JsScriptArchitect` writes the flag as a mandatory tag into the generated header — otherwise every generated script would land without a run button.
+- **`✨ Update`** (visible when the editor has content **and** the document declares `@server` — Slart's `JsScriptArchitect` writes against the server-side `vance.*` API, for a frontend script the result would be wrong) opens the same dialog with `mode=UPDATE`, additionally sends `existingScriptId` + optionally `failureReason` (from a last FAILED run from the run panel). Slart's `JsScriptArchitect` injects the existing script as an "EXISTING SCRIPT" block + the failure reason as a "what to fix" hint into the user prompt. *"Apply to editor"* writes the new code via the `update` emit through the normal pipeline (dirty → auto-save).
 
-Python hat keine Validate-/Generate-Endpoints — die Buttons sind dann versteckt.
+Python has no validate/generate endpoints — the buttons are then hidden.
 
-## 6. Chat-Binding und Help-Tab
+## 6. Chat binding and help tab
 
-**Bind-Pointer:** Höchstens ein Doc ist zur Zeit chat-bound. Topbar zeigt den Bind-Status als `🔗 <status>`; Tools des Agenten zielen auf das gebundene Doc. Das gebundene Doc wird pro Turn als `ProcessSteerRequest.boundDocumentId` mitgesendet (per-turn LLM-Kontext, nicht persistiert).
+**Bind pointer:** At most one doc is chat-bound at a time. The topbar shows the bind status as `🔗 <status>`; tools of the agent target the bound doc. The bound doc is sent along per turn as `ProcessSteerRequest.boundDocumentId` (per-turn LLM context, not persisted).
 
-**Bind-Modus** (umschaltbar über das `Chat`-Menü der Topbar):
+**Bind mode** (switchable via the `Chat` menu of the topbar):
 
-- **`auto`** (Default): das gebundene Doc folgt dem aktiven Tab — der Agent sieht immer das Doc, das der User gerade offen hat. Zusätzlich reist die aktuelle Textselektion des aktiven Tabs als `boundDocSelection` (`{from,to}`-Range, nur wenn nicht-leer und im gebundenen Doc) mit dem Steer mit; das Modell liest den selektierten Text on-demand über `doc_get_selection`.
-- **`pinned`**: das gebundene Doc ist auf ein bestimmtes Doc fixiert (Menü „Pin to current tab"), unabhängig vom aktiven Tab. Wird der gepinnte Tab geschlossen, fällt der Modus automatisch auf `auto` zurück.
-- **`off`** (Menü „Unbind chat"): nichts ist gebunden, keine Selektion wird gesendet.
+- **`auto`** (default): the bound doc follows the active tab — the agent always sees the doc that the user currently has open. In addition the current text selection of the active tab travels as `boundDocSelection` (`{from,to}` range, only if non-empty and in the bound doc) with the steer; the model reads the selected text on demand via `doc_get_selection`.
+- **`pinned`**: the bound doc is fixed to a specific doc (menu "Pin to current tab"), independent of the active tab. If the pinned tab is closed, the mode automatically falls back to `auto`.
+- **`off`** (menu "Unbind chat"): nothing is bound, no selection is sent.
 
-### Die URL *ist* der Zustand
+### The URL *is* the state
 
-Cortex hält seine ganze Sicht in der URL — kein verstecktes Storage. Ein früherer
-`sessionStorage`-Ansatz ist aufgegeben worden, weil er beim Moduswechsel Zustand verlor und
-Restore-/Echo-Races erzeugte. Damit überlebt die Sicht harte Navigationen (Chat ↔ chatless),
-Browser-History, F5 und Bookmarks, und jeder Browser-Tab bleibt unabhängig.
+Cortex holds its whole view in the URL — no hidden storage. An earlier
+`sessionStorage` approach was abandoned because it lost state on mode switch and produced
+restore/echo races. Thereby the view survives hard navigations (chat ↔ chatless),
+browser history, F5 and bookmarks, and every browser tab stays independent.
 
-| Param | Bedeutung |
+| Param | Meaning |
 |---|---|
-| `open` | offene Tabs als Dokument-Ids, in Tab-Reihenfolge |
-| `doc` | der sichtbare Tab; immer Mitglied von `open` |
-| `bind` / `pin` | Chat-Bindung (`pinned`/`off`) und ggf. das gepinnte Doc |
-| `at` / `sg` | Spiegel zweier `localStorage`-Präferenzen (Auto-Target, Follow-ups) — dort liegt die Wahrheit, die URL trägt sie nur für geteilte Links |
-| `entry` | **Sub-Position je App-Tab** (siehe unten) |
-| `q` | **Lese-Parameter je Tab** (siehe unten) |
+| `open` | open tabs as document IDs, in tab order |
+| `doc` | the visible tab; always a member of `open` |
+| `bind` / `pin` | chat binding (`pinned`/`off`) and possibly the pinned doc |
+| `at` / `sg` | mirror of two `localStorage` preferences (auto target, follow-ups) — the truth lies there, the URL only carries them for shared links |
+| `entry` | **sub-position per app tab** (see below) |
+| `q` | **read parameters per tab** (see below) |
 
-Aktive-Tab-Wechsel sind navigierbar (`pushState`), reine Öffnen/Schließen- oder Präferenz-Änderungen
-schreiben den aktuellen Eintrag um (`replaceState`).
+Active tab switches are navigable (`pushState`), pure open/close or preference changes
+rewrite the current entry (`replaceState`).
 
-Dazu kommen zwei **einmalige Handoff-Parameter**, die `writeCortexView` beim ersten Umschreiben
-*immer* entfernt (sonst würde F5 den Create-Dialog erneut auslösen): `create` und `path`. `path`
-adressiert per **Pfad** statt per Id — ein Stern-Eintrag oder ein Run-Link speichert `(projekt,
-pfad)`, weil das der stabile fachliche Schlüssel ist; Cortex löst ihn beim Boot in eine Id auf und
-schreibt die kanonische URL. Die Id-Form bleibt der Zustand, der Pfad ist der Eingang.
+In addition there are two **one-time handoff parameters** that `writeCortexView` on the first rewrite
+*always* removes (otherwise F5 would trigger the create dialog again): `create` and `path`. `path`
+addresses by **path** instead of by ID — a star entry or a run link stores `(project,
+path)`, because that is the stable domain key; Cortex resolves it at boot into an ID and
+writes the canonical URL. The ID form stays the state, the path is the entry.
 
-**`q` — mit welchen Parametern ein Tab gelesen wurde.** Dieselbe `<docId>:<wert>`-Form wie `entry`
-und aus demselben Grund: zwei parametrisierte Tabs dürfen nicht um **einen** Parameter streiten. Der
-Wert ist die Query einer parametrisierten Sicht (`from=…&to=…`) ohne führendes
-`?`, prozent-kodiert, weil `&` und `=` ihre eigene Grammatik sind.
+**`q` — with which parameters a tab was read.** The same `<docId>:<value>` form as `entry`
+and for the same reason: two parameterized tabs must not fight over **one** parameter. The
+value is the query of a parameterized view (`from=…&to=…`) without a leading
+`?`, percent-encoded, because `&` and `=` have a grammar of their own.
 
-Sie gehört zur **Sicht**, nicht zum Dokument — dieselbe Mongo-Zeile antwortet je Parametersatz
-anders. Genau deshalb muss sie in die URL: ein Diagramm über ein Zeitfenster ist nur dann teil- und
-bookmarkbar, wenn das Fenster mitreist. Drei Folgen, die zusammengehören: der Content-Abruf des Tabs
-trägt die Query, ein Tab mit Query ist **read-only** (ein Save beträfe das *Dokument*, nicht die
-berechnete Antwort), und dieselbe Datei mit einem anderen Fenster zu öffnen ist ein **Reload
-desselben Tabs**, kein zweiter.
+It belongs to the **view**, not to the document — the same Mongo row answers
+differently per parameter set. Exactly for that reason it must be in the URL: a diagram over a time window is only shareable and
+bookmarkable if the window travels along. Three consequences that belong together: the content fetch of the tab
+carries the query, a tab with a query is **read-only** (a save would concern the *document*, not
+the computed answer), and opening the same file with another window is a **reload
+of the same tab**, not a second one.
 
-Erzeugt wird das auf drei Wegen: ein `vance:`-Link mit Query (der Klick reicht den fremden Teil der
-Query durch — Ref-eigene Wörter wie `kind`/`entry`/`mode`/`caption` bleiben hier, exakt die Liste
-aus `MountQuery.RESERVED`), der Handoff `?path=<pfad>?<query>` für einen von Hand getippten Link,
-und Back/Forward.
+It is produced in three ways: a `vance:` link with a query (the click passes the foreign part of the
+query through — ref-own words like `kind`/`entry`/`mode`/`caption` stay here, exactly the list
+from `MountQuery.RESERVED`), the handoff `?path=<path>?<query>` for a hand-typed link,
+and back/forward.
 
-**`entry` — welcher Ort in einer App offen ist.** Komma-getrennte `<docId>:<handle>`-Paare, Handle
-prozent-kodiert, beschränkt auf Mitglieder von `open`. Der Handle ist app-eigen und opak — siehe
+**`entry` — which place in an app is open.** Comma-separated `<docId>:<handle>` pairs, handle
+percent-encoded, restricted to members of `open`. The handle is app-own and opaque — see
 inter-links.
 
-Der Host besitzt diesen Zustand, nicht die App. Workbook und Wiki schrieben früher jeweils ein nacktes
-`?page=` direkt auf die Location; mit zwei solchen Tabs stritten sie um **einen** Parameter und der
-zweite gewann. Die Bindung an die Tab-Dokument-Id ist genau das, was sie unabhängig macht — und die
-Tab-Ids kennt nur der Host.
+The host owns this state, not the app. Workbook and wiki used to each write a bare
+`?page=` directly onto the location; with two such tabs they fought over **one** parameter and the
+second one won. The binding to the tab document ID is exactly what makes them independent — and the
+tab IDs are known only to the host.
 
-Apps sprechen über zwei Injections mit ihm: `vance:app-entry` (reaktive Map zum Lesen) und
-`vance:report-app-entry` (melden, was jetzt offen ist), gekapselt in `useAppEntry`. Ohne Host
-degradieren beide zu null/no-op — die App läuft weiter, nur ohne URL-Gedächtnis. Back/Forward ist
-damit Sache des Hosts; die Apps haben ihre eigenen `popstate`-Handler verloren.
+Apps talk to it via two injections: `vance:app-entry` (reactive map for reading) and
+`vance:report-app-entry` (report what is now open), encapsulated in `useAppEntry`. Without a host
+both degrade to null/no-op — the app keeps running, just without URL memory. Back/forward is
+thereby the host's business; the apps have lost their own `popstate` handlers.
 
-**Right-Panel — Chat + Help:** `CortexRightPanel` hat zwei Sub-Tabs.
+**Right panel — chat + help:** `CortexRightPanel` has two sub-tabs.
 
-- *Chat* — `CortexChatPanel`, eigene WS-Connection, Tool-Service-Attachment, Message-Stream. Bleibt mounted (`v-show`) wenn Help aktiv ist, damit die WS und der Message-Buffer überleben.
-- *Help* — `CortexHelpPanel`. Lädt Markdown via `useHelp`-Composable (`help/{lang}/{path}`). Path-Resolution in `cortex/help.ts`:
-  1. `isJsDocument(doc)` → `script-cortex.md` — an der **Sprache**, nicht am Adapter (§5.1): ein Frontend-JS ohne `@server` hat keinen Adapter, und die Header-/Validate-Doku gilt trotzdem. Eine zweite Frontend-Help-Datei gibt es nicht — `script-cortex.md` deckt beide Sorten ab und führt mit dem `@server`-Abschnitt, statt die Frontend-Seite ohne Hilfe zu lassen.
+- *Chat* — `CortexChatPanel`, own WS connection, tool service attachment, message stream. Stays mounted (`v-show`) when help is active, so that the WS and the message buffer survive.
+- *Help* — `CortexHelpPanel`. Loads markdown via the `useHelp` composable (`help/{lang}/{path}`). Path resolution in `cortex/help.ts`:
+  1. `isJsDocument(doc)` → `script-cortex.md` — by **language**, not by adapter (§5.1): a frontend JS without `@server` has no adapter, and the header/validate documentation applies nevertheless. There is no second frontend help file — `script-cortex.md` covers both kinds and leads with the `@server` section, instead of leaving the frontend side without help.
   2. `runAdapter.id === 'py'` → `python-cortex.md`
-  3. `kind-registry`-Binding → `doc-kind-<kindId>.md` (Konvention)
-  4. Hand-rolled Binding → festes Mapping in `BINDING_HELP`
-  5. Default → `cortex.md`
+  3. `kind-registry` binding → `doc-kind-<kindId>.md` (convention)
+  4. hand-rolled binding → fixed mapping in `BINDING_HELP`
+  5. default → `cortex.md`
 
-Fehlende Help-Datei (404) → Hinweis *"No help available"*, kein Crash.
+A missing help file (404) → hint *"No help available"*, no crash.
 
-## 7. Client-Tools via WebSocket
+## 7. Client tools via WebSocket
 
-Cortex meldet pro Session ein **kleines UI-State-Tool-Set** beim Brain an (`CortexClientToolService.attach(ws)`):
+Cortex registers per session a **small UI-state tool set** with the brain (`CortexClientToolService.attach(ws)`):
 
-- `doc_get_selection` — gibt die aktuelle Text-Selection im aktiven Tab zurück (Code + Markdown — typisierte Views haben in v1 keinen Selection-Adapter).
-- `cortex_get_active_tab` — welches Doc gerade im Vordergrund ist (kann vom chat-gebundenen Doc abweichen).
-- `cortex_open_file` — User-Tab im Cortex öffnen / in den Vordergrund bringen.
+- `doc_get_selection` — returns the current text selection in the active tab (code + markdown — typed views have no selection adapter in v1).
+- `cortex_get_active_tab` — which doc is currently in the foreground (can deviate from the chat-bound doc).
+- `cortex_open_file` — open / bring to the foreground a user tab in Cortex.
 
-**Was hier NICHT mehr ist:** die Body-Mutations-Familie (`cortex_read` / `cortex_edit` / `cortex_append` / `cortex_write`). Document-Edits durch den Agenten laufen seit dem Refactor (`planning/archive/cortex-document-invalidation.md`) über die regulären Server-Side-`doc_*`-Tools. Cortex wird über `DOCUMENT_INVALIDATE`-Frames auf der Session-WS informiert und holt frische Inhalte per REST — Buffer-Coherence via 3-way-Merge bei dirty State.
+**What is NOT here any more:** the body mutation family (`cortex_read` / `cortex_edit` / `cortex_append` / `cortex_write`). Document edits by the agent have run since the refactor (`planning/archive/cortex-document-invalidation.md`) via the regular server-side `doc_*` tools. Cortex is informed via `DOCUMENT_INVALIDATE` frames on the session WS and fetches fresh contents via REST — buffer coherence via 3-way merge on dirty state.
 
-**WS-Frames:**
+**WS frames:**
 
-- Client → Brain: `client-tool-register { tools: ToolSpec[] }`
-- Brain → Client: `client-tool-invoke { name, params, correlationId }`
-- Client → Brain: `client-tool-result { correlationId, result, error? }`
-- Brain → Client: `document-invalidate { documentId, path, kind }` — Side-Channel-Frame, sagt der Tab dass der Server ein Doc dieser Session gerade gemutiert hat.
+- Client → brain: `client-tool-register { tools: ToolSpec[] }`
+- Brain → client: `client-tool-invoke { name, params, correlationId }`
+- Client → brain: `client-tool-result { correlationId, result, error? }`
+- Brain → client: `document-invalidate { documentId, path, kind }` — a side-channel frame, tells the tab that the server has just mutated a doc of this session.
 
-Tool-Set ist statisch pro Session — Tab-Switch ändert nicht das angemeldete Set, sondern verschiebt nur die Bind-Pointer-Auflösung innen.
+The tool set is static per session — tab switch does not change the registered set, but only shifts the bind pointer resolution inside.
 
-**„AI editing…"-Banner:** wird heute aus der Frequenz der `DOCUMENT_INVALIDATE`-Frames abgeleitet (clientseitig — keine Server-Beteiligung, kein zusätzlicher LLM-Vertrag). Sichtbar solange Frames innerhalb der letzten ~1.5s ankamen.
+**"AI editing…" banner:** is currently derived from the frequency of the `DOCUMENT_INVALIDATE` frames (client-side — no server involvement, no additional LLM contract). Visible as long as frames arrived within the last ~1.5 s.
 
-## 8. Save-Strategie
+## 8. Save strategy
 
-- **Auto-Save mit Debounce ≈ 2 s** pro Doc. Watcher auf `(id, inlineText.length, dirty)`-Schlüssel-Tuple.
-- **Dirty-Indicator** (`●`) im Tab-Header + im DocumentTabShell-Toolbar.
-- **Flush bei**: Tab-Close, Tab-Switch (vom alten Tab weg), Cortex-Close, `beforeunload`-Handler.
-- **Pre-Run-Flush** synchron in `onRun()` (siehe §5.1).
+- **Auto-save with debounce ≈ 2 s** per doc. A watcher on the `(id, inlineText.length, dirty)` key tuple.
+- **Dirty indicator** (`●`) in the tab header + in the DocumentTabShell toolbar.
+- **Flush on**: tab close, tab switch (away from the old tab), Cortex close, `beforeunload` handler.
+- **Pre-run flush** synchronous in `onRun()` (see §5.1).
 
-`store.saveTab(id)` schreibt via `PUT /brain/{tenant}/documents/{id}/content` mit Body als Raw-Text. Content-Type ist das aktuelle Mime des Docs; der Server klassifiziert ggf. neu.
+`store.saveTab(id)` writes via `PUT /brain/{tenant}/documents/{id}/content` with the body as raw text. The content type is the current MIME of the doc; the server reclassifies if necessary.
 
-## 9. Path-Extension-MIME-Bias
+## 9. Path-extension MIME bias
 
-Der Server liefert für `.js`/`.py`/`.ts`/... typischerweise `text/javascript`/`text/x-python`/`text/typescript` — aber nicht jede Datei hat das (Upload, Migration, Drittsysteme). Der Shell leitet die **Sprache fürs Syntax-Highlighting aus der Datei-Endung** ab. Server-MIME ist Fallback für unbekannte Endungen. Map siehe `effectiveMimeType` in `DocumentTabShell.vue`.
+For `.js`/`.py`/`.ts`/... the server typically delivers `text/javascript`/`text/x-python`/`text/typescript` — but not every file has that (upload, migration, third-party systems). The shell derives the **language for syntax highlighting from the file extension**. The server MIME is a fallback for unknown extensions. Map see `effectiveMimeType` in `DocumentTabShell.vue`.
 
-Spiegelbildlich: der Brain-Side `DocumentService.mimeFromPath()` kennt dieselbe Endung-Map und setzt das richtige Mime beim Anlegen via `POST /documents`, wenn der Client kein Mime mitliefert.
+Mirror image: the brain-side `DocumentService.mimeFromPath()` knows the same extension map and sets the right MIME on creation via `POST /documents` if the client does not supply a MIME.
 
-## 10. Menü-Einhängepunkt (View / Actions / Extras)
+## 10. Menu attachment point (View / Actions / Extras)
 
-Die Menüleiste ist nicht mehr vollständig hart verdrahtet. **View**, **Actions**
-und das neue **Extras** tragen unten je einen Beitrags-Slot, gespeist aus einer
-Registry (`platform/cortexMenu.ts`). Zwei Quellen, eine Registry:
+The menu bar is no longer fully hard-wired. **View**, **Actions**
+and the new **Extras** each carry a contribution slot at the bottom, fed from a
+registry (`platform/cortexMenu.ts`). Two sources, one registry:
 
-- **der Host selbst** — Translate (§11) registriert seine zwei Einträge über
-  dieselbe Schnittstelle, die ein Addon bekommt;
-- **installierte Addons** — deklarativ im Manifest (`menu:`-Block, siehe
-  [addon-system.md](addon-system.md) §7e). Der Host rendert den Eintrag aus dem
-  Manifest und holt das Addon-Bundle erst beim **Klick**.
+- **the host itself** — translate (§11) registers its two entries via the
+  same interface that an addon gets;
+- **installed addons** — declaratively in the manifest (`menu:` block, see
+  [addon-system.md](addon-system.md) §7e). The host renders the entry from the
+  manifest and fetches the addon bundle only on **click**.
 
-**Was hart verdrahtet bleibt.** File / View / Actions / Chat behalten ihre
-bestehenden Einträge im Template. Sie tragen Häkchen, Tastenkürzel und
-Disabled-Zustände, für die ein Item-Modell je ein Feld bräuchte — und der Zweck
-des Einhängepunkts ist, *neue* Einträge zuzulassen, nicht die vorhandenen
-umzuformulieren. Beiträge stehen deshalb immer **unter** den Host-Einträgen,
-hinter einem Trenner: ein Addon darf ergänzen, nicht umsortieren.
+**What stays hard-wired.** File / View / Actions / Chat keep their
+existing entries in the template. They carry checkmarks, keyboard shortcuts and
+disabled states, for which an item model would need a field each — and the purpose
+of the attachment point is to allow *new* entries, not to
+reshape existing ones. Contributions therefore always stand **below** the host entries,
+behind a separator: an addon may add, not reorder.
 
-**Extras** hat keine eigenen Einträge und wird nicht gerendert, solange niemand
-etwas beiträgt — ein leeres Menü ist ein Versprechen, das die Leiste nicht
-halten kann.
+**Extras** has no entries of its own and is not rendered as long as nobody
+contributes anything — an empty menu is a promise that the bar cannot
+keep.
 
-Ein Eintrag besteht aus `id` / `slot` / `label` / optional `sortIndex` /
-optional `visible(ctx)` / optional `enabled(ctx)` / `run(ctx)`. Registrierung ist
-**idempotent über die id** — der Workspace-Router mountet den Cortex mehrfach,
-und eine Registry, die pro Mount wächst, zeigt Translate dreimal. `label` darf
-eine Funktion sein, damit die Übersetzung eines Host-Eintrags dem Locale folgt;
-ein Addon-Label kommt aus dem Manifest und ist ein fester String.
+An entry consists of `id` / `slot` / `label` / optional `sortIndex` /
+optional `visible(ctx)` / optional `enabled(ctx)` / `run(ctx)`. Registration is
+**idempotent via the id** — the workspace router mounts Cortex several times,
+and a registry that grows per mount shows translate three times. `label` may be
+a function so that the translation of a host entry follows the locale;
+an addon label comes from the manifest and is a fixed string.
 
-`ctx` trägt `projectId`, das aktive Dokument (mit dem **Editor**-Text, also ggf.
-ungespeichert), die Selektion und `openDocument`/`revealPath`. Ein `visible`, das
-wirft, versteckt seinen Eintrag; ein `run`, das wirft, wird als benannte Zeile
-unter der Menüleiste gemeldet — der Leser hat geklickt, und „nichts passiert" ist
-der einzige Ausgang, der sich nicht erklären lässt.
+`ctx` carries `projectId`, the active document (with the **editor** text, so possibly
+unsaved), the selection and `openDocument`/`revealPath`. A `visible` that
+throws hides its entry; a `run` that throws is reported as a named line
+under the menu bar — the reader has clicked, and "nothing happens" is
+the only outcome that cannot be explained.
 
-## 10a. Quick-Open (File → Open…)
+## 10a. Quick open (File → Open…)
 
-**Öffnen…** im File-Menü (⌘O; ⌘P bleibt beim Browser und druckt —
-die Druckansicht zeigt das Dokument) öffnet ein Single-Field-Modal über `GET documents/search`:
-dieselbe Route, die der Link-Picker nutzt — projektweiter rekursiver Match auf Pfad
-und Titel, `_vance` eingeschlossen, nur `.trash` ausgeschlossen. Keine neue
-Backend-Fläche.
+**Open…** in the File menu (⌘O; ⌘P stays with the browser and prints —
+the print view shows the document) opens a single-field modal via `GET documents/search`:
+the same route that the link picker uses — project-wide recursive match on path
+and title, `_vance` included, only `.trash` excluded. No new
+backend surface.
 
-Der Dialog folgt dem Quick-Open-Vertrag jedes Editors (`OpenDocumentModal.vue`):
+The dialog follows the quick-open contract of every editor (`OpenDocumentModal.vue`):
 
-- Der **Fokus verlässt das Suchfeld nie** — die hervorgehobene Zeile ist eine
-  visuelle Auswahl, kein fokussiertes Element.
-- ↑/↓ bewegen die Auswahl (mit Wrap-around), **Enter** öffnet, **Esc** schließt —
-  das letzte gratis: VModal ist ein natives `<dialog>`, dessen `cancel`-Event den
-  Open-State synchron hält.
-- Nach jeder Suche ist das **erste Ergebnis selektiert** — ein eindeutiger Treffer
-  wie ein exakt eingefügter Pfad ist mit einem bloßen Enter geöffnet.
-- Suchanfragen sind entprellt (200 ms, wie der Link-Picker); die Liste ist auf 100
-  Treffer gekappt (der Server clampt auf 200). Veraltete Antworten werden per
-  **Sequenznummer** verworfen, nicht per Guard-Flag: eine langsame frühere Antwort
-  darf auch nach einer schnelleren späteren landen — und `loading` darf genau
-  dann wechseln, wenn die neueste Anfrage fertig ist.
+- The **focus never leaves the search field** — the highlighted row is a
+  visual selection, not a focused element.
+- ↑/↓ move the selection (with wrap-around), **Enter** opens, **Esc** closes —
+  the last one for free: VModal is a native `<dialog>` whose `cancel` event keeps the
+  open state in sync.
+- After every search the **first result is selected** — a unique hit
+  like an exactly pasted path is opened with a bare Enter.
+- Search queries are debounced (200 ms, like the link picker); the list is capped at 100
+  hits (the server clamps to 200). Stale answers are discarded by a
+  **sequence number**, not by a guard flag: a slow earlier answer
+  may land even after a faster later one — and `loading` must switch
+  exactly when the newest query is finished.
 
 ## 11. Translate
 
-Zwei Einträge in **Extras**, beide über den Einhängepunkt aus §10 registriert
+Two entries in **Extras**, both registered via the attachment point from §10
 (`cortex/translateMenu.ts`):
 
-- **Übersetzen…** — das ganze Dokument. Fragt Zielsprache und Dateinamen ab
-  (vorbelegt `<name>.<lang>.<ext>`, abgeleitet aus dem *Quell*-Namen, damit zwei
-  Sprachwechsel kein `manual.de.en.md` stapeln), legt das Ergebnis im **selben
-  Ordner** an und öffnet es. Ein vergebener Name kommt als Konflikt vom Server
-  und wird gemeldet, nicht umbenannt — `manual.de.2.md` zu wählen verstecken
-  würde, dass es die Übersetzung schon gibt.
-- **Auswahl übersetzen…** — die markierte Passage. Zeigt das Ergebnis **im
-  Dialog** mit „In die Zwischenablage": ein Fragment hat keinen naheliegenden
-  Platz im Projekt, und pro markiertem Absatz eine Datei anzulegen ist kein
-  Gefallen.
+- **Translate…** — the whole document. Asks for target language and file name
+  (preset `<name>.<lang>.<ext>`, derived from the *source* name so that two
+  language switches do not stack `manual.de.en.md`), creates the result in the **same
+  folder** and opens it. A taken name comes as a conflict from the server
+  and is reported, not renamed — choosing `manual.de.2.md` would hide
+  that the translation already exists.
+- **Translate selection…** — the marked passage. Shows the result **in the
+  dialog** with "Copy to clipboard": a fragment has no obvious
+  place in the project, and creating one file per marked paragraph is no
+  favor.
 
-**Zwei Sichtbarkeitsregeln, weil die beiden Modi Verschiedenes riskieren.**
+**Two visibility rules, because the two modes risk different things.**
 
-- **Übersetzen…** schreibt eine *Datei* → nur Prosa: `text/markdown` /
-  `text/plain` (bzw. `.md`/`.txt`, wenn der Server kein MIME liefert) **und**
-  leerer oder prosaischer Kind. Ausgeschlossen sind YAML, JSON, Quelltext und
-  die strukturierten Kinds (`list`, `records`, `sheet`, `workpage`): eine
-  übersetzte YAML ist eine YAML, die ihr eigener Parser nicht mehr liest.
-- **Auswahl übersetzen…** schreibt *nichts* — das Ergebnis landet im Dialog —
-  also gilt die enge Regel nicht: sichtbar bei **jedem nicht-binären
-  Dokument**, Konfigurationen und Quelltext eingeschlossen (ein Kommentar in
-  einem `.py`, ein `description:` in einer YAML). Das ist dieselbe Schranke,
-  die entscheidet, ob der Code-Editor das Dokument überhaupt anzeigt. Ein
-  Dokument ohne Textfläche (Tabelle, Canvas) liefert nie eine Selektion und
-  bleibt deshalb von selbst deaktiviert — es muss nicht namentlich
-  ausgeschlossen werden.
+- **Translate…** writes a *file* → prose only: `text/markdown` /
+  `text/plain` (or `.md`/`.txt` if the server delivers no MIME) **and**
+  an empty or prose kind. Excluded are YAML, JSON, source code and
+  the structured kinds (`list`, `records`, `sheet`, `workpage`): a
+  translated YAML is a YAML that its own parser no longer reads.
+- **Translate selection…** writes *nothing* — the result lands in the dialog —
+  so the narrow rule does not apply: visible for **every non-binary
+  document**, configurations and source code included (a comment in
+  a `.py`, a `description:` in a YAML). That is the same barrier
+  that decides whether the code editor shows the document at all. A
+  document without a text surface (table, canvas) never delivers a selection and
+  therefore stays disabled by itself — it need not be
+  excluded by name.
 
-Folge fürs Menü: bei einer YAML steht **Extras** mit genau einem Eintrag da.
+Consequence for the menu: with a YAML **Extras** stands there with exactly one entry.
 
-**Backend ist ein Recipe, kein Prozess.** Ein Aufruf von
-`POST /brain/{tenant}/light-llm/{project}` mit dem gebündelten Recipe
-`translate` (`internal: true` **und** `web: true` — das erste gebündelte
-Recipe, das für Web-Aufrufer freigegeben ist). Kein Spawn, keine Lane, kein
-Prozess-Dokument. Alle Regeln darüber, was eine Übersetzung überleben muss
-(Struktur, Code, Links, Front-Matter-**Schlüssel**), stehen im Recipe.
+**The backend is a recipe, not a process.** A call of
+`POST /brain/{tenant}/light-llm/{project}` with the bundled recipe
+`translate` (`internal: true` **and** `web: true` — the first bundled
+recipe that is released for web callers). No spawn, no lane, no
+process document. All rules about what a translation must survive
+(structure, code, links, front-matter **keys**) stand in the recipe.
 
-**Die Grenze, die man kennen muss.** Ein Aufruf übersetzt so viel, wie das
-Modell auszugeben bereit ist — und ein Modell, das früh aufhört, hört *lautlos*
-auf: die Antwort endet einfach, und das daraus geschriebene Dokument sieht
-vollständig aus. Zwei Abwehrmaßnahmen, von denen keine eine Lösung ist: eine
-harte Zeichenobergrenze (20 000) lehnt zu langen Input **vor** dem Aufruf ab,
-und ein Ergebnis, das deutlich kürzer ist als seine Quelle, wird als womöglich
-unvollständig gemeldet. Ein Dokument in Abschnitte zu zerlegen und wieder
-zusammenzusetzen wäre die echte Antwort und ist **nicht** implementiert.
+**The boundary one has to know.** One call translates as much as the
+model is willing to output — and a model that stops early stops *silently*:
+the answer simply ends, and the document written from it looks
+complete. Two countermeasures, of which none is a solution: a
+hard character upper limit (20,000) rejects too long input **before** the call,
+and a result that is clearly shorter than its source is reported as possibly
+incomplete. Splitting a document into sections and reassembling it
+would be the real answer and is **not** implemented.
 
-## 12. Spec-überspannende Verweise
+## 12. Cross-spec references
 
-| Thema | Wo dokumentiert |
+| Topic | Documented where |
 |---|---|
-| Editor-Inventar (allgemein) | [web-ui.md](web-ui.md) §3 |
-| Pflicht-Komponenten + Style-Guide | [web-ui.md](web-ui.md) §7 |
-| JavaScript-Sandbox (GraalJS) | [script-engine.md](script-engine.md) |
-| Knowledge-Graph + Document-Kinds | [knowledge-graph.md](knowledge-graph.md) |
-| Inbox + Notification-Dispatcher | [user-interaction.md](user-interaction.md) |
+| Editor inventory (general) | [web-ui.md](web-ui.md) §3 |
+| Mandatory components + style guide | [web-ui.md](web-ui.md) §7 |
+| JavaScript sandbox (GraalJS) | [script-engine.md](script-engine.md) |
+| Knowledge graph + document kinds | [knowledge-graph.md](knowledge-graph.md) |
+| Inbox + notification dispatcher | [user-interaction.md](user-interaction.md) |
