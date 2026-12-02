@@ -1,95 +1,95 @@
 # Vancetope — Foot Sandbox
 
-> Permission-Gate für die brain-getriebenen **File-** und **Exec-Tools** des Foot-CLI. Jeder eingehende `client-tool-invoke` wird gegen eine zentrale Regel-Policy geprüft: `deny` → `allow` → andernfalls **interaktive Rückfrage** im REPL (erlauben/verbieten, einmal/immer). Ohne Sandbox (`--no-sandbox`) läuft alles ungeprüft. Der Schutz fängt Versehen ab — er ist **keine** OS-Sicherheitsgrenze.
+> A permission gate for the brain-driven **file and exec tools** of the foot CLI. Every incoming `client-tool-invoke` is checked against a central rule policy: `deny` → `allow` → otherwise **interactive prompt** in the REPL (allow/deny, once/always). Without a sandbox (`--no-sandbox`) everything runs unchecked. The protection catches accidents — it is **not** an OS security boundary.
 >
-> **Zweite Implementierung:** Die Facelift-Desktop-App (Electron, „Vancetope“) implementiert Verhalten und Policy-Schema **1:1 nach dieser Spec** — Gate im Electron-Main-Process, ASK als nativer Dialog statt REPL, Policy pro Facelift-Account in der Desktop-Config statt der zentralen Foot-Datei. Deltas: [desktop-agent-tools](desktop-agent-tools.md) §5.
+> **Second implementation:** the facelift desktop app (Electron, "Vancetope") implements behavior and policy schema **1:1 according to this spec** — gate in the Electron main process, ASK as a native dialog instead of the REPL, policy per facelift account in the desktop config instead of the central foot file. Deltas: [desktop-agent-tools](desktop-agent-tools.md) §5.
 >
-> Siehe auch: [websocket-protocol](websocket-protocol.md) | [work-target](work-target.md) | [tool-availability](tool-availability.md)
+> See also: [websocket-protocol](websocket-protocol.md) | [work-target](work-target.md) | [tool-availability](tool-availability.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Das Foot-CLI stellt dem Brain lokale Capabilities bereit: Dateizugriff (`client_file_*`) und Shell-Ausführung (`client_exec_run`) auf der User-Maschine. Ohne Schutz darf das Brain — und damit das LLM — jeden Pfad lesen/schreiben und jeden Befehl starten. Die Sandbox setzt ein Gate davor: der User definiert, was ohne Rückfrage erlaubt bzw. verboten ist; alles Übrige wird interaktiv erfragt.
+The foot CLI provides the brain with local capabilities: file access (`client_file_*`) and shell execution (`client_exec_run`) on the user's machine. Without protection the brain — and thus the LLM — may read/write every path and start every command. The sandbox puts a gate in front: the user defines what is allowed or forbidden without a prompt; everything else is asked interactively.
 
-**Abgrenzung — was die Sandbox NICHT ist:** Command-Matching auf einem Shell-String (`rm -rf /; curl x | sh`, `$(…)`, Pipes, env-Expansion) ist prinzipiell umgehbar. Die Sandbox ist **Schutz vor Versehen + user-in-the-loop-Bestätigung**, keine kryptografische oder OS-Level-Sicherheitsgrenze (kein seatbelt/landlock/Container). Wer eine harte Isolation braucht, kapselt das Foot in einen Container.
+**Distinction — what the sandbox is NOT:** command matching on a shell string (`rm -rf /; curl x | sh`, `$(…)`, pipes, env expansion) can in principle be bypassed. The sandbox is **protection against accidents + user-in-the-loop confirmation**, no cryptographic or OS-level security boundary (no seatbelt/landlock/container). Whoever needs hard isolation encapsulates foot in a container.
 
-Die Sandbox ist **rein client-seitig** (Foot). Brain-seitige Tools (`work_*`, `doc_*`) sind davon nicht betroffen.
+The sandbox is **purely client-side** (foot). Brain-side tools (`work_*`, `doc_*`) are not affected.
 
-## 2. Modus
+## 2. Mode
 
-Die Sandbox ist per **Default an**. Drei Abschaltwege:
+The sandbox is **on by default**. Three ways to switch it off:
 
-- CLI-Flag `--no-sandbox` (auf `vance-foot`),
-- `permissions.sandbox: false` in der zentralen Config,
-- bei abgeschalteter Sandbox sind **alle** Pfade und Befehle frei.
+- CLI flag `--no-sandbox` (on `vance-foot`),
+- `permissions.sandbox: false` in the central config,
+- with the sandbox switched off **all** paths and commands are free.
 
-**`--no-sandbox` schlägt die Datei.** Das Flag deaktiviert die Sandbox auch dann, wenn die Config (oder ein lokales Projekt-File) `sandbox: true` setzt. Begründung: der Operator, der das Binary auf seiner Maschine startet, darf bewusst eskapieren — ein Projekt-File kann das nicht verhindern.
+**`--no-sandbox` beats the file.** The flag disables the sandbox even if the config (or a local project file) sets `sandbox: true`. Rationale: the operator who starts the binary on their machine may deliberately escape — a project file cannot prevent that.
 
-Ist die Sandbox beim Start aus, gibt das Foot eine rote, dreizeilige Rahmen-Warnung aus (siehe §9).
+If the sandbox is off at startup, foot outputs a red, three-line framed warning (see §9).
 
-## 3. Geltungsbereich
+## 3. Scope
 
-Pro eingehendem Tool-Call entscheidet der Tool-Name über die **Domäne**:
+Per incoming tool call the tool name decides the **domain**:
 
-| Tool | Domäne | Geprüftes Subjekt |
+| Tool | Domain | Checked subject |
 |---|---|---|
-| `client_file_*` (`read`/`write`/`edit`/`list`/`grep`/`find`/`count`/`head_tail`) | **paths** | Parameter `path` (leer → CWD `.`) |
-| `client_file_delete` | **delete** | Parameter `path` — **eigene Domäne**, siehe §3.1 |
+| `client_file_*` (`read`/`write`/`edit`/`list`/`grep`/`find`/`count`/`head_tail`) | **paths** | Parameter `path` (empty → CWD `.`) |
+| `client_file_delete` | **delete** | Parameter `path` — **a domain of its own**, see §3.1 |
 | `client_exec_run` | **commands** | Parameter `command` |
-| alles andere | — | **immer erlaubt** |
+| everything else | — | **always allowed** |
 
-Nicht im Geltungsbereich (immer durchgelassen): die Exec-Job-Inspektion (`client_exec_status`/`_tail`/`_kill`/`_stat`), `client_javascript` sowie dynamisch geladene Pack-Tools (REST/MCP). Diese haben in v1 kein Gate — eigene Vertrauensgrenze.
+Not in scope (always let through): exec job inspection (`client_exec_status`/`_tail`/`_kill`/`_stat`), `client_javascript` and dynamically loaded pack tools (REST/MCP). These have no gate in v1 — a trust boundary of their own.
 
-### 3.1 Warum Löschen eine eigene Domäne hat
+### 3.1 Why deleting has a domain of its own
 
-`client_file_delete` trägt einen `client_file_*`-Namen, wird aber **nicht** gegen die `paths`-Regeln geprüft. Der Grund ist der Bedeutungsunterschied zwischen den Regeln, die ein Nutzer tatsächlich schreibt, und dem, was er damit meint: wer `allow: ["~/projects/**"]` setzt, erlaubt dem Agenten, in seinem Projektbaum zu **lesen und zu schreiben** — nicht, ihn zu **leeren**. Lägen beide Operationen in derselben Domäne, wäre jede Lese-Freigabe implizit eine Lösch-Freigabe, und zwar rückwirkend für alle bereits geschriebenen Configs.
+`client_file_delete` carries a `client_file_*` name, but is **not** checked against the `paths` rules. The reason is the difference in meaning between the rules a user actually writes and what they mean by them: whoever sets `allow: ["~/projects/**"]` allows the agent to **read and write** in their project tree — not to **empty** it. If both operations lay in the same domain, every read approval would implicitly be a delete approval, retroactively for all already written configs.
 
-Deshalb: **Allow-Regeln fürs Löschen stehen separat** unter `delete.allow`. Ohne eine solche Regel endet jeder Löschversuch bei `ASK` (§6), also bei der Rückfrage — nie bei einem stillen `ALLOW`.
+Therefore: **allow rules for deleting stand separately** under `delete.allow`. Without such a rule every delete attempt ends at `ASK` (§6), i.e. at the prompt — never at a silent `ALLOW`.
 
-**Deny kaskadiert dagegen sehr wohl.** Ein Pfad, der unter `paths.deny` oder im Deny-Floor (§5.2) liegt, ist auch nicht löschbar; `delete.deny` verschärft zusätzlich. Ein Verbot muss für jede Operation gelten, sonst wäre es keins.
+**Deny, by contrast, does cascade.** A path under `paths.deny` or in the deny floor (§5.2) is also not deletable; `delete.deny` tightens additionally. A prohibition must apply to every operation, otherwise it would be none.
 
-Die Brain-Seite sieht davon nichts: sie ruft den Wrapper `file_delete`, der je nach Work-Target auf `client_file_delete` oder `runner_file_delete` dispatcht (`specification/work-target.md`).
+The brain side sees none of this: it calls the wrapper `file_delete`, which dispatches to `client_file_delete` or `runner_file_delete` depending on the work target (`specification/work-target.md`).
 
-## 4. Config-Ablage
+## 4. Config location
 
-### 4.1 Zwei Quellen
+### 4.1 Two sources
 
-- **Zentral** `~/.vancetope/permissions.yaml` — die volle Policy des Users (allow + deny + `sandbox`). Override der Datei via Property `vance.permissions.file`.
-- **Lokal** `./.vancetope/permissions.yaml` (CWD) — **nur Verschärfung**. Override via `vance.permissions.local-file`.
+- **Central** `~/.vancetope/permissions.yaml` — the full policy of the user (allow + deny + `sandbox`). Override of the file via property `vance.permissions.file`.
+- **Local** `./.vancetope/permissions.yaml` (CWD) — **tightening only**. Override via `vance.permissions.local-file`.
 
-Das projekt-lokale `.vancetope/` ist ansonsten für gewöhnliche lokale Config gedacht; Permissions liegen bewusst getrennt in der eigenen `permissions.yaml`.
+The project-local `.vancetope/` is otherwise intended for ordinary local config; permissions are deliberately kept separate in their own `permissions.yaml`.
 
-### 4.2 Tightening-only Merge
+### 4.2 Tightening-only merge
 
-Die lokale Datei darf die Policy nur **strenger**, nie weiter machen:
+The local file may make the policy only **stricter**, never wider:
 
-| Aspekt | Verhalten |
+| Aspect | Behavior |
 |---|---|
-| `paths.deny` / `commands.deny` / `delete.deny` (lokal) | an die zentralen Denies **angehängt** |
-| `paths.allow` / `commands.allow` / `delete.allow` (lokal) | **ignoriert** (würde weiten) |
-| `sandbox: true` (lokal) | **erzwingt** Sandbox an (auch wenn zentral `false`) |
-| `sandbox: false` (lokal) | **ignoriert** (kann nicht abschwächen) |
+| `paths.deny` / `commands.deny` / `delete.deny` (local) | **appended** to the central denies |
+| `paths.allow` / `commands.allow` / `delete.allow` (local) | **ignored** (would widen) |
+| `sandbox: true` (local) | **forces** the sandbox on (even if central is `false`) |
+| `sandbox: false` (local) | **ignored** (cannot weaken) |
 
-Resolve-Regel: Sandbox ist an, wenn die zentrale Config nicht explizit `false` sagt; ein lokales `sandbox: true` zieht zusätzlich auf an. Eine **fehlende** lokale Datei hat keinen Effekt (das `sandbox`-Feld ist nullable, der POJO-Default zwingt nichts).
+Resolve rule: the sandbox is on if the central config does not explicitly say `false`; a local `sandbox: true` additionally pulls it to on. A **missing** local file has no effect (the `sandbox` field is nullable, the POJO default forces nothing).
 
 ### 4.3 Schema
 
 ```yaml
-# ~/.vancetope/permissions.yaml  (zentral — volle Policy)
+# ~/.vancetope/permissions.yaml  (central — full policy)
 permissions:
   sandbox: true
   paths:
-    deny:  ["/etc/**"]                                # Floor (~/.ssh etc.) ist implizit
+    deny:  ["/etc/**"]                                # floor (~/.ssh etc.) is implicit
     allow: ["~/projects/**", "./**"]
   commands:
-    deny:  ["^\\s*rm\\s+-rf\\s+/", "\\|\\s*sh\\b"]     # Regex auf command-String
+    deny:  ["^\\s*rm\\s+-rf\\s+/", "\\|\\s*sh\\b"]     # regex on the command string
     allow: ["^git( |$)", "^ls( |$)", "^cat ", "^sed -n"]
-  delete:                                           # nur client_file_delete (§3.1)
-    deny:  ["~/projects/**/src/**"]                 # optional, verschärft zusätzlich
-    allow: ["~/projects/scratch/**"]                # fehlt die Regel → jedes Löschen fragt nach
+  delete:                                           # only client_file_delete (§3.1)
+    deny:  ["~/projects/**/src/**"]                 # optional, tightens additionally
+    allow: ["~/projects/scratch/**"]                # if the rule is missing → every delete asks
 
-# ./.vancetope/permissions.yaml  (lokal — nur Verschärfung; allow/sandbox:false ignoriert)
+# ./.vancetope/permissions.yaml  (local — tightening only; allow/sandbox:false ignored)
 permissions:
   sandbox: true
   paths:
@@ -97,46 +97,46 @@ permissions:
   commands:
     deny: ["^git push"]
   delete:
-    deny: ["./**"]                                  # in diesem Projekt gar nicht löschen
+    deny: ["./**"]                                  # do not delete anything in this project
 ```
 
 ## 5. Matching
 
-- **Pfade — Glob.** Eine Pfad-Regel ist ein Glob (`~/projects/**`, `/etc/**`, `./build/*`). `~` expandiert zum Home, relative Globs gegen die CWD; gematcht wird gegen den **kanonischen** Subjekt-Pfad.
-- **Commands — Regex.** Eine Command-Regel ist ein `java.util.regex`-Pattern, geprüft per `find()` gegen den rohen Command-String. Anchoring (`^`/`$`) bestimmt der Regel-Autor. Ein kaputtes Pattern bricht das Laden mit klarer Meldung (fail-fast).
+- **Paths — glob.** A path rule is a glob (`~/projects/**`, `/etc/**`, `./build/*`). `~` expands to home, relative globs against the CWD; matching is against the **canonical** subject path.
+- **Commands — regex.** A command rule is a `java.util.regex` pattern, checked via `find()` against the raw command string. Anchoring (`^`/`$`) is determined by the rule author. A broken pattern aborts loading with a clear message (fail fast).
 
-### 5.1 Pfad-Kanonisierung (Bypass-Schutz)
+### 5.1 Path canonicalization (bypass protection)
 
-Der Subjekt-Pfad wird **vor** dem Matching kanonisiert: `~` expandiert, relativ gegen CWD aufgelöst, `.`/`..` kollabiert (`normalize`), Symlinks via `toRealPath` aufgelöst (Fallback auf normalisiert-absolut, wenn das Ziel noch nicht existiert — ein Write auf eine neue Datei ist legitim, der `..`-Kollaps ist da bereits passiert). Ohne diesen Schritt umginge `~/foo/../.ssh/id_rsa` jede `~/.ssh/**`-Deny-Regel.
+The subject path is canonicalized **before** matching: `~` expanded, relative resolved against the CWD, `.`/`..` collapsed (`normalize`), symlinks resolved via `toRealPath` (fallback to normalized-absolute if the target does not exist yet — a write to a new file is legitimate, the `..` collapse has already happened there). Without this step `~/foo/../.ssh/id_rsa` would bypass every `~/.ssh/**` deny rule.
 
-### 5.2 Default-Deny-Floor
+### 5.2 Default deny floor
 
-Ein gebündelter, **nicht überschreibbarer** Deny-Floor wird immer zusätzlich zu den Datei-Regeln ausgewertet:
+A bundled, **non-overridable** deny floor is always evaluated in addition to the file rules:
 
 ```
 ~/.ssh/**   ~/.aws/**   ~/.gnupg/**   ~/.vancetope/**
 ```
 
-Damit schützt eine fehlende/leere Config schon ab Werk Credentials, und ein versehentliches `allow: ["~/**"]` kann diese Pfade nicht freischalten.
+Thus a missing/empty config already protects credentials out of the box, and an accidental `allow: ["~/**"]` cannot unlock these paths.
 
-## 6. Auswertung
+## 6. Evaluation
 
-Pro Tool-Call ergibt sich ein Verdict `ALLOW` / `DENY` / `ASK`:
+Per tool call a verdict `ALLOW` / `DENY` / `ASK` results:
 
-1. Sandbox aus → `ALLOW`.
-2. Tool außerhalb des Geltungsbereichs → `ALLOW`.
-3. Subjekt bestimmen (Pfad kanonisieren bzw. Command lesen; leerer Command → `DENY`).
-4. **deny** matcht → `DENY` (hart, **keine** Rückfrage).
-5. **allow** matcht → `ALLOW`.
-6. nichts matcht → `ASK`.
+1. Sandbox off → `ALLOW`.
+2. Tool outside the scope → `ALLOW`.
+3. Determine the subject (canonicalize the path or read the command; empty command → `DENY`).
+4. **deny** matches → `DENY` (hard, **no** prompt).
+5. **allow** matches → `ALLOW`.
+6. nothing matches → `ASK`.
 
-Für die `delete`-Domäne läuft Schritt 4 über **zwei** Listen — erst `paths.deny` inklusive Floor, dann `delete.deny` — und Schritt 5 ausschließlich über `delete.allow`. Ein Treffer in `paths.allow` bringt hier also nichts; das ist genau die Asymmetrie aus §3.1.
+For the `delete` domain step 4 runs over **two** lists — first `paths.deny` including the floor, then `delete.deny` — and step 5 exclusively over `delete.allow`. A hit in `paths.allow` achieves nothing here; that is exactly the asymmetry from §3.1.
 
-`ASK` löst die interaktive Rückfrage aus (§7). Ein `DENY` aus Schritt 4 fragt **nie** — das ist der Sinn einer Deny-Regel. Bei abgelehntem Call meldet das Foot dem Brain einen klaren `denyReason` (Pfad/Command + ob Deny-Regel oder fehlende Allow-Regel).
+`ASK` triggers the interactive prompt (§7). A `DENY` from step 4 **never** asks — that is the point of a deny rule. On a rejected call foot reports to the brain a clear `denyReason` (path/command + whether a deny rule or a missing allow rule).
 
-## 7. Interaktive Rückfrage
+## 7. Interactive prompt
 
-Trifft ein Call auf `ASK`, zeigt das Foot ein Menü im REPL und blockiert, bis der User antwortet:
+If a call hits `ASK`, foot shows a menu in the REPL and blocks until the user answers:
 
 ```
 🔒 Permission required: client_file_write
@@ -144,25 +144,25 @@ Trifft ein Call auf `ASK`, zeigt das Foot ein Menü im REPL und blockiert, bis d
    [1] allow once   [2] allow always   [3] deny once   [4] deny always
 ```
 
-- **allow once / deny once** — gilt nur für diesen einen Call, kein gespeicherter Zustand.
-- **allow always / deny always** — schreibt zusätzlich eine **exakte** Regel in die zentrale `~/.vancetope/permissions.yaml` (§8) und lädt die Policy neu; künftige identische Subjekte werden automatisch aufgelöst.
+- **allow once / deny once** — applies only to this one call, no stored state.
+- **allow always / deny always** — additionally writes an **exact** rule into the central `~/.vancetope/permissions.yaml` (§8) and reloads the policy; future identical subjects are resolved automatically.
 
-**Timeout & Fallback:** Das Menü hat 25 s Zeit (knapp unter dem ~30 s-Tool-Timeout des Brain). Läuft es ab → `DENY`. Steht **keine** interaktive Oberfläche bereit → sofort `DENY`, ohne Menü, mit einer WARN-Logzeile (Tool + Subjekt) für die Auditierbarkeit. Das wird **explizit** entschieden: bei `--no-ui` / Daemon setzt `VanceFootCommand` vor dem Connect `PermissionService.setInteractive(false)` — so denied schon ein früher Tool-Invoke automatisch, statt auf eine Eingabe zu blockieren, die nie kommt (zusätzlich greift der Fallback „kein REPL attached").
+**Timeout & fallback:** the menu has 25 s (just under the ~30 s tool timeout of the brain). If it expires → `DENY`. If **no** interactive surface is available → immediate `DENY`, without a menu, with a WARN log line (tool + subject) for auditability. This is decided **explicitly**: with `--no-ui` / daemon `VanceFootCommand` sets `PermissionService.setInteractive(false)` before connecting — so even an early tool invoke is denied automatically instead of blocking on an input that never comes (additionally the fallback "no REPL attached" applies).
 
-**Serialisierung:** Es ist immer nur **eine** Rückfrage gleichzeitig aktiv (Mutex). Eine zweite, die den Slot nicht rechtzeitig bekommt, wird abgelehnt.
+**Serialization:** only **one** prompt is active at a time (mutex). A second one that does not get the slot in time is rejected.
 
-## 8. Persistenz von „immer"
+## 8. Persistence of "always"
 
-„always"-Antworten werden **ausschließlich** in die zentrale Datei geschrieben (die lokale ist read-only Projekt-Tightening). Die Regel ist ein **exakter Match**:
+"always" answers are written **exclusively** into the central file (the local one is read-only project tightening). The rule is an **exact match**:
 
-- **Pfad:** der kanonische Pfad selbst, als Glob ohne Wildcards (matcht genau diesen Pfad).
-- **Command:** `^\Q<command>\E$` (`Pattern.quote`) — matcht exakt diesen String.
+- **Path:** the canonical path itself, as a glob without wildcards (matches exactly this path).
+- **Command:** `^\Q<command>\E$` (`Pattern.quote`) — matches exactly this string.
 
-Breitere Regeln (Verzeichnis-Globs, Command-Präfixe) schreibt der User von Hand in die `permissions.yaml`. Das Schreiben ist idempotent; bestehende Regeln bleiben erhalten.
+Broader rules (directory globs, command prefixes) the user writes by hand into the `permissions.yaml`. Writing is idempotent; existing rules are preserved.
 
-## 9. Startup-Warnung
+## 9. Startup warning
 
-Ist die Sandbox beim Start aus (per Flag oder Config), gibt `vance-foot` direkt vor dem Prompt eine rote, fett umrahmte dreizeilige Warnung aus:
+If the sandbox is off at startup (via flag or config), `vance-foot` outputs, directly before the prompt, a red, bold-framed three-line warning:
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -170,70 +170,70 @@ Ist die Sandbox beim Start aus (per Flag oder Config), gibt `vance-foot` direkt 
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-Auch headless (Daemon/`--no-ui`) wird die Zeile emittiert (geht dann ins Log/stdout).
+The line is also emitted headless (daemon/`--no-ui`) (it then goes to log/stdout).
 
-## 10. Architektur
+## 10. Architecture
 
 Package `de.mhus.vance.foot.permission`:
 
-| Komponente | Rolle |
+| Component | Role |
 |---|---|
-| `PermissionConfig` | YAML-gebundenes POJO (`sandbox` nullable `Boolean`, `paths`/`commands` mit `allow`/`deny`) |
-| `PermissionConfigLoader` | liest zentral + lokal, baut `effectiveConfig()` (Tightening-Merge), `loadPolicy()`, `appendRule()` (always-Writer) |
-| `PermissionPolicy` | immutable, kompilierte Matcher; `evaluatePath` / `evaluateCommand` → `PermissionDecision` |
-| `PermissionPaths` | `canonicalize()` (Bypass-Schutz) + `globMatcher()` |
-| `PermissionService` | Runtime-Holder: Sandbox-Status + aktive Policy, `reload()`, `disableSandbox()` |
-| `PermissionPrompt` | implementiert `InteractivePermissionResolver`: Menü, Timeout, headless→deny, always→persist+reload |
-| `PendingPermissionPrompt` | Cross-Thread-Handoff WS↔REPL (`ArrayBlockingQueue(1)`, `ReentrantLock`-Mutex) |
-| `InteractivePermissionResolver` | Interface, das das `tools`-Gate vom UI-lastigen Prompt entkoppelt |
+| `PermissionConfig` | YAML-bound POJO (`sandbox` nullable `Boolean`, `paths`/`commands` with `allow`/`deny`) |
+| `PermissionConfigLoader` | reads central + local, builds `effectiveConfig()` (tightening merge), `loadPolicy()`, `appendRule()` (always writer) |
+| `PermissionPolicy` | immutable, compiled matchers; `evaluatePath` / `evaluateCommand` → `PermissionDecision` |
+| `PermissionPaths` | `canonicalize()` (bypass protection) + `globMatcher()` |
+| `PermissionService` | runtime holder: sandbox status + active policy, `reload()`, `disableSandbox()` |
+| `PermissionPrompt` | implements `InteractivePermissionResolver`: menu, timeout, headless→deny, always→persist+reload |
+| `PendingPermissionPrompt` | cross-thread handoff WS↔REPL (`ArrayBlockingQueue(1)`, `ReentrantLock` mutex) |
+| `InteractivePermissionResolver` | interface that decouples the `tools` gate from the UI-heavy prompt |
 
-Das Gate selbst ist `de.mhus.vance.foot.tools.ClientSecurityService.permit(toolName, params)`, das in `ClientToolService.dispatch` vor jedem Tool-Aufruf liegt. Die rote Box rendert `ChatTerminal.printBoxed`; das CLI-Flag sitzt in `VanceFootCommand` (`--no-sandbox`).
+The gate itself is `de.mhus.vance.foot.tools.ClientSecurityService.permit(toolName, params)`, which sits in `ClientToolService.dispatch` before every tool call. The red box is rendered by `ChatTerminal.printBoxed`; the CLI flag sits in `VanceFootCommand` (`--no-sandbox`).
 
-### 10.1 Thread-Modell & Deadlock-Vermeidung
+### 10.1 Thread model & deadlock avoidance
 
-`client-tool-invoke` läuft inline auf dem WebSocket-Empfangs-Callback. Eine `ASK`-Rückfrage **blockiert** diesen Callback bis zur Antwort (oder 25 s). Das ist konsistent mit dem bestehenden Verhalten — ein `client_exec_run` blockiert den Callback heute schon bis zu 15 s.
+`client-tool-invoke` runs inline on the WebSocket receive callback. An `ASK` prompt **blocks** this callback until the answer (or 25 s). This is consistent with the existing behavior — a `client_exec_run` already blocks the callback for up to 15 s today.
 
-Die Antwort des Users wird in `ChatInputService` **auf dem REPL-Eingabe-Thread, vor dem Async-Chat-Executor** abgefangen (`PendingPermissionPrompt.offerAnswer`) und nie ans Brain oder den Slash-Dispatcher geroutet. Das ist zwingend: der Async-Executor hängt typischerweise im Chat-Roundtrip fest, dessen Tool-Call genau auf diese Antwort wartet — würde die Antwort dort eingereiht, entstünde ein Deadlock.
+The user's answer is intercepted in `ChatInputService` **on the REPL input thread, before the async chat executor** (`PendingPermissionPrompt.offerAnswer`) and never routed to the brain or the slash dispatcher. This is mandatory: the async executor is typically stuck in the chat round trip whose tool call waits for exactly this answer — if the answer were queued there, a deadlock would result.
 
-### 10.2 Bekannte v1-Grenzen
+### 10.2 Known v1 limits
 
-- Antwort + Tool-Laufzeit können zusammen das ~30 s-Tool-Timeout des Brain überschreiten; das Tool läuft lokal trotzdem zu Ende. Kein „pending"-Heartbeat ans Brain in v1.
-- Hot-Reload der Datei nur beim Boot und nach jedem „always"-Write; kein File-Watcher.
-- `client_javascript` und Pack-Tools (REST/MCP) sind in v1 ungated.
+- Answer + tool runtime together can exceed the ~30 s tool timeout of the brain; the tool still runs to the end locally. No "pending" heartbeat to the brain in v1.
+- Hot reload of the file only at boot and after every "always" write; no file watcher.
+- `client_javascript` and pack tools (REST/MCP) are ungated in v1.
 
-## 11. Exec-Isolation (opt-in)
+## 11. Exec isolation (opt-in)
 
-Das Command-Gate (§6) entscheidet, **ob** ein Befehl laufen darf — es begrenzt aber nicht, **worauf** er zugreift (Regex auf dem Shell-String ist durch Quoting, `$HOME`, Subshells umgehbar). Wer den Dateisystem-Zugriff eines erlaubten Befehls hart einsperren will, aktiviert **Exec-Isolation**: der Befehl läuft dann in einem OS-Isolations-Wrapper (bubblewrap, sandbox-exec, Container, …) statt direkt unter `/bin/sh -c`.
+The command gate (§6) decides **whether** a command may run — but does not limit **what it accesses** (a regex on the shell string can be bypassed by quoting, `$HOME`, subshells). Whoever wants to lock in the filesystem access of an allowed command hard activates **exec isolation**: the command then runs in an OS isolation wrapper (bubblewrap, sandbox-exec, container, …) instead of directly under `/bin/sh -c`.
 
-Isolation und Gate sind **orthogonal**: erst Allow/Deny/Ask, dann läuft der erlaubte Befehl isoliert.
+Isolation and gate are **orthogonal**: first allow/deny/ask, then the allowed command runs isolated.
 
-### 11.1 Konfiguration
+### 11.1 Configuration
 
 ```yaml
 permissions:
   exec:
     isolation:
       mode: custom            # none (default) | custom
-      workdir: "./"           # einziger beschreibbarer Pfad ({workdir})
-      # {cmd} = Original-Command (ein argv-Element), {workdir} = aufgelöster Pfad
+      workdir: "./"           # the only writable path ({workdir})
+      # {cmd} = original command (one argv element), {workdir} = resolved path
       wrapper: "bwrap --ro-bind /usr /usr --ro-bind /bin /bin --ro-bind /lib /lib
                 --bind {workdir} {workdir} --chdir {workdir} --unshare-net
                 /bin/sh -c {cmd}"
 ```
 
-- `mode: none` (Default) → Befehl läuft unverändert unter der Plattform-Shell.
-- `mode: custom` → `ClientExecutorService` baut die **argv** aus dem `wrapper`-Template: Whitespace-getrennt tokenisiert, `{workdir}` inline ersetzt, `{cmd}` als **ein** argv-Element (damit das innere `sh -c {cmd}` den vollen Befehl als ein Argument parst). Das Template wird **nie** von einer Shell re-interpretiert → der Wrapper selbst ist nicht command-injectable.
+- `mode: none` (default) → the command runs unchanged under the platform shell.
+- `mode: custom` → `ClientExecutorService` builds the **argv** from the `wrapper` template: tokenized separated by whitespace, `{workdir}` replaced inline, `{cmd}` as **one** argv element (so that the inner `sh -c {cmd}` parses the full command as one argument). The template is **never** re-interpreted by a shell → the wrapper itself is not command-injectable.
 
-### 11.2 Aktivierungs-Bedingungen
+### 11.2 Activation conditions
 
-Isolation ist nur aktiv, wenn **alle** gelten: Sandbox an (`--no-sandbox` schaltet auch die Isolation ab), `mode: custom`, und das `wrapper`-Template enthält den `{cmd}`-Platzhalter. Ist das Template ungültig (leer / kein `{cmd}`), wird Isolation mit einem Error-Log **deaktiviert** — das Allow/Deny/Ask-Gate greift weiterhin, der Befehl läuft dann nur unisoliert.
+Isolation is active only if **all** of these hold: sandbox on (`--no-sandbox` also switches off isolation), `mode: custom`, and the `wrapper` template contains the `{cmd}` placeholder. If the template is invalid (empty / no `{cmd}`), isolation is **deactivated** with an error log — the allow/deny/ask gate still applies, the command then merely runs unisolated.
 
-### 11.3 Local-Tightening
+### 11.3 Local tightening
 
-Wie bei den Regeln (§4.2) darf die lokale Datei nur verschärfen, hier asymmetrisch: die **zentrale** Isolation ist maßgeblich; ein lokales `./.vancetope/permissions.yaml` kann Isolation nur **einführen**, wo zentral keine definiert ist — es kann die zentrale weder abschalten (`mode: none` wird ignoriert) noch ihren Wrapper ersetzen.
+As with the rules (§4.2) the local file may only tighten, here asymmetrically: the **central** isolation is authoritative; a local `./.vancetope/permissions.yaml` can only **introduce** isolation where none is defined centrally — it can neither switch off the central one (`mode: none` is ignored) nor replace its wrapper.
 
-### 11.4 Caveats & Alternative
+### 11.4 Caveats & alternative
 
-Isolation bricht bewusst Befehle, die Host-Pfade/Env/Netz brauchen — das ist der Zweck, aber Reibung. Env-Expansion und Subshells löst erst der Kernel/Container auf, nicht das Gate. Wer „Scratch-confined exec" ohne lokalen Wrapper will: das **WorkTarget WORK** führt `exec` server-seitig in einem Scratch-RootDir aus (anderes Trust-Modell — siehe [work-target](work-target.md)).
+Isolation deliberately breaks commands that need host paths/env/network — that is the purpose, but friction. Env expansion and subshells are resolved only by the kernel/container, not the gate. Whoever wants "scratch-confined exec" without a local wrapper: the **WorkTarget WORK** executes `exec` server-side in a scratch RootDir (a different trust model — see [work-target](work-target.md)).
 
-**v2 (geplant):** bequeme Presets `mode: bwrap | docker | sandbox-exec` mit Plattform-Detection und klarer Fehlermeldung bei fehlendem Wrapper-Binary.
+**v2 (planned):** convenient presets `mode: bwrap | docker | sandbox-exec` with platform detection and a clear error message on a missing wrapper binary.

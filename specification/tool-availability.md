@@ -1,112 +1,112 @@
 # Vancetope — Tool Availability
 
-> Modell für den **Gesundheitszustand von Tools** zur Laufzeit: wann ist ein Tool benutzbar, wann nicht, wie lange, und warum. Das ist die State-Schicht, auf der die Agrajag-Service-Engine (siehe [agrajag-engine](agrajag-engine.md)) operiert. Diese Spec definiert ausschließlich das **Datenmodell** und die **Schreib-/Lese-Pfade** — Diagnose-Logik gehört in agrajag-engine.md.
+> A model for the **health state of tools** at runtime: when is a tool usable, when not, for how long, and why. This is the state layer on which the Agrajag service engine (see [agrajag-engine](agrajag-engine.md)) operates. This spec defines exclusively the **data model** and the **write/read paths** — diagnosis logic belongs in agrajag-engine.md.
 
 ---
 
-## 1. Drei treibende Probleme
+## 1. Three driving problems
 
-Die heutige Tool-Schicht kennt nur „Tool-Call hat geklappt" vs. „Tool-Call hat eine Exception geworfen". Daraus entstehen drei wiederkehrende Schmerzen:
+Today's tool layer knows only "the tool call worked" vs. "the tool call threw an exception". Three recurring pains arise from that:
 
-1. **Client-Tools verschwinden mit dem Client.** Wenn ein Foot-Client per WebSocket bricht, sind `client_file_read` & Co. weg. Die LLM ruft sie weiter, bekommt `Unknown tool: client_file_read` zurück — irreführend, denn das Tool ist nicht unbekannt, sondern temporär nicht erreichbar.
-2. **Externe Services sind unzuverlässig.** MCP-Server, externe HTTP-APIs (Jira, Confluence, GitHub) haben Outages, Rate-Limits, abgelaufene Tokens. Heute knallt jeder Aufruf in derselben generischen `ToolException` — die LLM kann nicht zwischen „warte 30 s und probier's nochmal" und „das Tool ist seit 2 h kaputt, plan ohne" unterscheiden.
-3. **User-Permission ≠ Tool-Problem.** Wenn User A keine Schreibrechte hat, kommt 403 zurück. Das ist keine Tool-Krankheit, sondern eine Konfigurationsfrage. Es darf nicht den Health-State des Tools verseuchen und nicht jedes Mal eine teure LLM-getriebene Diagnose triggern.
+1. **Client tools vanish with the client.** If a foot client breaks via WebSocket, `client_file_read` & co. are gone. The LLM keeps calling them and gets `Unknown tool: client_file_read` back — misleading, because the tool is not unknown, but temporarily unreachable.
+2. **External services are unreliable.** MCP servers, external HTTP APIs (Jira, Confluence, GitHub) have outages, rate limits, expired tokens. Today every call blows up in the same generic `ToolException` — the LLM cannot distinguish between "wait 30 s and try again" and "the tool has been broken for 2 h, plan without it".
+3. **User permission ≠ tool problem.** If user A has no write permission, 403 comes back. That is no tool illness, but a configuration question. It must not contaminate the health state of the tool and must not trigger an expensive LLM-driven diagnosis every time.
 
-Diese Spec definiert den State, mit dem alle drei Fälle sauber abbildbar werden.
+This spec defines the state with which all three cases can be mapped cleanly.
 
 ---
 
-## 2. Modell-Übersicht
+## 2. Model overview
 
-Drei orthogonale Achsen:
+Three orthogonal axes:
 
 ```
-Status             OK ⇄ DEGRADED ⇄ DOWN          (ob das Tool benutzbar ist)
+Status             OK ⇄ DEGRADED ⇄ DOWN          (whether the tool is usable)
                                 ↘
-                                  expectedRecoveryAt → automatisches RETESTING
+                                  expectedRecoveryAt → automatic RETESTING
 
-Cooldown           pro Fehler-Signatur ein TTL    (ob wir Agrajag noch fragen)
-                   orthogonal zum Status
+Cooldown           one TTL per error signature    (whether we still ask Agrajag)
+                   orthogonal to status
 
 Scope              SESSION / USER / PROJECT / TENANT / GLOBAL
-                   wer ist betroffen
+                   who is affected
 ```
 
-**Status** sagt: kann/soll die LLM das Tool im nächsten Turn überhaupt sehen.
-**Cooldown** sagt: wenn ein bestimmter Fehler kommt, sollen wir nochmal diagnostizieren oder reicht der direkte Reflect an die LLM.
-**Scope** sagt: betrifft das diese Session, diesen User, dieses Projekt, oder die ganze Welt.
+**Status** says: can/should the LLM see the tool at all in the next turn.
+**Cooldown** says: when a certain error comes, should we diagnose again or does a direct reflect to the LLM suffice.
+**Scope** says: does this affect this session, this user, this project, or the whole world.
 
-Status und Cooldown sind unabhängig. Ein Tool kann `status=OK` haben *und* gleichzeitig einen `cooldown(USER_PERMISSION, 24h)` für User Alice — die LLM bekommt das Tool gelistet, ruft es, Backend antwortet 403, Tool-Result fließt zurück, kein Agrajag-Spawn.
+Status and cooldown are independent. A tool can have `status=OK` *and* at the same time a `cooldown(USER_PERMISSION, 24h)` for user Alice — the LLM gets the tool listed, calls it, the backend answers 403, the tool result flows back, no Agrajag spawn.
 
 ---
 
-## 3. Vokabular: Codes und Klassifikationen
+## 3. Vocabulary: codes and classifications
 
-Zwei verwandte Enums in `vance-api`. Der `code` entsteht direkt aus dem Tool-Dispatch-Pfad (synchron, programmatisch). Die `classification` ist die LLM-Diagnose-Ausgabe der Agrajag-Engine.
+Two related enums in `vance-api`. The `code` arises directly from the tool dispatch path (synchronous, programmatic). The `classification` is the LLM diagnosis output of the Agrajag engine.
 
-### 3.1 Dispatch-Codes (`ToolErrorCode`)
+### 3.1 Dispatch codes (`ToolErrorCode`)
 
-| Code | Bedeutung | Wer setzt ihn |
+| Code | Meaning | Who sets it |
 |---|---|---|
-| `NOT_REGISTERED` | Tool steht in keiner Source der Registry | `ToolDispatcher` direkt |
-| `BACKEND_UNREACHABLE` | Tool ist registriert, Backend antwortet nicht / ist weg (Foot disconnected, MCP-Connection geschlossen, Timeout) | `ClientToolSource` / `McpEndpointTool` |
-| `BACKEND_FAILED` | Backend hat geantwortet, mit Fehler — Standard-Tool-Exception | `ToolDispatcher` / Tool-Implementierung |
-| `DISALLOWED` | Tool existiert, aber Recipe/Profile schließt es aus | `ContextToolsApi` (Pre-Invocation-Filter) |
+| `NOT_REGISTERED` | The tool is in no source of the registry | `ToolDispatcher` directly |
+| `BACKEND_UNREACHABLE` | The tool is registered, the backend does not answer / is gone (foot disconnected, MCP connection closed, timeout) | `ClientToolSource` / `McpEndpointTool` |
+| `BACKEND_FAILED` | The backend answered, with an error — standard tool exception | `ToolDispatcher` / tool implementation |
+| `DISALLOWED` | The tool exists, but recipe/profile excludes it | `ContextToolsApi` (pre-invocation filter) |
 
-### 3.2 Diagnose-Klassifikationen (`ToolHealthClassification`)
+### 3.2 Diagnosis classifications (`ToolHealthClassification`)
 
-Agrajags Output. Bestimmt, ob und wie der Health-Doc-Eintrag aktualisiert wird.
+Agrajag's output. Determines whether and how the health doc entry is updated.
 
-| Klassifikation | Beschreibung | Health-Doc? | An Caller reflektiert? |
+| Classification | Description | Health doc? | Reflected to the caller? |
 |---|---|---|---|
-| `TECHNICALLY_BROKEN` | Tool ist generell down — alle User/Sessions betroffen | Ja, `status=DOWN`, Scope passend (PROJECT/TENANT/GLOBAL) | Inbox-Item optional |
-| `USER_SPECIFIC_TECHNICAL` | Technisches Problem nur für diesen User (Token abgelaufen, Account suspended bei externer Plattform) | Ja, `status=DOWN`, **Scope=USER** | Inbox-Item an *den* User |
-| `USER_PERMISSION` | User hat das Recht nicht (403/Forbidden/Scope-Mismatch) | **Nein** — kein Health-Issue | Cooldown setzen, Original-Error an LLM weiterreichen |
-| `USER_INPUT` | Tool funktioniert, aber Input passt nicht (Schema-Mismatch, ungültige Parameter) | **Nein** | Cooldown (kurz) setzen, an LLM reflektieren |
-| `INTERMITTENT` | Sporadisch — manchmal geht's, manchmal nicht | Ja, `status=DEGRADED`, kurzes `expectedRecoveryAt` | optional |
-| `WORKING` | Probe hat geklappt — Tool ist OK | Räumt alten DOWN-Eintrag | — |
+| `TECHNICALLY_BROKEN` | The tool is generally down — all users/sessions affected | Yes, `status=DOWN`, scope matching (PROJECT/TENANT/GLOBAL) | Inbox item optional |
+| `USER_SPECIFIC_TECHNICAL` | A technical problem only for this user (token expired, account suspended at the external platform) | Yes, `status=DOWN`, **scope=USER** | Inbox item to *that* user |
+| `USER_PERMISSION` | The user does not have the right (403/forbidden/scope mismatch) | **No** — no health issue | Set cooldown, pass the original error on to the LLM |
+| `USER_INPUT` | The tool works, but the input does not fit (schema mismatch, invalid parameters) | **No** | Set cooldown (short), reflect to the LLM |
+| `INTERMITTENT` | Sporadic — sometimes it works, sometimes not | Yes, `status=DEGRADED`, short `expectedRecoveryAt` | optional |
+| `WORKING` | The probe worked — the tool is OK | Clears the old DOWN entry | — |
 
-Die Klassifikation ist **das Vokabular zwischen Agrajag und Tool-Health-Doc** — sie ist auch das, was im History-Array für künftige Diagnosen zur Verfügung steht.
+The classification is **the vocabulary between Agrajag and the tool health doc** — it is also what is available in the history array for future diagnoses.
 
 ---
 
-## 4. Scope-Cascade
+## 4. Scope cascade
 
-Tool-Health ist nicht universell — verschiedene Tools sind in verschiedenen Reichweiten betroffen. Lookup folgt der Cascade von eng nach weit:
+Tool health is not universal — different tools are affected in different reaches. The lookup follows the cascade from narrow to wide:
 
 ```
-SESSION   (sessionId, toolName)        Foot-bind-state (client_*-Tools)
+SESSION   (sessionId, toolName)        foot bind state (client_* tools)
    ↓
-USER      (userId,  toolName)          User-spezifische Credentials/Token
+USER      (userId,  toolName)          user-specific credentials/token
    ↓
-PROJECT   (projectId, toolName)        MCP-Server, Projekt-Workspace-Tools
+PROJECT   (projectId, toolName)        MCP server, project workspace tools
    ↓
-TENANT    (tenantId,  toolName)        Tenant-weite Auth/Quota-Probleme
+TENANT    (tenantId,  toolName)        tenant-wide auth/quota problems
    ↓
-GLOBAL    (toolName)                   "Jira-Cloud hat Outage" — alle Tenants
+GLOBAL    (toolName)                   "Jira Cloud has an outage" — all tenants
    ↓
 default   OK
 ```
 
-Der engste vorhandene Eintrag gewinnt. Beim Schreiben wählt der Schreibende (System-Code oder Agrajag) den passenden Scope:
+The narrowest existing entry wins. On writing, the writer (system code or Agrajag) chooses the matching scope:
 
-| Tool-Klasse | Typischer Scope für Status-Updates |
+| Tool class | Typical scope for status updates |
 |---|---|
-| `client_*` (Foot, IDE-Bridge) | SESSION |
-| MCP-Tools | PROJECT |
-| Externe-Service-Tools (Jira, GitHub) mit User-Tokens | USER (bei Token-Problemen) oder PROJECT (bei Service-Outage) |
-| Service-Outage einer öffentlichen API | GLOBAL |
-| Tenant-weit konfigurierte Tools | TENANT |
+| `client_*` (foot, IDE bridge) | SESSION |
+| MCP tools | PROJECT |
+| External service tools (Jira, GitHub) with user tokens | USER (on token problems) or PROJECT (on service outage) |
+| Service outage of a public API | GLOBAL |
+| Tenant-wide configured tools | TENANT |
 
-**Cross-Scope-Kombinationen sind erlaubt.** Beispiel: Jira-Cloud hat einen globalen Outage (`GLOBAL: status=DOWN`) → die LLM sieht das Tool als unavailable. Außerdem hat User Alice schon vorher einen Cooldown wegen 403 (`USER, cooldown(USER_PERMISSION)`). Beide Einträge bleiben unabhängig nebeneinander, der Manifest-Render zeigt das engere DOWN.
+**Cross-scope combinations are allowed.** Example: Jira Cloud has a global outage (`GLOBAL: status=DOWN`) → the LLM sees the tool as unavailable. In addition user Alice already had a cooldown because of 403 earlier (`USER, cooldown(USER_PERMISSION)`). Both entries stay next to each other independently, the manifest render shows the narrower DOWN.
 
 ---
 
-## 5. Tool-Health-Document
+## 5. Tool health document
 
 ```
 Collection: tool_health
-Doc-Key:    (scope, scopeId|null, toolName)
+Doc key:    (scope, scopeId|null, toolName)
             — unique compound index
 
 {
@@ -116,7 +116,7 @@ Doc-Key:    (scope, scopeId|null, toolName)
 
   status: OK | DEGRADED | DOWN,
   since: 2026-05-23T14:00,                # status set at
-  lastCheckedAt: 2026-05-23T14:02,         # last Agrajag-Probe or success
+  lastCheckedAt: 2026-05-23T14:02,         # last Agrajag probe or success
   expectedRecoveryAt: 2026-05-23T14:30,    # null when not estimated
 
   lastDiagnosis: {
@@ -127,7 +127,7 @@ Doc-Key:    (scope, scopeId|null, toolName)
   },
 
   history: [
-    {classification, note, by, at, recoveryAt},   # ringbuffer, last ~20
+    {classification, note, by, at, recoveryAt},   # ring buffer, last ~20
     ...
   ],
 
@@ -147,7 +147,7 @@ Doc-Key:    (scope, scopeId|null, toolName)
 }
 ```
 
-**Indizes:**
+**Indexes:**
 
 ```
 { scope: 1, scopeId: 1, toolName: 1 }                          unique
@@ -156,68 +156,68 @@ Doc-Key:    (scope, scopeId|null, toolName)
 { "cooldowns.nextSpawnAllowedAt": 1 }                          sweep-ready
 ```
 
-**Lifetime:** Health-Docs werden nie automatisch gelöscht — Historie ist wertvoll. Hard-Delete nur über Admin-API.
+**Lifetime:** health docs are never deleted automatically — history is valuable. Hard delete only via the admin API.
 
 ---
 
-## 6. Cooldown-Mechanik
+## 6. Cooldown mechanics
 
-### Schlüssel
+### Key
 
 `(toolName, scope, scopeId, userId?, errorSignature)`
 
-- `errorSignature` ist ein **stabiler kurzer String** aus dem Dispatch — typisch HTTP-Status + Exception-Klasse (z.B. `"http-403"`, `"timeout-30s"`, `"connect-refused"`). Definiert vom `AgrajagChecker` aus dem konkreten Fehler.
-- `userId` nur dann gesetzt, wenn der Cooldown user-spezifisch ist (typisch bei `USER_PERMISSION`). Sonst null = scope-weit.
-- Bob wird nie durch Alices `USER_PERMISSION`-Cooldown gestoppt — die Schlüssel unterscheiden sich.
+- `errorSignature` is a **stable short string** from the dispatch — typically HTTP status + exception class (e.g. `"http-403"`, `"timeout-30s"`, `"connect-refused"`). Defined by the `AgrajagChecker` from the concrete error.
+- `userId` is set only if the cooldown is user-specific (typical for `USER_PERMISSION`). Otherwise null = scope-wide.
+- Bob is never stopped by Alice's `USER_PERMISSION` cooldown — the keys differ.
 
-### Default-Cooldowns nach Klassifikation
+### Default cooldowns by classification
 
-| Klassifikation | Default-Cooldown | Backoff bei Wiederholung |
+| Classification | Default cooldown | Backoff on repetition |
 |---|---|---|
-| `USER_PERMISSION` | 24 h | konstant (ändert sich selten) |
-| `USER_INPUT` | 5 min | konstant |
-| `USER_SPECIFIC_TECHNICAL` | 15 min | × 2 bis max 24 h |
-| `TECHNICALLY_BROKEN` | gekoppelt an `expectedRecoveryAt` | aus History via Agrajag bestimmt |
-| `INTERMITTENT` | 30 s | × 4 bis max 2 h |
-| `WORKING` | räumt alle Einträge | — |
+| `USER_PERMISSION` | 24 h | constant (rarely changes) |
+| `USER_INPUT` | 5 min | constant |
+| `USER_SPECIFIC_TECHNICAL` | 15 min | × 2 up to max 24 h |
+| `TECHNICALLY_BROKEN` | coupled to `expectedRecoveryAt` | determined from history via Agrajag |
+| `INTERMITTENT` | 30 s | × 4 up to max 2 h |
+| `WORKING` | clears all entries | — |
 
-Beim Coalescing-Check (Agrajag-Queue) und beim Cooldown-Check sind die Werte aus dem Doc maßgeblich — Defaults werden nur beim ersten Eintrag gesetzt.
+In the coalescing check (Agrajag queue) and in the cooldown check the values from the doc are authoritative — defaults are set only at the first entry.
 
-### Auto-Clear bei Success
+### Auto-clear on success
 
-Jeder erfolgreiche Tool-Call räumt automatisch:
-- den `cooldowns[]`-Eintrag mit passendem `errorSignature` + `userId` (falls userId == aktueller User), und
-- wenn `status != OK` und der erfolgreiche Call den engsten passenden Scope-Eintrag matcht → `status=OK`, History-Push mit `WORKING`.
+Every successful tool call automatically clears:
+- the `cooldowns[]` entry with matching `errorSignature` + `userId` (if userId == current user), and
+- if `status != OK` and the successful call matches the narrowest matching scope entry → `status=OK`, history push with `WORKING`.
 
-Damit korrigiert sich das System ohne aktive Polling-Cron.
+This lets the system correct itself without an active polling cron.
 
 ---
 
-## 7. Schreib-Pfade
+## 7. Write paths
 
-| Pfad | API | Was darf geschrieben werden | Wann |
+| Path | API | What may be written | When |
 |---|---|---|---|
-| **System-Code (synchron)** | `ToolHealthService` (Java) — `markUnavailable(scope, key, code, since)`, `markAvailable(...)`, `markIntermittent(...)` | `status` + History-Push | Binäre Events: Foot-Disconnect, MCP-Connection-Close, OOM-Killed-Subprocess |
-| **AgrajagChecker (sync, kein LLM)** | `ToolHealthService.setCooldown(scope, key, signature, classification, duration)` | nur `cooldowns[]` | Bei klar klassifizierbarem Tool-Error (z.B. `http-403`) — auch wenn kein Agrajag-Spawn erfolgt |
-| **AgrajagEngine (async, LLM)** | Spezial-Tools `tool_health_set_unavailable`, `tool_health_set_available`, `tool_health_set_cooldown`, `tool_health_clear` | `status`, `cooldowns[]`, History — alles | Nach Diagnose-Turn |
-| **Erfolgreicher Tool-Call** | Pre-Hook in `ToolDispatcher` | Auto-Clear `cooldowns[]`-Eintrag + ggf. `status=OK` | Bei jedem geglückten Call |
+| **System code (synchronous)** | `ToolHealthService` (Java) — `markUnavailable(scope, key, code, since)`, `markAvailable(...)`, `markIntermittent(...)` | `status` + history push | Binary events: foot disconnect, MCP connection close, OOM-killed subprocess |
+| **AgrajagChecker (sync, no LLM)** | `ToolHealthService.setCooldown(scope, key, signature, classification, duration)` | only `cooldowns[]` | On a clearly classifiable tool error (e.g. `http-403`) — even if no Agrajag spawn takes place |
+| **AgrajagEngine (async, LLM)** | Special tools `tool_health_set_unavailable`, `tool_health_set_available`, `tool_health_set_cooldown`, `tool_health_clear` | `status`, `cooldowns[]`, history — everything | After the diagnosis turn |
+| **Successful tool call** | Pre-hook in `ToolDispatcher` | Auto-clear `cooldowns[]` entry + possibly `status=OK` | On every successful call |
 
-Die LLM-facing Tools (Agrajag-Variante) tragen die Audience-Marker aus §8 — andere Engines können sie nicht aufrufen.
+The LLM-facing tools (Agrajag variant) carry the audience markers from §8 — other engines cannot call them.
 
 ---
 
-## 8. Audience: SAFE_PROBE und Engine-Rollen
+## 8. Audience: SAFE_PROBE and engine roles
 
-Tool-Manifeste tragen zwei orthogonale Marker:
+Tool manifests carry two orthogonal markers:
 
 ```yaml
 ToolManifest:
   name: tool_health_set_unavailable
-  safety: SAFE_PROBE                    # nicht-mutierend in Bezug auf externes Backend
+  safety: SAFE_PROBE                    # non-mutating with respect to the external backend
   requiresEngineRoles: [tool-health-writer]
 ```
 
-Engine-Recipes deklarieren ihre Rollen:
+Engine recipes declare their roles:
 
 ```yaml
 agrajag:
@@ -226,73 +226,73 @@ agrajag:
   ...
 ```
 
-Manifest-Builder filtert Tools mit `requiresEngineRoles` — nur Engines mit passender Rolle sehen sie. Damit ist `tool_health_set_unavailable` für Arthur unsichtbar; selbst wenn die LLM auf die Idee käme, es zu rufen, existiert es nicht im Manifest.
+The manifest builder filters tools with `requiresEngineRoles` — only engines with a matching role see them. This makes `tool_health_set_unavailable` invisible to Arthur; even if the LLM came up with the idea of calling it, it does not exist in the manifest.
 
-Plus: Agrajag hat eine harte Engine-interne Regel — in einem Probe-Turn dürfen **nur** `SAFE_PROBE`-Tools aufgerufen werden. `tool_probe_as_user` und `tool_probe_as_system` (siehe [agrajag-engine §6](agrajag-engine.md)) prüfen ihrerseits, ob das Target-Tool `SAFE_PROBE` ist oder zumindest read-only-konfigurierbar.
+Plus: Agrajag has a hard engine-internal rule — in a probe turn **only** `SAFE_PROBE` tools may be called. `tool_probe_as_user` and `tool_probe_as_system` (see [agrajag-engine §6](agrajag-engine.md)) check in turn whether the target tool is `SAFE_PROBE` or at least read-only-configurable.
 
-Das Rollen-Konzept ist generisch — Frankie (Repair) wird später `roles: [tool-health-writer, repair-actor]` haben, Prak (Audit) `roles: [audit-reader]` etc.
+The role concept is generic — Frankie (repair) will later have `roles: [tool-health-writer, repair-actor]`, Prak (audit) `roles: [audit-reader]` etc.
 
 ---
 
-## 9. Lese-Pfad: Manifest-Annotation
+## 9. Read path: manifest annotation
 
-Beim Tool-Manifest-Build für einen konkreten Turn schlägt der Builder pro Tool die Cascade durch:
+When building the tool manifest for a concrete turn, the builder runs the cascade per tool:
 
 ```
 toolHealthLookup(toolName, sessionId, userId, projectId, tenantId)
-  → liefert engsten passenden Eintrag oder default OK
+  → delivers the narrowest matching entry or default OK
 ```
 
-Pro Tool-Eintrag im Manifest:
+Per tool entry in the manifest:
 
-- `status == OK`: normal gelistet, keine Annotation.
-- `status == DEGRADED`: gelistet mit Description-Suffix („intermittent — last failure 2 min ago, retry tolerated").
+- `status == OK`: listed normally, no annotation.
+- `status == DEGRADED`: listed with a description suffix ("intermittent — last failure 2 min ago, retry tolerated").
 - `status == DOWN`:
-  - wenn `expectedRecoveryAt > now`: **gelistet mit Suffix** („currently unavailable — expected back at HH:MM"). Tool ist im Manifest sichtbar, damit die LLM weiß *dass* es existiert. Recipe-Hint sagt: nicht aufrufen, plane ohne.
-  - wenn `expectedRecoveryAt <= now`: gelistet **ohne** Suffix (Status implizit `RETESTING` — nächster Call probiert es naiv, Auto-Clear bei Success).
-  - wenn `expectedRecoveryAt == null`: gelistet mit Suffix („unavailable since HH:MM").
+  - if `expectedRecoveryAt > now`: **listed with a suffix** ("currently unavailable — expected back at HH:MM"). The tool is visible in the manifest so that the LLM knows *that* it exists. The recipe hint says: do not call, plan without it.
+  - if `expectedRecoveryAt <= now`: listed **without** a suffix (status implicitly `RETESTING` — the next call tries it naively, auto-clear on success).
+  - if `expectedRecoveryAt == null`: listed with a suffix ("unavailable since HH:MM").
 
-Cooldown-Einträge fließen **nicht** in die Manifest-Annotation — die LLM soll das Tool nutzen, sie wird halt den Backend-Fehler reflektiert bekommen ohne dass Agrajag gespawnt wird.
+Cooldown entries do **not** flow into the manifest annotation — the LLM should use the tool, it will simply get the backend error reflected without Agrajag being spawned.
 
 ---
 
-## 9a. Admin-Oberfläche
+## 9a. Admin surface
 
-Zwei REST-Endpunkte unter `/brain/{tenant}/admin/` (Tenant-`ADMIN`-gated):
+Two REST endpoints under `/brain/{tenant}/admin/` (tenant-`ADMIN`-gated):
 
-| Endpunkt | Zweck |
+| Endpoint | Purpose |
 |---|---|
-| `GET /tool-health?scope=&scopeId=` | alle Records eines `(scope, scopeId)`-Tupels, `activeCooldowns` auf noch nicht abgelaufene gefiltert |
-| `POST /tool-health/clear-cooldown` | löscht **einen** Cooldown; `scope`/`scopeId`/`toolName`/`errorSignature` sind Pflicht |
+| `GET /tool-health?scope=&scopeId=` | all records of a `(scope, scopeId)` tuple, `activeCooldowns` filtered to those not yet expired |
+| `POST /tool-health/clear-cooldown` | deletes **one** cooldown; `scope`/`scopeId`/`toolName`/`errorSignature` are mandatory |
 
-Die `errorSignature` ist Pflicht und nicht ableitbar: Cooldowns werden pro Fehlerart geführt (§6), ein 404 und ein Timeout sind zwei Einträge unter demselben Subject. Wer clearen will, muss vorher lesen.
+The `errorSignature` is mandatory and not derivable: cooldowns are kept per kind of error (§6), a 404 and a timeout are two entries under the same subject. Whoever wants to clear has to read first.
 
-Dazu zwei Sichten in `insights.html`:
+In addition two views in `insights.html`:
 
-- **Tools** — Health-Spalte pro Tool, aufklappbar auf die Cooldowns. Der Join geht über den Tool-Namen und zeigt deshalb nur Records, zu denen ein Tool gleichen Namens existiert.
-- **Health** — dieselben Records **health-first**, also ohne Tool-Join, plus Scope-Umschalter (`PROJECT` / `TENANT`). Das ist die einzige Oberfläche, die Cooldowns auf Subjects erreicht, die keine Tools sind: `centauri:<instance>` (centauri-service) und `research:<instance>:<MODALITY>` ([zarniwoop-service](zarniwoop-service.md)) — beide schreiben auf `PROJECT`. Ein Badge markiert die Herkunft (tool / feed source / search provider).
+- **Tools** — health column per tool, expandable to the cooldowns. The join goes via the tool name and therefore shows only records for which a tool of the same name exists.
+- **Health** — the same records **health-first**, i.e. without a tool join, plus a scope switch (`PROJECT` / `TENANT`). This is the only surface that reaches cooldowns on subjects that are not tools: `centauri:<instance>` (centauri service) and `research:<instance>:<MODALITY>` ([zarniwoop-service](zarniwoop-service.md)) — both write to `PROJECT`. A badge marks the origin (tool / feed source / search provider).
 
-Der Research-Tab zeigt den Cooldown einer Such-Instanz zusätzlich an der Stelle, an der die Instanz steht, samt Clear-Knopf. Dafür trägt `ZarniwoopInsightsDto` neben Signatur und Ablaufzeit auch das **Subject** (`activeCooldownSubject`) — eine Instanz bedient mehrere Modalitäten und jede hat ihr eigenes Record, das Subject ist aus der Instanz-Id allein nicht rekonstruierbar.
+The research tab additionally shows the cooldown of a search instance at the place where the instance stands, including a clear button. For that `ZarniwoopInsightsDto` carries, besides signature and expiry time, also the **subject** (`activeCooldownSubject`) — an instance serves several modalities and each has its own record, the subject cannot be reconstructed from the instance id alone.
 
-Nicht in v1: Status zurücksetzen (`DOWN → OK`) über REST. Das Gate ist der Cooldown, nicht der Status — ein `DOWN`-Record ohne aktiven Cooldown blockiert nichts und bleibt als Diagnose-Historie stehen. Wer den Status wirklich umschreiben muss, hat die Agrajag-Tools aus §7.
-
----
-
-## 10. Was diese Spec nicht regelt
-
-- **Diagnose-Logik:** wie Agrajag entscheidet, in welche Klasse ein Fehler fällt. Siehe [agrajag-engine](agrajag-engine.md).
-- **Pattern-Matching im Checker:** welche HTTP-Status / Exception-Klassen auf welchen Code abbilden. Die Regel-Tabelle liegt als YAML im Document-Cascade (`_vance/agrajag/error-patterns.yaml`) und ist Tenant-/Project-tunbar — siehe [agrajag-engine §4.2](agrajag-engine.md).
-- **Probe-Tool-Implementierung:** wie `tool_probe_as_user` intern eine User-Identität annimmt. [agrajag-engine §6](agrajag-engine.md) + identity-credentials.
-- **History-Retention:** Ringbuffer-Größe für `history[]` ist Engine-Default, kann per Tenant-Setting tunbar.
-- **Override von Provider-Gates:** dass eine Such-/Feed-Instanz komplett aus- und wieder eingeschaltet werden kann, ist Sache der jeweiligen Gate-Spec, nicht des Health-States. Das Clear eines Cooldowns ist in §9a.
+Not in v1: resetting the status (`DOWN → OK`) via REST. The gate is the cooldown, not the status — a `DOWN` record without an active cooldown blocks nothing and stays as diagnosis history. Whoever really has to rewrite the status has the Agrajag tools from §7.
 
 ---
 
-## 11. Bezug zu anderen Specs
+## 10. What this spec does not regulate
 
-- [agrajag-engine](agrajag-engine.md) — Diagnose-Engine, die auf diesem State operiert. Definiert AgrajagChecker (sync) + AgrajagEngine (async) + Queue + Probe-Tools.
-- [think-engines §7b](think-engines.md) — Service-Engine-Topologie, Engine-Rollen-Konzept.
-- [recipes §6a](recipes.md) — Recipe-Profile speisen heute schon `allowedToolsRemove`. Health-Annotation ist ein zusätzlicher orthogonaler Layer über der Allow-Liste.
-- [mcp-tool-routing](mcp-tool-routing.md) — MCP-Connection-Close ist ein Standard-Trigger für System-Pfad-Schreiben (§7).
-- identity-credentials — User-spezifische Credentials, die Agrajags `tool_probe_as_user`-Tool nutzt.
-- [session-lifecycle §8](session-lifecycle.md) — Foot-Disconnect ist ein Standard-Trigger für `client_*`-Tools auf SESSION-Scope auf DOWN.
+- **Diagnosis logic:** how Agrajag decides into which class an error falls. See [agrajag-engine](agrajag-engine.md).
+- **Pattern matching in the checker:** which HTTP statuses / exception classes map to which code. The rule table lies as YAML in the document cascade (`_vance/agrajag/error-patterns.yaml`) and is tenant/project-tunable — see [agrajag-engine §4.2](agrajag-engine.md).
+- **Probe tool implementation:** how `tool_probe_as_user` internally assumes a user identity. [agrajag-engine §6](agrajag-engine.md) + identity-credentials.
+- **History retention:** the ring buffer size for `history[]` is an engine default, may be tunable per tenant setting.
+- **Override of provider gates:** that a search/feed instance can be switched off and on again completely is the business of the respective gate spec, not of the health state. Clearing a cooldown is in §9a.
+
+---
+
+## 11. Relation to other specs
+
+- [agrajag-engine](agrajag-engine.md) — the diagnosis engine that operates on this state. Defines AgrajagChecker (sync) + AgrajagEngine (async) + queue + probe tools.
+- [think-engines §7b](think-engines.md) — service engine topology, engine role concept.
+- [recipes §6a](recipes.md) — recipe profiles already feed `allowedToolsRemove` today. The health annotation is an additional orthogonal layer over the allow list.
+- [mcp-tool-routing](mcp-tool-routing.md) — MCP connection close is a standard trigger for system-path writing (§7).
+- identity-credentials — user-specific credentials that Agrajag's `tool_probe_as_user` tool uses.
+- [session-lifecycle §8](session-lifecycle.md) — foot disconnect is a standard trigger for `client_*` tools on SESSION scope to DOWN.

@@ -1,58 +1,58 @@
-# Vancetope — Knowledge Graph & Erkenntnisse
+# Vancetope — Knowledge Graph & Insights
 
-> Wie Vancetope nicht nur Wissen speichert, sondern Beziehungen abbildet und perspektivisch aktiv Verbindungen findet.
-> Erweiterbar angelegt: v1 einfach, spätere Phasen zunehmend intelligent.
-> Siehe auch: [memory-knowledge-management](memory-knowledge-management.md) | [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md)
+> How Vancetope not only stores knowledge, but maps relations and prospectively actively finds connections.
+> Designed to be extensible: v1 simple, later phases increasingly intelligent.
+> See also: [memory-knowledge-management](memory-knowledge-management.md) | [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md)
 
 ---
 
-## 1. Designprinzip: Erweiterbar von Anfang an
+## 1. Design principle: extensible from the start
 
-Das Datenmodell wird von Tag 1 so gebaut, dass es einen vollständigen Knowledge Graph tragen kann. Aber die Features werden stufenweise aktiviert:
+The data model is built from day 1 so that it can carry a complete knowledge graph. But the features are activated in stages:
 
-| Phase | Was | Brain-Intelligenz |
+| Phase | What | Brain intelligence |
 |-------|-----|-------------------|
-| **v1** | Dokumente + einfache Beziehungen | Keine — User und Think-Processes setzen Beziehungen manuell |
-| **v2** | Typed Relations, Insights als Entity-Typ | Think-Process-Tasks können Beziehungen als Output produzieren |
-| **v3** | Brain Linker Hintergrundprozess | Brain sucht aktiv Widersprüche, Stützungen, Lücken |
-| **v4** | Vollständiger Knowledge Graph mit Confidence | Automatische Synthese, Lücken-Erkennung, Graph-Queries |
+| **v1** | Documents + simple relations | None — users and think processes set relations manually |
+| **v2** | Typed relations, insights as an entity type | Think-process tasks can produce relations as output |
+| **v3** | Brain linker background process | The brain actively looks for contradictions, supports, gaps |
+| **v4** | Complete knowledge graph with confidence | Automatic synthesis, gap detection, graph queries |
 
-Das heißt: v1 braucht keine KI-gestützte Graph-Analyse. Aber die Collections, Felder und Indizes sind schon da.
+That means: v1 needs no AI-supported graph analysis. But the collections, fields and indexes are already there.
 
 ---
 
-## 2. Datenmodell (von Anfang an komplett)
+## 2. Data model (complete from the start)
 
 ### 2.1 Entities
 
-Alles im Knowledge-System ist eine Entity. In MongoDB eine Collection `entities`:
+Everything in the knowledge system is an entity. In MongoDB a collection `entities`:
 
 ```yaml
 id: ent_abc123
-tenant_id: tenant_1              # v2+, aber Feld existiert ab v1
+tenant_id: tenant_1              # v2+, but the field exists from v1
 scope:
   group_id: grp_1                # optional
   project_id: proj_5
-  thinkProcessId: tp_12              # optional — null = Projekt-Scope
-  node_id: node_7_1              # optional — null = Think-Process-Scope
+  thinkProcessId: tp_12              # optional — null = project scope
+  node_id: node_7_1              # optional — null = think-process scope
 
-type: document                   # Enum, siehe unten
-subtype: paper                   # Frei, typ-spezifisch
+type: document                   # enum, see below
+subtype: paper                   # free, type-specific
 
 title: "Attention is All You Need"
-content: "..."                   # Text-Inhalt, Summary, oder null bei Dateien
-file_ref: "files/proj_5/vaswani2017.pdf"  # optional — Pfad zum Binary
+content: "..."                   # text content, summary, or null for files
+file_ref: "files/proj_5/vaswani2017.pdf"  # optional — path to the binary
 
 tags: [attention, transformer, foundational, 2017]
-metadata:                        # Frei strukturiert, typ-spezifisch
+metadata:                        # freely structured, type-specific
   author: "Vaswani et al."
   year: 2017
   relevance: high
 
 status: active                   # active | stale | superseded | archived
-confidence: null                 # 0.0-1.0, nur für insights/claims (v2+)
+confidence: null                 # 0.0-1.0, only for insights/claims (v2+)
 
-source:                          # Herkunft
+source:                          # origin
   type: user_upload              # user_upload | user_manual | think_process_result | tool_output | brain_linker
   thinkProcessId: null
   node_id: null
@@ -62,32 +62,32 @@ updated_at: 2026-04-23T14:30:00
 created_by: user                 # user | engine | brain_linker
 ```
 
-### 2.2 Entity-Typen
+### 2.2 Entity types
 
-Von Anfang an im Enum, auch wenn v1 nicht alle aktiv nutzt:
+In the enum from the start, even if v1 does not actively use all of them:
 
-| Typ | v1 | Beschreibung |
+| Type | v1 | Description |
 |-----|-----|-------------|
-| `document` | aktiv | Datei, PDF, Upload |
-| `note` | aktiv | Freitext-Notiz |
-| `result` | aktiv | Think-Process-Task-Ergebnis |
-| `fact` | aktiv | Einzelner Fakt ("Deadline ist 15.06.") |
-| `folder` | aktiv | Organisationscontainer mit `children` |
-| `claim` | **Feld da, UI v2** | Behauptung aus einer Quelle |
-| `insight` | **Feld da, UI v2** | Destillierte Erkenntnis |
-| `hypothesis` | **Feld da, UI v2** | Zu prüfende Annahme |
-| `question` | **Feld da, UI v2** | Offene Frage |
-| `entity` | **Feld da, UI v2** | Konzept, Person, Methode, System |
+| `document` | active | File, PDF, upload |
+| `note` | active | Free-text note |
+| `result` | active | Think-process task result |
+| `fact` | active | Single fact ("Deadline is 15.06.") |
+| `folder` | active | Organization container with `children` |
+| `claim` | **field there, UI v2** | Assertion from a source |
+| `insight` | **field there, UI v2** | Distilled insight |
+| `hypothesis` | **field there, UI v2** | Assumption to be checked |
+| `question` | **field there, UI v2** | Open question |
+| `entity` | **field there, UI v2** | Concept, person, method, system |
 
 ### 2.3 Relations
 
-Eigene Collection `relations`:
+A collection of its own `relations`:
 
 ```yaml
 id: rel_001
-type: cites                      # Enum, siehe unten
-source_id: ent_abc123            # Entity die die Beziehung hat
-target_id: ent_def456            # Entity auf die sie zeigt
+type: cites                      # enum, see below
+source_id: ent_abc123            # entity that has the relation
+target_id: ent_def456            # entity it points to
 direction: directed              # directed | bidirectional
 
 scope:
@@ -95,12 +95,12 @@ scope:
   thinkProcessId: tp_12              # optional
 
 confidence: null                 # 0.0-1.0 (v3+)
-evidence: null                   # Freitext: warum diese Beziehung (v3+)
+evidence: null                   # free text: why this relation (v3+)
 
 tags: []
 metadata: {}
 
-source:                          # Wer hat die Beziehung erstellt
+source:                          # who created the relation
   type: user_manual              # user_manual | think_process_result | brain_linker
   thinkProcessId: null
   node_id: null
@@ -109,229 +109,229 @@ created_at: 2026-04-23T14:00:00
 created_by: user                 # user | engine | brain_linker
 ```
 
-### 2.4 Relation-Typen
+### 2.4 Relation types
 
-Alle von Anfang an im Enum definiert. v1 nutzt nur die einfachen:
+All defined in the enum from the start. v1 uses only the simple ones:
 
-#### Inhaltliche Beziehungen
+#### Content relations
 
-| Relation | v1 | Beschreibung |
+| Relation | v1 | Description |
 |----------|-----|-------------|
-| `relates_to` | aktiv | Generische Verbindung ("hat was miteinander zu tun") |
-| `supports` | **Enum da, v2** | A stützt B |
-| `contradicts` | **Enum da, v2** | A widerspricht B |
-| `extends` | **Enum da, v2** | A erweitert B |
-| `refines` | **Enum da, v2** | A präzisiert B |
-| `depends_on` | **Enum da, v2** | A setzt B voraus |
-| `answers` | **Enum da, v2** | A beantwortet B |
-| `raises` | **Enum da, v2** | A wirft Frage B auf |
-| `compares_to` | **Enum da, v2** | A wird verglichen mit B |
+| `relates_to` | active | Generic connection ("has something to do with each other") |
+| `supports` | **enum there, v2** | A supports B |
+| `contradicts` | **enum there, v2** | A contradicts B |
+| `extends` | **enum there, v2** | A extends B |
+| `refines` | **enum there, v2** | A refines B |
+| `depends_on` | **enum there, v2** | A presupposes B |
+| `answers` | **enum there, v2** | A answers B |
+| `raises` | **enum there, v2** | A raises question B |
+| `compares_to` | **enum there, v2** | A is compared with B |
 
-#### Herkunftsbeziehungen
+#### Provenance relations
 
-| Relation | v1 | Beschreibung |
+| Relation | v1 | Description |
 |----------|-----|-------------|
-| `extracted_from` | aktiv | A wurde extrahiert aus B |
-| `derived_from` | aktiv | A wurde abgeleitet aus B |
-| `produced_by` | aktiv | A wurde erzeugt von Think-Process B |
-| `cites` | aktiv | A zitiert B |
-| `input_for` | aktiv | A war Input für Task B |
+| `extracted_from` | active | A was extracted from B |
+| `derived_from` | active | A was derived from B |
+| `produced_by` | active | A was produced by think process B |
+| `cites` | active | A cites B |
+| `input_for` | active | A was input for task B |
 
-#### Zeitliche Beziehungen
+#### Temporal relations
 
-| Relation | v1 | Beschreibung |
+| Relation | v1 | Description |
 |----------|-----|-------------|
-| `version_of` | aktiv | A ist neue Version von B |
-| `supersedes` | **Enum da, v2** | A ersetzt B |
-| `invalidated_by` | **Enum da, v2** | A wurde ungültig durch B |
+| `version_of` | active | A is a new version of B |
+| `supersedes` | **enum there, v2** | A replaces B |
+| `invalidated_by` | **enum there, v2** | A became invalid through B |
 
 ---
 
-## 3. Was v1 konkret kann
+## 3. What v1 can do concretely
 
-### 3.1 Einfache Beziehungen manuell setzen
+### 3.1 Setting simple relations manually
 
-User und Think-Processes können Beziehungen erstellen:
+Users and think processes can create relations:
 
 ```
-# User im Client
+# User in the client
 memory link vaswani2017.pdf --relates-to flash_attention.pdf
-memory link extraktion_ergebnis --extracted-from vaswani2017.pdf
-memory link notiz_hypothese --cites paper_x paper_y
+memory link extraction_result --extracted-from vaswani2017.pdf
+memory link note_hypothesis --cites paper_x paper_y
 
-# Think-Process-Task Output
-Ein extract-Knoten erzeugt automatisch:
+# Think-process task output
+An extract node automatically produces:
   result_doc --extracted_from-- input_doc
   result_doc --produced_by-- engine/node
 ```
 
-### 3.2 Automatische Herkunfts-Beziehungen
+### 3.2 Automatic provenance relations
 
-Der Brain setzt bei Task-Ausführung automatisch:
+On task execution the brain automatically sets:
 
-| Event | Relation | Automatisch |
+| Event | Relation | Automatic |
 |-------|----------|------------|
-| Task bekommt Input-Dokument | `input_for` | Ja |
-| Task erzeugt Ergebnis | `produced_by` + `derived_from` | Ja |
-| Task referenziert explizit ein Dokument | `extracted_from` oder `cites` | Ja |
-| User lädt neue Version hoch | `version_of` | Ja (wenn gleicher Titel/Tag) |
+| Task gets an input document | `input_for` | Yes |
+| Task produces a result | `produced_by` + `derived_from` | Yes |
+| Task explicitly references a document | `extracted_from` or `cites` | Yes |
+| User uploads a new version | `version_of` | Yes (if same title/tag) |
 
-### 3.3 Einfache Graph-Queries
+### 3.3 Simple graph queries
 
 ```
-# Finde alles was mit einem Dokument zusammenhängt
+# Find everything connected to a document
 GET /api/entities/{id}/relations
 
-# Finde alle Ergebnisse die aus einem bestimmten Paper stammen
+# Find all results that come from a certain paper
 GET /api/entities?related_to={id}&relation=extracted_from
 
-# Finde alle Dokumente ohne Beziehungen (Orphans)
+# Find all documents without relations (orphans)
 GET /api/entities?orphans=true&scope=project/proj_5
 ```
 
-### 3.4 Einfache Visualisierung
+### 3.4 Simple visualization
 
-Desktop/Web Client zeigt:
-- Dokument-Detail-Ansicht mit „Related" Sektion
-- Einfache Verbindungslinien zwischen Dokumenten
-- Keine Force-Graph-Visualisierung in v1 — nur Listen
+Desktop/web client shows:
+- Document detail view with a "Related" section
+- Simple connection lines between documents
+- No force-graph visualization in v1 — only lists
 
 ---
 
-## 4. Was v2 hinzufügt: Typed Relations + Insights
+## 4. What v2 adds: typed relations + insights
 
-### 4.1 Think-Process-Tasks produzieren typisierte Beziehungen
+### 4.1 Think-process tasks produce typed relations
 
-Ein `analyze`-Knoten kann jetzt als Output nicht nur Text liefern, sondern auch Relations:
+An `analyze` node can now deliver as output not only text, but also relations:
 
 ```yaml
 - id: analyze_comparison
-  goal: "Vergleiche Flash Attention mit Reformer"
+  goal: "Compare Flash Attention with Reformer"
   output_types: [result, relations]
-  # LLM-Output wird geparst:
-  #   → result als Dokument gespeichert
-  #   → Relations wie "Flash supports Hypothesis X" werden extrahiert
+  # LLM output is parsed:
+  #   → result stored as a document
+  #   → relations such as "Flash supports Hypothesis X" are extracted
 ```
 
-### 4.2 Insights und Claims als Entity-Typen
+### 4.2 Insights and claims as entity types
 
-User und Think-Processes können jetzt explizit Insights und Claims anlegen:
+Users and think processes can now explicitly create insights and claims:
 
 ```
-memory insight "Flash Attention optimiert IO, nicht Compute" \
-  --derived-from extraktion_flash.md roofline_analysis.md \
+memory insight "Flash Attention optimizes IO, not compute" \
+  --derived-from extraction_flash.md roofline_analysis.md \
   --supports hypothesis_sparse_orthogonal
 ```
 
-### 4.3 Confidence-Werte
+### 4.3 Confidence values
 
-Relations und Insights bekommen Confidence-Scores:
-- Manuell: User setzt Confidence
-- Think-Process-basiert: Verify-Knoten bewertet Confidence
-- Später (v3): Brain Linker berechnet aus Evidenz-Menge
+Relations and insights get confidence scores:
+- Manual: the user sets confidence
+- Think-process-based: a verify node assesses confidence
+- Later (v3): the brain linker computes from the amount of evidence
 
-### 4.4 Reichere Visualisierung
+### 4.4 Richer visualization
 
-- Graph-Ansicht pro Projekt (D3 Force-Graph)
-- Farbkodierung nach Entity-Typ und Relation-Typ
-- Filter nach Confidence, Scope, Tags
+- Graph view per project (D3 force graph)
+- Color coding by entity type and relation type
+- Filter by confidence, scope, tags
 
 ---
 
-## 5. Was v3 hinzufügt: Brain Linker
+## 5. What v3 adds: brain linker
 
-### 5.1 Hintergrundprozess
+### 5.1 Background process
 
-Ein eigener Brain-Task der periodisch oder event-getriggert läuft:
+A brain task of its own that runs periodically or event-triggered:
 
 ```yaml
-# Brain Linker als spezielle Think-Process-Art
+# Brain linker as a special think-process kind
 think_engine: brain_linker
 trigger:
-  - on: new_entity              # neues Dokument/Ergebnis
-  - on: cron                    # periodisch
-    schedule: "*/30 * * * *"    # alle 30 min
-  - on: user_request            # "Finde Verbindungen"
+  - on: new_entity              # new document/result
+  - on: cron                    # periodic
+    schedule: "*/30 * * * *"    # every 30 min
+  - on: user_request            # "Find connections"
 scope: project
 ```
 
-### 5.2 Linker-Strategien (einzeln aktivierbar)
+### 5.2 Linker strategies (individually activatable)
 
-| Strategie | Was sie tut | LLM-Kosten |
+| Strategy | What it does | LLM costs |
 |-----------|-------------|------------|
-| **Widerspruchs-Scan** | Neue Claims gegen bestehende prüfen | Mittel |
-| **Stützungs-Scan** | Neue Evidence gegen Hypothesen prüfen | Mittel |
-| **Orphan-Linking** | Unverbundene Entities verbinden | Niedrig (Embedding-Vorfilter) |
-| **Synthese-Vorschlag** | N Claims zum gleichen Thema → Insight vorschlagen | Hoch |
-| **Lücken-Erkennung** | Hypothesen ohne Evidence, unbeantwortete Fragen | Niedrig |
+| **Contradiction scan** | Check new claims against existing ones | Medium |
+| **Support scan** | Check new evidence against hypotheses | Medium |
+| **Orphan linking** | Connect unconnected entities | Low (embedding prefilter) |
+| **Synthesis suggestion** | N claims on the same topic → suggest an insight | High |
+| **Gap detection** | Hypotheses without evidence, unanswered questions | Low |
 
-Jede Strategie ist einzeln ein-/ausschaltbar und hat ein eigenes Token-Budget.
+Each strategy can be switched on/off individually and has its own token budget.
 
-### 5.3 Vorfilter über Embeddings
+### 5.3 Prefilter via embeddings
 
-Bevor der LLM gefragt wird, filtert der Brain per Cosine-Similarity:
+Before the LLM is asked, the brain filters by cosine similarity:
 
 ```
-Neuer Claim C
-  → Embedding von C berechnen
-  → Top-20 ähnlichste bestehende Claims/Insights finden
-  → Nur diese 20 dem LLM vorlegen: "Widerspricht C einem davon?"
-  → Spart ~95% der LLM-Calls
+New claim C
+  → Compute the embedding of C
+  → Find the top-20 most similar existing claims/insights
+  → Present only these 20 to the LLM: "Does C contradict any of them?"
+  → Saves ~95% of the LLM calls
 ```
 
 ---
 
-## 6. Was v4 hinzufügt: Vollständiger Knowledge Graph
+## 6. What v4 adds: complete knowledge graph
 
-- Graph-Traversal-Queries: "Zeige den Pfad von Paper A zu Hypothese Z"
-- Automatische Confidence-Berechnung aus Evidenz-Netzwerk
-- Cross-Projekt-Verknüpfungen auf Gruppen-Ebene
-- Timeline-Ansicht: wie hat sich eine Erkenntnis entwickelt
-- Export als Wissensbasis (JSON-LD, RDF, oder einfach Markdown)
-- Ggf. Migration von MongoDB-Adjazenzlisten zu Neo4j wenn nötig
+- Graph traversal queries: "Show the path from paper A to hypothesis Z"
+- Automatic confidence computation from the evidence network
+- Cross-project links at group level
+- Timeline view: how an insight has developed
+- Export as a knowledge base (JSON-LD, RDF, or simply markdown)
+- Possibly migration from MongoDB adjacency lists to Neo4j if necessary
 
 ---
 
-## 7. MongoDB-Schema (v1-ready, v4-fähig)
+## 7. MongoDB schema (v1-ready, v4-capable)
 
 ### Collection: `entities`
 
 ```javascript
 {
   _id: ObjectId,
-  tenant_id: String,              // v2+, Index
+  tenant_id: String,              // v2+, index
   scope: {
-    group_id: String,             // optional, Index
-    project_id: String,           // Index
-    thinkProcessId: String,            // optional, Index
+    group_id: String,             // optional, index
+    project_id: String,           // index
+    thinkProcessId: String,            // optional, index
     node_id: String               // optional
   },
-  type: String,                   // Index, Enum
+  type: String,                   // index, enum
   subtype: String,                // optional
-  title: String,                  // Text-Index für Suche
-  content: String,                // optional, für RAG-Chunking
-  file_ref: String,               // optional, Pfad zum Binary
-  tags: [String],                 // Index (Multikey)
-  metadata: Object,               // frei strukturiert
-  status: String,                 // Index, Enum
+  title: String,                  // text index for search
+  content: String,                // optional, for RAG chunking
+  file_ref: String,               // optional, path to the binary
+  tags: [String],                 // index (multikey)
+  metadata: Object,               // freely structured
+  status: String,                 // index, enum
   confidence: Number,             // optional, 0.0-1.0
   source: {
-    type: String,                 // Enum
+    type: String,                 // enum
     thinkProcessId: String,
     node_id: String
   },
-  children: [ObjectId],           // für type=folder
-  created_at: Date,               // Index
+  children: [ObjectId],           // for type=folder
+  created_at: Date,               // index
   updated_at: Date,
   created_by: String              // user | engine | brain_linker
 }
 
-// Indizes:
+// Indexes:
 // { "scope.project_id": 1, "type": 1 }
 // { "scope.thinkProcessId": 1 }
 // { "tags": 1 }
 // { "status": 1 }
-// { "title": "text", "content": "text" }  // Volltext-Suche
+// { "title": "text", "content": "text" }  // full-text search
 ```
 
 ### Collection: `relations`
@@ -340,16 +340,16 @@ Neuer Claim C
 {
   _id: ObjectId,
   tenant_id: String,
-  type: String,                   // Index, Enum
-  source_id: ObjectId,            // Index, Ref → entities
-  target_id: ObjectId,            // Index, Ref → entities
+  type: String,                   // index, enum
+  source_id: ObjectId,            // index, ref → entities
+  target_id: ObjectId,            // index, ref → entities
   direction: String,              // directed | bidirectional
   scope: {
-    project_id: String,           // Index
+    project_id: String,           // index
     thinkProcessId: String             // optional
   },
   confidence: Number,             // optional, 0.0-1.0
-  evidence: String,               // optional, Freitext
+  evidence: String,               // optional, free text
   tags: [String],
   metadata: Object,
   source: {
@@ -361,11 +361,11 @@ Neuer Claim C
   created_by: String
 }
 
-// Indizes:
+// Indexes:
 // { "source_id": 1, "type": 1 }
 // { "target_id": 1, "type": 1 }
 // { "scope.project_id": 1 }
-// Compound für Graph-Traversal:
+// Compound for graph traversal:
 // { "source_id": 1, "target_id": 1 }
 ```
 
@@ -374,20 +374,20 @@ Neuer Claim C
 ```javascript
 {
   _id: ObjectId,
-  entity_id: ObjectId,            // Ref → entities
-  chunk_index: Number,            // 0-basiert, für Multi-Chunk-Dokumente
-  chunk_text: String,             // der eingebettete Text
-  embedding: [Number],            // Vektor (1536-dim o.ä.)
+  entity_id: ObjectId,            // ref → entities
+  chunk_index: Number,            // 0-based, for multi-chunk documents
+  chunk_text: String,             // the embedded text
+  embedding: [Number],            // vector (1536-dim or similar)
   scope: {
-    project_id: String,           // für Scope-Filter bei RAG
+    project_id: String,           // for scope filter in RAG
     thinkProcessId: String
   },
   created_at: Date
 }
 
-// Vector-Index (MongoDB Atlas):
+// Vector index (MongoDB Atlas):
 // { "embedding": "vectorSearch" }
-// Filter-Index:
+// Filter index:
 // { "scope.project_id": 1 }
 ```
 
@@ -398,68 +398,68 @@ Neuer Claim C
 ### Entities
 
 ```
-POST   /api/entities                       → Entity erstellen
-GET    /api/entities?scope=...&type=...&tags=...  → Gefiltert listen
-GET    /api/entities/{id}                  → Entity lesen
-PUT    /api/entities/{id}                  → Entity updaten
-DELETE /api/entities/{id}                  → Entity löschen (soft: status=archived)
+POST   /api/entities                       → create entity
+GET    /api/entities?scope=...&type=...&tags=...  → list filtered
+GET    /api/entities/{id}                  → read entity
+PUT    /api/entities/{id}                  → update entity
+DELETE /api/entities/{id}                  → delete entity (soft: status=archived)
 
-POST   /api/entities/{id}/upload           → Datei zu Entity hochladen
-GET    /api/entities/{id}/file             → Datei herunterladen
+POST   /api/entities/{id}/upload           → upload a file to an entity
+GET    /api/entities/{id}/file             → download file
 
-POST   /api/entities/search                → RAG-Suche
+POST   /api/entities/search                → RAG search
          Body: { query: "...", scope: "...", tags: [...] }
 ```
 
 ### Relations
 
 ```
-POST   /api/relations                      → Relation erstellen
-GET    /api/entities/{id}/relations         → Alle Relations einer Entity
-GET    /api/relations?type=...&scope=...    → Gefiltert listen
-DELETE /api/relations/{id}                  → Relation löschen
+POST   /api/relations                      → create relation
+GET    /api/entities/{id}/relations         → all relations of an entity
+GET    /api/relations?type=...&scope=...    → list filtered
+DELETE /api/relations/{id}                  → delete relation
 ```
 
-### Graph-Queries (v2+)
+### Graph queries (v2+)
 
 ```
-GET    /api/graph/neighbors/{id}?depth=2   → Nachbarn bis Tiefe N
-GET    /api/graph/path?from=...&to=...     → Pfad zwischen zwei Entities
-GET    /api/graph/orphans?scope=...        → Unverbundene Entities
-GET    /api/graph/contradictions?scope=... → Alle Widersprüche (v3+)
+GET    /api/graph/neighbors/{id}?depth=2   → neighbors up to depth N
+GET    /api/graph/path?from=...&to=...     → path between two entities
+GET    /api/graph/orphans?scope=...        → unconnected entities
+GET    /api/graph/contradictions?scope=... → all contradictions (v3+)
 ```
 
 ---
 
-## 9. Zusammenfassung der Phasen
+## 9. Summary of the phases
 
 ```
-v1: Dokumente + Tags + einfache Relations (cites, extracted_from, relates_to)
-    Automatische Herkunfts-Relations bei Task-Ausführung
-    MongoDB-Schema ist komplett, UI zeigt "Related"-Listen
-    RAG-Suche Scope-aware
+v1: Documents + tags + simple relations (cites, extracted_from, relates_to)
+    Automatic provenance relations on task execution
+    MongoDB schema is complete, UI shows "Related" lists
+    RAG search scope-aware
 
-v2: Typed Relations (supports, contradicts, extends, ...)
-    Insights, Claims, Hypotheses als Entity-Typen
-    Think-Processes produzieren Relations als Output
-    Confidence-Werte
-    Graph-Visualisierung im Client
+v2: Typed relations (supports, contradicts, extends, ...)
+    Insights, claims, hypotheses as entity types
+    Think processes produce relations as output
+    Confidence values
+    Graph visualization in the client
 
-v3: Brain Linker Hintergrundprozess
-    Aktive Widerspruchs- und Stützungs-Erkennung
-    Synthese-Vorschläge
-    Lücken-Erkennung
-    Embedding-Vorfilter für LLM-Kosten
+v3: Brain linker background process
+    Active contradiction and support detection
+    Synthesis suggestions
+    Gap detection
+    Embedding prefilter for LLM costs
 
-v4: Vollständiger Knowledge Graph
-    Cross-Projekt-Verknüpfungen
-    Timeline / Versionshistorie
-    Automatische Confidence-Berechnung
-    Ggf. Neo4j-Migration
+v4: Complete knowledge graph
+    Cross-project links
+    Timeline / version history
+    Automatic confidence computation
+    Possibly Neo4j migration
 ```
 
-In jeder Phase: das Datenmodell ändert sich NICHT. Es werden nur mehr Felder befüllt und mehr Logik aktiviert.
+In every phase: the data model does NOT change. Only more fields are filled and more logic is activated.
 
 ---
 
-*Siehe auch: [memory-knowledge-management](memory-knowledge-management.md) | [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [workflows](workflows.md)*
+*See also: [memory-knowledge-management](memory-knowledge-management.md) | [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [workflows](workflows.md)*

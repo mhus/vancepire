@@ -1,32 +1,32 @@
 # Vancetope — `process_create_delegate`
 
-> Ein Tool das einen neuen Think-Process startet, **ohne dass der Caller den Recipe-Namen kennen muss**. Stattdessen beschreibt der Caller die Aufgabe in natürlicher Sprache; ein bundled Selector-Recipe wählt aus dem Project-Recipe-Inventar den passenden Eintrag und delegiert an den existierenden `process_spawn`-Spawn-Pfad. Wenn nichts passt: `decision: NONE` — der Caller entscheidet über den Fallback (typisch: Slartibartfast spawnen für eine fresh generierte Strategy, oder den User um Klarstellung bitten).
+> A tool that starts a new think process **without the caller having to know the recipe name**. Instead the caller describes the task in natural language; a bundled selector recipe picks the matching entry from the project recipe inventory and delegates to the existing `process_spawn` spawn path. If nothing fits: `decision: NONE` — the caller decides on the fallback (typically: spawn Slartibartfast for a freshly generated strategy, or ask the user for clarification).
 >
-> Das Tool ist **die Antwort auf das Engine/Recipe-Auswahl-Problem**: jede Caller-LLM-Schicht (Arthur, Marvin's PLAN, Slart's PROPOSING) hat heute implizit Recipes ausgewählt, oft mit Pattern-Bleed-Effekten ("Slart erfindet Adams-Essay-Pipeline für Notizen-Aufgabe"). Mit `process_create_delegate` wird die Auswahl in eine explizite, dokumentierte Schicht zentralisiert.
+> The tool is **the answer to the engine/recipe selection problem**: every caller LLM layer (Arthur, Marvin's PLAN, Slart's PROPOSING) today has implicitly selected recipes, often with pattern-bleed effects ("Slart invents an Adams essay pipeline for a notes task"). With `process_create_delegate` the selection is centralized into an explicit, documented layer.
 >
-> Siehe auch: [recipes](recipes.md) | [think-engines](think-engines.md) | [arthur-engine](arthur-engine.md) | [slartibartfast-engine](slartibartfast-engine.md)
+> See also: [recipes](recipes.md) | [think-engines](think-engines.md) | [arthur-engine](arthur-engine.md) | [slartibartfast-engine](slartibartfast-engine.md)
 
 ---
 
-## 1. Abgrenzung — wann welches Tool?
+## 1. Distinction — which tool when?
 
-Vancetope hat zwei komplementäre Spawn-Tools für LLM-Caller:
+Vancetope has two complementary spawn tools for LLM callers:
 
-| Tool | Caller weiß | Schema-Hauptparam | Use Case |
+| Tool | The caller knows | Main schema param | Use case |
 |---|---|---|---|
-| `process_spawn` | Recipe-Name | `recipe: <name>` | "Spawn `essay-pipeline` für mich" — Recipe-Wahl ist getroffen, hier ist die Spec. |
-| `process_create_delegate` | Aufgabe | `task: <description>` | "Schreib mir ein kurzes Essay über X" — System soll passende Recipe finden. |
+| `process_spawn` | Recipe name | `recipe: <name>` | "Spawn `essay-pipeline` for me" — the recipe choice is made, here is the spec. |
+| `process_create_delegate` | Task | `task: <description>` | "Write me a short essay about X" — the system should find a suitable recipe. |
 
-Beide existieren parallel — kein Replacement. Der LLM wählt basierend darauf, was er hat. Wenn beides verfügbar ist (Recipe-Name UND Beschreibung), gewinnt die explizite Form (`process_spawn`) — Caller-Intent ist klar.
+Both exist in parallel — no replacement. The LLM chooses based on what it has. If both are available (recipe name AND description), the explicit form (`process_spawn`) wins — the caller intent is clear.
 
-**Direkter `engine: <name>`-Spawn** über `process_spawn` bleibt unverändert für advanced cases. `process_create_delegate` arbeitet nur mit Recipe-Resolution.
+A direct **`engine: <name>` spawn** via `process_spawn` stays unchanged for advanced cases. `process_create_delegate` works only with recipe resolution.
 
 ---
 
-## 2. Architektur
+## 2. Architecture
 
 ```
-Caller (Arthur, Marvin's PLAN-LLM, manueller CLI-Aufruf, …)
+Caller (Arthur, Marvin's PLAN LLM, manual CLI call, …)
   │
   ├── process_create_delegate({ name, task, … })
   │
@@ -41,25 +41,25 @@ ProcessCreateDelegateTool                       [vance-brain.tools.process]
   │   └── parse → { decision: MATCH|NONE, recipe, rationale }
   │
   ▼
-  ├── decision == NONE → return decision (kein Spawn)
+  ├── decision == NONE → return decision (no spawn)
   │
   └── decision == MATCH → ProcessCreateTool.invoke({ recipe: <picked>, … })
                             │
                             ▼
-                          regulärer Spawn-Pfad mit Cascade-Resolution,
-                          Profile-Inheritance, Engine-Start, optionalem
-                          initialem Steer.
+                          regular spawn path with cascade resolution,
+                          profile inheritance, engine start, optional
+                          initial steer.
 ```
 
-Drei Eigenschaften, die wichtig sind:
+Three properties that matter:
 
-1. **Synchroner LLM-Call, kein Sub-Process-Spawn** für die Selektion. Eine Round-Trip pro `delegate`-Aufruf.
-2. **Existing `ProcessCreateTool` als Spawn-Backend** — keine duplicierte Spawn-Logik. Nach erfolgreicher Auswahl unterscheidet sich nichts vom direkten `process_spawn`-Aufruf.
-3. **`NONE` ist first-class**, kein Fehler. Der Caller bekommt das Decision-Objekt zurück und entscheidet über den Fallback.
+1. **Synchronous LLM call, no sub-process spawn** for the selection. One round trip per `delegate` call.
+2. **Existing `ProcessCreateTool` as the spawn backend** — no duplicated spawn logic. After a successful selection nothing differs from the direct `process_spawn` call.
+3. **`NONE` is first-class**, not an error. The caller gets the decision object back and decides on the fallback.
 
 ---
 
-## 3. Tool-Contract
+## 3. Tool contract
 
 ### 3.1 Schema
 
@@ -73,7 +73,7 @@ Drei Eigenschaften, die wichtig sind:
 }
 ```
 
-`name` und `task` sind Pflicht. `title`, `steerContent`, `params` werden 1:1 an den nachgelagerten `process_spawn`-Aufruf weitergereicht (mit der gleichen Semantik).
+`name` and `task` are mandatory. `title`, `steerContent`, `params` are passed on 1:1 to the downstream `process_spawn` call (with the same semantics).
 
 ### 3.2 Output
 
@@ -82,20 +82,20 @@ Drei Eigenschaften, die wichtig sind:
   "decision":  "MATCH" | "NONE",
   "recipe":    "<recipe-name>" | null,
   "engine":    "<engine-name>" | null,
-  "rationale": "<warum dieses Recipe oder warum NONE — 1-2 Sätze>",
-  "process":   { … }   // nur bei decision=MATCH; das Output von ProcessCreateTool
+  "rationale": "<why this recipe or why NONE — 1-2 sentences>",
+  "process":   { … }   // only for decision=MATCH; the output of ProcessCreateTool
 }
 ```
 
-Bei `NONE` ist `process` nicht gesetzt — kein Spawn fand statt. Der Caller-LLM kann anhand der `rationale` entscheiden, ob er mit einer präziseren `task`-Beschreibung erneut anruft, Slartibartfast spawnt oder den User um Klarstellung bittet.
+On `NONE` `process` is not set — no spawn took place. The caller LLM can decide from the `rationale` whether to call again with a more precise `task` description, spawn Slartibartfast or ask the user for clarification.
 
 ---
 
-## 4. Selector-Internals
+## 4. Selector internals
 
-### 4.1 Engine-Catalog
+### 4.1 Engine catalog
 
-`vance-defaults/catalog/engines.yaml` ist die kuratierte Beschreibung aller Engines. Pro Engine: `purpose`, `when_to_use`, `not_for`. Statisch zur Boot-Zeit von `EngineCatalog` geladen, im Selector-Prompt als markdown-Liste eingebettet.
+`vance-defaults/catalog/engines.yaml` is the curated description of all engines. Per engine: `purpose`, `when_to_use`, `not_for`. Loaded statically at boot time by `EngineCatalog`, embedded in the selector prompt as a markdown list.
 
 ```yaml
 engines:
@@ -105,49 +105,49 @@ engines:
     not_for: "Tasks where the shape of the plan only emerges …"
 ```
 
-Neue Engine? Eintrag anhängen. Kein Code-Change. Catalog ist Quelle für die "welche Engine löst was"-Heuristik des Selectors.
+A new engine? Append an entry. No code change. The catalog is the source for the selector's "which engine solves what" heuristic.
 
-### 4.2 Recipe-Inventar
+### 4.2 Recipe inventory
 
-`RecipeLoader.listAll(tenantId, projectId)` aggregiert über die Cascade (Project → Tenant → bundled defaults). Im Inventar landen nur user-pickable Recipes:
+`RecipeLoader.listAll(tenantId, projectId)` aggregates over the cascade (project → tenant → bundled defaults). Only user-pickable recipes land in the inventory:
 
-- `_slart/*` ausgeschlossen (Slart's eigene Outputs sind keine human-curated Workflows)
-- `_*` (führender Underscore) ausgeschlossen (System-internal)
-- Limit `RECIPE_LIST_LIMIT = 50` als Kappe für Prompt-Größe
+- `_slart/*` excluded (Slart's own outputs are no human-curated workflows)
+- `_*` (leading underscore) excluded (system-internal)
+- Limit `RECIPE_LIST_LIMIT = 50` as a cap for prompt size
 
-Pro Recipe wird `name`, `engine` und `description` an den Selector-Prompt übergeben. **Recipe-Description-Qualität ist Vorbedingung für gute Selector-Performance** — dünn beschriebene Default-Recipes werden tendenziell falsch gemattcht oder ignoriert.
+Per recipe `name`, `engine` and `description` are handed to the selector prompt. **The quality of the recipe description is a precondition for good selector performance** — thinly described default recipes tend to be matched wrongly or ignored.
 
-### 4.3 Selector-Prompt
+### 4.3 Selector prompt
 
-System-Prompt (statisch):
-- Output-Schema mit `decision: MATCH|NONE`, `recipe`, `rationale`
-- Decision-Regeln: MATCH nur bei verbatim-Recipe-Namen; NONE wenn unklar oder kein Fit
-- Selection-Guidance: match auf Intent, nicht Surface-Wörter; "NONE" ist eine respektable Antwort
+System prompt (static):
+- Output schema with `decision: MATCH|NONE`, `recipe`, `rationale`
+- Decision rules: MATCH only with verbatim recipe names; NONE if unclear or no fit
+- Selection guidance: match on intent, not surface words; "NONE" is a respectable answer
 
-User-Prompt (per Aufruf):
-- Engine-Catalog (gerendert)
-- Recipe-Inventar (Liste mit name/engine/description)
-- Task-Beschreibung
+User prompt (per call):
+- Engine catalog (rendered)
+- Recipe inventory (list with name/engine/description)
+- Task description
 - "Pick the matching recipe (or NONE) and emit a single JSON object now."
 
-### 4.4 Existence-Check als Defense-in-Depth
+### 4.4 Existence check as defense in depth
 
-Auch wenn der Selector-Prompt explizit "no inventing names" sagt: nach Parse prüft `RecipeSelectorService` ob der returned `recipe`-Name verbatim im Inventar steht. Wenn nicht → `NONE` mit Diagnose `"unknown recipe '<x>' — not in inventory"`. Symmetrisch zum bestehenden `marvin-recipe-allowed-recipes-exist` Validator in [Slart's VALIDATING-Phase](slartibartfast-engine.md).
+Even if the selector prompt explicitly says "no inventing names": after parsing, `RecipeSelectorService` checks whether the returned `recipe` name stands verbatim in the inventory. If not → `NONE` with the diagnosis `"unknown recipe '<x>' — not in inventory"`. Symmetric to the existing `marvin-recipe-allowed-recipes-exist` validator in [Slart's VALIDATING phase](slartibartfast-engine.md).
 
-### 4.5 LLM-Konfiguration
+### 4.5 LLM configuration
 
-Der Selector ruft das LLM mit den **Model-Präferenzen des Caller-Processes** auf — über `ChatBehaviorBuilder.fromProcess(callingProcess, settings, resolver)`. Damit erbt der Selector dieselbe Provider/Modell-Wahl wie der Caller; keine eigene Konfiguration nötig.
+The selector calls the LLM with the **model preferences of the caller process** — via `ChatBehaviorBuilder.fromProcess(callingProcess, settings, resolver)`. The selector thereby inherits the same provider/model choice as the caller; no configuration of its own needed.
 
-In Tests wird `buildChat()` (package-protected) überschrieben, um die Credential-Cascade zu umgehen.
+In tests `buildChat()` (package-protected) is overridden to bypass the credential cascade.
 
 ---
 
-## 5. Decision-Flow für den Caller-LLM
+## 5. Decision flow for the caller LLM
 
 ```
-Hat der Caller einen konkreten Recipe-Namen?
-├── Ja → process_spawn(recipe=<name>, …)
-└── Nein → process_create_delegate(task=<description>, …)
+Does the caller have a concrete recipe name?
+├── Yes → process_spawn(recipe=<name>, …)
+└── No → process_create_delegate(task=<description>, …)
             │
             ▼
        decision == ?
@@ -159,91 +159,91 @@ Hat der Caller einen konkreten Recipe-Namen?
                         │             3. spawn generated recipe
                         │             return { decision: NONE, fallback: { … }, process: … }
                         └── false → return { decision: NONE, rationale: … }
-                                     Caller entscheidet manuell:
-                                       - präzisere `task`-Beschreibung
-                                       - User um Klarstellung bitten
-                                       - selber Slart spawnen
+                                     The caller decides manually:
+                                       - more precise `task` description
+                                       - ask the user for clarification
+                                       - spawn Slart itself
 ```
 
-Der Caller-LLM wählt zwischen `process_spawn` und `process_create_delegate` basierend auf den Tool-Beschreibungen. Decision-Cue: hat er einen Recipe-Namen oder eine Aufgabenbeschreibung?
+The caller LLM chooses between `process_spawn` and `process_create_delegate` based on the tool descriptions. Decision cue: does it have a recipe name or a task description?
 
-### 5.1 Fallback-Verhalten
+### 5.1 Fallback behavior
 
-`fallbackOnNone: true` (default) macht das Tool zur **vollen "give-me-a-running-process"-Routing-Schicht**:
+`fallbackOnNone: true` (default) makes the tool the **full "give-me-a-running-process" routing layer**:
 
-- Existing Recipe → 1 LLM-Call, ~5s Latency
-- Slart-Fallback (sync) → 1 LLM-Call + Slart-Pipeline, ~60-180s Latency
-- Slart fails → return NONE mit Slart-failure-info, kein Spawn
+- Existing recipe → 1 LLM call, ~5 s latency
+- Slart fallback (sync) → 1 LLM call + Slart pipeline, ~60-180 s latency
+- Slart fails → return NONE with Slart failure info, no spawn
 
-`fallbackOnNone: false` lässt den Caller volle Kontrolle — geeignet für Caller die bei Ambiguität rückfragen wollen statt blind weiterzumachen.
+`fallbackOnNone: false` gives the caller full control — suitable for callers that want to ask back on ambiguity instead of blindly continuing.
 
-`SlartibartfastFallback` setzt einen harten Wallclock-Cutoff (`WAIT_TIMEOUT = 4min`) — bei Slart-Stuck wird nichts gespawnt.
+`SlartibartfastFallback` sets a hard wallclock cutoff (`WAIT_TIMEOUT = 4min`) — if Slart is stuck, nothing is spawned.
 
-### 5.2 Sync vs. Async Fallback
+### 5.2 Sync vs. async fallback
 
-`asyncFallback: true` (default `false`): Tool spawnt Slart und returnt sofort mit `outcome: PENDING` + `slartProcessId`. Slart läuft im Hintergrund unter dem Caller-Process (parentProcessId=caller). Wenn Slart CLOSED erreicht, fired der `ParentNotificationListener` ein process-event in die Caller's Pending-Queue. Caller observiert das und kann manuell `process_spawn` mit dem `_slart/<runId>/<name>`-Recipe-Pfad aufrufen.
+`asyncFallback: true` (default `false`): the tool spawns Slart and returns immediately with `outcome: PENDING` + `slartProcessId`. Slart runs in the background under the caller process (parentProcessId=caller). When Slart reaches CLOSED, the `ParentNotificationListener` fires a process event into the caller's pending queue. The caller observes that and can manually call `process_spawn` with the `_slart/<runId>/<name>` recipe path.
 
-**Auto-Spawn der generated Recipe entfällt im async-Modus** — der Tool-Call ist unblockiert, der Lifecycle des spawned Recipes liegt beim Caller. Geeignet für Caller-LLMs die nicht 60-180s blockieren können (z.B. Foot-CLI-User-Sessions).
+**Auto-spawn of the generated recipe is dropped in async mode** — the tool call is unblocked, the lifecycle of the spawned recipe lies with the caller. Suitable for caller LLMs that cannot block for 60-180 s (e.g. foot CLI user sessions).
 
-| Mode | Tool-Wartezeit | Auto-Spawn | Caller-Aufgabe |
+| Mode | Tool wait time | Auto-spawn | Caller task |
 |---|---|---|---|
-| sync (default) | bis Slart DONE | ja | nichts — Recipe ist gespawnt |
-| async | sofort | nein | Slart-Event observieren, Recipe spawnen |
+| sync (default) | until Slart DONE | yes | nothing — the recipe is spawned |
+| async | immediately | no | observe the Slart event, spawn the recipe |
 
 ---
 
-## 6. Failure Modes & Fallbacks
+## 6. Failure modes & fallbacks
 
-| Failure Mode | Selector-Verhalten |
+| Failure mode | Selector behavior |
 |---|---|
-| Empty `task`-Description | `NONE` mit `rationale: "empty task description"` (kein LLM-Call) |
-| Project hat keine Recipes | `NONE` mit `rationale: "no recipes available …"` (kein LLM-Call) |
-| LLM-Call wirft Exception | `NONE` mit `rationale: "LLM call failed: <e.getMessage()>"` |
-| LLM antwortet leer / ohne JSON | `NONE` mit `rationale: "LLM reply has no JSON object"` |
-| LLM antwortet mit malformed JSON | `NONE` mit `rationale: "JSON parse error: …"` |
-| LLM-Decision == `MATCH` aber `recipe` halluziniert | `NONE` mit `rationale: "unknown recipe '<x>' — not in inventory"` |
-| LLM-Decision == `NONE` | propagiert mit LLM-rationale |
+| Empty `task` description | `NONE` with `rationale: "empty task description"` (no LLM call) |
+| Project has no recipes | `NONE` with `rationale: "no recipes available …"` (no LLM call) |
+| LLM call throws an exception | `NONE` with `rationale: "LLM call failed: <e.getMessage()>"` |
+| LLM answers empty / without JSON | `NONE` with `rationale: "LLM reply has no JSON object"` |
+| LLM answers with malformed JSON | `NONE` with `rationale: "JSON parse error: …"` |
+| LLM decision == `MATCH` but `recipe` hallucinated | `NONE` with `rationale: "unknown recipe '<x>' — not in inventory"` |
+| LLM decision == `NONE` | propagated with the LLM rationale |
 
-Pattern: Selector verschiebt jeden Edge-Case auf `NONE` — nie wirft er, nie spawnt er etwas Falsches. Die Caller-Schicht hat ein konsistentes Failure-Pattern.
-
----
-
-## 7. Was das Tool **nicht** macht
-
-- **Keine asynchrone Disposition**. Der Slart-Fallback wartet synchron — der Caller-LLM ist während der Slart-Pipeline blockiert. Für lange Recipes wäre eine async-Variante (Tool returnt sofort, Slart läuft im Hintergrund, Caller pollt) eine eigene Iteration.
-- **Keine Recipe-Generierung im Selector selbst**. Wenn nichts existing passt, übernimmt Slart — der Selector ist single-purpose.
-- **Kein Multi-Recipe-Match**. Der Selector wählt höchstens ein Recipe. Bei "do A then B" muss der Caller das in zwei delegate-Calls aufteilen ODER eine Recipe finden, die beide Schritte kapselt.
-- **Keine Verzweigung in mehrere Phasen**. Lineare Pipeline durch eine Engine — wenn Phasen nötig sind, das ist ein Vogon/Marvin-Recipe das selber phaste.
+Pattern: the selector shifts every edge case to `NONE` — it never throws, it never spawns anything wrong. The caller layer has a consistent failure pattern.
 
 ---
 
-## 8. Implementierung — Ort
+## 7. What the tool does **not** do
 
-| Komponente | Datei |
+- **No asynchronous disposition**. The Slart fallback waits synchronously — the caller LLM is blocked during the Slart pipeline. For long recipes an async variant (the tool returns immediately, Slart runs in the background, the caller polls) would be an iteration of its own.
+- **No recipe generation in the selector itself**. If nothing existing fits, Slart takes over — the selector is single-purpose.
+- **No multi-recipe match**. The selector picks at most one recipe. For "do A then B" the caller has to split this into two delegate calls OR find a recipe that encapsulates both steps.
+- **No branching into several phases**. A linear pipeline through one engine — if phases are needed, that is a Vogon/Marvin recipe that phases itself.
+
+---
+
+## 8. Implementation — location
+
+| Component | File |
 |---|---|
-| Engine-Catalog (Resource) | `vance-brain/src/main/resources/vance-defaults/catalog/engines.yaml` |
-| Catalog-Loader | `vance-brain/.../delegate/EngineCatalog.java` |
-| Selector-Service | `vance-brain/.../delegate/RecipeSelectorService.java` |
-| Slart-Fallback | `vance-brain/.../delegate/SlartibartfastFallback.java` |
+| Engine catalog (resource) | `vance-brain/src/main/resources/vance-defaults/catalog/engines.yaml` |
+| Catalog loader | `vance-brain/.../delegate/EngineCatalog.java` |
+| Selector service | `vance-brain/.../delegate/RecipeSelectorService.java` |
+| Slart fallback | `vance-brain/.../delegate/SlartibartfastFallback.java` |
 | Tool | `vance-brain/.../tools/process/ProcessCreateDelegateTool.java` |
-| Unit-Tests | `vance-brain/src/test/java/de/mhus/vance/brain/delegate/{EngineCatalog,RecipeSelectorService}Test.java` |
+| Unit tests | `vance-brain/src/test/java/de/mhus/vance/brain/delegate/{EngineCatalog,RecipeSelectorService}Test.java` |
 
-Tool wird via Spring `@Component`-Scan automatisch in `BuiltInToolSource` registriert.
+The tool is automatically registered in `BuiltInToolSource` via Spring `@Component` scan.
 
 ---
 
-## 9. Was als Nächstes (offene Iterationen)
+## 9. What next (open iterations)
 
-| Item | Beschreibung | Zustand |
+| Item | Description | State |
 |---|---|---|
-| **E2E-Test** | Probe-Tests gegen UC2/UC3 — zeigt empirisch ob delegate die Halluzinations-Lücke schließt | ✅ erledigt |
-| **Recipe-Description-Audit** | Bundled-Default-Recipes haben oft dünne Descriptions; für besseres Matching: einmal durch und auffüllen | ✅ erledigt (engine-default-Tag, web-research polish) |
-| **NONE → Slart-Auto-Fallback** | Caller-side Convenience — wenn `delegate` NONE returnt, automatisch Slart spawnen, dann generated recipe spawn | ✅ erledigt (`fallbackOnNone` default true) |
-| **Caller-Migration (Arthur)** | DELEGATE-Action: `preset` jetzt optional, ohne preset routet Engine durch `process_create_delegate`. Tool ALLOWED_TOOLS um delegate erweitert. Prompt-Doku in arthur-prompt.md/arthur-prompt-small.md aktualisiert mit beiden Modi und Beispielen | ✅ erledigt |
-| **Caller-Migration (Marvin's PLAN)** | WORKER children dürfen jetzt mit oder ohne `taskSpec.recipe` ankommen. Ohne recipe ruft `runWorker` den `RecipeSelectorService` mit `node.goal` als Task-Beschreibung an und nutzt die zurückgegebene Recipe für den Spawn. Validator akzeptiert recipe-lose WORKER (mit non-blank goal). PLAN-system-prompt erklärt beide Modi. EXPAND_FROM_DOC childTemplate.recipe bleibt Pflicht (eigene Iteration). | ✅ erledigt (top-level WORKER) |
-| **Marvin EXPAND childTemplate Migration** | `childTemplate.recipe` ist jetzt optional. Wenn weggelassen: jeder materialisierte Child landet recipe-los in Marvin's Pre-order-DFS, und runWorker's `pickRecipeViaSelector` routet ihn beim Spawn. Cost: 1 Selector-LLM-Call pro Item — PLAN-Prompt empfiehlt explicit-binding für sehr große Batches | ✅ erledigt |
-| **Selector-Memoization für EXPAND-Batches** | `runExpandFromDoc` ruft den Selector EINMAL auf das childTemplate-goal-template an, bevor `DocumentExpander` materialisiert. Picked recipe wird ins childTemplate eingebrannt — alle N Children spawnen mit derselben Recipe ohne weitere Selector-Calls. Bei NONE: graceful Fallback auf per-child-Selector. Cost-Reduktion: N Calls → 1 Call pro EXPAND-Batch. | ✅ erledigt |
-| **Async-Variante des Fallbacks** | `asyncFallback: true` Param am Tool: spawnt Slart und returnt sofort mit `outcome: PENDING` + `slartProcessId`. Caller observiert Slart's terminal event via Parent-Notification (Slart wird mit `parentProcessId=caller` gespawnt). Auto-spawn der generated recipe entfällt im async-Modus — Caller ist verantwortlich. | ✅ erledigt |
-| **Catalog-Refresh** | `POST /brain/{tenant}/admin/catalog/engines/reload` triggert ein Re-Reading der bundled `vance-defaults/catalog/engines.yaml` ohne JVM-Restart. Idempotent + thread-safe (synchronized + atomic list-replace). Bei Parse-Fehler bleibt die alte Entry-Liste aktiv. Tenant-scoped per Konvention (jeder Tenant-Admin kann triggern); refresh-Wirkung ist global da Catalog Singleton. | ✅ erledigt |
-| **Tenant-Override für Catalog** | ~~Cascade-Pattern (Project / Tenant / Bundled) für engines.yaml analog zu Recipes.~~ Bewusst abgelehnt: Engines sind code-gebunden und fix (heute 6, geplant max 3-5 mehr) — eine neue Engine ist immer ein harter Software-Redeploy. Recipes hingegen sind 10-100+, dynamisch, kit-installierbar — dort lohnt sich Cascade. Tenant-spezifische Engine-Beschreibungen hätten geringe ROI; Engine-pro-Tenant-Deaktivierung wäre besser via Settings/Tool-Allowlists. Bestehender admin-Reload-Endpoint deckt den zentralen Update-Fall. | nicht geplant (architektonisch unpassend) |
-| **Multi-Match mit Score** | ~~Selector returnt Top-N Recipe-Vorschläge mit Confidence-Scores statt single-match-or-NONE.~~ Bewusst abgelehnt: keine konkreten Use-Cases, die single-match-or-NONE nicht schon abdeckt. UI-Picker (zeig User 3 Optionen) ist ein Chat-UI-Feature, nicht intrinsisch des Tools. Council-Pattern wird über explizite `council-*`-Recipes gelöst. Fallback-Chain übernimmt Slart-Fallback. Falls ein konkreter Use-Case auftaucht: gezielt nachziehen. | nicht geplant (Solution looking for problem) |
+| **E2E test** | Probe tests against UC2/UC3 — shows empirically whether delegate closes the hallucination gap | ✅ done |
+| **Recipe description audit** | Bundled default recipes often have thin descriptions; for better matching: go through once and fill in | ✅ done (engine-default tag, web-research polish) |
+| **NONE → Slart auto fallback** | Caller-side convenience — when `delegate` returns NONE, automatically spawn Slart, then spawn the generated recipe | ✅ done (`fallbackOnNone` default true) |
+| **Caller migration (Arthur)** | DELEGATE action: `preset` is now optional, without preset the engine routes through `process_create_delegate`. Tool ALLOWED_TOOLS extended by delegate. Prompt docs in arthur-prompt.md/arthur-prompt-small.md updated with both modes and examples | ✅ done |
+| **Caller migration (Marvin's PLAN)** | WORKER children may now arrive with or without `taskSpec.recipe`. Without recipe `runWorker` calls the `RecipeSelectorService` with `node.goal` as the task description and uses the returned recipe for the spawn. The validator accepts recipe-less WORKERs (with a non-blank goal). The PLAN system prompt explains both modes. EXPAND_FROM_DOC childTemplate.recipe stays mandatory (iteration of its own). | ✅ done (top-level WORKER) |
+| **Marvin EXPAND childTemplate migration** | `childTemplate.recipe` is now optional. If omitted: every materialized child lands recipe-less in Marvin's pre-order DFS, and runWorker's `pickRecipeViaSelector` routes it on spawn. Cost: 1 selector LLM call per item — the PLAN prompt recommends explicit binding for very large batches | ✅ done |
+| **Selector memoization for EXPAND batches** | `runExpandFromDoc` calls the selector ONCE on the childTemplate goal template before `DocumentExpander` materializes. The picked recipe is burned into the childTemplate — all N children spawn with the same recipe without further selector calls. On NONE: graceful fallback to the per-child selector. Cost reduction: N calls → 1 call per EXPAND batch. | ✅ done |
+| **Async variant of the fallback** | `asyncFallback: true` param on the tool: spawns Slart and returns immediately with `outcome: PENDING` + `slartProcessId`. The caller observes Slart's terminal event via parent notification (Slart is spawned with `parentProcessId=caller`). Auto-spawn of the generated recipe is dropped in async mode — the caller is responsible. | ✅ done |
+| **Catalog refresh** | `POST /brain/{tenant}/admin/catalog/engines/reload` triggers a re-read of the bundled `vance-defaults/catalog/engines.yaml` without a JVM restart. Idempotent + thread-safe (synchronized + atomic list replace). On a parse error the old entry list stays active. Tenant-scoped by convention (any tenant admin can trigger); the refresh effect is global since the catalog is a singleton. | ✅ done |
+| **Tenant override for the catalog** | ~~Cascade pattern (project / tenant / bundled) for engines.yaml analogous to recipes.~~ Deliberately rejected: engines are code-bound and fixed (6 today, at most 3-5 more planned) — a new engine is always a hard software redeploy. Recipes, by contrast, number 10-100+, are dynamic, kit-installable — there a cascade pays off. Tenant-specific engine descriptions would have low ROI; per-tenant engine deactivation would be better via settings/tool allow lists. The existing admin reload endpoint covers the central update case. | not planned (architecturally unfitting) |
+| **Multi-match with score** | ~~The selector returns top-N recipe suggestions with confidence scores instead of single-match-or-NONE.~~ Deliberately rejected: no concrete use cases that single-match-or-NONE does not already cover. A UI picker (show the user 3 options) is a chat UI feature, not intrinsic to the tool. The council pattern is solved via explicit `council-*` recipes. The fallback chain is taken over by the Slart fallback. If a concrete use case appears: follow up specifically. | not planned (solution looking for a problem) |

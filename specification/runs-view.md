@@ -1,27 +1,27 @@
-# Vancetope — Run-Sicht
+# Vancetope — Runs View
 
-> **Stand Vancepire:** Damogran-Compose-Läufe gibt es in Vancepire nicht; die Run-Sicht zeigt Workflows und plan-förmige Prozesse.
+> **State in Vancepire:** Damogran compose runs do not exist in Vancepire; the runs view shows workflows and plan-shaped processes.
 
-> Eine **Run-Sicht** (`runs.html`) zeigt die *Instanzen* aller Laufzeiten, die welche produzieren: Magrathea-Workflow-Runs, plan-förmige ThinkProcesses (Vogon, Marvin) und Damogran-Compose-Runs. Sie bearbeitet nie Definitionen — die haben ihre eigenen Editoren —, zeigt aber den **Plan eines Laufs**: das Diagramm der Definition, die der Lauf beim Start eingefroren hat, mit dem Laufzustand darüber. Hier werden Läufe auch **gestartet** (§2b).
+> A **runs view** (`runs.html`) shows the *instances* of all runtimes that produce some: Magrathea workflow runs, plan-shaped ThinkProcesses (Vogon, Marvin) and Damogran compose runs. It never edits definitions — those have their own editors — but shows the **plan of a run**: the diagram of the definition that the run froze at start, with the run state over it. Runs are also **started** here (§2b).
 >
-> Jede Laufzeit steckt hinter derselben SPI (`RunSource`), sodass Liste, Detail und Steuerung genau einen Fall kennen.
+> Every runtime sits behind the same SPI (`RunSource`), so that list, detail and control know exactly one case.
 >
-> Siehe auch: [workflows](workflows.md) | [vogon-engine](vogon-engine.md) | [marvin-engine](marvin-engine.md) | damogran-system
+> See also: [workflows](workflows.md) | [vogon-engine](vogon-engine.md) | [marvin-engine](marvin-engine.md) | damogran-system
 
 ---
 
-## 1. Definition vs. Instanz
+## 1. Definition vs. instance
 
 | | |
 |---|---|
-| **Definition** | Das geschriebene Artefakt — Workflow-YAML, Vogon-Strategie, Compose-Manifest. Lebt im Document-Layer. |
-| **Run** | Eine laufende oder gelaufene Instanz davon. Hat Anfang, Zustand, Ende. |
+| **Definition** | The written artifact — workflow YAML, Vogon strategy, compose manifest. Lives in the document layer. |
+| **Run** | A running or finished instance of it. Has a beginning, a state, an end. |
 
-Die Sicht heißt `runs.html` und nicht `workflows.html`: „Workflow" ist die Definition, und sobald Vogon-Läufe mit drin sind, wäre der Name eine Gleichsetzung zweier verschiedener Dinge.
+The view is called `runs.html` and not `workflows.html`: "workflow" is the definition, and as soon as Vogon runs are included, the name would equate two different things.
 
 ---
 
-## 2. `RunSource` — eine SPI pro Laufzeit
+## 2. `RunSource` — one SPI per runtime
 
 ```java
 public interface RunSource {
@@ -33,154 +33,154 @@ public interface RunSource {
 }
 ```
 
-Reines Interface ohne Spring-Abhängigkeit — ein Addon mit eigenen Läufen kann es implementieren. `RunSourceRegistry` sammelt die Beans wie `KindRegistry` die `KindHandler`.
+A pure interface without a Spring dependency — an addon with runs of its own can implement it. `RunSourceRegistry` collects the beans like `KindRegistry` the `KindHandler`.
 
-**Jede Implementierung enforced ihre eigene Autorisierung.** Die Fassade zieht das nicht zusammen: Magrathea prüft das Projekt, die Prozess-Sicht die Process-Resource, und ein Verschmelzen würde eine Rechtegrenze unbemerkt verschieben. Der Controller prüft zusätzlich `Project READ`.
+**Every implementation enforces its own authorization.** The facade does not pull that together: Magrathea checks the project, the process view the process resource, and merging would unnoticeably shift a rights boundary. The controller additionally checks `Project READ`.
 
-Eine Quelle, die wirft, wird geloggt und übersprungen — eine kaputte Laufzeit darf die Liste nicht leeren.
+A source that throws is logged and skipped — a broken runtime must not empty the list.
 
-**Die beiden Steuer-Methoden haben Defaults**, damit eine neue Quelle nur die Lese-Seite implementieren muss: `allowedActions` meldet dann die leere Menge, `perform` wirft `UnsupportedOperationException` (der Controller übersetzt das in **501**). Die drei mitgelieferten Quellen überschreiben beide — siehe §6.
+**The two control methods have defaults**, so that a new source has to implement only the read side: `allowedActions` then reports the empty set, `perform` throws `UnsupportedOperationException` (the controller translates this into **501**). The three bundled sources override both — see §6.
 
-### 2.1 Nicht jede Engine ist ein Lauf
+### 2.1 Not every engine is a run
 
-Die Prozess-Quelle filtert **nicht** nach Engine-Namen, sondern fragt die Engine: `ThinkEngine.planShaped()` (Default `false`). Vogon hat Phasen, Marvin einen Task-Tree — beide haben einen Plan, dem man folgen kann. Ford ist ein endloser Worker ohne Fortschrittsbegriff, Arthur und Eddie sind Konversationen.
+The process source does **not** filter by engine names, but asks the engine: `ThinkEngine.planShaped()` (default `false`). Vogon has phases, Marvin a task tree — both have a plan that can be followed. Ford is an endless worker without a notion of progress, Arthur and Eddie are conversations.
 
-Das Kriterium ist damit eine Eigenschaft der Engine, keine Liste in der Sicht, die veraltet.
-
----
-
-## 2b. Läufe starten
-
-Die Run-Sicht ist der **einzige** Ort, an dem Läufe von Hand gestartet werden (Web-UI). Der Cortex zeigt
-Definitionen und verweist hierher, der Insights-Workflows-Tab ebenso.
-
-- **Einstiege:** der Knopf **Neuer Lauf** in der Kopfzeile (Workflow aus der Cascade wählen) oder ein
-  Deep-Link: `runs.html?project=<p>&start=<dokumentpfad>` (Cortex-Knopf „Ausführen“, startet *dieses*
-  Dokument über `start-document`, [workflows §8.7](workflows.md)) bzw. `&workflow=<name>` (Insights-Tab).
-- **Formular:** die deklarierten Parameter (Text, Zahl, Boolean, JSON für Objekt/Array), dazu der
-  Schalter **Debug** (Schrittmodus) und die **Haltepunkte**: der Plan wird gezeichnet, ein Klick auf einen
-  State setzt oder löscht den Haltepunkt ([workflows §8.10](workflows.md)). Ein leeres optionales Feld wird weggelassen, damit
-  der Default des Servers gilt. Bei einem Dokument liest das Formular die Parameter aus derselben
-  Projektion, die auch das Diagramm benutzt; Strukturprobleme sperren den Start.
-- **Danach** wird der neue Lauf in der Liste ausgewählt und im Detail gezeigt.
+The criterion is thus a property of the engine, not a list in the view that goes stale.
 
 ---
 
-## 3. Adressierung
+## 2b. Starting runs
 
-Zusammengesetzter Schlüssel in URL und Interface: `<source>:<native id>`, z.B. `workflow:2f1c…` oder `process:6a7d…`.
+The runs view is the **only** place where runs are started by hand (web UI). Cortex shows
+definitions and refers here, the Insights workflows tab likewise.
 
-Das Präfix ist nicht Dekoration: eine 32-Hex-Run-Id und eine Mongo-ObjectId sind sonst nicht unterscheidbar, und die Sicht müsste raten, welche Quelle sie fragen soll. Nur der **erste** Doppelpunkt trennt — eine Quelle darf Doppelpunkte in ihren eigenen Ids führen.
+- **Entry points:** the **New run** button in the header (choose a workflow from the cascade) or a
+  deep link: `runs.html?project=<p>&start=<document path>` (Cortex button "Run", starts *this*
+  document via `start-document`, [workflows §8.7](workflows.md)) or `&workflow=<name>` (Insights tab).
+- **Form:** the declared parameters (text, number, boolean, JSON for object/array), plus the
+  **Debug** switch (step mode) and the **breakpoints**: the plan is drawn, a click on a
+  state sets or deletes the breakpoint ([workflows §8.10](workflows.md)). An empty optional field is omitted, so that
+  the server default applies. For a document the form reads the parameters from the same
+  projection that the diagram also uses; structure problems block the start.
+- **Afterwards** the new run is selected in the list and shown in the detail.
 
 ---
 
-## 4. Gemeinsames Modell
+## 3. Addressing
 
-### 4.1 Status-Vokabular
+Composite key in URL and interface: `<source>:<native id>`, e.g. `workflow:2f1c…` or `process:6a7d…`.
 
-Sechs Werte, auf die alle Laufzeiten abbilden:
+The prefix is not decoration: a 32-hex run id and a Mongo ObjectId are otherwise indistinguishable, and the view would have to guess which source to ask. Only the **first** colon separates — a source may carry colons in its own ids.
 
-| Wert | Magrathea | ThinkProcess | Compose |
+---
+
+## 4. Shared model
+
+### 4.1 Status vocabulary
+
+Six values onto which all runtimes map:
+
+| Value | Magrathea | ThinkProcess | Compose |
 |---|---|---|---|
-| `RUNNING` | `RUNNING` | `INIT`, `RUNNING` | läuft |
+| `RUNNING` | `RUNNING` | `INIT`, `RUNNING` | running |
 | `WAITING` | — | `IDLE`, `BLOCKED` | — |
 | `PAUSED` | `PAUSED` | `PAUSED`, `SUSPENDED` | — |
-| `STOPPING` | — | — | Abbruch angefordert |
-| `DONE` | `DONE` | `CLOSED`+`DONE`/`AUTO_CLOSE` | ohne Fehler beendet |
-| `FAILED` | `FAILED` | `CLOSED`+`INCOMPLETE`/`STALE` | mit Fehler beendet |
-| `STOPPED` | `TERMINATED` | `CLOSED`+`STOPPED`/`ARCHIVED`/`USER_DELETE`/`ABANDONED` | abgebrochen |
+| `STOPPING` | — | — | abort requested |
+| `DONE` | `DONE` | `CLOSED`+`DONE`/`AUTO_CLOSE` | ended without error |
+| `FAILED` | `FAILED` | `CLOSED`+`INCOMPLETE`/`STALE` | ended with error |
+| `STOPPED` | `TERMINATED` | `CLOSED`+`STOPPED`/`ARCHIVED`/`USER_DELETE`/`ABANDONED` | aborted |
 
-Die Abbildung ist bewusst verlustbehaftet. `IDLE` und `BLOCKED` sind für den Betrachter dieselbe Lage — „wartet auf etwas außerhalb" —, und `SUSPENDED` ist ein Halt wie eine Pause, auch wenn ihn die Session besitzt und nicht der Nutzer.
+The mapping is deliberately lossy. `IDLE` and `BLOCKED` are the same situation for the viewer — "waits for something outside" —, and `SUSPENDED` is a halt like a pause, even if the session owns it and not the user.
 
 ### 4.2 `RunDetailDto`
 
-Vier Blöcke, die alle Quellen füllen können:
+Four blocks that all sources can fill:
 
 | Block | Magrathea | Vogon | Compose |
 |---|---|---|---|
-| `steps[]` | betretene States + Task-Ergebnis (Typ, Zeit, Dauer, Ausgabe — ab 20 000 Zeichen gekürzt, das Journal hält den Rest) | `phaseHistory` + aktuelle Phase | erledigte Tasks |
-| `variables` | `storeAs`-Variablen | `flags` | — |
-| `children[]` | Sub-Runs über den Parent-Zeiger | `workerProcessIds` | — |
-| `waitingOnInboxItemId` | Gate-Item | `pendingCheckpoint.inboxItemId` | — |
+| `steps[]` | entered states + task result (type, time, duration, output — truncated from 20 000 characters, the journal holds the rest) | `phaseHistory` + current phase | completed tasks |
+| `variables` | `storeAs` variables | `flags` | — |
+| `children[]` | sub-runs via the parent pointer | `workerProcessIds` | — |
+| `waitingOnInboxItemId` | gate item | `pendingCheckpoint.inboxItemId` | — |
 
-Dazu `errorMessage` — bei Magrathea der Grund aus dem terminalen `StatusRecord`. Die drei Arten, wie ein Lauf endet, ohne fertig zu werden, sehen sonst identisch aus: jemand hat gestoppt, eine Frist ist abgelaufen, der Watchdog fand ihn regungslos ([workflows §12a](workflows.md)). Genau die muss ein Leser auseinanderhalten können.
+Plus `errorMessage` — for Magrathea the reason from the terminal `StatusRecord`. The three ways in which a run ends without finishing otherwise look identical: someone stopped, a deadline expired, the watchdog found it motionless ([workflows §12a](workflows.md)). A reader has to be able to tell exactly these apart.
 
-Dazu `definition` (nur Magrathea: das beim Start eingefrorene YAML, aus dem die Sicht den **Plan des Laufs** zeichnet — nicht das Dokument, wie es inzwischen aussieht) und `debug` (der Lauf ist debuggbar: Schrittmodus oder Haltepunkte) und `breakpoints` (die aktuellen Haltepunkte), dazu `simulation` (vorhanden, solange dem angehaltenen Lauf ein Ergebnis statt der Ausführung gegeben werden kann: State, Art des Tasks, die Outcomes, für die der Plan einen Weg kennt; [workflows §8.10](workflows.md)), sowie `links[]` (Definition öffnen, Session öffnen) und `extra` — ein quellen-spezifischer Block, den eine eigene Komponente rendert. Ohne den entstünde der Kleinste-Nenner-Effekt: Magratheas Start-Parameter, Vogons Engine und Ziel, Compose' Flüchtigkeit würden verschwinden, obwohl man genau deswegen die Seite geöffnet hat.
+Plus `definition` (Magrathea only: the YAML frozen at start, from which the view draws the **plan of the run** — not the document as it looks in the meantime) and `debug` (the run is debuggable: step mode or breakpoints) and `breakpoints` (the current breakpoints), plus `simulation` (present as long as a result can be given to the halted run instead of the execution: state, kind of the task, the outcomes for which the plan knows a path; [workflows §8.10](workflows.md)), as well as `links[]` (open definition, open session) and `extra` — a source-specific block that a component of its own renders. Without it the lowest-common-denominator effect would arise: Magrathea's start parameters, Vogon's engine and goal, Compose's volatility would disappear, although that is exactly why one opened the page.
 
-`allowedActions` trägt, was der Lauf **in diesem Moment** anbietet (§6) — die Oberfläche rendert ihre Knöpfe daraus und braucht keine eigene Regel.
+`allowedActions` carries what the run offers **at this moment** (§6) — the surface renders its buttons from it and needs no rule of its own.
 
 ---
 
 ## 5. REST
 
 ```
-GET /brain/{tenant}/runs?projectId=<p>&limit=<n>     → List<RunSummaryDto>, neueste zuerst
+GET /brain/{tenant}/runs?projectId=<p>&limit=<n>     → List<RunSummaryDto>, newest first
 GET /brain/{tenant}/runs/{runId}?projectId=<p>       → RunDetailDto
-GET  /brain/{tenant}/runs/sources?projectId=<p>      → aktive Quellen-Ids
+GET  /brain/{tenant}/runs/sources?projectId=<p>      → active source ids
 POST /brain/{tenant}/runs/{runId}/actions/{action}?projectId=<p>&reason=<r>
-                                                     → RunDetailDto (frischer Zustand)
+                                                     → RunDetailDto (fresh state)
 PUT  /brain/{tenant}/runs/{runId}/breakpoints?projectId=<p>   Body { breakpoints: [..] }
-                                                     → RunDetailDto (ganze Menge ersetzen; Project WRITE)
+                                                     → RunDetailDto (replace the whole set; Project WRITE)
 POST /brain/{tenant}/runs/{runId}/simulate?projectId=<p>      Body { outcome, output?, errorMessage? }
-                                                     → RunDetailDto (Ergebnis statt Ausführen, Project WRITE)
+                                                     → RunDetailDto (result instead of executing, Project WRITE)
 POST /brain/{tenant}/runs/{runId}/restart?projectId=<p>       Body { fromState?, debug?, breakpoints? }
-                                                     → { runId } (neuer verknüpfter Lauf aus einem beendeten, Project WRITE)
+                                                     → { runId } (new linked run from a finished one, Project WRITE)
 ```
 
-Projekt-gescoped, weil das die Achse ist, die alle Quellen teilen: ein Magrathea-Run gehört direkt zum Projekt, ein ThinkProcess über seine Session. Ein Run aus einem fremden Projekt antwortet **404, nicht 403** — dieselbe Form wie beim Workflow-Controller, damit der Endpunkt nicht zum Existenz-Test wird.
+Project-scoped, because that is the axis all sources share: a Magrathea run belongs directly to the project, a ThinkProcess via its session. A run from a foreign project answers **404, not 403** — the same form as with the workflow controller, so that the endpoint does not become an existence test.
 
-Die Aktions-Route verlangt **`Project WRITE`**, nicht `READ` — sie ändert etwas. Unbekanntes Verb → **400**, unbekannter Lauf → **404**, eine Quelle ohne Steuerung → **501**. Zurück kommt immer der frisch gelesene Detail-Zustand, nicht das, was der Aufrufer sich von der Aktion versprochen hat.
+The action route requires **`Project WRITE`**, not `READ` — it changes something. Unknown verb → **400**, unknown run → **404**, a source without control → **501**. What comes back is always the freshly read detail state, not what the caller promised itself from the action.
 
-**Zwei Arten, nichts zu tun — und sie sehen bewusst verschieden aus.**
+**Two ways of doing nothing — and they deliberately look different.**
 
-- *Nicht anwendbar* ⇒ **No-op, kein 409.** Der Knopf wurde aus einem Snapshot gerendert, und bis der Klick ankommt, darf der Lauf legitim weitergezogen sein. Einen bereits gestoppten Lauf zu stoppen ist kein Fehler.
-- *Nicht sichtbar* ⇒ **Ablehnung, 404.** `RunSourceRegistry.perform` filtert wie jeder Read über `visibleTo`; ein Lauf, den die Quelle vor diesem Subjekt verbirgt, wird für es auch nicht angefasst. Der umgekehrte Fall wäre der schlechteste von beiden: die Wirkung tritt ein und die Antwort ist trotzdem 404. Ununterscheidbar von „kennen wir nicht" ist Absicht — der Endpunkt darf kein Existenz-Test werden.
+- *Not applicable* ⇒ **no-op, no 409.** The button was rendered from a snapshot, and by the time the click arrives the run may legitimately have moved on. Stopping an already stopped run is no error.
+- *Not visible* ⇒ **rejection, 404.** `RunSourceRegistry.perform` filters via `visibleTo` like every read; a run that the source hides from this subject is not touched for it either. The reverse case would be the worst of both: the effect occurs and the answer is 404 anyway. Being indistinguishable from "we don't know it" is intentional — the endpoint must not become an existence test.
 
-Der Unterschied ist nicht kosmetisch: das eine sagt „war schon so", das andere „nicht deins". Ein No-op an dieser Stelle würde einer Oberfläche vormachen, sie habe etwas bewirkt.
+The difference is not cosmetic: one says "was already so", the other "not yours". A no-op at this point would pretend to a surface that it had achieved something.
 
 ---
 
-## 6. Steuerung
+## 6. Control
 
-`RunAction` ist ein geschlossenes Vokabular: `PAUSE` (nichts Neues anfangen, Laufendes zu Ende bringen), `RESUME` (genau das rückgängig), `STOP` (pausieren, abwickeln was abwickelbar ist, als beendet markieren) `STEP` (nur Debug-Läufe: den nächsten State ausführen, dann wieder anhalten, [workflows §8.10](workflows.md)) und `ABORT` (den Task, auf den ein Workflow-Lauf wartet, als `cancelled` beenden, nur solange er einen lösbaren Griff hat, [workflows §8.11](workflows.md)). Alle betreffen die **Ausführung** — der *Nachweis* eines Laufs überlebt immer.
+`RunAction` is a closed vocabulary: `PAUSE` (start nothing new, finish what is running), `RESUME` (exactly undo that), `STOP` (pause, wind down what can be wound down, mark as finished) `STEP` (debug runs only: execute the next state, then halt again, [workflows §8.10](workflows.md)) and `ABORT` (end the task that a workflow run is waiting on as `cancelled`, only as long as it has a solvable handle, [workflows §8.11](workflows.md)). All concern the **execution** — the *evidence* of a run always survives.
 
-Welche davon angeboten werden, leitet jede Quelle aus dem **aktuellen Zustand** ab, nicht aus einer Deklaration pro Quelle. Ein beendeter Lauf bietet nichts an, unabhängig davon, wer ihn produziert hat:
+Which of them are offered is derived by every source from the **current state**, not from a declaration per source. A finished run offers nothing, regardless of who produced it:
 
-| Quelle | Zustand | Angeboten |
+| Source | State | Offered |
 |---|---|---|
 | **process** | `INIT`/`RUNNING` | `PAUSE`, `STOP` |
-| | `IDLE`/`BLOCKED` | nur `STOP` — siehe unten |
+| | `IDLE`/`BLOCKED` | only `STOP` — see below |
 | | `PAUSED` | `RESUME`, `STOP` |
-| | `SUSPENDED` | nur `STOP` — das Halten gehört der **Session**; ein zweiter Besitzer desselben Zustands ist, wie ein Zustand anfängt zu flattern |
+| | `SUSPENDED` | only `STOP` — the holding belongs to the **session**; a second owner of the same state is how a state starts to flutter |
 | | `CLOSED` | — |
-| **workflow** | `RUNNING` | `PAUSE`, `STOP` — mit lösbarem Task zusätzlich `ABORT` |
-| | `PAUSED` | `RESUME`, `STOP` — bei einem Debug-Lauf zusätzlich `STEP` |
+| **workflow** | `RUNNING` | `PAUSE`, `STOP` — with a solvable task additionally `ABORT` |
+| | `PAUSED` | `RESUME`, `STOP` — for a debug run additionally `STEP` |
 | | `DONE`/`FAILED`/`TERMINATED` | — |
-| **compose** | laufend | nur `STOP` |
-| | terminal / Abbruch bereits angefordert | — |
+| **compose** | running | only `STOP` |
+| | terminal / abort already requested | — |
 
-**`IDLE` und `BLOCKED` bieten kein Pause**, und zwar aus dem schlichtesten Grund: `SessionLifecycleService.pauseProcess` pausiert nur, was `isInterruptible` bejaht — und das sind ausschließlich `RUNNING` und `INIT`. Ein Knopf, der gerendert, gedrückt und dann folgenlos bleibt, ist schlechter als ein fehlender. Er ist auch nicht dasselbe wie eine Ablehnung: die bekommt, wer einen Lauf anfasst, den er nicht sehen darf (§5).
+**`IDLE` and `BLOCKED` offer no pause**, for the simplest reason: `SessionLifecycleService.pauseProcess` pauses only what `isInterruptible` affirms — and those are exclusively `RUNNING` and `INIT`. A button that is rendered, pressed and then stays without consequence is worse than a missing one. It is also not the same as a rejection: that one is received by whoever touches a run they may not see (§5).
 
-**Compose kennt kein Pause**: der Runner läuft eine feste Task-Liste ab und hat keinen sicheren Haltepunkt — ein Knopf, der still nichts tut, wäre schlechter als keiner. Der Abbruch ist **kooperativ**: der Lauf bleibt `STOPPING`, bis der laufende Task fertig ist.
+**Compose knows no pause**: the runner works through a fixed task list and has no safe halt point — a button that silently does nothing would be worse than none. The abort is **cooperative**: the run stays `STOPPING` until the running task is finished.
 
-`perform` ist bei jeder Quelle **idempotent**: eine nicht angebotene Aktion ist ein protokollierter No-op, kein Fehler.
+`perform` is **idempotent** for every source: an action that is not offered is a logged no-op, not an error.
 
-## 6a. Was v1 nicht tut
+## 6a. What v1 does not do
 
-- **Kein Löschen.** Weder pro Lauf noch als Retention. Bei Magrathea entfernte das genau den Audit-Trail, den der Append-only-Entwurf schützt.
-- **Kein Push.** Snapshot plus Refresh-Knopf, wie der Insights-Workflows-Tab. Eine Ausnahme ist das Lesen, nicht das Schieben: Ein offener Lauf, der sich selbst bewegt (`RUNNING`, `STOPPING`), wird alle zwei Sekunden still neu gelesen, solange der Tab sichtbar ist — sonst zeigt ein Debug-Schritt nur den Augenblick des Klicks, nicht das Anhalten kurz danach. Ein Lauf, der auf etwas wartet (angehalten, Mensch, Ende), wird nicht gelesen; seine Knöpfe liefern jeweils den frischen Zustand.
-- **Kein Löschen der Sicht aus dem Deep-Link-Pfad.** Der übliche Weg bleibt der Deep-Link: aus der Cortex-Flow-Ansicht (Knopf „Ausführen“, §2b) und aus dem Insights-Workflows-Tab. Auf der Landing-Seite steht die Sicht in der **Expert-Stufe** neben Bereiche/Server-Tools/Insights — eine Liste von Instanzen ist nichts, was man im Alltag durchblättert, aber der Weg dorthin darf nicht ausschließlich an einem anderen Editor hängen. Ohne `?project=` öffnet sie mit ihrer eigenen Projekt-Seitenleiste.
+- **No deleting.** Neither per run nor as retention. For Magrathea this would remove exactly the audit trail that the append-only design protects.
+- **No push.** Snapshot plus refresh button, like the Insights workflows tab. An exception is reading, not pushing: an open run that moves by itself (`RUNNING`, `STOPPING`) is silently re-read every two seconds as long as the tab is visible — otherwise a debug step shows only the moment of the click, not the halting shortly after. A run that waits for something (halted, human, end) is not re-read; its buttons each deliver the fresh state.
+- **No removal of the view from the deep-link path.** The usual way remains the deep link: from the Cortex flow view (button "Run", §2b) and from the Insights workflows tab. On the landing page the view stands in the **expert level** next to areas/server tools/Insights — a list of instances is nothing one browses in everyday life, but the way there must not hang exclusively on another editor. Without `?project=` it opens with its own project sidebar.
 
-### 6a.1 Compose-Runs sind ein Zeitfenster
+### 6a.1 Compose runs are a time window
 
-`ComposeRunRegistry` ist eine In-Memory-Map: pod-lokal, gedeckelt, terminale Läufe nach zehn Minuten weggekehrt. Eine Historie gibt es nicht.
+`ComposeRunRegistry` is an in-memory map: pod-local, capped, terminal runs swept away after ten minutes. There is no history.
 
-Das deckt den Fall ab, für den die Sicht existiert — „ich habe gerade etwas gestartet, wo ist es" — und nichts darüber hinaus. Die Detailseite **benennt** die Flüchtigkeit, damit ein verschwundener Lauf nicht wie ein Fehler aussieht.
+That covers the case for which the view exists — "I have just started something, where is it" — and nothing beyond it. The detail page **names** the volatility, so that a vanished run does not look like an error.
 
 ---
 
-## 7. Verhältnis zum Insights-Workflows-Tab
+## 7. Relation to the Insights workflows tab
 
-Der Tab zeigt **Definitionen** aus `_vance/workflows/` und deren Läufe; er bleibt. Die Run-Sicht zeigt **Läufe** aller Quellen, auch die aus Dokumenten außerhalb des Cascade-Pfads gestarteten, die dort nie auftauchen. Aus dem Tab führt pro Lauf ein Link herüber.
+The tab shows **definitions** from `_vance/workflows/` and their runs; it stays. The runs view shows **runs** of all sources, including those started from documents outside the cascade path, which never show up there. From the tab a link leads over per run.
 
-Design-Historie und die Aktions-Stufen: `planning/archive/runs-view.md`.
+Design history and the action stages: `planning/archive/runs-view.md`.

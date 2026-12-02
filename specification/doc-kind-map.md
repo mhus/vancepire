@@ -1,35 +1,35 @@
 # Vancetope — Document Kind `map`
 
-> Specifies the **`map` payload** for documents that carry geospatial features — markers (points), areas (polygons) and routes (polylines). Rendered in the Web-UI with Leaflet on top of OpenStreetMap tiles by default. JSON and YAML only on disk; markdown is intentionally **not** supported.
-> Siehe auch: [doc-kind-graph](doc-kind-graph.md) | [web-ui](web-ui.md)
+> Specifies the **`map` payload** for documents that carry geospatial features — markers (points), areas (polygons) and routes (polylines). Rendered in the web UI with Leaflet on top of OpenStreetMap tiles by default. JSON and YAML only on disk; markdown is intentionally **not** supported.
+> See also: [doc-kind-graph](doc-kind-graph.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Use-Cases: Reiseplanung, Stadtteil-/Standort-Karten, einfache geografische Übersichten (Bürobetriebe, Konferenzorte), Routen-Übersichten für Berichte. **Kein** GIS-Werkzeug — keine Höhenkurven, kein Layer-Management, keine Echtzeit-Tracks.
+Use cases: travel planning, district/location maps, simple geographic overviews (office sites, conference locations), route overviews for reports. **Not** a GIS tool — no contour lines, no layer management, no real-time tracks.
 
-**Designprinzip:** Drei Feature-Typen reichen für 95 % der "ich will eine Karte mit ein paar Punkten" Use-Cases:
+**Design principle:** three feature types suffice for 95 % of the "I want a map with a few points" use cases:
 
-- **Marker** — einzelner Punkt mit optionalem Titel, Farbe, Beschreibung.
-- **Area** — geschlossenes Polygon (Stadtgrenze, Region, Zone).
-- **Route** — Linie durch eine geordnete Liste von Wegpunkten. **Luftlinie**, kein Straßen-Routing.
+- **Marker** — a single point with optional title, color, description.
+- **Area** — a closed polygon (city boundary, region, zone).
+- **Route** — a line through an ordered list of waypoints. **As the crow flies**, no road routing.
 
-Locations sind **dual-shape**: jede Position kann entweder als `place: "<Ortsname>"` (LLM-freundlich, wird serverseitig via Nominatim geocodiert) oder als `lat: X, lon: Y` (eindeutig) angegeben werden. Sind beide gesetzt, gewinnen die expliziten Koordinaten.
+Locations are **dual-shape**: every position can be given either as `place: "<place name>"` (LLM-friendly, geocoded server-side via Nominatim) or as `lat: X, lon: Y` (unambiguous). If both are set, the explicit coordinates win.
 
-**Was diese Spec festlegt:**
-- Drei Feature-Modelle (Marker, Area, Route) mit gemeinsamem Location-Sub-Modell.
-- View-Block für initiale Karten-Position + Zoom-Stufe.
-- Format-Mapping JSON und YAML — kein Markdown.
-- Geocoding-Vertrag: `place` wird über `GET /brain/{tenant}/geocode?q=<name>` aufgelöst, Caching auf Server.
-- Tile-Provider-Konfiguration via Settings `maps.tile.url` + `maps.tile.attribution` (Tenant-Cascade).
-- Web-UI-Renderer mit Leaflet.
+**What this spec determines:**
+- Three feature models (marker, area, route) with a shared location sub-model.
+- View block for the initial map position + zoom level.
+- Format mapping JSON and YAML — no markdown.
+- Geocoding contract: `place` is resolved via `GET /brain/{tenant}/geocode?q=<name>`, caching on the server.
+- Tile provider configuration via the settings `maps.tile.url` + `maps.tile.attribution` (tenant cascade).
+- Web UI renderer with Leaflet.
 
-**Was sie nicht festlegt:**
-- Markdown-Form. Bewusst draußen — wie bei `graph` wäre eine textuelle Form unhandlich und round-trip-fragil.
-- Straßen-Routing. Routen sind reine Polylinien zwischen Wegpunkten. Echtes Routing würde OSRM o.ä. erfordern; v2.
-- Layer-Management, Cluster-Marker, Heatmaps, GeoJSON-Import. Out-of-scope.
-- Interaktives Editing im v1 — der Renderer ist read-only. Bearbeitung läuft über den Raw-Code-Tab oder über LLM-Tools (siehe `kind-map-tools` Manual, v2).
+**What it does not determine:**
+- Markdown form. Deliberately out — as with `graph` a textual form would be unwieldy and round-trip fragile.
+- Road routing. Routes are pure polylines between waypoints. Real routing would require OSRM or similar; v2.
+- Layer management, cluster markers, heatmaps, GeoJSON import. Out of scope.
+- Interactive editing in v1 — the renderer is read-only. Editing runs via the raw code tab or via LLM tools (see the `kind-map-tools` manual, v2).
 
 ---
 
@@ -37,70 +37,70 @@ Locations sind **dual-shape**: jede Position kann entweder als `place: "<Ortsnam
 
 ### 2.1 Marker
 
-| Feld          | Typ                  | Pflicht | Bedeutung                                                              |
+| Field         | Type                 | Required | Meaning                                                                |
 |---------------|----------------------|---------|------------------------------------------------------------------------|
-| `name`        | `string`             | nein²   | Technischer eindeutiger Bezeichner. Stabil — Identitäts-Schlüssel.     |
-| `title`       | `string`             | nein³   | Display-Name (Tooltip, Popup-Header). Alias: `label`.                  |
-| `place`       | `string`             | nein¹   | Frei-Text-Ortsname für Geocoding (z.B. `"Hamburg Altona, Germany"`).   |
-| `lat`         | `number` (WGS84)     | nein¹   | Breitengrad (-90 … 90).                                                |
-| `lon`         | `number` (WGS84)     | nein¹   | Längengrad (-180 … 180).                                               |
-| `color`       | `string` (HTML-Hex)  | nein    | Marker-Farbe (`#3b82f6` etc.). Aktiviert die `circleMarker`-Variante.  |
-| `description` | `string`             | nein    | Popup-Body, einzeiliger Text.                                          |
+| `name`        | `string`             | no²     | Technical unique identifier. Stable — identity key.                    |
+| `title`       | `string`             | no³     | Display name (tooltip, popup header). Alias: `label`.                  |
+| `place`       | `string`             | no¹     | Free-text place name for geocoding (e.g. `"Hamburg Altona, Germany"`). |
+| `lat`         | `number` (WGS84)     | no¹     | Latitude (-90 … 90).                                                   |
+| `lon`         | `number` (WGS84)     | no¹     | Longitude (-180 … 180).                                                |
+| `color`       | `string` (HTML hex)  | no      | Marker color (`#3b82f6` etc.). Activates the `circleMarker` variant.   |
+| `description` | `string`             | no      | Popup body, single-line text.                                          |
 
-¹ Entweder `place` ODER `lat`+`lon` müssen gesetzt sein. Sind beide vorhanden, gewinnen die Koordinaten. Marker ohne Position werden vom Parser verworfen.
-² Fehlt `name`, leitet der Codec ihn vom slugifizierten `title` ab (`"Hamburg Altona"` → `"hamburg-altona"`); fehlt auch der Titel, vergibt er `marker_<index>`. Damit überleben LLM-Outputs, die nur ein `label` schreiben.
-³ `label` wird als Alias für `title` akzeptiert — das ist der Feldname, den ein LLM intuitiv für "Display-Bezeichnung" wählt. Beim Konflikt gewinnt `title`. Auf Disk wird beim Re-Serialisieren stets `title` geschrieben.
+¹ Either `place` OR `lat`+`lon` must be set. If both are present, the coordinates win. Markers without a position are discarded by the parser.
+² If `name` is missing, the codec derives it from the slugified `title` (`"Hamburg Altona"` → `"hamburg-altona"`); if the title is also missing, it assigns `marker_<index>`. This way LLM outputs that write only a `label` survive.
+³ `label` is accepted as an alias for `title` — that is the field name that an LLM intuitively chooses for "display label". On conflict `title` wins. On disk `title` is always written on re-serialization.
 
 ### 2.2 Area
 
-| Feld           | Typ                       | Pflicht | Bedeutung                                                  |
+| Field          | Type                      | Required | Meaning                                                    |
 |----------------|---------------------------|---------|------------------------------------------------------------|
-| `name`         | `string`                  | nein²   | Technischer eindeutiger Bezeichner.                        |
-| `title`        | `string`                  | nein³   | Display-Name (Tooltip, Popup). Alias: `label`.             |
-| `points`       | `Location[]`              | **ja**  | Ring-Vertices. Mind. 3 Punkte; sonst wird das Area gedroppt. |
-| `color`        | `string` (HTML-Hex)       | nein    | Rahmen- + Füllfarbe. Default `#3b82f6`.                    |
-| `fillOpacity`  | `number` (0…1)            | nein    | Default 0.2.                                                |
+| `name`         | `string`                  | no²     | Technical unique identifier.                               |
+| `title`        | `string`                  | no³     | Display name (tooltip, popup). Alias: `label`.             |
+| `points`       | `Location[]`              | **yes** | Ring vertices. At least 3 points; otherwise the area is dropped. |
+| `color`        | `string` (HTML hex)       | no      | Border + fill color. Default `#3b82f6`.                    |
+| `fillOpacity`  | `number` (0…1)            | no      | Default 0.2.                                               |
 
-`points`-Einträge sind Objekte mit `place` ODER `lat`/`lon` (gleiche Regeln wie beim Marker, siehe §2.1).
+`points` entries are objects with `place` OR `lat`/`lon` (the same rules as for the marker, see §2.1).
 
 ### 2.3 Route
 
-| Feld         | Typ                       | Pflicht | Bedeutung                                                  |
+| Field        | Type                      | Required | Meaning                                                    |
 |--------------|---------------------------|---------|------------------------------------------------------------|
-| `name`       | `string`                  | nein²   | Technischer eindeutiger Bezeichner.                        |
-| `title`      | `string`                  | nein³   | Display-Name. Alias: `label`.                              |
-| `waypoints`  | `Location[]`              | **ja**  | Geordnete Knoten. Mind. 2; sonst wird die Route gedroppt.  |
-| `color`      | `string` (HTML-Hex)       | nein    | Linienfarbe. Default `#ef4444`.                            |
-| `width`      | `integer` (Pixel)         | nein    | Strichbreite. Default 3.                                   |
+| `name`       | `string`                  | no²     | Technical unique identifier.                               |
+| `title`      | `string`                  | no³     | Display name. Alias: `label`.                              |
+| `waypoints`  | `Location[]`              | **yes** | Ordered nodes. At least 2; otherwise the route is dropped. |
+| `color`      | `string` (HTML hex)       | no      | Line color. Default `#ef4444`.                             |
+| `width`      | `integer` (pixels)        | no      | Stroke width. Default 3.                                   |
 
-**Wichtig:** Routes sind **Luftlinien** zwischen Waypoints, kein Straßen-Routing.
+**Important:** routes are **straight lines** between waypoints, no road routing.
 
 ### 2.4 View
 
-| Feld     | Typ        | Pflicht | Bedeutung                                                                   |
+| Field    | Type       | Required | Meaning                                                                     |
 |----------|------------|---------|-----------------------------------------------------------------------------|
-| `place`  | `string`   | nein    | Center-Ortsname (Geocoding).                                                |
-| `lat`    | `number`   | nein    | Center-Latitude.                                                            |
-| `lon`    | `number`   | nein    | Center-Longitude.                                                           |
-| `zoom`   | `integer`  | nein    | OSM-Zoom-Level (0=Welt, 19=Detail).                                         |
+| `place`  | `string`   | no      | Center place name (geocoding).                                              |
+| `lat`    | `number`   | no      | Center latitude.                                                            |
+| `lon`    | `number`   | no      | Center longitude.                                                           |
+| `zoom`   | `integer`  | no      | OSM zoom level (0=world, 19=detail).                                        |
 
-Fehlt der View-Block (oder kann der Center nicht aufgelöst werden), zoomt der Renderer auf die Bounding-Box aller gerenderten Features. Sind auch keine Features renderbar: Welt-Übersicht.
+If the view block is missing (or the center cannot be resolved), the renderer zooms to the bounding box of all rendered features. If no features are renderable either: world overview.
 
-### 2.5 Top-Level
+### 2.5 Top level
 
-| Feld       | Typ           | Pflicht | Bedeutung                                          |
+| Field      | Type          | Required | Meaning                                            |
 |------------|---------------|---------|----------------------------------------------------|
-| `kind`     | `"map"`       | ja      | Dispatcher-Erkennung.                              |
-| `view`     | `View`        | nein    | Initiale Karten-Position + Zoom.                   |
-| `markers`  | `Marker[]`    | nein    | Punkt-Features.                                    |
-| `areas`    | `Area[]`      | nein    | Polygon-Features.                                  |
-| `routes`   | `Route[]`     | nein    | Polylinien-Features.                               |
+| `kind`     | `"map"`       | yes     | Dispatcher detection.                              |
+| `view`     | `View`        | no      | Initial map position + zoom.                       |
+| `markers`  | `Marker[]`    | no      | Point features.                                    |
+| `areas`    | `Area[]`      | no      | Polygon features.                                  |
+| `routes`   | `Route[]`     | no      | Polyline features.                                 |
 
-Unbekannte Top-Level-Keys bleiben in `doc.extra` und werden beim Schreiben verbatim re-emittiert (gleiches Pattern wie `graph`/`records`).
+Unknown top-level keys stay in `doc.extra` and are re-emitted verbatim on writing (the same pattern as `graph`/`records`).
 
 ---
 
-## 3. On-Disk-Formate
+## 3. On-disk formats
 
 ### 3.1 JSON
 
@@ -112,7 +112,7 @@ Unbekannte Top-Level-Keys bleiben in `doc.extra` und werden beim Schreiben verba
     { "name": "altona", "title": "Altona",
       "place": "Hamburg Altona, Germany",
       "color": "#3b82f6",
-      "description": "Stadtteil im Westen" },
+      "description": "District in the west" },
     { "name": "stpauli", "title": "St. Pauli",
       "lat": 53.5570, "lon": 9.9650 }
   ],
@@ -151,7 +151,7 @@ markers:
     title: Altona
     place: "Hamburg Altona, Germany"
     color: "#3b82f6"
-    description: Stadtteil im Westen
+    description: District in the west
   - name: stpauli
     title: St. Pauli
     lat: 53.5570
@@ -178,126 +178,126 @@ routes:
 
 ### 3.3 Markdown
 
-**Bewusst nicht unterstützt.** Markdown-Bodies mit `kind: map` werden vom Codec abgelehnt; das Web-UI bietet nur den Raw-Editor an. Begründung siehe §1.
+**Deliberately not supported.** Markdown bodies with `kind: map` are rejected by the codec; the web UI offers only the raw editor. Rationale see §1.
 
 ---
 
-## 4. Server-Pfad
+## 4. Server path
 
-Wie list/tree/records: **kein eigener Endpoint für das Document**, kein server-seitiger Map-Parser. Editor lädt via `GET /documents/{id}`, parsed im Browser, schreibt via `PUT /documents/{id}` zurück.
+Like list/tree/records: **no endpoint of its own for the document**, no server-side map parser. The editor loads via `GET /documents/{id}`, parses in the browser, writes back via `PUT /documents/{id}`.
 
-**Geocoding-Endpoint:** `GET /brain/{tenant}/geocode?q=<query>`. Implementiert von `GeocodeService` (vance-brain), der Nominatim aufruft und Ergebnisse in-memory cached. Antwort: `GeocodeResult { lat, lon, displayName }` oder 404 wenn nicht auflösbar.
+**Geocoding endpoint:** `GET /brain/{tenant}/geocode?q=<query>`. Implemented by `GeocodeService` (vance-brain), which calls Nominatim and caches results in memory. Response: `GeocodeResult { lat, lon, displayName }` or 404 if it cannot be resolved.
 
-**Nominatim-Policy-Compliance:**
-- Dedizierter User-Agent inkl. `vance.geocode.contact`-Setting (Standard `contact@vance.local`).
-- Ein Request pro eindeutiger Anfrage; Wiederholungen treffen den Process-weiten Cache.
-- Read-Timeout 10 s; Fehler werden nicht gecached.
-- Mongo-Persistierung des Caches ist v2 (siehe §6).
+**Nominatim policy compliance:**
+- Dedicated user agent including the `vance.geocode.contact` setting (default `contact@vance.local`).
+- One request per unique query; repetitions hit the process-wide cache.
+- Read timeout 10 s; errors are not cached.
+- Mongo persistence of the cache is v2 (see §6).
 
 ---
 
-## 5. Web-UI
+## 5. Web UI
 
-### 5.1 Editor-Aktivierung (Cortex)
+### 5.1 Editor activation (Cortex)
 
-- **`kind === 'map'`** + Format ∈ {json, yaml} → Tabs `Map` (Default, read-only) / `Raw` (CodeEditor).
-- Markdown-Body → nur `Raw`.
+- **`kind === 'map'`** + format ∈ {json, yaml} → tabs `Map` (default, read-only) / `Raw` (CodeEditor).
+- Markdown body → `Raw` only.
 
-Bearbeitung des Inhalts läuft im v1 ausschließlich über den Raw-Editor (LLM oder manuell). Interaktive Drag-/Draw-Editierung ist v2 (siehe §6).
+Editing of the content runs exclusively via the raw editor in v1 (LLM or manual). Interactive drag/draw editing is v2 (see §6).
 
-### 5.2 Inline + Embedded
+### 5.2 Inline + embedded
 
-`<MapView>` hat einen `mode`-Prop (`editor` | `inline` | `embedded`). Für v1 sind alle drei Modi read-only — die Geometrien werden dargestellt, der User kann pannen und zoomen, aber nichts editieren.
+`<MapView>` has a `mode` prop (`editor` | `inline` | `embedded`). For v1 all three modes are read-only — the geometries are displayed, the user can pan and zoom, but edit nothing.
 
-- **Inline** (` ```map` Fence im Chat): `content`-Prop trägt den Body. Format-Erkennung: erstes Non-Whitespace-Char `{` → JSON, sonst → YAML. Fehlschläge fallen still auf leere Karte zurück (mit `console.warn`).
-- **Embedded** (`vance:`-Link auf ein map-Document): `document.inlineText` wird mit der Document-MimeType geparst.
+- **Inline** (a ` ```map` fence in the chat): the `content` prop carries the body. Format detection: first non-whitespace char `{` → JSON, otherwise → YAML. Failures silently fall back to an empty map (with `console.warn`).
+- **Embedded** (a `vance:` link to a map document): `document.inlineText` is parsed with the document MIME type.
 
-Höhe ist mode-abhängig — Editor 65 vh / min 420 px, Embedded 50 vh / min 22 rem, Inline 22 rem / min 16 rem.
+The height depends on the mode — editor 65 vh / min 420 px, embedded 50 vh / min 22 rem, inline 22 rem / min 16 rem.
 
 ### 5.3 Library
 
-**Leaflet** (`leaflet@1.x`, BSD-2, Vue-3-kompatibel, ~150 KB minified, MapView-Chunk inkl. eigenem Code 154 KB):
-- Pan/Zoom built-in.
-- Marker, Polygon, Polyline mit Popups + Tooltips.
-- Tile-Layer einbinden via `L.tileLayer(url, { attribution })`.
-- Keine Vue-Wrapper-Library — `L.map()` wird direkt auf einen `<div ref>` gelegt, Cleanup in `onBeforeUnmount`.
+**Leaflet** (`leaflet@1.x`, BSD-2, Vue-3-compatible, ~150 KB minified, MapView chunk including its own code 154 KB):
+- Pan/zoom built in.
+- Marker, polygon, polyline with popups + tooltips.
+- Include the tile layer via `L.tileLayer(url, { attribution })`.
+- No Vue wrapper library — `L.map()` is put directly on a `<div ref>`, cleanup in `onBeforeUnmount`.
 
-### 5.4 Tile-Provider
+### 5.4 Tile provider
 
-Standard: OpenStreetMap (`https://tile.openstreetmap.org/{z}/{x}/{y}.png` + `© OpenStreetMap contributors`). Erlaubt für browserbasiertes, interaktives Single-User-Viewing — die Last verteilt sich über Client-IPs (vgl. §5.5).
+Default: OpenStreetMap (`https://tile.openstreetmap.org/{z}/{x}/{y}.png` + `© OpenStreetMap contributors`). Allowed for browser-based, interactive single-user viewing — the load is spread over client IPs (cf. §5.5).
 
-Override pro Tenant/Projekt:
-- `maps.tile.url` — Tile-URL-Template mit `{z}/{x}/{y}`-Placeholdern.
-- `maps.tile.attribution` — HTML-Snippet, das Leaflet als Attribution rendert.
+Override per tenant/project:
+- `maps.tile.url` — tile URL template with `{z}/{x}/{y}` placeholders.
+- `maps.tile.attribution` — an HTML snippet that Leaflet renders as attribution.
 
-Cascade: Projekt → `_vance` Tenant-Default → Hardcoded-OSM-Defaults im Frontend. Storage: über `SettingService.getStringValueCascade(tenant, projectId, null, key)`.
+Cascade: project → `_vance` tenant default → hardcoded OSM defaults in the frontend. Storage: via `SettingService.getStringValueCascade(tenant, projectId, null, key)`.
 
-**Delivery zum Browser:** `GET /brain/{tenant}/settings/cascade?projectId=X&key=maps.tile.url&key=maps.tile.attribution` (vgl. `SettingsCascadeController`). Whitelist im Backend (`PUBLIC_CASCADE_KEYS`) verhindert, dass der Endpoint generisch wird. Frontend cached die Antwort pro `projectId` (`platform/projectSettings.ts`), `MapView` lädt die Config in `onMounted` async vor dem Leaflet-Boot — beim Projekt-Wechsel kommen frische Settings ohne Re-Login.
+**Delivery to the browser:** `GET /brain/{tenant}/settings/cascade?projectId=X&key=maps.tile.url&key=maps.tile.attribution` (cf. `SettingsCascadeController`). A whitelist in the backend (`PUBLIC_CASCADE_KEYS`) prevents the endpoint from becoming generic. The frontend caches the answer per `projectId` (`platform/projectSettings.ts`), `MapView` loads the config in `onMounted` asynchronously before the Leaflet boot — on project switch fresh settings arrive without re-login.
 
-**Warum nicht via Cookie?** Das `vance_data`-Cookie wird beim Login geminted und kann einem Projekt-Wechsel innerhalb der Session nicht folgen. Das Cookie trägt ohnehin nur noch Authentifizierungs-Fakten; die user-scoped Einstellungen (`webui.*` plus `chat.language`) kommen aus `GET /me` ([web-ui](web-ui.md)).
+**Why not via cookie?** The `vance_data` cookie is minted at login and cannot follow a project switch within the session. The cookie carries only authentication facts anyway; the user-scoped settings (`webui.*` plus `chat.language`) come from `GET /me` ([web-ui](web-ui.md)).
 
-### 5.5 OSM-Tile-Usage-Policy
+### 5.5 OSM tile usage policy
 
-[`https://operations.osmfoundation.org/policies/tiles/`](https://operations.osmfoundation.org/policies/tiles/) — wir erfüllen:
+[`https://operations.osmfoundation.org/policies/tiles/`](https://operations.osmfoundation.org/policies/tiles/) — we comply with:
 
-| Pflicht | Erfüllung |
+| Obligation | Fulfilment |
 |---|---|
-| Unique User-Agent | Browser-UA / WKWebView-UA — kein generischer Lib-Default |
-| Valid Referer | Browser/WKWebView sendet Referer auf Vancetope-Domain |
-| HTTP-Caching ≥ 7 Tage | Browser respektiert Tile-Server-Header |
-| Kein Prefetching | Leaflet lädt nur Viewport-Tiles |
-| Attribution | Im Renderer hartcodiert eingehängt |
+| Unique user agent | Browser UA / WKWebView UA — no generic library default |
+| Valid referer | Browser/WKWebView sends a referer on the Vancetope domain |
+| HTTP caching ≥ 7 days | The browser respects tile server headers |
+| No prefetching | Leaflet loads only viewport tiles |
+| Attribution | Hardcoded into the renderer |
 
-Für sehr große, kommerzielle Deployments empfiehlt die Policy einen eigenen Tile-Provider — der `maps.tile.url`-Setting ist genau dafür da.
+For very large, commercial deployments the policy recommends a tile provider of one's own — the `maps.tile.url` setting is there for exactly that.
 
-### 5.6 Komponente
+### 5.6 Component
 
 `<MapView>` (`packages/vance-face/src/document/MapView.vue`):
 
-- Bekommt `mode`, `doc` (editor mode), `content`+`meta` (inline) oder `document` (embedded).
-- Mountet Leaflet einmal in `onMounted`, räumt auf in `onBeforeUnmount`.
-- `watch(resolvedDoc)` triggert `redraw()` bei Doc-Wechsel.
-- `redraw()` läuft asynchron (für Geocoding); `renderToken` schützt vor Race zwischen rechnenden Resolutions und Doc-Wechsel.
-- Marker mit `color` → `L.circleMarker`. Ohne Color → klassisches Sprite-Icon.
-- Unauflösbare `place`-Einträge landen in `unresolved`-Ref und werden unter der Karte als Warnung gelistet ("Could not resolve location for: …").
+- Gets `mode`, `doc` (editor mode), `content`+`meta` (inline) or `document` (embedded).
+- Mounts Leaflet once in `onMounted`, cleans up in `onBeforeUnmount`.
+- `watch(resolvedDoc)` triggers `redraw()` on doc change.
+- `redraw()` runs asynchronously (for geocoding); `renderToken` protects against a race between computing resolutions and a doc change.
+- Marker with `color` → `L.circleMarker`. Without color → classic sprite icon.
+- Unresolvable `place` entries land in the `unresolved` ref and are listed below the map as a warning ("Could not resolve location for: …").
 
-### 5.7 Geocoding-Flow
+### 5.7 Geocoding flow
 
-1. Parser ergibt Locations mit `place` und/oder `lat`/`lon`.
-2. `resolveLocation(loc)` prüft erst `hasCoords` → Koords direkt zurück. Sonst `needsGeocode` → `geocodePlace(place)` aufrufen.
-3. `geocodePlace` cached in-memory pro Seite über `Map<query, Promise<GeocodeResult|null>>`. Erste Anfrage löst einen `GET /brain/{tenant}/geocode?q=…` aus, weitere Anfragen warten auf dasselbe Promise.
-4. Backend cached weiter im `GeocodeService` (in-memory, prozess-weit) — kein Mongo, kein TTL.
+1. The parser yields locations with `place` and/or `lat`/`lon`.
+2. `resolveLocation(loc)` first checks `hasCoords` → return the coordinates directly. Otherwise `needsGeocode` → call `geocodePlace(place)`.
+3. `geocodePlace` caches in memory per page via `Map<query, Promise<GeocodeResult|null>>`. The first request triggers a `GET /brain/{tenant}/geocode?q=…`, further requests wait for the same promise.
+4. The backend caches further in the `GeocodeService` (in-memory, process-wide) — no Mongo, no TTL.
 
 ---
 
 ## 6. Future (v2+)
 
-### 6.1 Interaktives Editing
-- Marker per Klick setzen / verschieben.
-- Polygone per Klick-Sequenz zeichnen.
-- Wegpunkte per Drag re-ordnen.
-- LLM-Tools (`kind-map-tools`-Manual) für `marker_add`/`marker_remove`/`marker_set_position`.
+### 6.1 Interactive editing
+- Set / move markers by click.
+- Draw polygons by click sequence.
+- Re-order waypoints by drag.
+- LLM tools (`kind-map-tools` manual) for `marker_add`/`marker_remove`/`marker_set_position`.
 
-### 6.2 Persistenter Geocode-Cache
-Mongo-Collection `geocode_cache` mit TTL-Index. Verhindert Re-Lookups nach Brain-Restart und teilt Cache über mehrere Pods im Cluster.
+### 6.2 Persistent geocode cache
+A Mongo collection `geocode_cache` with a TTL index. Prevents re-lookups after a brain restart and shares the cache across several pods in the cluster.
 
-### 6.3 Straßen-Routing
-Eigener `RoutingService` mit OSRM-Backend (oder Drittprovider). Routes bekommen eine `mode: straight | road`-Flag; default bleibt `straight`. Optional `roadDetail`-Feld für die expandierten Polylinien-Punkte (gecached).
+### 6.3 Road routing
+A `RoutingService` of its own with an OSRM backend (or a third-party provider). Routes get a `mode: straight | road` flag; the default stays `straight`. Optional `roadDetail` field for the expanded polyline points (cached).
 
-### 6.4 GeoJSON-Import/Export
-Frontend-Action im Editor: GeoJSON-File hochladen, in das `kind: map`-Schema konvertieren. Export umgekehrt.
+### 6.4 GeoJSON import/export
+Frontend action in the editor: upload a GeoJSON file, convert into the `kind: map` schema. Export the other way round.
 
-### 6.5 Layer-Management
-Mehrere Tile-Layer, Layer-Toggle (Marker an/aus, Areas an/aus). v1 zeichnet alles in **einer** Feature-Group.
+### 6.5 Layer management
+Several tile layers, layer toggle (markers on/off, areas on/off). v1 draws everything in **one** feature group.
 
-### 6.6 Mindeste Pflicht-Felder
-Schema-Validierung mit hartem Throw (statt silent-drop) bei: leerem Marker-Name, ungültiger Latitude (>90), Polygon mit < 3 Punkten, Route mit < 2 Punkten. v1 dropped silently; v2 logged + UI-Hinweis.
+### 6.6 Minimum mandatory fields
+Schema validation with a hard throw (instead of a silent drop) on: empty marker name, invalid latitude (>90), polygon with < 3 points, route with < 2 points. v1 drops silently; v2 logs + UI hint.
 
 ---
 
-## 7. Offene Punkte
+## 7. Open points
 
-- **Position fester Marker-Icons:** v1 nutzt für nicht-gefärbte Marker das Leaflet-Default-Sprite. Das hat im Bundler/Vite-Setup gelegentlich Pfad-Probleme (`marker-icon-2x.png`). Falls das auftaucht: per `L.Icon.Default.mergeOptions({...})` auf base64 / CDN umstellen.
-- **Marker-Cluster** bei vielen Punkten (>50). Leaflet-Plugin `markercluster` ist Standard, aber zusätzliche Dependency — erst einbauen wenn ein realer Use-Case auftaucht.
-- **Nominatim-Rate-Limit-Schutz:** v1 hat keinen serverseitigen Rate-Limiter über den User. Bei Missbrauch (LLM, das hundert `place`-Marker pro Sekunde generiert) wird Nominatim uns blocken bevor wir es merken. v2 sollte einen einfachen `Semaphore(1)` über den Service legen (Sequenzialisierung) plus Cap "max N upstream calls per minute pro Tenant".
-- **`description`-Format:** v1 ist Plain-Text mit HTML-Escape. Markdown-Support im Popup wäre nett, ist aber XSS-relevant (auch wenn dompurify das könnte) — bleibt erstmal Text.
+- **Position of fixed marker icons:** v1 uses the Leaflet default sprite for non-colored markers. In the bundler/Vite setup this occasionally has path problems (`marker-icon-2x.png`). If that appears: switch to base64 / CDN via `L.Icon.Default.mergeOptions({...})`.
+- **Marker cluster** for many points (>50). The Leaflet plugin `markercluster` is standard, but an additional dependency — build in only when a real use case appears.
+- **Nominatim rate-limit protection:** v1 has no server-side rate limiter per user. In case of abuse (an LLM generating a hundred `place` markers per second) Nominatim will block us before we notice. v2 should put a simple `Semaphore(1)` over the service (sequentialization) plus a cap "max N upstream calls per minute per tenant".
+- **`description` format:** v1 is plain text with HTML escape. Markdown support in the popup would be nice, but is XSS-relevant (even if dompurify could do it) — stays text for now.

@@ -1,79 +1,79 @@
 # Vancetope — Engine Commands
 
-> Ein **Engine Command** ist ein generischer, benannter Funktionsaufruf an einen **laufenden** Think-Process — die runtime-mutable Steuer-Schicht über dem spawn-statischen Recipe. Wo ein Recipe den Initial-State beim Spawn seedet und danach unverändert bleibt, erlaubt der Command-Channel, ein Verhalten *im Betrieb* zu setzen, umzukonfigurieren und wieder aufzuräumen — ohne Respawn. Der Kanal transportiert `name` + `args`; *welche* Verben existieren und *was* eine Engine damit tut, wächst pro Bedarf — ein festes Vokabular verdrahtet er nicht hart.
+> An **engine command** is a generic, named function call to a **running** think process — the runtime-mutable control layer above the spawn-static recipe. Where a recipe seeds the initial state at spawn and stays unchanged afterwards, the command channel allows setting, reconfiguring and cleaning up a behavior *in operation* — without respawn. The channel transports `name` + `args`; *which* verbs exist and *what* an engine does with them grows as needed — it does not hard-wire a fixed vocabulary.
 >
-> **Abgrenzung:** Ein Command ist **Control-Plane** — deterministisch, kein LLM-Turn, kein Token. Das unterscheidet ihn scharf von einem `action:`/User-Prompt (der einen Modell-Turn auslöst) und von Tools (die das Modell selbst aufruft).
+> **Distinction:** a command is **control plane** — deterministic, no LLM turn, no token. That sets it sharply apart from an `action:`/user prompt (which triggers a model turn) and from tools (which the model itself calls).
 >
-> Siehe auch: [skills](skills.md) (Skills feuern Command-Sequenzen bei activate/deactivate) | [shooty](shooty.md) (erste generische Verb-Familie `guard`) | [think-engines](think-engines.md) | [websocket-protocol](websocket-protocol.md)
+> See also: [skills](skills.md) (skills fire command sequences on activate/deactivate) | [shooty](shooty.md) (first generic verb family `guard`) | [think-engines](think-engines.md) | [websocket-protocol](websocket-protocol.md)
 
 ---
 
-## 1. Begriffe und Abgrenzung
+## 1. Terms and distinctions
 
-Vieles war vorher als verstreute Einzelfelder mit je eigenem Handler vorhanden (`mode` + `PROCESS_MODE_CHANGED`, `promptOverride`, `activeSkills` + `SkillSteerProcessor`, `ExternalCommand` + `PROCESS_STEER`). Diese Schicht **vereinheitlicht** das: ein Envelope, ein Funnel, ein Dispatch.
+Much of this previously existed as scattered individual fields, each with its own handler (`mode` + `PROCESS_MODE_CHANGED`, `promptOverride`, `activeSkills` + `SkillSteerProcessor`, `ExternalCommand` + `PROCESS_STEER`). This layer **unifies** that: one envelope, one funnel, one dispatch.
 
-| Begriff | Was es ist |
+| Term | What it is |
 |---|---|
-| **Engine Command** | Benannter Funktionsaufruf `name + args` an einen laufenden Process. |
-| **Verb** | Der `name` eines Commands, namespaced (`guard`, `trillian`, künftig `mode.set`). |
-| **Handler** | Engine-/subsystem-seitiger Empfänger eines Verbs (SPI-Bean). |
-| **Dispatcher** | Registry `verb → handler`, führt ein Command auf der Lane aus. |
+| **Engine command** | A named function call `name + args` to a running process. |
+| **Verb** | The `name` of a command, namespaced (`guard`, `trillian`, in future `mode.set`). |
+| **Handler** | Engine/subsystem-side receiver of a verb (SPI bean). |
+| **Dispatcher** | Registry `verb → handler`, executes a command on the lane. |
 
-Grenze zu Nachbarkonzepten:
+Boundary to neighboring concepts:
 
-- **Recipe** — immutable für die Prozess-Lebensdauer. Seedet den Initial-State, mutiert danach nicht. Command ist der runtime-mutable Overlay darüber.
-- **Tool** — vom Modell aufgerufen, im LLM-Turn. Command ist Control-Plane, vom User/Skill/System, **außerhalb** des Turns.
-- **`action:` / User-Prompt** — löst einen Modell-Turn aus. Command nie.
-- **`PROCESS_PROGRESS/STATUS`** — flüchtiger Aktivitäts-Status („searching web…"), fadet. Ein Command ist ein *Eingang*, kein Status-Ausgang.
+- **Recipe** — immutable for the process lifetime. Seeds the initial state, does not mutate afterwards. A command is the runtime-mutable overlay above it.
+- **Tool** — called by the model, in the LLM turn. A command is control plane, from the user/skill/system, **outside** the turn.
+- **`action:` / user prompt** — triggers a model turn. A command never.
+- **`PROCESS_PROGRESS/STATUS`** — ephemeral activity status ("searching web…"), fades. A command is an *input*, not a status output.
 
 ---
 
 ## 2. Envelope
 
-Der Kern ist ein generischer Funktionsaufruf, bewusst ohne festes Vokabular:
+The core is a generic function call, deliberately without a fixed vocabulary:
 
 ```
 EngineCommand { name: "namespace.verb", args: Map<String,Object> }
 ```
 
-- **Namespaced Verben** verhindern Kollisionen zwischen Subsystemen, analog zur Tool-Benennung. Generische Verben sind flach (`guard`, `echo`, `ping`), engine-scoped Verben tragen den Engine-Namen — entweder als ganzes Verb (`trillian`) oder als Präfix (`<engine>.<verb>`), wenn eine Engine mehrere unabhängige Verben braucht.
-- **Result optional:** ein Command *darf* auf demselben Kanal ein Ergebnis liefern (`EngineCommandResult` → `ProcessCommandResponse` mit `outcome` + `message` + optionalem `value`). Nötig z.B. für Abfrage-Verben (`guard get`) und damit eine Skill-Sequenz weiß, ob ein Schritt fehlschlug.
+- **Namespaced verbs** prevent collisions between subsystems, analogous to tool naming. Generic verbs are flat (`guard`, `echo`, `ping`), engine-scoped verbs carry the engine name — either as the whole verb (`trillian`) or as a prefix (`<engine>.<verb>`) if an engine needs several independent verbs.
+- **Result optional:** a command *may* deliver a result on the same channel (`EngineCommandResult` → `ProcessCommandResponse` with `outcome` + `message` + optional `value`). Needed e.g. for query verbs (`guard get`) and so that a skill sequence knows whether a step failed.
 
-**Arg-Grammatik (v1).** Die `//`-Surface schickt den rohen Rest der Zeile als **einen** `text`-Argument — `EngineCommand.parse("guard status set phase review")` ergibt Verb `guard`, `args={text: "status set phase review"}`. Handler mit Subcommands (`guard`, `scratchpad`) parsen den Subcommand selbst aus `text`. Strukturierte `k=v`-Argumente sind eine spätere Erweiterung — bis dahin baut man mehrwertige Konfiguration über **mehrere Setter-Commands** (siehe `llm` unten in §9: `//llm temperature 0.2` + `//llm topP 0.9` statt eines Commands mit zwei Argumenten).
-
----
-
-## 3. Client-Surface: `//` vs `/`
-
-Zwei Slash-Ebenen, sauber getrennt:
-
-- **`//verb args`** = Pass-through an die Engine (roher Function-Call über den Command-Channel).
-- **`/verb`** = Client/REPL-Command, lokal vom Client-Dispatcher behandelt (Foot: `/share`, `/aa`, `/skill`, …), erreicht die Engine nie als Command.
-
-Merksatz: einfacher Slash = kuratierte Client-Commands, doppelter Slash = generisch an die Engine. In vance-foot zweigt `ChatInputService` die `//`-Eingabe ab, baut den `ProcessCommandRequest` und rendert die `ProcessCommandResponse`. Die Web-UI zieht dieselbe Surface nach.
+**Arg grammar (v1).** The `//` surface sends the raw rest of the line as **one** `text` argument — `EngineCommand.parse("guard status set phase review")` yields verb `guard`, `args={text: "status set phase review"}`. Handlers with subcommands (`guard`, `scratchpad`) parse the subcommand themselves from `text`. Structured `k=v` arguments are a later extension — until then multi-valued configuration is built via **several setter commands** (see `llm` below in §9: `//llm temperature 0.2` + `//llm topP 0.9` instead of one command with two arguments).
 
 ---
 
-## 4. Ein Funnel, viele Quellen
+## 3. Client surface: `//` vs `/`
 
-Alle Quellen erzeugen dasselbe `EngineCommand` → **ein** Dispatch:
+Two slash levels, cleanly separated:
 
-1. **User** via `//command` (gebaut).
-2. **Skill** activate/deactivate-Sequenzen (gebaut — siehe [skills](skills.md) §2a).
-3. *(geplant)* **LLM selbst** (Selbstmodifikation, „ich gehe in Planning Mode").
-4. *(geplant)* **Scheduler / Hook**.
+- **`//verb args`** = pass-through to the engine (raw function call via the command channel).
+- **`/verb`** = client/REPL command, handled locally by the client dispatcher (Foot: `/share`, `/aa`, `/skill`, …), never reaches the engine as a command.
+
+Mnemonic: single slash = curated client commands, double slash = generic to the engine. In vance-foot the `ChatInputService` branches off the `//` input, builds the `ProcessCommandRequest` and renders the `ProcessCommandResponse`. The web UI follows suit with the same surface.
 
 ---
 
-## 5. Dispatch-Kontrakt
+## 4. One funnel, many sources
 
-- **Registry `verb → handler`.** Jeder Handler ist eine Bean (`EngineCommandHandler`-SPI) mit `verb()` + `handle(process, command)`.
-- **Unbekanntes Verb = definiertes No-op + WARN**, nie Crash. Ein Command an eine Engine/ein System, das das Verb nicht kennt, ist folgenlos und geloggt.
-- **Lane-Semantik.** Ein Command mutiert einen laufenden Process → läuft **auf der Lane** (serialisiert über den `laneScheduler`), nie parallel zu einem Turn. Der Dispatcher bekommt einen **frisch geladenen** Process, damit er auf aktuellem State arbeitet.
-- **Lane-Opt-out für fremd-adressierte Verben.** Gemeint ist die Lane des **mutierten** Process. Ein Verb, das den adressierten Process gar nicht anfasst — reine Abfrage, oder Ziel ist ein *anderer* Process (der dann auf **seiner** Lane serialisiert) — meldet `EngineCommandHandler.runsOnLane() = false` und läuft direkt im WS-Handler. Ohne das wäre ein Diagnose-Verb genau dann blockiert, wenn der adressierte Turn hängt, und ein Stop würde hinter dem Turn warten, den er abbrechen soll. Die Dispatcher-Abfrage ist bewusst negativ formuliert (`bypassesLane(verb)`): nur ein **explizites** Opt-out eines bekannten Handlers überspringt die Serialisierung — unbekanntes Verb, fehlender Handler oder ein Test-Double mit Zero-Value landen auf der Lane.
-- **Batch-Atomizität.** Eine Skill-activate-Sequenz ist **eine Lane-Unit**, angewandt vor dem nächsten Turn — nicht über Turns verstreut.
+All sources produce the same `EngineCommand` → **one** dispatch:
 
-**Transport (Ist-Zustand).** Kein `SteerMessage`-Variant und kein Reuse von `ExternalCommand` (das rendern Engines in den Prompt — falsche Control-Plane-Semantik). Stattdessen ein **direkter Lane-Dispatch im WS-Handler**:
+1. **User** via `//command` (built).
+2. **Skill** activate/deactivate sequences (built — see [skills](skills.md) §2a).
+3. *(planned)* **The LLM itself** (self-modification, "I am going into planning mode").
+4. *(planned)* **Scheduler / hook**.
+
+---
+
+## 5. Dispatch contract
+
+- **Registry `verb → handler`.** Every handler is a bean (`EngineCommandHandler` SPI) with `verb()` + `handle(process, command)`.
+- **Unknown verb = defined no-op + WARN**, never a crash. A command to an engine/system that does not know the verb is without consequence and logged.
+- **Lane semantics.** A command mutates a running process → runs **on the lane** (serialized via the `laneScheduler`), never parallel to a turn. The dispatcher gets a **freshly loaded** process, so that it works on current state.
+- **Lane opt-out for foreign-addressed verbs.** What is meant is the lane of the **mutated** process. A verb that does not touch the addressed process at all — a pure query, or the target is *another* process (which then serializes on **its** lane) — reports `EngineCommandHandler.runsOnLane() = false` and runs directly in the WS handler. Without this, a diagnostic verb would be blocked exactly when the addressed turn hangs, and a stop would wait behind the turn it is supposed to abort. The dispatcher query is deliberately phrased negatively (`bypassesLane(verb)`): only an **explicit** opt-out of a known handler skips the serialization — an unknown verb, a missing handler or a test double with a zero value land on the lane.
+- **Batch atomicity.** A skill activate sequence is **one lane unit**, applied before the next turn — not scattered over turns.
+
+**Transport (actual state).** No `SteerMessage` variant and no reuse of `ExternalCommand` (engines render that into the prompt — wrong control-plane semantics). Instead a **direct lane dispatch in the WS handler**:
 
 ```
 Client  --PROCESS_COMMAND(ProcessCommandRequest{processId, command, text})-->  ProcessCommandHandler
@@ -81,92 +81,92 @@ Client  --PROCESS_COMMAND(ProcessCommandRequest{processId, command, text})-->  P
         --EngineCommandResult-->  ProcessCommandResponse{outcome, message, value}  --> Client
 ```
 
-Interaktive `//`-Commands brauchen keine Crash-Survival; die Lane-Serialisierung (das eigentliche Requirement) ist erfüllt, ein durabler Pending-Queue-Pfad ist aufgeschoben, bis eine durable Command-Quelle (Scheduler) ihn braucht.
+Interactive `//` commands need no crash survival; the lane serialization (the actual requirement) is met, a durable pending-queue path is deferred until a durable command source (scheduler) needs it.
 
-**Konvention: idempotente Setter, keine Imperative** (`mode.set(x)` statt `enterMode()`). Nur so sind Doppel-Ausführung und Cleanup wohldefiniert — Voraussetzung dafür, dass Skill-`deactivate:` auch nach *partieller* Aktivierung robust läuft.
+**Convention: idempotent setters, no imperatives** (`mode.set(x)` instead of `enterMode()`). Only this makes double execution and cleanup well-defined — a prerequisite for a skill `deactivate:` to run robustly even after *partial* activation.
 
 ---
 
-## 6. Permanente engine-agnostische Verben
+## 6. Permanent engine-agnostic verbs
 
-Zwei Diagnostik-Verben sind immer da (kein Engine-Opt-in), als Referenz-Implementierung des Kontrakts:
+Two diagnostic verbs are always there (no engine opt-in), as a reference implementation of the contract:
 
-| Verb | Wirkung | Handler |
+| Verb | Effect | Handler |
 |---|---|---|
-| `echo <text>` | antwortet mit demselben `text` als `message` | `SystemEchoCommandHandler` |
-| `ping` | antwortet `pong` | `PingCommandHandler` |
+| `echo <text>` | answers with the same `text` as `message` | `SystemEchoCommandHandler` |
+| `ping` | answers `pong` | `PingCommandHandler` |
 
-`//ping` → `pong`, `//echo hallo` → `hallo` — nützlich, um Command-Round-Trip von einem Client aus zu prüfen.
-
----
-
-## 7. Metriken
-
-`vance.engine.commands{verb, outcome}` — Counter pro Dispatch. Der `verb`-Tag wird **nur bei bekannten Verben** gesetzt (Kardinalität: unbekannte Verben aus Tippfehlern dürfen die Metrik nicht sprengen), `outcome` trägt festen Wortschatz (`ack`/`error`/`no_handler`).
+`//ping` → `pong`, `//echo hello` → `hello` — useful to check the command round trip from a client.
 
 ---
 
-## 8. Status-Feld (geplant)
+## 7. Metrics
 
-Verallgemeinerung von `ProcessMode` + `PROCESS_MODE_CHANGED` auf ein freies, **sticky** Status-Feld (Engine → Client), bewusst getrennt vom flüchtigen `PROCESS_PROGRESS/STATUS`:
+`vance.engine.commands{verb, outcome}` — a counter per dispatch. The `verb` tag is set **only for known verbs** (cardinality: unknown verbs from typos must not blow up the metric), `outcome` carries a fixed vocabulary (`ack`/`error`/`no_handler`).
 
-| | `PROCESS_PROGRESS/STATUS` | Status-Badge (geplant) |
+---
+
+## 8. Status field (planned)
+
+A generalization of `ProcessMode` + `PROCESS_MODE_CHANGED` into a free, **sticky** status field (engine → client), deliberately separate from the ephemeral `PROCESS_PROGRESS/STATUS`:
+
+| | `PROCESS_PROGRESS/STATUS` | Status badge (planned) |
 |--|--|--|
-| Bedeutung | „gerade Aktivität" | „in welchem Modus bin ich" |
-| Lifecycle | Event, fadet | sticky, bis Engine ihn ändert |
-| Persistenz | keine | auf dem Prozess-Doc |
+| Meaning | "current activity" | "which mode am I in" |
+| Lifecycle | event, fades | sticky, until the engine changes it |
+| Persistence | none | on the process doc |
 
-Geplant als kurzes, persistiertes `statusLabel`-Feld (Plain-Text, single line, harter Cap ~48 Zeichen), gesetzt über die ersten „echten" Verben `status.set(...)` / `status.clear()`, gepusht über das Live-Envelope. Noch **nicht** implementiert. Design-Historie: [planning/archive/engine-commands.md](../planning/archive/engine-commands.md) §3.
+Planned as a short, persisted `statusLabel` field (plain text, single line, hard cap ~48 characters), set via the first "real" verbs `status.set(...)` / `status.clear()`, pushed via the live envelope. **Not yet** implemented. Design history: [planning/archive/engine-commands.md](../planning/archive/engine-commands.md) §3.
 
 ---
 
-## 9. Verb-Vokabular (laufend)
+## 9. Verb vocabulary (ongoing)
 
-Der Channel verdrahtet **kein** festes Vokabular hart; konkrete Verben wachsen pro Bedarf:
+The channel hard-wires **no** fixed vocabulary; concrete verbs grow as needed:
 
-| Verb-Familie | Scope | Status | Referenz |
+| Verb family | Scope | State | Reference |
 |---|---|---|---|
-| `echo`, `ping` | generisch | ✅ gebaut | §6 |
-| `guard` (`script`/`inline`/`get`/`clear`/`status`) | generisch | ✅ gebaut | [shooty](shooty.md) §3 |
-| `llm` (`<param> <value>`/`<param> clear`/`get`) | generisch | ✅ gebaut | unten |
-| `thinking` (`<level>`/`get`/`clear`) | generisch (`runsOnLane=false`) | ✅ gebaut | unten |
-| `model` (`<spec>`/`get`/`clear`) | generisch (`runsOnLane=false`) | ✅ gebaut | unten |
-| `scratchpad` (`list`/`get <key>`/`delete <key>`/`block`) | generisch | ✅ gebaut | unten |
-| `trillian` (`info`/`queue`/`task`/`stop`/`continue`/`clear`) | engine-scoped (Trillian-Control) | ✅ gebaut | [trillian-engine](trillian-engine.md) §6a |
-| `zaphod` (`info`/`info <kopf>`) | engine-scoped (Zaphod-Diagnose, read-only, `runsOnLane=false`) | ✅ gebaut | [zaphod-engine](zaphod-engine.md) §15.5 |
-| `wowbagger` (`info`/`state`) | engine-scoped (Wowbagger-Run-Diagnose, read-only, `runsOnLane=false`) | ✅ gebaut | [wowbagger-engine](wowbagger-engine.md) §7 |
-| `status.set`/`status.clear` | generisch | geplant | §8 |
-| `mode.set`, Planning-Mode | generisch | geplant | — |
+| `echo`, `ping` | generic | ✅ built | §6 |
+| `guard` (`script`/`inline`/`get`/`clear`/`status`) | generic | ✅ built | [shooty](shooty.md) §3 |
+| `llm` (`<param> <value>`/`<param> clear`/`get`) | generic | ✅ built | below |
+| `thinking` (`<level>`/`get`/`clear`) | generic (`runsOnLane=false`) | ✅ built | below |
+| `model` (`<spec>`/`get`/`clear`) | generic (`runsOnLane=false`) | ✅ built | below |
+| `scratchpad` (`list`/`get <key>`/`delete <key>`/`block`) | generic | ✅ built | below |
+| `trillian` (`info`/`queue`/`task`/`stop`/`continue`/`clear`) | engine-scoped (Trillian control) | ✅ built | [trillian-engine](trillian-engine.md) §6a |
+| `zaphod` (`info`/`info <head>`) | engine-scoped (Zaphod diagnosis, read-only, `runsOnLane=false`) | ✅ built | [zaphod-engine](zaphod-engine.md) §15.5 |
+| `wowbagger` (`info`/`state`) | engine-scoped (Wowbagger run diagnosis, read-only, `runsOnLane=false`) | ✅ built | [wowbagger-engine](wowbagger-engine.md) §7 |
+| `status.set`/`status.clear` | generic | planned | §8 |
+| `mode.set`, planning mode | generic | planned | — |
 
-**`llm` / `thinking` / `model` — Runtime-Overlay über die Recipe-`engineParams`.** Alle drei Verben schreiben denselben Overlay: das Feld `engineParamOverrides` (Map) auf dem `ThinkProcessDocument`. `EngineChatFactory.effectiveParams(process)` merged diesen Overlay **vor** die spawn-statischen `engineParams` und wird pro Turn frisch von `applySamplingParams` / `readThinkingLevel` gelesen — Precedence: **Override > Recipe-Default > Option-Default**. Kein Respawn nötig; die Änderung greift ab dem nächsten Model-Call. Sub-Caller mit `lockSampling` (Judges, Validatoren) sind unberührt — die überspringen `applySamplingParams`.
+**`llm` / `thinking` / `model` — runtime overlay over the recipe `engineParams`.** All three verbs write the same overlay: the field `engineParamOverrides` (map) on the `ThinkProcessDocument`. `EngineChatFactory.effectiveParams(process)` merges this overlay **in front of** the spawn-static `engineParams` and is read fresh per turn by `applySamplingParams` / `readThinkingLevel` — precedence: **override > recipe default > option default**. No respawn needed; the change takes effect from the next model call. Sub-callers with `lockSampling` (judges, validators) are unaffected — they skip `applySamplingParams`.
 
-- **`llm`** überschreibt die Sampling-Knöpfe. Whitelist (case-insensitiv, canonical camelCase gespeichert): `temperature`, `topP`, `topK`, `maxTokens`, `seed`, `frequencyPenalty`, `presencePenalty`. `//llm temperature 0.2` setzt (typisiert: double/int/long, Nicht-Zahl → Fehler), `//llm topK clear` verwirft einen Key, `//llm get` (oder leer) listet die aktiven Overrides. Die Whitelist ist bewusst: **kein** `model` (der Weg dorthin ist `//model` mit Validierung) und **kein** `disableCache`. `stopSequences` (Liste) fehlt in v1, weil die v1-Arg-Grammatik den Rest als einen Text nimmt.
-- **`thinking`** ist der ergonomische Alias für den Key `thinking` mit `ThinkingLevel`-Validierung: `//thinking <level>` (`off`/`minimal`/`low`/`medium`/`high`), `//thinking get`, `//thinking clear`. Provider-seitiges Capability-Gating bleibt das Sicherheitsnetz: ein Modell ohne Thinking-Capability downgraded still auf `off`.
-- **`model`** wechselt das Modell des adressierten Prozesses (Model-Picker, [llm-resource-management](llm-resource-management.md) „Model-Picker"): `//model <spec>` nimmt `providerInstance:modelName` oder einen Alias, `ChatModelService.validate` prüft das **aufgelöste** Modell (Chat-Modell im Katalog, Provider-Instanz im Projekt konfiguriert, `chat.allowed-models`) und gespeichert wird der aufgelöste Spec — eine spätere Alias-Änderung verschiebt die Wahl nicht still. `//model get` (oder leer) und `//model clear` wie bei `thinking`. Jede Antwort trägt als `value` ein `ChatModelStateDto` (effektives Modell, Recipe-Modell, effektives Level, Recipe-Level `recipeThinking`, Override-Flags, ob das Modell Reasoning kann). Zeigt ein gespeicherter Override auf ein Modell, das sich nicht mehr auflösen lässt (Provider-Instanz entfernt), scheitert `//model get` nicht: `model` trägt dann den rohen Spec und `modelError` den Grund, damit der Picker den Override noch aufheben kann. Picker-Regel für das Level: bei einem Modell ohne Reasoning geht **kein** `//thinking` raus (das Level bleibt stehen), und wer das Level auf das Recipe-Level zurückstellt, schickt `//thinking clear` statt eines festen Werts. `ChatBehaviorBuilder.readModelSpec` liest über `effectiveParams`, also Override vor Recipe; **solange der Override gesetzt ist, verfallen die `fallbackModels` des Recipes** — wer ein Modell ausdrücklich wählt, soll dessen Ausfall sehen, nicht still auf ein anderes wechseln. Reichweite: nur dieser Prozess, gespawnte Worker behalten ihr Recipe-Modell; eine Engine, die ein zweites Modell per explizitem Spec fährt (`forSpec`), ist unberührt.
+- **`llm`** overrides the sampling knobs. Whitelist (case-insensitive, canonical camelCase stored): `temperature`, `topP`, `topK`, `maxTokens`, `seed`, `frequencyPenalty`, `presencePenalty`. `//llm temperature 0.2` sets (typed: double/int/long, non-number → error), `//llm topK clear` discards a key, `//llm get` (or empty) lists the active overrides. The whitelist is deliberate: **no** `model` (the path there is `//model` with validation) and **no** `disableCache`. `stopSequences` (list) is missing in v1, because the v1 arg grammar takes the rest as one text.
+- **`thinking`** is the ergonomic alias for the key `thinking` with `ThinkingLevel` validation: `//thinking <level>` (`off`/`minimal`/`low`/`medium`/`high`), `//thinking get`, `//thinking clear`. Provider-side capability gating remains the safety net: a model without thinking capability silently downgrades to `off`.
+- **`model`** switches the model of the addressed process (model picker, [llm-resource-management](llm-resource-management.md) "Model picker"): `//model <spec>` takes `providerInstance:modelName` or an alias, `ChatModelService.validate` checks the **resolved** model (chat model in the catalog, provider instance configured in the project, `chat.allowed-models`) and the resolved spec is stored — a later alias change does not silently shift the choice. `//model get` (or empty) and `//model clear` as with `thinking`. Every answer carries as `value` a `ChatModelStateDto` (effective model, recipe model, effective level, recipe level `recipeThinking`, override flags, whether the model can reason). If a stored override points to a model that can no longer be resolved (provider instance removed), `//model get` does not fail: `model` then carries the raw spec and `modelError` the reason, so that the picker can still lift the override. Picker rule for the level: for a model without reasoning **no** `//thinking` goes out (the level stays put), and whoever resets the level to the recipe level sends `//thinking clear` instead of a fixed value. `ChatBehaviorBuilder.readModelSpec` reads via `effectiveParams`, i.e. override before recipe; **as long as the override is set, the `fallbackModels` of the recipe lapse** — whoever explicitly chooses a model should see its failure, not silently switch to another. Reach: only this process, spawned workers keep their recipe model; an engine that runs a second model via an explicit spec (`forSpec`) is unaffected.
 
-`thinking` und `model` laufen **ohne Lane** (`runsOnLane=false`): der Picker fragt und setzt, während ein Turn läuft, und darf darauf nicht warten. Das ist sicher, weil der einzige Schreibzugriff ein atomares Einzelfeld-Update auf `engineParamOverrides` ist (es gibt keinen Full-Document-Save auf `ThinkProcessDocument`, der es überschreiben könnte) und die Engine das Modell beim Bau des nächsten Turn-Chats frisch liest.
+`thinking` and `model` run **without a lane** (`runsOnLane=false`): the picker asks and sets while a turn is running, and must not wait for it. This is safe because the only write access is an atomic single-field update on `engineParamOverrides` (there is no full-document save on `ThinkProcessDocument` that could overwrite it) and the engine reads the model fresh when building the chat of the next turn.
 
-Alle drei engine-agnostisch — greifen bei jeder Engine, die ihren Turn-Chat über `EngineChatFactory.forProcess` baut (Arthur, Eddie, Frankie, Ford, Marvin, Zaphod, Trillian, Jeltz, Agrajag, Slartibartfast-Phasen).
+All three engine-agnostic — they take effect with every engine that builds its turn chat via `EngineChatFactory.forProcess` (Arthur, Eddie, Frankie, Ford, Marvin, Zaphod, Trillian, Jeltz, Agrajag, Slartibartfast phases).
 
-**`scratchpad` — Einblick in die Notizen des laufenden Prozesses.** Die `scratchpad_*`-Tools schreiben und lesen nur *für die Engine*; dieses Verb gibt dem Menschen dieselbe Sicht:
+**`scratchpad` — insight into the notes of the running process.** The `scratchpad_*` tools write and read only *for the engine*; this verb gives the human the same view:
 
-- `//scratchpad list` (oder leer) — alle Slots mit ihrer Größe, ungekappt (im Gegensatz zum Prompt-Block).
-- `//scratchpad get <key>` — voller Inhalt eines Slots. Unbekannter Key ist `OK` mit `(not set)`, kein Fehler.
-- `//scratchpad delete <key>` (`del`/`rm`) — Slot fallen lassen (Tombstone via `ScratchpadService.delete`).
-- `//scratchpad block` — der gerenderte Prompt-Block **wortwörtlich**, also exakt was das Modell pro Turn sieht, inklusive Caps und Größen-Hinweisen. Diagnose-Pfad für [prompt-caching](prompt-caching.md) §5c.
+- `//scratchpad list` (or empty) — all slots with their size, uncapped (unlike the prompt block).
+- `//scratchpad get <key>` — full content of a slot. An unknown key is `OK` with `(not set)`, no error.
+- `//scratchpad delete <key>` (`del`/`rm`) — drop a slot (tombstone via `ScratchpadService.delete`).
+- `//scratchpad block` — the rendered prompt block **verbatim**, i.e. exactly what the model sees per turn, including caps and size hints. The diagnostic path for [prompt-caching](prompt-caching.md) §5c.
 
-**Kein `set`.** Der Scratchpad ist der private Notizblock der Engine, und der Kanal, um ihr etwas mitzuteilen, ist der Chat. `delete` ist die begründete Ausnahme: seit der Prompt-Block jeden Slot in *jeden* Turn legt, ist eine veraltete Notiz dauerhafte Kontext-Verschmutzung, die der Nutzer sonst nur durch Prozessende loswird.
+**No `set`.** The scratchpad is the engine's private notepad, and the channel to tell it something is the chat. `delete` is the justified exception: since the prompt block puts every slot into *every* turn, a stale note is lasting context pollution that the user can otherwise get rid of only by ending the process.
 
-**Scope-Grenze:** das Verb trifft den adressierten Prozess. Notizen eines geschlossenen Prozesses oder eines Worker-Prozesses sind hier nicht erreichbar — dieselbe Grenze wie der Prompt-Block (siehe `planning/archive/scratchpad-review.md` §7).
+**Scope boundary:** the verb hits the addressed process. Notes of a closed process or a worker process are not reachable here — the same boundary as the prompt block (see `planning/archive/scratchpad-review.md` §7).
 
 ---
 
-## 10. Anker (Ist-Code)
+## 10. Anchors (actual code)
 
-- Envelope + Dispatch: `vance-brain/.../command/{EngineCommand, EngineCommandDispatcher, EngineCommandHandler, EngineCommandResult}`.
-- Permanente Verben: `vance-brain/.../command/{SystemEchoCommandHandler, PingCommandHandler}`.
-- Generische Runtime-Param-Overrides: `vance-brain/.../command/{LlmCommandHandler, ThinkingCommandHandler, ModelCommandHandler}` + `vance-brain/.../ai/ChatModelService` (Auswahl, Validierung, Zustand) + Overlay-Feld `ThinkProcessDocument.engineParamOverrides` + atomarer Setter `ThinkProcessService.setEngineParamOverride` + Merge/Precedence in `EngineChatFactory.effectiveParams` (konsumiert von `applySamplingParams` + `readThinkingLevel`).
-- Scratchpad-Einblick: `vance-brain/.../command/ScratchpadCommandHandler` (liest `ScratchpadService`, rendert für `block` denselben `ScratchpadPromptBlock` wie der Prompt-Pfad).
+- Envelope + dispatch: `vance-brain/.../command/{EngineCommand, EngineCommandDispatcher, EngineCommandHandler, EngineCommandResult}`.
+- Permanent verbs: `vance-brain/.../command/{SystemEchoCommandHandler, PingCommandHandler}`.
+- Generic runtime param overrides: `vance-brain/.../command/{LlmCommandHandler, ThinkingCommandHandler, ModelCommandHandler}` + `vance-brain/.../ai/ChatModelService` (selection, validation, state) + overlay field `ThinkProcessDocument.engineParamOverrides` + atomic setter `ThinkProcessService.setEngineParamOverride` + merge/precedence in `EngineChatFactory.effectiveParams` (consumed by `applySamplingParams` + `readThinkingLevel`).
+- Scratchpad insight: `vance-brain/.../command/ScratchpadCommandHandler` (reads `ScratchpadService`, renders for `block` the same `ScratchpadPromptBlock` as the prompt path).
 - Transport: `vance-api/.../command/{ProcessCommandRequest, ProcessCommandResponse, EngineCommandOutcome}`, `MessageType.PROCESS_COMMAND`, `vance-brain/.../ws/handlers/ProcessCommandHandler`.
-- Client-Surface: vance-foot `ChatInputService` (`//verb`-Branch + Render).
-- Design-Historie & aufgeschobene Entscheidungen: [planning/archive/engine-commands.md](../planning/archive/engine-commands.md).
+- Client surface: vance-foot `ChatInputService` (`//verb` branch + render).
+- Design history & deferred decisions: [planning/archive/engine-commands.md](../planning/archive/engine-commands.md).
