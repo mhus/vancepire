@@ -201,7 +201,7 @@ WebSocket ist der Leitkanal des Backends — `vance-foot` (CLI v2) ist WS-only u
 - *Weitere REST-Endpunkte für Editoren werden bei Bedarf nachgezogen, jeweils mit DTOs in `vance-api`.*
 
 **WebSocket (Brain ↔ Chat-Editor):**
-Vollständige Frame-Liste in `specification/websocket-protokoll.md` §6. Der Chat-Editor verwendet eine bewusst eingeschränkte Untermenge — siehe §10.
+Vollständige Frame-Liste in `specification/websocket-protocol.md` §6. Der Chat-Editor verwendet eine bewusst eingeschränkte Untermenge — siehe §10.
 
 ## 5. Authentifizierung
 
@@ -241,7 +241,7 @@ Kein Request-Body und damit kein `RefreshTokenRequest` — der Endpoint identifi
 
 Der Chat-Editor lebt in zwei klar getrennten Modi. **Picker-Mode** (URL ohne `sessionId`) zeigt eine Auswahl aus eigenen und Projekt-Sessions, ohne dass eine WS-Connection an eine Session gebunden ist. **Live-Mode** (URL mit `sessionId`) bindet die WS-Connection an genau eine Session und streamt Chat. Der Wechsel passiert per Routing innerhalb desselben HTML-Entries.
 
-Begründung für die Sub-Page-Trennung: vor dem Bind muss die Picker-Liste mit `bound`-Flags (siehe `websocket-protokoll.md` §5.1) sichtbar sein, damit der User eine besetzte Session erkennt, ohne erst einen Resume-Versuch mit 409 zu kassieren. Außerdem ist die Picker-URL bookmarkbar als Einstieg, und Deep-Links auf eine konkrete Session als zweite Form.
+Begründung für die Sub-Page-Trennung: vor dem Bind muss die Picker-Liste mit `bound`-Flags (siehe `websocket-protocol.md` §5.1) sichtbar sein, damit der User eine besetzte Session erkennt, ohne erst einen Resume-Versuch mit 409 zu kassieren. Außerdem ist die Picker-URL bookmarkbar als Einstieg, und Deep-Links auf eine konkrete Session als zweite Form.
 
 ### 6.1 Persistenz im Browser
 
@@ -318,9 +318,9 @@ Die Web-UI rendert **zwei voneinander getrennte Datenquellen** im Chat-Editor:
 
 History und Live-Stream dürfen sich beim Übergang nicht überlappen: `chat-message-appended`-Frames, deren Message-ID schon in der geladenen History steht, werden vom Client deduped (ID-Match). Optimistische Stream-Chunks, die zu einer noch nicht vorhandenen Message gehören, werden gepuffert und beim ersten `chat-message-appended` ersetzt.
 
-**Rohe Gedanken ("Gedanken").** Bei Reasoning-Modellen (Qwen3, DeepSeek-R1, GPT-OSS) streamt der Live-Kanal während des Turns die rohe Denk-Narration mit; beim `chat-message-appended` wird der Chunk durch den finalen `content` (aus dem Action-`message`) ersetzt und die Narration verschwände sonst. Damit die Gedanken nachlesbar bleiben, kapselt das Backend die **rohe Narration verbatim** (ungefiltert, inkl. `<think>`-Markup) und persistiert sie separat als `thinking`-Feld (siehe [llm-resource-management](llm-resource-management.md) §4.1 und [websocket-protokoll](websocket-protokoll.md) §6) — verfügbar sowohl auf dem History-`ChatMessageDto` als auch auf `ChatMessageAppendedData`. `<MessageBubble>` rendert `thinking` (wenn nicht leer) als aufklappbaren, per Default eingeklappten "Gedanken"-Bereich unter dem Antworttext (natives `<details>`), **verbatim** (kein Markdown-Render, damit `<think>`-Markup nicht vom Sanitizer geschluckt wird). Antworten ohne gestreamten Freitext (z.B. reiner Action-Call) liefern kein `thinking` → kein Bereich.
+**Rohe Gedanken ("Gedanken").** Bei Reasoning-Modellen (Qwen3, DeepSeek-R1, GPT-OSS) streamt der Live-Kanal während des Turns die rohe Denk-Narration mit; beim `chat-message-appended` wird der Chunk durch den finalen `content` (aus dem Action-`message`) ersetzt und die Narration verschwände sonst. Damit die Gedanken nachlesbar bleiben, kapselt das Backend die **rohe Narration verbatim** (ungefiltert, inkl. `<think>`-Markup) und persistiert sie separat als `thinking`-Feld (siehe [llm-resource-management](llm-resource-management.md) §4.1 und [websocket-protocol](websocket-protocol.md) §6) — verfügbar sowohl auf dem History-`ChatMessageDto` als auch auf `ChatMessageAppendedData`. `<MessageBubble>` rendert `thinking` (wenn nicht leer) als aufklappbaren, per Default eingeklappten "Gedanken"-Bereich unter dem Antworttext (natives `<details>`), **verbatim** (kein Markdown-Render, damit `<think>`-Markup nicht vom Sanitizer geschluckt wird). Antworten ohne gestreamten Freitext (z.B. reiner Action-Call) liefern kein `thinking` → kein Bereich.
 
-**Neuer REST-Endpoint** (in `vance-brain` zu implementieren, Spec wandert dann in `websocket-protokoll.md` §0 oder eine eigene `rest-protokoll.md`):
+**Neuer REST-Endpoint** (in `vance-brain` zu implementieren, Spec wandert dann in `websocket-protocol.md` §0 oder eine eigene `rest-protokoll.md`):
 
 - `GET /brain/{tenant}/sessions/{sessionId}/messages?limit=200&before=<messageId>` — Page durch Chat-History rückwärts, neueste zuerst. Auth: JWT Bearer wie alle REST-Endpoints. Antwort: `List<ChatMessageDto>` (neues DTO in `vance-api` mit `@GenerateTypeScript("chat")`). Felder: `messageId`, `processId`, `role` (`user`/`assistant`/`system`/`tool`), `content`, `createdAt`, optional `thinking` (rohe Gedanken-Narration, verbatim — siehe oben), optional `toolCallId`/`toolName` für Tool-Bubbles.
 
@@ -352,7 +352,7 @@ User-Eingabe ohne `/` geht direkt als `process-steer` an den aktiven Think-Proce
 Zwei feste Buttons: **▶ Senden** und **⏸ Pause/Stop**. Der Send-Button ist nur
 bei leerer Eingabe, laufendem lokalem Send/Upload oder fehlender Session
 gesperrt — **ein laufender Engine-Turn sperrt ihn nicht** (der
-`process-steer`-Ack ist persist-gebunden, siehe [websocket-protokoll §6](websocket-protokoll.md)).
+`process-steer`-Ack ist persist-gebunden, siehe [websocket-protocol §6](websocket-protocol.md)).
 
 Der Stop-Button ist **jederzeit sichtbar und feuerbar**, zusätzlich über `Esc`
 (im Composer-Fokus; das Input-History-Overlay beansprucht Esc zuerst, solange
@@ -818,7 +818,7 @@ export async function ensureAuthenticated(): Promise<void> {
 
 ## 10. WebSocket-Frames im Chat-Editor
 
-`specification/websocket-protokoll.md` §6 ist die Quellspec; die Web-UI verwendet die folgenden bereits existierenden Frames, ohne neue Top-Level-Typen einzuführen:
+`specification/websocket-protocol.md` §6 ist die Quellspec; die Web-UI verwendet die folgenden bereits existierenden Frames, ohne neue Top-Level-Typen einzuführen:
 
 | Wer | Frame | Zweck im Chat-Editor |
 |---|---|---|
@@ -831,7 +831,7 @@ export async function ensureAuthenticated(): Promise<void> {
 | Server → Client | `chat-message-appended` | Persist-Commit; ersetzt optimistische Chunks |
 | Server → Client | `process-progress` | Side-Channel-Updates (`metrics` / `plan` / `status`) — Right-Panel, nicht Chat-Stream |
 | Server → Client | `inbox-item-added`, `inbox-item-updated` | Optional, falls Chat-Editor einen Inbox-Badge in der Topbar zeigt |
-| Server → Client | `error` | Bind-Fehler (siehe `websocket-protokoll.md` §5.1) und Frame-spezifische Errors |
+| Server → Client | `error` | Bind-Fehler (siehe `websocket-protocol.md` §5.1) und Frame-spezifische Errors |
 
 **Web-Clients verwenden `client-tool-register` / `client-tool-invoke` / `client-tool-result` nicht** — Workspace-Tools sind CLI-/Desktop-Konzern.
 
@@ -853,6 +853,6 @@ Diese Punkte sind bewusst aus v1 entfernt. Wenn ein Bedarf entsteht, wird hier e
 - `nimbus-wb/client_world/` — pnpm-Workspace, Multi-Entry-Pattern, `tailwind.config.js`, `vite.config.ts`
 - `nimbus-wb/server/world-shared/pom.xml` — Plugin-Konfiguration als Vorlage
 - `vance/plugins/generate-java-to-ts-maven-plugin/` — der Generator selbst
-- `specification/websocket-protokoll.md` — bestehende WS-Frames
-- `specification/architektur-scopes-clients.md` — Scope-Hierarchie und Client-Modell
+- `specification/websocket-protocol.md` — bestehende WS-Frames
+- `specification/architecture-scopes-clients.md` — Scope-Hierarchie und Client-Modell
 - `CLAUDE.md` — wird ergänzt um Web-UI-Modul-Struktur und Dependency-Regeln

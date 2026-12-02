@@ -2,7 +2,7 @@
 
 > Definiert das Status-Set für Sessions und Engines (Think-Processes), die typed Lifecycle-Properties einer Session, das Suspend/Archive/Close-Verhalten je nach Auslöser, Auto-Restart und Manual-Resume nach forced Suspends, sowie die User-facing Metadaten (Title/Icon/Color/Tags/Pin) und die Such-Infrastruktur, die Sessions als langlebige Knowledge-Container tragbar machen.
 >
-> Diese Spec konsolidiert die bislang verteilten Aussagen aus [architektur-scopes-clients §2](architektur-scopes-clients.md), [execution-und-persistenz §3 + §5](execution-und-persistenz.md) und [think-engines §3 + §5 + §6](think-engines.md). Wo dort etwas widerspricht (insbesondere die pauschale Suspend-Kaskade, die Vermischung von Logout mit Session-Close, die zwei-Modi-Sicht Interactive/Autonomous, sowie die ursprüngliche "Sessions werden bald gelöscht"-Annahme), gilt **diese Datei**.
+> Diese Spec konsolidiert die bislang verteilten Aussagen aus [architecture-scopes-clients §2](architecture-scopes-clients.md), [execution-and-persistence §3 + §5](execution-and-persistence.md) und [think-engines §3 + §5 + §6](think-engines.md). Wo dort etwas widerspricht (insbesondere die pauschale Suspend-Kaskade, die Vermischung von Logout mit Session-Close, die zwei-Modi-Sicht Interactive/Autonomous, sowie die ursprüngliche "Sessions werden bald gelöscht"-Annahme), gilt **diese Datei**.
 
 ---
 
@@ -782,8 +782,8 @@ Details der Web-UI in [web-ui.md](web-ui.md).
 
 ## 17. Bezug zu anderen Specs
 
-- [architektur-scopes-clients §2](architektur-scopes-clients.md) — Session-Grundmodell, Client-Bindung. Die dortige Zwei-Typen-Tabelle (Interactive/Autonomous) ist überholt; das primäre Differenzierungs-Merkmal sind die Lifecycle-Properties (§5), gespeist aus dem Profile (§6).
-- [execution-und-persistenz §3 + §5](execution-und-persistenz.md) — Pod-Lease, Pod-Shutdown, Command-Routing. Mechanik gilt unverändert.
+- [architecture-scopes-clients §2](architecture-scopes-clients.md) — Session-Grundmodell, Client-Bindung. Die dortige Zwei-Typen-Tabelle (Interactive/Autonomous) ist überholt; das primäre Differenzierungs-Merkmal sind die Lifecycle-Properties (§5), gespeist aus dem Profile (§6).
+- [execution-and-persistence §3 + §5](execution-and-persistence.md) — Pod-Lease, Pod-Shutdown, Command-Routing. Mechanik gilt unverändert.
 - [recipes.md §6a](recipes.md) — Profile-Block-Schema, in dem die Lifecycle-Defaults sitzen.
 - [think-engines §3](think-engines.md) — Lifecycle-Methoden-Tabelle. Inklusive `pause(process, ctx)`.
 - [think-engines §5](think-engines.md) — Engine-Status-Tabelle.

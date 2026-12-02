@@ -189,7 +189,7 @@ the user's content").
 
 ## 6. WS-Channel: Frames + Endpoints
 
-Drei neue Message-Types (siehe `specification/websocket-protokoll.md`):
+Drei neue Message-Types (siehe `specification/websocket-protocol.md`):
 
 - **`session-roster`** (Server-Push) — payload `SessionRosterData`
   `{ sessionId, participants: [{ editorId, userId, displayName }] }`.
@@ -293,12 +293,12 @@ Owner-owned, aber das UI-PUT soll nicht spammen.
 
 ## 10. Schnittstellen zu anderen Specs
 
-- `specification/architektur-scopes-clients.md` — Scope-Hierarchie
+- `specification/architecture-scopes-clients.md` — Scope-Hierarchie
   unverändert; Multi-User ist eine Session-Property, keine neue
   Scope-Ebene.
 - `specification/session-lifecycle.md` — Bind-Holder-Eskalation +
   Multi-User-Heartbeat-Logik überschreibt die single-binding-Annahme.
-- `specification/websocket-protokoll.md` — neue MessageTypes
+- `specification/websocket-protocol.md` — neue MessageTypes
   `session-roster`, `session-who` und zusätzliche Chat-DTO-Felder.
 - `specification/documents-channel.md` — Presence-Mechanik
   (Redis-HASH + Pub/Sub) wird **nicht** wiederverwendet (v1

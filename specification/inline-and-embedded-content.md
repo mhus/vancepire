@@ -30,7 +30,7 @@ Beide Channels landen in der Web-UI bei **demselben Renderer pro Kind**. Der Ren
 - Inhaltliche Schemata pro `kind` — die liegen in den jeweiligen `doc-kind-*`-Specs (`doc-kind-mindmap`, `doc-kind-sheet`, …).
 - Speicherung von Documents im Store — siehe die doc-kind-Specs.
 - Multimodal-Upstream zur LLM (wie ein Bild als Pixel an Vision-Modelle geht) — siehe `llm-resource-management.md` Erweiterung Multimodal (separater Spec-Punkt).
-- WebSocket-Wire-Format der Chat-Message — siehe `client-protokoll-erweiterbarkeit.md`. Inline-/Embedded-Content lebt **innerhalb** des Message-Body-Markdowns; das Protokoll braucht keine Anpassung.
+- WebSocket-Wire-Format der Chat-Message — siehe `client-protocol-extensibility.md`. Inline-/Embedded-Content lebt **innerhalb** des Message-Body-Markdowns; das Protokoll braucht keine Anpassung.
 
 ---
 

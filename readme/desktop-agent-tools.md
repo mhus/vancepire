@@ -100,7 +100,7 @@ Planungshistorie: `planning/archive/desktop-agent-tools.md` (Stufe 1+2 umgesetzt
   bewusst **read-only** (`toolsEnabled.get()`), der Schreibpfad liegt im
   Shell-Preload.
 
-- **Zwei Provider auf einer Verbindung:** Der erste Live-Turn zeigte „keine client_*-Tools“, obwohl die Registrierung im Brain-Log ankam — die Web-UI registriert ihre UI-State-Tools (`location_get`, `source: "chat"`) 16 ms nach unseren 14 Agent-Tools über denselben Socket, und der Server ersetzte die Liste komplett (Einzelsender-Annahme). Fix: `ClientToolRegistry.register` ersetzt pro `source`-Gruppe; unsere Specs tragen `source: "desktop"`. Siehe `websocket-protokoll.md` §Client-Tool-Register.
+- **Zwei Provider auf einer Verbindung:** Der erste Live-Turn zeigte „keine client_*-Tools“, obwohl die Registrierung im Brain-Log ankam — die Web-UI registriert ihre UI-State-Tools (`location_get`, `source: "chat"`) 16 ms nach unseren 14 Agent-Tools über denselben Socket, und der Server ersetzte die Liste komplett (Einzelsender-Annahme). Fix: `ClientToolRegistry.register` ersetzt pro `source`-Gruppe; unsere Specs tragen `source: "desktop"`. Siehe `websocket-protocol.md` §Client-Tool-Register.
 
 - **Fremd-Antwort-Rennen am Invoke:** Nach dem Registry-Fix lief der nächste Live-Turn
 auf „Unknown client tool“ — jeder Client-Tool-Service der Face (chat/cortex/inbox/Desktop)

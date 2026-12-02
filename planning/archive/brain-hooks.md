@@ -597,6 +597,6 @@ Kurzform, Hook-basiert ist die programmierbare Langform.
 - `specification/settings-system.md` — Cascade-Mechanik, in die
   `vance.hooks.*` einsortiert wird
 - `specification/recipes.md` §6 — `params`-Block, in den `hooks` einzieht
-- `specification/architektur-scopes-clients.md` — Foot-Affinität, Basis
+- `specification/architecture-scopes-clients.md` — Foot-Affinität, Basis
   für `FOOT_SHELL`-Hooks
 - `instructions/_todo.md` — TODO „hooks im foot/brain?"

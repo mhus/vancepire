@@ -2,7 +2,7 @@
 
 > Live-Status für den User während Engines arbeiten. **Eine** Message-Klasse `PROCESS_PROGRESS` mit drei Payload-Varianten, getrennt vom autoritativen Chat-Stream. Flüchtig, nicht in Conversation-History.
 >
-> Ergänzung zu: [client-protokoll-erweiterbarkeit](client-protokoll-erweiterbarkeit.md) | [websocket-protokoll](websocket-protokoll.md) | [arthur-engine](arthur-engine.md) | [eddie-engine](eddie-engine.md)
+> Ergänzung zu: [client-protocol-extensibility](client-protocol-extensibility.md) | [websocket-protocol](websocket-protocol.md) | [arthur-engine](arthur-engine.md) | [eddie-engine](eddie-engine.md)
 
 ---
 

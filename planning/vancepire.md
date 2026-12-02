@@ -738,7 +738,7 @@ es eine Erkenntnis zu Loops, Prompts, Tools oder Memory festhält.
 | Quelle | Aktion |
 |---|---|
 | `specification/` (178) | 118 behalten (§8.1), 60 raus |
-| `specification/` oberste Ebene | behalten: `README`, `java-cli-modulstruktur`, `addon-system`, `document-change-events`, `engine-message-routing`, `execution-und-persistenz`, `multi-user-sessions`, `schema-migration`, `model-catalog-sync`, `session-groups`; Rest raus |
+| `specification/` oberste Ebene | behalten: `README`, `java-cli-module-structure`, `addon-system`, `document-change-events`, `engine-message-routing`, `execution-and-persistence`, `multi-user-sessions`, `schema-migration`, `model-catalog-sync`, `session-groups`; Rest raus |
 | `specification/reference/` | prüfen: Analysen fremder Tools und Chat-Transkripte; nur Eigenes und Zitierfähiges |
 | `specification/deprecated/` | raus |
 | `planning/archive/` (305 Einträge) | nach der Regel auswählen; Engine-, Prompt-, Tool-, Memory-, Benchmark- und Messdokumente im Zweifel behalten |
@@ -768,7 +768,7 @@ per Skript und werden nicht aus `vance-docs` übernommen.
 
 ### 8.1 Behaltene Specs aus `specification/`
 
-**Grundlagen:** `vision`, `architektur-scopes-clients`, `project-lifecycle`,
+**Grundlagen:** `vision`, `architecture-scopes-clients`, `project-lifecycle`,
 `settings-system`, `vault-access`, `permission-system`, `password-security`,
 `help-system`
 
@@ -790,16 +790,16 @@ per Skript und werden nicht aus `vance-docs` übernommen.
 `mcp-tool-routing`, `work-target`, `foot-sandbox`, `foot-tool-packs`,
 `foot-remote-control`, `desktop-agent-tools`, `script-engine`,
 `script-document-api`, `agent-toolbox`, `zarniwoop-service`,
-`integrationen-externe-systeme`, `homes`, `lease-system`, `mcp-server`,
+`integrations-external-systems`, `homes`, `lease-system`, `mcp-server`,
 `mcp-project-access`, `integration-tokens`, `fenchurch-service`,
 `hotblack-service`, `image-manipulation`, `voice-mode`
 
 **Workflows und Auslöser:** `workflows`, `scheduler`, `execution-modes-trigger`,
 `trigger-actions`, `events`, `ursahooks`
 
-**Kanäle und Nutzerinteraktion:** `websocket-protokoll`, `live-ws`,
+**Kanäle und Nutzerinteraktion:** `websocket-protocol`, `live-ws`,
 `documents-channel`, `signals-channel`, `user-progress-channel`,
-`user-notification-channel`, `client-protokoll-erweiterbarkeit`,
+`user-notification-channel`, `client-protocol-extensibility`,
 `user-interaction`, `maximegalon-system`, `runs-view`, `megadodo-system`
 
 **Dokumente und Web:** `document-refs`, `document-versioning`, `document-lock`,

@@ -1,7 +1,7 @@
 # Vancetope — WebSocket Protocol
 
 > Chat frame wire format (`WebSocketEnvelope`) between local clients (CLI, desktop, mobile) and the Vancetope brain. **This document describes only the inner frame** — the outer multi-channel envelope, the endpoint topology and cross-pod routing live in [live-ws](live-ws.md). Frames as described here are the `payload` field of the `LiveEnvelope` with `channel="session"`.
-> See also: [live-ws](live-ws.md) (multi-channel wrapper, endpoints, cross-pod tunnel), [architektur-scopes-clients](architektur-scopes-clients.md) (sessions, client model), [client-protokoll-erweiterbarkeit](client-protokoll-erweiterbarkeit.md) (external clients, robot, MCP), [java-cli-modulstruktur](java-cli-modulstruktur.md) §2.1 (where the message classes live), identity-credentials (accounts, OAuth2 → JWT).
+> See also: [live-ws](live-ws.md) (multi-channel wrapper, endpoints, cross-pod tunnel), [architecture-scopes-clients](architecture-scopes-clients.md) (sessions, client model), [client-protocol-extensibility](client-protocol-extensibility.md) (external clients, robot, MCP), [java-cli-module-structure](java-cli-module-structure.md) §2.1 (where the message classes live), identity-credentials (accounts, OAuth2 → JWT).
 > Status: v1 in production (the live-WS refactor of 06/2026 wraps the format described here in the `LiveEnvelope.session` channel — the inner frame stays unchanged).
 
 ---
@@ -14,7 +14,7 @@
 - Default URL: `ws://host:port/brain/{tenant}/ws` or `wss://...` in production. The tenant is in the path so that the AccessFilter can cross-check path tenant against JWT tenant.
 - Encoding: UTF-8
 - Every frame on this endpoint is a [`LiveEnvelope`](live-ws.md) `{channel, sessionId, payload}`; everything described below in this document is the shape of the **`payload`** field for `channel="session"`.
-- A WebSocket connection can be bound to at most one session; the binding happens explicitly via `session-create` / `session-resume` after the handshake (see [architektur-scopes-clients](architektur-scopes-clients.md) §2). A session has at most 1 active connection **per user** — with `SessionDocument.allowMultipleClients=true`, connections of different users coexist in the same roster (see [multi-user-sessions](multi-user-sessions.md)). The Mongo bind stays single-binding; secondary participants live only in the in-memory `SessionConnectionRegistry`.
+- A WebSocket connection can be bound to at most one session; the binding happens explicitly via `session-create` / `session-resume` after the handshake (see [architecture-scopes-clients](architecture-scopes-clients.md) §2). A session has at most 1 active connection **per user** — with `SessionDocument.allowMultipleClients=true`, connections of different users coexist in the same roster (see [multi-user-sessions](multi-user-sessions.md)). The Mongo bind stays single-binding; secondary participants live only in the in-memory `SessionConnectionRegistry`.
 
 ### Naming convention
 
@@ -91,7 +91,7 @@ Headers and query parameters are equivalent — browser clients cannot put custo
 
 **`X-Vancetope-Client-Context` — platform info for exec-capable clients.** CLI clients (`vance-foot`) put a JSON-serialized `de.mhus.vance.api.ws.ClientContext` (`os` / `arch` / `shell` / `cwd` / `sandboxEnabled` / `timezone`) on this header during the upgrade. The server parses it into the `ConnectionContext` (handshake-final, like the identity); a missing or broken value is ignored and **never** aborts the handshake. Purpose: engines use it to inject a dynamic `## Environment` system block for turns with a bound client connection, so that the LLM produces its `client_exec_run`/`client_file_*` calls in the right command dialect (POSIX `sh` vs. Windows `cmd.exe`) instead of assuming bash. **Ephemeral, not a setting** — the info is per connection, changes per start (cwd, sandbox toggle) and is absent in headless turns; the persistent `display.timezone` setting stays the source of truth for the date, the `timezone` field here is only carried along (unused in v1). Browsers cannot set the header — the desktop app (facelift) delivers the same context as a URL-encoded JSON query parameter `?clientContext=`, parsed identically on the server side (see [desktop-agent-tools](desktop-agent-tools.md) §7). A plain browser tab sends neither — it does not drive `client_exec_run`.
 
-**Profile is an open string, not an enum.** The server checks only the shape. Identity is not validated — what happens with an unknown profile name is decided solely by the recipe resolver. The canonical values are maintained in `de.mhus.vance.api.ws.Profiles` as string constants; for the full form and extensibility see [client-protokoll-erweiterbarkeit](client-protokoll-erweiterbarkeit.md) §2.1a.
+**Profile is an open string, not an enum.** The server checks only the shape. Identity is not validated — what happens with an unknown profile name is decided solely by the recipe resolver. The canonical values are maintained in `de.mhus.vance.api.ws.Profiles` as string constants; for the full form and extensibility see [client-protocol-extensibility](client-protocol-extensibility.md) §2.1a.
 
 **Canonical values:**
 
@@ -376,7 +376,7 @@ Will be specified in later revisions of this document as soon as the respective 
 - **Session switch:** `session-switch-project`, `session-switch-engine`
 - **Approval flow:** `approval-request`, `approval-decision` (separate from the inbox path)
 
-The corresponding message classes are implemented in the module `vance-api` (package `de.mhus.vance.api.ws`) as POJOs with Jackson annotations, typed IDs (`SessionId`, `ThinkProcessId` etc.) and JSpecify `@Nullable` marking where fields may be absent. See [java-cli-modulstruktur](java-cli-modulstruktur.md) §2.1.
+The corresponding message classes are implemented in the module `vance-api` (package `de.mhus.vance.api.ws`) as POJOs with Jackson annotations, typed IDs (`SessionId`, `ThinkProcessId` etc.) and JSpecify `@Nullable` marking where fields may be absent. See [java-cli-module-structure](java-cli-module-structure.md) §2.1.
 
 **Removed from the outlook** (implemented today): streaming (`chat-message-stream-chunk` + `chat-message-appended`), user steering (`process-steer`), tool round trips (`client-tool-*`), live progress (`process-progress`).
 
@@ -390,4 +390,4 @@ In the `welcome` message the client checks whether `protocolVersion` matches the
 
 ---
 
-*See also: [architektur-scopes-clients](architektur-scopes-clients.md) | [client-protokoll-erweiterbarkeit](client-protokoll-erweiterbarkeit.md) | [java-cli-modulstruktur](java-cli-modulstruktur.md) | identity-credentials*
+*See also: [architecture-scopes-clients](architecture-scopes-clients.md) | [client-protocol-extensibility](client-protocol-extensibility.md) | [java-cli-module-structure](java-cli-module-structure.md) | identity-credentials*

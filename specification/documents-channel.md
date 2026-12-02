@@ -119,7 +119,7 @@ Reichweite.
 Komplementär zum Live-Push auf der documents-channel feuert
 `DocumentInvalidationEmitter`
 bei jedem `doc_*`-Tool-Schreibvorgang ein
-[`DOCUMENT_INVALIDATE`](websocket-protokoll.md#6-type-catalog-current)-Frame
+[`DOCUMENT_INVALIDATE`](websocket-protocol.md#6-type-catalog-current)-Frame
 auf der **Chat-WS** (Session-Channel) der initiierenden Session.
 
 Zweck: das `documents.changed`-Fan-Out braucht Redis Pub/Sub für Cross-Pod

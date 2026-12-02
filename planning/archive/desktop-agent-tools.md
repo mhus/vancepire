@@ -22,8 +22,8 @@
 >
 > Siehe auch: foot-sandbox |
 > work-target |
-> websocket-protokoll |
-> client-protokoll-erweiterbarkeit |
+> websocket-protocol |
+> client-protocol-extensibility |
 > recipes §6a |
 > settings-system |
 > vance-facelift |
@@ -116,7 +116,7 @@ Regeln:
 - **Kanonische Konstante** `Profiles.DESKTOP` in `vance-api`
   (`de.mhus.vance.api.ws.Profiles`), neben `FOOT`/`WEB`/`MOBILE`/
   `DAEMON`. Wire-Default bleibt `web` — bestehende Clients ändern nichts.
-- **Session-Bindung gilt ungeändert** (client-protokoll-erweiterbarkeit
+- **Session-Bindung gilt ungeändert** (client-protocol-extensibility
   §2.1a): Eine im Desktop angelegte Session trägt `profile=desktop` fest;
   ein Resume aus `foot` (oder vom iPad aus als `web`) scheitert mit
   `409 Profile Mismatch`. Das ist gewollt — Recipes lösen Tool-Sets und
@@ -444,7 +444,7 @@ Schrittweise, jede Stufe einzeln nutzbar und testbar:
 
 **Bereits erledigt** (beschreibt heutigen Ist-Zustand, kein Future-State):
 
-- **websocket-protokoll.md** — Drift-Fix: „Web-Clients dürfen
+- **websocket-protocol.md** — Drift-Fix: „Web-Clients dürfen
   `client-tool-*` nicht verwenden“ war falsch; jetzt steht dort, dass
   Web UI-State-Tools registriert, File-/Exec-Familien nur aus einer Foot
   kommen.
@@ -452,9 +452,9 @@ Schrittweise, jede Stufe einzeln nutzbar und testbar:
 **Bei Umsetzung mitliefern** — diese Specs erst anfassen, wenn der Code
 gebaut und getestet ist, mit den Fakten aus der Implementierung:
 
-- **websocket-protokoll.md** — Profile-Tabelle um `desktop` erweitern;
+- **websocket-protocol.md** — Profile-Tabelle um `desktop` erweitern;
   Client-Context-Query-Parameter dokumentieren.
-- **client-protokoll-erweiterbarkeit.md §2.1a** — `desktop` als kanonischer
+- **client-protocol-extensibility.md §2.1a** — `desktop` als kanonischer
   Profile-Wert; Query-Parameter `clientContext`.
 - **recipes.md §6a** — Desktop-Profile-Block (Motivation + Beispiel).
 - **foot-sandbox.md** — Querverweis: die Desktop-App implementiert

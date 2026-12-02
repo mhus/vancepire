@@ -181,4 +181,4 @@ kann.
 - [`permission-system.md`](permission-system.md) — Autorisierung (wer darf was)
 - [`vault-access.md`](vault-access.md) — externe Secrets (`{{secret:…}}` / Vault)
 - `audit-system.md` — `authLoginFailure`/`authLoginSuccess`-Trail
-- [`architektur-scopes-clients.md`](architektur-scopes-clients.md) — Tenant/User/Session-Modell
+- [`architecture-scopes-clients.md`](architecture-scopes-clients.md) — Tenant/User/Session-Modell

@@ -67,8 +67,8 @@ Capabilities. Kanonische Konstante `Profiles.DESKTOP = "desktop"` in
   ein Browser-Tab bleibt `web`, selbst mit gefälschtem UA
   (`isFaceliftDesktop()` ist UI-Kosmetik, keine Capability;
   [vance-facelift](vance-facelift.md) §5).
-- **Session-Bindung gilt ungeändert** ([client-protokoll-erweiterbarkeit
-  §2.1a](client-protokoll-erweiterbarkeit.md)): Desktop-Sessions tragen
+- **Session-Bindung gilt ungeändert** ([client-protocol-extensibility
+  §2.1a](client-protocol-extensibility.md)): Desktop-Sessions tragen
   `profile=desktop` fest; Cross-Profile-Resume → `409 Profile Mismatch`.
   Gewollt — Recipes lösen Tool-Sets und Prompt-Appendixe pro Profile auf.
 - Recipes, die lokale Tools armen wollen, tragen einen
@@ -93,7 +93,7 @@ interface VanceDesktopTools {
 }
 ```
 
-- Die Registrierung reitet auf `client-tool-register` mit `source: "desktop"` — die Account-WebView registriert ihre Agent-Tools und die Web-UI ihre UI-State-Tools (`source: "chat"`) über denselben Socket; serverseitig ersetzt eine Registrierung nur die deklarierten `source`-Gruppen ([websocket-protokoll](websocket-protokoll.md) §Client-Tool-Register).
+- Die Registrierung reitet auf `client-tool-register` mit `source: "desktop"` — die Account-WebView registriert ihre Agent-Tools und die Web-UI ihre UI-State-Tools (`source: "chat"`) über denselben Socket; serverseitig ersetzt eine Registrierung nur die deklarierten `source`-Gruppen ([websocket-protocol](websocket-protocol.md) §Client-Tool-Register).
 - **Tool Packs:** die Bridge erweitert den Namensraum um `pack_invoke`
   mit `{pack, tool, args}` (geschlossene op-Grammatik — Pack-Namen werden
   nie Teil der op-Syntax) und `packs.list()` → `{tools, errors}` — die
@@ -242,7 +242,7 @@ generisch wie den Foot-Header (`handshake-final`; fehlt/kaputt → ignoriert,
 bricht nie). Spoofbar und harmlos: Der Context trägt keine Autorität — wer
 `windows` fälscht, sabotiert nur sich selbst. Der Header bleibt parallel
 bestehen (foot ändert nichts); Details
-[websocket-protokoll](websocket-protokoll.md) §Handshake.
+[websocket-protocol](websocket-protocol.md) §Handshake.
 
 ## 8. Isolation (Multi-Account)
 

@@ -1,7 +1,7 @@
 # Vancetope — Arthur Think Engine
 
 > **Arthur** ist die reaktive **Session-Chat Think Engine** — die Default-Engine des Chat-Think-Process, der automatisch beim Erstellen einer Interactive Session angelegt wird. Arthur ist gleichzeitig das **Referenz-Implementierungsbeispiel**, an dem das allgemeine Think-Engine-Framework vollständig durchdekliniert wird. Wer eine neue Think Engine baut, findet hier die konkrete API, die Arthur nutzt — andere Engines (z.B. `deep-think`) implementieren dasselbe Framework.
-> Siehe auch: [think-engines](think-engines.md) (Begriffe, Registry, Lifecycle-Kontrakt), [architektur-scopes-clients §2](architektur-scopes-clients.md) (Session-Ownership), [execution-und-persistenz](execution-und-persistenz.md) (Memory-Typen, Pod-Binding), [engine-message-routing](engine-message-routing.md) (Inbox-Persistenz, Working WS)
+> Siehe auch: [think-engines](think-engines.md) (Begriffe, Registry, Lifecycle-Kontrakt), [architecture-scopes-clients §2](architecture-scopes-clients.md) (Session-Ownership), [execution-and-persistence](execution-and-persistence.md) (Memory-Typen, Pod-Binding), [engine-message-routing](engine-message-routing.md) (Inbox-Persistenz, Working WS)
 
 ---
 
@@ -433,7 +433,7 @@ T+15min DeepThink fertig, emittiert ProcessEvent(type=done, summary="3 Widerspr�
 ## 5. Offene Punkte
 
 - **Spring-Beans vs. Plugins.** Arthur ist v1 ein fester Spring-Bean im `vance-brain`-Modul. Plugin-Mechanismus (Dritte laden eigene Think-Engines dynamisch) ist v2+ und in `think-engines §2` explizit als nicht-v1 gekennzeichnet.
-- **Streaming-Protokoll zum Client.** WebSocket-Frames für `ChatStreamEvent` noch nicht final festgezurrt — konkretes Wire-Format in [websocket-protokoll](websocket-protokoll.md) zu ergänzen, sobald die erste Implementierung steht.
+- **Streaming-Protokoll zum Client.** WebSocket-Frames für `ChatStreamEvent` noch nicht final festgezurrt — konkretes Wire-Format in [websocket-protocol](websocket-protocol.md) zu ergänzen, sobald die erste Implementierung steht.
 - **Multi-User-Sichtbarkeit von Arthur-Chat.** Wenn später Multi-User dazukommt: können andere User den Chat-Verlauf einer fremden Session lesen (read-only)? Aktuell nein — Session ist per-User. Die Regeln in `multi-user-collaboration.md §3.4` gelten.
 - **Arthur-Settings.** Konkrete Settings (`arthur.maxContextTokens`, `arthur.includeProjectMemorySummary`, `arthur.llmProvider`, `arthur.llmModel`) werden im Settings-System definiert (`settings-system.md`) — hier nur erwähnt, Default-Werte mit erster Implementierung festlegen.
 - **Rolling Summary (v2).** Wann triggern, wie speichern, wie rekonstruieren nach Resume — Detailspec bei Implementierung.

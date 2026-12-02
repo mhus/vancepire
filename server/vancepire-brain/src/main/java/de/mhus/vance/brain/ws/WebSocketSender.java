@@ -18,7 +18,7 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>Keeping the JSON mapper in one place means handlers stay free of
  * serialization concerns and the reply/notification/error shapes stay
- * consistent. See {@code specification/websocket-protokoll.md} §1 for the
+ * consistent. See {@code specification/websocket-protocol.md} §1 for the
  * envelope contract.
  */
 @Component

@@ -28,7 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Central dispatcher for incoming WebSocket frames.
  *
- * <p>Frame flow (see {@code specification/websocket-protokoll.md} §2–§5):
+ * <p>Frame flow (see {@code specification/websocket-protocol.md} §2–§5):
  * <ol>
  *   <li>{@link #afterConnectionEstablished(WebSocketSession)} — attach the
  *       session-less {@link ConnectionContext} created by the handshake

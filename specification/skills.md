@@ -983,7 +983,7 @@ Beim Aufruf eines Scripts mit `target=FOOT`:
 2. Foot empfängt, evaluiert in `ClientJsEngine` mit lokalen Bindings, sendet Result zurück.
 3. Brain reicht das Result als Tool-Result an den LLM-Loop.
 
-Erfordert eine Erweiterung des Client-Protokolls (siehe `client-protokoll-erweiterbarkeit.md`). Bis Phase 3 implementiert ist, lässt sich Brain konfigurieren, FOOT-Scripts mit "ERROR: foot routing not implemented" zu beantworten.
+Erfordert eine Erweiterung des Client-Protokolls (siehe `client-protocol-extensibility.md`). Bis Phase 3 implementiert ist, lässt sich Brain konfigurieren, FOOT-Scripts mit "ERROR: foot routing not implemented" zu beantworten.
 
 ### 13.6. Phasen-Stand
 

@@ -2,7 +2,7 @@
 
 > Pro-Nutzer-Gruppierung der Sessions eines Projekts — reine UI-Ordnung, analog zu Projekt-Gruppen. Keine fachliche Funktion: kein Scope-Level, keine Rechte, keine Kaskade, kein Einfluss auf Think-Processes, Memory oder Orchestrierung. Jeder Nutzer organisiert seine eigene Session-Liste; die Gruppierung ist eine per-User-View-Tatsache und hängt daher **nicht** am (evtl. geteilten) Session-Dokument, sondern die Gruppe hält die Mitglieder-Liste.
 >
-> Siehe auch: [architektur-scopes-clients](architektur-scopes-clients.md) | [multi-user-sessions](multi-user-sessions.md) | [web-ui](web-ui.md)
+> Siehe auch: [architecture-scopes-clients](architecture-scopes-clients.md) | [multi-user-sessions](multi-user-sessions.md) | [web-ui](web-ui.md)
 
 ---
 
@@ -10,7 +10,7 @@
 
 Sessions eines Projekts wachsen mit der Zeit zu einer flachen Liste, sortiert nur nach `pinned` + `lastActivityAt` (plus Text-Filter und Tags). Session-Groups geben dem Nutzer eine grobe visuelle Klammer darüber — wie **Projekt-Gruppen** Projekte im Scope-Tree bündeln.
 
-Session-Groups sind **kein neuer Scope-Level**. Der Scope-Baum (Tenant → Projekt-Gruppe → Projekt → Session → Think-Process, siehe [architektur-scopes-clients](architektur-scopes-clients.md)) bleibt unberührt. Sie sind eine Sicht-Ebene zwischen Projekt und Session-Liste und existieren ausschließlich zur UI-Organisation.
+Session-Groups sind **kein neuer Scope-Level**. Der Scope-Baum (Tenant → Projekt-Gruppe → Projekt → Session → Think-Process, siehe [architecture-scopes-clients](architecture-scopes-clients.md)) bleibt unberührt. Sie sind eine Sicht-Ebene zwischen Projekt und Session-Liste und existieren ausschließlich zur UI-Organisation.
 
 ## 2. Scope — pro Nutzer, pro Projekt
 

@@ -1,17 +1,17 @@
-# Foot Tool Packs — zwei Ebenen, eine Auswahl, ein Trust-Gate
+# Foot Tool Packs — two levels, one selection, one trust gate
 
-> Wie `vance-foot` MCP-Server und REST-APIs als Client-Tools lädt: Definitionen aus dem globalen **und** dem projekt-lokalen `.vancetope`, Auswahl über `.vancetope/config.yaml`, Zustimmungspflicht für Packs, die aus dem Arbeitsverzeichnis kommen.
+> How `vance-foot` loads MCP servers and REST APIs as client tools: definitions from the global **and** the project-local `.vancetope`, selection via `.vancetope/config.yaml`, consent required for packs that come from the working directory.
 
-## 1. Was ein Pack ist
+## 1. What a pack is
 
-Ein **Tool Pack** ist eine JSON-Datei, die eine Tool-Familie beschreibt, die foot dem Brain als Client-Tools anbietet. Zwei Typen:
+A **tool pack** is a JSON file that describes a tool family that foot offers to the brain as client tools. Two types:
 
-| `type` | Bedeutung |
+| `type` | Meaning |
 |--------|-----------|
-| `mcp_server` | MCP-Server, entweder als Subprozess (`transport: stdio`) oder über HTTP (`transport: http`) |
-| `rest_api` | OpenAPI-Spec → ein Tool pro Operation |
+| `mcp_server` | MCP server, either as a subprocess (`transport: stdio`) or via HTTP (`transport: http`) |
+| `rest_api` | OpenAPI spec → one tool per operation |
 
-Die Sub-Tools erscheinen als `<pack>__<subtool>` (`chrome__take_snapshot`). Labels aus der Pack-Datei plus automatisch `mcp`, `mcp:<pack>`, `side-effect` — damit adressieren Recipes eine Capability statt generierter Namen (siehe [recipes.md](recipes.md) §6.2).
+The sub-tools appear as `<pack>__<subtool>` (`chrome__take_snapshot`). Labels from the pack file plus automatically `mcp`, `mcp:<pack>`, `side-effect` — so recipes address a capability instead of generated names (see [recipes.md](recipes.md) §6.2).
 
 ```json
 {
@@ -25,49 +25,49 @@ Die Sub-Tools erscheinen als `<pack>__<subtool>` (`chrome__take_snapshot`). Labe
 }
 ```
 
-## 2. Zwei Ebenen
+## 2. Two levels
 
-Pack-Definitionen werden aus **zwei** Verzeichnissen gelesen — dasselbe Dateiformat in beiden, eine Pack-Datei ist ohne Umschreiben zwischen ihnen kopierbar:
+Pack definitions are read from **two** directories — the same file format in both, a pack file can be copied between them without rewriting:
 
-| Ebene | Ort | Herkunft |
+| Level | Location | Origin |
 |-------|-----|----------|
-| **global** | `$VANCE_HOME/foot-tools/` bzw. `~/.vancetope/foot-tools/` | die eigene Werkzeugkiste des Nutzers |
-| **projekt** | `./.vancetope/foot-tools/` | kommt mit dem Arbeitsverzeichnis (also ggf. aus einem geklonten Repo) |
+| **global** | `$VANCE_HOME/foot-tools/` or `~/.vancetope/foot-tools/` | the user's own toolbox |
+| **project** | `./.vancetope/foot-tools/` | comes with the working directory (so possibly from a cloned repo) |
 
-**Merge-Regel:** Union über den Pack-**Namen**, das Projekt gewinnt. Ein Projekt kann damit
+**Merge rule:** union over the pack **name**, the project wins. A project can thereby
 
-- eigene Packs beisteuern (Name kommt global nicht vor),
-- einen globalen Pack umlenken (gleicher Name, andere `parameters`),
-- einen globalen Pack lokal stilllegen (gleicher Name + `"enabled": false`),
+- contribute its own packs (name does not occur globally),
+- redirect a global pack (same name, different `parameters`),
+- disable a global pack locally (same name + `"enabled": false`),
 
-ohne dass die anderen globalen Packs verloren gehen. Fehlt `./.vancetope/foot-tools/`, verhält sich foot exakt wie vorher.
+without the other global packs being lost. If `./.vancetope/foot-tools/` is missing, foot behaves exactly as before.
 
-Bewusst **anders** als die übrige `.vancetope`-Auflösung: `access.yaml`, `project.eddie.yaml`, `config.yaml` und die Session-Anchors folgen „Projekt **statt** global" (`VancePaths.activeDir()`). Für Packs ist Addition richtig — wer in einem Projekt einen eigenen MCP-Server ergänzt, will seine globalen Packs nicht verlieren.
+Deliberately **different** from the rest of the `.vancetope` resolution: `access.yaml`, `project.eddie.yaml`, `config.yaml` and the session anchors follow "project **instead of** global" (`VancePaths.activeDir()`). For packs, addition is right — whoever adds their own MCP server in a project does not want to lose their global packs.
 
-`--no-local` schaltet die Projekt-Ebene für den ganzen Lauf ab; dann zählt nur die globale.
+`--no-local` switches off the project level for the whole run; then only the global one counts.
 
-Die Spring-Property `vance.foot.tools.dir` ersetzt genau die **globale** Ebene (Testpfad), die Projekt-Ebene bleibt davon unberührt.
+The Spring property `vance.foot.tools.dir` replaces exactly the **global** level (test path), the project level remains unaffected.
 
-## 3. Auswahl über `.vancetope/config.yaml`
+## 3. Selection via `.vancetope/config.yaml`
 
-`config.yaml` steuert, **welche** Packs in diesem Projekt aktiv sind — sie definiert keine. Definition und Auswahl bleiben getrennt, damit die Datei kein zweites Pack-Format wird:
+`config.yaml` controls **which** packs are active in this project — it defines none. Definition and selection stay separate so that the file does not become a second pack format:
 
 ```yaml
 toolPacks:
-  enabled: true          # false = in diesem Projekt gar keine Packs
-  packs: [chrome]        # Allow-List; fehlt/leer = alle gefundenen
-  disabledPacks: [jira]  # Deny-List, wird nach packs angewendet
+  enabled: true          # false = no packs at all in this project
+  packs: [chrome]        # allow list; missing/empty = all found
+  disabledPacks: [jira]  # deny list, applied after packs
 ```
 
-Jedes Feld ist einzeln optional: ein fehlender Block — oder ein fehlendes Feld im Block — bedeutet „nicht steuern", nicht „auf leer steuern". Wer nur `enabled: false` setzt, löscht damit keine Allow-List. Namen werden **exakt** verglichen; ein Pack-Name ist der Namespace-Prefix seiner Sub-Tools, Prefix-Matching wäre ein Footgun.
+Each field is individually optional: a missing block — or a missing field in the block — means "do not control", not "control to empty". Whoever sets only `enabled: false` does not delete an allow list with it. Names are compared **exactly**; a pack name is the namespace prefix of its sub-tools, prefix matching would be a footgun.
 
-Reihenfolge der drei Filter vor dem Materialisieren: `enabled` der Pack-Datei → `toolPacks:`-Auswahl → Trust-Gate (§4).
+Order of the three filters before materializing: `enabled` of the pack file → `toolPacks:` selection → trust gate (§4).
 
-## 4. Trust-Gate für Projekt-Packs
+## 4. Trust gate for project packs
 
-Eine Pack-Definition enthält eine **Kommandozeile**, die foot startet (`npx -y chrome-devtools-mcp@latest`), oder einen Endpoint, an den Tool-Traffic geht. Solange Packs nur aus dem Home kommen, hat der Nutzer sie selbst geschrieben. Eine Definition auf der Projekt-Ebene ist dagegen Inhalt des Arbeitsverzeichnisses: `git clone` + `vancetope` würde ausführen, was der Repo-Autor dort hinterlegt hat — und zwar **vor** jedem Sandbox-Gate, denn die [Foot-Sandbox](foot-sandbox.md) prüft brain-getriebene `client_exec_run`/`client_file_*`-Aufrufe, nicht das Materialisieren eines Packs.
+A pack definition contains a **command line** that foot starts (`npx -y chrome-devtools-mcp@latest`), or an endpoint to which tool traffic goes. As long as packs come only from the home directory, the user wrote them themselves. A definition on the project level, by contrast, is content of the working directory: `git clone` + `vancetope` would execute whatever the repo author put there — and that **before** any sandbox gate, because the [foot sandbox](foot-sandbox.md) checks brain-driven `client_exec_run`/`client_file_*` calls, not the materializing of a pack.
 
-Deshalb fragt jeder Projekt-Pack einmal:
+Therefore every project pack asks once:
 
 ```
 Project tool pack 'chrome' from /Users/me/src/repo/.vancetope/foot-tools/chrome.json
@@ -75,11 +75,11 @@ Project tool pack 'chrome' from /Users/me/src/repo/.vancetope/foot-tools/chrome.
 Load it? [1] once  [2] always for this project  [3] no ›
 ```
 
-- **Globale Packs fragen nie.**
-- **„always"** landet in `<globales .vancetope>/trusted-packs.yaml` — nie im Projekt, sonst könnte sich das Repo selbst autorisieren.
-- Ein Eintrag matcht auf **Name + gestartetes Kommando/Endpoint**. Tauscht das Repo später das Kommando, greift die Zustimmung nicht mehr und es wird erneut gefragt.
-- Ohne interaktives Terminal (Daemon, `--no-ui`, `--skill`-One-Shot, Dumb-Terminal) gibt es niemanden zu fragen: der Pack wird **nicht** geladen, mit einer WARN-Zeile. Stilles Laden wäre genau im Zweifelsfall die falsche Voreinstellung. Wer ihn dort braucht, verschiebt ihn ins globale `foot-tools/`.
-- Timeout (25 s) und unklare Antwort zählen als Ablehnung.
+- **Global packs never ask.**
+- **"always"** lands in `<global .vancetope>/trusted-packs.yaml` — never in the project, otherwise the repo could authorize itself.
+- An entry matches on **name + started command/endpoint**. If the repo later swaps the command, the consent no longer applies and it asks again.
+- Without an interactive terminal (daemon, `--no-ui`, `--skill` one-shot, dumb terminal) there is nobody to ask: the pack is **not** loaded, with a WARN line. Silent loading would be exactly the wrong default in case of doubt. Whoever needs it there moves it to the global `foot-tools/`.
+- Timeout (25 s) and an unclear answer count as a refusal.
 
 ```yaml
 # ~/.vancetope/trusted-packs.yaml
@@ -89,33 +89,33 @@ trustedPacks:
       reach: npx -y chrome-devtools-mcp@latest
 ```
 
-## 5. Ladezeitpunkt
+## 5. Load time
 
-Der Boot-Load läuft asynchron auf einem Daemon-Thread, **angestoßen aus `VanceFootCommand`** — nicht aus einem `@PostConstruct`. Alles, wovon er abhängt, steht erst im Command-Startup fest: `--no-local` (zählt die Projekt-Ebene?), die `toolPacks:`-Auswahl aus `config.yaml`, und ob dieser Lauf ein Terminal für die Rückfrage haben wird. Ein Bean-Init-Hook würde mit allen drei um die Wette laufen.
+The boot load runs asynchronously on a daemon thread, **triggered from `VanceFootCommand`** — not from a `@PostConstruct`. Everything it depends on is only settled in the command startup: `--no-local` (does the project level count?), the `toolPacks:` selection from `config.yaml`, and whether this run will have a terminal for the prompt. A bean-init hook would race with all three.
 
-Zwei Konsequenzen:
+Two consequences:
 
-- `--no-tools` überspringt das Laden komplett. Vorher wurden die MCP-Subprozesse trotzdem gestartet und nur die Registrierung unterdrückt.
-- Die Rückfrage kann warten, bis die REPL steht (begrenzt), weil der Ladethread vor `ChatRepl.run()` startet.
+- `--no-tools` skips loading entirely. Previously the MCP subprocesses were started anyway and only the registration was suppressed.
+- The prompt can wait until the REPL is up (bounded), because the load thread starts before `ChatRepl.run()`.
 
-`/tools reload` fährt denselben Pfad synchron: bereits zugestimmte Packs fragen nicht erneut.
+`/tools reload` runs the same path synchronously: packs already consented to do not ask again.
 
-## 6. Was v1 nicht macht
+## 6. What v1 does not do
 
-- **Keine Pack-Definitionen in `config.yaml`.** Definitionen bleiben Dateien; die YAML steuert nur Auswahl.
-- **Kein Vertrauens-Downgrade pro Sub-Tool.** Zustimmung gilt für den Pack, nicht für einzelne Sub-Tools (`disabledSubTools` in der Pack-Datei bleibt die Stellschraube).
-- **Kein Prompt über die REST-Debug-Schnittstelle.** `--rest-api` ohne PTY zählt als „nicht fragbar" → Projekt-Packs werden abgelehnt.
-- **Kein Widerruf-Kommando.** Zustimmung zurücknehmen heißt: Zeile aus `trusted-packs.yaml` löschen.
+- **No pack definitions in `config.yaml`.** Definitions stay files; the YAML only controls the selection.
+- **No trust downgrade per sub-tool.** Consent applies to the pack, not to individual sub-tools (`disabledSubTools` in the pack file remains the lever).
+- **No prompt via the REST debug interface.** `--rest-api` without a PTY counts as "not askable" → project packs are rejected.
+- **No revoke command.** Withdrawing consent means: delete the line from `trusted-packs.yaml`.
 
-## 7. Der zweite Pack-Host: die Desktop-App
+## 7. The second pack host: the desktop app
 
-Die Facelift-Desktop-App (Vancetope) lädt MCP-Server mit **denselben
-Nutzerverträgen** (zwei Ebenen, Auswahl über `config.yaml`,
-Trust-Pflicht für Projekt-Packs), aber einem anderen Dateiformat und
-einer anderen Ablage: **eine** `~/.vancetope/mcp.json` (`mcpServers`-Map)
-statt Einzel-Pack-Dateien, Projekt-Ebene am Account-Workdir
-(`<workdir>/.vancetope/mcp.json`), Trust per nativem Dialog statt REPL,
-`trusted-packs.yaml` pro Account statt global. Siehe
-[desktop-agent-tools](desktop-agent-tools.md) §12. Die Foot liest ihre
-klassischen Verzeichnisse unverändert weiter; das gemeinsame Lesen der
-mcp.json ist Roadmap.
+The facelift desktop app (Vancetope) loads MCP servers with the **same
+user contracts** (two levels, selection via `config.yaml`,
+trust requirement for project packs), but a different file format and
+a different location: **one** `~/.vancetope/mcp.json` (`mcpServers` map)
+instead of single pack files, project level at the account workdir
+(`<workdir>/.vancetope/mcp.json`), trust via a native dialog instead of the REPL,
+`trusted-packs.yaml` per account instead of global. See
+[desktop-agent-tools](desktop-agent-tools.md) §12. Foot continues to read its
+classic directories unchanged; shared reading of the
+mcp.json is on the roadmap.

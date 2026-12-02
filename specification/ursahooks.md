@@ -14,7 +14,7 @@
 > Ursahook-Läufe landen im generischen Event-Log (siehe
 > [scheduler §7](scheduler.md)) mit `source = hook:<event>:<name>`.
 >
-> Siehe auch: [trigger-actions](trigger-actions.md) | [scheduler](scheduler.md) | [events](events.md) | [script-engine](script-engine.md) | [recipes](recipes.md) | [user-interaction](user-interaction.md) | [knowledge-graph](knowledge-graph.md) | [integrationen-externe-systeme](integrationen-externe-systeme.md)
+> Siehe auch: [trigger-actions](trigger-actions.md) | [scheduler](scheduler.md) | [events](events.md) | [script-engine](script-engine.md) | [recipes](recipes.md) | [user-interaction](user-interaction.md) | [knowledge-graph](knowledge-graph.md) | [integrations-external-systems](integrations-external-systems.md)
 
 ---
 
@@ -423,4 +423,4 @@ Die REST-Surface ist bereit; ein UI-Konsument kann auf ihr aufsetzen, sobald die
 
 ---
 
-*Siehe auch: [scheduler](scheduler.md) | [script-engine](script-engine.md) | [recipes](recipes.md) | [user-interaction](user-interaction.md) | [knowledge-graph](knowledge-graph.md) | [llm-resource-management](llm-resource-management.md) | [settings-system](settings-system.md) | [kits](kits.md) | [integrationen-externe-systeme](integrationen-externe-systeme.md)*
+*Siehe auch: [scheduler](scheduler.md) | [script-engine](script-engine.md) | [recipes](recipes.md) | [user-interaction](user-interaction.md) | [knowledge-graph](knowledge-graph.md) | [llm-resource-management](llm-resource-management.md) | [settings-system](settings-system.md) | [kits](kits.md) | [integrations-external-systems](integrations-external-systems.md)*

@@ -582,7 +582,7 @@ Nicht-Funktionalität, die manchmal als „autodream" missverstanden wird:
   das der Dream-Worker nutzt
 - `specification/recipes.md` — Recipe-Format für `autodream-consolidator`
 - `specification/llm-resource-management.md` — Quota-Mechanik
-- `specification/architektur-scopes-clients.md` — Project-Scope,
+- `specification/architecture-scopes-clients.md` — Project-Scope,
   Spezial-Projekte (`_tenant`, `_user_*`)
 - `instructions/_todo.md` — nicht explizit gelistet, aber thematisch
   verwandt mit „hooks im foot/brain?" und „Topic-Recompaction"

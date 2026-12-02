@@ -1,88 +1,86 @@
 # Vancetope — Session Modify / Crop
 
-> „Crop" entfernt Nachrichten aus der **Erinnerung** einer Session, ohne sie
-> zu löschen. Der Nutzer kann einzelne Turns mittendrin entfernen oder „ab
-> hier abschneiden" (diese Nachricht und alle folgenden) — und alles jederzeit
-> wieder herstellen. Entfernte Nachrichten bleiben in der Datenbank
-> (audit-lesbar), sind aber für die KI unsichtbar: raus aus jedem
-> LLM-Replay-, Compaction-, Recompaction- und History-Search-Pfad und aus
-> dem Chat-Verlauf. Die Aktion sitzt im Session-Menü der Chat-Liste (`✂`) und
-> öffnet ein Modal — die Ziel-Session muss nicht geöffnet sein.
+> "Crop" removes messages from the **memory** of a session without
+> deleting them. The user can remove individual turns in the middle or "cut off from
+> here" (this message and all following) — and restore everything at any time.
+> Removed messages stay in the database (audit-readable), but are invisible to the AI: out of every
+> LLM replay, compaction, recompaction and history-search path and out of
+> the chat history. The action sits in the session menu of the chat list (`✂`) and
+> opens a modal — the target session does not have to be open.
 >
-> Siehe auch: [session-lifecycle](session-lifecycle.md) | [session-duplicate](session-duplicate.md) | [memory-compaction](memory-compaction.md) | [websocket-protokoll](websocket-protokoll.md)
+> See also: [session-lifecycle](session-lifecycle.md) | [session-duplicate](session-duplicate.md) | [memory-compaction](memory-compaction.md) | [websocket-protocol](websocket-protocol.md)
 
 ---
 
-## 1. Markierung — kein neues Attribut
+## 1. Marker — no new attribute
 
-„Removed" wird über den **bestehenden** `meta.kind`-Typ auf `ChatMessageDocument`
-ausgedrückt (dieselbe Mechanik wie `kind=interim`), mit dem neuen Wert
+"Removed" is expressed via the **existing** `meta.kind` type on `ChatMessageDocument`
+(the same mechanics as `kind=interim`), with the new value
 **`meta.kind = "removed"`**:
 
-- `ChatMessageDocument.KIND_REMOVED = "removed"` + Helfer `isRemoved()` —
-  parallel zu `KIND_INTERIM`/`isInterim()`.
-- **Kein neues DB-Feld.** Da `ChatMessageDto.meta` ohnehin zum Client geht,
-  sieht die Crop-UI den Zustand (`meta.kind === 'removed'`) ohne DTO-Änderung.
-- Nur der Marker ändert sich — `content`, `role`, `tags`, Zeitstempel bleiben
-  unangetastet. Reversibel: Marker entfernen = Nachricht zurück in der
-  Erinnerung.
+- `ChatMessageDocument.KIND_REMOVED = "removed"` + helper `isRemoved()` —
+  parallel to `KIND_INTERIM`/`isInterim()`.
+- **No new DB field.** Since `ChatMessageDto.meta` goes to the client anyway,
+  the crop UI sees the state (`meta.kind === 'removed'`) without a DTO change.
+- Only the marker changes — `content`, `role`, `tags`, timestamps stay
+  untouched. Reversible: remove the marker = message back in
+  memory.
 
-Abgrenzung zu den anderen Ausschluss-Mechanismen: `archivedInMemoryId`
-(Compaction) faltet Nachrichten in eine Summary; `STRENGTH:*`-Tags sind ein
-Soft-Filter. „removed" ist die **explizite Nutzer-Entscheidung** „das gehört
-nicht in die Erinnerung".
+Distinction from the other exclusion mechanisms: `archivedInMemoryId`
+(compaction) folds messages into a summary; `STRENGTH:*` tags are a
+soft filter. "removed" is the **explicit user decision** "this does not belong
+in memory".
 
-## 2. Wo „removed" respektiert wird
+## 2. Where "removed" is respected
 
-| Pfad | Methode | Verhalten |
+| Path | Method | Behavior |
 |------|---------|-----------|
-| LLM-Replay (alle Engines, Compaction, Prak) | `ChatMessageService.activeHistory` | removed **raus** (zusätzlich zu interim) |
-| Chat-Scrollback (REST) | `activeHistoryWithInterim` | removed **raus**, interim bleibt (gedimmt) |
-| Crop-Editor | `historyForCrop` | removed **drin** (zum Wiederherstellen), interim raus |
-| Recompaction-Range | `findActiveInRange` | removed **raus** (Query-Criteria) |
-| history_search-Tool | `search` | removed **raus** (Query-Criteria) |
-| WS-Resume-Push | `SessionCreateHandler.pushAppendedMessages` | removed nicht re-emittiert |
-| Audit / voller Verlauf | `history` | removed **drin** (nichts geht verloren) |
+| LLM replay (all engines, compaction, Prak) | `ChatMessageService.activeHistory` | removed **out** (in addition to interim) |
+| Chat scrollback (REST) | `activeHistoryWithInterim` | removed **out**, interim stays (dimmed) |
+| Crop editor | `historyForCrop` | removed **in** (for restoring), interim out |
+| Recompaction range | `findActiveInRange` | removed **out** (query criteria) |
+| history_search tool | `search` | removed **out** (query criteria) |
+| WS resume push | `SessionCreateHandler.pushAppendedMessages` | removed not re-emitted |
+| Audit / full history | `history` | removed **in** (nothing is lost) |
 
 ## 3. Mutation
 
 `ChatMessageService`:
-- `markRemoved(tenantId, sessionId, ids)` — `$set meta.kind=removed`, tenant+session-gescoped, idempotent.
-- `unmarkRemoved(tenantId, sessionId, ids)` — `$unset meta.kind`, nur auf Zeilen die aktuell `removed` sind (schützt einen evtl. `interim`-Marker).
+- `markRemoved(tenantId, sessionId, ids)` — `$set meta.kind=removed`, tenant+session-scoped, idempotent.
+- `unmarkRemoved(tenantId, sessionId, ids)` — `$unset meta.kind`, only on rows that are currently `removed` (protects a possible `interim` marker).
 
 ## 4. API
 
 - **`GET /brain/{tenant}/sessions/{id}/messages?includeRemoved=true`** —
-  Crop-Liste (logische Konversation inkl. entfernter, ohne interim).
-  **Owner-only** (der normale Scrollback bleibt für geteilte Sessions
-  lesbar; die Crop-Sicht nicht).
-- **`PATCH /brain/{tenant}/sessions/{id}/messages/crop`** — Body
-  `SessionCropRequest { remove: string[], restore: string[] }` (beide
-  optional/idempotent). Owner-only, `Action.WRITE`. Antwort: die frische
-  Crop-Liste (`ChatMessageDto[]`), damit das Modal in einem Roundtrip
-  neu rendert. Crop-ab-Punkt drückt der Client als `remove`-Liste aller
-  Nachrichten ab dem gewählten Punkt aus.
+  crop list (logical conversation including removed, without interim).
+  **Owner-only** (the normal scrollback stays readable for shared sessions;
+  the crop view does not).
+- **`PATCH /brain/{tenant}/sessions/{id}/messages/crop`** — body
+  `SessionCropRequest { remove: string[], restore: string[] }` (both
+  optional/idempotent). Owner-only, `Action.WRITE`. Response: the fresh
+  crop list (`ChatMessageDto[]`), so that the modal re-renders in one round trip.
+  The client expresses a crop-from-point as a `remove` list of all
+  messages from the chosen point on.
 
-## 5. Web-UI
+## 5. Web UI
 
-`✂ Zuschneiden` im `SessionActionsMenu` (owner-gated, in jedem Session-Zustand
-— die History übersteht Archivierung). Ist die Session gerade verbunden
-(`session.bound` — jemand arbeitet ggf. daran), warnt die UI vorab per
-Bestätigungsdialog, bevor das Modal öffnet (konsistent mit der Compact-Aktion,
-siehe [session-compact](session-compact.md) §4). Öffnet `SessionCropModal` (Host:
-`PickerView`): Liste aller Nachrichten mit Checkbox pro Turn, `✂`-Button „ab
-hier abschneiden", Live-Vorschau (entfernt = durchgestrichen/rot, wiederher-
-gestellt = grün), Batch-Apply mit Änderungs-Zähler. Persistiert erst bei
-„Anwenden" (Diff → `remove`/`restore`), davor rein lokal und verwerfbar.
+`✂ Crop` in the `SessionActionsMenu` (owner-gated, in every session state
+— the history survives archiving). If the session is currently connected
+(`session.bound` — someone may be working on it), the UI warns beforehand with a
+confirmation dialog before the modal opens (consistent with the compact action,
+see [session-compact](session-compact.md) §4). Opens `SessionCropModal` (host:
+`PickerView`): list of all messages with a checkbox per turn, a `✂` button "cut off from
+here", live preview (removed = struck through/red, restored = green), batch apply with a change counter. Persists only on
+"Apply" (diff → `remove`/`restore`), before that purely local and discardable.
 
-## 6. Grenzen (v1)
+## 6. Limits (v1)
 
-- Keine WS-Live-Benachrichtigung an eine gerade offene Chat-Ansicht derselben
-  Session: wer den Chat parallel offen hat, sieht die Entfernung erst nach
-  Reload/Reconnect. (Die REST- und Resume-Pfade sind konsistent; nur der
-  laufende Live-Stream wird nicht rückwirkend bereinigt.)
-- Cropping wirkt auf den `chat`-Prozess der Session (die Nutzer-Konversation).
-  Worker-Sub-Prozesse haben keine eigene Crop-Oberfläche.
-- Keine Kaskade auf bereits erzeugte Compaction-Summaries: eine Summary, die
-  eine später entfernte Nachricht zusammenfasste, wird nicht neu berechnet.
-  Neue Compactions berücksichtigen den removed-Status.
+- No WS live notification to a chat view of the same session that happens to be open:
+  whoever has the chat open in parallel sees the removal only after
+  reload/reconnect. (The REST and resume paths are consistent; only the
+  running live stream is not cleaned retroactively.)
+- Cropping acts on the `chat` process of the session (the user conversation).
+  Worker sub-processes have no crop surface of their own.
+- No cascade onto compaction summaries already created: a summary that
+  summarized a message removed later is not recomputed.
+  New compactions take the removed status into account.

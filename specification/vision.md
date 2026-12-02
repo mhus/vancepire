@@ -40,7 +40,7 @@ Whatever is not needed for this may be missing.
 | QA (`qa/`) | integration tests, LLM tests, benchmarks, model lab |
 
 Technology: Java 25, Spring Boot 4, MongoDB 7, langchain4j, langgraph4j; TypeScript, Vue 3, Vite, Tailwind. The binding
-reference is [java-cli-modulstruktur](java-cli-modulstruktur.md) §1.5.
+reference is [java-cli-module-structure](java-cli-module-structure.md) §1.5.
 
 ## Mark, name, color
 

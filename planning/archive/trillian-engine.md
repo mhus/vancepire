@@ -531,7 +531,7 @@ wird sofort aktiv und ist kein extra Aufwand.
 - `specification/think-engines.md` — Engine-Registry-Pattern,
   `allowsCrossProjectSpawn`
 - `specification/recipes.md` — Recipe-System
-- `specification/architektur-scopes-clients.md` — Session/Process-
+- `specification/architecture-scopes-clients.md` — Session/Process-
   Scope-Hierarchie
 - `CLAUDE.md` Abschnitt „Think-Process / Scope Besonderheiten" —
   ProcessEvent, drainPending, Auto-Wakeup, Cross-Project-Spawn

@@ -3,7 +3,7 @@
 > **Stand Vancepire:** Es gibt genau einen Server-Prozess. Die Abschnitte über Pod-Ownership, Session-Leases, Weiterleitung zwischen Pods und Pod-Shutdown beschreiben Vancetope; Speicherarten und Write-Through gelten weiter. Projekte: `specification/project-lifecycle.md`.
 
 > Wie Vancetope seinen Laufzeit-Zustand organisiert: welche Daten wann persistiert werden, welche Pods welche Think-Processes fahren dürfen, wie Clients auf autonome Sessions zugreifen.
-> Siehe auch: [architektur-scopes-clients §2](architektur-scopes-clients.md) | [think-engines](think-engines.md) | [mcp-tool-routing](mcp-tool-routing.md) | [memory-knowledge-management](memory-knowledge-management.md)
+> Siehe auch: [architecture-scopes-clients §2](architecture-scopes-clients.md) | [think-engines](think-engines.md) | [mcp-tool-routing](mcp-tool-routing.md) | [memory-knowledge-management](memory-knowledge-management.md)
 
 ---
 
@@ -134,7 +134,7 @@ Eine allgemeinere **Remote-Control-API** (generische Fernsteuerung von außen, z
 
 ## 6. Bezug zu anderen Specs
 
-- [architektur-scopes-clients.md §2](architektur-scopes-clients.md) — Session-Grundmodell, Client-Bindung; die zwei Session-Typen werden dort referenziert.
+- [architecture-scopes-clients.md §2](architecture-scopes-clients.md) — Session-Grundmodell, Client-Bindung; die zwei Session-Typen werden dort referenziert.
 - [think-engines.md](think-engines.md) — Think Engine Registry, Think-Process-Lifecycle und Status-Set. Der `suspended`-Status wird hier durch Disconnect und Pod-Shutdown ausgelöst; `paused` bleibt User-Pause.
 - [mcp-tool-routing.md](mcp-tool-routing.md) — das bestehende `location`-Feld (`server`/`client`/`both`) regelt, welche Tools in Autonomous Sessions zulässig sind. Die `offline_strategy` greift dort, wo Autonomous Sessions Tools mit `location: client` ansprechen würden.
 - [memory-knowledge-management.md](memory-knowledge-management.md) — Knowledge-Memory (Dokumente, Tags, RAG) ist getrennt von den drei Laufzeit-Memory-Typen hier.

@@ -12,7 +12,7 @@
  *   <li>{@link de.mhus.vance.brain.ws.WebSocketConfig} — Spring wiring</li>
  * </ul>
  *
- * See {@code specification/websocket-protokoll.md} for the wire contract.
+ * See {@code specification/websocket-protocol.md} for the wire contract.
  */
 @NullMarked
 package de.mhus.vance.brain.ws;

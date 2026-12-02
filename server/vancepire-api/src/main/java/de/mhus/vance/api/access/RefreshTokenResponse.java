@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
  *
  * <p>{@link #getExpiresAtTimestamp()} is Unix-millis (matching the convention
  * used in the WebSocket wire protocol, see
- * {@code specification/websocket-protokoll.md} §1).
+ * {@code specification/websocket-protocol.md} §1).
  */
 @Data
 @Builder

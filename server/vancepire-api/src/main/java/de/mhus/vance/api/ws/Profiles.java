@@ -24,7 +24,7 @@ package de.mhus.vance.api.ws;
  *
  * <p>{@link #DAEMON} is reserved for future {@code vance-foot -d} headless
  * mode — currently has no special server-side behavior; documented in
- * {@code specification/client-protokoll-erweiterbarkeit.md} §2.1a.
+ * {@code specification/client-protocol-extensibility.md} §2.1a.
  */
 public final class Profiles {
 

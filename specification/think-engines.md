@@ -14,7 +14,7 @@
 >
 > **Engines vs. recipes:** engines are the algorithm layer (few, structurally different classes). The *user-facing* configuration is called a **recipe** — a named bundle of engine + default params + prompt prefix + tool adjustments. Recipes are the view through which Arthur and clients spawn. Details: [recipes](recipes.md).
 >
-> See also: [vision §6 thinking engine](vision.md) | [workflows](workflows.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [arthur-engine](arthur-engine.md)
+> See also: [vision §6 thinking engine](vision.md) | [workflows](workflows.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [arthur-engine](arthur-engine.md)
 
 ---
 
@@ -69,7 +69,7 @@ Every think engine implements a uniform lifecycle interface. All calls receive t
 
 ### Further contract requirements
 
-- **Lane serialization:** all lifecycle calls for a process run serially through its think-process lane. The think engine does not need to be thread-safe. See [architektur-scopes-clients §5](architektur-scopes-clients.md).
+- **Lane serialization:** all lifecycle calls for a process run serially through its think-process lane. The think engine does not need to be thread-safe. See [architecture-scopes-clients §5](architecture-scopes-clients.md).
 - **Pause/resume across brain restart:** all runtime-relevant data lives in the `ThinkProcessDocument`. After a brain restart every process must be resumable from its persisted state.
 - **Version compatibility:** on an incompatible `version` difference between persistence and resume, the process goes to `stale`; it is not continued automatically.
 - **No own LLM clients / tool handles:** all external access goes exclusively through the `ThinkEngineContext`.

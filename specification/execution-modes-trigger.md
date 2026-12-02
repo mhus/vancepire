@@ -2,7 +2,7 @@
 
 > Definiert wie Think-Processes getriggert werden und wie das einheitliche Client-Session-Modell funktioniert.
 > Kernprinzip: Alles ist ein Client. Alles läuft in einer Session.
-> Siehe auch: [architektur-scopes-clients](architektur-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [workflows](workflows.md)
+> Siehe auch: [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [workflows](workflows.md)
 
 ---
 
@@ -283,4 +283,4 @@ Sichtbar im Web UI Dashboard und abfragbar via CLI: `vance runs --engine tp_12`.
 
 ---
 
-*Siehe auch: [architektur-scopes-clients](architektur-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [workflows](workflows.md) | [knowledge-graph](knowledge-graph.md)*
+*Siehe auch: [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [workflows](workflows.md) | [knowledge-graph](knowledge-graph.md)*

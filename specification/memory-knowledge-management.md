@@ -1,7 +1,7 @@
 # Vancetope — Memory & Knowledge Management
 
 > Definiert wie Wissen in Vancetope strukturiert, gespeichert, getaggt und durchsuchbar gemacht wird.
-> Siehe auch: [vision](vision.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [workflows](workflows.md)
+> Siehe auch: [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [workflows](workflows.md)
 
 ---
 
@@ -408,4 +408,4 @@ Die erste USER-Message pro Process wird automatisch mit `STRENGTH:pinned` getagg
 
 ---
 
-*Siehe auch: [vision](vision.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [workflows](workflows.md) | [brainstorming think flow](reference/brainstorming think flow.md) | [plan-mode](plan-mode.md)*
+*Siehe auch: [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [workflows](workflows.md) | [brainstorming think flow](reference/brainstorming think flow.md) | [plan-mode](plan-mode.md)*

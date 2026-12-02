@@ -1,93 +1,93 @@
 # Vancetope — Session Compact (manual)
 
-> „Compact" stößt die Memory-Compaction einer Session manuell an: ältere
-> Chat-Turns werden in eine `ARCHIVED_CHAT`-Summary gefaltet, damit das
-> Kontextfenster kleiner wird — dieselbe Mechanik, die die Engine sonst
-> automatisch an ihrer Schwelle fährt. Die Aktion sitzt im Session-Menü der
-> Chat-Liste (`🗜`). Läuft **auf der Prozess-Lane** (serialisiert mit Turns),
-> ist owner-only, und ein No-op („nichts mehr zu verdichten") ist ein
-> normales Ergebnis, kein Fehler.
+> "Compact" manually triggers the memory compaction of a session: older
+> chat turns are folded into an `ARCHIVED_CHAT` summary so that the
+> context window gets smaller — the same mechanics the engine otherwise
+> runs automatically at its threshold. The action sits in the session menu of the
+> chat list (`🗜`). Runs **on the process lane** (serialized with turns),
+> is owner-only, and a no-op ("nothing left to compact") is a
+> normal result, not an error.
 >
-> Siehe auch: [session-lifecycle](session-lifecycle.md) | [session-crop](session-crop.md) | [memory-compaction](memory-compaction.md) | [websocket-protokoll](websocket-protokoll.md)
+> See also: [session-lifecycle](session-lifecycle.md) | [session-crop](session-crop.md) | [memory-compaction](memory-compaction.md) | [websocket-protocol](websocket-protocol.md)
 
 ---
 
-## 1. Ausgangslage
+## 1. Starting point
 
-`MemoryCompactionService.compact(process)` existiert und wird von den Engines
-mitten im Turn über `compactIfNeeded(...)` gefahren. Manuell war Compaction
-bisher **nur per WebSocket** (`PROCESS_COMPACT` → `ProcessCompactHandler`,
-Foot `/compact`) erreichbar — **kein REST-Endpoint**. `compact(process)` ist
-selbstgenügsam: es löst seinen Summarizer-`AiChatConfig` aus den Settings auf
-(`ai.default.provider`/`ai.default.model`) und braucht **kein** `ModelInfo`
-(das nur der schwellwert-gesteuerte `compactIfNeeded`-Pfad benötigt).
+`MemoryCompactionService.compact(process)` exists and is run by the engines
+in the middle of a turn via `compactIfNeeded(...)`. Manual compaction used to be reachable
+**only via WebSocket** (`PROCESS_COMPACT` → `ProcessCompactHandler`,
+Foot `/compact`) — **no REST endpoint**. `compact(process)` is
+self-sufficient: it resolves its summarizer `AiChatConfig` from the settings
+(`ai.default.provider`/`ai.default.model`) and needs **no** `ModelInfo`
+(which only the threshold-driven `compactIfNeeded` path requires).
 
-## 2. Lane-Sicherheit (und ein mitbehobener Race)
+## 2. Lane safety (and a race fixed along the way)
 
-Compaction schreibt eine neue `MemoryDocument` und ruft
-`chatMessageService.markArchived(...)` auf den aktiven Chat-Zeilen. Läuft das
-parallel zu einem Turn, der seinen Prompt bereits aus `activeHistory(...)`
-gebaut hat, wird dessen In-Memory-Prompt/Anchor inkonsistent. Deshalb läuft
-manuelle Compaction über `LaneScheduler.submit(chatProcessId, …)`: die
-Prozess-Lane ist FIFO, die Compaction läuft **zwischen** Turns, nie parallel.
+Compaction writes a new `MemoryDocument` and calls
+`chatMessageService.markArchived(...)` on the active chat rows. If this runs
+in parallel with a turn that has already built its prompt from `activeHistory(...)`,
+that turn's in-memory prompt/anchor becomes inconsistent. Manual
+compaction therefore runs via `LaneScheduler.submit(chatProcessId, …)`: the
+process lane is FIFO, the compaction runs **between** turns, never in parallel.
 
-Der bestehende WS-Handler `ProcessCompactHandler` rief `compact(process)`
-vorher **synchron auf dem WS-Thread** (off-lane) — dieser Race wurde
-mitbehoben: auch der WS-/Foot-Pfad läuft jetzt über die Lane.
+The existing WS handler `ProcessCompactHandler` previously called `compact(process)`
+**synchronously on the WS thread** (off-lane) — this race was
+fixed along the way: the WS/foot path now also runs via the lane.
 
-## 3. „Schon compacted" / No-op
+## 3. "Already compacted" / no-op
 
-`compact()` gibt ein `CompactionResult` mit `compacted=false` + `reason`
-zurück, wenn nichts zu tun ist — v.a. wenn die aktive History ≤ `keepRecent`
-(`FordProperties`, Default 10) ist, oder alles PINNED/STRONG/im recent-Anchor
-liegt, oder der Summarizer leer/fehlerhaft antwortet. Nach einer Compaction
-schrumpft die aktive History auf ~10 → ein sofortiger zweiter Aufruf ist ein
-sauberer No-op. Die UI zeigt das als neutrale Info („Nichts zu verdichten"),
-**nicht** als Fehler.
+`compact()` returns a `CompactionResult` with `compacted=false` + `reason`
+if there is nothing to do — mainly if the active history is ≤ `keepRecent`
+(`FordProperties`, default 10), or everything is PINNED/STRONG/in the recent anchor,
+or the summarizer answers empty/faulty. After a compaction
+the active history shrinks to ~10 → an immediate second call is a
+clean no-op. The UI shows this as neutral info ("Nothing to compact"),
+**not** as an error.
 
-## 4. „Jemand arbeitet gerade daran"
+## 4. "Someone is working on it right now"
 
-Signale: `SessionConnectionRegistry.connectionCount(sessionId)`,
-`SessionDocument.boundConnectionId` (≠ null = gebunden),
+Signals: `SessionConnectionRegistry.connectionCount(sessionId)`,
+`SessionDocument.boundConnectionId` (≠ null = bound),
 `ThinkProcessDocument.getStatus() == RUNNING`.
 
-Policy: **Warnen + Bestätigen bei verbundenem Client.** Die Web-UI prüft das
-`bound`-Flag der Session (bereits in der Listen-Daten) und zeigt bei
-verbundener Session einen Bestätigungsdialog. Ausgeführt wird trotzdem sicher
-auf der Lane — die Bestätigung ist reine Nutzer-Vorwarnung, keine technische
-Notwendigkeit.
+Policy: **warn + confirm when a client is connected.** The web UI checks the
+`bound` flag of the session (already in the list data) and shows a confirmation
+dialog for a connected session. Execution is safe on the lane anyway —
+the confirmation is purely a warning to the user, not a technical
+necessity.
 
 ## 5. API
 
 **`POST /brain/{tenant}/sessions/{id}/compact`** (owner-only, `Action.EXECUTE`):
 
-- Löst den Chat-Prozess auf (`sessionId → chatProcessId → ThinkProcessDocument`;
-  fehlt er, No-op-Antwort `reason="no chat process"`).
-- Reiht `compact(process)` auf der Lane ein und wartet bis
-  `COMPACT_TIMEOUT_MS` (60 s). Bei Timeout: `deferred=true` — die Compaction
-  bleibt eingereiht und läuft nach dem aktuellen Turn.
-- Antwort `SessionCompactResponse { compacted, messagesCompacted,
+- Resolves the chat process (`sessionId → chatProcessId → ThinkProcessDocument`;
+  if it is missing, no-op response `reason="no chat process"`).
+- Enqueues `compact(process)` on the lane and waits up to
+  `COMPACT_TIMEOUT_MS` (60 s). On timeout: `deferred=true` — the compaction
+  stays enqueued and runs after the current turn.
+- Response `SessionCompactResponse { compacted, messagesCompacted,
   summaryChars, memoryId, reason, deferred }`.
 
-WS-Pfad unverändert im Vertrag (`PROCESS_COMPACT` / `ProcessCompactResponse`),
-nur intern auf die Lane umgestellt.
+WS path unchanged in contract (`PROCESS_COMPACT` / `ProcessCompactResponse`),
+only switched to the lane internally.
 
-## 6. Web-UI
+## 6. Web UI
 
-`🗜 Verdichten` im `SessionActionsMenu` (owner-gated, in jedem Session-Zustand).
-Bei verbundener Session Bestätigungsdialog. Das Ergebnis erscheint als
-transiente Info-Banner in der Session-Liste (`PickerView`): „Verdichtet: N
-Nachrichten zusammengefasst" / „Nichts zu verdichten" / „Verdichtung
-eingereiht". Geteilte Aktions-Logik im Composable `useSessionActions`
-(`compact()`), gemeinsam mit den übrigen Session-Aktionen.
+`🗜 Compact` in the `SessionActionsMenu` (owner-gated, in every session state).
+Confirmation dialog for a connected session. The result appears as a
+transient info banner in the session list (`PickerView`): "Compacted: N
+messages summarized" / "Nothing to compact" / "Compaction
+enqueued". Shared action logic in the composable `useSessionActions`
+(`compact()`), shared with the other session actions.
 
-## 7. Grenzen (v1)
+## 7. Limits (v1)
 
-- Keine eigene Fortschrittsanzeige während der Summarizer-LLM-Call läuft; die
-  UI wartet auf die HTTP-Antwort bzw. bekommt bei laufendem Turn „eingereiht".
-  Verbundene Clients sehen zusätzlich das bestehende `StatusTag.COMPACTION`-
-  Progress-Frame.
-- Wirkt auf den `chat`-Prozess der Session. Worker-Sub-Prozesse haben keinen
-  eigenen manuellen Compact-Trigger.
-- Kein Range-/Topic-Recompaction über diese Aktion (nur Sliding-Window); die
-  Range-Variante bleibt engine-/Plan-Mode-intern.
+- No progress display of its own while the summarizer LLM call runs; the
+  UI waits for the HTTP response or gets "enqueued" if a turn is running.
+  Connected clients additionally see the existing `StatusTag.COMPACTION`
+  progress frame.
+- Acts on the `chat` process of the session. Worker sub-processes have no
+  manual compact trigger of their own.
+- No range/topic recompaction via this action (sliding window only); the
+  range variant stays internal to the engine/plan mode.

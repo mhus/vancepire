@@ -2,7 +2,7 @@
 
 > Wie Vancetope nicht nur Wissen speichert, sondern Beziehungen abbildet und perspektivisch aktiv Verbindungen findet.
 > Erweiterbar angelegt: v1 einfach, spätere Phasen zunehmend intelligent.
-> Siehe auch: [memory-knowledge-management](memory-knowledge-management.md) | [vision](vision.md) | [architektur-scopes-clients](architektur-scopes-clients.md)
+> Siehe auch: [memory-knowledge-management](memory-knowledge-management.md) | [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md)
 
 ---
 
@@ -462,4 +462,4 @@ In jeder Phase: das Datenmodell ändert sich NICHT. Es werden nur mehr Felder be
 
 ---
 
-*Siehe auch: [memory-knowledge-management](memory-knowledge-management.md) | [vision](vision.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [workflows](workflows.md)*
+*Siehe auch: [memory-knowledge-management](memory-knowledge-management.md) | [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [workflows](workflows.md)*

@@ -275,7 +275,7 @@ sonst verliert die Deprecation Funktionalität ohne Mapping-Ziel.
 1. **WS-Frame-Type definieren.** Neue Message-Class `DocumentInvalidate`
    in `vance-api/.../websocket/` mit `@GenerateTypeScript`. Beschreibung im
    `WebSocketEnvelope`-Union ergänzen. Spec-Update in
-   `specification/websocket-protokoll.md`.
+   `specification/websocket-protocol.md`.
 2. **`doc_write` + `doc_append` bauen.** Body-Mutations-Symmetrie zur
    `cortex_*`-Familie herstellen (siehe §3.4.1). Je 30-40 Zeilen plus
    Unit-Test. Feuern `DocumentChangedEvent` automatisch über

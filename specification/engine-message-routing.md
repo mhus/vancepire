@@ -2,7 +2,7 @@
 
 > Wie Engines untereinander und mit Clients kommunizieren: über **Working WebSockets** mit Mongo-basierter Persistenz für At-Least-Once-Garantien. Vereinheitlicht Client→Engine und Engine→Engine zu einem Pattern.
 >
-> Siehe auch: [execution-und-persistenz](execution-und-persistenz.md) | [eddie-engine](eddie-engine.md) | [arthur-engine](arthur-engine.md) | [user-progress-channel](user-progress-channel.md)
+> Siehe auch: [execution-and-persistence](execution-and-persistence.md) | [eddie-engine](eddie-engine.md) | [arthur-engine](arthur-engine.md) | [user-progress-channel](user-progress-channel.md)
 
 ---
 
@@ -271,7 +271,7 @@ TTL-Index auf `drainedAt` (§3) entfernt verarbeitete Messages automatisch nach 
 
 ## 9. Bezug zu anderen Specs
 
-- [execution-und-persistenz §3.1](execution-und-persistenz.md) — diese Spec konkretisiert die WS-Mechanik.
+- [execution-and-persistence §3.1](execution-and-persistence.md) — diese Spec konkretisiert die WS-Mechanik.
 - [eddie-engine](eddie-engine.md) — Refactor-Ziel: heutige `project_chat_send`-Mechanik (Mongo-Push in `pendingMessages`) und `ParentNotificationListener`-Spiegelung werden durch Working WS + EngineMessage ersetzt. `parentProcessId`-Verkettung Cross-Project entfällt (Eddie ist Client zu Arthur, nicht Parent).
 - [arthur-engine](arthur-engine.md) — Arthur ist Server-Side im Working-WS-Pattern; `pendingMessages.drainPending()` liest aus EngineMessage-Collection statt Embedded-Array.
 - [user-progress-channel](user-progress-channel.md) — definiert die `PROGRESS`-Message-Variante, die Eddie zur User-WS durchreicht (§6).

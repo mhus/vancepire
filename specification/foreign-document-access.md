@@ -1,81 +1,81 @@
 # Foreign Document Access
 
-> Projektübergreifender Dokumentzugriff innerhalb eines Tenants über eine dedizierte, read-zentrierte Tool-Familie `foreign_*`. Löst die bestehende `cross_doc_*`-Familie ab und vereint sie mit dem neuen Read-Pfad.
+> Cross-project document access within a tenant via a dedicated, read-centric tool family `foreign_*`. Replaces the existing `cross_doc_*` family and unites it with the new read path.
 
-## 1. Motivation & Abgrenzung
+## 1. Motivation & distinction
 
-Der Normalfall in Vancetope ist strikte Projekt-Isolation: `doc_*`-Tools arbeiten implizit im aktuellen Projekt des Think-Process, und die Scope-Kaskade sieht **nie seitlich** (`architektur-scopes-clients.md` — „zwischen Projekten ist nichts sichtbar, Austausch nur über die gemeinsame Elternebene"). Das ist eine Aussage über **automatische Memory-/Kontext-Sichtbarkeit**, nicht ein Zugriffsverbot.
+The normal case in Vancetope is strict project isolation: `doc_*` tools work implicitly in the current project of the think process, and the scope cascade **never sees sideways** (`architecture-scopes-clients.md` — "between projects nothing is visible, exchange only through the shared parent level"). That is a statement about **automatic memory/context visibility**, not a prohibition of access.
 
-Es gibt aber einen realen Bedarf für **expliziten, autorisierten On-Demand-Zugriff** über die Projektgrenze:
+But there is a real need for **explicit, authorized on-demand access** across the project boundary:
 
-- „Schau mal in Projekt XY, da haben wir das so gelöst — das hätte ich hier auch gerne."
-- „Kopier aus Projekt XY die Ergebnisse des Suchlaufs hierher."
+- "Have a look at project XY, that's how we solved it there — I'd like to have that here too."
+- "Copy the results of the search run from project XY over here."
 
-`foreign_*` bedient genau das: es ist **kein** Memory-Bleed, sondern ein Werkzeug, das ein Modell bewusst greifen muss, gated durch die normale Permission-Kette. Die gemeinsame Elternebene zweier Projekte ist der Tenant — `foreign_*` bleibt konsequent **tenant-intern**.
+`foreign_*` serves exactly that: it is **not** a memory bleed, but a tool that a model has to reach for deliberately, gated through the normal permission chain. The shared parent level of two projects is the tenant — `foreign_*` consistently stays **tenant-internal**.
 
-Bisher konnte nur Eddie (als Hub-Agent mit „Spot"/`workingProjectId`) faktisch in fremde Projekte greifen. Mit `foreign_*` wird der Zugriff ein **engine-neutrales, permission-getriebenes** Feature — insbesondere Arthur soll fremde Projekte **lesen** können, ohne Schreibrechte dort zu erhalten.
+Until now only Eddie (as hub agent with "spot"/`workingProjectId`) could de facto reach into foreign projects. With `foreign_*` the access becomes an **engine-neutral, permission-driven** feature — Arthur in particular should be able to **read** foreign projects without getting write rights there.
 
-## 2. Kern-Invariante
+## 2. Core invariant
 
-> **Ein Process darf jedes Projekt lesen, auf dem sein Subject READER ist — schreiben aber nur dorthin, wo es CREATE hat.**
+> **A process may read any project on which its subject is READER — but write only where it has CREATE.**
 
-Die „read-only für Arthur"-Zusage entsteht damit **nicht** aus der Tool-Auswahl, sondern aus der Permission: Arthur ist auf Fremdprojekten typischerweise nur READER, also scheitert jedes Schreiben ins Fremdprojekt fail-closed am fehlenden CREATE/DELETE. Das ist konsistent mit der Vancetope-Regel „Enforcement-Punkte sprechen nie Rollen" (kein `if(isAdmin())`, kein Engine-Role-Gate für Dokumente) — siehe `permission-system.md`.
+The "read-only for Arthur" promise thus does **not** come from the tool selection, but from the permission: Arthur is typically only a READER on foreign projects, so every write into the foreign project fails closed at the missing CREATE/DELETE. This is consistent with the Vancetope rule "enforcement points never speak roles" (no `if(isAdmin())`, no engine-role gate for documents) — see `permission-system.md`.
 
-## 3. Tool-Oberfläche
+## 3. Tool surface
 
-Alle Tools sind Server-Tools (`@Component` in `vance-brain`), `deferred` (per `tool_list` auffindbar), und werden pro Recipe über `allowedToolsAdd` freigeschaltet. `projectId`/`fromProjectId` sind **Pflicht** — das hebt die Familie bewusst von den impliziten `doc_*`-Tools ab.
+All tools are server tools (`@Component` in `vance-brain`), `deferred` (discoverable via `tool_list`), and are enabled per recipe via `allowedToolsAdd`. `projectId`/`fromProjectId` are **mandatory** — this deliberately sets the family apart from the implicit `doc_*` tools.
 
-| Tool | Zweck | Permission |
+| Tool | Purpose | Permission |
 |---|---|---|
-| `foreign_project_list(query?)` | Lesbare Projekte auflisten; optionaler `query` filtert auf Name/Title. Ohne `query` = alle lesbaren. | `ProjectService.listReadableBy` |
-| `foreign_doc_list(projectId, folder?)` | Dokumente eines Fremdprojekts auflisten (optional unter `folder`). | `Project READ` |
-| `foreign_doc_search(projectId, query)` | Metadaten-/Pfad-Suche (Title/Summary/Tags/Pfad) im Fremdprojekt. **Kein RAG/Vektor-Query.** | `Project READ` |
-| `foreign_doc_read(projectId, path\|id)` | Inhalt eines Fremd-Dokuments lesen. | `Project READ` + `Document READ` |
-| `foreign_doc_copy(fromProjectId, fromPath, toProjectId?, toPath?)` | Kopieren; `toProjectId` default = aktuelles Projekt, `toPath` default = `fromPath`. | `READ` auf Quelle + `CREATE` auf Ziel |
-| `foreign_doc_move(fromProjectId, fromPath, toProjectId?, toPath?)` | Copy-then-trash. Für Orchestratoren (Eddie/Trillian), **nicht** in Arthurs Recipe. | `READ`+`DELETE` Quelle + `CREATE` Ziel |
+| `foreign_project_list(query?)` | List readable projects; the optional `query` filters on name/title. Without `query` = all readable. | `ProjectService.listReadableBy` |
+| `foreign_doc_list(projectId, folder?)` | List documents of a foreign project (optionally under `folder`). | `Project READ` |
+| `foreign_doc_search(projectId, query)` | Metadata/path search (title/summary/tags/path) in the foreign project. **No RAG/vector query.** | `Project READ` |
+| `foreign_doc_read(projectId, path\|id)` | Read the content of a foreign document. | `Project READ` + `Document READ` |
+| `foreign_doc_copy(fromProjectId, fromPath, toProjectId?, toPath?)` | Copy; `toProjectId` default = current project, `toPath` default = `fromPath`. | `READ` on source + `CREATE` on target |
+| `foreign_doc_move(fromProjectId, fromPath, toProjectId?, toPath?)` | Copy-then-trash. For orchestrators (Eddie/Trillian), **not** in Arthur's recipe. | `READ`+`DELETE` source + `CREATE` target |
 
-### 3.1 Warum ein `foreign_doc_copy` statt zwei
+### 3.1 Why one `foreign_doc_copy` instead of two
 
-Richtung ist Parametrik, kein zweites Tool. Der häufigste Fall („aus XY hierher") ist `foreign_doc_copy(fromProjectId=XY, fromPath=…)` mit weggelassenem `toProjectId`. Eddies alter Fall „aktuell → fremd" ist derselbe Aufruf mit gesetztem `toProjectId`. Das hält die Kommando-Zahl klein (erklärtes Ziel) und lässt die Read-only-Garantie sauber aus der Permission fallen.
+Direction is a parameter, not a second tool. The most frequent case ("from XY to here") is `foreign_doc_copy(fromProjectId=XY, fromPath=…)` with `toProjectId` omitted. Eddie's old case "current → foreign" is the same call with `toProjectId` set. This keeps the number of commands small (stated goal) and lets the read-only guarantee fall cleanly out of the permission.
 
-### 3.2 Copy-Semantik
+### 3.2 Copy semantics
 
-`foreign_doc_copy`/`foreign_doc_move` erzeugen eine **frische Kopie**: Content plus ausgewählte Meta, **kein** `lineageId`-Link über die Projektgrenze (Verhalten wie Kit-Apply). Das Ziel-Dokument ist im neuen Projekt unabhängig. Geschrieben wird als `WriteReason.USER` (Zielpfad ist caller-kontrolliert).
+`foreign_doc_copy`/`foreign_doc_move` create a **fresh copy**: content plus selected meta, **no** `lineageId` link across the project boundary (behavior like kit apply). The target document is independent in the new project. It is written as `WriteReason.USER` (target path is caller-controlled).
 
-## 4. Sicherheits-Randbedingungen
+## 4. Security constraints
 
-- **Tenant-intern:** kein Cross-Tenant-Zugriff. Ziel/Quelle außerhalb des Tenants → Fehler (`CROSS_PROJECT_NOT_IN_TENANT`), analog zum bestehenden `DocLinkTool`.
-- **Gefilterte Listen heißen nicht „existiert nicht":** `foreign_project_list`
-  und das generische `project_list` liefern, was der Aufrufer lesen darf —
-  nicht, was es gibt. Ein Agent, der aus dem Fehlen auf Nicht-Existenz
-  schließt und das nach oben meldet, macht aus einem fehlenden Grant ein
-  Phantom-Projekt (real passiert, siehe `trillian-engine.md` §9a-Umfeld).
-  `project_list` sagt es deshalb im Ergebnis selbst
-  (`filteredByPermissions` + `note`) und in seiner Description; Namen oder
-  Gesamtzahlen verrät es dabei nicht.
-- **System-Projekte gefiltert:** Projekte mit `_`-Präfix (`_vance`, `_tenant`, `_user_*`) tauchen in `foreign_project_list` **nicht** auf und sind als Ziel für copy/move abgelehnt (wie bei `cross_doc_copy` heute). `foreign_doc_list`/`_search` blenden `_vance/…`-Pfade aus, damit keine Config-/Manual-Dokumente projektübergreifend leaken.
-- **Access-verweigert:** fehlendes READ am Zielprojekt → `CROSS_PROJECT_DENIED` (Tool-Fehlermeldung, kein Prozess-Abbruch).
-- **Enforcement-Punkt:** Projekt-Auflösung + READ-Check zentral analog `EddieContext.resolveProject` (der `projectId`-Param ist caller-kontrollierbar, daher harter `PermissionService.enforce` pro Aufruf).
+- **Tenant-internal:** no cross-tenant access. Target/source outside the tenant → error (`CROSS_PROJECT_NOT_IN_TENANT`), analogous to the existing `DocLinkTool`.
+- **Filtered lists do not mean "does not exist":** `foreign_project_list`
+  and the generic `project_list` return what the caller may read —
+  not what exists. An agent that infers non-existence from the absence
+  and reports it upward turns a missing grant into a
+  phantom project (really happened, see the surroundings of `trillian-engine.md` §9a).
+  `project_list` therefore says so in the result itself
+  (`filteredByPermissions` + `note`) and in its description; it does not reveal names or
+  total counts.
+- **System projects filtered:** projects with a `_` prefix (`_vance`, `_tenant`, `_user_*`) do **not** appear in `foreign_project_list` and are rejected as a target for copy/move (as with `cross_doc_copy` today). `foreign_doc_list`/`_search` hide `_vance/…` paths so that no config/manual documents leak across projects.
+- **Access denied:** missing READ on the target project → `CROSS_PROJECT_DENIED` (tool error message, no process abort).
+- **Enforcement point:** project resolution + READ check centrally, analogous to `EddieContext.resolveProject` (the `projectId` param is caller-controllable, hence a hard `PermissionService.enforce` per call).
 
-## 5. Engine-Zuordnung
+## 5. Engine assignment
 
-- **Arthur:** Recipe erhält via `allowedToolsAdd` die Tools 1–5 (`foreign_project_list`, `foreign_doc_list/search/read`, `foreign_doc_copy`). `foreign_doc_move` **nicht**. Faktisch read-only auf Fremdprojekten durch Permission.
-- **Eddie / Trillian:** erhalten zusätzlich `foreign_doc_move` (Schreib-/Verschiebe-Orchestrierung). Kein Engine-Role-Gate — die Freischaltung geschieht rein über das jeweilige Recipe.
+- **Arthur:** the recipe receives tools 1–5 via `allowedToolsAdd` (`foreign_project_list`, `foreign_doc_list/search/read`, `foreign_doc_copy`). `foreign_doc_move` **not**. De facto read-only on foreign projects through permission.
+- **Eddie / Trillian:** additionally receive `foreign_doc_move` (write/move orchestration). No engine-role gate — enabling happens purely via the respective recipe.
 
-## 6. Verhältnis zur bisherigen `cross_doc_*`-Familie
+## 6. Relation to the previous `cross_doc_*` family
 
-`cross_doc_list_projects`, `cross_doc_copy`, `cross_doc_move` werden in `foreign_*` überführt:
+`cross_doc_list_projects`, `cross_doc_copy`, `cross_doc_move` are transferred into `foreign_*`:
 
-| alt | neu |
+| old | new |
 |---|---|
 | `cross_doc_list_projects` | `foreign_project_list` |
 | `cross_doc_copy` | `foreign_doc_copy` |
 | `cross_doc_move` | `foreign_doc_move` |
 
-Grund für den Namenswechsel: `foreign_*` sagt unmittelbar „ein *anderes* Projekt" und generalisiert über Objekt-Typen (`foreign_doc_*` + `foreign_project_*`), während `cross_doc_list_projects` schon heute schief ist (doc-Präfix, listet aber Projekte). Recipes und Manual-Hooks, die die alten Namen referenzieren, werden mitgezogen (siehe Umsetzungsplan `planning/archive/foreign-document-access.md`).
+Reason for the rename: `foreign_*` says immediately "an *other* project" and generalizes across object types (`foreign_doc_*` + `foreign_project_*`), whereas `cross_doc_list_projects` is already skewed today (doc prefix, but lists projects). Recipes and manual hooks that reference the old names are carried along (see the implementation plan `planning/archive/foreign-document-access.md`).
 
-## 7. Bewusste Nicht-Ziele (v1)
+## 7. Deliberate non-goals (v1)
 
-- **Keine Cross-Project-RAG/Vektor-Suche** — `foreign_doc_search` ist Metadaten-/Pfad-Suche. Semantische Suche über Projektgrenzen bleibt der RAG-Non-Goal (`rag.md`).
-- **Kein Knowledge-Graph über Projektgrenzen** — bleibt KG-Roadmap.
-- **Keine Herkunfts-/Update-Verknüpfung** kopierter Dokumente (kein Lineage über Projekte). Ein späteres „aus Quelle aktualisieren" wäre eine v2-Erweiterung.
+- **No cross-project RAG/vector search** — `foreign_doc_search` is metadata/path search. Semantic search across project boundaries remains the RAG non-goal (`rag.md`).
+- **No knowledge graph across project boundaries** — stays on the KG roadmap.
+- **No provenance/update link** of copied documents (no lineage across projects). A later "update from source" would be a v2 extension.

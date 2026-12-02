@@ -101,7 +101,7 @@ Every interactive session automatically gets a **session chat think process** on
 
 The chat process is the session's primary interaction channel. Autonomous sessions have no chat process.
 
-Persistence details, pod ownership, lease mechanism and command routing are described in [execution-und-persistenz](execution-und-persistenz.md).
+Persistence details, pod ownership, lease mechanism and command routing are described in [execution-and-persistence](execution-and-persistence.md).
 
 ---
 
@@ -231,7 +231,7 @@ Client SDK (TypeScript)
 
 | Component | Language | Rationale |
 |-----------|----------|-----------|
-| **Brain** | Java 25 / Spring Boot 4 | Experience, prototype exists, langchain4j + langgraph4j, Kubernetes-native. Binding stack: [java-cli-modulstruktur](java-cli-modulstruktur.md) §1.5 |
+| **Brain** | Java 25 / Spring Boot 4 | Experience, prototype exists, langchain4j + langgraph4j, Kubernetes-native. Binding stack: [java-cli-module-structure](java-cli-module-structure.md) §1.5 |
 | **Client SDK** | TypeScript | One SDK for all clients, Node.js for local tools |
 | **CLI** | TypeScript / Node.js | Use the SDK directly |
 | **Desktop** | TypeScript / Electron + React | SDK + UI, full local tools via Node.js |

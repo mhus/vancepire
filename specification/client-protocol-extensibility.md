@@ -1,7 +1,7 @@
 # Vancetope — Client-Protokoll & Erweiterbarkeit
 
 > Definiert das WebSocket-Protokoll, wie externe Systeme sich als Client verbinden, und wie Vancetope dadurch zu einer offenen Plattform wird.
-> Siehe auch: [execution-modes-trigger](execution-modes-trigger.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md)
+> Siehe auch: [execution-modes-trigger](execution-modes-trigger.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md)
 
 ---
 
@@ -33,7 +33,7 @@ Vor dem Handshake setzt der Client zwei Verbindungs-Eigenschaften über die WebS
 |---|---|---|---|
 | `profile` | nein (default `web`) | offener String, Shape `^[a-z][a-z0-9_-]{0,31}$` | Connection-Profile. Wählt den Recipe-Profile-Block bei Spawns (siehe [recipes](recipes.md) §6a) |
 | `name` | nein | String, Shape `^[a-zA-Z0-9_-]{1,64}$` | Client-Identifier für Logs/UI |
-| `clientContext` | nein | urlencodiertes JSON, `de.mhus.vance.api.ws.ClientContext` | Plattform-Info (os/arch/shell/cwd/sandboxEnabled/timezone) — Query-Fallback für Clients, die keine Custom-Header setzen können ([websocket-protokoll](websocket-protokoll.md) Handshake; [desktop-agent-tools](desktop-agent-tools.md) §7) |
+| `clientContext` | nein | urlencodiertes JSON, `de.mhus.vance.api.ws.ClientContext` | Plattform-Info (os/arch/shell/cwd/sandboxEnabled/timezone) — Query-Fallback für Clients, die keine Custom-Header setzen können ([websocket-protocol](websocket-protocol.md) Handshake; [desktop-agent-tools](desktop-agent-tools.md) §7) |
 
 **Profile ist ein offener String, kein Enum.** Der Server prüft nur die Form (Lowercase, Alphanumerisch + `_-`, ≤ 32 Zeichen). Identität wird *nicht* validiert — Tenants können eigene Profilnamen einführen (`ci-bot`, `kiosk`, `slack-relay`, …) und entsprechende Recipe-Profile-Blocks anlegen, ohne dass das Brain im Code geändert werden muss. Was bei einem unbekannten Profilnamen passiert, entscheidet ausschließlich der Recipe-Resolver (Cascade: exact-match-Block → `profiles.default`-Block → Recipe-Base).
 
@@ -52,7 +52,7 @@ Vor dem Handshake setzt der Client zwei Verbindungs-Eigenschaften über die WebS
 
 Offene Spec-Punkte für die Daemon-Iteration: Konfliktauflösung bei doppeltem `name`, Tool-Manifest dynamisch beim Connect vs. statisch im Brain-Tool-Eintrag, Lifecycle bei JWT-Refresh-Failure, `chat-process`-Spawn-Suppression bei Daemon-Connects.
 
-**Profile-Bindung der Session:** Beim Anlegen einer Session schreibt der Brain das Profile der Connection in `SessionDocument.profile` fest und in jeden gespawnten Process als `connectionProfile`. Die Session ist damit **bindend an dieses Profile gebunden** — ein späterer Resume-Versuch mit einem anderen Profile wird mit `409 Profile Mismatch` abgewiesen (siehe `websocket-protokoll.md` §5.1). Grund: Tools/Manuals/Prompt-Defaults wurden beim Spawn per Recipe-Profile-Block aufgelöst; ein Cross-Profile-Resume würde dem neuen Client inkompatible Tools anbieten. `session-list` liefert das Profile in `SessionSummary.profile` mit, damit Picker mismatched Sessions ausblenden oder als unselectable markieren können. Auto-Resume in `session-bootstrap` (ohne explizite `sessionId`) filtert serverseitig automatisch auf das aktuelle Profile.
+**Profile-Bindung der Session:** Beim Anlegen einer Session schreibt der Brain das Profile der Connection in `SessionDocument.profile` fest und in jeden gespawnten Process als `connectionProfile`. Die Session ist damit **bindend an dieses Profile gebunden** — ein späterer Resume-Versuch mit einem anderen Profile wird mit `409 Profile Mismatch` abgewiesen (siehe `websocket-protocol.md` §5.1). Grund: Tools/Manuals/Prompt-Defaults wurden beim Spawn per Recipe-Profile-Block aufgelöst; ein Cross-Profile-Resume würde dem neuen Client inkompatible Tools anbieten. `session-list` liefert das Profile in `SessionSummary.profile` mit, damit Picker mismatched Sessions ausblenden oder als unselectable markieren können. Auto-Resume in `session-bootstrap` (ohne explizite `sessionId`) filtert serverseitig automatisch auf das aktuelle Profile.
 
 **Verhältnis zu `client.type` im Handshake** (§2.2): die zwei Felder sind **orthogonal**.
 - `profile` (URL-Param) → Verhaltens-Routing: welche Tools/Manuals/Recipe-Defaults gelten
@@ -480,4 +480,4 @@ jobs:
 
 ---
 
-*Siehe auch: [execution-modes-trigger](execution-modes-trigger.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [integrationen-externe-systeme](integrationen-externe-systeme.md)*
+*Siehe auch: [execution-modes-trigger](execution-modes-trigger.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [integrations-external-systems](integrations-external-systems.md)*

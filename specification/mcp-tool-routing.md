@@ -1,7 +1,7 @@
 # Vancetope — MCP & Tool-Routing
 
 > Definiert wo MCP-Tools leben (Server vs. Client), wie das Routing funktioniert, und was passiert wenn kein Client da ist.
-> Siehe auch: [vision](vision.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [integrationen-externe-systeme](integrationen-externe-systeme.md)
+> Siehe auch: [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [integrations-external-systems](integrations-external-systems.md)
 
 ---
 
@@ -166,7 +166,7 @@ Task braucht Tool X
 
 Das ist der Kern: **was passiert wenn der Brain autonom arbeitet und ein Client-Tool braucht?**
 
-Dieser Fall tritt insbesondere in **Autonomous Sessions** auf (siehe [execution-und-persistenz §3.2](execution-und-persistenz.md)) — dort ist per Definition kein Client da, der `location: client`-Tools ausführen könnte. Die unten stehenden Strategien gelten dort regulär; in Interactive Sessions nur, solange der Client temporär nicht verbunden ist.
+Dieser Fall tritt insbesondere in **Autonomous Sessions** auf (siehe [execution-and-persistence §3.2](execution-and-persistence.md)) — dort ist per Definition kein Client da, der `location: client`-Tools ausführen könnte. Die unten stehenden Strategien gelten dort regulär; in Interactive Sessions nur, solange der Client temporär nicht verbunden ist.
 
 | Strategie | Verhalten | Konfigurierbar per |
 |-----------|----------|-------------------|
@@ -350,4 +350,4 @@ Das verhindert dass ein Think-Process unnötige Tools hat (z.B. ein Analyse-Thin
 
 ---
 
-*Siehe auch: [integrationen-externe-systeme](integrationen-externe-systeme.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [vision](vision.md)*
+*Siehe auch: [integrations-external-systems](integrations-external-systems.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [vision](vision.md)*

@@ -1,60 +1,60 @@
 # Vancetope — Structured Engine Output
 
-> Wie eine konversationelle Think-Engine einen Turn **beendet** und daraus ihren Post-Turn-Status (`BLOCKED` vs. `IDLE`) ableitet. Zwei Mechanismen sind heute produktiv: **strukturierte Action** (Arthur, Eddie) und **Natural-Stop** (Ford). Beide sind sprach-agnostisch — der Turn-End und das „warte ich auf den User?"-Signal werden **strukturell** bestimmt, nicht aus Freitext geraten.
+> How a conversational think engine **ends** a turn and derives its post-turn status (`BLOCKED` vs. `IDLE`) from it. Two mechanisms are in production today: **structured action** (Arthur, Eddie) and **natural stop** (Ford). Both are language-agnostic — the turn end and the "am I waiting for the user?" signal are determined **structurally**, not guessed from free text.
 >
-> Siehe auch: [arthur-engine](arthur-engine.md) | [ford-engine](ford-engine.md) | [think-engines](think-engines.md) | [recipes](recipes.md)
+> See also: [arthur-engine](arthur-engine.md) | [ford-engine](ford-engine.md) | [think-engines](think-engines.md) | [recipes](recipes.md)
 
 ---
 
-## 1. Das Problem, das gelöst wird
+## 1. The problem being solved
 
-Ein LLM hat pro Turn zwei Output-Kanäle: Freitext und Tool-Calls. Eine Engine, die daraus einen Chat-Turn baut, braucht zwei Entscheidungen **verlässlich**:
+An LLM has two output channels per turn: free text and tool calls. An engine that builds a chat turn from this needs two decisions **reliably**:
 
-1. **Ist der Turn zu Ende** oder soll das Modell weiterarbeiten (nächstes Tool)?
-2. **Wartet die Engine danach auf User-Input** (`BLOCKED`) oder läuft sie autonom weiter (`IDLE`, Auto-Wakeup auf die nächste Pending-Message)?
+1. **Is the turn over** or should the model keep working (next tool)?
+2. **Does the engine wait for user input afterwards** (`BLOCKED`) or does it keep running autonomously (`IDLE`, auto-wakeup on the next pending message)?
 
-Historisch wurde (1) über eine **Intent-without-Action-Regex-Heuristik** geraten (Freitext gegen Pattern wie „I'll do X" / „Ich werde X tun") und (2) über ähnliche Textmuster. Das war sprach-biased (nur EN/DE erkannt), produzierte False-Positives auf User-Nachfragen und trieb manche Provider (Gemini) in Leerantworten. Beide Mechanismen unten ersetzen das durch ein **strukturelles** Signal.
+Historically (1) was guessed via an **intent-without-action regex heuristic** (free text against patterns such as "I'll do X" / "Ich werde X tun") and (2) via similar text patterns. This was language-biased (only EN/DE recognized), produced false positives on user follow-up questions and drove some providers (Gemini) into empty answers. Both mechanisms below replace this with a **structural** signal.
 
-## 2. Mechanismus A — Strukturierte Action (Arthur, Eddie)
+## 2. Mechanism A — structured action (Arthur, Eddie)
 
-Arthur und Eddie erben von `StructuredActionEngine`. Jeder Turn endet mit **genau einem** Call des engine-eigenen Action-Tools — `arthur_action` bzw. `eddie_action` — das ein typisiertes Objekt trägt:
+Arthur and Eddie inherit from `StructuredActionEngine`. Every turn ends with **exactly one** call of the engine's own action tool — `arthur_action` or `eddie_action` — which carries a typed object:
 
-- `type` — die gewählte Aktion (`ANSWER`, `DELEGATE`, `ASK_USER`, `RELAY`, …).
-- `reason` — kurze Begründung (für Logs/Trace).
-- `message` — der User-facing Text (bei antwortenden Aktionen).
-- Das gewählte `type` bestimmt den Post-Turn-Status (z.B. `ANSWER`/`ASK_USER` → `BLOCKED`, weiterarbeitende Aktionen → weiter im Loop).
+- `type` — the chosen action (`ANSWER`, `DELEGATE`, `ASK_USER`, `RELAY`, …).
+- `reason` — short justification (for logs/trace).
+- `message` — the user-facing text (for answering actions).
+- The chosen `type` determines the post-turn status (e.g. `ANSWER`/`ASK_USER` → `BLOCKED`, actions that keep working → continue in the loop).
 
-Der Action-Loop, der Judge (verlängert bei Bedarf ohne feste Obergrenze), das Mid-Loop-ESC und das Wallclock-Net sind in [arthur-engine.md §3.4](arthur-engine.md) beschrieben; der geteilte Kern liegt in `StructuredActionEngine`.
+The action loop, the judge (extends if needed without a fixed upper limit), the mid-loop ESC and the wallclock net are described in [arthur-engine.md §3.4](arthur-engine.md); the shared core lives in `StructuredActionEngine`.
 
-**Warum ein Tool-Call statt Freitext?** Der `type`/`awaiting`-Diskriminator kommt explizit vom Modell und ist typisiert — kein Raten aus Prosa, sprach-unabhängig. Ein Turn ohne Action-Call ist ein Vertragsbruch und wird mit einer sprach-agnostischen Korrektur (max. `actionLoopCorrections` Runden) nachgefordert.
+**Why a tool call instead of free text?** The `type`/`awaiting` discriminator comes explicitly from the model and is typed — no guessing from prose, language-independent. A turn without an action call is a breach of contract and is demanded again with a language-agnostic correction (max. `actionLoopCorrections` rounds).
 
-## 3. Mechanismus B — Natural-Stop (Ford)
+## 3. Mechanism B — natural stop (Ford)
 
-Ford implementiert `ThinkEngine` direkt (kein `*_action`-Tool). Ford beendet einen Turn durch **Natural-Stop**, wie Frankie / der Claude-Code-Agent-Loop:
+Ford implements `ThinkEngine` directly (no `*_action` tool). Ford ends a turn by **natural stop**, like Frankie / the Claude Code agent loop:
 
-- Solange das Modell Tool-Calls emittiert, führt der Loop sie aus und iteriert weiter.
-- Die **erste** Assistant-Message **ohne** Tool-Call ist das Turn-Ende — dieser Text **ist** die Reply. Es gibt kein Pflicht-Terminal-Tool.
-- Nach einer Antwort geht Ford in beiden Rollen auf `IDLE` (Worker: der Parent kann erneut steuern; Primary: bereit für die nächste User-Message). `BLOCKED` ist dem Hindernis vorbehalten (Chat-Safety-Stop) — Orchestratoren lesen es als Frage.
+- As long as the model emits tool calls, the loop executes them and iterates on.
+- The **first** assistant message **without** a tool call is the turn end — this text **is** the reply. There is no mandatory terminal tool.
+- After an answer Ford goes to `IDLE` in both roles (worker: the parent can steer again; primary: ready for the next user message). `BLOCKED` is reserved for the obstacle (chat safety stop) — orchestrators read it as a question.
 
-Es gibt kein routinemäßiges Runden-Limit. Ein Mid-Loop-ESC/`/pause` bricht ohne Antwort ab; die Safety-Nets messen Feststecken statt Volumen (Idle-Stuck, leere Antwort, LLM-Fehler, Wallclock pro Turn, opt-in `maxIterations`) und enden immer mit einem Stop-Text — als Worker terminal `incomplete`, als Primary fortsetzbar `blocked`. Details in [ford-engine.md §4/§4a](ford-engine.md) und `planning/archive/ford-natural-stop.md`.
+There is no routine round limit. A mid-loop ESC/`/pause` aborts without an answer; the safety nets measure getting stuck rather than volume (idle-stuck, empty answer, LLM error, wallclock per turn, opt-in `maxIterations`) and always end with a stop text — as a worker terminal `incomplete`, as a primary resumable `blocked`. Details in [ford-engine.md §4/§4a](ford-engine.md) and `planning/archive/ford-natural-stop.md`.
 
-## 4. Warum zwei Mechanismen
+## 4. Why two mechanisms
 
-- Arthur/Eddie sind **konversationelle Orchestratoren** mit einem festen Vokabular an Aktionen (antworten, delegieren, nachfragen, relayen). Der typisierte `*_action`-Diskriminator bildet dieses Vokabular direkt ab und steuert Delegation/Lifecycle strukturiert.
-- Ford ist ein **Reflex-Worker**: er arbeitet mit Tools und ist fertig, wenn er nichts mehr zu tun hat. Ein Pflicht-Terminal-Tool wäre unnatürlicher Overhead; Natural-Stop ist der schlichtere, robustere Kontrakt. Das per-Rolle abgeleitete `awaiting` deckt seine Doppelrolle (Worker vs. Primary) ohne Extra-Signal ab.
+- Arthur/Eddie are **conversational orchestrators** with a fixed vocabulary of actions (answer, delegate, ask, relay). The typed `*_action` discriminator maps this vocabulary directly and controls delegation/lifecycle in a structured way.
+- Ford is a **reflex worker**: it works with tools and is done when it has nothing left to do. A mandatory terminal tool would be unnatural overhead; natural stop is the simpler, more robust contract. The per-role derived `awaiting` covers its dual role (worker vs. primary) without an extra signal.
 
-## 5. Historie — der `respond`-Ansatz (retired)
+## 5. History — the `respond` approach (retired)
 
-Eine frühere Iteration führte ein Pflicht-Tool `respond(message, awaiting_user_input)` ein, das **jeder** chat-orientierte Turn (Arthur, Ford, Eddie) am Ende rufen musste. Dieser Ansatz ist **vollständig abgelöst**:
+An earlier iteration introduced a mandatory tool `respond(message, awaiting_user_input)` that **every** chat-oriented turn (Arthur, Ford, Eddie) had to call at the end. This approach is **completely superseded**:
 
-- Arthur/Eddie migrierten auf das typisierte `*_action`-Tool (Mechanismus A).
-- Ford migrierte auf Natural-Stop (Mechanismus B).
+- Arthur/Eddie migrated to the typed `*_action` tool (mechanism A).
+- Ford migrated to natural stop (mechanism B).
 
-Das `RespondTool` existiert als Klasse noch, wird aber von keiner Engine mehr genutzt. Der Vertrag „ein Turn muss mit `respond` enden" gilt **nicht mehr**.
+The `RespondTool` still exists as a class, but is no longer used by any engine. The contract "a turn must end with `respond`" **no longer applies**.
 
-## 6. Bezug zu anderen Specs
+## 6. Relation to other specs
 
-- [arthur-engine §3.4](arthur-engine.md) — Action-Loop, Judge, ESC, Wallclock (Mechanismus A, geteilt mit Eddie).
-- [ford-engine](ford-engine.md) — Natural-Stop-Loop (Mechanismus B).
-- [think-engines §2.1](think-engines.md) — `pause`-Kontrakt (Turn hält am nächsten sicheren Boundary; von allen Loops via Mid-Loop-Interrupt erfüllt).
-- [recipes.md](recipes.md) — `maxIterations` als Per-Recipe-Budget/Safety-Net.
+- [arthur-engine §3.4](arthur-engine.md) — action loop, judge, ESC, wallclock (mechanism A, shared with Eddie).
+- [ford-engine](ford-engine.md) — natural-stop loop (mechanism B).
+- [think-engines §2.1](think-engines.md) — `pause` contract (the turn halts at the next safe boundary; fulfilled by all loops via mid-loop interrupt).
+- [recipes.md](recipes.md) — `maxIterations` as a per-recipe budget/safety net.

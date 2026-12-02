@@ -1319,7 +1319,7 @@ Bootstrapped Trillian pair: control id='…' session='…' / user id='…' sessi
   structured-action-schema; Trillian wählt bewusst einen anderen Weg.
 - `specification/recipes.md` — Recipe-Cascade, `allowedToolsAdd` vs.
   spawn-time-membership.
-- `specification/architektur-scopes-clients.md` — Session/Process-
+- `specification/architecture-scopes-clients.md` — Session/Process-
   Scope-Hierarchie.
 - `CLAUDE.md` Abschnitt „Think-Process / Scope Besonderheiten" —
   ProcessEvent, drainPending, Auto-Wakeup.

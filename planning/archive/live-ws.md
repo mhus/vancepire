@@ -473,8 +473,8 @@ Vor Spec-Finalisierung zu klären:
   `/internal/document/changed`
 - `specification/user-notification-channel.md` — NOTIFY-Side-Channel
 - `specification/user-progress-channel.md` — PROCESS_PROGRESS-Side-Channel
-- `specification/websocket-protokoll.md` — bestehendes Chat-WS-Frame-Format
-- `specification/architektur-scopes-clients.md` — Scope-/Session-/Client-Modell
+- `specification/websocket-protocol.md` — bestehendes Chat-WS-Frame-Format
+- `specification/architecture-scopes-clients.md` — Scope-/Session-/Client-Modell
 - Code: `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/ws/`
   (`WebSocketConfig.java`, `VanceWebSocketHandler.java`,
   `VanceBrainProperties.java`)

@@ -5,7 +5,7 @@
 > 1. **Cache-Management** (Anthropic-explizit): `cache_control`-Marker, `CacheBoundary`, `CacheTtl`, Tool-Sortierung. Implementiert im **Provider-Layer** (`vance-brain/ai/anthropic/`), engine-agnostisch und transparent. OpenAI/Gemini cachen provider-seitig **implizit** — dort gibt es nichts zu steuern, nur die Prompt-Stabilität (§6, `planning/archive/tool-surface-stability.md`).
 > 2. **Cache-Messung** (provider-agnostisch): jeder Wire, der Cache-Counter meldet, wird gezählt — Anthropic nativ, OpenAI (`cached_tokens`) und Gemini (`cachedContentTokenCount`) über den `CacheAwareTokenUsageAdapter`. Gateways, die einen Tail abrechnen ohne aufzuschlüsseln, werden geschätzt (`ImplicitCacheEstimator`) und getrennt ausgewiesen (§7.3). Auswertung in den Insights (Usage-Tab + Cache-Tab, §7.2/§10.4).
 >
-> Siehe auch: [llm-resource-management](llm-resource-management.md) | [recipes](recipes.md) | [java-cli-modulstruktur](java-cli-modulstruktur.md) | [arthur-engine](arthur-engine.md)
+> Siehe auch: [llm-resource-management](llm-resource-management.md) | [recipes](recipes.md) | [java-cli-module-structure](java-cli-module-structure.md) | [arthur-engine](arthur-engine.md)
 
 ---
 

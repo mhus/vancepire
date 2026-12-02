@@ -2,7 +2,7 @@
 
 > Definiert wie LLM-Zugang verwaltet wird: Provider, Keys, Kontingente, Routing.
 > Kernprinzip: Jeder LLM-Call läuft unter einem Account. Credentials und Kontingente können auf jeder Scope-Ebene definiert werden.
-> Siehe auch: identity-credentials | [architektur-scopes-clients](architektur-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md)
+> Siehe auch: identity-credentials | [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md)
 
 ---
 
@@ -1228,4 +1228,4 @@ Pro Call:
 
 ---
 
-*Siehe auch: identity-credentials | [architektur-scopes-clients](architektur-scopes-clients.md) | [execution-modes-trigger](execution-modes-trigger.md)*
+*Siehe auch: identity-credentials | [architecture-scopes-clients](architecture-scopes-clients.md) | [execution-modes-trigger](execution-modes-trigger.md)*

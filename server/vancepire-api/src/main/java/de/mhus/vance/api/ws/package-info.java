@@ -3,7 +3,7 @@
  *
  * Contains the generic message envelope, the message-type constants, and the typed
  * {@code data} payloads for the messages documented in
- * {@code specification/websocket-protokoll.md}.
+ * {@code specification/websocket-protocol.md}.
  *
  * Pure POJOs — no Spring, no business logic. This package is the single source of
  * truth for the WebSocket contract and is the input to the TypeScript generator.

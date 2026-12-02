@@ -1,7 +1,7 @@
 /**
  * Wire envelope used by the Brain's WebSocket protocol.
  *
- * See `specification/websocket-protokoll.md` §1 for the contract:
+ * See `specification/websocket-protocol.md` §1 for the contract:
  *   - `type` is always present
  *   - `id` is set by the sender of a request and copied to `replyTo` on the response
  *   - `data` is the type-specific payload

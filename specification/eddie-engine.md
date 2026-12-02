@@ -1,7 +1,7 @@
 # Eddie — Eddie Hub Engine
 
 > **Eddie** ist die **Hub-Engine** — der persönliche Jarvis-artige Dialogpartner, von dem aus der User Projekte anlegt, beobachtet und steuert. Eddie ist eine reguläre Engine, die im **User-Projekt** (`_user_<username>`) läuft und dort User-Related Aufgaben direkt erledigt (Notizen, Recherche, Ad-hoc-Berechnungen, Client-File-Operations). Inhaltliche Arbeit in **fachlichen** Projekten (Code-Refactoring, Domänen-Workflows, …) passiert in Worker-Engines (`arthur`, `marvin`, `ford`, …) in den Zielprojekten — Eddie delegiert dorthin via Working WS und konsolidiert die Outputs. Eddie nutzt zusätzlich die Tool-Kategorie *organizational-tools* (Detail-Spec ausstehend) für die Hub-Funktion.
-> Siehe auch: [arthur-engine](arthur-engine.md) (Engine-Framework, Inbox-Mechanik) | [think-engines](think-engines.md) (Registry, Lifecycle) | [recipes](recipes.md) (Recipe-Mechanik) | [architektur-scopes-clients](architektur-scopes-clients.md) (Scope-Hierarchie, Sessions) | [engine-message-routing](engine-message-routing.md) (Working WS, Cross-Project-Kommunikation)
+> Siehe auch: [arthur-engine](arthur-engine.md) (Engine-Framework, Inbox-Mechanik) | [think-engines](think-engines.md) (Registry, Lifecycle) | [recipes](recipes.md) (Recipe-Mechanik) | [architecture-scopes-clients](architecture-scopes-clients.md) (Scope-Hierarchie, Sessions) | [engine-message-routing](engine-message-routing.md) (Working WS, Cross-Project-Kommunikation)
 
 ---
 
@@ -72,7 +72,7 @@ Beim ersten Login eines Users (oder beim Service-Boot, falls noch nicht geschehe
 2. Projekt `_user_<username>` mit `kind: SYSTEM` existiert (sonst: anlegen).
 3. Setting `home.project.id` in der User-Settings-Stufe gesetzt ist.
 
-Sessions im User-Projekt werden **nicht** automatisch beim Login angelegt — sie entstehen erst, wenn der Client „Hub-Chat öffnen" anfragt. Eine Connection bindet sich dann an eine bestehende ungebundene Hub-Session oder löst das Anlegen einer neuen aus (Connection-Routing-Detail, siehe [websocket-protokoll](websocket-protokoll.md)).
+Sessions im User-Projekt werden **nicht** automatisch beim Login angelegt — sie entstehen erst, wenn der Client „Hub-Chat öffnen" anfragt. Eine Connection bindet sich dann an eine bestehende ungebundene Hub-Session oder löst das Anlegen einer neuen aus (Connection-Routing-Detail, siehe [websocket-protocol](websocket-protocol.md)).
 
 ### 2.3 Projekt-Kennzeichnung
 
@@ -98,7 +98,7 @@ Das Feld ist generisch. Spätere System-Projekte (z.B. ein „Tenant-Admin-Hub" 
 
 ### 3.1 Multi-Login = Multi-Session
 
-Eine `Connection` bindet sich an genau eine `Session`. Eine `Session` hat zu jeder Zeit **0 oder 1** Connection (wie [architektur-scopes-clients §2](architektur-scopes-clients.md) — keine Sonderregel für Eddie).
+Eine `Connection` bindet sich an genau eine `Session`. Eine `Session` hat zu jeder Zeit **0 oder 1** Connection (wie [architecture-scopes-clients §2](architecture-scopes-clients.md) — keine Sonderregel für Eddie).
 
 Wenn Wile auf Laptop und Phone gleichzeitig arbeitet:
 
@@ -502,7 +502,7 @@ Konsequenz für asynchrone Events: wenn Arthur etwas meldet, während Eddies Hub
 
 ### 8.3 Memory-Cascade über Projektgrenzen
 
-Worker im Zielprojekt erben Memory aus: Tenant → Projektgruppe (des Zielprojekts) → Zielprojekt → Worker-Session → Worker-Process. **Nicht** aus Eddies Hub-Projekt — das wäre seitlich (zwischen Projekten) und ist explizit verboten ([architektur-scopes-clients §1](architektur-scopes-clients.md)).
+Worker im Zielprojekt erben Memory aus: Tenant → Projektgruppe (des Zielprojekts) → Zielprojekt → Worker-Session → Worker-Process. **Nicht** aus Eddies Hub-Projekt — das wäre seitlich (zwischen Projekten) und ist explizit verboten ([architecture-scopes-clients §1](architecture-scopes-clients.md)).
 
 Wenn Eddie dem Worker Kontext mitgeben muss („User hat erwähnt, er interessiert sich für 19. Jh."), passiert das über den initialen `UserChatInput` an Arthur (so behandelt Arthur das Wissen wie eine User-Aussage und merkt es sich entsprechend), nicht über Memory-Cascade.
 
@@ -621,7 +621,7 @@ Da kein Server-State persistiert, ist Brain-Restart bezüglich Switch ein No-Op.
 2. **Session-Alterungs-Threshold.** Wann ist eine alte Hub-Session „zu alt" zum Wiederaufnehmen? 24h? 7 Tage? Konfigurierbar per Setting `home.session.maxIdleAge` — Default zu klären.
 3. **Peer-Notification-Throttling.** Wenn Eddie #A in 30 Sekunden 5 Tools aufruft, soll Eddie #B 5 Wakeups bekommen oder ein gebatchtes Event? Vorschlag: pro `kind` debounced auf 5s, aber im Zweifel lieber zu viele als zu wenige.
 4. **Activity-Log-Indizes.** `(userId, ts)` desc als Default-Index. Bei Bedarf später `(userId, kind, ts)`.
-5. **Heartbeat-Timestamp am SessionDocument.** Damit Session-Suspend nicht an WebSocket-Close-Events allein hängt (fragil bei Network-Glitches), sondern an einem `lastSeenAt`-Feld, das von Connection-Pings/REST-Polls gefrischt wird. Wert auch unabhängig vom REST-Fallback-Thema. Spec-Hook in `client-protokoll-erweiterbarkeit.md` v2.
+5. **Heartbeat-Timestamp am SessionDocument.** Damit Session-Suspend nicht an WebSocket-Close-Events allein hängt (fragil bei Network-Glitches), sondern an einem `lastSeenAt`-Feld, das von Connection-Pings/REST-Polls gefrischt wird. Wert auch unabhängig vom REST-Fallback-Thema. Spec-Hook in `client-protocol-extensibility.md` v2.
 6. **Feedback Arthur → Eddie nach Switch (§8.5).** Wenn Eddie nach einem Switch wieder beim User ist, hat sie keinen direkten Mitschnitt dessen, was zwischen User und Worker passiert ist. Eine kurze „Was-ist-passiert"-Zusammenfassung (z.B. ein zusätzlicher `switch-summary`-Frame beim Server-emittierten `switch-back`) wäre hilfreich für Eddies Working-Memory. Verschoben.
 7. **Optionaler Memory-Eintrag bei MEDIATE.** Eddie schreibt einen einzeiligen System-Eintrag in die eigene Chat-History („User wechselt zu `klimaschutz-verkehr` um 10:42") — beim Wiedersehen sieht der User den Eintrag und Eddie's Prompt-Kontext enthält ihn, so kann sie mit „willkommen zurück" reagieren. Kostet ~5 Zeilen Code, Polish-Punkt.
 8. **Server-emittierter `switch-back`-Frame** für Auto-Return bei Worker-Terminierung. v2.
@@ -631,8 +631,8 @@ Da kein Server-State persistiert, ist Brain-Restart bezüglich Switch ein No-Op.
 
 ## 12. Spec-Updates an anderen Dokumenten (durchzuziehen, wenn diese Spec akzeptiert ist)
 
-- **`architektur-scopes-clients.md`** — Erwähnung der Konvention „Home-Projektgruppe + `_user_<username>`-Projekt + `kind: SYSTEM`". Kein neuer Scope, keine Modell-Änderung.
-- **`execution-und-persistenz.md` §3.1** — User-Projekte (`_user_<username>`, `kind: SYSTEM`) haben wie Fachprojekte einen Home Pod (siehe §2.4); nur `_tenant` ist homeless.
+- **`architecture-scopes-clients.md`** — Erwähnung der Konvention „Home-Projektgruppe + `_user_<username>`-Projekt + `kind: SYSTEM`". Kein neuer Scope, keine Modell-Änderung.
+- **`execution-and-persistence.md` §3.1** — User-Projekte (`_user_<username>`, `kind: SYSTEM`) haben wie Fachprojekte einen Home Pod (siehe §2.4); nur `_tenant` ist homeless.
 - **`arthur-engine.md` §2.3** — `SteerMessage` um `PeerEvent`-Variante erweitern.
 - **`think-engines.md`** — `ThinkEngine.bundledConfig()` als Engine-Direct-Konfigurationsweg (komplementär zum Recipe-System) erwähnen.
 - **`recipes.md`** — Klarstellen, dass Hub-Engines (Eddie) **kein** Recipe haben — sie liefern Persona/Params via `EngineBundledConfig` direkt aus dem Engine-Code.

@@ -4,7 +4,7 @@
 >
 > **Abgrenzung:** Ein Command ist **Control-Plane** — deterministisch, kein LLM-Turn, kein Token. Das unterscheidet ihn scharf von einem `action:`/User-Prompt (der einen Modell-Turn auslöst) und von Tools (die das Modell selbst aufruft).
 >
-> Siehe auch: [skills](skills.md) (Skills feuern Command-Sequenzen bei activate/deactivate) | [shooty](shooty.md) (erste generische Verb-Familie `guard`) | [think-engines](think-engines.md) | [websocket-protokoll](websocket-protokoll.md)
+> Siehe auch: [skills](skills.md) (Skills feuern Command-Sequenzen bei activate/deactivate) | [shooty](shooty.md) (erste generische Verb-Familie `guard`) | [think-engines](think-engines.md) | [websocket-protocol](websocket-protocol.md)
 
 ---
 

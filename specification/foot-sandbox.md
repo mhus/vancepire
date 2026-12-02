@@ -4,7 +4,7 @@
 >
 > **Zweite Implementierung:** Die Facelift-Desktop-App (Electron, „Vancetope“) implementiert Verhalten und Policy-Schema **1:1 nach dieser Spec** — Gate im Electron-Main-Process, ASK als nativer Dialog statt REPL, Policy pro Facelift-Account in der Desktop-Config statt der zentralen Foot-Datei. Deltas: [desktop-agent-tools](desktop-agent-tools.md) §5.
 >
-> Siehe auch: [websocket-protokoll](websocket-protokoll.md) | [work-target](work-target.md) | [tool-availability](tool-availability.md)
+> Siehe auch: [websocket-protocol](websocket-protocol.md) | [work-target](work-target.md) | [tool-availability](tool-availability.md)
 
 ---
 

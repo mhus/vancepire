@@ -6,7 +6,7 @@
 >
 > Lifecycle-Ereignisse landen im **Aktivitäts-Feed** ([Megadodo](megadodo-system.md)) und als lesbares Protokoll pro Lauf unter `_vance/logs/scheduler/`. Es gibt kein separates `SchedulerStateDocument`.
 >
-> Siehe auch: [recipes](recipes.md) | [execution-modes-trigger](execution-modes-trigger.md) | [session-lifecycle](session-lifecycle.md) | [user-interaction](user-interaction.md) | [architektur-scopes-clients](architektur-scopes-clients.md)
+> Siehe auch: [recipes](recipes.md) | [execution-modes-trigger](execution-modes-trigger.md) | [session-lifecycle](session-lifecycle.md) | [user-interaction](user-interaction.md) | [architecture-scopes-clients](architecture-scopes-clients.md)
 
 ---
 

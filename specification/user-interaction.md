@@ -4,7 +4,7 @@
 >
 > Zwei Subsysteme, getrennt aber gekoppelt: **Inbox** (was es zu beantworten/anzusehen gibt) und **Notifications** (wie der User davon erfährt).
 >
-> Siehe auch: [arthur-engine](arthur-engine.md) | [vogon-engine](vogon-engine.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [settings-system](settings-system.md)
+> Siehe auch: [arthur-engine](arthur-engine.md) | [vogon-engine](vogon-engine.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [settings-system](settings-system.md)
 
 ---
 

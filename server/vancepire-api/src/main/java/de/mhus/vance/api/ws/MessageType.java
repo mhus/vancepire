@@ -3,7 +3,7 @@ package de.mhus.vance.api.ws;
 /**
  * Canonical {@code type} values for the {@link WebSocketEnvelope}.
  *
- * See {@code specification/websocket-protokoll.md} §6 for the catalog.
+ * See {@code specification/websocket-protocol.md} §6 for the catalog.
  */
 public final class MessageType {
 

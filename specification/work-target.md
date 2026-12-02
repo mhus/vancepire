@@ -369,7 +369,7 @@ Beim `CLIENT`-Target läuft `exec_run`/`file_*` auf der **User-lokalen
 Maschine** — deren OS/Shell kennt der Server nur, wenn der Client sie
 meldet. Foot legt dazu beim Handshake ein `ClientContext`
 (`os`/`arch`/`shell`/`cwd`/`sandboxEnabled`) auf den Header
-`X-Vancetope-Client-Context` (siehe [websocket-protokoll](websocket-protokoll.md)
+`X-Vancetope-Client-Context` (siehe [websocket-protocol](websocket-protocol.md)
 §2); der Server parkt es im `ConnectionContext`.
 
 Für Turns mit gebundener Client-Verbindung injizieren die Engines daraus

@@ -4,10 +4,10 @@
 
 > Multi-Channel-Envelope-Protokoll für externe Vancetope-Clients (Web, Foot, Mobile)
 > und die zugehörige Cross-Pod-Chat-Streaming-Architektur.
-> Siehe auch: [websocket-protokoll](websocket-protokoll.md) (Inner Chat-Frame
-> Format), [architektur-scopes-clients](architektur-scopes-clients.md)
+> Siehe auch: [websocket-protocol](websocket-protocol.md) (Inner Chat-Frame
+> Format), [architecture-scopes-clients](architecture-scopes-clients.md)
 > (Sessions, Scopes), identity-credentials (JWT-
-> Auth), [client-protokoll-erweiterbarkeit](client-protokoll-erweiterbarkeit.md)
+> Auth), [client-protocol-extensibility](client-protocol-extensibility.md)
 > (externe Clients).
 > Status: v1 produktiv.
 
@@ -49,7 +49,7 @@ nicht direkt von außen erreichbar.
 
 ### 2.1 Handshake auf `/brain/{tenant}/ws`
 
-Identisch zu [websocket-protokoll](websocket-protokoll.md) §2: JWT im
+Identisch zu [websocket-protocol](websocket-protocol.md) §2: JWT im
 `Authorization: Bearer …`-Header (oder `?token=…` als Query-Fallback für
 Browser), `X-Vancetope-Profile`, `X-Vancetope-Client-Version`, optional
 `X-Vancetope-Client-Name`. JWT wird vom `BrainAccessFilter` validiert,
@@ -89,7 +89,7 @@ Jeder Frame auf `/brain/{tenant}/ws` ist eine `LiveEnvelope`:
 |---|---|---|
 | `channel` | ✓ | Channel-Router. v1 nur `"session"` aktiv |
 | `sessionId` | bei `channel="session"`: nach erstem Bind | Bound Session-ID (auch Face-Pod-Routing). Bei `session-create`/`session-resume`/`session-bootstrap` darf sie auf der ersten Outgoing-Frame leer sein |
-| `payload` | ✓ | Channel-spezifisch. Für `session`: ein [WebSocketEnvelope](websocket-protokoll.md) (`{id, type, data, replyTo}`) |
+| `payload` | ✓ | Channel-spezifisch. Für `session`: ein [WebSocketEnvelope](websocket-protocol.md) (`{id, type, data, replyTo}`) |
 
 Frame-Routing am Face-Pod hängt vom `payload.type` ab (siehe §5).
 
@@ -128,7 +128,7 @@ userId         — JWT-Identität (sub-Claim)
 ### 5.1 Frame-Format
 
 `payload` ist ein regulärer `WebSocketEnvelope` mit allen Message-Types aus
-[websocket-protokoll §6](websocket-protokoll.md) — `session-create`,
+[websocket-protocol §6](websocket-protocol.md) — `session-create`,
 `session-resume`, `session-unbind`, `session-bootstrap`, `process-steer`,
 `chat-message-appended`, `assistant-token`, `process-progress`, etc.
 

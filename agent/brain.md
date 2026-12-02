@@ -36,7 +36,7 @@ Für Operationen, die Repositories nicht atomar abbilden (z.B. Lane-Serialisieru
 ### MongoDB-Version (Runtime-Ziel 7.0)
 
 Ziel ist **MongoDB 7.0** (`docker-compose.yaml`, Testcontainers `mongo:7.0` in `qa/ai-test`). Persistenz-Code darf
-Features bis einschließlich 7.0 nutzen. Stack-Referenz: `specification/java-cli-modulstruktur.md` §1.5.
+Features bis einschließlich 7.0 nutzen. Stack-Referenz: `specification/java-cli-module-structure.md` §1.5.
 
 ### DTOs vs. Documents
 
@@ -64,7 +64,7 @@ Es gibt einen zentralen `MetricService` in `vancepire-shared` (`de.mhus.vance.sh
 
 ### Think-Process / Scope Besonderheiten
 
-- **Scope-Hierarchie:** Tenant → Projekt-Gruppe → Projekt → Session → Think-Process. In v1 nur Projekt → Session → Think-Process, aber `tenantId` überall als Feld vorsehen. Siehe `specification/architektur-scopes-clients.md` §1.
+- **Scope-Hierarchie:** Tenant → Projekt-Gruppe → Projekt → Session → Think-Process. In v1 nur Projekt → Session → Think-Process, aber `tenantId` überall als Feld vorsehen. Siehe `specification/architecture-scopes-clients.md` §1.
 - **Begriffe:** **Think Engine** = Algorithmus (Klasse, in der Registry). **Think Process** = laufende Instanz, persistiert als `ThinkProcessDocument`, Owner ist die Session. Details: `specification/think-engines.md`.
 - **Lane-Serialisierung:** eine Execution-Queue pro Think-Process, eine pro Projekt. Verhindert parallele Lifecycle-Aufrufe desselben Processes. Implementierung in `vancepire-brain` (Orchestrierung).
 - **Think-Process-Status:** `ThinkProcessStatus` (Enum in `vancepire-api`) = `INIT`, `RUNNING`, `IDLE`, `BLOCKED`, `PAUSED`, `SUSPENDED`, `CLOSED`. Ein `CLOSED`-Process trägt zusätzlich einen **`CloseReason`** (`DONE`, `INCOMPLETE`, `STOPPED`, `STALE`, `ARCHIVED`, `USER_DELETE`, `ABANDONED`, `AUTO_CLOSE`) — das ist der Terminierungsgrund, kein Status. (Terminale Transition immer über `closeProcess(id, reason)`; `updateStatus` verbietet `CLOSED`.)
@@ -90,7 +90,7 @@ Details: `specification/recipes.md`. Alias-Cascade: `specification/llm-resource-
 
 ## WS-Architektur (Live-WS Foundation)
 
-Externer Client-WS ist `/brain/{tenant}/ws` (Multi-Channel-Envelope `LiveEnvelope` mit Channels — `session`, `documents`, `pointers`, `signals` sind v1 produktiv; `notify`/`progress`/`control` reserviert). Cross-Pod-Chat-Streaming läuft über den Pod-zu-Pod-Tunnel `/internal/{tenant}/ws/chat` (Shared-Secret + forwarded Identity). Cross-Pod für `documents`/`pointers`/`signals` läuft über Redis Pub/Sub — ausschließlich in der Cloud-Edition (`vance-ee-redis`); Kern-Code spricht nur `VanceRedisMessagingService` (Pub/Sub, Hashes, Werte mit TTL, atomare Zähler für Quotas), eine Einzelinstanz läuft auf dem In-Process-`LocalMessagingService`. Der Kern hat keinen Redis-Client; WebDAV-Locks und Sidecar-Cache liegen auf denselben TTL-Werten. Property-Struktur: `vance.ws.paths.external` und `vance.ws.paths.internalChat`. Spec: `specification/live-ws.md` (Endpoint-Topologie, Envelope, Cross-Pod-Routing), `specification/websocket-protokoll.md` (inneres Chat-Frame-Format), `specification/documents-channel.md` (Presence + Live-Push + 3-way-Merge + Writer-Identity). Refactor-Historie: `planning/archive/live-ws.md`, `planning/archive/document-presence.md`.
+Externer Client-WS ist `/brain/{tenant}/ws` (Multi-Channel-Envelope `LiveEnvelope` mit Channels — `session`, `documents`, `pointers`, `signals` sind v1 produktiv; `notify`/`progress`/`control` reserviert). Cross-Pod-Chat-Streaming läuft über den Pod-zu-Pod-Tunnel `/internal/{tenant}/ws/chat` (Shared-Secret + forwarded Identity). Cross-Pod für `documents`/`pointers`/`signals` läuft über Redis Pub/Sub — ausschließlich in der Cloud-Edition (`vance-ee-redis`); Kern-Code spricht nur `VanceRedisMessagingService` (Pub/Sub, Hashes, Werte mit TTL, atomare Zähler für Quotas), eine Einzelinstanz läuft auf dem In-Process-`LocalMessagingService`. Der Kern hat keinen Redis-Client; WebDAV-Locks und Sidecar-Cache liegen auf denselben TTL-Werten. Property-Struktur: `vance.ws.paths.external` und `vance.ws.paths.internalChat`. Spec: `specification/live-ws.md` (Endpoint-Topologie, Envelope, Cross-Pod-Routing), `specification/websocket-protocol.md` (inneres Chat-Frame-Format), `specification/documents-channel.md` (Presence + Live-Push + 3-way-Merge + Writer-Identity). Refactor-Historie: `planning/archive/live-ws.md`, `planning/archive/document-presence.md`.
 
 ## Invarianten, die an jeder Call-Site gelten
 

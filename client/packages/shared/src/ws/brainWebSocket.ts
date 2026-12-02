@@ -80,7 +80,7 @@ interface PendingRequest {
  * (`?token=&profile=&clientVersion=`). The server's
  * {@code BrainAccessFilter} and {@code VanceHandshakeInterceptor}
  * accept those for the WS upgrade route — see
- * `specification/websocket-protokoll.md` §2.
+ * `specification/websocket-protocol.md` §2.
  *
  * Lifecycle expectations:
  *  - {@link connect} returns a fresh, ready instance once `welcome` arrives.

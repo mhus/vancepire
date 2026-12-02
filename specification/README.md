@@ -12,8 +12,8 @@ Modulnamen heißen heute `vancepire-*` statt `vance-*`.
 |---|---|
 | [document-change-events](document-change-events.md) | Document-Change-Events |
 | [engine-message-routing](engine-message-routing.md) | Engine Message Routing |
-| [execution-und-persistenz](execution-und-persistenz.md) | Execution & Persistenz |
-| [java-cli-modulstruktur](java-cli-modulstruktur.md) | Java CLI Client & Modulstruktur |
+| [execution-and-persistence](execution-and-persistence.md) | Execution & Persistenz |
+| [java-cli-module-structure](java-cli-module-structure.md) | Java CLI Client & Modulstruktur |
 | [model-catalog-sync](model-catalog-sync.md) | Model-Catalog-Sync — Provider-Listen in den gebündelten Katalog |
 | [multi-user-sessions](multi-user-sessions.md) | Multi-User Sessions |
 | [schema-migration](schema-migration.md) | Schema Migration — MongoDB-Datenmigrationen |
@@ -27,10 +27,10 @@ Modulnamen heißen heute `vancepire-*` statt `vance-*`.
 | [agent-document](agent-document.md) | Agent Document — `agent.md` pro Projekt |
 | [agent-toolbox](agent-toolbox.md) | Agent-Toolbox — Gebackenes vs. Selbst-Installiertes |
 | [agrajag-engine](agrajag-engine.md) | Agrajag (Tool-Health-Diagnose-Engine) |
-| [architektur-scopes-clients](architektur-scopes-clients.md) | Architektur: Scopes & Clients |
+| [architecture-scopes-clients](architecture-scopes-clients.md) | Architektur: Scopes & Clients |
 | [arthur-engine](arthur-engine.md) | Arthur Think Engine |
 | [benjy-engine](benjy-engine.md) | Benjy Think Engine |
-| [client-protokoll-erweiterbarkeit](client-protokoll-erweiterbarkeit.md) | Client-Protokoll & Erweiterbarkeit |
+| [client-protocol-extensibility](client-protocol-extensibility.md) | Client-Protokoll & Erweiterbarkeit |
 | [cortex](cortex.md) | Vancetope Cortex — Spezifikation |
 | [desktop-agent-tools](desktop-agent-tools.md) | Desktop Agent Tools |
 | [doc-kind-chart](doc-kind-chart.md) | Document Kind `chart` |
@@ -72,7 +72,7 @@ Modulnamen heißen heute `vancepire-*` statt `vance-*`.
 | [image-manipulation](image-manipulation.md) | Image Manipulation Tools |
 | [inline-and-embedded-content](inline-and-embedded-content.md) | Inline & Embedded Content |
 | [integration-tokens](integration-tokens.md) | Integration Tokens |
-| [integrationen-externe-systeme](integrationen-externe-systeme.md) | Integrationen & externe Systeme |
+| [integrations-external-systems](integrations-external-systems.md) | Integrationen & externe Systeme |
 | [jeltz-engine](jeltz-engine.md) | Jeltz Think Engine |
 | [kits](kits.md) | Project Kits |
 | [knowledge-graph](knowledge-graph.md) | Knowledge Graph & Erkenntnisse |
@@ -133,7 +133,7 @@ Modulnamen heißen heute `vancepire-*` statt `vance-*`.
 | [vogon-engine](vogon-engine.md) | Vogon Think Engine |
 | [voice-mode](voice-mode.md) | Voice Mode |
 | [web-ui](web-ui.md) | Vancetope Web-UI — Spezifikation |
-| [websocket-protokoll](websocket-protokoll.md) | WebSocket-Protokoll |
+| [websocket-protocol](websocket-protocol.md) | WebSocket-Protokoll |
 | [wonko-engine](wonko-engine.md) | Wonko Think Engine |
 | [work-target](work-target.md) | WorkTarget & Generic File/Exec Tool-Layer |
 | [workflows](workflows.md) | Workflows |

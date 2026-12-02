@@ -1,121 +1,120 @@
 # Vancetope — Session Duplicate
 
-> „Duplicate" erzeugt aus einer bestehenden Session eine eigenständige,
-> fortsetzbare Kopie — inklusive der **Chat-Memory** (Chat-Prozess,
-> vollständige Nachrichten-History und die zugehörigen Memory-Einträge wie
-> Compaction-Summaries, Scratchpad, Plan, Insight). Die Kopie liegt im
-> selben Projekt und kann unabhängig vom Original weitergeführt werden.
-> Die Aktion sitzt im Session-Menü der Chat-Liste (`⧉`), nicht erst im
-> geöffneten Chat.
+> "Duplicate" creates from an existing session an independent,
+> resumable copy — including the **chat memory** (chat process,
+> full message history and the associated memory entries such as
+> compaction summaries, scratchpad, plan, insight). The copy lies in the
+> same project and can be continued independently of the original.
+> The action sits in the session menu of the chat list (`⧉`), not only in the
+> opened chat.
 >
-> Siehe auch: [session-lifecycle](session-lifecycle.md) | [session-groups](session-groups.md) | [memory-compaction](memory-compaction.md) | [web-ui](web-ui.md)
+> See also: [session-lifecycle](session-lifecycle.md) | [session-groups](session-groups.md) | [memory-compaction](memory-compaction.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Der klassische Anwendungsfall ist „ab hier verzweigen": Eine Konversation
-ist an einem Punkt angelangt, an dem der Nutzer zwei verschiedene Richtungen
-ausprobieren will, ohne den bisherigen Verlauf zu verlieren oder zu
-verändern. Ein Duplikat friert den aktuellen Stand ein und liefert eine
-zweite, gleichwertige Session, die dieselbe Gesprächserinnerung mitbringt.
+The classic use case is "branch from here": a conversation
+has reached a point where the user wants to try two different directions
+without losing or changing the history so far. A duplicate freezes the current state and delivers a
+second, equivalent session that brings along the same conversation memory.
 
-Duplicate ist kein Export und kein Archiv — die Kopie ist eine **vollwertige,
-aktive Session** mit eigener Identität.
+Duplicate is neither an export nor an archive — the copy is a **full,
+active session** with its own identity.
 
-## 2. Scope — was kopiert wird (v1)
+## 2. Scope — what is copied (v1)
 
-| Datentyp | Collection | Kopiert? | Anmerkung |
+| Data type | Collection | Copied? | Note |
 |----------|-----------|----------|-----------|
-| Session-Metadaten | `sessions` | ✅ | neue Identity; Titel „Copy of …", `pinned` zurückgesetzt |
-| Chat-Prozess | `think_processes` | ✅ | nur der `chat`-Prozess; Config erhalten, Runtime resettet |
-| Chat-Nachrichten | `chat_messages` | ✅ | volle History inkl. archivierter Turns, Zeitstempel erhalten |
-| Memory-Einträge | `memories` | ✅ | session-/chat-prozess-scoped (Compaction, Scratchpad, Plan, Insight) |
-| Session-Gruppen | `session_groups` | ❌ | Kopie startet ohne Gruppe |
-| Pending-Queue | `engine_messages` | ❌ | transient |
-| Telemetrie | `llm_traces`, `llm_usage_records`, `event_log`, `prak_runs` | ❌ | Audit/Metriken gehören zum Original |
-| Projekt-Assets | `documents`, `rags` | ❌ | projekt-scoped, werden geteilt (nicht dupliziert) |
+| Session metadata | `sessions` | ✅ | new identity; title "Copy of …", `pinned` reset |
+| Chat process | `think_processes` | ✅ | only the `chat` process; config kept, runtime reset |
+| Chat messages | `chat_messages` | ✅ | full history including archived turns, timestamps kept |
+| Memory entries | `memories` | ✅ | session/chat-process-scoped (compaction, scratchpad, plan, insight) |
+| Session groups | `session_groups` | ❌ | the copy starts without a group |
+| Pending queue | `engine_messages` | ❌ | transient |
+| Telemetry | `llm_traces`, `llm_usage_records`, `event_log`, `prak_runs` | ❌ | audit/metrics belong to the original |
+| Project assets | `documents`, `rags` | ❌ | project-scoped, are shared (not duplicated) |
 
-**Bewusst außerhalb v1:**
+**Deliberately outside v1:**
 
-- **Worker-Sub-Prozesse.** Nur der `chat`-Prozess wird kopiert. Worker sind
-  transiente Task-Ausführungen, keine Konversation; ihre History wird nicht
-  mitkopiert.
-- **Cross-Projekt-Duplikat.** Die Kopie bleibt im selben Projekt/User/Tenant.
-  Ein Ziel-Projekt-Picker (mit Rechte-/Confidential-Prüfung für Memory und
-  History) ist als spätere Erweiterung vorgesehen.
+- **Worker sub-processes.** Only the `chat` process is copied. Workers
+  are transient task executions, not a conversation; their history is not
+  copied along.
+- **Cross-project duplicate.** The copy stays in the same project/user/tenant.
+  A target-project picker (with rights/confidential check for memory and
+  history) is planned as a later extension.
 
-## 3. Identität & Runtime-Reset
+## 3. Identity & runtime reset
 
-Die Kopie ist eine frische Session, kein Klon des laufenden Zustands:
+The copy is a fresh session, not a clone of the running state:
 
-- **Neu vergeben:** `sessionId` (`newSessionId()`), Mongo-`_id` aller Kopien,
-  `createdAt`/`lastActivityAt` = jetzt.
+- **Newly assigned:** `sessionId` (`newSessionId()`), Mongo `_id` of all copies,
+  `createdAt`/`lastActivityAt` = now.
 - **Session:** `status = INIT`, `boundConnectionId = null`,
-  `chatProcessId = null` (wird nach dem Prozess-Copy neu verlinkt), alle
-  Suspend-/Archive-Runtime-Felder null, `pinned = false`,
+  `chatProcessId = null` (relinked after the process copy), all
+  suspend/archive runtime fields null, `pinned = false`,
   `titleAutoGenerated = false`, `userTouchedAt` null.
-- **Chat-Prozess:** `status = IDLE`, `closeReason`/`boundProfile`/
+- **Chat process:** `status = IDLE`, `closeReason`/`boundProfile`/
   `activeDelegationWorkerId` null, `haltRequested = false`, `readState`/
-  `activatedDeferredTools`/`workerLinks` geleert, `parentProcessId = null`
-  (das Chat-Prozess-Duplikat ist immer top-level), optimistic-lock `version`
-  zurückgesetzt. **Erhalten** bleibt die Konfiguration: Engine, Recipe,
-  `engineParams`, Prompt-Overrides, `mode`, `todos`, `activeSkills`,
-  Tool-/Skill-Overrides.
+  `activatedDeferredTools`/`workerLinks` emptied, `parentProcessId = null`
+  (the chat process duplicate is always top-level), optimistic-lock `version`
+  reset. The configuration **stays**: engine, recipe,
+  `engineParams`, prompt overrides, `mode`, `todos`, `activeSkills`,
+  tool/skill overrides.
 
-Die kopierte Chat-Engine wird **nicht** beim Duplizieren gestartet. Sie
-resümiert wie bei jeder wieder geöffneten Session, sobald der Nutzer das
-Duplikat öffnet und eine Nachricht schickt (Pending-Queue + Lane).
+The copied chat engine is **not** started on duplication. It
+resumes as with any reopened session as soon as the user opens the
+duplicate and sends a message (pending queue + lane).
 
-## 4. Cross-Collection ID-Remapping
+## 4. Cross-collection ID remapping
 
-Der `SessionDuplicationService` (in `vance-brain`) hält zwei Maps und
-orchestriert; jeder Owning-Service (`SessionService`, `ThinkProcessService`,
-`ChatMessageService`, `MemoryService`) macht seine eigenen Reads/Writes
-(Datenhoheit). Reihenfolge:
+The `SessionDuplicationService` (in `vance-brain`) holds two maps and
+orchestrates; every owning service (`SessionService`, `ThinkProcessService`,
+`ChatMessageService`, `MemoryService`) does its own reads/writes
+(data sovereignty). Order:
 
-1. **Session-Kopie** (`SessionService.createCopy`) — Metadaten + Policy.
-2. **Chat-Prozess-Kopie** (`ThinkProcessService.duplicateProcessIntoSession`)
-   → alte→neue Prozess-ID.
-3. **Relink** `chatProcessId` der Kopie auf den neuen Prozess.
-4. **Nachrichten-Kopie** — `sessionId`/`thinkProcessId` umgehängt,
-   `archivedInMemoryId` zunächst geleert; ergibt alte→neue Message-ID-Map.
-5. **Memory-Kopie** — `sessionId`/`thinkProcessId`/`projectId` umgehängt,
-   `sourceRefs` über die Message-Map remappt; ergibt alte→neue Memory-ID-Map.
-6. **Rebind `archivedInMemoryId`** auf den Kopien über die Memory-Map
-   (gruppiert je Ziel-Memory, ein `markArchived` pro Memory).
-7. **Rebind Supersede-Kette** (`supersededByMemoryId`) zwischen den
-   Memory-Kopien, damit dieselbe Summary aktiv ist wie im Original.
+1. **Session copy** (`SessionService.createCopy`) — metadata + policy.
+2. **Chat process copy** (`ThinkProcessService.duplicateProcessIntoSession`)
+   → old→new process ID.
+3. **Relink** `chatProcessId` of the copy to the new process.
+4. **Message copy** — `sessionId`/`thinkProcessId` re-pointed,
+   `archivedInMemoryId` cleared at first; yields an old→new message ID map.
+5. **Memory copy** — `sessionId`/`thinkProcessId`/`projectId` re-pointed,
+   `sourceRefs` remapped via the message map; yields an old→new memory ID map.
+6. **Rebind `archivedInMemoryId`** on the copies via the memory map
+   (grouped per target memory, one `markArchived` per memory).
+7. **Rebind supersede chain** (`supersededByMemoryId`) between the
+   memory copies, so that the same summary is active as in the original.
 
-Zeitstempel-Treue: Da `@CreatedDate`-Auditing `createdAt` beim Insert
-überschreibt, stellen `ChatMessageService.insertCopies` /
-`MemoryService.insertCopies` die Original-`createdAt` nach dem Save per
-Bulk-Update wieder her — die kopierte Scrollback behält ihre echte
-Chronologie.
+Timestamp fidelity: since `@CreatedDate` auditing overwrites `createdAt` on
+insert, `ChatMessageService.insertCopies` /
+`MemoryService.insertCopies` restore the original `createdAt` after the save via
+bulk update — the copied scrollback keeps its true
+chronology.
 
-Kein Mongo-Transaktions-Wrapper (wie beim Delete-Cascade): die Schritte sind
-so geordnet, dass ein Fehler in der Mitte eine unvollständige, aber in sich
-konsistente Kopie hinterlässt und das Original nie berührt.
+No Mongo transaction wrapper (as with the delete cascade): the steps are
+ordered so that a failure in the middle leaves an incomplete, but internally
+consistent copy and never touches the original.
 
 ## 5. API
 
 **REST:** `POST /brain/{tenant}/sessions/{sessionId}/duplicate`
 
-- Owner-only (gleiche Prüfung wie archive/delete/patch), `Action.EXECUTE`.
-- Body optional: `SessionDuplicateRequest { title?: string }` — leer ⇒ Titel
-  des Originals unverändert übernommen; die Web-UI schickt „Copy of …".
-- Antwort: `SessionDuplicateResponse { sessionId, title }` — Business-ID +
-  aufgelöster Titel der Kopie.
+- Owner-only (same check as archive/delete/patch), `Action.EXECUTE`.
+- Body optional: `SessionDuplicateRequest { title?: string }` — empty ⇒ title
+  of the original taken over unchanged; the web UI sends "Copy of …".
+- Response: `SessionDuplicateResponse { sessionId, title }` — business ID +
+  resolved title of the copy.
 
-Edge-Case: Hat die Quelle nie einen Chat-Prozess gebootstrappt
-(`chatProcessId == null`), wird nur die Session-Metadaten-Kopie erzeugt; das
-Duplikat bootstrappt beim Öffnen einen frischen Chat-Prozess.
+Edge case: if the source never bootstrapped a chat process
+(`chatProcessId == null`), only the session metadata copy is created; the
+duplicate bootstraps a fresh chat process on opening.
 
-## 6. Web-UI
+## 6. Web UI
 
-Eintrag `⧉ Duplicate` im `SessionActionsMenu` (Chat-Liste, pro Session-Card).
-Verfügbar in jedem Zustand — auch für archivierte Sessions, da die Kopie
-aktiv erzeugt wird. Nach Erfolg lädt die Liste neu; das Duplikat erscheint
-(ohne Gruppe) im aktuellen Projekt. Die geteilte Aktions-Logik liegt im
-Composable `useSessionActions` (`duplicate(title)`), gemeinsam mit den
-übrigen Session-Aktionen.
+Entry `⧉ Duplicate` in the `SessionActionsMenu` (chat list, per session card).
+Available in every state — also for archived sessions, since the copy is created
+as active. After success the list reloads; the duplicate appears
+(without a group) in the current project. The shared action logic lives in the
+composable `useSessionActions` (`duplicate(title)`), shared with the
+other session actions.

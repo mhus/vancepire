@@ -736,7 +736,7 @@ Jeder Schritt war ein eigener Commit. **Nicht** als Sammel-Refactor.
 
 ## 11. Abgrenzung zu existierenden Specs
 
-- `specification/architektur-scopes-clients.md` — Scope-Hierarchie unverändert.
+- `specification/architecture-scopes-clients.md` — Scope-Hierarchie unverändert.
   CollabMode ist eine Session-Property, keine neue Scope-Ebene.
 - `specification/documents-channel.md` — Presence-Mechanik wird wiederverwendet.
 - `specification/memory-compaction.md` — Background-Turns landen in der

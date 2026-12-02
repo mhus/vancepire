@@ -2,7 +2,7 @@
 
 > Einheitliches, typisiertes Settings-System für alle Konfigurationen.
 > Kernprinzip: Alles ist ein Setting mit einem Typ. Secrets werden verschlüsselt. Kein separates Config/Secret-System.
-> Siehe auch: identity-credentials | [llm-resource-management](llm-resource-management.md) | [architektur-scopes-clients](architektur-scopes-clients.md)
+> Siehe auch: identity-credentials | [llm-resource-management](llm-resource-management.md) | [architecture-scopes-clients](architecture-scopes-clients.md)
 
 ---
 
@@ -641,4 +641,4 @@ Ein System, ein Codepfad, ein API.
 
 ---
 
-*Siehe auch: identity-credentials | [llm-resource-management](llm-resource-management.md) | [architektur-scopes-clients](architektur-scopes-clients.md)*
+*Siehe auch: identity-credentials | [llm-resource-management](llm-resource-management.md) | [architecture-scopes-clients](architecture-scopes-clients.md)*

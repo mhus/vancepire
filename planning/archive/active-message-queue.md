@@ -5,7 +5,7 @@
 > `readme/active-message-queue.md`. Die Produkt-Wahrheit landet weiterhin
 > in: `specification/think-engines.md` §3 (steer-Kontrakt),
 > `specification/arthur-engine.md` §2.4 + §3.8/§3.9 (Aufnahme-Kadenz),
-> `specification/websocket-protokoll.md` + `live-ws.md` (Ack- und
+> `specification/websocket-protocol.md` + `live-ws.md` (Ack- und
 > Event-Vertrag), `specification/web-ui.md` (Composer-Zustände) —
 > **diese Spec-Edits stehen noch aus** (§9). Dieses Dokument bleibt Design-
 > Plan und Design-Historie (warum, verworfene Wege, Phasen).
@@ -346,7 +346,7 @@ Phasen 1–3 sind gebaut. Was wo steht:
 - Regressions: `SkillOneShotFootE2ETest` (One-Shot-Turn-Gate über die Turn-Pings) und `ArthurFordTest` (**echtes LLM**) — `foot.chat()`-Kompatibilität bestätigt.
 - Kein eigener LLM-Test: die Queue-Mechanik ist provider-unabhängig (die E2E deckt den Mid-Turn-Yield mit einem scripted Multi-Iteration-Turn ab); was ein echtes Modell zusätzlich zeigt, ist Prompt-Verhalten und gehört ins Benchmark-Fach.
 
-**Nachtrag 2026-10-04:** die geplanten Spec-Edits sind geschrieben — `websocket-protokoll.md` §6 (Katalog: persist-gebundener Ack, `process-inbox`/`process-queue`), `live-ws.md` §5.2a (Turn-Pings als einziges Busy-Signal), `think-engines.md` §3 (steer-Kontrakt + Bullet „Aktive Message-Queue"), `arthur-engine.md` §2.2/§2.4/§3.8/§3.9 (`hasPending()`, Aufnahme am Loop-Rand, Status-Tabelle), `web-ui.md` §6.7 (Composer-Zustände, zwei feste Buttons, Queue-Badge), `user-progress-channel.md` §9 (Turn-Boundaries strukturell bei `progress: off`).
+**Nachtrag 2026-10-04:** die geplanten Spec-Edits sind geschrieben — `websocket-protocol.md` §6 (Katalog: persist-gebundener Ack, `process-inbox`/`process-queue`), `live-ws.md` §5.2a (Turn-Pings als einziges Busy-Signal), `think-engines.md` §3 (steer-Kontrakt + Bullet „Aktive Message-Queue"), `arthur-engine.md` §2.2/§2.4/§3.8/§3.9 (`hasPending()`, Aufnahme am Loop-Rand, Status-Tabelle), `web-ui.md` §6.7 (Composer-Zustände, zwei feste Buttons, Queue-Badge), `user-progress-channel.md` §9 (Turn-Boundaries strukturell bei `progress: off`).
 
 **Offen:**
 
