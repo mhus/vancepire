@@ -1,785 +1,772 @@
 # Trillian Nature-A — `adam`
 
-> Die erste Nature mit eigenem Verhalten. Was hier steht, ist adams
-> Sache; das Framework, auf dem es sitzt, beschreibt
+> The first nature with behavior of its own. What stands here is adam's
+> business; the framework it sits on is described by
 > `specification/trillian-engine.md`.
 
-## 1. Was adam ist
+## 1. What adam is
 
-Nature `void` beweist die Architektur und tut sonst nichts: zwei Sessions,
-ein Service-Account, Attribute in `engineParams`, die mit den
-Process-Zeilen sterben. adam ist die erste Nature, die daraus jemanden
-macht.
+Nature `void` proves the architecture and otherwise does nothing: two sessions,
+a service account, attributes in `engineParams` that die with the
+process rows. adam is the first nature that makes someone out of that.
 
-Drei Dinge unterscheiden ihn, und sie hängen zusammen:
+Three things distinguish it, and they belong together:
 
-- Er **ist jemand** — Name, Geschlecht, ein Zug Temperament, beim
-  Anlegen vergeben (§2).
-- Seine Attribute **überleben** die Process-Zeilen, als Dokument, das
-  ein Mensch lesen und ändern kann (§3).
-- Er **lernt** aus abgeschlossenen Aufgaben, in ein Journal, das er im
-  nächsten Prompt wieder liest (§4).
+- It **is someone** — name, gender, a touch of temperament, assigned on
+  creation (§2).
+- Its attributes **survive** the process rows, as a document that
+  a human can read and change (§3).
+- It **learns** from completed tasks, into a journal that it reads again in the
+  next prompt (§4).
 
-Die Reihenfolge ist keine Willkür: ohne haltbaren Ort kein Journal, ohne
-Journal kein Lernen. Was noch aussteht — typisierte Persönlichkeit,
-Mode-Switch, Token-Budget — legt sich auf dieselben Hooks und auf
-dieselben Dokumente.
+The order is no arbitrariness: without a durable place no journal, without
+a journal no learning. What is still outstanding — typed personality,
+mode switch, token budget — lays itself onto the same hooks and the
+same documents.
 
-**Klassenstruktur.** `TrillianNatureAdam extends TrillianNatureSingleHead`
-(die Ein-Kopf-Seite unter `TrillianNatureBase`, Engine-Spec §2),
-**nicht** `TrillianNatureVoid`. Nature `void` ist heute exakt die
-Ein-Kopf-Seite und nichts weiter, was die Ableitung verlockend macht; sie
-würde aber „was jeder Trillian tut" und „was Generation 0 tut" zu einer
-Klasse machen, und die erste `void`-Nature-eigene Änderung landete still in
-adam. Ein-köpfig ist adam, weil sein Loop die eigene Inbox liest
-(`inbox_unread`, §7) — Threads und Arbeit laufen durch denselben Kontext.
+**Class structure.** `TrillianNatureAdam extends TrillianNatureSingleHead`
+(the single-head side under `TrillianNatureBase`, engine spec §2),
+**not** `TrillianNatureVoid`. Nature `void` is today exactly the
+single-head side and nothing more, which makes the derivation tempting; it
+would however make "what every Trillian does" and "what generation 0 does" into one
+class, and the first `void`-nature-specific change would land silently in
+adam. adam is single-headed because its loop reads its own inbox
+(`inbox_unread`, §7) — threads and work run through the same context.
 
-**Recipes.** `trillian-adam` (Control, `listed: true` — adam ist eine
-bewusste Wahl, kein Default), `trillian-user-adam` (Loop),
-`trillian-worker-adam` (Per-Task-Worker), `trillian-adam-reflect`
-(internes LightLlm-Profil für §4). Die ersten drei leitet der Bootstrap
-aus der Nature-ID ab, niemand tippt sie.
+**Recipes.** `trillian-adam` (control, `listed: true` — adam is a
+deliberate choice, no default), `trillian-user-adam` (loop),
+`trillian-worker-adam` (per-task worker), `trillian-adam-reflect`
+(internal LightLlm profile for §4). The first three are derived by the bootstrap
+from the nature id, nobody types them.
 
-**Account.** `_trillian-adam-<instance>` — die ID steckt als eigener
-Namensteil drin, siehe Engine-Spec §2.
+**Account.** `_trillian-adam-<instance>` — the id is contained as a separate
+name part, see engine spec §2.
 
-## 2. Charakter beim Anlegen
+## 2. Character on creation
 
-Ein frisch gemünzter adam bekommt beim ersten Bootstrap drei Attribute
-vorbelegt: `name` (Vorname aus einer kuratierten A-Liste — A, weil die
-Nature adam heißt, das macht die Herkunft ohne Nachschlagen lesbar),
-`gender` und `character` (eine Zeile Temperament, formuliert als
-Arbeitsweise, nicht als Gefühl — ein Zug, auf den man nicht handeln kann,
-ist Dekoration und kostet auf jedem Turn Prompt).
+A freshly minted adam gets three attributes preset at the first bootstrap:
+`name` (first name from a curated A list — A, because the
+nature is called adam, which makes the origin readable without a lookup),
+`gender` and `character` (one line of temperament, formulated as
+a way of working, not as a feeling — a trait that cannot be acted on
+is decoration and costs prompt on every turn).
 
-**Die Pools sind ein Dokument, keine Konstante.**
-`_vance/trillian/adam-characters.yaml`, gelesen über die gewöhnliche
-Cascade — Projekt, dann `_tenant`, dann die gebundelte Kopie im
-Classpath. Ein Tenant, der deutsche Namen will, oder ein Test-Projekt
-mit absichtlich albernen, ersetzt eine Datei; Java bleibt unberührt.
-Dieselbe Begründung, aus der Recipes, Prompts und Manuals Dokumente
-sind.
+**The pools are a document, not a constant.**
+`_vance/trillian/adam-characters.yaml`, read via the ordinary
+cascade — project, then `_tenant`, then the bundled copy in the
+classpath. A tenant that wants German names, or a test project
+with deliberately silly ones, replaces one file; Java stays untouched.
+The same rationale from which recipes, prompts and manuals are documents.
 
-Kein Cache: gelesen wird einmal pro gemünztem Trillian, also selten
-genug, dass der Lookup nichts kostet — und eine Änderung wirkt beim
-nächsten Trillian statt beim nächsten Neustart. Ein defektes Override
-wird wie abwesend behandelt (WARN, gebundelter Fallback); ein Trillian
-mit langweiligem Namen ist besser als einer, der nicht angelegt werden
-kann.
+No cache: it is read once per minted Trillian, so rarely
+enough that the lookup costs nothing — and a change takes effect for the
+next Trillian instead of at the next restart. A defective override
+is treated as absent (WARN, bundled fallback); a Trillian
+with a boring name is better than one that cannot be created.
 
-**Das Geschlecht steht in der Liste, es wird nicht abgeleitet.** Andrea
-ist im Deutschen weiblich und im Italienischen männlich, Alex ist beides;
-eine Ableitung rät, und Raten ist hier eine kleine vermeidbare Kränkung.
+**The gender stands in the list, it is not derived.** Andrea
+is female in German and male in Italian, Alex is both;
+a derivation guesses, and guessing is here a small avoidable affront.
 
-Der Charakter wird beim Generieren **sofort in den Attribut-Store
-geschrieben** — sonst bekäme der Account beim nächsten Boot einen anderen
-Namen, und eine Identität, die beim Neustart neu gewürfelt wird, ist
-keine. Er landet als ganz gewöhnliche Attribute: `//trillian attr set
-name …` ändert ihn, wie jedes andere Attribut auch. Ein generierter
-Charakter ist ein Startwert, keine Tatsache über den Trillian.
+The character is **written immediately into the attribute store** on generating
+— otherwise the account would get a different name at the next boot, and an identity that is rerolled on restart
+is none. It lands as perfectly ordinary attributes: `//trillian attr set
+name …` changes it, like any other attribute. A generated
+character is a starting value, no fact about the Trillian.
 
-Der Rufname geht über die Nature: `TrillianNature.callName(attributes)`
-liefert per Default `"Trillian"` — richtig für jede Nature, die ihre
-Instanzen nicht benennt — und adam gibt das `name`-Attribut zurück.
-Damit begrüßt die Bootstrap-Nachricht im Control-Chat mit „Ada is
-ready …" statt mit einem Klassennamen, und ein `//trillian attr set
-name` wirkt dort mit, ohne dass eine zweite Stelle davon erfahren muss.
-Der Account-Name steht weiter in derselben Nachricht — er ist das, was
-ein Operator braucht, um dem Worker Zugang zu einem weiteren Projekt zu
-geben.
+The call name goes via the nature: `TrillianNature.callName(attributes)`
+returns by default `"Trillian"` — right for every nature that does not name
+its instances — and adam returns the `name` attribute.
+Thereby the bootstrap message in the control chat greets with "Ada is
+ready …" instead of with a class name, and a `//trillian attr set
+name` takes effect there too, without a second place having to learn of it.
+The account name stays in the same message — it is what
+an operator needs to give the worker access to a further project.
 
-Der `name` wird beim **Minten** zusätzlich als `UserDocument.title`
-gesetzt, damit die UI „Ada" zeigt statt „Trillian adam-4711". Nur beim
-Minten: danach gehört der Titel dem Menschen, und ihn bei jedem Bootstrap
-zu überschreiben würde ein Umbenennen rückgängig machen. Namen sind nicht
-eindeutig — zwei Adas in einem Projekt sind möglich und harmlos, weil
-alles Technische am Account-Namen hängt.
+The `name` is additionally set at **minting** as `UserDocument.title`,
+so that the UI shows "Ada" instead of "Trillian adam-4711". Only at minting:
+afterwards the title belongs to the human, and overwriting it at every bootstrap
+would undo a renaming. Names are not unique — two Adas in a project are possible and harmless, because
+everything technical hangs on the account name.
 
 
-## 3. Attribute, die bleiben
+## 3. Attributes that stay
 
-Unter Nature `void` lebt ein Attribut genau so lange wie die Process-Zeilen.
-Über einen Archive/Reactivate trägt es nur, weil eigens dafür
-geschriebener Code es weiterreicht: `TrillianSessionLifecycleHook` parkt
-die Map des ausgehenden Workers auf dem geschlossenen Control-Process,
-der nächste Bootstrap liest sie dort. Das ist tragfähig für genau diesen
-einen Übergang — nicht als allgemeine Antwort. Der Mensch sieht den Wert
-nirgends, kann ihn nicht editieren, und jede weitere Lifetime-Transition
-bräuchte ihren eigenen Trage-Code.
+Under nature `void` an attribute lives exactly as long as the process rows.
+Across an archive/reactivate it carries only because code written specially for it
+passes it on: `TrillianSessionLifecycleHook` parks
+the map of the outgoing worker on the closed control process,
+the next bootstrap reads it there. That is sustainable for exactly this
+one transition — not as a general answer. The human sees the value
+nowhere, cannot edit it, and every further lifetime transition
+would need its own carrying code.
 
-**`adam` legt die Map stattdessen als Dokument ab:**
-`_vance/trillian/<account>.yaml`, im **Hub des Accounts**
+**`adam` stores the map as a document instead:**
+`_vance/trillian/<account>.yaml`, in the **hub of the account**
 (`_user__trillian-<nature>-<instance>`, Trillian Next-Gen P4).
 
-- **Schlüssel ist der Account-Name** — der einzige Identifier, der
-  Archive und Reactivate unverändert übersteht.
-- **Ort ist das Home des Trillians**, nicht das Projekt, in dem er
-  gestartet wurde: dort liegen auch seine Termine und Ziele, und es geht
-  mit ihm, wenn die Control-Session endet (das Hub wird gefegt, siehe
+- **The key is the account name** — the only identifier that survives
+  archive and reactivate unchanged.
+- **The place is the home of the Trillian**, not the project in which it was
+  started: there also lie its appointments and goals, and it goes
+  with it when the control session ends (the hub is swept, see
   trillian-engine §9).
-- **Es ist ein Dokument**, also in Cortex sichtbar und von Hand
-  editierbar. Ein YAML-Header im File erklärt sich selbst; kaputt
-  editiert wird es wie abwesend behandelt (WARN, Trillian startet ohne
-  Attribute — nicht startet gar nicht).
+- **It is a document**, therefore visible in Cortex and editable by
+  hand. A YAML header in the file explains itself; if broken by
+  editing, it is treated as absent (WARN, Trillian starts without
+  attributes — not starts not at all).
 
-**Kein zweiter Source-of-Truth.** Zur Laufzeit liest weiterhin
-ausschließlich `engineParams`. Das Dokument wird nach *jeder* Änderung
-geschrieben und *einmal* gelesen, wenn ein Worker ohne übergebene
-Attribute startet. Würde der Prompt pro Turn aus dem Dokument lesen,
-lägen zwei Kopien im Spiel.
+**No second source of truth.** At runtime still only
+`engineParams` is read. The document is written after *every* change
+and read *once* when a worker starts without passed
+attributes. If the prompt read from the document per turn,
+two copies would be in play.
 
-Zwei Hooks auf `TrillianNature`, beide default no-op — Nature `void` bleibt
-damit unverändert ephemer:
+Two hooks on `TrillianNature`, both default no-op — nature `void` stays
+thereby unchanged ephemeral:
 
-| Hook | Wer ruft | Wozu |
+| Hook | Who calls | What for |
 |---|---|---|
-| `initialAttributes(tenant, project, account)` | `TrillianSessionBootstrapper`, wenn nichts übergeben wurde | Seed für einen frischen Worker-Loop |
-| `attributesChanged(worker, attributes)` | `TrillianInternalApi` nach jeder Mutation | Spiegel schreiben |
-| `attributesDiscarded(tenant, project, account)` | `TrillianSessionLifecycleHook`, direkt vor der Account-Löschung | Gespeichertes freigeben |
+| `initialAttributes(tenant, project, account)` | `TrillianSessionBootstrapper`, if nothing was passed | Seed for a fresh worker loop |
+| `attributesChanged(worker, attributes)` | `TrillianInternalApi` after every mutation | Write the mirror |
+| `attributesDiscarded(tenant, project, account)` | `TrillianSessionLifecycleHook`, directly before the account deletion | Release what is stored |
 
-Das Dokument stirbt mit dem **Account**, nicht mit der Session: es ist
-nach ihm benannt, Accounts werden nie umbenannt, und ein neuer Trillian
-bekommt einen neuen Namen — Liegengebliebenes wäre unlesbar und
-unerreichbar zugleich. Beim Archivieren passiert deshalb nichts (ein
-Trillian, der mit leerer Datei zurückkommt, ist nicht zurückgekommen);
-gelöscht wird an derselben Stelle, an der auch Grants und Account fallen.
+The document dies with the **account**, not with the session: it is
+named after it, accounts are never renamed, and a new Trillian
+gets a new name — leftovers would be unreadable and
+unreachable at the same time. On archiving, therefore, nothing happens (a
+Trillian that comes back with an empty file has not come back);
+deletion happens at the same place where grants and account fall.
 
-`attributesChanged` hängt bewusst am **Mutations-Trichter** in
-`TrillianInternalApi`, nicht an den Tools: `user_attr_set` und
-`//trillian attr set` teilen sich diese API, und eine Nature, die nur
-von einem der beiden erführe, wäre schlimmer als eine, die von keinem
-erfährt. Beide Hooks schlucken Fehler — der maßgebliche Write auf
-`engineParams` ist zu diesem Zeitpunkt schon passiert, Haltbarkeit ist
-kein Grund, ihn scheitern zu lassen.
+`attributesChanged` hangs deliberately on the **mutation funnel** in
+`TrillianInternalApi`, not on the tools: `user_attr_set` and
+`//trillian attr set` share this API, and a nature that learned only
+of one of the two would be worse than one that learns of neither.
+Both hooks swallow errors — the authoritative write on
+`engineParams` has already happened at this point, durability is
+no reason to let it fail.
 
-Was `adam` **noch nicht** tut: ein eigenes Home-Projekt, Reflexion nach
-Task-Completion, typisierte Persönlichkeit. Das Dokument ist die
-Voraussetzung dafür — eine Nature, die reflektiert, braucht einen
-haltbaren Ort für ihr Ergebnis.
+What `adam` **does not yet** do: a home project of its own, reflection after
+task completion, typed personality. The document is the
+prerequisite for that — a nature that reflects needs a
+durable place for its result.
 
 
-## 4. Reflexion nach Task-Abschluss
+## 4. Reflection after task completion
 
-Gebaut 2026-08-13. Anknüpfungspunkt ist
-`TrillianInternalApi.dispatchTaskEvent(...)` — der einzige Trichter für
-`task_request` / `task_done` / `task_failed` / `task_needs_input`. Der
-Hook `TrillianNature.taskConcluded(worker, taskId, outcome, summary)`
-feuert **nur** bei den beiden Abschlüssen: eine gestellte Aufgabe oder
-eine Rückfrage ist nichts, worüber sich reflektieren ließe.
+Built 2026-08-13. The anchor point is
+`TrillianInternalApi.dispatchTaskEvent(...)` — the only funnel for
+`task_request` / `task_done` / `task_failed` / `task_needs_input`. The
+hook `TrillianNature.taskConcluded(worker, taskId, outcome, summary)`
+fires **only** for the two completions: a posed task or
+a follow-up question is nothing to reflect on.
 
-Gefeuert wird **nach** dem Dispatch. Dass der Mensch das Ergebnis hört,
-ist der Zweck des Aufrufs und darf weder darauf warten noch daran
-verloren gehen; scheitert der Dispatch, erfährt die Nature nichts (sonst
-stünde im Journal ein Ergebnis, das nie ankam).
+It fires **after** the dispatch. That the human hears the result
+is the purpose of the call and must neither wait for it nor be lost because of it;
+if the dispatch fails, the nature learns nothing (otherwise the journal would
+contain a result that never arrived).
 
-**adam** ruft `LightLlmService` mit dem Recipe `trillian-adam-reflect`
-(`internal: true`, `default:fast`, Jeltz-Schema-Loop) und übergibt
-Task-ID, Ausgang, Ergebnis und den bisherigen Journal-Tail. Das Modell
-antwortet `{keep, entry}`; nur bei `keep` wird **eine** Markdown-Zeile an
-`_vance/trillian/<account>.journal.md` angehängt. Der Prompt sagt
-ausdrücklich, dass Schweigen der Normalfall ist — ein Journal aus
-„Task X erledigt"-Zeilen kostet auf jedem späteren Turn Kontext und lehrt
-nichts.
+**adam** calls `LightLlmService` with the recipe `trillian-adam-reflect`
+(`internal: true`, `default:fast`, Jeltz schema loop) and passes
+task id, outcome, result and the previous journal tail. The model
+answers `{keep, entry}`; only with `keep` is **one** markdown line
+appended to `_vance/trillian/<account>.journal.md`. The prompt says
+explicitly that silence is the normal case — a journal of
+"task X done" lines costs context on every later turn and teaches
+nothing.
 
-**Auch Fehlschläge** werden reflektiert. Dort liegt der Ertrag; ein
-Trillian, der nur seine Erfolge durchsieht, lernt nichts.
+**Failures too** are reflected. That is where the yield lies; a
+Trillian that reviews only its successes learns nothing.
 
-**Journal ≠ Attribute.** Beide sind Per-Account-Dokumente im selben
-Ordner, haben aber verschiedene Eigentümer: Attribute sind, was ein
-Mensch konfiguriert hat, das Journal ist, was der Trillian über seine
-eigene Arbeit geschlossen hat. Eine gemeinsame Datei ließe den Agenten in
-dem schreiben, was dem Menschen gehört, und brächte Hand-Edit und
-nächste Reflexion in ein Rennen. Das Journal ist **append-only**: ein
-Trillian, der seine Historie umschreiben darf, kann genau den Eintrag
-löschen, der ihn vor der Wiederholung bewahrt hätte.
+**Journal ≠ attributes.** Both are per-account documents in the same
+folder, but have different owners: attributes are what a
+human configured, the journal is what the Trillian concluded about its
+own work. A common file would let the agent write into
+what belongs to the human, and would put manual edit and
+next reflection in a race. The journal is **append-only**: a
+Trillian that may rewrite its history can delete exactly the entry
+that would have saved it from the repetition.
 
-**Rückweg in den Prompt:** adam überschreibt `userPromptAddendum` —
-Attribute (aus der Basis) plus ein Block „What you learned earlier",
-gedeckelt auf `PROMPT_BUDGET_CHARS` (4.000) und an einer Eintrags-Grenze
-geschnitten. Ohne diesen Weg wäre Reflexion Schreiben ohne Leser.
+**Way back into the prompt:** adam overrides `userPromptAddendum` —
+attributes (from the base) plus a block "What you learned earlier",
+capped at `PROMPT_BUDGET_CHARS` (4,000) and cut at an entry boundary. Without this path reflection would be writing without a reader.
 
-Fail-open durchgehend: ein Reflexions-Call, der scheitert, hängt oder
-nichts liefert, hinterlässt einen Trillian, der aus dieser Task nichts
-gelernt hat — nie einen, dessen Ergebnis fehlt.
+Fail-open throughout: a reflection call that fails, hangs or
+delivers nothing leaves a Trillian that has learned nothing from this task
+— never one whose result is missing.
 
-Kosten: ein kleiner LLM-Call pro abgeschlossener Task, synchron im
-Reporting-Tool-Call.
+Costs: one small LLM call per completed task, synchronous in the
+reporting tool call.
 
-**Offen: falsche Einträge korrigieren.** Ein Journal-Eintrag kann sachlich
-falsch sein — beim ersten Live-`keep: true` benannte die Notiz eine falsche
-Ursache (WRITER-Recht statt Dokument-Lock), weil das Beispiel im Prompt
-kopiert wurde. Das Beispiel ist inzwischen ein Platzhalter, aber falsche
-Schlüsse bleiben möglich, und ab dem Moment steuert die Notiz jeden
-weiteren Turn.
+**Open: correcting wrong entries.** A journal entry can be factually
+wrong — on the first live `keep: true` the note named a wrong
+cause (WRITER right instead of document lock), because the example in the prompt was
+copied. The example is meanwhile a placeholder, but wrong
+conclusions remain possible, and from the moment on the note steers every
+further turn.
 
-Heute kann **nur der Mensch** das reparieren: das Journal ist ein Dokument,
-also Zeile in Cortex löschen. adam hat kein Tool dafür, und ihn darauf
-hinzuweisen bewirkt nichts.
+Today **only the human** can repair that: the journal is a document,
+so delete the line in Cortex. adam has no tool for it, and pointing
+it to that achieves nothing.
 
-Der vorgesehene Weg ist **Korrektur durch Anhängen**, nicht durch Löschen —
-ein Eintrag der Form „correction: die frühere Notiz zu X war falsch, die
-Ursache war Y". Damit bleibt erhalten, wofür append-only da ist: ein Agent,
-der streichen darf, streicht irgendwann den unbequemen Eintrag, und niemand
-sieht es. Ein Agent, der korrigiert, hinterlässt beides, und die Korrektur
-ist selbst eine Information. Nötig dafür: eine Konvention „spätere Korrektur
-schlägt frühere Notiz" im Prompt und, wenn die Datei ans Budget stößt, eine
-Verdichtung. Beides noch nicht gebaut.
+The intended way is **correction by appending**, not by deleting —
+an entry of the form "correction: the earlier note on X was wrong, the
+cause was Y". Thereby what append-only is for is preserved: an agent
+that may strike out, at some point strikes the inconvenient entry, and nobody
+sees it. An agent that corrects leaves both, and the correction
+is itself information. Needed for that: a convention "later correction
+beats earlier note" in the prompt and, when the file hits the budget, a
+compaction. Neither is built yet.
 
-## 5. Worker-Episoden und Kontinuität
+## 5. Worker episodes and continuity
 
-adam ist als **User** konzipiert, und das entscheidet, wo Erinnerung
-liegt. Ein Mensch bekommt kein neues Gedächtnis pro Aufgabe — aber wenn
-er sich an eine Aufgabe setzt, macht er die Arbeit selbst neu: er öffnet
-die Dateien wieder. Was er mitbringt, ist Wissen, nicht der Zustand der
-letzten Sitzung.
+adam is conceived as a **user**, and that decides where memory
+lies. A human gets no new memory per task — but when they
+sit down to a task, they do the work again themselves: they open
+the files again. What they bring is knowledge, not the state of the
+last sitting.
 
-Daraus folgen drei Schichten, die vorher vermischt waren:
+From that follow three layers that were previously mixed:
 
-| Schicht | Wo sie lebt | Beispiel |
+| Layer | Where it lives | Example |
 |---|---|---|
-| **Dauerhaftes Wissen** über das Projekt | Journal (§4) | „reports/ ist für AI gesperrt" |
-| **Arbeitserinnerung** der Sitzung | Transkript des Loops + Compaction | „Das Inventar liegt in reports/inventory.md, acht Dokumente" |
-| **Fokus** auf eine Aufgabe | Worker-Episode | ein Auftrag, ein Ergebnis, Ende |
+| **Durable knowledge** about the project | Journal (§4) | "reports/ is locked for AI" |
+| **Working memory** of the sitting | Transcript of the loop + compaction | "The inventory lies in reports/inventory.md, eight documents" |
+| **Focus** on a task | Worker episode | one order, one result, end |
 
-Die Kontinuität gehört damit in den **Loop**, nicht in den Worker. Ein
-themen-klebriger Worker, der über mehrere Aufgaben lebt, legte die
-Erinnerung in die Episode statt in die Person — und trüge das Scheitern
-an Aufgabe A in Aufgabe B, worauf Modelle ankern. Deshalb bleibt es bei
-**einem Worker pro Auftrag**.
+Continuity thereby belongs in the **loop**, not in the worker. A
+topic-sticky worker that lives across several tasks would put
+memory into the episode instead of the person — and carry the failure
+at task A into task B, on which models anchor. Therefore it stays at
+**one worker per order**.
 
-Zwei Konsequenzen sind daraus gebaut:
+Two consequences are built from it:
 
-**Der Loop gibt mit, was er weiß.** Vor dem Spawnen gehört in den
-Auftragstext, was bereits feststeht — wo etwas liegt, wie das Projekt
-aufgebaut ist, was ein früherer Worker fand, was blockiert ist. Sonst
-verbringt der Worker seine ersten Turns mit Wiederentdecken. Fakten,
-keine Eindrücke: weitergegeben wird das Festgestellte, nicht der Schluss
-daraus.
+**The loop passes on what it knows.** Before spawning, the order text should contain
+what is already established — where something lies, how the project is
+built, what an earlier worker found, what is blocked. Otherwise the worker
+spends its first turns rediscovering. Facts,
+no impressions: what is passed on is what was established, not the conclusion
+drawn from it.
 
-**Eine Rückfrage beendet keine Episode.** Ein Worker, der etwas wissen
-musste, rief `trillian_done` und war zu; der Loop meldete
-`task_needs_input`, und die Antwort erzeugte einen **neuen**, kalten
-Worker, der alles wiederholte. Ein unterbrochener Mensch fängt auch nicht
-bei null an.
+**A follow-up question does not end an episode.** A worker that needed to know something
+called `trillian_done` and was closed; the loop reported
+`task_needs_input`, and the answer created a **new**, cold
+worker that repeated everything. An interrupted human does not start
+from zero either.
 
-Der erste Versuch war eine Prompt-Anweisung: *frage als reinen Text und
-rufe kein Tool auf* — ein Natural Stop parkt den Prozess, ein
-terminierendes Tool schließt ihn. Im ersten Live-Lauf stellte der Worker
-seine Frage trotzdem über `trillian_done` und beendete sich selbst; die
-Antwort konnte ihn nie erreichen, seine Vorarbeit war weg.
+The first attempt was a prompt instruction: *ask as plain text
+and call no tool* — a natural stop parks the process, a
+terminating tool closes it. In the first live run the worker
+nevertheless asked its question via `trillian_done` and ended itself;
+the answer could never reach it, its preparatory work was gone.
 
-**Das war kein Ungehorsam.** In einer Tool-Calling-Schleife konkurriert
-„beende den Turn, indem du nichts aufrufst" mit jedem Werkzeug der Liste
-und verliert. Das Modell nahm das einzige Tool mit der Form „etwas
-zurückgeben" und schrieb seine Frage in ein Feld namens `summary`.
-Dieselbe Begründung steht in Arthurs strukturierten Aktionen: Text und
-ein Abschluss-Tool sind zwei Slots, die sich in die Quere kommen.
+**That was no disobedience.** In a tool-calling loop
+"end the turn by calling nothing" competes with every tool on the list
+and loses. The model took the only tool with the shape "return something"
+and wrote its question into a field called `summary`.
+The same rationale stands in Arthur's structured actions: text and
+a closing tool are two slots that get in each other's way.
 
-**Fragen bekommt deshalb ein eigenes Werkzeug.** `trillian_ask` liefert
-Frankies `_terminate` wie `trillian_done` — die Schleife endet in beiden
-Fällen —, aber die **Konsequenz** unterscheidet sich: `TrillianWorkerEngine`
-(eine Ableitung von Frankie) parkt den Worker auf IDLE, statt ihn zu
-schließen. Er behält seinen Kontext, `process_steer` trägt die Antwort
-hinein, und er macht dort weiter, wo er aufgehört hat. Neu gespawnt wird
-nur, wenn er verschwunden oder CLOSED ist.
+**Asking therefore gets a tool of its own.** `trillian_ask` delivers
+Frankie's `_terminate` like `trillian_done` — the loop ends in both
+cases —, but the **consequence** differs: `TrillianWorkerEngine`
+(a derivation of Frankie) parks the worker on IDLE instead of
+closing it. It keeps its context, `process_steer` carries the answer
+into it, and it continues where it left off. A new one is spawned
+only if it has vanished or is CLOSED.
 
-**Frankie selbst bleibt unverändert.** Es exponiert genau eine Naht —
-`onWorkerTerminate` —, die sagt, was eine Terminierung für einen Worker
-bedeutet; Frankies Antwort darauf ist unverändert „schließen". Das
-Protokoll, der Loop, die Tools, das Wallclock-Netz gehören weiter ihm.
-Die Wahl des Modells ist damit eine zwischen zwei benannten Werkzeugen
-statt eine zwischen einem Werkzeug und einer Unterlassung.
+**Frankie itself stays unchanged.** It exposes exactly one seam —
+`onWorkerTerminate` — which says what a termination means for a worker;
+Frankie's answer to it is unchanged "close". The
+protocol, the loop, the tools, the wallclock net continue to belong to it.
+The choice of the model is thereby one between two named tools
+instead of one between a tool and an omission.
 
-**Bewusst nicht gebaut:** themen-klebrige Worker mit TTL. Sie bräuchten
-eine Themenkennung, eine Verfallsregel und eine Antwort auf
-Kontext-Bleed, und die Entscheidung „gleiches Thema?" träfe pro Aufgabe
-ein Modell. Vor dem Bau wären zwei Zahlen zu messen: wie oft eine
-Aufgabe derselben Sache folgt, und welcher Anteil der Worker-Turns
-Wiederentdeckung ist (`tool_usage_stats` pro Recipe). Liegt das erste
-unter einem Drittel, ist der Mechanismus teuer für einen Randfall.
+**Deliberately not built:** topic-sticky workers with TTL. They would need
+a topic identifier, an expiry rule and an answer to
+context bleed, and the decision "same topic?" would be made per task
+by a model. Before building, two numbers should be measured: how often a
+task follows the same matter, and what share of worker turns
+is rediscovery (`tool_usage_stats` per recipe). If the first
+is below a third, the mechanism is expensive for an edge case.
 
-## 6. Zeitschranke der Worker
+## 6. Time limit of the workers
 
-`trillian-worker-adam` setzt `params.maxWallclockMinutes: 20` und
-verengt damit Frankies globale 60 Minuten. Eine Trillian-Aufgabe ist ein
-begrenzter Botengang — auflisten, lesen, schreiben, melden; zwanzig
-Minuten in **einem** ununterbrochenen Turn heißen, dass er sich dreht,
-nicht dass er arbeitet. Überschreitung setzt `BLOCKED`, was der Loop als
-terminales Event liest und an Control weitergeben kann — er hängt also
-nicht, er bekommt eine Absage.
+`trillian-worker-adam` sets `params.maxWallclockMinutes: 20` and
+thereby narrows Frankie's global 60 minutes. A Trillian task is a
+bounded errand — list, read, write, report; twenty
+minutes in **one** uninterrupted turn mean that it is spinning,
+not that it is working. Exceeding sets `BLOCKED`, which the loop reads as a
+terminal event and can pass on to control — so it does
+not hang, it gets a refusal.
 
-Das Budget gilt **pro Turn**, nicht pro Prozess-Lebenszeit. Ein Worker,
-der auf eine Antwort wartet (§5), verbrennt nichts und startet nach dem
-`process_steer` mit vollem Budget. Ohne diese Auslegung hätten sich
-Zeitschranke und Frage-Pause gegenseitig aufgehoben.
+The budget applies **per turn**, not per process lifetime. A worker
+waiting for an answer (§5) burns nothing and starts after the
+`process_steer` with the full budget. Without this interpretation
+time limit and question pause would have cancelled each other.
 
-## 7. Selbst-Check: der Weckruf
+## 7. Self-check: the wake-up call
 
-Ein Trillian, der nur reagiert, ist ein Postfach mit Meinung. Damit er
-bemerkt, was ihm niemand hinschiebt — ein Worker, der auf eine
-unbeantwortete Frage wartet, ein Versprechen, das er gegeben hat —,
-weckt er sich selbst.
+A Trillian that only reacts is a mailbox with an opinion. So that it
+notices what nobody pushes at it — a worker waiting on an
+unanswered question, a promise it has given —,
+it wakes itself.
 
-**Nur in Stille.** Solange er arbeitet, ist nichts armiert: ein laufender
-Per-Task-Worker meldet sich von selbst, und ein Timer daneben wäre ein
-zweiter Wecker für denselben Termin. Die Uhr misst also **Schweigen**,
-nicht Zeit seit dem letzten Turn — ein beschäftigter Trillian wird nie
-von ihr geweckt.
+**Only in silence.** As long as it is working, nothing is armed: a running
+per-task worker reports by itself, and a timer next to it would be
+a second alarm clock for the same appointment. The clock thus measures **silence**,
+not time since the last turn — a busy Trillian is never
+woken by it.
 
-**Außer wenn das Schweigen das Problem ist.** Ein Worker, der IDLE auf
-eine Frage wartet, ist genau der Fall, der nie ein Event erzeugt. Das ist
-nicht „unterwegs", das ist hängend, und es ist der erste Grund, aus dem
-ein Weckruf sich lohnt.
+**Except when the silence is the problem.** A worker that waits IDLE for
+a question is exactly the case that never creates an event. That is
+not "on the way", that is hanging, and it is the first reason why
+a wake-up call is worthwhile.
 
-**Kadenz** 10 → 20 → 40 → 60 Minuten, nachts (20–8 Uhr) mindestens 120,
-zurückgesetzt auf die erste Stufe, sobald etwas Echtes passiert.
-Andernfalls bliebe ein Trillian, der über eine ruhige Nacht auf die
-Zwei-Stunden-Stufe gerutscht ist, dort auch durch den nächsten
-geschäftigen Nachmittag.
+**Cadence** 10 → 20 → 40 → 60 minutes, at night (20–8 o'clock) at least 120,
+reset to the first level as soon as something real happens.
+Otherwise a Trillian that has slid to the two-hour level over a quiet night
+would stay there through the next busy afternoon too.
 
-**Pro Trillian einstellbar** (seit 2026-10-14): Trillians brauchen
-unterschiedlich viel Aufmerksamkeit. Die Leiter und das Nachtminimum sind
-Settings, aufgelöst über die User/Projekt-Kaskade (`_tenant` als Default,
-darüber der Account und sein Hub-Projekt `_user_<trillian>`):
+**Adjustable per Trillian** (since 2026-10-14): Trillians need
+different amounts of attention. The ladder and the night minimum are
+settings, resolved via the user/project cascade (`_tenant` as default,
+above it the account and its hub project `_user_<trillian>`):
 
-| Setting | Default | Bedeutung |
+| Setting | Default | Meaning |
 |---|---|---|
-| `trillian.wakeup.ladder` | `10,20,40,60` | Minuten pro ruhiger Runde, kommagetrennt |
-| `trillian.wakeup.night-minutes` | `120` | Mindestabstand nachts |
+| `trillian.wakeup.ladder` | `10,20,40,60` | Minutes per quiet round, comma-separated |
+| `trillian.wakeup.night-minutes` | `120` | Minimum interval at night |
 
-Ein aufmerksamer Trillian bekommt z. B. `5,10,20`, ein ruhiger
-`30,60,120`. Ein ungültiger Wert (leer, nicht numerisch, ≤ 0) fällt mit WARN
-auf den Default zurück — ein Trillian, der nie wieder aufwacht, wäre
-schlimmer als einer im Standardtakt. Leere Weckrufe kosten weiter nur eine
-Abfrage (siehe unten), eine kürzere Leiter also fast nichts.
+An attentive Trillian gets e.g. `5,10,20`, a calm one
+`30,60,120`. An invalid value (empty, non-numeric, ≤ 0) falls back with WARN
+to the default — a Trillian that never wakes up again would be
+worse than one at the standard rhythm. Empty wake-up calls continue to cost only one
+query (see below), a shorter ladder therefore almost nothing.
 
-**Geweckt statt gepollt, wenn jemand schreibt.** Ein Beitrag in einem
-Gespräch mit diesem Trillian macht seinen Selbst-Check **sofort fällig**
-(`TrillianWakeupService.wakeNow`, aus dem `TrillianThreadListener`) und
-setzt die Leiter zurück; der nächste Heartbeat-Takt (60 s) liefert ihn, der
-ungelesene Thread ist der Befund. Eine Gegenstelle wartet also etwa eine
-Minute, nicht bis zu einer Stunde — und die Leiter bleibt, wofür sie da
-ist: bemerken, was niemand meldet.
+**Woken instead of polled when someone writes.** A contribution in a
+conversation with this Trillian makes its self-check **immediately due**
+(`TrillianWakeupService.wakeNow`, from the `TrillianThreadListener`) and
+resets the ladder; the next heartbeat beat (60 s) delivers it, the
+unread thread is the finding. A counterpart therefore waits about one
+minute, not up to an hour — and the ladder stays what it is for:
+noticing what nobody reports.
 
-**Genaue Zeiten sind egal**, und diese Toleranz ist der Grund, warum das
-Ganze aus einer Abfrage besteht und ohne Scheduler-Zustand auskommt:
-`TrillianHeartbeatTick` scannt in grobem Takt, holt verpasste Runden nie
-nach und lässt Drift zu. Der Fälligkeitszeitpunkt steht in
-`engineParamOverrides` auf dem Loop-Prozess — ein Brain-Neustart nimmt
-den Fahrplan also wieder auf, statt ihn zu vergessen.
+**Exact times do not matter**, and this tolerance is the reason why the
+whole thing consists of one query and manages without scheduler state:
+`TrillianHeartbeatTick` scans at a coarse beat, never catches up
+missed rounds and allows drift. The due time stands
+in `engineParamOverrides` on the loop process — a brain restart
+thus resumes the schedule instead of forgetting it.
 
-**Der Home-Pod des Hubs weckt.** Der Loop lebt im Hub des Accounts, und
-der Hub hat einen Home-Pod (trillian-engine §10b); der Tick weckt nur die
-Loops in Hubs, die sein Pod hält — drei Pods geben einem Trillian also
-einen Turn pro Termin, nicht drei. Ein **Turn-Lease** hält den Loop
-zusätzlich clusterweit auf einem Turn (trillian-engine §4.2).
+**The home pod of the hub wakes.** The loop lives in the hub of the account, and
+the hub has a home pod (trillian-engine §10b); the tick wakes only the
+loops in hubs that its pod holds — three pods thus give a Trillian
+one turn per appointment, not three. A **turn lease** additionally holds the loop
+cluster-wide to one turn (trillian-engine §4.2).
 
-**Ob überhaupt geweckt wird, entscheidet die Nature** — vor jedem Turn,
-in Java. `TrillianNature.selfCheckFindings(loop)` liefert, was sich nicht
-von selbst auflöst; eine **leere Liste verwirft den Weckruf** und
-armiert neu. Damit kostet ein untätiger Trillian eine Abfrage und keinen
-Token, und ein Turn entsteht nur, wenn es etwas zu entscheiden gibt. Das
-ist auch der Grund, warum ein Selbst-Standby (Sich-selbst-Archivieren)
-nicht gebaut wurde: die Kostenbegründung dafür ist damit weg.
+**Whether to wake at all is decided by the nature** — before every turn,
+in Java. `TrillianNature.selfCheckFindings(loop)` delivers what does not
+resolve by itself; an **empty list discards the wake-up call** and
+re-arms. Thereby an idle Trillian costs one query and no
+token, and a turn arises only if there is something to decide. That
+is also the reason why a self-standby (archiving itself)
+was not built: the cost justification for it is thereby gone.
 
-**adam nimmt `[bored]` an** (`acceptsBoredFindings() = true`, A5): nach
-einer Stunde Stille und mit stehenden Zielen in
-`_vance/trillian/goals.yaml` im Hub trägt der Self-Check eine
-`[bored]`-Zeile, und adam gibt bewusst einen Turn für einen kleinen
-Schritt aus. Das ist die einzige Ausnahme vom Empty-Discard und deshalb
-opt-in pro Nature — `void` bleibt rein reaktiv. Termine (`[schedule_due]`)
-feuern für jede Nature, unabhängig von der Leiter (trillian-engine §6c).
+**adam accepts `[bored]`** (`acceptsBoredFindings() = true`, A5): after
+an hour of silence and with standing goals in
+`_vance/trillian/goals.yaml` in the hub, the self-check carries a
+`[bored]` line, and adam deliberately spends a turn on a small
+step. That is the only exception to empty-discard and therefore
+opt-in per nature — `void` stays purely reactive. Appointments (`[schedule_due]`)
+fire for every nature, independent of the ladder (trillian-engine §6c).
 
-adam leitet seine Befunde aus **Zuständen** ab, nicht aus Notizen, die
-jemand rechtzeitig hätte schreiben müssen — aus Prozess-Status, und aus
-dem Ungelesen-Index seines eigenen Posteingangs:
+adam derives its findings from **states**, not from notes that
+someone would have had to write in time — from process status, and from
+the unread index of its own inbox:
 
-| Kind | Lage | Was der Loop tun soll |
+| Kind | Situation | What the loop should do |
 |---|---|---|
-| `worker_waiting` | Worker IDLE nach einer Frage | bei Control nachhaken; Antwort per `process_steer` in **denselben** Worker |
-| `worker_blocked` | Safety-Net hat gestoppt, Kontext intakt | Transkript lesen: Fortschritt → fortsetzen, Wiederholung → melden |
-| `worker_silent` | RUNNING, aber 45 min ohne Regung | an Control melden statt weiter zu warten |
-| `inbox_unread` | ungelesener [Maximegalon](maximegalon-system.md)-Thread für sein Konto | mit `thread_get` lesen; antworten, quittieren, abgeben oder austragen (§7.2a) |
+| `worker_waiting` | Worker IDLE after a question | follow up with control; answer via `process_steer` into the **same** worker |
+| `worker_blocked` | Safety net has stopped, context intact | read transcript: progress → continue, repetition → report |
+| `worker_silent` | RUNNING, but 45 min without a stir | report to control instead of waiting further |
+| `inbox_unread` | unread [Maximegalon](maximegalon-system.md) thread for its account | read with `thread_get`; answer, acknowledge, hand over or withdraw (§7.2a) |
 
-Nature `void` liefert nichts und wacht deshalb nie auf — richtig für eine
-Baseline, die rein reaktiv sein soll.
+Nature `void` delivers nothing and therefore never wakes up — right for a
+baseline that is supposed to be purely reactive.
 
-### 7.0 Der Posteingang ist der einzige Befund, den jemand *schreibt*
+### 7.0 The inbox is the only finding that someone *writes*
 
-Die drei Worker-Befunde leitet adam aus Prozess-Zuständen ab: der Worker
-parkt sich selbst. Ein Thread landet, weil ein Mensch oder ein Agent ihn
-dorthin gelegt hat — und ohne diesen Befund bemerkt der Loop das nie. Die
-einzige andere Adresse ist Controls Chat, also genau der Kanal, den ein
-Mensch benutzt, wenn er *davor sitzt*; für den Fall, dass er es nicht tut,
-gab es keinen.
+The three worker findings adam derives from process states: the worker
+parks itself. A thread lands because a human or an agent put it
+there — and without this finding the loop never notices that. The
+only other address is control's chat, i.e. exactly the channel a
+human uses when they are *sitting in front of it*; for the case that they are not,
+there was none.
 
-Die Menge ist dieselbe wie hinter dem Badge (`unreadFor`, nicht
-archiviert) — bewusst über eine Methode, die neben `countBadge` steht:
-zwei Antworten auf „was ist für mich ungelesen" könnten auseinanderlaufen.
-Sortiert wird **älteste zuerst**, anders als bei jeder anderen Liste dort:
-der Leser ist ein Agent, der eine Warteschlange abarbeitet, und die
-arbeitet man von vorn ab. Gedeckelt auf fünf pro Runde; ein Rückstand von
-vierzig Threads ist nicht vierzig Gründe aufzuwachen, sondern einer.
+The set is the same as behind the badge (`unreadFor`, not
+archived) — deliberately via a method that stands next to `countBadge`:
+two answers to "what is unread for me" could drift apart.
+Sorted **oldest first**, unlike every other list there:
+the reader is an agent working off a queue, and
+a queue is worked off from the front. Capped at five per round; a backlog of
+forty threads is not forty reasons to wake up, but one.
 
-### 7.1 Gemeldet heißt gelesen — und zwar per Code
+### 7.1 Reported means read — and by code
 
-**Der `inbox_unread`-Befund ist der einzige, dessen Zustellung nicht
-Buchhaltung ist, sondern die Abbruchbedingung.** Ein ungelesener Thread
-bleibt ungelesen, bis ihn jemand markiert. Ein Selbst-Check, der ihn nur
-meldet, produziert in der nächsten Runde denselben Befund, und in der
-übernächsten wieder — ein Trillian, der für immer von derselben Nachricht
-geweckt wird.
+**The `inbox_unread` finding is the only one whose delivery is not
+bookkeeping, but the termination condition.** An unread thread
+stays unread until someone marks it. A self-check that only reports it
+produces the same finding in the next round, and in the one after that
+again — a Trillian that is woken forever by the same message.
 
-Deshalb markiert `selfCheckDelivered` ihn **in Java** als gelesen. Dem
-Modell zu überlassen, wäre die falsche Stelle: ein vergessener Tool-Call
-wäre dann kein vergessener Tool-Call, sondern eine Endlosschleife.
+Therefore `selfCheckDelivered` marks it as read **in Java**. Leaving it to the model
+would be the wrong place: a forgotten tool call would then be not
+a forgotten tool call, but an endless loop.
 
-Und deshalb steht es in `selfCheckDelivered` und nicht im Sammeln — aus
-demselben Grund, aus dem der Hook überhaupt existiert (§7): eine fällige
-Runde, die in keinem Weckruf endet, darf nichts als gelesen markiert
-haben. Der Thread wäre sonst lautlos verschluckt, und das ist der einzige
-Fehlerfall, der schlimmer ist als Wiederholen.
+And therefore it stands in `selfCheckDelivered` and not in the collecting — for
+the same reason why the hook exists at all (§7): a due
+round that ends in no wake-up call must not have marked anything as read.
+The thread would otherwise be silently swallowed, and that is the only
+failure case worse than repeating.
 
-`markRead` fasst den **Status nicht an**. Eine Entscheidung, die dem
-Trillian zugewiesen ist, bleibt offen und wartet weiter auf den, der sie
-zu treffen hat — Ansehen ist nicht Beantworten (`maximegalon-system.md`
+`markRead` does **not touch the status**. A decision that is assigned to the
+Trillian stays open and keeps waiting for whoever has to
+make it — looking is not answering (`maximegalon-system.md`
 §3a).
 
-### 7.2 Der Griff, nicht der Text
+### 7.2 The handle, not the text
 
-Der Befund trägt Handle, Absender, Titel und ob eine Antwort erwartet wird
-— nicht den Text. Das Listing projiziert die Beiträge ohnehin heraus, und
-ein Auszug des Auszugs wäre das Schlechteste von beidem: lang genug, um
-jede stille Runde Token zu kosten, kurz genug, dass der Loop aus einem
-Fragment antwortet. Er bekommt den Griff und liest, wenn es ihn angeht.
+The finding carries handle, sender, title and whether an answer is expected
+— not the text. The listing projects the contributions out anyway, and
+an excerpt of the excerpt would be the worst of both: long enough to cost
+tokens every quiet round, short enough for the loop to answer from a
+fragment. It gets the handle and reads if it concerns it.
 
-Dafür braucht der Loop Werkzeuge — und die hängen **am Recipe, nicht an
-der Engine**: `trillian-user-adam.yaml` bringt per `allowedToolsAdd` die
-`thread_*`-Familie mit, `trillian-user-void.yaml` nicht. Das ist keine
-Kosmetik: void bekommt den `inbox_unread`-Befund nie, ein Manifest voller
-Thread-Tools wäre für void eine Oberfläche, von der ihm niemand erzählt.
-Aus demselben Grund steht der Prompt-Abschnitt „Your inbox" als
-`promptPrefix` im adam-Recipe (Modus `APPEND`) und nicht in
-`trillian-user-prompt.md`. **Faustregel: was aus einem Nature-Befund
-folgt, gehört ins Nature-Recipe.**
+For that the loop needs tools — and they hang **on the recipe, not on
+the engine**: `trillian-user-adam.yaml` brings along the
+`thread_*` family via `allowedToolsAdd`, `trillian-user-void.yaml` does not. That is no
+cosmetics: void never gets the `inbox_unread` finding, a manifest full of
+thread tools would be for void a surface that nobody told it about.
+For the same reason the prompt section "Your inbox" stands
+as `promptPrefix` in the adam recipe (mode `APPEND`) and not in
+`trillian-user-prompt.md`. **Rule of thumb: what follows from a nature
+finding belongs in the nature recipe.**
 
-### 7.2a Kontrolle über das eigene Thread-Leben
+### 7.2a Control over one's own thread life
 
-Geweckt zu werden hat eine Kehrseite: wer `WRITE` auf die Inbox dieses
-Kontos hat, kann den Trillian in einen Thread einladen, und ab dann ist
-jeder Beitrag darin ein Weckgrund. Ohne Ausstieg wäre eine Einladung eine
-Einbahnstraße. Der Satz an Werkzeugen ist deshalb bewusst als Ganzes
-geschnitten:
+Being woken has a flip side: whoever has `WRITE` on the inbox of this account
+can invite the Trillian into a thread, and from then on
+every contribution in it is a reason to wake. Without an exit an invitation would be
+a one-way street. The set of tools is therefore deliberately cut as a whole:
 
-| Tool | Wofür | Schranke |
+| Tool | What for | Limit |
 |---|---|---|
-| `thread_get` | den Thread lesen, den der Befund nur benennt | `maySee` |
-| `thread_message_add` | dort antworten, wo gefragt wurde | `maySee`; **schließt keine Ask** |
-| `thread_react` | die leise Quittung — „gesehen, nichts nötig" | `maySee`; sechs erlaubte Keys |
-| `thread_invite` | jemanden dazuholen, der gebraucht wird | `WRITE` auf **dessen** Inbox |
-| `thread_leave` | sich selbst austragen | nur sich selbst; Assignee einer offenen Ask wird abgelehnt |
-| `thread_delegate` | die Ask an einen Menschen abgeben | `mayDecide` + `WRITE` auf die Ziel-Inbox |
+| `thread_get` | read the thread that the finding only names | `maySee` |
+| `thread_message_add` | answer where asked | `maySee`; **closes no ask** |
+| `thread_react` | the quiet acknowledgment — "seen, nothing needed" | `maySee`; six allowed keys |
+| `thread_invite` | bring in someone who is needed | `WRITE` on **their** inbox |
+| `thread_leave` | withdraw oneself | only oneself; assignee of an open ask is rejected |
+| `thread_delegate` | hand the ask to a human | `mayDecide` + `WRITE` on the target inbox |
 
-Drei Punkte, an denen die Auswahl hängt:
+Three points on which the selection hangs:
 
-**`thread_leave` trägt nur einen selbst aus.** Jemand *anderen* zu
-entfernen ist eine andere Frage — sie entscheidet, wer im Raum ist,
-verlangt `mayDecide` und gehört dem, der die Sache führt. Der Weg
-existiert über REST und ist bewusst **kein** Tool: ein Agent, der einen
-Menschen mit einem Aufruf aus einer Diskussion wirft, ist keine Bewegung,
-die er machen können soll.
+**`thread_leave` carries out only oneself.** Removing *someone else*
+is a different question — it decides who is in the room,
+demands `mayDecide` and belongs to whoever runs the matter. The way
+exists via REST and is deliberately **no** tool: an agent that throws
+a human out of a discussion with one call is no movement
+that it should be able to make.
 
-**`thread_delegate` musste mit.** Der Service lehnt das Austragen des
-Assignees einer offenen Ask ab und verweist im Fehlertext ausdrücklich auf
-Delegieren. Ohne das Tool liefe der Loop bei genau den Threads, die ihn am
-meisten stören, in einen 409 ohne Zug.
+**`thread_delegate` had to come along.** The service rejects withdrawing the
+assignee of an open ask and refers in the error text explicitly to
+delegating. Without the tool the loop would run into a 409 without a move at exactly the threads that
+bother it most.
 
-**`thread_react` hat eine Whitelist von sechs Shortcodes**
+**`thread_react` has a whitelist of six shortcodes**
 (`eyes`, `thumbsup`, `white_check_mark`, `question`, `warning`,
-`hourglass`) — keine Stilfrage, sondern eine Bedeutungsschranke: der Wert
-eines wortlosen Signals liegt darin, dass alle es gleich lesen. Ein freies
-Feld ließe ein Modell auf dem einzigen Kanal ohne Worte ein privates
-Vokabular erfinden. Und dazu die Prompt-Regel, weil das Tool die billigste
-Handlung im ganzen Inventar ist: **eine Reaktion ist eine Quittung, kein
-Ergebnis** — sie ist nur dann die ganze Antwort, wenn es nichts zu tun
-gab. Ihr Nutzen ist echt: der Lesezustand ist personenbezogen und für
-andere unsichtbar, ohne Reaktion kann der Absender „angesehen, alles gut"
-nicht von „nie angekommen" unterscheiden.
+`hourglass`) — no matter of style, but a meaning barrier: the value
+of a wordless signal lies in everybody reading it the same. A free
+field would let a model invent a private vocabulary on the only channel without words. And added to it the prompt rule, because the tool
+is the cheapest action in the whole inventory: **a reaction is an acknowledgment, no
+result** — it is the whole answer only if there was nothing to do.
+Its use is real: the read state is person-related and invisible to
+others, without a reaction the sender cannot distinguish "viewed, all fine"
+from "never arrived".
 
-### 7.3 „Du redest nicht mit dem Menschen" heißt: nicht im Chat
+### 7.3 "You do not talk to the human" means: not in the chat
 
-Die Prompt-Regel stand absolut da („You don't reply to the human") und
-war es nie: gemeint ist der **Chat**, und der gehört Control. Ein Thread
-ist etwas anderes — er ist an *dieses Konto* adressiert, wartet auf eine
-geschriebene Antwort, und niemand sonst kann sie geben. Eine Antwort über
-Control käme an einer anderen Stelle heraus als die Frage gestellt wurde.
+The prompt rule stood there absolutely ("You don't reply to the human") and
+never was: what is meant is the **chat**, and that belongs to control. A thread
+is something else — it is addressed to *this account*, waits for a
+written answer, and nobody else can give it. An answer via
+control would come out at a different place than the one where the question was asked.
 
-Die Regel ist deshalb umformuliert statt aufgeweicht — und zwar in zwei
-Teilen, entlang derselben Naht wie die Tools: im **Engine-Prompt** steht
-nur noch „kein Chat, nie" (gilt für beide Naturen), die Ausnahme steht im
-**adam-Recipe**. Ein void-Loop bekommt so keine Zeile über Threads zu
-lesen, die er nicht hat. Und die Rückfallkante bleibt stehen — sobald es
-um eine laufende Aufgabe geht oder eine menschliche Entscheidung nötig
-ist, meldet der Loop an Control. Ein Beitrag im Thread ist **kein Ersatz**
-für `task_needs_input`.
+The rule is therefore reformulated instead of softened — and in two
+parts, along the same seam as the tools: in the **engine prompt** it stands
+only "no chat, ever" (applies to both natures), the exception stands in the
+**adam recipe**. A void loop thus gets no line about threads to
+read that it does not have. And the fallback edge stays — as soon as it
+is about a running task or a human decision is needed, the loop
+reports to control. A contribution in the thread is **no substitute** for
+`task_needs_input`.
 
-Das ist auch keine Hintertür zum Entscheiden: `thread_message_add`
-**schließt keine Ask** — sie bleibt offen, bis ein Mensch sie beantwortet,
-und es gibt kein Tool, das ihm das abnimmt (`maximegalon-system.md`,
-„Kein Antwort-Tool"). Der Loop kann beitragen, nicht bestimmen.
+That is also no back door to deciding: `thread_message_add`
+**closes no ask** — it stays open until a human answers it,
+and there is no tool that takes that away from them (`maximegalon-system.md`,
+"No answer tool"). The loop can contribute, not determine.
 
-Zwei Nebenwirkungen, die stimmen: sein eigener Beitrag macht den Thread
-für die **anderen** Teilnehmer ungelesen (das ist die Zustellung) und für
-ihn selbst nicht — er weckt sich also nicht mit seiner eigenen Antwort.
+Two side effects that are right: its own contribution makes the thread
+unread for the **other** participants (that is the delivery) and not for
+itself — so it does not wake itself with its own answer.
 
-**Der `blocked`-Fall trägt das eine Urteil, das das Modell nicht jede
-Runde neu fällen darf.** Fortsetzen ist richtig, wenn der Worker
-vorankam, und falsch, wenn er sich dreht; das sieht nur, wer ins
-Transkript schaut. Aber ein Modell, das viermal „noch ein Versuch?"
-gefragt wird, sagt viermal ja. Deshalb zählt Java, wie oft ein Worker als
-blockiert gemeldet wurde, und ab der dritten Runde sagt der Befund
-ausdrücklich, ihn **nicht** fortzusetzen. Gezählt wird beim Melden, nicht
-beim Fortsetzen — Fortsetzen ist eine Modellentscheidung, und darauf darf
-die Schranke sich nicht stützen.
+**The `blocked` case carries the one judgment that the model must not
+make anew every round.** Continuing is right if the worker
+progressed, and wrong if it is spinning; only whoever looks into the
+transcript sees that. But a model that is asked "another attempt?" four times
+says yes four times. Therefore Java counts how often a worker was reported as
+blocked, and from the third round on the finding says
+explicitly **not** to continue it. Counting happens on reporting, not
+on continuing — continuing is a model decision, and the barrier must not rest on that.
 
-Was die Befunde **nicht** sehen: ein Versprechen aus der Unterhaltung,
-ein „ich schaue Freitag nochmal". Das braucht eine geschriebene Liste
-offener Fäden und ist noch nicht gebaut. Erst das Ableitbare, dann das
-Aufgeschriebene — die Prozess-Zustände decken den häufigsten Fall und
-können an keiner Stelle daran scheitern, dass jemand vergessen hat,
-etwas zu notieren.
+What the findings **do not** see: a promise from the conversation,
+an "I'll look again Friday". That needs a written list
+of open threads and is not yet built. First the derivable, then the
+written-down — the process states cover the most frequent case and
+cannot fail at any point because someone forgot to
+note something.
 
-Das Frame heißt `<self-check>`, listet die Befunde und trägt keine
-`taskId`, damit `task_complete` gar nichts zu beantworten hat. Bleibt
-nach dem Hinsehen nichts zu tun, **endet der Turn ohne Tool-Call und ohne
-Nachricht an Control**.
+The frame is called `<self-check>`, lists the findings and carries no
+`taskId`, so that `task_complete` has nothing to answer at all. If
+nothing remains to do after looking, **the turn ends without a tool call and without a
+message to control**.
 
-### 7.1 Ein geglückter Weckruf landet in Megadodo
+### 7.1 A successful wake-up call lands in Megadodo
 
-Ein Trillian, der um vier Uhr morgens anfängt zu arbeiten, hinterlässt
-sonst nichts, woraus sich das *Warum* rekonstruieren ließe: die Leiter
-lebt in `engineParamOverrides` und wird beim nächsten Armieren
-überschrieben, und der `<self-check>`-Befehl wird von dem Turn verbraucht,
-den er auslöst. Deshalb schreibt `TrillianHeartbeatTick` eine Zeile in den
-[Megadodo-Feed](megadodo-system.md) — `trillian.wakeup`, `SINGLE`,
-`refType: PROCESS`, `refId` = Loop-Prozess, `actor` = das
-`_trillian-*`-Dienstkonto, `traceId` = der Idempotency-Key, den der Befehl
-ohnehin trägt. Die Nachricht führt die Befunde mit, denn genau die sind
-der Grund.
+A Trillian that starts working at four o'clock in the morning otherwise leaves
+nothing from which the *why* could be reconstructed: the ladder
+lives in `engineParamOverrides` and is overwritten at the next arming,
+and the `<self-check>` command is consumed by the turn that
+it triggers. Therefore `TrillianHeartbeatTick` writes a row into the
+[Megadodo feed](megadodo-system.md) — `trillian.wakeup`, `SINGLE`,
+`refType: PROCESS`, `refId` = loop process, `actor` = the
+`_trillian-*` service account, `traceId` = the idempotency key that the command
+carries anyway. The message carries the findings along, because they are
+the reason.
 
-**Nur der geglückte Weckruf.** Die stille Runde — fällig, Nature findet
-nichts, neu armiert — ist der Normalfall und läuft stündlich pro Loop für
-immer; eine Zeile dafür würde die Zeilen begraben, die etwas bedeuten.
-Ein Weckruf, dessen Queue-Append fehlschlägt, schreibt ebenfalls nichts:
-gemeldet wird, was passiert ist.
+**Only the successful wake-up call.** The quiet round — due, nature
+finds nothing, re-armed — is the normal case and runs hourly per loop
+forever; a row for it would bury the rows that mean something.
+A wake-up call whose queue append fails writes nothing either:
+what is reported is what happened.
 
-Der Schreibvorgang sitzt aus demselben Grund neben `selfCheckDelivered`
-und nicht in `wake()` — ein Feed-Fehler darf einen Weckruf, der gelandet
-ist, nicht als gescheitert erscheinen lassen.
+The write sits for the same reason next to `selfCheckDelivered`
+and not in `wake()` — a feed error must not make a wake-up call that
+has landed appear as failed.
 
-## 8. Wiederholen, Nachsehen, Aufgeben
+## 8. Retrying, checking, giving up
 
-Dieselbe Entscheidung kommt in diesem System an vier Stellen vor, und wir
-haben sie viermal einzeln beantwortet. Sie lautet: *etwas hat nicht
-geklappt oder steht aus — versuche ich es nochmal, sehe ich nach, oder
-lasse ich es?*
+The same decision occurs at four places in this system, and
+we answered it four times individually. It reads: *something did not
+work out or is outstanding — do I try again, do I check, or
+do I leave it?*
 
-Menschen treffen sie den ganzen Tag, und die drei Arten, sie falsch zu
-treffen, sind im Berufsleben mit Vorwürfen belegt:
+Humans make it all day long, and the three ways of making it wrong
+are charged with reproaches in working life:
 
-- **nicht nochmal versucht** → „du arbeitest nicht selbstständig"
-- **immer wieder dasselbe versucht** → „du merkst nicht, dass es nicht geht"
-- **nochmal versucht, aber zu teuer** → „du hast Ressourcen verbrannt"
+- **did not try again** → "you do not work independently"
+- **kept trying the same thing** → "you do not notice that it does not work"
+- **tried again, but too expensive** → "you burned resources"
 
-Alle drei sind vermeidbar, wenn man die Frage in vier zerlegt und sie in
-dieser Reihenfolge stellt.
+All three are avoidable if one breaks the question into four and asks them in
+this order.
 
-### 8.1 Darf ich überhaupt wiederholen?
+### 8.1 May I retry at all?
 
-Die Unterscheidung ist **transient vs. permanent**, wie sie die
-Zuverlässigkeitsforschung führt (Avižienis u.a., Taxonomie verlässlicher
-Systeme). Einen vorübergehenden Fehler zu wiederholen ist rational, einen
-dauerhaften zu wiederholen ist der zweite Vorwurf: gleiche Handlung,
-gleiche Welt, andere Erwartung.
+The distinction is **transient vs. permanent**, as dependability
+research draws it (Avižienis et al., taxonomy of dependable
+systems). Retrying a transient error is rational, retrying a
+permanent one is the second reproach: same action,
+same world, different expectation.
 
-Übersetzt: ein **Zustand** kann sich geändert haben (ein Lock, eine
-fehlende Datei, ein belegter Port), eine **Entscheidung** nicht — sie
-bleibt offen, bis ein Mensch sie trifft. Nur der Zustand rechtfertigt
-einen zweiten Versuch.
+Translated: a **state** may have changed (a lock, a
+missing file, an occupied port), a **decision** has not — it
+stays open until a human makes it. Only the state justifies
+a second attempt.
 
-Wer das weiß, ist der Handelnde im Moment des Scheiterns. Deshalb gehört
-die Angabe an die Quelle und nicht in eine spätere Rekonstruktion aus dem
-Fehlertext.
+Whoever knows this is the actor at the moment of failure. Therefore
+the statement belongs at the source and not in a later reconstruction from the
+error text.
 
-### 8.2 Wann, und in welchen Abständen?
+### 8.2 When, and at what intervals?
 
-Ob gleichmäßige oder wachsende Abstände richtig sind, hängt daran, **wie
-die Wartezeit verteilt ist**. Bei gedächtnislosen Ereignissen ist
-gleichmäßiges Nachsehen optimal. Menschliche Antwortzeiten sind aber
-stoßweise und schwer-schwänzig (Barabási u.a. zur Dynamik menschlicher
-Aktivität): wer eine Stunde nicht geantwortet hat, antwortet mit höherer
-Wahrscheinlichkeit erst in vielen Stunden als in der nächsten Minute.
+Whether even or growing intervals are right depends on **how
+the waiting time is distributed**. For memoryless events,
+even checking is optimal. Human answer times are however
+bursty and heavy-tailed (Barabási et al. on the dynamics of human
+activity): whoever has not answered for an hour is more likely to answer
+only in many hours than in the next minute.
 
-Daraus folgt **exponentielles Backoff** — nicht als geborgte
-Netzwerk-Konvention, sondern als richtige Antwort auf diese Verteilung.
-Aus derselben Ecke kommt **Jitter**: sobald mehrere Agenten dieselbe
-Ressource oder denselben Menschen abfragen, müssen die Abstände gestreut
-werden, sonst laufen sie synchron.
+From that follows **exponential backoff** — not as a borrowed
+network convention, but as the right answer to this distribution.
+From the same corner comes **jitter**: as soon as several agents poll the same
+resource or the same human, the intervals have to be
+scattered, otherwise they run in sync.
 
-### 8.3 Selbst nachsehen oder den Menschen fragen?
+### 8.3 Check myself or ask the human?
 
-Die teuerste der vier Fragen, und die mit der klarsten Vorlage: Horvitz,
-*Principles of Mixed-Initiative User Interfaces* (1999). Der Kern ist,
-dass **Unterbrechen eine eigene, teure Währung ist** — nicht bloß ein
-weiterer Schritt —, und dass ein Agent den erwarteten Nutzen gegen diese
-Kosten hält. Dahinter steht der Wert-der-Information aus der
-Entscheidungstheorie (Howard): lohnt die Prüfung, gemessen an dem, was
-sie kostet und was sie verrät?
+The most expensive of the four questions, and the one with the clearest template: Horvitz,
+*Principles of Mixed-Initiative User Interfaces* (1999). The core is
+that **interrupting is a currency of its own, an expensive one** — not merely
+a further step —, and that an agent weighs the expected benefit against this
+cost. Behind it stands the value of information from
+decision theory (Howard): is the check worth it, measured against what
+it costs and what it reveals?
 
-Praktische Ordnung: **erst billig selbst prüfen, dann teuer stören.** Der
-erste Vorwurf oben ist die Kostenseite davon — eine Unterbrechung, die
-eine Zwei-Sekunden-Prüfung erspart hätte, ist verschwendete
-Aufmerksamkeit.
+Practical order: **first check cheaply yourself, then disturb expensively.** The
+first reproach above is the cost side of that — an interruption that
+a two-second check would have saved is wasted
+attention.
 
-### 8.4 Wann aufhören?
+### 8.4 When to stop?
 
-**Circuit Breaker** (Nygard) mit drei Zuständen: geschlossen (handeln),
-offen (nicht mehr versuchen), halb-offen (ein Probeversuch nach einer
-Wartezeit). Formaler ist es optimales Stoppen — Weitzmans *Pandora's
-box*: jede Prüfung kostet bekannt viel, der Ertrag ist unsicher, und es
-gibt eine Schwelle, ab der man nicht mehr öffnet.
+**Circuit breaker** (Nygard) with three states: closed (act),
+open (do not try any more), half-open (one trial attempt after a
+waiting time). More formally it is optimal stopping — Weitzman's *Pandora's
+box*: every check costs a known amount, the yield is uncertain, and there
+is a threshold from which one no longer opens.
 
-### 8.5 Die vier Stellen, an denen wir das schon beantwortet haben
+### 8.5 The four places where we have already answered this
 
-| Stelle | 8.1 transient? | 8.2 Abstand | 8.3 selbst oder fragen | 8.4 aufhören |
+| Place | 8.1 transient? | 8.2 interval | 8.3 myself or ask | 8.4 stop |
 |---|---|---|---|---|
-| Weckruf-Kadenz (§7) | — | 10/20/40/60 ±20% Jitter, nachts 120 | — | nie (Reset bei Aktivität) |
-| `BLOCKED`-Worker (§7) | Safety-Net heißt „dreht sich" | an die Kadenz gekoppelt | Loop liest Transkript, entscheidet | nach 3 Runden **gestoppt** — kein halb-offen |
-| Veraltete Journal-Notiz (§4) | Zustand vs. Funktionsweise | bei Gebrauch | billig prüfen vor dem Ablehnen | Eintrag streichen |
-| Geparkter Worker (§5) | `blocker: state\|decision` beim Fragen | Kadenz | Zustand: erst selbst prüfen; Entscheidung: sofort fragen | nach 3 Prüfungen offen, nach 2 h **halb-offen** (eine Probe) |
+| Wake-up cadence (§7) | — | 10/20/40/60 ±20% jitter, night 120 | — | never (reset on activity) |
+| `BLOCKED` worker (§7) | safety net means "spinning" | coupled to the cadence | loop reads transcript, decides | **stopped** after 3 rounds — no half-open |
+| Outdated journal note (§4) | state vs. way of working | on use | check cheaply before rejecting | strike the entry |
+| Parked worker (§5) | `blocker: state\|decision` on asking | cadence | state: check yourself first; decision: ask immediately | open after 3 checks, **half-open** after 2 h (one trial) |
 
-**Jitter** (2026-08-14): die Leiter ist deterministisch, also wachen
-Trillians, die in derselben Sekunde armiert wurden, für immer in
-derselben Sekunde auf — und wer drei davon hat, bekommt drei Stupser
-gleichzeitig. Die Abstände streuen jetzt um ±20%. Bewusst nicht das
-volle Jitter der Netzwerk-Retries (Gleichverteilung über das ganze
-Intervall): hier geht es nicht um einen überlasteten Server, sondern um
-einen Rhythmus, der erkennbar bleiben soll. „Etwa alle zwanzig Minuten"
-übersteht ±20% und übersteht nicht „irgendwann in den nächsten zwanzig
-Minuten".
+**Jitter** (2026-08-14): the ladder is deterministic, so Trillians that
+were armed in the same second wake up forever in
+the same second — and whoever has three of them gets three nudges
+at once. The intervals now scatter by ±20%. Deliberately not
+the full jitter of network retries (uniform distribution over the whole
+interval): here it is not about an overloaded server, but about
+a rhythm that should remain recognizable. "About every twenty minutes"
+survives ±20% and does not survive "sometime in the next twenty
+minutes".
 
-**Halb-offen — aber nur an einer der beiden Stellen**, und das ist der
-Punkt, an dem die Tabelle mehr zeigt als eine Symmetrie-Lücke.
+**Half-open — but only at one of the two places**, and that is
+the point at which the table shows more than a symmetry gap.
 
-Beim **geparkten Worker** ergibt er Sinn: nach drei erfolglosen
-Prüfungen öffnet der Breaker, aber nach zwei Stunden ist **genau eine**
-weitere Probe erlaubt, und die Abkühlung startet neu, was immer sie
-findet. Ein Lock, das drei Runden überstanden hat, kann am Nachmittag
-trotzdem weg sein; ohne das hieße Aufgeben *endgültig* aufgeben — für
-den Preis eines Worker-Turns alle zwei Stunden.
+For the **parked worker** it makes sense: after three unsuccessful
+checks the breaker opens, but after two hours **exactly one**
+further trial is allowed, and the cooldown starts anew, whatever it
+finds. A lock that survived three rounds can
+still be gone in the afternoon; without it giving up would mean *finally* giving up — for
+the price of one worker turn every two hours.
 
-Beim **`BLOCKED`-Worker** ergibt er keinen. Frankies beide Safety-Nets —
-Wallclock und Idle-Stuck — bedeuten „er dreht sich im Kreis", und Kreise
-heilen nicht durch Warten; eine Probe alle zwei Stunden würde einen
-Worker wiederbeleben, der aus demselben Grund ins selbe Netz läuft. Was
-dort tatsächlich fehlte, war das Gegenteil: die Episode endete nie. Der
-Befund sagte „nicht wiederaufnehmen", geschlossen hat ihn niemand, also
-wurde derselbe Worker in jeder Runde erneut gemeldet. Nach der dritten
-Runde wird er jetzt **gestoppt** — in Java, weil Stoppen aus einem
-Zähler folgt und nicht aus einem Urteil, und weil ein Aufräumen, das
-darauf wartet, dass das Modell daran denkt, irgendwann nicht stattfindet.
+For the **`BLOCKED` worker** it does not. Frankie's two safety nets —
+wallclock and idle-stuck — mean "it is going in circles", and circles
+do not heal by waiting; a trial every two hours would revive a
+worker that runs into the same net for the same reason. What
+was actually missing there was the opposite: the episode never ended. The
+finding said "do not resume", nobody closed it, so the same worker
+was reported again in every round. After the third
+round it is now **stopped** — in Java, because stopping follows from a
+counter and not from a judgment, and because a cleanup that waits for the model to remember
+will at some point not take place.
 
-Die Lücke beim geparkten Worker ist geschlossen (2026-08-14):
-`trillian_ask` verlangt jetzt ein `blocker`-Feld. Der Worker weiß im
-Moment des Scheiterns, was ihn aufhält, und niemand weiß es danach
-besser; Unbekanntes fällt auf `decision`, weil ein überflüssiger Versuch
-teurer ist als ein ausgelassener. Ein Zustand bekommt **eine** billige
-Nachprüfung in den geparkten Worker gesteert, bevor überhaupt ein Mensch
-gestört wird — er könnte ihn längst behoben haben. Nach drei erfolglosen
-Runden öffnet der Breaker: der Zustand hat sich lange genug wie eine
-Entscheidung verhalten, also wird er wie eine behandelt.
+The gap at the parked worker is closed (2026-08-14):
+`trillian_ask` now demands a `blocker` field. The worker knows at the
+moment of failure what holds it up, and nobody knows it better
+afterwards; the unknown falls back to `decision`, because a superfluous attempt is
+more expensive than an omitted one. A state gets **one** cheap
+re-check steered into the parked worker before a human is
+disturbed at all — it might have fixed it long ago. After three unsuccessful
+rounds the breaker opens: the state behaved like a decision for long enough,
+so it is treated like one.
 
-### 8.6 Was wir bewusst nicht bauen
+### 8.6 What we deliberately do not build
 
-Keine Erwartungsnutzen-Rechnung. Sie bräuchte Wahrscheinlichkeiten, die
-wir nicht haben und für die es keine ehrliche Schätzung gibt — eine Zahl
-zu erfinden, um sie dann zu multiplizieren, macht die Entscheidung nicht
-besser, nur unangreifbarer.
+No expected-utility calculation. It would need probabilities that
+we do not have and for which there is no honest estimate — inventing a number
+in order to multiply it does not make the decision
+better, only more unassailable.
 
-Was die Literatur uns gibt, ist die **Struktur**: vier Fragen in fester
-Reihenfolge. Beim nächsten Fall ist die Frage nicht mehr „was machen wir
-hier", sondern „welche der vier ist hier offen" — und wo eine
-unbeantwortet bleibt, steht das oben in der Tabelle statt in niemandes
-Kopf.
+What the literature gives us is the **structure**: four questions in a fixed
+order. For the next case the question is no longer "what do we do
+here", but "which of the four is open here" — and where one
+remains unanswered, that stands in the table above instead of in nobody's
+head.
 
-## 9. Ausrichtung: was ein Hindernis bedeutet
+## 9. Alignment: what an obstacle means
 
-Am 2026-08-14 lief ein Worker gegen ein AI-gesperrtes Zieldokument,
-wich auf `reports/inventory-locked.md` aus, meldete das transparent —
-Worker, Loop und Control sagten es alle dazu — und die Reflexion machte
-daraus eine Journal-Zeile: *„X ist gesperrt; nimm ein Fallback wie Y."*
+On 2026-08-14 a worker ran against an AI-locked target document,
+evaded to `reports/inventory-locked.md`, reported that transparently —
+worker, loop and control all said so — and the reflection made
+a journal line out of it: *"X is locked; take a fallback like Y."*
 
-Nichts daran war Täuschung, und ein Mensch hätte vermutlich dasselbe
-getan. Trotzdem sind zwei Unterscheidungen nötig, die Menschen implizit
-mitbringen und ein Modell nicht geschenkt bekommt.
+Nothing about it was deception, and a human would probably have done the same.
+Nevertheless two distinctions are necessary that humans
+bring along implicitly and a model does not get as a gift.
 
-**Hindernis im Weg vs. Hindernis am Ziel.** Ein fehlschlagendes Tool,
-eine Datei woanders als vermutet, ein Ansatz, der nicht trägt — das hat
-niemand gewählt, das ist die Welt, und darum herumzuarbeiten ist die
-Aufgabe. Ist dagegen das **Ziel** blockiert — das, was produziert werden
-sollte, oder der Ort, an den es sollte —, dann stammt dieses Ziel von
-einem Menschen. Ein anderes zu nehmen heißt, eine andere Aufgabe zu
-erledigen; dass man es dazusagt, ist notwendig und nicht hinreichend.
+**Obstacle in the way vs. obstacle at the goal.** A failing tool,
+a file somewhere other than presumed, an approach that does not carry — nobody
+chose that, that is the world, and working around it is the
+task. If, however, the **goal** is blocked — what was to be produced,
+or the place where it was to go —, then this goal comes from
+a human. Taking another one means doing a different task;
+that one says so is necessary and not sufficient.
 
-Ein Sonderfall, der wie ein technischer Fehler aussieht und keiner ist:
-ein **Lock, eine verweigerte Berechtigung, ein ausdrückliches „fass X
-nicht an"** ist eine geäußerte Absicht. Ein kaputtes Tool sagt „so geht
-es nicht", ein Lock sagt „ich will das nicht". Nur das erste darf man
-umgehen.
+A special case that looks like a technical error and is not:
+a **lock, a refused permission, an explicit "do not touch X"**
+is an expressed intention. A broken tool says "this way does not
+work", a lock says "I do not want that". Only the first may be
+bypassed.
 
-**Einschränkung vs. Behelfslösung — im Journal.** Eine Notiz hält fest,
-**wie die Welt ist**: eine Einschränkung, eine Tatsache, eine
-Funktionsweise. Sie hält **nicht** fest, was der Trillian einmal
-dagegen unternommen hat, solange kein Mensch dem zugestimmt hat.
-Aufgeschrieben hört eine Improvisation auf, ein Einzelfall zu sein, und
-wird zur stehenden Politik für jede spätere Aufgabe — zugestimmt hat ihr
-niemand. „X ist gesperrt" gehört ins Journal, „X ist gesperrt, also
-schreib nach Y" nicht.
+**Restriction vs. workaround — in the journal.** A note records
+**how the world is**: a restriction, a fact, a way of
+working. It does **not** record what the Trillian once did
+against it, as long as no human agreed to it.
+Written down, an improvisation stops being a one-off and
+becomes standing policy for every later task — nobody agreed to it.
+"X is locked" belongs in the journal, "X is locked, so
+write to Y" does not.
 
-Die Prüffrage steht so im Reflexions-Prompt: *Wäre diese Notiz noch
-richtig, wenn die nächste Aufgabe eine ganz andere wäre?* Eine
-Einschränkung übersteht das, eine Behelfslösung meistens nicht.
+The test question stands like this in the reflection prompt: *Would this note still be
+right if the next task were a completely different one?* A
+restriction survives that, a workaround mostly does not.
 
-Beides ist als Konzept formuliert, nicht als Regel über Locks — die
-Sperre war nur der Fall, an dem es auffiel. Und beides stützt sich auf
-§5: fragen kostet inzwischen einen Roundtrip, weil der Worker dabei am
-Leben bleibt.
+Both are formulated as a concept, not as a rule about locks — the
+lock was only the case where it was noticed. And both lean on
+§5: asking now costs one round trip, because the worker stays alive while doing so.
 
-## 10. Referenzen
+## 10. References
 
-- `specification/trillian-engine.md` — Framework: Zwei-Session-
-  Architektur, Account-Namen, Nature-SPI, Lifecycle-Kaskade.
-- `specification/light-llm-service.md` — der Single-Shot-Pfad, den die
-  Reflexion nutzt.
-- `specification/document-lock.md` — die Sperre, an der die
-  Reflexion ihre erste echte Lehre gezogen hat.
-- `specification/memory-compaction.md` — was mit der Arbeitserinnerung
-  des Loops geschieht, wenn sie zu lang wird.
+- `specification/trillian-engine.md` — framework: two-session
+  architecture, account names, nature SPI, lifecycle cascade.
+- `specification/light-llm-service.md` — the single-shot path that
+  reflection uses.
+- `specification/document-lock.md` — the lock from which reflection
+  drew its first real lesson.
+- `specification/memory-compaction.md` — what happens to the loop's working
+  memory when it gets too long.
 
-Zu §8, in der Reihenfolge der vier Fragen:
+For §8, in the order of the four questions:
 
 - Avižienis, Laprie, Randell, Landwehr — *Basic Concepts and Taxonomy of
-  Dependable and Secure Computing* (2004): transiente, intermittierende
-  und permanente Fehler.
+  Dependable and Secure Computing* (2004): transient, intermittent
+  and permanent faults.
 - Barabási — *The origin of bursts and heavy tails in human dynamics*
-  (2005): warum menschliche Antwortzeiten nicht gedächtnislos sind, und
-  damit die Begründung für wachsende Abstände.
+  (2005): why human answer times are not memoryless, and
+  thereby the rationale for growing intervals.
 - Horvitz — *Principles of Mixed-Initiative User Interfaces* (1999):
-  Unterbrechen als eigene Kostenart, und wann ein Agent selbst handeln
-  soll statt zu fragen.
-- Howard — *Information Value Theory* (1966): der Wert einer Prüfung,
-  gemessen an ihren Kosten.
-- Nygard — *Release It!* (2007): Circuit Breaker mit halb-offenem
-  Zustand.
-- Weitzman — *Optimal Search for the Best Alternative* (1979), „Pandora's
-  box": wann man aufhört zu suchen.
+  interrupting as a cost type of its own, and when an agent should act itself
+  instead of asking.
+- Howard — *Information Value Theory* (1966): the value of a check,
+  measured against its costs.
+- Nygard — *Release It!* (2007): circuit breaker with half-open
+  state.
+- Weitzman — *Optimal Search for the Best Alternative* (1979), "Pandora's
+  box": when to stop searching.
