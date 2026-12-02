@@ -1,79 +1,78 @@
 # Vancetope — Marvin Think Engine
 
-> **Marvin** ist die **deep-think** Engine. Sie baut einen
-> dynamischen, persistenten Task-Tree, in dem jeder Knoten ein
-> **autonomer marvin-worker** ist. Jeder Knoten durchläuft eine
-> deterministische 5-Phasen-State-Machine
+> **Marvin** is the **deep-think** engine. It builds a
+> dynamic, persistent task tree in which every node is an
+> **autonomous marvin worker**. Every node runs through a
+> deterministic 5-phase state machine
 > (`SCOPE → REFLECT → POST_CHILDREN → CONCLUDE → VALIDATE`).
-> Der Plan IST der Tree — eine separate Plan-Struktur gibt es
-> nicht; vor jedem LLM-Call rendert die Engine eine Live-Sicht
-> des Baums als Kontext. Brain the size of a planet, and for once
+> The plan IS the tree — a separate plan structure does not
+> exist; before every LLM call the engine renders a live view
+> of the tree as context. Brain the size of a planet, and for once
 > it's allowed to use it on the actual problem.
 >
-> Siehe auch: [think-engines](think-engines.md) | [arthur-engine](arthur-engine.md) | [vogon-engine](vogon-engine.md) | [user-interaction](user-interaction.md) | [recipes](recipes.md)
+> See also: [think-engines](think-engines.md) | [arthur-engine](arthur-engine.md) | [vogon-engine](vogon-engine.md) | [user-interaction](user-interaction.md) | [recipes](recipes.md)
 
 ---
 
-## 1. Rolle und Einordnung
+## 1. Role and classification
 
-Marvin v2 unterscheidet sich strukturell von den anderen Engines:
+Marvin v2 differs structurally from the other engines:
 
-| Engine | Datenmodell | Charakter |
+| Engine | Data model | Character |
 |---|---|---|
-| `arthur` | Chat-History (linear) | Reactive Session-Chat |
-| `ford` | Chat-History (linear) | Generalist-Worker, eine Frage → eine Antwort |
-| `vogon` | State-Machine + Strategy-State (statisch) | Deterministischer Multi-Phasen-Plan |
-| **`marvin`** | **Task-Tree (dynamisch wachsend, Mongo-persistent)** | **Autonome Worker-Knoten mit 5-Phasen-Lifecycle** |
+| `arthur` | Chat history (linear) | Reactive session chat |
+| `ford` | Chat history (linear) | Generalist worker, one question → one answer |
+| `vogon` | State machine + strategy state (static) | Deterministic multi-phase plan |
+| **`marvin`** | **Task tree (dynamically growing, Mongo-persistent)** | **Autonomous worker nodes with a 5-phase lifecycle** |
 
-Marvin's Use Cases:
+Marvin's use cases:
 
-- "Recherchiere Atomkraft und schreib mir einen Bericht" — Root-Worker
-  zerlegt selbst nach Aspekten (Historie / Tech / Ökologie), ruft
-  `web-research` via CALL_RECIPE, synthetisiert.
-- "Analysiere diese 5 PDFs auf Widersprüche" — Worker spawnt
-  per-PDF-Children, jeder lädt sein PDF, dann POST_CHILDREN
-  synthetisiert.
-- "Plane und implementiere Feature X" — Worker zerlegt in
-  Anforderungs-Analyse → Entwurf → Tasks pro Komponente.
+- "Research nuclear power and write me a report" — the root worker
+  decomposes itself by aspects (history / tech / ecology), calls
+  `web-research` via CALL_RECIPE, synthesizes.
+- "Analyze these 5 PDFs for contradictions" — the worker spawns
+  per-PDF children, each loads its PDF, then POST_CHILDREN
+  synthesizes.
+- "Plan and implement feature X" — the worker decomposes into
+  requirements analysis → design → tasks per component.
 
-Was Marvin **nicht** ist:
+What Marvin is **not**:
 
-- Kein Chat-Orchestrator (das ist Arthur)
-- Kein State-Machine-Runner mit festen Phasen (das ist Vogon)
-- Kein Generalist-Worker mit Tool-Loop (das ist Ford) — Marvin **ruft**
-  spezialisierte Recipes via CALL_RECIPE; sie selbst plant,
-  reflektiert, validiert.
+- No chat orchestrator (that is Arthur)
+- No state machine runner with fixed phases (that is Vogon)
+- No generalist worker with a tool loop (that is Ford) — Marvin **calls**
+  specialized recipes via CALL_RECIPE; it itself plans,
+  reflects, validates.
 
-## 1.1 v1 → v2 Wechsel
+## 1.1 v1 → v2 switch
 
-Marvin v2 ist eine **komplette Neufassung**. Was sich geändert hat:
+Marvin v2 is a **complete rewrite**. What has changed:
 
 | v1 | v2 |
 |---|---|
 | TaskKinds: PLAN, WORKER, EXPAND_FROM_DOC, USER_INPUT, AGGREGATE | TaskKinds: WORKER, EXPAND_FROM_DOC, USER_INPUT |
-| PLAN-Knoten dekomponiert den ganzen Plan vorne | Root ist ein WORKER, der Plan wächst successiv |
-| AGGREGATE-Knoten synthetisiert Geschwister | POST_CHILDREN-Phase des Parents synthetisiert |
-| `WORKER_SCHEMA_POSTFIX` auf alle Worker | Phase-Schemas pro LLM-Call; Spezial-Recipes unverändert |
-| `allowedSubTaskRecipes` / `recipesOnlyViaExpand` | `availableRecipes` (CALL_RECIPE-Whitelist) |
-| Statischer Plan in JSON-Schemata, KIND-Blocks in Prompts | Dynamischer Plan-Snapshot als Live-View, kein KIND-Boilerplate |
+| PLAN node decomposes the whole plan upfront | Root is a WORKER, the plan grows successively |
+| AGGREGATE node synthesizes siblings | POST_CHILDREN phase of the parent synthesizes |
+| `WORKER_SCHEMA_POSTFIX` on all workers | Phase schemas per LLM call; special recipes unchanged |
+| `allowedSubTaskRecipes` / `recipesOnlyViaExpand` | `availableRecipes` (CALL_RECIPE whitelist) |
+| Static plan in JSON schemas, KIND blocks in prompts | Dynamic plan snapshot as a live view, no KIND boilerplate |
 
-Auslöser des Rewrites war eine wiederkehrende Live-Beobachtung
-(2026-05-24): spezialisierte Worker (web-research, analyze, …)
-denen der Marvin-Output-Contract angehängt war, wählten
-reproduzierbar `NEEDS_SUBTASKS` als bequemen Ausweg, statt das
-fachliche Mandat durchzuziehen. Eine LLM-Persönlichkeit kann
-nicht zuverlässig "fachlicher Worker + Routing-Entscheider" in
-einer Antwort sein. Die Trennung in **marvin-worker** (Orchestrator)
-+ **CALL_RECIPE** (spezialisierte Worker im nativen Modus) löst
-das strukturell.
+The trigger of the rewrite was a recurring live observation
+(2026-05-24): specialized workers (web-research, analyze, …)
+to which the Marvin output contract was attached reproducibly chose
+`NEEDS_SUBTASKS` as a convenient way out, instead of carrying out
+the domain mandate. An LLM personality cannot reliably be
+"domain worker + routing decider" in a single answer. The separation into **marvin worker** (orchestrator)
++ **CALL_RECIPE** (specialized workers in native mode) solves
+that structurally.
 
-## 2. Datenmodell
+## 2. Data model
 
-### 2.1 Engine-State
+### 2.1 Engine state
 
-Marvin lebt **außerhalb** des `ThinkProcessDocument`. Der Process
-trägt Standard-Felder + `engineParams`. Der eigentliche Tree liegt
-in einer separaten Collection.
+Marvin lives **outside** the `ThinkProcessDocument`. The process
+carries standard fields + `engineParams`. The actual tree lies
+in a separate collection.
 
 ```java
 // vance-shared/src/main/java/de/mhus/vance/shared/marvin/MarvinNodeDocument.java
@@ -105,8 +104,8 @@ public class MarvinNodeDocument {
 }
 ```
 
-`MarvinNodeService` ist der einzige Zugang zur Collection.
-Indexe: `(processId, status, position)`, `(processId, parentId,
+`MarvinNodeService` is the only access to the collection.
+Indexes: `(processId, status, position)`, `(processId, parentId,
 position)`, `spawnedProcessId`, `inboxItemId`,
 `calledSubProcessIds` (sparse).
 
@@ -114,19 +113,19 @@ position)`, `spawnedProcessId`, `inboxItemId`,
 
 ```java
 public enum TaskKind {
-    WORKER,           // marvin-worker mit 5-Phasen-Lifecycle
-    EXPAND_FROM_DOC,  // deterministische Fanout aus list/tree/records-Document
-    USER_INPUT        // Inbox-Item Wait-Point
+    WORKER,           // marvin worker with 5-phase lifecycle
+    EXPAND_FROM_DOC,  // deterministic fanout from a list/tree/records document
+    USER_INPUT        // inbox item wait point
 }
 ```
 
-PLAN und AGGREGATE aus v1 sind ersatzlos entfernt — der Root ist
-ein WORKER, POST_CHILDREN ersetzt AGGREGATE.
+PLAN and AGGREGATE from v1 are removed without replacement — the root is
+a WORKER, POST_CHILDREN replaces AGGREGATE.
 
-### 2.3 Phasen-Records (vance-api)
+### 2.3 Phase records (vance-api)
 
-Fünf Records, einer pro Phase. Alle non-null-by-default
-(JSpecify) mit explizit nullable Feldern:
+Five records, one per phase. All non-null by default
+(JSpecify) with explicitly nullable fields:
 
 - `ScopeOutput(action, recipeCall, newTasks, userInput, problem, reason)`
 - `ReflectOutput(action, recipeCall, newTasks, userInput, problem, reason)`
@@ -134,28 +133,28 @@ Fünf Records, einer pro Phase. Alle non-null-by-default
 - `ConcludeOutput(result, postActions, reason)`
 - `ValidateOutput(verdict, issues, hint, reason)`
 
-Plus Action-Enums: `ScopeAction`, `ReflectAction`,
+Plus action enums: `ScopeAction`, `ReflectAction`,
 `PostChildrenAction`, `ValidateVerdict`.
 
-Plus Helper-Records: `RecipeCall`, `NewTaskSpec`, `UserInputSpec`,
+Plus helper records: `RecipeCall`, `NewTaskSpec`, `UserInputSpec`,
 `PostActionSpec`, `PhaseIteration`.
 
 ## 3. Lifecycle
 
-`MarvinEngine` implementiert `ThinkEngine`. Lebenszyklus:
+`MarvinEngine` implements `ThinkEngine`. Lifecycle:
 
 ```
 start  → createRoot(WORKER) + scheduleTurn
 runTurn → drainPending → findNextActionableNode → executeNode → idle
-steer  → scheduleTurn  (Marvin async, kein synchroner Reply)
+steer  → scheduleTurn  (Marvin async, no synchronous reply)
 stop   → closeProcess(STOPPED)
 ```
 
-**Wichtig**: Marvin's `asyncSteer() = true`. Parent-Engines (Arthur,
-Vogon) blockieren NICHT auf einem Marvin-`process_steer` — sie
-queuen den Input und warten auf den DONE-ProcessEvent.
+**Important**: Marvin's `asyncSteer() = true`. Parent engines (Arthur,
+Vogon) do NOT block on a Marvin `process_steer` — they
+queue the input and wait for the DONE ProcessEvent.
 
-## 4. Node-Status Transitionen
+## 4. Node status transitions
 
 ```
 PENDING ──→ RUNNING ──(sync done)──→ DONE
@@ -172,30 +171,30 @@ PENDING ──→ RUNNING ──(sync done)──→ DONE
               └──(idle / replan)──→ SKIPPED
 ```
 
-WORKER-Knoten gehen direkt von PENDING → RUNNING; während des
-Phase-Loops bleiben sie RUNNING.
+WORKER nodes go directly from PENDING → RUNNING; during the
+phase loop they stay RUNNING.
 
-**Wichtig — keine WAITING-Phase für NEEDS_SUBTASKS-Parents.**
-Nach NEEDS_SUBTASKS markiert die Engine den Parent als DONE mit
-`awaitingPostChildren=true`. DONE ist DFS-transparent — der
-Walker steigt in die frisch gespawnten Children ab. Sobald alle
-Children terminal sind, setzt der `reactivatePostChildrenParents`-
-Sweeper am Top jedes runTurn den Parent zurück auf
-`PENDING + currentPhase=POST_CHILDREN`. Der nächste DFS-Pick
-treibt ihn dann durch POST_CHILDREN → CONCLUDE → VALIDATE.
+**Important — no WAITING phase for NEEDS_SUBTASKS parents.**
+After NEEDS_SUBTASKS the engine marks the parent as DONE with
+`awaitingPostChildren=true`. DONE is DFS-transparent — the
+walker descends into the freshly spawned children. As soon as all
+children are terminal, the `reactivatePostChildrenParents`
+sweeper at the top of every runTurn resets the parent to
+`PENDING + currentPhase=POST_CHILDREN`. The next DFS pick
+then drives it through POST_CHILDREN → CONCLUDE → VALIDATE.
 
-WAITING gibt es nur noch für `USER_INPUT`-Knoten (Inbox-Item
-spawned, wartet auf Antwort).
+WAITING now exists only for `USER_INPUT` nodes (inbox item
+spawned, waits for an answer).
 
-## 5. Die fünf Phasen
+## 5. The five phases
 
-Jeder WORKER-Knoten durchläuft diese Phasen in genau dieser
-Reihenfolge mit harten Iteration-Caps. Phasen-Outputs sind
-JSON-Objekte mit phasen-spezifischen Schemas.
+Every WORKER node runs through these phases in exactly this
+order with hard iteration caps. Phase outputs are
+JSON objects with phase-specific schemas.
 
 ```
        ┌─────────┐
-       │  SCOPE  │  ← was ist zu tun?
+       │  SCOPE  │  ← what is to be done?
        └────┬────┘
             │
    ┌────────┼─────────┬─────────────┬──────────────┐
@@ -239,8 +238,8 @@ JSON-Objekte mit phasen-spezifischen Schemas.
 
 ### 5.1 SCOPE — initial decision
 
-Erster LLM-Call. Sieht: Goal, availableRecipes-Liste, Live-Plan-
-Snapshot. Entscheidet sofort die Anfangsbewegung.
+First LLM call. Sees: goal, availableRecipes list, live plan
+snapshot. Decides the initial movement immediately.
 
 **Output**:
 ```json
@@ -255,25 +254,25 @@ Snapshot. Entscheidet sofort die Anfangsbewegung.
 
 ### 5.2 REFLECT — post-CALL_RECIPE evaluation
 
-Erreicht über CALL_RECIPE. Cap: **3 Iterationen pro Knoten**.
-Sieht Goal + Plan + bisherige Recipe-Replies (jeweils
-`<<< Result of CALL_RECIPE('...'): … >>>`-Blöcke).
+Reached via CALL_RECIPE. Cap: **3 iterations per node**.
+Sees goal + plan + previous recipe replies (each as
+`<<< Result of CALL_RECIPE('...'): … >>>` blocks).
 
-Die Reply-Blöcke stehen ab dem ersten CALL_RECIPE in **jeder** Phasen-
-Nachricht, nicht nur hier — auch CONCLUDE und VALIDATE brauchen das
-Material (sonst synthesiert der Kandidat ohne Belege und der Validator
-prüft gegen nichts). Grund: die Phase-Turns sind memoryless
-(`[system, user]`, keine History) — das Payload ist alles, was der Worker
-sieht. Persistieren allein genügt nicht: das Ergebnis muss in
-`buildPhaseUserMessage` gerendert werden.
+The reply blocks stand from the first CALL_RECIPE on in **every** phase
+message, not only here — CONCLUDE and VALIDATE also need the material
+(otherwise the candidate synthesizes without evidence and the validator
+checks against nothing). Reason: the phase turns are memoryless
+(`[system, user]`, no history) — the payload is all the worker
+sees. Persisting alone does not suffice: the result must be rendered in
+`buildPhaseUserMessage`.
 
-Schema identisch zu SCOPE (gleiche Actions). Bei Cap-Erschöpfung
-(3 CALL_RECIPEs schon gelaufen) → forced PROCEED_TO_CONCLUDE.
+Schema identical to SCOPE (same actions). On cap exhaustion
+(3 CALL_RECIPEs already run) → forced PROCEED_TO_CONCLUDE.
 
-### 5.3 POST_CHILDREN — children-fanout synthesis
+### 5.3 POST_CHILDREN — children fanout synthesis
 
-Erreicht nach NEEDS_SUBTASKS, sobald **alle** Children terminal.
-Sieht Plan-Snapshot + expliziten Children-Results-Block.
+Reached after NEEDS_SUBTASKS, as soon as **all** children are terminal.
+Sees plan snapshot + an explicit children results block.
 
 **Output**:
 ```json
@@ -283,29 +282,29 @@ Sieht Plan-Snapshot + expliziten Children-Results-Block.
  "reason":   "..."}
 ```
 
-NEEDS_SUBTASKS hier nur erlaubt wenn Tree-Tiefe < `maxTreeDepth`
-(default 5). Sonst forced PROCEED_TO_CONCLUDE.
+NEEDS_SUBTASKS is allowed here only if the tree depth is < `maxTreeDepth`
+(default 5). Otherwise forced PROCEED_TO_CONCLUDE.
 
 ### 5.4 CONCLUDE — final answer
 
-Synthese-Phase. Produziert den Kandidaten-Result + optionale
+Synthesis phase. Produces the candidate result + optional
 engine-side postActions.
 
 **Output**:
 ```json
-{"result":     "<vollständige Markdown-Antwort>",
+{"result":     "<complete markdown answer>",
  "postActions": [{"tool":"doc_write",
                   "args":{"path":"...","kind":"text","content":"{{ node.result }}"}}],
  "reason":     "..."}
 ```
 
-CONCLUDE darf bis zu **2 Retries** durchlaufen (RETRY_CONCLUDE-
-Verdict aus VALIDATE).
+CONCLUDE may run through up to **2 retries** (RETRY_CONCLUDE
+verdict from VALIDATE).
 
 ### 5.5 VALIDATE — critical review
 
-Frischer LLM-Call mit kritischem Prompt. Sieht Goal + Candidate-
-Result + Plan-Snapshot. Cap: **2 Iterationen pro Knoten**.
+A fresh LLM call with a critical prompt. Sees goal + candidate
+result + plan snapshot. Cap: **2 iterations per node**.
 
 **Output**:
 ```json
@@ -315,82 +314,82 @@ Result + Plan-Snapshot. Cap: **2 Iterationen pro Knoten**.
  "reason":  "..."}
 ```
 
-**Verdict-Routing**:
+**Verdict routing**:
 - `PASS` → markDone(candidate) + runPostActions → TERMINAL DONE
-- `RETRY_CONCLUDE` → zurück zu CONCLUDE; `issues`+`hint` als
-  Memory-Hint. Wenn `concludeRetries` < 2.
-- `NEED_MORE_DATA` → zurück zu REFLECT mit `hint`. Wenn
+- `RETRY_CONCLUDE` → back to CONCLUDE; `issues`+`hint` as a
+  memory hint. If `concludeRetries` < 2.
+- `NEED_MORE_DATA` → back to REFLECT with `hint`. If
   `reflectIter` < cap.
-- `HARD_FAIL` → markFailed → TERMINAL FAILED. **HARD_FAIL gewinnt
-  gegen Cap-Forced-DONE** — bei iter 2 mit HARD_FAIL bleibt es
+- `HARD_FAIL` → markFailed → TERMINAL FAILED. **HARD_FAIL wins
+  against cap-forced DONE** — at iter 2 with HARD_FAIL it stays
   FAILED.
 
-Bei `validateIter` >= cap: forced markDone(letzter Candidate) +
-Audit-Warning.
+On `validateIter` >= cap: forced markDone(last candidate) +
+audit warning.
 
-### 5.6 Iteration-Cap-Übersicht
+### 5.6 Iteration cap overview
 
-| Phase | Cap | Bei Cap-Hit |
+| Phase | Cap | On cap hit |
 |---|---|---|
 | SCOPE | 1 | — |
 | REFLECT | 3 CALL_RECIPEs | forced PROCEED_TO_CONCLUDE |
-| POST_CHILDREN | 1 + (tree-depth bounded NEEDS_SUBTASKS) | forced PROCEED_TO_CONCLUDE |
-| CONCLUDE | 1 initial + 2 Re-Conclude | letzter Candidate akzeptiert |
-| VALIDATE | 2 | siehe §5.5 |
+| POST_CHILDREN | 1 + (tree-depth-bounded NEEDS_SUBTASKS) | forced PROCEED_TO_CONCLUDE |
+| CONCLUDE | 1 initial + 2 re-conclude | last candidate accepted |
+| VALIDATE | 2 | see §5.5 |
 
-**Worst-Case LLM-Calls pro Knoten**: 1+3+1+3+2 = **10 Calls**.
-**Best-Case**: 1+1+1 = **3 Calls** (SCOPE→CONCLUDE→VALIDATE PASS).
-**Typical**: 1+1+1+1 = **4 Calls** (mit 1 Recipe-Call).
+**Worst-case LLM calls per node**: 1+3+1+3+2 = **10 calls**.
+**Best case**: 1+1+1 = **3 calls** (SCOPE→CONCLUDE→VALIDATE PASS).
+**Typical**: 1+1+1+1 = **4 calls** (with 1 recipe call).
 
-## 6. Plan-Snapshot — der dynamische Plan
+## 6. Plan snapshot — the dynamic plan
 
-Der **Tree IST der Plan**. Es gibt keine separate Plan-Datenstruktur.
-Vor jedem LLM-Call rendert `PlanSnapshotRenderer` (vance-brain)
-eine kompakte Text-Sicht aus den Mongo-Knoten.
+The **tree IS the plan**. There is no separate plan data structure.
+Before every LLM call `PlanSnapshotRenderer` (vance-brain)
+renders a compact text view from the Mongo nodes.
 
-### 6.1 Render-Format
+### 6.1 Render format
 
 ```
 ┌─ LIVE PLAN (current state — supersedes any earlier view) ───────┐
-│ ROOT (running) — Atomkraft Deep-Research                        │
-│   #1 (DONE) — Historie & politischer Kontext                    │
-│        └ Erste Reaktoren 1942; Tschernobyl 1986; Phase-Out 2011 │
-│   #2 (running) — Tech-Stand moderner Reaktoren  [YOU ARE HERE]  │
-│        #2.1 (DONE) — SMR-Konzepte                               │
-│             └ SMRs sind kleinere Module, NuScale zertifiziert   │
-│        #2.2 (running) — ITER-Update                             │
-│   #3 (planned) — Ökologische Auswirkungen                       │
+│ ROOT (running) — Nuclear power deep research                    │
+│   #1 (DONE) — History & political context                       │
+│        └ First reactors 1942; Chernobyl 1986; phase-out 2011    │
+│   #2 (running) — State of the art of modern reactors  [YOU ARE HERE] │
+│        #2.1 (DONE) — SMR concepts                               │
+│             └ SMRs are smaller modules, NuScale certified       │
+│        #2.2 (running) — ITER update                             │
+│   #3 (planned) — Ecological effects                             │
 └─ end of plan ───────────────────────────────────────────────────
 ```
 
-- Zeile pro Knoten: `<path> (<status>) — <title>`
-- Bei DONE: zusätzlich `└ <truncated summary, max 200 chars>`
-- Aktueller Knoten: `[YOU ARE HERE]`
-- Hard-Cap: **4000 chars insgesamt**
+- One line per node: `<path> (<status>) — <title>`
+- For DONE: additionally `└ <truncated summary, max 200 chars>`
+- Current node: `[YOU ARE HERE]`
+- Hard cap: **4000 chars overall**
 
-### 6.2 Pruning bei großen Trees
+### 6.2 Pruning for large trees
 
-Wenn der volle Render > 4000 chars wäre, prune so:
-1. Pfad-zur-Wurzel: voll
-2. Direkte Geschwister: voll mit Summary
-3. Eigene Children: voll mit Summary
-4. Ferne Äste: `#3.2 (+ 5 subtasks, 4 DONE, 1 planned)`
+If the full render would be > 4000 chars, prune like this:
+1. Path to root: full
+2. Direct siblings: full with summary
+3. Own children: full with summary
+4. Remote branches: `#3.2 (+ 5 subtasks, 4 DONE, 1 planned)`
 
-### 6.3 Memory-Rotation
+### 6.3 Memory rotation
 
-Plan-Snapshots sind **flüchtig**. Die `MarvinEngine` baut die
-LLM-Memory pro Call frisch zusammen aus:
-- System-Prompt (statischer marvin-worker-System-Prompt)
-- Phase-Steuer-User-Message **mit aktuellem Plan-Snapshot
-  eingebettet**
+Plan snapshots are **ephemeral**. The `MarvinEngine` builds the
+LLM memory per call fresh from:
+- System prompt (static marvin worker system prompt)
+- Phase control user message **with the current plan snapshot
+  embedded**
 
-Bisherige Reasoning-Turns (Assistant-Antworten, Recipe-Replies)
-bleiben in der persistenten Chat-History; sie werden nicht
-zwischen Turns mit veralteten Plan-Snapshots gepatched.
+Earlier reasoning turns (assistant answers, recipe replies)
+stay in the persistent chat history; they are not patched
+between turns with outdated plan snapshots.
 
-### 6.4 SCOPE-Prompt-Anweisung für den Plan
+### 6.4 SCOPE prompt instruction for the plan
 
-Im System-Prompt steht explizit:
+The system prompt explicitly says:
 
 ```
 Before deciding your action, check the PLAN:
@@ -403,25 +402,25 @@ Before deciding your action, check the PLAN:
   belong to a sibling? → stay in your lane.
 ```
 
-## 7. CALL_RECIPE Mechanik
+## 7. CALL_RECIPE mechanics
 
-Der wichtigste Routing-Mechanismus. Ablauf bei SCOPE oder REFLECT
+The most important routing mechanism. Sequence on SCOPE or REFLECT
 `CALL_RECIPE`:
 
-1. Engine validiert: `recipeCall.recipe` ∈ `params.availableRecipes`.
-   Sonst Failure-Marker im Reply.
-2. **Block: marvin-via-CALL_RECIPE**. Wenn die gerufene Recipe
-   `engine: marvin` hat → Reject. Verhindert unbounded
-   Cross-Marvin-Nesting in v1.
-3. **Block: Self-Recursion**. Wenn die gerufene Recipe identisch
-   zur laufenden Marvin-Recipe ist → Reject.
-4. Engine spawnt synchron einen Sub-Process mit `recipeCall.recipe`
-   und `recipeCall.steerContent` als Initial-Steer.
-5. **Spezial-Recipes laufen im nativen Modus** — der Marvin-Phase-
-   Contract wird NICHT layered on top.
-6. Engine wartet bis Sub-Process CLOSED (DONE/STOPPED/FAILED).
-7. Engine liest den letzten Assistant-Text, hängt als
-   USER-Message in marvin-worker's Memory an (hard-truncated bei
+1. The engine validates: `recipeCall.recipe` ∈ `params.availableRecipes`.
+   Otherwise a failure marker in the reply.
+2. **Block: marvin via CALL_RECIPE**. If the called recipe
+   has `engine: marvin` → reject. Prevents unbounded
+   cross-Marvin nesting in v1.
+3. **Block: self-recursion**. If the called recipe is identical
+   to the running Marvin recipe → reject.
+4. The engine synchronously spawns a sub-process with `recipeCall.recipe`
+   and `recipeCall.steerContent` as the initial steer.
+5. **Special recipes run in native mode** — the Marvin phase
+   contract is NOT layered on top.
+6. The engine waits until the sub-process is CLOSED (DONE/STOPPED/FAILED).
+7. The engine reads the last assistant text, appends it as a
+   USER message in the marvin worker's memory (hard-truncated at
    `recipeReplyTruncateChars`, default 8000):
 
 ```
@@ -431,52 +430,52 @@ Der wichtigste Routing-Mechanismus. Ablauf bei SCOPE oder REFLECT
 >>>
 ```
 
-8. Engine triggert nächsten LLM-Turn in Phase REFLECT.
+8. The engine triggers the next LLM turn in phase REFLECT.
 
-## 8. NEEDS_SUBTASKS Mechanik
+## 8. NEEDS_SUBTASKS mechanics
 
-Bei SCOPE / REFLECT / POST_CHILDREN `NEEDS_SUBTASKS`:
+On SCOPE / REFLECT / POST_CHILDREN `NEEDS_SUBTASKS`:
 
-1. Engine appended `newTasks` als WORKER-Children (oder
-   EXPAND_FROM_DOC, USER_INPUT) unter den Knoten.
-2. Knoten wird **DONE** markiert mit `awaitingPostChildren=true`
-   und `artifacts.spawnedChildren=<count>`. DONE ist
-   DFS-transparent — der Walker steigt in die Children ab.
-   (Würde der Knoten auf WAITING gesetzt, würde der DFS
-   blockieren und die Children nie erreichen — siehe §4.)
-3. Marvin's DFS arbeitet Children pre-order ab. Jeder Child
-   durchläuft seine eigene 5-Phasen-State-Machine.
-4. Am Top jedes `runTurn` läuft `reactivatePostChildrenParents`:
-   findet DONE-Knoten mit `awaitingPostChildren=true` deren
-   Children alle terminal sind, setzt sie zurück auf
-   `PENDING + currentPhase=POST_CHILDREN`, löscht das Flag.
-5. Der nächste DFS-Pick treibt den re-aktivierten Parent durch
+1. The engine appends `newTasks` as WORKER children (or
+   EXPAND_FROM_DOC, USER_INPUT) under the node.
+2. The node is marked **DONE** with `awaitingPostChildren=true`
+   and `artifacts.spawnedChildren=<count>`. DONE is
+   DFS-transparent — the walker descends into the children.
+   (If the node were set to WAITING, the DFS
+   would block and never reach the children — see §4.)
+3. Marvin's DFS works off the children pre-order. Each child
+   runs through its own 5-phase state machine.
+4. At the top of every `runTurn` runs `reactivatePostChildrenParents`:
+   finds DONE nodes with `awaitingPostChildren=true` whose
+   children are all terminal, resets them to
+   `PENDING + currentPhase=POST_CHILDREN`, clears the flag.
+5. The next DFS pick drives the reactivated parent through
    POST_CHILDREN → CONCLUDE → VALIDATE → DONE.
 
-**Tree-Depth-Cap**: NEEDS_SUBTASKS aus POST_CHILDREN nur erlaubt
-wenn aktuelle Tiefe < `maxTreeDepth`. Sonst forced
+**Tree depth cap**: NEEDS_SUBTASKS from POST_CHILDREN is allowed only
+if the current depth is < `maxTreeDepth`. Otherwise forced
 PROCEED_TO_CONCLUDE.
 
-## 9. NEEDS_USER_INPUT Mechanik
+## 9. NEEDS_USER_INPUT mechanics
 
-Bei SCOPE / REFLECT `NEEDS_USER_INPUT`:
+On SCOPE / REFLECT `NEEDS_USER_INPUT`:
 
-1. Engine fügt einen `USER_INPUT`-Knoten als Geschwister direkt
-   nach dem aktuellen Knoten ein (`insertSiblingAfter`).
-2. Aktueller Knoten geht DONE mit `artifacts.awaitingUserInputNode`.
-3. Der `USER_INPUT`-Knoten geht im nächsten runTurn auf RUNNING
-   (`runUserInput`), erstellt das Inbox-Item, parkt in WAITING.
-4. Wenn die User-Antwort eintrifft (`InboxAnswer`-Event), schließt
-   `handleInboxAnswer` den Knoten DONE.
-5. Marvin's DFS läuft weiter durch den Baum.
+1. The engine inserts a `USER_INPUT` node as a sibling directly
+   after the current node (`insertSiblingAfter`).
+2. The current node goes DONE with `artifacts.awaitingUserInputNode`.
+3. The `USER_INPUT` node goes in the next runTurn to RUNNING
+   (`runUserInput`), creates the inbox item, parks in WAITING.
+4. When the user answer arrives (`InboxAnswer` event),
+   `handleInboxAnswer` closes the node DONE.
+5. Marvin's DFS continues through the tree.
 
 ## 10. EXPAND_FROM_DOC
 
-Unverändert zu v1. Deterministisches Fanout aus einem
-`list`/`tree`/`records`-Document. `DocumentExpander` liest das
-Document, iteriert die Items, spawnt pro Item ein Child gemäß
-`childTemplate` mit `{{ item.text }}` / `{{ record.<field> }}`-
-Substitution. Kein LLM-Call.
+Unchanged from v1. Deterministic fanout from a
+`list`/`tree`/`records` document. `DocumentExpander` reads the
+document, iterates the items, spawns per item a child according to
+`childTemplate` with `{{ item.text }}` / `{{ record.<field> }}`
+substitution. No LLM call.
 
 `taskSpec`:
 ```json
@@ -484,7 +483,7 @@ Substitution. Kein LLM-Call.
  "treeMode": "FLAT" | "RECURSIVE",
  "childTemplate": {
    "taskKind": "WORKER",
-   "goal": "Schreibe Kapitel: {{ item.text }}",
+   "goal": "Write chapter: {{ item.text }}",
    "taskSpec": {
      "postActions": [{"tool":"doc_write", "...": "..."}]
    }
@@ -493,62 +492,61 @@ Substitution. Kein LLM-Call.
 
 ## 11. postActions (engine-side persistence)
 
-Worker emittiert `postActions` als Teil der CONCLUDE-Output.
-Engine führt sie **deterministisch** nach VALIDATE PASS aus —
-kein LLM-Tool-Call, keine Hallucination-Risiken.
+The worker emits `postActions` as part of the CONCLUDE output.
+The engine executes them **deterministically** after VALIDATE PASS —
+no LLM tool call, no hallucination risks.
 
 **Supported tools (v1)**:
-- `doc_write` — kanonisch, upsert by path (find → update, else create).
-  Required: `path`, `kind`, `content`. Siehe `MarvinEngine.execDocCreate`.
+- `doc_write` — canonical, upsert by path (find → update, else create).
+  Required: `path`, `kind`, `content`. See `MarvinEngine.execDocCreate`.
 
-**Argumente**:
+**Arguments**:
 - `path` (string, required) — project-relative
-- `kind` (string, required) — Document-Kind; `"text"` für Freitext-Outputs
+- `kind` (string, required) — document kind; `"text"` for free-text outputs
 - `content` (string, required) — body to write
 - `title` (string, optional)
 
-**Pebble-Render-Context**:
-- `{{ node.result }}` — Worker's CONCLUDE-Result
+**Pebble render context**:
+- `{{ node.result }}` — the worker's CONCLUDE result
 - `{{ node.goal }}`
 - `{{ node.summary }}` (fallback)
 - `{{ process.goal }}` — root process goal
 - `{{ process.id }}`
 - `| slug` filter — URL-safe slug
 
-**Reservierte Pfad-Prefixe** (Engine-owned, dürfen NIE
-geschrieben werden): `recipes/`, `_user/`, `_vance/`, `_slart/`,
+**Reserved path prefixes** (engine-owned, must NEVER be
+written): `recipes/`, `_user/`, `_vance/`, `_slart/`,
 `_tenant/`, `_zaphod-drafts/`, `_vogon-drafts/`, `_marvin-drafts/`.
 
 ## 12. ParentReport (summarizeForParent)
 
-Wenn Marvin als Child-Process läuft (typisch: Arthur spawnt
-Marvin via `process_spawn`), berichtet sie nach `DONE` an den
-Parent:
+When Marvin runs as a child process (typically: Arthur spawns
+Marvin via `process_spawn`), it reports to the parent after `DONE`:
 
-1. Primary: Root-WORKER's `artifacts.result` (das ist die finale
-   CONCLUDE-Antwort).
-2. Fallback: Concatenation der Root-Children-Results mit Header
+1. Primary: the root WORKER's `artifacts.result` (that is the final
+   CONCLUDE answer).
+2. Fallback: concatenation of the root children results with header
    `N of M succeeded`.
 
-Plus `payload`-Metadaten (rootNodeId, nodeCount, failedChildren).
+Plus `payload` metadata (rootNodeId, nodeCount, failedChildren).
 
-## 13. Recipe-Konventionen
+## 13. Recipe conventions
 
 ### 13.1 marvin-worker (`recipes/marvin-worker.yaml`)
 
-Der einzige Worker-Recipe — die Engine selbst kennt seinen Namen
-als `WORKER_RECIPE_NAME` und nutzt ihn implizit. System-Prompt
-liegt unter `prompts/marvin-worker-system.md` (Document-Cascade).
+The only worker recipe — the engine itself knows its name
+as `WORKER_RECIPE_NAME` and uses it implicitly. The system prompt
+lies under `prompts/marvin-worker-system.md` (document cascade).
 
-### 13.2 Recipe für Marvin-Process (`recipes/marvin.yaml`)
+### 13.2 Recipe for the Marvin process (`recipes/marvin.yaml`)
 
-Convenience-Recipe für `engine: marvin` ohne weitere Konfiguration:
+A convenience recipe for `engine: marvin` without further configuration:
 
 ```yaml
 engine: marvin
 params:
   model: default:analyze
-  availableRecipes: []      # leer = nur direkt-arbeiten
+  availableRecipes: []      # empty = work directly only
   maxTreeNodes: 200
   maxTreeDepth: 5
   reflectMaxIterations: 3
@@ -556,45 +554,45 @@ params:
   concludeMaxRetries: 2
 ```
 
-### 13.3 Spezialwerkzeug-Recipes
+### 13.3 Special tool recipes
 
-`web-research`, `analyze`, `code-read`, etc. behalten ihren
-nativen System-Prompt. Sie werden NIE direkt als Marvin-WORKER-
-Knoten verwendet — marvin-worker ruft sie via CALL_RECIPE.
+`web-research`, `analyze`, `code-read`, etc. keep their
+native system prompt. They are NEVER used directly as Marvin WORKER
+nodes — the marvin worker calls them via CALL_RECIPE.
 
-### 13.4 Slart-Marvin-Architect
+### 13.4 Slart Marvin architect
 
-Generiert Marvin-Recipes mit:
+Generates Marvin recipes with:
 - `engine: marvin`
 - `params.availableRecipes: [recipe1, ...]`
-- `promptPrefix` — narrative Goal-Steuerung (Pebble-Template)
-- Optional: `maxTreeDepth`, Iteration-Caps
+- `promptPrefix` — narrative goal steering (Pebble template)
+- Optional: `maxTreeDepth`, iteration caps
 
-Drei Templates (`research-aggregate-write`, `doc-driven-chapters`,
-`decide-with-user-input`) decken die häufigsten Patterns ab. Details
+Three templates (`research-aggregate-write`, `doc-driven-chapters`,
+`decide-with-user-input`) cover the most frequent patterns. Details
 in `vance-brain/.../slartibartfast/architect/MarvinArchitect.java`.
 
-## 14. Engine-Params (`params:`)
+## 14. Engine params (`params:`)
 
-| Param | Default | Beschreibung |
+| Param | Default | Description |
 |---|---|---|
-| `model` | `default:analyze` | LLM-Modell-Alias |
-| `availableRecipes` | `[]` | Whitelist für CALL_RECIPE |
-| `maxTreeNodes` | 200 | Globaler Tree-Size-Cap |
-| `maxTreeDepth` | 5 | NEEDS_SUBTASKS-Tiefen-Cap |
-| `reflectMaxIterations` | 3 | REFLECT-Loop-Cap pro Knoten |
-| `validateMaxIterations` | 2 | VALIDATE-Loop-Cap pro Knoten |
-| `concludeMaxRetries` | 2 | CONCLUDE-Retry-Cap pro Knoten |
-| `parseCorrectionMax` | 2 | Parse-Fehler-Korrektur-Loop pro Phasen-Call (siehe §17) |
-| `defaultExecutionMode` | (kind-default) | SEQUENTIAL/PARALLEL für DFS |
+| `model` | `default:analyze` | LLM model alias |
+| `availableRecipes` | `[]` | Whitelist for CALL_RECIPE |
+| `maxTreeNodes` | 200 | Global tree size cap |
+| `maxTreeDepth` | 5 | NEEDS_SUBTASKS depth cap |
+| `reflectMaxIterations` | 3 | REFLECT loop cap per node |
+| `validateMaxIterations` | 2 | VALIDATE loop cap per node |
+| `concludeMaxRetries` | 2 | CONCLUDE retry cap per node |
+| `parseCorrectionMax` | 2 | Parse error correction loop per phase call (see §17) |
+| `defaultExecutionMode` | (kind default) | SEQUENTIAL/PARALLEL for DFS |
 | `defaultExecutionModePerKind` | — | Per-TaskKind override |
-| `sessionMode` | `false` | Schaltet die Chat-Identität frei (§20) — der Tree-Walk bleibt unverändert |
+| `sessionMode` | `false` | Unlocks the chat identity (§20) — the tree walk stays unchanged |
 
-## 15. Persistenz / Audit
+## 15. Persistence / audit
 
 ### 15.1 PhaseHistory
 
-Jeder LLM-Call legt einen Eintrag in `node.phaseHistory` ab:
+Every LLM call places an entry in `node.phaseHistory`:
 
 ```java
 record PhaseIteration(
@@ -607,234 +605,234 @@ record PhaseIteration(
     Instant timestamp)
 ```
 
-Nicht in LLM-Memory eingeblendet — nur für UI/Audit/Replay.
+Not faded into LLM memory — only for UI/audit/replay.
 
 ### 15.2 CalledSubProcessIds
 
-Bei CALL_RECIPE wird die Sub-Process-Id auf
-`node.calledSubProcessIds` angehängt. Reverse-Lookup via
+On CALL_RECIPE the sub-process ID is appended to
+`node.calledSubProcessIds`. Reverse lookup via
 `MarvinNodeRepository.findByCalledSubProcessIdsContaining`.
 
-### 15.3 Draft-Persistenz (`_marvin-drafts/`)
+### 15.3 Draft persistence (`_marvin-drafts/`)
 
-Jeder WORKER-Knoten der VALIDATE PASS (oder Cap-Forced-DONE) mit
-substantiellem `result` durchläuft, schreibt automatisch eine
-Markdown-Datei unter:
+Every WORKER node that passes VALIDATE PASS (or cap-forced DONE) with a
+substantial `result` automatically writes a
+markdown file under:
 
 ```
 _marvin-drafts/<processId>/<position-path>__<slug>.md
 ```
 
-`position-path` ist der bindestrich-getrennte Pfad der Positionen
-von der Wurzel zum Knoten (z.B. `0-1-2` = Root.child[1].child[2]).
-`slug` ist die slug-Version des Knoten-Goals (URL-safe, max 60 chars).
+`position-path` is the hyphen-separated path of the positions
+from the root to the node (e.g. `0-1-2` = root.child[1].child[2]).
+`slug` is the slug version of the node goal (URL-safe, max 60 chars).
 
-Inhalt: YAML-Front-Matter mit Knoten-Metadaten (`nodeId`, `taskKind`,
-`status`, `currentPhase`, Iteration-Counter, `completedAt`,
-`phaseHistory`-Übersicht) + raw Markdown-Result.
+Content: YAML front matter with node metadata (`nodeId`, `taskKind`,
+`status`, `currentPhase`, iteration counters, `completedAt`,
+`phaseHistory` overview) + raw markdown result.
 
-Deterministisch, engine-side, kein LLM-Tool-Call. Failures werden
-geloggt und ignoriert — Drafts brechen die Engine nicht.
+Deterministic, engine-side, no LLM tool call. Failures are
+logged and ignored — drafts do not break the engine.
 
-Verwendung: Audit & Debugging — ein Operator kann jeden
-Zwischenstand inspizieren, ohne in Mongo / Chat-Logs zu graben.
+Use: audit & debugging — an operator can inspect every
+intermediate state without digging in Mongo / chat logs.
 
-### 15.4 Chat-History
+### 15.4 Chat history
 
-Engine schreibt CALL_RECIPE-Replies auch als USER-Messages in
-die normale Chat-History (`ChatMessageService.append`) — beste
-Effort, Inspector-/Web-UI-Sichtbarkeit. Failures werden geloggt
-und ignoriert (die Quelle der Wahrheit bleibt
+The engine also writes CALL_RECIPE replies as USER messages into
+the normal chat history (`ChatMessageService.append`) — best
+effort, inspector/web UI visibility. Failures are logged
+and ignored (the source of truth stays
 `node.artifacts.recipeReplies`).
 
-## 16. Plan-Snapshot zu Progress-Channel
+## 16. Plan snapshot to progress channel
 
-Am Ende jedes runTurn pusht `emitPlanSnapshot` einen
-`PlanPayload` an den User-Progress-Side-Channel (siehe
-`user-progress-channel.md`). Die Web-UI rendert daraus den Tree
-live. Format: `PlanNode`-Records mit `id`, `kind`, `title`,
+At the end of every runTurn `emitPlanSnapshot` pushes a
+`PlanPayload` to the user progress side channel (see
+`user-progress-channel.md`). The web UI renders the tree from it
+live. Format: `PlanNode` records with `id`, `kind`, `title`,
 `status`, `meta.phase`, `meta.failureReason`, `children`.
 
-## 17. Failure-Modi und Limits
+## 17. Failure modes and limits
 
-| Failure | Erkennung | Wirkung |
+| Failure | Detection | Effect |
 |---|---|---|
-| Phase-Parser-Error | invalides JSON / fehlende Pflichtfelder / unbekannter Enum-Token (z.B. `NEEDS_MORE_DATA` statt `NEED_MORE_DATA`) | Korrektur-Loop: Fehler an das LLM zurück, Retry bis `parseCorrectionMax` (wie `StructuredActionEngine` bei malformed JSON); erst danach Knoten FAILED mit Parse-Fehler |
-| BLOCKED_BY_PROBLEM | LLM emittiert in SCOPE/REFLECT/POST_CHILDREN | Knoten FAILED mit `problem` |
-| HARD_FAIL (VALIDATE) | LLM-Critique | Knoten FAILED |
-| Cap-Erschöpft (REFLECT/CONCLUDE) | Counter erreicht Cap | Forced PROCEED_TO_CONCLUDE / forced markDone |
-| Cap-Erschöpft (VALIDATE) | Counter erreicht Cap | Forced markDone + Audit-Warning |
-| `maxTreeNodes` überschritten | runTurn-Check | Knoten FAILED, finalizeIdle |
-| `maxTreeDepth` erreicht | POST_CHILDREN-Check | Forced PROCEED_TO_CONCLUDE |
-| CALL_RECIPE auf unbekanntes Recipe | RecipeResolver-Lookup | Failure-Marker im Reply, REFLECT bewertet |
-| CALL_RECIPE auf marvin-Recipe | Engine-Check | Failure-Marker, REFLECT bewertet |
-| Self-Recursion (gleiche Recipe) | Engine-Check | Failure-Marker, REFLECT bewertet |
-| Sub-Process FAILED/STOPPED | ProcessEvent | Failure-Marker im Reply, REFLECT bewertet |
+| Phase parser error | invalid JSON / missing mandatory fields / unknown enum token (e.g. `NEEDS_MORE_DATA` instead of `NEED_MORE_DATA`) | Correction loop: the error goes back to the LLM, retry up to `parseCorrectionMax` (like `StructuredActionEngine` on malformed JSON); only after that the node FAILED with the parse error |
+| BLOCKED_BY_PROBLEM | LLM emits in SCOPE/REFLECT/POST_CHILDREN | Node FAILED with `problem` |
+| HARD_FAIL (VALIDATE) | LLM critique | Node FAILED |
+| Cap exhausted (REFLECT/CONCLUDE) | Counter reaches the cap | Forced PROCEED_TO_CONCLUDE / forced markDone |
+| Cap exhausted (VALIDATE) | Counter reaches the cap | Forced markDone + audit warning |
+| `maxTreeNodes` exceeded | runTurn check | Node FAILED, finalizeIdle |
+| `maxTreeDepth` reached | POST_CHILDREN check | Forced PROCEED_TO_CONCLUDE |
+| CALL_RECIPE on unknown recipe | RecipeResolver lookup | Failure marker in the reply, REFLECT evaluates |
+| CALL_RECIPE on a marvin recipe | Engine check | Failure marker, REFLECT evaluates |
+| Self-recursion (same recipe) | Engine check | Failure marker, REFLECT evaluates |
+| Sub-process FAILED/STOPPED | ProcessEvent | Failure marker in the reply, REFLECT evaluates |
 
-## 18. Was bewusst NICHT in v1 enthalten ist
+## 18. What is deliberately NOT in v1
 
-- **Per-Child-Supervisor**: Parent kriegt nach JEDEM Child eine
-  Mini-Reflect-Phase. Trickreich richtig zu prompten.
-- **Andere Modelle pro Phase**: VALIDATE könnte ein kleineres
-  schnelleres Modell nutzen. Engine-Param
+- **Per-child supervisor**: the parent gets a mini-reflect phase after EVERY child.
+  Tricky to prompt correctly.
+- **Different models per phase**: VALIDATE could use a smaller,
+  faster model. Engine param
   `phaseModels: {validate: "default:fast"}`.
-- **Custom Phase-Prompts**: Recipe könnte phasen-spezifische
-  System-Prompts überschreiben.
-- **Marvin-via-CALL_RECIPE**: blocked. v2 könnte Cross-Marvin-
-  Tiefe limitieren und erlauben.
-- **Streaming-Output während CONCLUDE**: heute batch-Reply.
-- **NEEDS_USER_INPUT mid-VALIDATE**: heute als HARD_FAIL
-  modelliert.
+- **Custom phase prompts**: a recipe could override phase-specific
+  system prompts.
+- **Marvin via CALL_RECIPE**: blocked. v2 could limit and allow
+  cross-Marvin depth.
+- **Streaming output during CONCLUDE**: today a batch reply.
+- **NEEDS_USER_INPUT mid-VALIDATE**: today modeled as
+  HARD_FAIL.
 
-## 19. Beispielablauf
+## 19. Example flow
 
-Goal: "Recherchiere zu Atomkraft und schreibe einen Bericht."
+Goal: "Research nuclear power and write a report."
 Recipe: `params.availableRecipes: [web-research]`.
 
 ```
-Tick 1 (root WORKER, Phase SCOPE):
-  LLM sieht: Goal, [web-research] verfügbar, Plan-Snapshot (Root running).
-  Output: action=CALL_RECIPE, recipeCall={web-research, "Recherchiere Atomkraft Historie"}
-  → Engine spawnt web-research-Sub-Process.
+Tick 1 (root WORKER, phase SCOPE):
+  LLM sees: goal, [web-research] available, plan snapshot (root running).
+  Output: action=CALL_RECIPE, recipeCall={web-research, "Research nuclear power history"}
+  → The engine spawns the web-research sub-process.
 
-Tick 2 (root WORKER, Phase REFLECT iter 1/3):
-  LLM sieht: Goal, Plan, "<<< Result of CALL_RECIPE('web-research'): ... >>>".
-  Output: action=CALL_RECIPE, recipeCall={web-research, "Recherchiere Tech-Stand"}.
-  → Sub-Process #2.
+Tick 2 (root WORKER, phase REFLECT iter 1/3):
+  LLM sees: goal, plan, "<<< Result of CALL_RECIPE('web-research'): ... >>>".
+  Output: action=CALL_RECIPE, recipeCall={web-research, "Research the state of the art"}.
+  → Sub-process #2.
 
-Tick 3 (root WORKER, Phase REFLECT iter 2/3):
-  LLM sieht: Goal, Plan, 2 Recipe-Replies.
+Tick 3 (root WORKER, phase REFLECT iter 2/3):
+  LLM sees: goal, plan, 2 recipe replies.
   Output: action=PROCEED_TO_CONCLUDE, reason="sufficient material".
 
-Tick 4 (root WORKER, Phase CONCLUDE):
-  LLM sieht: Goal, Plan, 2 Recipe-Replies (in chat history).
-  Output: result="# Atomkraft-Bericht\n...",
-          postActions=[{doc_write, path="research/atomkraft/report.md",
+Tick 4 (root WORKER, phase CONCLUDE):
+  LLM sees: goal, plan, 2 recipe replies (in chat history).
+  Output: result="# Nuclear power report\n...",
+          postActions=[{doc_write, path="research/nuclear/report.md",
                          kind="text", content="{{ node.result }}"}].
 
-Tick 5 (root WORKER, Phase VALIDATE iter 1/2):
-  LLM sieht: Goal, Plan, Candidate.
+Tick 5 (root WORKER, phase VALIDATE iter 1/2):
+  LLM sees: goal, plan, candidate.
   Output: verdict=PASS, reason="complete and well-structured".
 
-→ markDone(result), runPostActions(write file), Node TERMINAL DONE.
+→ markDone(result), runPostActions(write file), node TERMINAL DONE.
 → Tree terminal → process CLOSED.
-→ Parent (Arthur) bekommt ParentReport mit dem Bericht-Text.
+→ Parent (Arthur) gets a ParentReport with the report text.
 ```
 
-5 LLM-Calls total, 2 Recipe-Calls, ein File geschrieben. Worker
-hat im Plan-Snapshot keine Geschwister gesehen → wusste, dass er
-alleine zuständig ist.
+5 LLM calls total, 2 recipe calls, one file written. The worker
+saw no siblings in the plan snapshot → knew that it is
+solely responsible.
 
-## 20. Session Mode — die Chat-Identität
+## 20. Session mode — the chat identity
 
-Vorbild Vogon §6 (und davor Hactar): mit `params.sessionMode: true`
-bleibt der Tree-Walk unverändert, aber Marvin bekommt zusätzlich eine
-Chat-Identität — `MarvinSessionLoop`, eine Ford-adaptierte Agenten-Schleife
-über der Knoten-Maschine. Der Nutzer spricht im Chat **mit dem Supervisor
-des Deep-Think-Run**, nicht mit einem Knoten: Die Identität startet und
-stoppt Runs, relayt offene Inbox-Fragen, erzählt das Terminal-Ergebnis
-und nimmt das nächste Goal entgegen. Plan, Standort und Verfassung:
+Modeled on Vogon §6 (and before that Hactar): with `params.sessionMode: true`
+the tree walk stays unchanged, but Marvin additionally gets a
+chat identity — `MarvinSessionLoop`, a Ford-adapted agent loop
+above the node machine. The user speaks in the chat **with the supervisor
+of the deep-think run**, not with a node: the identity starts and
+stops runs, relays open inbox questions, narrates the terminal result
+and takes the next goal. Plan, location and constitution:
 
-- **Spawn-Form ist der Parent** (Entscheidung F1): ein Spawn ohne
-  Parent = Chat-Form (persistiert als `engineParams.chatIdentity: true`) —
-  überlebt Run-Terminals, das Terminal-Ergebnis wird im Chat erzählt, das
-  nächste Goal kommt per `marvin_start`. Ein Spawn MIT Parent behält den
-  headless-Result-Vertrag (REPLY an den Parent, `closeProcess(DONE)`) und
-  wird lediglich mid-run steerbar.
-- **Turn-Gabel** (F3): ein drain mit Chat-Input geht an die Identität —
-  der Tree-Schritt überspringt diesen Turn (Tools der Identität greifen
-  vor: `marvin_stop`, neues Goal); alles andere ist der normale Walk. Der
-  Walk selbst ist geteilt (`walkTreeStep`), headless bleibt byte-identisch.
-- **`[tree]`-Notizen** (F3): Baum-Events (Child DONE/FAILED, offene
-  Fragen, Terminal) sind nur der Weck-Trigger — der Loop schreibt die
-  dauerhafte Kopie als `[tree]`-Notiz in die Chat-History. Ein Agent-Turn,
-  das an einem LLM-Fehler scheitert, verliert das Ergebnis damit nicht
-  (`process_history_text`-Forensik).
-- **Terminal-Narration statt Close** (F4): Chat-Form-Tree wird
-  terminal → kein `closeProcess(DONE)`, sondern ein Weck-Event mit dem
-  vollen `summarizeForParent`-Ergebnis; die Identität erzählt es im Chat,
-  der Prozess parkt IDLE. Idempotent über den `claimFinalReplyEmission`-
-  Latch (Headless-Pfad nutzt denselben), `marvin_start` re-armt ihn für
-  den nächsten Run (`resetFinalReplyEmission`).
-- **Relay-only bei Inbox-Fragen** (F6): parkt ein Knoten auf
-  NEEDS_USER_INPUT, weckt die Engine die Identität einmal pro Frage
-  (Node-Flag `chatRelayEmitted`, persistiert) — die Identität sagt dem
-  Nutzer, was gefragt wird; beantwortet wird über das Inbox-Formular.
-  Die Identität hat kein Tool, das die Antwort schreiben könnte, und der
-  Status-Block listet offene Fragen in jedem Turn (Re-Assert).
-- **Folge-Lauf-Regel**: der Tree liest NUR das Goal — seine Phasen sind
-  memoryless und ein Chat-Prozess hat keinen Parent, dessen History
-  `inheritContext` lesen könnte. `marvin_start` verlangt deshalb ein
-  selbst-enthaltendes Goal; baut der Nutzer auf einem früheren Run auf,
-  destilliert die Identität deren Erkenntnisse ins neue Goal.
-- **Ein Run pro Prozess** (F2): `marvin_start` verweigert bei lebendem
-  Tree; nach einem Terminal ist der Restart frei — der alte (terminale)
-  Tree wird gelöscht (ein Root pro Prozess hält jede Node-Query eindeutig),
-  das Ergebnis lebt als `[tree]`-Notizen + Narration weiter.
-  `marvin_stop` markiert RUNNING/WAITING FAILED / PENDING SKIPPED, stoppt
-  gespawnte CALL_RECIPE-Prozesse und löst offene Inbox-Fragen UNDECIDABLE
-  auf — Partial bleibt Partial.
+- **The spawn form is the parent** (decision F1): a spawn without
+  a parent = chat form (persisted as `engineParams.chatIdentity: true`) —
+  survives run terminals, the terminal result is narrated in the chat, the
+  next goal comes via `marvin_start`. A spawn WITH a parent keeps the
+  headless result contract (REPLY to the parent, `closeProcess(DONE)`) and
+  becomes merely steerable mid-run.
+- **Turn fork** (F3): a drain with chat input goes to the identity —
+  the tree step skips this turn (tools of the identity take
+  precedence: `marvin_stop`, new goal); everything else is the normal walk. The
+  walk itself is shared (`walkTreeStep`), headless stays byte-identical.
+- **`[tree]` notes** (F3): tree events (child DONE/FAILED, open
+  questions, terminal) are only the wake trigger — the loop writes the
+  durable copy as a `[tree]` note into the chat history. An agent turn
+  that fails on an LLM error does not lose the result thereby
+  (`process_history_text` forensics).
+- **Terminal narration instead of close** (F4): the chat-form tree becomes
+  terminal → no `closeProcess(DONE)`, but a wake event with the
+  full `summarizeForParent` result; the identity narrates it in the chat,
+  the process parks IDLE. Idempotent via the `claimFinalReplyEmission`
+  latch (the headless path uses the same), `marvin_start` re-arms it for
+  the next run (`resetFinalReplyEmission`).
+- **Relay-only on inbox questions** (F6): if a node parks on
+  NEEDS_USER_INPUT, the engine wakes the identity once per question
+  (node flag `chatRelayEmitted`, persisted) — the identity tells the
+  user what is being asked; it is answered via the inbox form.
+  The identity has no tool that could write the answer, and the
+  status block lists open questions in every turn (re-assert).
+- **Follow-up run rule**: the tree reads ONLY the goal — its phases
+  are memoryless and a chat process has no parent whose history
+  `inheritContext` could read. `marvin_start` therefore demands a
+  self-contained goal; if the user builds on an earlier run,
+  the identity distills its findings into the new goal.
+- **One run per process** (F2): `marvin_start` refuses with a live
+  tree; after a terminal the restart is free — the old (terminal)
+  tree is deleted (one root per process keeps every node query unambiguous),
+  the result lives on as `[tree]` notes + narration.
+  `marvin_stop` marks RUNNING/WAITING FAILED / PENDING SKIPPED, stops
+  spawned CALL_RECIPE processes and resolves open inbox questions as UNDECIDABLE
+  — partial stays partial.
 
-**TodoList-Projektion** (F8): `updateTreeTodos` projiziert den Tree in
-die Prozess-TodoList — Item-ID = Node-ID, offene Frontier zuerst, Cap 12,
-FAILED → COMPLETED (TodoStatus kennt kein Failed, Zaphod-Konvention).
-Modus-unabhängig: der Run-View zeigt headless wie session dieselbe
-Frontier. Hook ist das runTurn-finally neben dem Plan-Snapshot.
+**TodoList projection** (F8): `updateTreeTodos` projects the tree into
+the process TodoList — item ID = node ID, open frontier first, cap 12,
+FAILED → COMPLETED (TodoStatus has no failed, Zaphod convention).
+Mode-independent: the run view shows the same
+frontier headless and session. The hook is the runTurn finally next to the plan snapshot.
 
-**Tools der Identität** (rollen-gegated auf `roles() = ["marvin"]`):
-`marvin_start` (Goal Pflicht, Overrides `availableRecipes`/`maxTreeNodes`/
-`maxTreeDepth` werden persistiert), `marvin_stop`, `marvin_status`
-(voller Lese-Befund jenseits des Status-Blocks).
+**Tools of the identity** (role-gated on `roles() = ["marvin"]`):
+`marvin_start` (goal mandatory, overrides `availableRecipes`/`maxTreeNodes`/
+`maxTreeDepth` are persisted), `marvin_stop`, `marvin_status`
+(full read finding beyond the status block).
 
-**`//marvin state|info`**: read-only Diagnose ohne Lane-Queue — zeigt den
-Tree auch headless (dort gibt es keine Identität) und bei hängendem
-Agent-Turn.
+**`//marvin state|info`**: read-only diagnosis without a lane queue — shows the
+tree also headless (there is no identity there) and with a hanging
+agent turn.
 
-**Recipe**: `recipes/marvin.yaml` trägt `sessionMode: true` (F7) +
+**Recipe**: `recipes/marvin.yaml` carries `sessionMode: true` (F7) +
 `promptDocument: _vance/prompts/marvin-prompt.md`. Prompt:
-`prompts/marvin-prompt.md` — Supervisor-Rolle, Relay-Disziplin,
-Folge-Lauf-Regel.
+`prompts/marvin-prompt.md` — supervisor role, relay discipline,
+follow-up run rule.
 
-### 20.1 Engine-Params (nur Session Mode)
+### 20.1 Engine params (session mode only)
 
-| Param | Beschreibung |
+| Param | Description |
 |---|---|
-| `sessionMode` | `true` schaltet die Identität frei; der Walk bleibt unverändert |
-| `chatIdentity` | persistierte Spawn-Form (F1), geschrieben bei `start()`. Fehlt der Key: Parent-Check als Fallback |
+| `sessionMode` | `true` unlocks the identity; the walk stays unchanged |
+| `chatIdentity` | persisted spawn form (F1), written on `start()`. If the key is missing: parent check as a fallback |
 
-### 20.2 Was v1 bewusst NICHT kann
+### 20.2 What v1 deliberately cannot do
 
-- **Chat-Antwort-Parser**: eine Antwort im Chat füllt KEINE Inbox-Frage
-  aus (Gefahr des Missverständnisses bei mehrdeutigen Antworten) —
-  Relay-only, Antwort via Inbox-Formular.
-- **Tree-Extraktion**: `MarvinSessionLoop` ist eine bewusst schlanke
-  vierte Kopie des Session-Loop-Musters (Ford→Hactar→Vogon→Marvin), kein
-  Shared-Extrakt. Eine Extraktion ist ein eigener Folgeschritt, sobald
-  eine vierte Engine dasselbe Muster braucht.
-- **Stop ist prompt, nicht instant**: Node-Phasen laufen auf derselben
-  Lane wie die Identität — `marvin_stop` greift zwischen den Phasen.
+- **Chat answer parser**: an answer in the chat does NOT fill any inbox question
+  (risk of misunderstanding with ambiguous answers) —
+  relay-only, answer via the inbox form.
+- **Tree extraction**: `MarvinSessionLoop` is a deliberately slim
+  fourth copy of the session loop pattern (Ford→Hactar→Vogon→Marvin), no
+  shared extract. An extraction is a follow-up step of its own, as soon as
+  a fourth engine needs the same pattern.
+- **Stop is prompt, not instant**: node phases run on the same
+  lane as the identity — `marvin_stop` takes effect between the phases.
 
-## 20. Referenzen
+## 20. References
 
-- Plan-Doc: `planning/archive/marvin-node-state-machine.md` — entwicklungs-
-  begleitende Architektur-Skizze (deckt das Modell ab).
+- Plan doc: `planning/archive/marvin-node-state-machine.md` — development-
+  accompanying architecture sketch (covers the model).
 - Implementation: `vance-brain/.../marvin/MarvinEngine.java`,
   `PlanSnapshotRenderer.java`, `MarvinNodeStateMachine.java`,
   `PhaseOutputParser.java`.
-- vance-api: `de.mhus.vance.api.marvin.*` (Records + Enums).
+- vance-api: `de.mhus.vance.api.marvin.*` (records + enums).
 - vance-shared: `MarvinNodeDocument`, `MarvinNodeService`.
-- marvin-worker-System-Prompt: `prompts/marvin-worker-system.md`
-  (im Document-Cascade tenant-überschreibbar).
-- Slart-Marvin-Architect-Manual:
+- marvin worker system prompt: `prompts/marvin-worker-system.md`
+  (tenant-overridable in the document cascade).
+- Slart Marvin architect manual:
   `manuals/slartibartfast/marvin-architect/SHAPE.md`.
 - Tests: `vance-brain/.../marvin/PlanSnapshotRendererTest`,
   `PhaseOutputParserTest`, `MarvinNodeStateMachineTest`;
   `qa/ai-test/.../ArthurMarvinRecipeTest`,
   `SlartibartfastMarvinRecipeLlmTest`.
-- Session Mode: `planning/archive/marvin-agent-identity.md` (Entscheidungen
+- Session mode: `planning/archive/marvin-agent-identity.md` (decisions
   F1–F8), `vance-brain/.../marvin/MarvinSessionLoop.java`,
   `MarvinStartTool`/`MarvinStopTool`/`MarvinStatusTool`,
-  `command/MarvinCommandHandler.java`; Tests
+  `command/MarvinCommandHandler.java`; tests
   `MarvinEngineSessionTest`, `MarvinSessionLoopSplitInboxTest`,
   `MarvinStartToolTest`, `MarvinTreeTodoProjectionTest`,
   `MarvinCommandHandlerTest`.
