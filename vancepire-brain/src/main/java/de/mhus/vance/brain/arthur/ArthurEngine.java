@@ -315,6 +315,11 @@ public class ArthurEngine extends de.mhus.vance.brain.thinkengine.action.Structu
     // ──────────────────── Metadata ────────────────────
 
     @Override
+    public boolean supportsDeferredTools() {
+        return true;
+    }
+
+    @Override
     public String name() {
         return NAME;
     }

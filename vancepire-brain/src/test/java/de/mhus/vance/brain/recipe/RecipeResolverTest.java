@@ -55,8 +55,7 @@ class RecipeResolverTest {
                 mock(ObjectProvider.class);
         when(clientToolProvider.getIfAvailable()).thenReturn(null);
 
-        resolver = new RecipeResolver(
-                loader, engineProvider, serverToolService, clientToolProvider);
+        resolver = new RecipeResolver(loader, engineProvider, serverToolService, clientToolProvider);
     }
 
     // ──── applyDefaulting policy ─────────────────────────────────────────
@@ -65,8 +64,7 @@ class RecipeResolverTest {
     void applyDefaulting_withRecipeName_resolvesThatRecipe() {
         stub("analyze");
 
-        AppliedRecipe r = resolver.applyDefaulting(
-                "acme", "proj", "analyze", null, null);
+        AppliedRecipe r = resolver.applyDefaulting("acme", "proj", "analyze", null, null);
 
         assertThat(r.name()).isEqualTo("analyze");
         verify(loader).load("acme", "proj", "analyze");
@@ -76,8 +74,7 @@ class RecipeResolverTest {
     void applyDefaulting_withRecipeName_throws_whenRecipeMissing() {
         when(loader.load(any(), any(), eq("missing"))).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> resolver.applyDefaulting(
-                "acme", "proj", "missing", null, null))
+        assertThatThrownBy(() -> resolver.applyDefaulting("acme", "proj", "missing", null, null))
                 .isInstanceOf(RecipeResolver.UnknownRecipeException.class)
                 .hasMessageContaining("missing");
     }
@@ -86,8 +83,7 @@ class RecipeResolverTest {
     void applyDefaulting_withBlankRecipeName_resolvesDefaultRecipe() {
         stub("default");
 
-        AppliedRecipe r = resolver.applyDefaulting(
-                "acme", "proj", null, null, null);
+        AppliedRecipe r = resolver.applyDefaulting("acme", "proj", null, null, null);
 
         assertThat(r.name()).isEqualTo("default");
         verify(loader).load("acme", "proj", "default");
@@ -97,8 +93,7 @@ class RecipeResolverTest {
     void applyDefaulting_treatsBlankAsAbsent() {
         stub("default");
 
-        AppliedRecipe r = resolver.applyDefaulting(
-                "acme", "proj", "  ", null, null);
+        AppliedRecipe r = resolver.applyDefaulting("acme", "proj", "  ", null, null);
 
         assertThat(r.name()).isEqualTo("default");
     }
@@ -109,9 +104,7 @@ class RecipeResolverTest {
     void apply_callerParams_overrideRecipeParams() {
         stubWithParams("analyze", Map.of("model", "default:fast", "temperature", 0.2));
 
-        AppliedRecipe r = resolver.apply(
-                "acme", "proj", "analyze", null,
-                Map.of("temperature", 0.7));
+        AppliedRecipe r = resolver.apply("acme", "proj", "analyze", null, Map.of("temperature", 0.7));
 
         assertThat(r.params()).containsEntry("model", "default:fast");
         assertThat(r.params()).containsEntry("temperature", 0.7);
@@ -123,8 +116,7 @@ class RecipeResolverTest {
         stubLocked("locked-recipe", Map.of("model", "default:fast"));
 
         AppliedRecipe r = resolver.apply(
-                "acme", "proj", "locked-recipe", null,
-                Map.of("model", "premium:slow", "temperature", 0.9));
+                "acme", "proj", "locked-recipe", null, Map.of("model", "premium:slow", "temperature", 0.9));
 
         // Locked: caller params do not land on the result.
         assertThat(r.params()).containsEntry("model", "default:fast");
@@ -133,16 +125,32 @@ class RecipeResolverTest {
     }
 
     @Test
+    void apply_callerCannotOpenTheFullToolPool() {
+        stubWithParams("analyze", Map.of("model", "x"));
+
+        AppliedRecipe r = resolver.apply("acme", "proj", "analyze", null, Map.of("toolPool", "all"));
+
+        assertThat(r.params()).doesNotContainKey("toolPool");
+    }
+
+    @Test
+    void apply_fullToolPoolOfTheRecipe_staysWhenTheCallerRepeatsIt() {
+        stubWithParams("ford", Map.of("toolPool", "all"));
+
+        AppliedRecipe r = resolver.apply("acme", "proj", "ford", null, Map.of("toolPool", "all"));
+
+        assertThat(r.params()).containsEntry("toolPool", "all");
+    }
+
+    @Test
     void apply_addsProgressLevelDefault_whenNotSet() {
         stubWithParams("analyze", Map.of("model", "x"));
 
-        AppliedRecipe r = resolver.apply(
-                "acme", "proj", "analyze", null, null);
+        AppliedRecipe r = resolver.apply("acme", "proj", "analyze", null, null);
 
         // The progress-level key (`tracing.progressLevel` etc.) gets a
         // default — engines never hard-code it.
-        assertThat(r.params()).containsKey(
-                de.mhus.vance.brain.progress.ProgressLevel.PARAM_KEY);
+        assertThat(r.params()).containsKey(de.mhus.vance.brain.progress.ProgressLevel.PARAM_KEY);
     }
 
     // ──── helpers ────────────────────────────────────────────────────────
@@ -152,13 +160,11 @@ class RecipeResolverTest {
     }
 
     private void stubWithParams(String name, Map<String, Object> params) {
-        when(loader.load(any(), any(), eq(name)))
-                .thenReturn(Optional.of(recipe(name, params, false)));
+        when(loader.load(any(), any(), eq(name))).thenReturn(Optional.of(recipe(name, params, false)));
     }
 
     private void stubLocked(String name, Map<String, Object> params) {
-        when(loader.load(any(), any(), eq(name)))
-                .thenReturn(Optional.of(recipe(name, params, true)));
+        when(loader.load(any(), any(), eq(name))).thenReturn(Optional.of(recipe(name, params, true)));
     }
 
     private static ResolvedRecipe recipe(String name, Map<String, Object> params, boolean locked) {
@@ -170,7 +176,8 @@ class RecipeResolverTest {
                 null, // promptPrefix
                 PromptMode.APPEND,
                 null, // dataRelayCorrection
-                List.of(), List.of(),
+                List.of(),
+                List.of(),
                 List.of(), // allowedToolsDefer
                 new HashMap<>(), // modes (recipe-base)
                 new HashMap<>(),
@@ -182,6 +189,7 @@ class RecipeResolverTest {
                 false, // listed
                 null, // title
                 List.of(),
-                List.of(), RecipeSource.RESOURCE);
+                List.of(),
+                RecipeSource.RESOURCE);
     }
 }

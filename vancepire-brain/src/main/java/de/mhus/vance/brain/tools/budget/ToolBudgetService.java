@@ -120,11 +120,23 @@ public class ToolBudgetService {
      */
     public ToolBudget forProcess(
             ThinkProcessDocument process, @Nullable String projectId, Map<String, Instant> activationRecency) {
+        return forProcess(process, projectId, activationRecency, true);
+    }
+
+    /**
+     * As above, for an engine that may not be able to work with deferred tools: with
+     * {@code schemaTokenBudget == false} only the endpoint's own tool cap applies.
+     */
+    public ToolBudget forProcess(
+            ThinkProcessDocument process,
+            @Nullable String projectId,
+            Map<String, Instant> activationRecency,
+            boolean schemaTokenBudget) {
         if (!properties.isEnabled()) {
             return ToolBudget.UNLIMITED;
         }
         OptionalInt limit = limitFor(process);
-        int maxSchemaTokens = Math.max(0, properties.getMaxSchemaTokens());
+        int maxSchemaTokens = schemaTokenBudget ? Math.max(0, properties.getMaxSchemaTokens()) : 0;
         if (limit.isEmpty() && maxSchemaTokens == 0) {
             return ToolBudget.UNLIMITED;
         }

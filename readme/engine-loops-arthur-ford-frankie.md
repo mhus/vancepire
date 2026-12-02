@@ -26,7 +26,7 @@ Quellen:
 | **Mode-Konzept** | kein Plan-Mode in v1 (Plan-Mode kommt für Arthur/Eddie) | keins | reduzierte TodoList-Variante (kein EXPLORING/PLANNING/EXECUTING) |
 | **Strukturierter Output** | ja, `respond(message, awaitingUserInput)` als Pflicht-Tool | nein (freier Assistant-Text) | nein (freier Assistant-Text + optionales `_terminate`-Map-Key in Tool-Result) |
 
-Unabhängig von der Engine kürzt `RepeatedToolCalls` jede einzelne Modell-Antwort: von einem identischen Call (Name + Argumente) bleiben höchstens fünf, weitere Kopien erreichen keine Engine. Das fängt ein Modell, das innerhalb einer Antwort hängt; Wiederholungen über Antworten hinweg sind Sache der Idle-Stuck-Netze.
+Unabhängig von der Engine kürzt `RepeatedToolCalls` jede einzelne Modell-Antwort: von einem identischen Call (Name + Argumente) bleiben höchstens fünf, weitere Kopien erreichen keine Engine. Die Antwort trägt dazu eine Systemnotiz, damit das Modell nicht annimmt, alle Kopien seien gelaufen. Das fängt ein Modell, das innerhalb einer Antwort hängt; Wiederholungen über Antworten hinweg sind Sache der Idle-Stuck-Netze.
 
 ## Innerer Loop im Detail
 

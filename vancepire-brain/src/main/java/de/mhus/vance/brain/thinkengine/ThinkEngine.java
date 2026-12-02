@@ -104,6 +104,15 @@ public interface ThinkEngine {
     String TOOL_POOL_ALL = "all";
 
     /**
+     * Whether this engine can work with a deferred tool: it names the deferred tools in its prompt and reads
+     * the manifest again after {@code tool_description} activated one. Only then is the schema-token budget
+     * applied — an engine without either would lose what the budget takes out.
+     */
+    default boolean supportsDeferredTools() {
+        return false;
+    }
+
+    /**
      * Tool labels whose tools join this engine's surface on top of
      * {@link #allowedTools()}. The allow-set stays the engine's core — the
      * tools in the manifest; every tool carrying one of these labels is

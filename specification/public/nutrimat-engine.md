@@ -84,7 +84,7 @@ vance-addon-brain-nutrimat/                     (Addon-Modul, de.mhus.vance.addo
   deferred Tool, laden `dispatchTools()` / `invokeTool()` die Surface neu,
   und die nächste Runde bietet es an. Die deferred Tools stehen namentlich im
   Prompt (server-tools §14.3). Eine Nature fragt `toolSpecs()` / `tools()`
-  daher pro Runde ab, statt sie zu behalten. Nutrimat hat keinen Worker-Pool
+  daher pro Runde ab, statt sie zu behalten. Alle Natures melden `supportsDeferredTools()` und unterliegen damit dem Schema-Token-Budget (server-tools §14.2). Nutrimat hat keinen Worker-Pool
   (`toolPoolLabels()` leer).
 - **Eine `ThinkEngine`-Bean pro Nature**, Name `nutrimat-<nature>`. Gepinnte
   Identität pro Nature (kein gleitender `nutrimat`-Alias — Trillian-Lektion);

@@ -181,6 +181,11 @@ public class Ford implements ThinkEngine {
     // ──────────────────── Metadata ────────────────────
 
     @Override
+    public boolean supportsDeferredTools() {
+        return true;
+    }
+
+    @Override
     public String name() {
         return NAME;
     }

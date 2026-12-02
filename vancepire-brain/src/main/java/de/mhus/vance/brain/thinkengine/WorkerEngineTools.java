@@ -55,6 +55,34 @@ public final class WorkerEngineTools {
             "peer_notify",
             "foreign_doc_move");
 
+    /**
+     * Families that administer the installation: accounts, rights, secrets, settings, automation, projects, kits
+     * and document locks. A worker with the full pool gets only their read-only tools — an unattended worker that
+     * reads foreign content must not be one injected instruction away from changing who may do what.
+     */
+    private static final java.util.List<String> ADMINISTRATIVE_PREFIXES = java.util.List.of(
+            "account_",
+            "team_",
+            "role_",
+            "setting_",
+            "vault_",
+            "scheduler_",
+            "hook_",
+            "event_",
+            "project_",
+            "kit_",
+            "tool_template_",
+            "doc_lock_",
+            "git_log");
+
+    /** Whether the full pool ({@code toolPool: all}) leaves out a tool that is not released for workers by label. */
+    public static boolean excludedFromFullPool(String name, @org.jspecify.annotations.Nullable Set<String> labels) {
+        if (NEVER_FROM_FULL_POOL.contains(name)) return true;
+        if (labels != null && labels.contains("destructive")) return true;
+        if (labels != null && labels.contains(de.mhus.vance.toolpack.ToolLabels.READ_ONLY)) return false;
+        return ADMINISTRATIVE_PREFIXES.stream().anyMatch(name::startsWith);
+    }
+
     /** The shared worker core — see the class doc. */
     public static final Set<String> CORE;
 

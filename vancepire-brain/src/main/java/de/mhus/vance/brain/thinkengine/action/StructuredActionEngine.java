@@ -734,7 +734,9 @@ public abstract class StructuredActionEngine implements ThinkEngine {
             }
 
             // Idle-stuck net, as in the other tool loops: the same read batch over and over is not progress.
-            if (!readCalls.isEmpty()
+            // A reply that also decides on an action is progress, whatever it read on the way.
+            if (actionCall == null
+                    && !readCalls.isEmpty()
                     && !ToolLoopSafetyNet.isPollingOnly(readCalls, ToolLoopSafetyNet.DEFAULT_POLLING_TOOLS)
                     && ToolLoopSafetyNet.isIdleStuck(
                             recentReadBatches, ToolLoopSafetyNet.hash(readCalls), IDLE_STUCK_THRESHOLD)) {
@@ -744,7 +746,8 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                         process.getId(),
                         readCalls.get(0).name(),
                         toolInvocations);
-                return ActionLoopResult.fallback(bestFreeText, "idle-stuck", null, toolInvocations);
+                return ActionLoopResult.fallback(
+                        sanitizeFallbackText(bestFreeText), "idle-stuck", null, toolInvocations);
             }
 
             messages.add(reply);

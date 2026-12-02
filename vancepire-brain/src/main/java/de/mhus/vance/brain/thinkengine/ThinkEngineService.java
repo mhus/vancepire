@@ -282,7 +282,8 @@ public class ThinkEngineService {
                 toolPoolLabels,
                 imageHarvester,
                 attachmentSink,
-                toolBudgetService);
+                toolBudgetService,
+                engine.supportsDeferredTools());
     }
 
     /**

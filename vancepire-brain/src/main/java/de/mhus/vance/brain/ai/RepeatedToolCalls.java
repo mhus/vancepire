@@ -52,8 +52,16 @@ public final class RepeatedToolCalls {
                 modelLabel,
                 calls.size() - kept.size(),
                 calls.size());
+        // Said in the reply itself, so the model reads it in the next round: dropping calls silently would leave
+        // it believing that all of them ran.
+        String note = "[system note: " + (calls.size() - kept.size()) + " further copies of identical tool calls"
+                + " were not executed — an identical call runs at most " + MAX_IDENTICAL + " times per reply]";
+        String text = message.text() == null || message.text().isBlank() ? note : message.text() + "\n\n" + note;
         return response.toBuilder()
-                .aiMessage(message.toBuilder().toolExecutionRequests(kept).build())
+                .aiMessage(message.toBuilder()
+                        .text(text)
+                        .toolExecutionRequests(kept)
+                        .build())
                 .build();
     }
 }

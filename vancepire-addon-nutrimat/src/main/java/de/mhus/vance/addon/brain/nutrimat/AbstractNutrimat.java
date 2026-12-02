@@ -334,6 +334,12 @@ public abstract class AbstractNutrimat implements ThinkEngine {
         return "0.1.0";
     }
 
+    /** Every nature names the deferred tools in its prompt and reloads its surface after an activation. */
+    @Override
+    public boolean supportsDeferredTools() {
+        return true;
+    }
+
     @Override
     public Set<String> allowedTools() {
         return ENGINE_DEFAULT_TOOLS;

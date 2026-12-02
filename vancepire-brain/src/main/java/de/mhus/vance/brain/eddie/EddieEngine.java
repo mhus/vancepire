@@ -341,6 +341,11 @@ public class EddieEngine extends StructuredActionEngine {
     // ──────────────────── Metadata ────────────────────
 
     @Override
+    public boolean supportsDeferredTools() {
+        return true;
+    }
+
+    @Override
     public String name() {
         return NAME;
     }
@@ -2461,7 +2466,17 @@ public class EddieEngine extends StructuredActionEngine {
                 process,
                 process.getPromptOverride() == null ? engineDefaultPrompt(process) : process.getPromptOverride(),
                 ctxBuilder);
+        // Deferred-tool discovery (the §14 contract): what is held back from the manifest is named here.
+        String discoveryBlock = engineCtx.tools().discoveryBlockMarkdown();
+        if (!discoveryBlock.isBlank()) {
+            base = base + discoveryBlock;
+        }
         messages.add(SystemMessage.from(base));
+        // Budget-demoted half is dynamic, so a changed ranking does not bust the cached prefix.
+        String demotedBlock = engineCtx.tools().demotedDiscoveryBlockMarkdown();
+        if (!demotedBlock.isBlank()) {
+            messages.add(de.mhus.vance.brain.ai.VanceSystemMessage.dynamic(demotedBlock));
+        }
         String userBlock = composeUserContextBlock(process);
         if (userBlock != null && !userBlock.isBlank()) {
             messages.add(SystemMessage.from(userBlock));

@@ -10,7 +10,6 @@ import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicReference;
@@ -71,20 +70,20 @@ public class LlmCallTracker {
      * paths simply skip usage persistence and emit a MetricsPayload
      * without {@code contextWindowTokens}.
      */
-    private @Nullable ModelInfo resolveModelInfo(
-            ThinkProcessDocument process, @Nullable String modelAlias) {
+    private @Nullable ModelInfo resolveModelInfo(ThinkProcessDocument process, @Nullable String modelAlias) {
         if (modelAlias == null || modelAlias.isBlank()) return null;
         int sep = modelAlias.indexOf(':');
         if (sep <= 0 || sep == modelAlias.length() - 1) return null;
         String provider = modelAlias.substring(0, sep);
         String modelName = modelAlias.substring(sep + 1);
         try {
-            return modelCatalog.lookupOrDefault(
-                    process.getTenantId(), process.getProjectId(),
-                    provider, modelName);
+            return modelCatalog.lookupOrDefault(process.getTenantId(), process.getProjectId(), provider, modelName);
         } catch (RuntimeException e) {
-            log.debug("ModelInfo resolution failed alias='{}' process='{}': {}",
-                    modelAlias, process.getId(), e.toString());
+            log.debug(
+                    "ModelInfo resolution failed alias='{}' process='{}': {}",
+                    modelAlias,
+                    process.getId(),
+                    e.toString());
             return null;
         }
     }
@@ -120,27 +119,27 @@ public class LlmCallTracker {
 
         Counters next = byProcess
                 .computeIfAbsent(process.getId(), k -> new AtomicReference<>(Counters.ZERO))
-                .updateAndGet(prev -> prev.plus(
-                        dTokensIn, dTokensOut, dCharsIn, dCharsOut, elapsedMs));
+                .updateAndGet(prev -> prev.plus(dTokensIn, dTokensOut, dCharsIn, dCharsOut, elapsedMs));
 
-        Integer contextWindowTokens = modelInfo != null && modelInfo.contextWindowTokens() > 0
-                ? modelInfo.contextWindowTokens()
-                : null;
+        Integer contextWindowTokens =
+                modelInfo != null && modelInfo.contextWindowTokens() > 0 ? modelInfo.contextWindowTokens() : null;
 
-        emitter.emitMetrics(process, MetricsPayload.builder()
-                .tokensInTotal(next.tokensIn)
-                .tokensOutTotal(next.tokensOut)
-                .charsInTotal(next.charsIn)
-                .charsOutTotal(next.charsOut)
-                .llmCallCount(next.calls)
-                .elapsedMs(next.elapsedMs)
-                .modelAlias(modelAlias)
-                .lastCallTokensIn(dTokensIn == 0 ? null : dTokensIn)
-                .lastCallTokensOut(dTokensOut == 0 ? null : dTokensOut)
-                .lastCallCharsIn(dCharsIn == 0 ? null : dCharsIn)
-                .lastCallCharsOut(dCharsOut == 0 ? null : dCharsOut)
-                .contextWindowTokens(contextWindowTokens)
-                .build());
+        emitter.emitMetrics(
+                process,
+                MetricsPayload.builder()
+                        .tokensInTotal(next.tokensIn)
+                        .tokensOutTotal(next.tokensOut)
+                        .charsInTotal(next.charsIn)
+                        .charsOutTotal(next.charsOut)
+                        .llmCallCount(next.calls)
+                        .elapsedMs(next.elapsedMs)
+                        .modelAlias(modelAlias)
+                        .lastCallTokensIn(dTokensIn == 0 ? null : dTokensIn)
+                        .lastCallTokensOut(dTokensOut == 0 ? null : dTokensOut)
+                        .lastCallCharsIn(dCharsIn == 0 ? null : dCharsIn)
+                        .lastCallCharsOut(dCharsOut == 0 ? null : dCharsOut)
+                        .contextWindowTokens(contextWindowTokens)
+                        .build());
 
         // Prometheus telemetry: per-model-alias call count + token
         // counts + latency. modelAlias is intentionally low-cardinality
@@ -151,8 +150,7 @@ public class LlmCallTracker {
         // the one wired to the process-scoped progress side-channel.
         String alias = modelAlias == null || modelAlias.isBlank() ? "unknown" : modelAlias;
         metricService.counter("vance.llm.calls", "model", alias).increment();
-        metricService.timer("vance.llm.call.duration", "model", alias)
-                .record(Duration.ofMillis(elapsedMs));
+        metricService.timer("vance.llm.call.duration", "model", alias).record(Duration.ofMillis(elapsedMs));
         if (dTokensIn > 0) {
             metricService.summary("vance.llm.tokens.input", "model", alias).record(dTokensIn);
         }
@@ -167,6 +165,40 @@ public class LlmCallTracker {
         // Agrajag, Eddie's triage, the Cortex deep-validate service. This
         // tracker keeps the live HUD and the Prometheus counters, which need
         // the process and are not accounting.
+    }
+
+    /**
+     * Adds the tokens of a reply that was replaced by a retry or a fallback to the running total. No duration is
+     * recorded: the surviving call is timed by its engine, and a zero here would distort the latency metric. An
+     * engine that never records its calls (Jeltz, Agrajag) shows only these.
+     */
+    public void recordDiscarded(ThinkProcessDocument process, ChatResponse response, @Nullable String modelAlias) {
+        if (process.getId() == null || response.tokenUsage() == null) {
+            return;
+        }
+        int in = tokens(response.tokenUsage().inputTokenCount());
+        int out = tokens(response.tokenUsage().outputTokenCount());
+        Counters next = byProcess
+                .computeIfAbsent(process.getId(), k -> new AtomicReference<>(Counters.ZERO))
+                .updateAndGet(prev -> prev.plus(in, out, 0, 0, 0));
+        emitter.emitMetrics(
+                process,
+                MetricsPayload.builder()
+                        .tokensInTotal(next.tokensIn)
+                        .tokensOutTotal(next.tokensOut)
+                        .charsInTotal(next.charsIn)
+                        .charsOutTotal(next.charsOut)
+                        .llmCallCount(next.calls)
+                        .elapsedMs(next.elapsedMs)
+                        .modelAlias(modelAlias)
+                        .build());
+        String alias = modelAlias == null || modelAlias.isBlank() ? "unknown" : modelAlias;
+        if (in > 0) {
+            metricService.summary("vance.llm.tokens.input", "model", alias).record(in);
+        }
+        if (out > 0) {
+            metricService.summary("vance.llm.tokens.output", "model", alias).record(out);
+        }
     }
 
     /** Drop counters for a process — call when the process is deleted. */
@@ -215,13 +247,7 @@ public class LlmCallTracker {
         }
     }
 
-    private record Counters(
-            long tokensIn,
-            long tokensOut,
-            long charsIn,
-            long charsOut,
-            int calls,
-            long elapsedMs) {
+    private record Counters(long tokensIn, long tokensOut, long charsIn, long charsOut, int calls, long elapsedMs) {
         static final Counters ZERO = new Counters(0, 0, 0, 0, 0, 0);
 
         Counters plus(int dTokensIn, int dTokensOut, int dCharsIn, int dCharsOut, long dMs) {

@@ -86,7 +86,8 @@ record DefaultThinkEngineContext(
          * disables the budget entirely (test contexts). See
          * {@code planning/archive/tool-surface-budget.md}.
          */
-        de.mhus.vance.brain.tools.budget.@Nullable ToolBudgetService toolBudgetService)
+        de.mhus.vance.brain.tools.budget.@Nullable ToolBudgetService toolBudgetService,
+        boolean schemaTokenBudget)
         implements ThinkEngineContext {
 
     @Override
@@ -121,7 +122,7 @@ record DefaultThinkEngineContext(
         de.mhus.vance.brain.tools.budget.ToolBudget budget = null;
         de.mhus.vance.brain.tools.budget.ToolTriage.Hints familyHints = null;
         if (toolBudgetService != null) {
-            budget = toolBudgetService.forProcess(process, projectId, activations);
+            budget = toolBudgetService.forProcess(process, projectId, activations, schemaTokenBudget);
             familyHints = toolBudgetService.familyHints();
         }
         ContextToolsApi.Classification c = ContextToolsApi.classify(

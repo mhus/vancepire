@@ -207,6 +207,17 @@ public class RecipeResolver {
                     }
                     mergedParams.put(e.getKey(), e.getValue());
                 }
+                // Widening the pool to every tool is the recipe author's decision, never the spawner's.
+                String poolKey = de.mhus.vance.brain.thinkengine.ThinkEngine.PARAM_TOOL_POOL;
+                String poolAll = de.mhus.vance.brain.thinkengine.ThinkEngine.TOOL_POOL_ALL;
+                Object declared =
+                        profileBlock.params().getOrDefault(poolKey, r.params().get(poolKey));
+                if (poolAll.equalsIgnoreCase(String.valueOf(callerParams.get(poolKey)))
+                        && !poolAll.equalsIgnoreCase(String.valueOf(declared))) {
+                    log.warn("RecipeResolver: recipe='{}' — ignoring caller param {}={}", r.name(), poolKey, poolAll);
+                    if (declared == null) mergedParams.remove(poolKey);
+                    else mergedParams.put(poolKey, declared);
+                }
                 if (!overriddenKeys.isEmpty()) {
                     log.info(
                             "RecipeResolver: recipe='{}' override applied — overridden_keys={} source={}",

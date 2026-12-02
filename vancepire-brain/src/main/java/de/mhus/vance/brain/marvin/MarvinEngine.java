@@ -216,6 +216,12 @@ public class MarvinEngine implements ThinkEngine {
 
     // ──────────────────── Metadata ────────────────────
 
+    /** Its only tool-calling surface is the session loop, which names deferred tools and reads them again. */
+    @Override
+    public boolean supportsDeferredTools() {
+        return true;
+    }
+
     @Override
     public String name() {
         return NAME;

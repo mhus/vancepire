@@ -249,8 +249,8 @@ public class EngineChatFactory {
         // An empty reply that is retried or handed to the fallback never reaches the engine, so the
         // engine cannot count it — the progress total would claim less than the turn really sent.
         if (base.getDiscardedResponseSink() == null) {
-            base.setDiscardedResponseSink((modelLabel, request, response) ->
-                    llmCallTracker.record(process, request, response, 0, modelLabel));
+            base.setDiscardedResponseSink(
+                    (modelLabel, request, response) -> llmCallTracker.recordDiscarded(process, response, modelLabel));
         }
         // Recipe-level cache kill — `params.disableCache: true` on the
         // applied recipe lands on the spawned process's engineParams.

@@ -37,7 +37,7 @@ public final class ToolLoopSafetyNet {
 
     /** Tools that merely poll a running background job. */
     public static final Set<String> DEFAULT_POLLING_TOOLS =
-            Set.of("exec_status", "client_exec_status", "runner_exec_status");
+            Set.of("exec_status", "client_exec_status", "runner_exec_status", "process_status", "workflow_run_get");
 
     private final LoopLimits limits;
     private final ThinkProcessService thinkProcessService;

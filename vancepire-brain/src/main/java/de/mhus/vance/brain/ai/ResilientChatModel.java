@@ -270,6 +270,10 @@ public class ResilientChatModel implements ChatModel {
                         break;
                     }
                     if (!sleepBeforeRetry(entry, attempt, deadlineAtNanos, error)) {
+                        // The call ends in an error, so an empty reply kept from before is not delivered either.
+                        if (lastEmpty != null && lastEmptyFrom != null) {
+                            DiscardedResponseSink.fire(discardedSink, lastEmptyFrom.label(), request, lastEmpty);
+                        }
                         throw exhausted(lastError);
                     }
                     continue;

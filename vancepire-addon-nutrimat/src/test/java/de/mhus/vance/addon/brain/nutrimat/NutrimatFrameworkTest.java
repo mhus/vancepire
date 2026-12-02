@@ -140,6 +140,7 @@ class NutrimatFrameworkTest {
         assertThat(engine.asyncSteer()).isFalse();
         assertThat(engine.planShaped()).isFalse();
         assertThat(engine.producesUserFacingOutput()).isTrue();
+        assertThat(engine.supportsDeferredTools()).isTrue();
         assertThat(engine.allowsCrossProjectSpawn()).isFalse();
         assertThat(engine.roles()).isEmpty();
     }

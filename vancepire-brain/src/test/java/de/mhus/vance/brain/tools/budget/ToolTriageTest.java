@@ -274,16 +274,65 @@ class ToolTriageTest {
     @Test
     void tokenBudget_neverDemotesWhatTheModelActivated() {
         ToolBudget budget = new ToolBudget(
-                0, 0, java.util.Map.of(), java.util.Map.of(), 0, 50, java.util.Map.of("gtd_add", 100, "doc_read", 100));
+                0,
+                0,
+                java.util.Map.of(),
+                java.util.Map.of(),
+                0,
+                50,
+                java.util.Map.of("gtd_add", 100, "sheet_get", 100));
 
         ToolTriage.Result result = ToolTriage.apply(
-                java.util.Set.of("doc_read"),
+                java.util.Set.of("sheet_get"),
                 java.util.Set.of("gtd_add"),
                 java.util.Set.of(),
                 ToolTriage.Hints.EMPTY,
                 budget);
 
         assertThat(result.activated()).containsExactly("gtd_add");
-        assertThat(result.demoted()).containsExactly("doc_read");
+        assertThat(result.demoted()).containsExactly("sheet_get");
+    }
+
+    @Test
+    void tokenBudget_aDemotedPrimaryToolTheModelAskedFor_comesBack() {
+        ToolBudget budget = new ToolBudget(
+                0,
+                0,
+                java.util.Map.of("gtd_add", java.time.Instant.now()),
+                java.util.Map.of("sheet_get", 9L),
+                40,
+                50,
+                java.util.Map.of("gtd_add", 100, "sheet_get", 100));
+
+        ToolTriage.Result result = ToolTriage.apply(
+                new java.util.LinkedHashSet<>(java.util.List.of("gtd_add", "sheet_get")),
+                java.util.Set.of(),
+                java.util.Set.of(),
+                ToolTriage.Hints.EMPTY,
+                budget);
+
+        assertThat(result.primary()).containsExactly("gtd_add");
+    }
+
+    @Test
+    void tokenBudget_activationsDoNotPushOutEssentialTools() {
+        ToolBudget budget = new ToolBudget(
+                0,
+                0,
+                java.util.Map.of(),
+                java.util.Map.of(),
+                40,
+                100,
+                java.util.Map.of("gtd_add", 100, "sheet_get", 100, "doc_read", 80, "process_spawn", 80));
+
+        ToolTriage.Result result = ToolTriage.apply(
+                new java.util.LinkedHashSet<>(java.util.List.of("doc_read", "process_spawn")),
+                new java.util.LinkedHashSet<>(java.util.List.of("gtd_add", "sheet_get")),
+                java.util.Set.of(),
+                ToolTriage.Hints.EMPTY,
+                budget);
+
+        assertThat(result.primary()).containsExactlyInAnyOrder("doc_read", "process_spawn");
+        assertThat(result.activated()).hasSize(1);
     }
 }

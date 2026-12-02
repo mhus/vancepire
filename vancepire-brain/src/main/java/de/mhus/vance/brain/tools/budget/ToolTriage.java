@@ -48,6 +48,22 @@ public final class ToolTriage {
     private static final int TIER_PACK = 5;
     private static final int TIER_DROP_FIRST = 6;
 
+    /**
+     * Tools the engines' own prompts count on. The schema-token budget never takes them out: without them a
+     * turn cannot read its material, delegate, or reach what was deferred.
+     */
+    private static final Set<String> ESSENTIAL = Set.of(
+            "doc_read",
+            "doc_write",
+            "doc_edit",
+            "how_do_i",
+            "manual_read",
+            "invoke_tool",
+            "process_spawn",
+            "process_status",
+            "skill_activate",
+            "tool_result_read");
+
     private ToolTriage() {}
 
     /**
@@ -208,14 +224,22 @@ public final class ToolTriage {
         // compete in the lowest one instead of being dropped outright:
         // if there is room they stay, and a long-lived process can't fill
         // the whole manifest with what it once looked at.
-        Set<String> staleActivations = staleActivations(activatedIn, budget);
+        // A tool that is primary by itself counts as activated too once the model asked for it: it may have been
+        // demoted by this very budget, and the request would otherwise change nothing.
+        Set<String> asked = new LinkedHashSet<>(activatedIn);
+        for (String name : primaryIn) {
+            if (budget.activationRecency().containsKey(name)) asked.add(name);
+        }
+        Set<String> staleActivations = staleActivations(asked, budget);
 
         // Group the negotiable rest into (tier, family) buckets.
         Map<GroupKey, List<String>> groups = new LinkedHashMap<>();
         for (String name : primaryIn) {
             if (floor.contains(name)) continue;
-            groups.computeIfAbsent(groupKeyFor(name, false, false, h), k -> new ArrayList<>())
-                    .add(name);
+            GroupKey key = budget.maxSchemaTokens() > 0 && ESSENTIAL.contains(name)
+                    ? new GroupKey(TIER_KEEP, name)
+                    : groupKeyFor(name, asked.contains(name), staleActivations.contains(name), h);
+            groups.computeIfAbsent(key, k -> new ArrayList<>()).add(name);
         }
         for (String name : activatedIn) {
             if (floor.contains(name) || primaryIn.contains(name)) continue;
@@ -237,16 +261,30 @@ public final class ToolTriage {
         int remaining = limit - keptFloor.size();
         long remainingTokens =
                 budget.maxSchemaTokens() > 0 ? budget.maxSchemaTokens() - tokensOf(keptFloor, budget) : Long.MAX_VALUE;
+        // Activations have an allowance of their own, so that what the model looked at cannot push out what the
+        // recipe keeps. The newest activation is kept whatever it costs: demoting it again would only make the
+        // model ask for it again.
+        long activationTokens = budget.maxSchemaTokens();
+        boolean activationKept = false;
         for (Map.Entry<GroupKey, List<String>> entry : ranked) {
             List<String> members = entry.getValue();
             long cost = tokensOf(members, budget);
-            // A tool the model activated stays regardless of its size: demoting it again would only make
-            // the model activate it again. The endpoint cap still applies to it.
-            boolean affordable = entry.getKey().tier() == TIER_ACTIVATED || cost <= remainingTokens;
+            int tier = entry.getKey().tier();
+            boolean activation = tier == TIER_ACTIVATED;
+            // Declared by the recipe (keep, add) or essential: affordable, but counted against the others.
+            boolean affordable = budget.maxSchemaTokens() <= 0
+                    || tier == TIER_KEEP
+                    || tier == TIER_ADD
+                    || (activation ? !activationKept || cost <= activationTokens : cost <= remainingTokens);
             if (members.size() <= remaining && affordable) {
                 keepNames.addAll(members);
                 remaining -= members.size();
-                remainingTokens -= cost;
+                if (activation) {
+                    activationKept = true;
+                    activationTokens -= cost;
+                } else {
+                    remainingTokens -= cost;
+                }
                 continue;
             }
             // Whole family goes. Skipping it (instead of stopping) lets a

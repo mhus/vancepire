@@ -1528,7 +1528,7 @@ public final class ContextToolsApi implements ToolBus {
                         && (labels.contains(ToolLabels.WORKER)
                                 || !java.util.Collections.disjoint(labels, toolPoolLabels));
                 if (toolPoolLabels.contains(POOL_EVERY_TOOL)) {
-                    if (!labelled && WorkerEngineTools.NEVER_FROM_FULL_POOL.contains(name)) continue;
+                    if (!labelled && WorkerEngineTools.excludedFromFullPool(name, labels)) continue;
                 } else if (labels == null || java.util.Collections.disjoint(labels, toolPoolLabels)) {
                     continue;
                 }
