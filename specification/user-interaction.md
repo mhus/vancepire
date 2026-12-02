@@ -1,53 +1,53 @@
 # Vancetope — User Interaction
 
-> Wie das System mit dem Menschen redet wenn nicht-Chat-Mechaniken gebraucht werden — Entscheidungsvorlagen, freie Text-Feedbacks, Reihenfolge-Eingaben, strukturierte Outputs (Texte, Bilder, Dokumente). Plus: wie der User von neuen Items benachrichtigt wird, kanalübergreifend.
+> How the system talks to the human when non-chat mechanics are needed — decision templates, free-text feedback, ordering inputs, structured outputs (texts, images, documents). Plus: how the user is notified of new items, across channels.
 >
-> Zwei Subsysteme, getrennt aber gekoppelt: **Inbox** (was es zu beantworten/anzusehen gibt) und **Notifications** (wie der User davon erfährt).
+> Two subsystems, separate but coupled: **inbox** (what there is to answer/look at) and **notifications** (how the user learns of it).
 >
-> Siehe auch: [arthur-engine](arthur-engine.md) | [vogon-engine](vogon-engine.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [settings-system](settings-system.md)
+> See also: [arthur-engine](arthur-engine.md) | [vogon-engine](vogon-engine.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [settings-system](settings-system.md)
 
 ---
 
-## 1. Warum es das gibt
+## 1. Why this exists
 
-Der existierende Chat-Pfad (Arthur → ChatMessage → Plaintext-Antwort via `process_steer`) reicht für Konversation, **nicht** für strukturierte Interaktion:
+The existing chat path (Arthur → ChatMessage → plaintext answer via `process_steer`) suffices for conversation, **not** for structured interaction:
 
-- Decision-Asks mit konkreten Optionen — der LLM müsste „eine von [a, b, c]" aus Freitext rückparsen, fehleranfällig
-- Reihenfolge-Eingaben (Drag-&-Drop)
-- Bilder, Diagramme, Dokumente zur Ansicht
-- Cross-User-Routing („leg's road-runner in die Inbox")
-- Auto-Answer für triviale Fragen (LOW criticality)
-- Mobile/Web-Clients die nicht permanent verbunden sind
+- Decision asks with concrete options — the LLM would have to parse "one of [a, b, c]" back from free text, error-prone
+- Ordering inputs (drag & drop)
+- Images, diagrams, documents for viewing
+- Cross-user routing ("put it in the road-runner's inbox")
+- Auto-answer for trivial questions (LOW criticality)
+- Mobile/web clients that are not permanently connected
 
-Die Inbox ist der **strukturierte Posteingang** des Users — Asks UND Outputs gemischt, jeweils typisiert. Notifications sind der **kanalübergreifende Push-Mechanismus** der den User informiert dass es was Neues gibt, abhängig davon wie er gerade erreichbar ist.
+The inbox is the user's **structured mailbox** — asks AND outputs mixed, each typed. Notifications are the **cross-channel push mechanism** that informs the user that there is something new, depending on how reachable they currently are.
 
 ---
 
-## 2. Zwei Subsysteme im Überblick
+## 2. The two subsystems at a glance
 
-| Subsystem | Was | Wo |
+| Subsystem | What | Where |
 |---|---|---|
-| **Inbox** | Daten — die Items selbst, ihre Antworten, Lifecycle, Delegation | `vance-shared/inbox/` (Mongo-persistent) |
-| **Notification Dispatcher** | Routing — wie der User von neuen Items erfährt (WS, Email, Mobile) | `vance-brain/notifications/` (Channel-Beans) |
+| **Inbox** | Data — the items themselves, their answers, lifecycle, delegation | `vance-shared/inbox/` (Mongo-persistent) |
+| **Notification dispatcher** | Routing — how the user learns of new items (WS, email, mobile) | `vance-brain/notifications/` (channel beans) |
 
-Engines (Vogon-Checkpoints, Arthur-Decision-Asks, beliebige Tool-Side-Effects) erzeugen Inbox-Items via Service-API. Der Inbox-Service ruft beim Persistieren den Dispatcher; Channels sehen die User-Präferenzen / Session-Connections und liefern oder skippen.
+Engines (Vogon checkpoints, Arthur decision asks, arbitrary tool side effects) create inbox items via the service API. When persisting, the inbox service calls the dispatcher; channels look at the user preferences / session connections and deliver or skip.
 
 ---
 
-## 3. InboxItem — Datenmodell
+## 3. InboxItem — data model
 
-> **Zum Namen.** Die Entität heißt im Code **Maximegalon** (`MaximegalonDocument`,
-> Collection `maximegalon_threads`) — ein Codename, weil sie ein Diskussions-Thread mit
-> Teilnehmern und Verlauf ist und `Thread` von `java.lang.Thread` belegt ist. **„Inbox"
-> bleibt der Name der Sicht**: `/inbox`, `/brain/{tenant}/inbox`, die
-> `inbox-*`-WS-Frames und die Prosa hier. Wo unten „Item" steht, ist ein Thread gemeint.
+> **On the name.** In code the entity is called **Maximegalon** (`MaximegalonDocument`,
+> collection `maximegalon_threads`) — a codename, because it is a discussion thread with
+> participants and history and `Thread` is taken by `java.lang.Thread`. **"Inbox"
+> remains the name of the view**: `/inbox`, `/brain/{tenant}/inbox`, the
+> `inbox-*` WS frames and the prose here. Where "item" stands below, a thread is meant.
 >
-> **Dieses Dokument beschreibt die Sicht und das Notification-Subsystem.** Das Thread-Modell
-> selbst — eine Entscheidung pro Anliegen, die drei Zustands-Achsen, Ungelesen und Badge,
-> Teilnehmer/Team/Zugriff, Verlauf und Reactions — steht in
-> [`maximegalon-system.md`](maximegalon-system.md). Die Abschnitte hier zu Item-Types (§4),
-> Lifecycle (§5), `AnswerPayload` (§6), Criticality (§7) und Engine-Integration (§10) gelten
-> unverändert.
+> **This document describes the view and the notification subsystem.** The thread model
+> itself — one decision per concern, the three state axes, unread and badge,
+> participants/team/access, history and reactions — stands in
+> [`maximegalon-system.md`](maximegalon-system.md). The sections here on item types (§4),
+> lifecycle (§5), `AnswerPayload` (§6), criticality (§7) and engine integration (§10) apply
+> unchanged.
 
 ```
 MaximegalonDocument {
@@ -55,39 +55,39 @@ MaximegalonDocument {
   tenantId              String
 
   // Routing
-  originatorUserId      String               // wer hat's erzeugt (audit)
-  assignedToUserId      String               // wer ist gerade zuständig (kann sich durch Delegation ändern)
-  originProcessId       String?              // welcher Process hat's erzeugt (für Antwort-Routing)
-  originSessionId       String?              // welche Session (für Filtern in der UI)
+  originatorUserId      String               // who created it (audit)
+  assignedToUserId      String               // who is currently responsible (can change through delegation)
+  originProcessId       String?              // which process created it (for answer routing)
+  originSessionId       String?              // which session (for filtering in the UI)
 
-  // Klassifikation
-  type                  MaximegalonType        // siehe §4
+  // Classification
+  type                  MaximegalonType        // see §4
   criticality           Criticality          // LOW / NORMAL / CRITICAL
-  tags                  List<String>         // frei (z.B. ["analyse", "literature-review"])
+  tags                  List<String>         // free (e.g. ["analysis", "literature-review"])
 
-  // Inhalt — Schema je type
-  title                 String               // Headline für die Liste
-  body                  String?              // Markdown-Text (kann lang sein)
-  payload               Map<String, Object>? // type-spezifische strukturierte Daten
+  // Content — schema per type
+  title                 String               // headline for the list
+  body                  String?              // markdown text (can be long)
+  payload               Map<String, Object>? // type-specific structured data
 
   // Lifecycle
   status                Status               // PENDING / ANSWERED / DISMISSED / ARCHIVED
-  requiresAction        boolean              // true: Process wartet darauf; false: rein informativ
-  answer                AnswerPayload?       // siehe §6
+  requiresAction        boolean              // true: process is waiting for it; false: purely informative
+  answer                AnswerPayload?       // see §6
   resolvedBy            ResolvedBy?          // USER / AUTO_DEFAULT / AUTO_RESOLVER (v2) / DISMISSED
   resolvedAt            Instant?
-  resolverReason        String?              // optional, z.B. "INSUFFICIENT_INFO: …"
+  resolverReason        String?              // optional, e.g. "INSUFFICIENT_INFO: …"
 
-  // Thread — Details in maximegalon-system.md
-  teamId                String?              // Zugriffsträger; null = Ableitung über den Assignee (§5 dort)
-  participants          List<String>         // wer Updates bekommt und beiträgt
-  readBy                List<String>         // wer Titel + Body gelesen hat
-  unreadFor             List<String>         // Badge-Index, ⊆ participants (§3 dort)
-  reactions             List<Reaction>       // am Thread selbst
-  messages              List<Message>        // der Verlauf, embedded und flach (§6 dort)
+  // Thread — details in maximegalon-system.md
+  teamId                String?              // access carrier; null = derivation via the assignee (§5 there)
+  participants          List<String>         // who gets updates and contributes
+  readBy                List<String>         // who has read title + body
+  unreadFor             List<String>         // badge index, ⊆ participants (§3 there)
+  reactions             List<Reaction>       // on the thread itself
+  messages              List<Message>        // the history, embedded and flat (§6 there)
 
   // Audit
-  history               List<HistoryEntry>   // delegate, archive, invite, retry-events
+  history               List<HistoryEntry>   // delegate, archive, invite, retry events
 
   createdAt             Instant
   updatedAt             Instant
@@ -95,39 +95,39 @@ MaximegalonDocument {
 }
 ```
 
-Compound-Indexes:
-- `(tenantId, assignedToUserId, status, criticality)` — Hot-Path: „zeige mir was offen ist, sortiert nach Wichtigkeit"
-- `(tenantId, originSessionId, status)` — Filtern in einer Session
-- `(originProcessId, status)` — wenn ein Process beantwortet wird, schnell die offenen Items dazu finden
-- `(tenantId, unreadFor, status)` — die Badge-Query; feuert bei jedem Page-Mount in jedem eigener HTML-Entry und muss deshalb eine Query auf einer Collection bleiben
+Compound indexes:
+- `(tenantId, assignedToUserId, status, criticality)` — hot path: "show me what is open, sorted by importance"
+- `(tenantId, originSessionId, status)` — filtering within a session
+- `(originProcessId, status)` — when a process is answered, quickly find the open items for it
+- `(tenantId, unreadFor, status)` — the badge query; fires on every page mount in every HTML entry of its own and therefore must remain a query on one collection
 
-**Kein `projectId`** — begründet in [`maximegalon-system.md`](maximegalon-system.md) §9.
+**No `projectId`** — justified in [`maximegalon-system.md`](maximegalon-system.md) §9.
 
 ---
 
-## 4. Item-Types
+## 4. Item types
 
-Acht Typen, jeweils mit eigenem Payload-Schema.
+Eight types, each with its own payload schema.
 
-### 4.1 Asks (`requiresAction: true` — Process blockiert)
+### 4.1 Asks (`requiresAction: true` — process blocks)
 
-| Type | Payload | UI-Render |
+| Type | Payload | UI render |
 |---|---|---|
-| `APPROVAL` | `{ default?: "yes" \| "no" }` | Yes/No-Buttons (mit hervorgehobenem Default) |
-| `DECISION` | `{ options: [{value, label, description?}], allowFreeText: boolean, default?: <value> }` | Radio-Liste, optional Freitextfeld unten |
+| `APPROVAL` | `{ default?: "yes" \| "no" }` | Yes/no buttons (with highlighted default) |
+| `DECISION` | `{ options: [{value, label, description?}], allowFreeText: boolean, default?: <value> }` | Radio list, optional free-text field below |
 | `FEEDBACK` | `{ placeholder?: string, maxLength?: int }` | Textarea |
-| `ORDERING` | `{ items: [{id, label}], minSelection?: int, maxSelection?: int }` | Drag-&-Drop-Liste |
-| `STRUCTURE_EDIT` | `{ schema: <JSON-Schema>, value: <Initial-JSON> }` | Schema-driven Form (v2 — v1 fallback auf JSON-Editor) |
+| `ORDERING` | `{ items: [{id, label}], minSelection?: int, maxSelection?: int }` | Drag-and-drop list |
+| `STRUCTURE_EDIT` | `{ schema: <JSON schema>, value: <initial JSON> }` | Schema-driven form (v2 — v1 falls back to a JSON editor) |
 
-### 4.2 Outputs (`requiresAction: false` — informativ, kein Block)
+### 4.2 Outputs (`requiresAction: false` — informative, no block)
 
-| Type | Payload | UI-Render |
+| Type | Payload | UI render |
 |---|---|---|
-| `OUTPUT_TEXT` | `{ format: "markdown" \| "plain" }` (Inhalt im `body`) | Markdown-Rendering, scrollbar |
-| `OUTPUT_IMAGE` | `{ url: string, mimeType: string, caption?: string }` | Inline-Bild, klickbar zum Vergrößern |
-| `OUTPUT_DOCUMENT` | `{ url: string, mimeType: string, sizeBytes: int, filename: string }` | Download-Link, Vorschau wenn möglich |
+| `OUTPUT_TEXT` | `{ format: "markdown" \| "plain" }` (content in `body`) | Markdown rendering, scrollable |
+| `OUTPUT_IMAGE` | `{ url: string, mimeType: string, caption?: string }` | Inline image, clickable to enlarge |
+| `OUTPUT_DOCUMENT` | `{ url: string, mimeType: string, sizeBytes: int, filename: string }` | Download link, preview if possible |
 
-Outputs werden nicht „beantwortet" — sie haben kein `answer`-Feld. Sie können `DISMISSED` (User klickt weg) oder `ARCHIVED` (User schiebt in Archiv) werden.
+Outputs are not "answered" — they have no `answer` field. They can become `DISMISSED` (user clicks away) or `ARCHIVED` (user moves into the archive).
 
 ---
 
@@ -138,49 +138,49 @@ Outputs werden nicht „beantwortet" — sie haben kein `answer`-Feld. Sie könn
                             ↓
                         ┌─PENDING─┐
                         │         │
-       (User antwortet) │         │ (User klickt weg)
+       (user answers)   │         │ (user clicks away)
                         ↓         ↓
                    ANSWERED    DISMISSED
                         │         │
                         └────┬────┘
                              ↓
-                   (auto-archive nach N Tagen
-                    ODER User explizit)
+                   (auto-archive after N days
+                    OR user explicitly)
                              ↓
                         ARCHIVED
 ```
 
-- `PENDING` → `ANSWERED`: User hat geantwortet (oder Auto-Resolver, oder LOW-Default-Übernahme)
-- `PENDING` → `DISMISSED`: User klickt weg ohne zu antworten (Process bekommt eine Skip-Antwort)
-- `ANSWERED` / `DISMISSED` → `ARCHIVED`: User explizit archiviert oder Tenant-Setting `inbox.autoArchiveAfterDays` (Default 30) greift
+- `PENDING` → `ANSWERED`: user has answered (or auto-resolver, or LOW default adoption)
+- `PENDING` → `DISMISSED`: user clicks away without answering (the process gets a skip answer)
+- `ANSWERED` / `DISMISSED` → `ARCHIVED`: user archives explicitly or the tenant setting `inbox.autoArchiveAfterDays` (default 30) takes effect
 
-ARCHIVED-Items bleiben für Audit; UI versteckt sie hinter Filter „Zeige Archiv".
+ARCHIVED items stay for audit; the UI hides them behind the filter "Show archive".
 
-**Persistenz:** alle Items bleiben bis zum expliziten Löschen (das v1 nicht gibt). Storage ist billig, Audit-Wert ist hoch.
+**Persistence:** all items stay until explicit deletion (which v1 does not offer). Storage is cheap, audit value is high.
 
 ---
 
-## 6. AnswerPayload — 3-State-Schema
+## 6. AnswerPayload — 3-state schema
 
-Jede Ask-Beantwortung kann eines von drei Outcomes haben. Gilt für User-Antworten **und** Auto-Resolver-Output (v2):
+Every ask answer can have one of three outcomes. Applies to user answers **and** auto-resolver output (v2):
 
 ```
 AnswerPayload {
   outcome      Outcome           // DECIDED / INSUFFICIENT_INFO / UNDECIDABLE
-  value        Object?           // bei DECIDED: type-spezifischer Antwort-Payload
-  reason       String?           // bei INSUFFICIENT_INFO oder UNDECIDABLE: Erklärung
-  answeredBy   String            // userId oder Worker-ProcessId
+  value        Object?           // for DECIDED: type-specific answer payload
+  reason       String?           // for INSUFFICIENT_INFO or UNDECIDABLE: explanation
+  answeredBy   String            // userId or worker process ID
 }
 
 Outcome:
-  DECIDED              → value enthält die Antwort
-  INSUFFICIENT_INFO    → reason erklärt was fehlt; aufrufender Process bleibt BLOCKED, eskaliert
-  UNDECIDABLE          → reason erklärt warum unentscheidbar; Process eskaliert
+  DECIDED              → value contains the answer
+  INSUFFICIENT_INFO    → reason explains what is missing; calling process stays BLOCKED, escalates
+  UNDECIDABLE          → reason explains why undecidable; process escalates
 ```
 
-**Auch User dürfen abbrechen.** UI bietet bei jedem Ask zwei zusätzliche Buttons: „Mir fehlen Infos" (öffnet Reason-Eingabe → `INSUFFICIENT_INFO`) und „Kann ich nicht entscheiden" (Reason-Eingabe → `UNDECIDABLE`). Verhindert Pseudo-Antworten von Usern, die eigentlich ratlos sind.
+**Users may abstain too.** For every ask the UI offers two additional buttons: "I'm missing information" (opens a reason input → `INSUFFICIENT_INFO`) and "I can't decide" (reason input → `UNDECIDABLE`). Prevents pseudo-answers from users who are actually at a loss.
 
-`value`-Schema je type:
+`value` schema per type:
 | Type | `value` |
 |---|---|
 | `APPROVAL` | `{ approved: bool }` |
@@ -191,18 +191,18 @@ Outcome:
 
 ---
 
-## 7. Criticality + Auto-Answer
+## 7. Criticality + auto-answer
 
 ```
 Criticality:
-  LOW       — Item-suggested-default wird sofort übernommen, kein User-Bother
-  NORMAL    — User entscheidet (v2: optional Auto-Resolver-Worker mit Eskalation)
-  CRITICAL  — User entscheidet, UI prominent, kein Auto-Resolver, Audit-pflichtig
+  LOW       — the item's suggested default is adopted immediately, no user bother
+  NORMAL    — user decides (v2: optional auto-resolver worker with escalation)
+  CRITICAL  — user decides, UI prominent, no auto-resolver, audit-mandatory
 ```
 
-**LOW Auto-Default-Übernahme** (v1 implementiert):
+**LOW auto-default adoption** (implemented in v1):
 
-Wenn `criticality == LOW` UND `payload.default` gesetzt ist, übernimmt der `MaximegalonService` direkt beim Create:
+If `criticality == LOW` AND `payload.default` is set, the `MaximegalonService` adopts it directly on create:
 
 ```
 status = ANSWERED
@@ -211,66 +211,66 @@ resolvedBy = AUTO_DEFAULT
 resolvedAt = now
 ```
 
-Das Item taucht trotzdem in der Inbox auf (mit Audit-Marker „⚙ vom System beantwortet (LOW)") damit der User Einsicht hat. **Process bekommt die Antwort sofort** — keine Notification an den User, kein BLOCKED-Wait.
+The item still appears in the inbox (with the audit marker "⚙ answered by the system (LOW)") so that the user has insight. **The process gets the answer immediately** — no notification to the user, no BLOCKED wait.
 
-User kann später widerrufen via `inbox-revoke-auto-answer` (v2) — dann kehrt das Item auf `PENDING` zurück und der Process erhält eine `ProcessEvent(type=BLOCKED)`-Reopener-Nachricht. Nicht v1.
+The user can revoke later via `inbox-revoke-auto-answer` (v2) — then the item returns to `PENDING` and the process receives a `ProcessEvent(type=BLOCKED)` reopener message. Not v1.
 
-**v2-Hook: Auto-Resolver-Worker**
+**v2 hook: auto-resolver worker**
 
-Schema vorgesehen, nicht implementiert:
+Schema foreseen, not implemented:
 
 ```
 autoResolver: {
-  recipe: "decision-helper",        // Worker-Recipe
-  promptTemplate: "...",            // mit Item-Context
+  recipe: "decision-helper",        // worker recipe
+  promptTemplate: "...",            // with item context
   confidenceThreshold: 0.85
 }
 ```
 
-NORMAL-Items mit `autoResolver` würden v2 einen leichten Worker spawnen, der DECIDED/INSUFFICIENT_INFO/UNDECIDABLE liefert. Bei DECIDED → Antwort; bei Abstain → eskaliert an User mit Worker-Reason im UI sichtbar. Der Worker antwortet via `inbox_answer`-API genauso wie ein User; das Schema ist identisch (3-State).
+NORMAL items with `autoResolver` would in v2 spawn a light worker that delivers DECIDED/INSUFFICIENT_INFO/UNDECIDABLE. On DECIDED → answer; on abstain → escalated to the user with the worker reason visible in the UI. The worker answers via the `inbox_answer` API just like a user; the schema is identical (3-state).
 
 ---
 
-## 8. Multi-User-Routing und Delegation
+## 8. Multi-user routing and delegation
 
-Jedes Item hat zwei User-Felder:
+Every item has two user fields:
 
-- `originatorUserId` — wer/was es erzeugt hat (immutable, Audit)
-- `assignedToUserId` — wer gerade dran ist (mutable via Delegation)
+- `originatorUserId` — who/what created it (immutable, audit)
+- `assignedToUserId` — who is currently on it (mutable via delegation)
 
-**Delegation:** `inbox.delegate(itemId, toUserId, note)` schreibt:
+**Delegation:** `inbox.delegate(itemId, toUserId, note)` writes:
 
 - `assignedToUserId = toUserId`
-- History-Eintrag: `{ action: "DELEGATE", from: <prev>, to: <toUserId>, by: <currentUserId>, note, at: now }`
-- Notification an den neuen `assignedToUserId`
+- History entry: `{ action: "DELEGATE", from: <prev>, to: <toUserId>, by: <currentUserId>, note, at: now }`
+- Notification to the new `assignedToUserId`
 
-**Antwort-Routing zurück zum Process:** der `originProcessId` ändert sich nie. Egal wer schließlich antwortet — die Antwort fließt zum ursprünglich blockierten Process via `SteerMessage.InboxAnswer(itemId, payload)` (neue Variante, siehe §10).
+**Answer routing back to the process:** the `originProcessId` never changes. No matter who finally answers — the answer flows to the originally blocked process via `SteerMessage.InboxAnswer(itemId, payload)` (new variant, see §10).
 
-**Berechtigung:** v1 — jeder User im selben Tenant kann an jedes Item delegieren oder antworten dem er zugewiesen ist. Kein Sub-Permission-System. Kommt mit Multi-User-Spec wenn relevant.
-
----
-
-## 9. Tags und Filter
-
-`tags: List<String>` am Item. Frei wählbar. Beispiele: `["analyse", "literature-review"]`, `["bug-fix", "auth-module"]`, `["onboarding"]`.
-
-UI bietet Tag-Filter; API akzeptiert `tags`-Query-Parameter beim List-Aufruf. Tag-Konventionen sind nicht erzwungen — das System ist tolerant gegen Tippfehler / Synonyme. Wenn das später zum Problem wird, kommt eine Tag-Normalisierungs-/Suggestion-Schicht.
+**Permission:** v1 — any user in the same tenant can delegate any item or answer one assigned to them. No sub-permission system. Comes with the multi-user spec when relevant.
 
 ---
 
-## 10. Engine-Integration
+## 9. Tags and filters
 
-### 10.1 Erzeugung — drei Pfade
+`tags: List<String>` on the item. Freely selectable. Examples: `["analysis", "literature-review"]`, `["bug-fix", "auth-module"]`, `["onboarding"]`.
 
-| Wer | Wie |
+The UI offers a tag filter; the API accepts a `tags` query parameter on the list call. Tag conventions are not enforced — the system is tolerant of typos / synonyms. If that later becomes a problem, a tag normalization/suggestion layer comes.
+
+---
+
+## 10. Engine integration
+
+### 10.1 Creation — three paths
+
+| Who | How |
 |---|---|
-| **Tools** (LLM-getrieben) | Server-Tool `inbox_post(target_user, type, title, body, payload, tags?, criticality?)` — Engine kann es als Side-Effect aufrufen |
-| **Engines direkt** (Vogon-Checkpoints) | `MaximegalonService.create(...)` aus Java — deterministisch, kein LLM-Pfad |
-| **Tools** (Output-Posting) | Spezialisierte Tools wie `inbox_post_analysis(target_user, content, tags)` — convenience-Wrapper um `inbox_post` mit `type=OUTPUT_TEXT` |
+| **Tools** (LLM-driven) | Server tool `inbox_post(target_user, type, title, body, payload, tags?, criticality?)` — an engine can call it as a side effect |
+| **Engines directly** (Vogon checkpoints) | `MaximegalonService.create(...)` from Java — deterministic, no LLM path |
+| **Tools** (output posting) | Specialized tools like `inbox_post_analysis(target_user, content, tags)` — a convenience wrapper around `inbox_post` with `type=OUTPUT_TEXT` |
 
-### 10.2 Antwort-Routing zurück zum Process
+### 10.2 Answer routing back to the process
 
-Neue `SteerMessage`-Variante in `vance-brain/thinkengine/SteerMessage.java`:
+New `SteerMessage` variant in `vance-brain/thinkengine/SteerMessage.java`:
 
 ```java
 record InboxAnswer(
@@ -282,56 +282,56 @@ record InboxAnswer(
 ) implements SteerMessage {}
 ```
 
-`SteerMessageCodec` erweitert um die neue Variante; persistente Form bekommt korrespondierende Felder im `PendingMessageDocument`.
+`SteerMessageCodec` is extended by the new variant; the persistent form gets corresponding fields in the `PendingMessageDocument`.
 
-Wenn ein User antwortet:
-1. WS-Frame `inbox-answer` → `InboxAnswerHandler`
-2. Handler validiert Antwort gegen Item-Type
-3. Update Item: `status = ANSWERED`, `answer = ...`, `resolvedAt = ...`
-4. Build `SteerMessage.InboxAnswer` und `appendPending` an `originProcessId`
-5. `LaneScheduler.submit(originProcessId, runTurn)` — Process wacht auf, drained Inbox, sieht Antwort
+When a user answers:
+1. WS frame `inbox-answer` → `InboxAnswerHandler`
+2. Handler validates the answer against the item type
+3. Update item: `status = ANSWERED`, `answer = ...`, `resolvedAt = ...`
+4. Build `SteerMessage.InboxAnswer` and `appendPending` to `originProcessId`
+5. `LaneScheduler.submit(originProcessId, runTurn)` — the process wakes up, drains the inbox, sees the answer
 
-Engines (Vogon, ggf. Arthur) müssen `InboxAnswer` in ihrer `steer`-Methode handhaben. Default-Implementierung im Interface macht warning-log + ignore.
+Engines (Vogon, possibly Arthur) must handle `InboxAnswer` in their `steer` method. The default implementation in the interface does a warning log + ignore.
 
-### 10.3 Vogon-Checkpoints werden Inbox-Items
+### 10.3 Vogon checkpoints become inbox items
 
-Vogon §2.3 wird umgeschrieben — Checkpoints erzeugen Inbox-Items des passenden Types statt eigener BLOCKED-Mechanik. Process geht auf BLOCKED, wartet auf `InboxAnswer` via Pending-Queue.
+Vogon §2.3 is rewritten — checkpoints create inbox items of the matching type instead of their own BLOCKED mechanics. The process goes to BLOCKED, waits for `InboxAnswer` via the pending queue.
 
-### 10.4 Arthur-Use-Cases
+### 10.4 Arthur use cases
 
-Arthur kann optional Inbox nutzen für strukturierte Asks: „User will einen Worker spawnen, mehrere Recipes passen — Decision-Item mit Optionen erzeugen statt Plaintext-Frage". V1 nicht zwingend — Arthur darf weiter Plaintext-Chat nutzen.
+Arthur can optionally use the inbox for structured asks: "The user wants to spawn a worker, several recipes fit — create a decision item with options instead of a plaintext question". Not mandatory in v1 — Arthur may keep using plaintext chat.
 
 ---
 
-## 11. WS-Protokoll
+## 11. WS protocol
 
-| Frame | Richtung | Zweck |
+| Frame | Direction | Purpose |
 |---|---|---|
-| `inbox-list` | Client → Server | Liste der Items für den User in der aktuellen Session, optional gefiltert nach `status`/`tags` |
-| `inbox-item` | Client → Server | Detail-Lookup eines Items |
-| `inbox-answer` | Client → Server | Antwort einreichen (`itemId`, `outcome`, `value`/`reason`) |
-| `inbox-delegate` | Client → Server | Delegation (`itemId`, `toUserId`, `note`) |
-| `inbox-archive` | Client → Server | `itemId` archivieren |
-| `inbox-dismiss` | Client → Server | `itemId` als „weggeklickt" markieren |
-| `inbox-item-added` | Server → Client | Push: ein neues Item ist für den User entstanden (Notification-Variante) |
-| `inbox-item-updated` | Server → Client | Push: Item-Status/Assignment geändert |
-| `inbox-pending-summary` | Server → Client (im welcome) | Zusammenfassung der offenen Items beim Session-Resume |
+| `inbox-list` | client → server | List of the items for the user in the current session, optionally filtered by `status`/`tags` |
+| `inbox-item` | client → server | Detail lookup of an item |
+| `inbox-answer` | client → server | Submit an answer (`itemId`, `outcome`, `value`/`reason`) |
+| `inbox-delegate` | client → server | Delegation (`itemId`, `toUserId`, `note`) |
+| `inbox-archive` | client → server | Archive `itemId` |
+| `inbox-dismiss` | client → server | Mark `itemId` as "clicked away" |
+| `inbox-item-added` | server → client | Push: a new item has arisen for the user (notification variant) |
+| `inbox-item-updated` | server → client | Push: item status/assignment changed |
+| `inbox-pending-summary` | server → client (in welcome) | Summary of the open items on session resume |
 
-Die Frames sind Subset des allgemeinen WS-Envelopes (`type/id/replyTo/data`) — kein Sonder-Protokoll.
+The frames are a subset of the general WS envelope (`type/id/replyTo/data`) — no special protocol.
 
 ---
 
-## 12. Notification-Subsystem
+## 12. Notification subsystem
 
-### 12.1 Architektur
+### 12.1 Architecture
 
 ```
 NotificationDispatcher (@Service)
   ↓ notify(NotifyEvent)
-List<NotificationChannel> (Spring-Bean-Discovery, Reihenfolge stabil)
-  ├─ WsNotificationChannel       (v1 implementiert)
-  ├─ EmailNotificationChannel    (v1 Stub — canHandle returns false)
-  └─ MobilePushChannel           (v1 Stub)
+List<NotificationChannel> (Spring bean discovery, stable order)
+  ├─ WsNotificationChannel       (implemented in v1)
+  ├─ EmailNotificationChannel    (v1 stub — canHandle returns false)
+  └─ MobilePushChannel           (v1 stub)
 
 NotifyEvent {
   tenantId, userId, inboxItemId, criticality, title, body, deepLink
@@ -344,42 +344,42 @@ NotificationChannel {
 }
 ```
 
-Dispatcher ruft `canHandle` für *alle* Channels und liefert über *alle* die zustimmen — nicht Fallback-Kette. CRITICAL-Items bekommen so ggf. WS + Email + Mobile parallel; Sicherheit durch Redundanz.
+The dispatcher calls `canHandle` for *all* channels and delivers via *all* that agree — not a fallback chain. CRITICAL items thus possibly get WS + email + mobile in parallel; safety through redundancy.
 
-### 12.2 Channel-Aktivierung — implizit
+### 12.2 Channel activation — implicit
 
-Aktivierung leitet sich aus *Connection-Presence* / *Konfigurations-Vorhandensein* ab, nicht aus globalen Enable/Disable-Settings:
+Activation derives from *connection presence* / *presence of configuration*, not from global enable/disable settings:
 
-| Channel | `canHandle` ist `true` wenn |
+| Channel | `canHandle` is `true` if |
 |---|---|
-| **WS** | User hat aktive WS-Verbindung im Tenant (`SessionConnectionRegistry.findBoundForUser`). Keine Schwelle, keine Settings-Toggle |
-| **Web** | Subtyp von WS — gleiche Mechanik |
-| **Email** | Setting `notify.email.address` aufgelöst (User → Project → Tenant Cascade) UND `criticality >= notify.email.minCriticality` UND nicht in Quiet-Hours |
-| **Mobile** | (v2) `DeviceRegistration` für den User existiert UND nicht in Quiet-Hours |
+| **WS** | The user has an active WS connection in the tenant (`SessionConnectionRegistry.findBoundForUser`). No threshold, no settings toggle |
+| **Web** | Subtype of WS — same mechanics |
+| **Email** | Setting `notify.email.address` resolved (user → project → tenant cascade) AND `criticality >= notify.email.minCriticality` AND not in quiet hours |
+| **Mobile** | (v2) `DeviceRegistration` for the user exists AND not in quiet hours |
 
-`canHandle` für CRITICAL Items ignoriert Quiet-Hours (siehe `notify.quietHours.exceptCritical`).
+`canHandle` for CRITICAL items ignores quiet hours (see `notify.quietHours.exceptCritical`).
 
-### 12.3 Settings — Cascade Tenant → Project → User
+### 12.3 Settings — cascade tenant → project → user
 
 ```
-notify.email.address                String   (per User typisch; Existenz aktiviert Email-Channel)
-notify.email.minCriticality         String   (LOW|NORMAL|CRITICAL — Default NORMAL)
-notify.email.batchIntervalSec       Int      (Default 300)
+notify.email.address                String   (typically per user; existence activates the email channel)
+notify.email.minCriticality         String   (LOW|NORMAL|CRITICAL — default NORMAL)
+notify.email.batchIntervalSec       Int      (default 300)
 notify.quietHours.start             String   "22:00"
 notify.quietHours.end               String   "08:00"
-notify.quietHours.exceptCritical    Boolean  Default true
-inbox.autoArchiveAfterDays          Int      Default 30 (PENDING bleibt unbeschränkt — nur ANSWERED/DISMISSED)
+notify.quietHours.exceptCritical    Boolean  default true
+inbox.autoArchiveAfterDays          Int      default 30 (PENDING stays unlimited — only ANSWERED/DISMISSED)
 ```
 
-Existierende `SettingService.getStringValue(tenantId, refType, refId, key)` reicht — keine neue Cascade-Logik nötig.
+The existing `SettingService.getStringValue(tenantId, refType, refId, key)` suffices — no new cascade logic needed.
 
-### 12.4 Per-Connection-Opt-Out (v2-Hook)
+### 12.4 Per-connection opt-out (v2 hook)
 
-Reserviertes Feld im WS-Welcome-Handshake: `notifyMode: "all" | "critical-only" | "none"`. `ConnectionContext` hält's, `WsNotificationChannel.canHandle` würde es respektieren. **v1**: das Feld wird beim Welcome akzeptiert aber ignoriert; alle aktiven WS bekommen alles.
+Reserved field in the WS welcome handshake: `notifyMode: "all" | "critical-only" | "none"`. `ConnectionContext` holds it, `WsNotificationChannel.canHandle` would respect it. **v1**: the field is accepted on welcome but ignored; all active WS get everything.
 
-### 12.5 Pending-Summary beim Session-Resume
+### 12.5 Pending summary on session resume
 
-Wenn User offline war und sich neu connected: zusätzlich zum normalen `welcome`-Frame ein `inbox-pending-summary`:
+If the user was offline and reconnects: in addition to the normal `welcome` frame an `inbox-pending-summary`:
 
 ```json
 {
@@ -392,11 +392,11 @@ Wenn User offline war und sich neu connected: zusätzlich zum normalen `welcome`
 }
 ```
 
-Damit weiß der Client sofort dass es Offenes gibt, ohne Inbox erst pollen zu müssen.
+That way the client knows immediately that there is something open, without having to poll the inbox first.
 
-### 12.6 Delivery-Log
+### 12.6 Delivery log
 
-Mongo-Collection `notification_deliveries` — Audit-Eintrag pro Versuch:
+Mongo collection `notification_deliveries` — audit entry per attempt:
 
 ```
 {
@@ -406,72 +406,72 @@ Mongo-Collection `notification_deliveries` — Audit-Eintrag pro Versuch:
 }
 ```
 
-In v1 echt geschrieben — kostet ~30 Zeilen, bezahlt sich beim ersten „warum wurde der User nicht informiert?"-Bug-Report aus.
+Actually written in v1 — costs ~30 lines, pays off with the first "why was the user not informed?" bug report.
 
 ---
 
-## 13. v1-Scope — was wir bauen, was wir aufschieben
+## 13. v1 scope — what we build, what we defer
 
-### 13.1 Implementiert in v1
+### 13.1 Implemented in v1
 
-- `MaximegalonDocument` + Repository + Service
-- 4 Item-Types: `APPROVAL`, `DECISION`, `FEEDBACK`, `OUTPUT_TEXT`
+- `MaximegalonDocument` + repository + service
+- 4 item types: `APPROVAL`, `DECISION`, `FEEDBACK`, `OUTPUT_TEXT`
 - Lifecycle: `PENDING` → `ANSWERED` / `DISMISSED` → `ARCHIVED`
-- 3-State-AnswerPayload (DECIDED / INSUFFICIENT_INFO / UNDECIDABLE)
-- LOW-Auto-Default-Übernahme
-- Multi-User: `originatorUserId` + `assignedToUserId` Felder
+- 3-state AnswerPayload (DECIDED / INSUFFICIENT_INFO / UNDECIDABLE)
+- LOW auto-default adoption
+- Multi-user: `originatorUserId` + `assignedToUserId` fields
 - Delegation via `inbox-delegate`
 - Tags
-- WS-Frames: `inbox-list`, `inbox-item`, `inbox-answer`, `inbox-delegate`, `inbox-archive`, `inbox-dismiss`, `inbox-item-added`, `inbox-pending-summary`
-- `SteerMessage.InboxAnswer` + Codec-Erweiterung + Pending-Queue-Integration
+- WS frames: `inbox-list`, `inbox-item`, `inbox-answer`, `inbox-delegate`, `inbox-archive`, `inbox-dismiss`, `inbox-item-added`, `inbox-pending-summary`
+- `SteerMessage.InboxAnswer` + codec extension + pending queue integration
 - `NotificationDispatcher` + `WsNotificationChannel`
-- `notification_deliveries` Audit-Log
-- Settings für Quiet-Hours + Email-Schema (auch wenn EmailChannel Stub ist)
-- Server-Tool `inbox_post` (LLM-getriebenes Item-Erzeugen)
+- `notification_deliveries` audit log
+- Settings for quiet hours + email schema (even if EmailChannel is a stub)
+- Server tool `inbox_post` (LLM-driven item creation)
 
-### 13.2 Stubs / Spec-only in v1
+### 13.2 Stubs / spec-only in v1
 
-- `OUTPUT_IMAGE`, `OUTPUT_DOCUMENT`, `ORDERING`, `STRUCTURE_EDIT` — Item-Types dokumentiert, UI-Renderer + Validatoren später
-- `EmailNotificationChannel` — Bean existiert, `canHandle` immer `false`
-- `MobilePushChannel` — Bean existiert, `canHandle` immer `false`. `DeviceRegistration` Schema dokumentiert, Endpoint später
-- Auto-Resolver-Worker für NORMAL — Schema in Item dokumentiert (`autoResolver`-Block), Implementation v2
-- Per-Connection-Opt-Out-Feld im welcome — akzeptiert + ignoriert
-- Auto-Archive nach N Tagen — Setting dokumentiert, Scheduler-Job später
-- `inbox-revoke-auto-answer` (LOW-Antwort widerrufen) — v2
-- Multi-User-Berechtigungs-System — v2
+- `OUTPUT_IMAGE`, `OUTPUT_DOCUMENT`, `ORDERING`, `STRUCTURE_EDIT` — item types documented, UI renderers + validators later
+- `EmailNotificationChannel` — bean exists, `canHandle` always `false`
+- `MobilePushChannel` — bean exists, `canHandle` always `false`. `DeviceRegistration` schema documented, endpoint later
+- Auto-resolver worker for NORMAL — schema documented in the item (`autoResolver` block), implementation v2
+- Per-connection opt-out field in welcome — accepted + ignored
+- Auto-archive after N days — setting documented, scheduler job later
+- `inbox-revoke-auto-answer` (revoke a LOW answer) — v2
+- Multi-user permission system — v2
 
-### 13.3 Pfad nach v1
+### 13.3 Path after v1
 
-Wenn das Subsystem live ist:
-- v1.1: Auto-Archive-Job, ORDERING-Type
-- v1.2: Email-Channel implementiert
-- v2.0: Mobile-Channel + DeviceRegistration + UI für Mobile-spezifische Quiet-Hours
-- v2.1: Auto-Resolver-Worker für NORMAL-Items
+Once the subsystem is live:
+- v1.1: auto-archive job, ORDERING type
+- v1.2: email channel implemented
+- v2.0: mobile channel + DeviceRegistration + UI for mobile-specific quiet hours
+- v2.1: auto-resolver worker for NORMAL items
 
-Reihenfolge richtet sich nach Bedarf aus dem Live-Betrieb.
-
----
-
-## 14. Vogon ↔ User-Interaction — Kopplung
-
-`specification/vogon-engine.md` §2.3 referenziert dieses Subsystem. Konkret:
-
-- Vogon-`Checkpoint` der Type `approval/decision/feedback` erzeugt ein InboxItem entsprechenden Typs
-- Process geht auf BLOCKED
-- ParentNotificationListener routet `ProcessEvent(type=BLOCKED, summary=item.title)` zu Vogons Parent (typisch Arthur), damit Arthur dem User den Hinweis im Chat geben kann
-- Notification-Dispatcher pingt zusätzlich (WS-Push)
-- User antwortet via Inbox-UI → `InboxAnswer` rollt zu Vogon → drainPending → Phase weiter
-
-Dieselbe Mechanik benutzen alle Engines — Vogon ist der primäre Konsument, aber der Pfad ist für jeden Engine-Lifecycle gültig.
+The order depends on need from live operation.
 
 ---
 
-## 15. Offene Punkte
+## 14. Vogon ↔ user interaction — coupling
 
-- **Item-Größe vs. Storage**. `OUTPUT_TEXT` mit 100k-Char-Markdown — direkt im Item oder externalisiert (S3/lokales Workspace)? V1 inline; bei realen Performance-Themen externalisieren.
-- **Image / Document Storage**. `OUTPUT_IMAGE.url` — wo liegt die Datei? V1 vermutlich lokales `data/inbox-attachments/` mit signed-URLs; produktiv-deploy bräuchte S3-equivalent.
-- **Idempotency bei Item-Create**. Wenn ein Engine zweimal hintereinander dasselbe Item postet (Retry nach Crash) — wie verhindern wir Doppel? `idempotencyKey` Feld am Create-Aufruf, Service prüft `(originProcessId, idempotencyKey)`.
-- **Permissions für Tag-Filter**. Heute: jeder sieht alle Items die ihm zugewiesen sind. Wenn Items mit sensitiven Tags („compliance", „hr") an mehrere User delegiert werden, brauchen wir Tag-Visibility-Rules. Außerhalb v1.
-- **Notification-Batching für Email**. `batchIntervalSec` wird für `LOW`/`NORMAL` gesammelt. Wer flusht den Batch? Spring `@Scheduled`-Job — das ist mit Memory-Compaction der zweite v1-`@Scheduled` (sollte unkritisch sein).
-- **Cross-Tenant-Delegation**. v1 nein; ein Item kann nur an User im selben Tenant delegiert werden. Cross-Tenant brauchts ein Berechtigungs-/Vertraulichkeitsmodell.
-- **WebSocket-Reconnect mit Item-Catch-up**. Wenn ein Item erzeugt wird während der User kurz die WS verliert: kommt es im `inbox-pending-summary` beim Resume oder sehen wir ein Race? `pending-summary` ist die Wahrheit; WS-Push ist zusätzliche Beschleunigung. Race ist akzeptabel — Client merged.
+`specification/vogon-engine.md` §2.3 references this subsystem. Concretely:
+
+- A Vogon `Checkpoint` of type `approval/decision/feedback` creates an InboxItem of the corresponding type
+- The process goes to BLOCKED
+- ParentNotificationListener routes `ProcessEvent(type=BLOCKED, summary=item.title)` to Vogon's parent (typically Arthur) so that Arthur can give the user the hint in chat
+- The notification dispatcher additionally pings (WS push)
+- The user answers via the inbox UI → `InboxAnswer` rolls to Vogon → drainPending → phase continues
+
+All engines use the same mechanics — Vogon is the primary consumer, but the path is valid for every engine lifecycle.
+
+---
+
+## 15. Open points
+
+- **Item size vs. storage**. `OUTPUT_TEXT` with 100k-char markdown — directly in the item or externalized (S3/local workspace)? V1 inline; with real performance issues, externalize.
+- **Image / document storage**. `OUTPUT_IMAGE.url` — where does the file lie? V1 probably local `data/inbox-attachments/` with signed URLs; a production deploy would need an S3 equivalent.
+- **Idempotency on item create**. If an engine posts the same item twice in a row (retry after crash) — how do we prevent duplicates? An `idempotencyKey` field on the create call, the service checks `(originProcessId, idempotencyKey)`.
+- **Permissions for tag filters**. Today: everyone sees all items assigned to them. If items with sensitive tags ("compliance", "hr") are delegated to several users, we need tag visibility rules. Outside v1.
+- **Notification batching for email**. `batchIntervalSec` is collected for `LOW`/`NORMAL`. Who flushes the batch? A Spring `@Scheduled` job — that is, with memory compaction, the second v1 `@Scheduled` (should be uncritical).
+- **Cross-tenant delegation**. v1 no; an item can only be delegated to users in the same tenant. Cross-tenant needs a permission/confidentiality model.
+- **WebSocket reconnect with item catch-up**. If an item is created while the user briefly loses the WS: does it come in the `inbox-pending-summary` on resume or do we see a race? `pending-summary` is the truth; WS push is additional acceleration. The race is acceptable — the client merges.

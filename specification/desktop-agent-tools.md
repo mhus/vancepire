@@ -1,84 +1,84 @@
 # Desktop Agent Tools
 
-> **Status: Implementiert (Stufe 1+2, 2026-10-09).** `client_file_*` und
-> `client_exec_*` in der Facelift-Desktop-App (Electron, „Vancetope") — der
-> Agent arbeitet auf der User-Maschine wie am Foot-CLI, mit Permission-Gate.
-> Planungshistorie und verworfene Alternativen:
-> `planning/archive/desktop-agent-tools.md`. Feature-Beschreibung (Dateien, Tests,
-> Bedienung): `readme/desktop-agent-tools.md`.
+> **Status: implemented (stages 1+2, 2026-10-09).** `client_file_*` and
+> `client_exec_*` in the facelift desktop app (Electron, "Vancetope") — the
+> agent works on the user machine as on the foot CLI, with a permission gate.
+> Planning history and rejected alternatives:
+> `planning/archive/desktop-agent-tools.md`. Feature description (files, tests,
+> operation): `readme/desktop-agent-tools.md`.
 
-## 1. Zweck und Abgrenzung
+## 1. Purpose and delineation
 
-Die Desktop-App lädt dieselbe deployte Web-UI wie der Browser, hat aber als
-natives Programm Zugriff auf die Maschine. Die Web-UI erkennt die
-Electron-Bridge, registriert die File-/Exec-Familien unter ihrer Session —
-die **Ausführung mitsamt Permission-Gate läuft im Electron-Main-Process**.
+The desktop app loads the same deployed web UI as the browser, but as a
+native program has access to the machine. The web UI detects the
+Electron bridge and registers the file/exec families under its session —
+the **execution including the permission gate runs in the Electron main process**.
 
-- **Keine OS-Sicherheitsgrenze** — dieselbe Abgrenzung wie
-  [foot-sandbox](foot-sandbox.md) §1: Der Gate fängt Versehen ab und erzwingt
-  User-in-the-Loop-Bestätigung; er ist kein seatbelt.
-- **Kein Mobile-Feature** — iPad/iPhone/Android bekommen die Bridge nicht,
-  `window.vanceDesktopTools` existiert dort nicht.
-- **Kein zweites Sandbox-Modell** — Verhalten und Policy-Schema sind 1:1
-  foot-sandbox; neu sind **Ort** (Electron-Main), **Ablage** (pro Account,
-  §5) und **Transport** (Bridge/IPC).
+- **No OS security boundary** — the same delineation as
+  [foot-sandbox](foot-sandbox.md) §1: the gate catches slips and enforces
+  user-in-the-loop confirmation; it is not a seatbelt.
+- **Not a mobile feature** — iPad/iPhone/Android do not get the bridge,
+  `window.vanceDesktopTools` does not exist there.
+- **No second sandbox model** — behavior and policy schema are 1:1
+  foot-sandbox; new are the **place** (Electron main), the **storage** (per account,
+  §5) and the **transport** (bridge/IPC).
 
-## 2. Architektur
+## 2. Architecture
 
 ```
-vance-face (deployte Web-UI, pro Account-WebView)
+vance-face (deployed web UI, per-account WebView)
   DesktopAgentToolService
-    • registriert client_file_* / client_exec_* Specs nur wenn
-      'vanceDesktopTools' in window (Capability-Gate)
-      UND lokal freigegeben (Freigabe-Gate, §6)
-    • Handler = dünner Forwarder auf die Bridge
-        │ contextBridge (preload-tools.ts, pro Account-WebView, sandboxed)
+    • registers client_file_* / client_exec_* specs only if
+      'vanceDesktopTools' in window (capability gate)
+      AND locally approved (approval gate, §6)
+    • handler = thin forwarder to the bridge
+        │ contextBridge (preload-tools.ts, per-account WebView, sandboxed)
         ▼  window.vanceDesktopTools.invoke(op, params)
   ┌────────────────────────────────────────────────────────────┐
-  │ Electron Main Process          — vertrauenswürdige Grenze   │
-  │  • DesktopToolsService: Ops (fs/child_process), Job-Modell │
+  │ Electron main process          — trusted boundary           │
+  │  • DesktopToolsService: ops (fs/child_process), job model  │
   │  • PermissionPolicy + PermissionGate: ALLOW/DENY/ASK,      │
-  │    per-Account permissions.yaml                            │
-  │  • ASK → nativer Dialog (25 s Timeout → DENY)              │
-  │  • Workdir pro Account (CWD für relative Pfade)            │
+  │    per-account permissions.yaml                            │
+  │  • ASK → native dialog (25 s timeout → DENY)               │
+  │  • Workdir per account (CWD for relative paths)            │
   └────────────────────────────────────────────────────────────┘
 ```
 
-| Schicht | Ort | Verantwortung |
+| Layer | Place | Responsibility |
 |---|---|---|
-| Tool-Spezifikation + LLM-Sichtbarkeit | `vance-face` (`platform/desktopAgentTools.ts`) | `ToolSpec`s mit **Parität zu foot**; Registrierung über das bestehende `client-tool-register` |
-| Bridge | `facelift-desktop` `preload-tools.ts` | Düner, unveränderlicher Contract: `invoke(op, params)` → IPC. Keine Policy-Logik im Renderer |
-| Execution | `facelift-desktop` `src/tools/` | Op-Implementierung, Exec-Job-Modell |
-| Gate | `facelift-desktop` `src/tools/` | Verdict + Ask-Dialog + Policy-Persistenz — **ausschließlich hier** |
+| Tool specification + LLM visibility | `vance-face` (`platform/desktopAgentTools.ts`) | `ToolSpec`s with **parity to foot**; registration via the existing `client-tool-register` |
+| Bridge | `facelift-desktop` `preload-tools.ts` | Thin, immutable contract: `invoke(op, params)` → IPC. No policy logic in the renderer |
+| Execution | `facelift-desktop` `src/tools/` | Op implementation, exec job model |
+| Gate | `facelift-desktop` `src/tools/` | Verdict + ask dialog + policy persistence — **exclusively here** |
 
-**Der Renderer entscheidet nie.** Die Account-WebView lädt Remote-Content;
-alles dort Laufende gilt als potenziell kompromittierbar. Der Renderer kann
-nur *fordern* (`invoke`), das Verdict fällt der Main. Der Ask-Dialog ist ein
-nativer `dialog.showMessageBox` — kein HTML-Overlay. Die Policy ist im
-Renderer nicht einmal lesbar.
+**The renderer never decides.** The account WebView loads remote content;
+everything running there counts as potentially compromisable. The renderer can
+only *request* (`invoke`), the verdict falls to the main. The ask dialog is a
+native `dialog.showMessageBox` — no HTML overlay. The policy is not even
+readable in the renderer.
 
-## 3. Connection-Profile `desktop`
+## 3. Connection profile `desktop`
 
-Die Desktop-App ist ein dritter Client-Typ: Web-UI-Oberfläche, lokale
-Capabilities. Kanonische Konstante `Profiles.DESKTOP = "desktop"` in
-`vance-api` (`de.mhus.vance.api.ws.Profiles`). Wire-Default bleibt `web`.
+The desktop app is a third client type: web UI surface, local
+capabilities. Canonical constant `Profiles.DESKTOP = "desktop"` in
+`vance-api` (`de.mhus.vance.api.ws.Profiles`). The wire default stays `web`.
 
-- Die Web-UI setzt `?profile=desktop` **nur, wenn die Bridge existiert** —
-  ein Browser-Tab bleibt `web`, selbst mit gefälschtem UA
-  (`isFaceliftDesktop()` ist UI-Kosmetik, keine Capability;
+- The web UI sets `?profile=desktop` **only if the bridge exists** —
+  a browser tab stays `web`, even with a forged UA
+  (`isFaceliftDesktop()` is UI cosmetics, not a capability;
   [vance-facelift](vance-facelift.md) §5).
-- **Session-Bindung gilt ungeändert** ([client-protocol-extensibility
-  §2.1a](client-protocol-extensibility.md)): Desktop-Sessions tragen
-  `profile=desktop` fest; Cross-Profile-Resume → `409 Profile Mismatch`.
-  Gewollt — Recipes lösen Tool-Sets und Prompt-Appendixe pro Profile auf.
-- Recipes, die lokale Tools armen wollen, tragen einen
-  `profiles.desktop`-Block ([recipes](recipes.md) §6a); `profiles.default`
-  gilt weiter als Catch-all.
+- **Session binding applies unchanged** ([client-protocol-extensibility
+  §2.1a](client-protocol-extensibility.md)): desktop sessions carry
+  `profile=desktop` firmly; cross-profile resume → `409 Profile Mismatch`.
+  Intended — recipes resolve tool sets and prompt appendices per profile.
+- Recipes that want to arm local tools carry a
+  `profiles.desktop` block ([recipes](recipes.md) §6a); `profiles.default`
+  continues to apply as the catch-all.
 
-## 4. Bridge-Contract
+## 4. Bridge contract
 
-Der Preload (`facelift-desktop/src/preload-tools.ts`) wird **pro
-Account-WebView** injiziert und exponiert über `contextBridge`:
+The preload (`facelift-desktop/src/preload-tools.ts`) is injected **per
+account WebView** and exposes via `contextBridge`:
 
 ```ts
 interface VanceDesktopTools {
@@ -88,310 +88,309 @@ interface VanceDesktopTools {
   invoke(op: string, params: Record<string, unknown>): Promise<
     | { ok: true; result: Record<string, unknown> }
     | { ok: false; error: string; denyReason?: string }>;
-  /** Read-only view der per-Account-Freigabe (§6) — gelesen am Bind. */
+  /** Read-only view of the per-account approval (§6) — read at bind. */
   toolsEnabled: { get(): Promise<boolean> };
 }
 ```
 
-- Die Registrierung reitet auf `client-tool-register` mit `source: "desktop"` — die Account-WebView registriert ihre Agent-Tools und die Web-UI ihre UI-State-Tools (`source: "chat"`) über denselben Socket; serverseitig ersetzt eine Registrierung nur die deklarierten `source`-Gruppen ([websocket-protocol](websocket-protocol.md) §Client-Tool-Register).
-- **Tool Packs:** die Bridge erweitert den Namensraum um `pack_invoke`
-  mit `{pack, tool, args}` (geschlossene op-Grammatik — Pack-Namen werden
-  nie Teil der op-Syntax) und `packs.list()` → `{tools, errors}` — die
-  materialisierten Pack-Tools **plus die gescheiterten Packs mit Fehler**
-  (ein fehlgeschlagener Server muss sichtbar sein, nicht still absent;
+- Registration rides on `client-tool-register` with `source: "desktop"` — the account WebView registers its agent tools and the web UI its UI-state tools (`source: "chat"`) over the same socket; on the server a registration replaces only the declared `source` groups ([websocket-protocol](websocket-protocol.md) §Client-Tool-Register).
+- **Tool packs:** the bridge extends the namespace by `pack_invoke`
+  with `{pack, tool, args}` (closed op grammar — pack names
+  never become part of the op syntax) and `packs.list()` → `{tools, errors}` — the
+  materialized pack tools **plus the failed packs with an error**
+  (a failed server must be visible, not silently absent;
   §12).
-- **IPC** `desktop-tools:invoke` (Kanal `desktop-tools:tools-enabled:get`
-  für die Freigabe); Handler im Main lösen die Account-WebView über deren
-  `webContents.id` auf — die WebView-Instanz ist die Isolationsgrenze (§8).
-- `op` ist ein geschlossener Namensraum; unbekannte Ops → Fehler, kein
-  Fallthrough. Der Contract ist dünn: neue Tool-Parameter fließen als
-  `params` durch, ohne dass der Bridge-Code sich ändert.
-- **Sandboxed Preloads sind self-contained:** sie dürfen nur `electron`
-  requirieren; IPC-Kanal-Literale stehen inline im Preload, nicht in einem
-  geteilten Modul (Crash-Gefahr, siehe readme).
+- **IPC** `desktop-tools:invoke` (channel `desktop-tools:tools-enabled:get`
+  for the approval); handlers in the main resolve the account WebView via its
+  `webContents.id` — the WebView instance is the isolation boundary (§8).
+- `op` is a closed namespace; unknown ops → error, no
+  fallthrough. The contract is thin: new tool parameters flow through as
+  `params` without the bridge code changing.
+- **Sandboxed preloads are self-contained:** they may only
+  require `electron`; IPC channel literals stand inline in the preload, not in a
+  shared module (crash risk, see readme).
 
-### 4.1 Ops und Foot-Parität
+### 4.1 Ops and foot parity
 
-| Op | Tool-Name (Wire) |
+| Op | Tool name (wire) |
 |---|---|
 | `file.read` / `file.write` / `file.edit` / `file.list` / `file.grep` / `file.find` / `file.count` / `file.head_tail` | `client_file_*` |
-| `file.delete` | `client_file_delete` (eigene Gate-Domäne, foot-sandbox §3.1) |
-| `exec.run` / `exec.status` / `exec.tail` / `exec.kill` / `exec.stat` | `client_exec_*` (Job-Modell) |
+| `file.delete` | `client_file_delete` (own gate domain, foot-sandbox §3.1) |
+| `exec.run` / `exec.status` / `exec.tail` / `exec.kill` / `exec.stat` | `client_exec_*` (job model) |
 
-**Parität ist der Contract:** Name, `paramsSchema`, Antwortform und
-Fehlerbild (inkl. `denyReason`) entsprechen dem Foot-CLI; Abweichungen sind
-ein Spec-Bug. `ToolSpec.allowedProfiles` ist `["desktop"]`. Der Brain
-dispatcht über die generischen `file_*`/`exec_*`-Wrapper
-([work-target](work-target.md)) auf die `client_*`-Namen — ob dahinter eine
-Foot oder die Desktop-App steht, ist dem Dispatcher egal.
+**Parity is the contract:** name, `paramsSchema`, response form and
+error picture (incl. `denyReason`) correspond to the foot CLI; deviations are
+a spec bug. `ToolSpec.allowedProfiles` is `["desktop"]`. The brain
+dispatches via the generic `file_*`/`exec_*` wrappers
+([work-target](work-target.md)) to the `client_*` names — whether behind it there is a
+foot or the desktop app does not matter to the dispatcher.
 
-### 4.2 Exec-Job-Modell
+### 4.2 Exec job model
 
-Brain-seitig blockiert `client-tool-invoke` maximal 30 s. Deshalb gilt
-dieselbe Form wie in der Foot: `exec.run` startet den Prozess und kehrt
-sofort mit einer `jobId` zurück; `status`/`tail`/`kill`/`stat` adressieren
-den Job. Jobs leben pro Account im Main-Process; App-Ende killt laufende
-Jobs (`will-quit` → `killAll` — keine Shell-Orphans).
+On the brain side `client-tool-invoke` blocks at most 30 s. Therefore the
+same form applies as in the foot: `exec.run` starts the process and returns
+immediately with a `jobId`; `status`/`tail`/`kill`/`stat` address
+the job. Jobs live per account in the main process; app end kills running
+jobs (`will-quit` → `killAll` — no shell orphans).
 
-## 5. Sandbox & Permissions
+## 5. Sandbox & permissions
 
-**Verhaltens-Spec: [foot-sandbox](foot-sandbox.md), vollständig.** Matching
-(Glob für Pfade, Regex für Commands), Pfad-Kanonisierung mit Symlink- und
-`..`-Auflösung, Default-Deny-Floor (`~/.ssh|aws|gnupg|vancetope`), delete
-als eigene Domäne, exakte „always"-Regeln — identisch. Deltas:
+**Behavior spec: [foot-sandbox](foot-sandbox.md), in full.** Matching
+(glob for paths, regex for commands), path canonicalization with symlink and
+`..` resolution, default-deny floor (`~/.ssh|aws|gnupg|vancetope`), delete
+as its own domain, exact "always" rules — identical. Deltas:
 
-| Aspekt | Foot-CLI | Desktop-App |
+| Aspect | Foot CLI | Desktop app |
 |---|---|---|
-| Policy-Datei | `~/.vancetope/permissions.yaml` (eine pro Maschine) | **pro Account**: `<userData>/tools/<accountId>/permissions.yaml` — Schema identisch, Ablage nicht geteilt |
-| CWD für relative Pfade/Globs | `--workdir` | Workdir des Accounts (§9) |
-| `ASK`-Oberfläche | REPL-Menü, 25 s | nativer Electron-Dialog, 25 s, Timeout → `DENY`; nicht darstellbar → sofort `DENY`; eine Rückfrage gleichzeitig (Mutex) |
-| „always" | schreibt Regel + Reload | identisch — in die per-Account-Datei des fragenden Accounts |
-| Regel-Verwaltung | Datei von Hand | **in der Account-Verwaltung** (Shell): Regelliste mit Widerruf pro Regel, Regel hinzufügen (Glob/Regex), Reset auf die leere Policy (§5.1) |
-| Abschalten | `--no-sandbox` | UI-Schalter in der Account-Verwaltung (§5.1), Zwei-Klick-Bestätigung + Warnbanner; `sandbox: false` weiterhin direkt im Config-File möglich |
+| Policy file | `~/.vancetope/permissions.yaml` (one per machine) | **per account**: `<userData>/tools/<accountId>/permissions.yaml` — schema identical, storage not shared |
+| CWD for relative paths/globs | `--workdir` | workdir of the account (§9) |
+| `ASK` surface | REPL menu, 25 s | native Electron dialog, 25 s, timeout → `DENY`; not displayable → immediately `DENY`; one prompt at a time (mutex) |
+| "always" | writes rule + reload | identical — into the per-account file of the asking account |
+| Rule management | file by hand | **in the account management** (shell): rule list with revocation per rule, add a rule (glob/regex), reset to the empty policy (§5.1) |
+| Switching off | `--no-sandbox` | UI switch in the account management (§5.1), two-click confirmation + warning banner; `sandbox: false` still possible directly in the config file |
 
-### 5.1 Regel-Verwaltung im Shell (implementiert)
+### 5.1 Rule management in the shell (implemented)
 
-Die Account-Verwaltung (Edit-Account-Ansicht, Desktop-gated) zeigt die Policy
-des Accounts strukturiert (paths/commands/delete × allow/deny), erlaubt das
-**Widerrufen einzelner Regeln** (inkl. „Allow always") über `desktop-shell:policy:*`
-und das **Zurücksetzen** auf die leere Policy (alles fragt wieder). Der
-Default-Deny-Floor ist nur lesbar sichtbar, nicht entfernbbar. Kanäle sind
-Shell-only — die Account-WebView erreicht die Policy-Verwaltung nie.
+The account management (edit-account view, desktop-gated) shows the policy
+of the account in a structured way (paths/commands/delete × allow/deny), allows
+**revoking individual rules** (incl. "allow always") via `desktop-shell:policy:*`
+and **resetting** to the empty policy (everything asks again). The
+default-deny floor is visible read-only, not removable. Channels are
+shell-only — the account WebView never reaches the policy management.
 
-**Master-Schalter:** „Disable sandbox" pro Account in derselben Sektion —
-erster Klick armiert (auto-Entschärfung nach 5 s), zweiter bestätigt; aus =
-das Gate lässt alles ohne Rückfrage zu, **inklusive des Deny-Floors**
-(foot-sandbox §2). Während der Abschaltung bleibt ein rotes Warnbanner
-sichtbar; der Client-Context meldet `sandboxEnabled: false`, damit der
-Environment-Block des Agenten ehrlich bleibt.
+**Master switch:** "Disable sandbox" per account in the same section —
+the first click arms (auto-disarm after 5 s), the second confirms; off =
+the gate lets everything through without asking, **including the deny floor**
+(foot-sandbox §2). While it is switched off a red warning banner stays
+visible; the client context reports `sandboxEnabled: false` so that the
+environment block of the agent stays honest.
 
-**Confinement** (`confineToWorkdir`, Default aus): Pfade außerhalb des
-Account-Workdir werden auf **DENY** gestellt statt ASK — das Workdir wird zur
-sichtbaren Grenze des Agenten. Explizite Regeln gewinnen auch außerhalb
-(deny bleibt deny, ein explizites Allow greift), Commands sind nicht
-confinement-fähig (ihre Regeln sind ohnehin separat), die delete-Domäne
-folgt dem Confinement. Der Check ist ein kanonischer Präfixvergleich
-(realpath-Form des Workdir) in der Policy-Auswertung; ein Schalter in der
-Account-Verwaltung (`desktop-shell:confine:*`).
+**Confinement** (`confineToWorkdir`, default off): paths outside the
+account workdir are set to **DENY** instead of ASK — the workdir becomes the
+visible boundary of the agent. Explicit rules also win outside
+(deny stays deny, an explicit allow applies), commands are not
+confinement-capable (their rules are separate anyway), the delete domain
+follows the confinement. The check is a canonical prefix comparison
+(realpath form of the workdir) in the policy evaluation; a switch in the
+account management (`desktop-shell:confine:*`).
 
-**Warum per-Account statt der zentralen Foot-Datei:** Ein Facelift-Account
-kann ein anderes Vertrauensniveau haben als der nächste (fremder Mandant vs.
-der eigene), und relative Globs (`./**`) lösen gegen das per-Account-Workdir
-— in einer geteilten Datei würden dieselben Regeln pro Account etwas anderes
-bedeuten. Die Foot-Datei bleibt unberührt.
+**Why per account instead of the central foot file:** one facelift account
+can have a different trust level than the next (foreign tenant vs.
+one's own), and relative globs (`./**`) resolve against the per-account workdir
+— in a shared file the same rules would mean something different per account. The foot file stays untouched.
 
-Der Ask-Dialog nennt Werkzeug, Subjekt (Pfad/Command) und Account — der
-User sieht, *wessen* Session fragt (v1 zeigt die Account-ID als Label).
+The ask dialog names tool, subject (path/command) and account — the
+user sees *whose* session asks (v1 shows the account ID as a label).
 
-## 6. Freigabe + Shell-Button
+## 6. Approval + shell button
 
-Die Funktion ist **per Default aus** (fail-safe), pro Account freigegeben.
-Zwei Gates, beide müssen grün sein, sonst werden die Familien nicht
-registriert:
+The function is **off by default** (fail-safe), approved per account.
+Two gates, both must be green, otherwise the families are not
+registered:
 
-1. **Capability-Gate** — `'vanceDesktopTools' in window`.
-2. **Freigabe-Gate** — lokal in der Desktop-App, pro Account.
+1. **Capability gate** — `'vanceDesktopTools' in window`.
+2. **Approval gate** — local in the desktop app, per account.
 
-**Ablage: Client, nicht Brain-Setting.** Die Capability existiert
-ausschließlich auf dieser Maschine — der Server könnte ein Setting nicht
-durchsetzen, er sähe nur, was der Client registriert. Die Freigabe ist
-dieselbe Kategorie wie Sandbox-Policy und Workdir: eine **Eigenschaft des
-Clients pro Account** (ein Facelift-Account = ein Brain-Login, also dieselbe
-Granularität wie ein per-User-Setting, nur lokal entschieden und lokal
-durchsetzbar; sie reist nicht auf andere Maschinen). Ablage:
-`<userData>/tools/tools-config.json`, keyed by `accountId`, Felder
-`toolsEnabled` (Default `false`) und `workdir`.
+**Storage: client, not brain setting.** The capability exists
+exclusively on this machine — the server could not enforce a setting,
+it would see only what the client registers. The approval is
+the same category as sandbox policy and workdir: a **property of the
+client per account** (a facelift account = a brain login, so the same
+granularity as a per-user setting, only decided locally and locally
+enforceable; it does not travel to other machines). Storage:
+`<userData>/tools/tools-config.json`, keyed by `accountId`, fields
+`toolsEnabled` (default `false`) and `workdir`.
 
-Gelesen wird die Freigabe beim **Session-Bind/WS-Open** (dem Moment, in dem
-`client-tool-register` geht) — ein Toggle wirkt ab der nächsten Bindung. Die
-Freigabe schaltet nur die Registrierung frei; was der Agent im Einzelfall
-darf, entscheidet weiterhin allein das Gate (§5).
+The approval is read at **session bind/WS open** (the moment at which
+`client-tool-register` goes) — a toggle takes effect from the next binding. The
+approval only releases the registration; what the agent may do in the individual case
+is still decided solely by the gate (§5).
 
-### 6.1 Button im Shell-Renderer (doppelfunktional)
+### 6.1 Button in the shell renderer (dual-function)
 
-Der Schalter sitzt in der **Shell-Topbar** (facelift-bridge, neben Home),
-nicht in der gehosteten Web-UI. Begründung: **Ownership folgt Enforcement**
-— die Freigabe schaltet eine Main-Process-Capability, ihr Schalter gehört in
-die Client-UI; konstante Sichtbarkeit auf jeder Route; Mobile rendert ihn nie
-(`isDesktop()`-Gated).
+The switch sits in the **shell topbar** (facelift-bridge, next to home),
+not in the hosted web UI. Rationale: **ownership follows enforcement**
+— the approval switches a main-process capability, its switch belongs in
+the client UI; constant visibility on every route; mobile never renders it
+(`isDesktop()`-gated).
 
-- **Hintergrundfarbe = Zustand:** blau = an, grau = aus. Klick toggelt die
-  Freigabe des **aktiven Accounts** — Schreibpfad **nur** über die
-  Shell-Preload-API (`faceliftDesktop.toolsEnabledGet/Set({accountId})` auf
-  den `desktop-shell:*`-Kanälen). Die Account-WebView-Bridge ist
-  **read-only** (`toolsEnabled.get()`): Remote-Content kann die Freigabe
-  honorieren, nie umlegen.
-- **Icon-Farbe = Aktivität:** Der Main zählt In-Flight-Invokes pro Account
-  und pusht 0↔n-Übergänge als `desktop-shell:activity`-Event
-  (`{accountId, active}`) an den Shell. Idle: weiß (an) bzw. grau (aus);
-  aktiv: **rot + pulsierend**, Tooltip „Agent is working on your machine…".
-- **Kein Kill-Switch in v1** — ein laufender Turn endet normal; Stoppen über
-  die bestehende Stop-/Force-Stop-Surface (session-lifecycle).
+- **Background color = state:** blue = on, gray = off. A click toggles the
+  approval of the **active account** — write path **only** via the
+  shell preload API (`faceliftDesktop.toolsEnabledGet/Set({accountId})` on
+  the `desktop-shell:*` channels). The account WebView bridge is
+  **read-only** (`toolsEnabled.get()`): remote content can
+  honor the approval, never flip it.
+- **Icon color = activity:** the main counts in-flight invokes per account
+  and pushes 0↔n transitions as a `desktop-shell:activity` event
+  (`{accountId, active}`) to the shell. Idle: white (on) or gray (off);
+  active: **red + pulsing**, tooltip "Agent is working on your machine…".
+- **No kill switch in v1** — a running turn ends normally; stopping via
+  the existing stop/force-stop surface (session-lifecycle).
 
-**Web-UI-Folge:** Die Web-UI (`vance-face`) hat **keinen** Schalter und
-keine Aktivitätsanzeige. Der `DesktopAgentToolService` bleibt — er fragt die
-Freigabe über die Bridge ab und entscheidet die Registrierung am Bind.
+**Web UI consequence:** the web UI (`vance-face`) has **no** switch and
+no activity display. The `DesktopAgentToolService` stays — it asks for the
+approval via the bridge and decides the registration at bind.
 
-## 7. Client-Context über Query-Parameter
+## 7. Client context via query parameter
 
-Browser-WS kann keine Custom-Header; die Desktop-App liefert den
-`ClientContext` (os/arch/shell/cwd/sandboxEnabled/timezone, Werte aus
-`getContext()`) als **Query-Parameter `clientContext`** an der WS-URL:
-`?profile=desktop&clientContext=<urlencoded JSON>`. Server parst ihn
-generisch wie den Foot-Header (`handshake-final`; fehlt/kaputt → ignoriert,
-bricht nie). Spoofbar und harmlos: Der Context trägt keine Autorität — wer
-`windows` fälscht, sabotiert nur sich selbst. Der Header bleibt parallel
-bestehen (foot ändert nichts); Details
+Browser WS cannot send custom headers; the desktop app delivers the
+`ClientContext` (os/arch/shell/cwd/sandboxEnabled/timezone, values from
+`getContext()`) as **query parameter `clientContext`** on the WS URL:
+`?profile=desktop&clientContext=<urlencoded JSON>`. The server parses it
+generically like the foot header (`handshake-final`; missing/broken → ignored,
+never breaks). Spoofable and harmless: the context carries no authority — whoever
+forges `windows` only sabotages themselves. The header stays in parallel
+(foot changes nothing); details
 [websocket-protocol](websocket-protocol.md) §Handshake.
 
-## 8. Isolation (Multi-Account)
+## 8. Isolation (multi-account)
 
-1. **Bridge-Instanz pro Account-WebView** — der Main kennt die Herkunft
-   jeder `invoke`; Account A kann nie im Namen von B auslösen.
-2. **Client-Config pro Account** — Policy inkl. `sandbox`-Flag und Freigabe
-   je Account; ein Account kann die Tools abschalten, ohne andere zu
-   berühren.
-3. **Workdir pro Account** als CWD — relative Pfade/Globs eines Accounts
-   lösen nie im Baum eines anderen auf.
-4. **Der Ask-Dialog nennt den Account** — die Freigabe gehört dem fragenden
-   Account, nicht „der App".
+1. **Bridge instance per account WebView** — the main knows the origin
+   of every `invoke`; account A can never trigger on behalf of B.
+2. **Client config per account** — policy incl. `sandbox` flag and approval
+   per account; one account can switch the tools off without touching
+   others.
+3. **Workdir per account** as CWD — relative paths/globs of one account
+   never resolve in the tree of another.
+4. **The ask dialog names the account** — the approval belongs to the asking
+   account, not "the app".
 
-Keine Prozess-Ebenen-Isolation in v1: Alle Ops laufen im Main-Process unter
-der User-Identität, identisch zur Foot. Die Grenze ist die Policy.
+No process-level isolation in v1: all ops run in the main process under
+the user identity, identical to the foot. The boundary is the policy.
 
-**Storage-Semantik der Face in der App:** Der Account-WebView ist der
-„Tab" — er stirbt mit der App, die persistente Partition (localStorage)
-überlebt. Was im Browser in `sessionStorage` liegt (pro Tab), verliert
-in der App jeden App-Neustart, während localStorage weiterlebt — die
-umgekehrte Asymmetrie zum Browser-Tab, der tagelang lebt bzw. samt
-sessionStorage wiederhergestellt wird. Die Face wählt den Träger daher
-nach Bridge-Präsenz (`getDesktopTools()`): das
-Projekt-Gedächtnis (`lastProject`) liegt in der App in localStorage
-(ein WebView pro Account = genau ein „Tab"; Restart-Verlust wäre das
-Einzige, was die App vergisst). Bewusst NICHT umgezogen: age-Schlüssel
-(`ageKeyStore` — sterben mit dem WebView, das ist das
-Sicherheitsdesign) und rein kosmetische Zustände (Panel-Tab,
-View/Edit-Reset beim Restart ist safe-by-default).
+**Storage semantics of the face in the app:** the account WebView is the
+"tab" — it dies with the app, the persistent partition (localStorage)
+survives. What lies in `sessionStorage` in the browser (per tab) loses
+every app restart in the app, while localStorage lives on — the
+reverse asymmetry to the browser tab, which lives for days or is restored together with
+sessionStorage. The face therefore chooses the carrier
+by bridge presence (`getDesktopTools()`): the
+project memory (`lastProject`) lies in localStorage in the app
+(one WebView per account = exactly one "tab"; restart loss would be the
+only thing the app forgets). Deliberately NOT moved: age keys
+(`ageKeyStore` — die with the WebView, that is the
+security design) and purely cosmetic states (panel tab,
+view/edit reset on restart is safe by default).
 
 ## 9. Workdir
 
-Ein Workdir pro Account, persistiert in der Desktop-Config, Default `~`
-(bewusst breit — das Gate fängt ab). Relative Pfad-Parameter und relative
-Policy-Globs lösen dagegen auf. **Kein per-Projekt-Workdir in v1** — ein
-Account, ein Workdir, wie foot eine JVM, ein Workdir.
+One workdir per account, persisted in the desktop config, default `~`
+(deliberately broad — the gate catches). Relative path parameters and relative
+policy globs resolve against it. **No per-project workdir in v1** — one
+account, one workdir, as foot has one JVM, one workdir.
 
-**Konfiguration in der Account-Verwaltung** (Shell, Edit-Account-Ansicht):
-Anzeige des aktuellen Workdir + nativer Verzeichnis-Dialog („Choose…",
-`workdirPick`/`workdirSet` über die Shell-Preload-Bridge auf
-`desktop-shell:workdir:*`) + Confinement-Schalter (§5.1). Der Main validiert (nicht-leerer absoluter Pfad);
-Änderungen greifen mit dem **nächsten Invoke** (die Config wird pro
-Operation gelesen), der `clientContext.cwd` mit dem **nächsten Bind**. Die
-Account-WebView erreicht die Konfiguration nie — gleiche Trust-Grenze wie
-bei der Freigabe (§6).
+**Configuration in the account management** (shell, edit-account view):
+display of the current workdir + native directory dialog ("Choose…",
+`workdirPick`/`workdirSet` via the shell preload bridge on
+`desktop-shell:workdir:*`) + confinement switch (§5.1). The main validates (non-empty absolute path);
+changes take effect with the **next invoke** (the config is read per
+operation), the `clientContext.cwd` with the **next bind**. The
+account WebView never reaches the configuration — the same trust boundary as
+for the approval (§6).
 
-## 10. Bedrohungsmodell (Kurzfassung)
+## 10. Threat model (short version)
 
-| Risiko | Gegenmittel |
+| Risk | Countermeasure |
 |---|---|
-| Kompromittiertes Face-Deployment (Hauptbedrohung) | Default-off-Freigabe, Capability-Gate, Main-Gate, Default-Deny-Floor, ASK mit Account-Kontext |
-| XSS im Renderer | Renderer fördert nur, entscheidet nie (§2); Dialog nativ |
-| Clipboard-Lesen durch Remote-Content (`clipboard-read` wird der WebView ohne Prompt gewährt — SheetView-Paste braucht es; Copy-Buttons brauchen `clipboard-sanitized-write`) | bewusster Tradeoff: ein kompromittiertes Face-Deployment könnte die Zwischenablage lesen; ein OS-Prompt existiert in Electron dafür nicht. Abgrenzung: der Grant gilt genau den zwei Clipboard-Permissions, alles andere bleibt deny-by-default |
-| UA-/Profile-/Context-Spoofing | Ohne Bridge kein Tool, ohne Gate kein Exec; falscher Context sabotiert den Spoofenden |
-| Zu weite Policy (`allow: ["~/**"]`) | User-Entscheidung wie bei foot; Default-Deny-Floor |
-| Version-Skew Face ↔ App | Contract = Op-Namen + Params; Paritätspflicht (§4.1) |
-| App-Ende mitten im exec-Job | `will-quit` killt Jobs (§4.2) |
+| Compromised face deployment (main threat) | Default-off approval, capability gate, main gate, default-deny floor, ASK with account context |
+| XSS in the renderer | The renderer only requests, never decides (§2); dialog native |
+| Clipboard reading by remote content (`clipboard-read` is granted to the WebView without a prompt — SheetView paste needs it; copy buttons need `clipboard-sanitized-write`) | deliberate trade-off: a compromised face deployment could read the clipboard; an OS prompt does not exist in Electron for that. Delineation: the grant applies to exactly the two clipboard permissions, everything else stays deny-by-default |
+| UA/profile/context spoofing | Without a bridge no tool, without a gate no exec; a false context sabotages the spoofer |
+| Too broad a policy (`allow: ["~/**"]`) | User decision as with foot; default-deny floor |
+| Version skew face ↔ app | Contract = op names + params; parity obligation (§4.1) |
+| App end in the middle of an exec job | `will-quit` kills jobs (§4.2) |
 
-## 11. Bewusste v1-Lücken
+## 11. Deliberate v1 gaps
 
-- **Kein `EXEC_FINISHED`-Push** — es gibt keinen Client→Brain-Push-Kanal für
-  Job-Enden; der Agent pollt `exec.status` (Beendigung eines laufenden Turns
-  ist damit möglich, nur nicht event-getrieben).
-- **Ask-Dialog zeigt die Account-ID** als Label, nicht den Display-Namen.
+- **No `EXEC_FINISHED` push** — there is no client→brain push channel for
+  job ends; the agent polls `exec.status` (ending a running turn
+  is thereby possible, just not event-driven).
+- **The ask dialog shows the account ID** as a label, not the display name.
 
-## 12. Tool Packs (MCP-Durchreichung)
+## 12. Tool packs (MCP pass-through)
 
-> Implementiert: Stufe 1 (stdio), 2026-10-09. Planungshistorie:
-> `planning/archive/desktop-tool-packs.md` — dort auch die Ausbaustufen
-> (HTTP-Transport, REST-Packs, Verwaltungs-UI, Foot-Migration auf die
-> gemeinsame Datei).
+> Implemented: stage 1 (stdio), 2026-10-09. Planning history:
+> `planning/archive/desktop-tool-packs.md` — there also the expansion stages
+> (HTTP transport, REST packs, management UI, foot migration to the
+> shared file).
 
-Die Desktop-App ist ein **zweiter Pack-Host** neben der Foot: Sie startet
-MCP-Server lokal und reicht deren Tools als Client-Tools durch — dieselbe
-Maschinenrolle wie die Foot (foot-tool-packs.md), dieselben
-Nutzerverträge, anderes Format (eine `mcp.json` statt Pack-Einzel-Dateien)
-und andere Runtime (TypeScript-Client `@modelcontextprotocol/sdk`).
+The desktop app is a **second pack host** next to the foot: it starts
+MCP servers locally and passes their tools through as client tools — the same
+machine role as the foot (foot-tool-packs.md), the same
+user contracts, a different format (one `mcp.json` instead of single pack files)
+and a different runtime (TypeScript client `@modelcontextprotocol/sdk`).
 
-**Konfiguration — eine Datei, alle Clients (gestuft):**
+**Configuration — one file, all clients (tiered):**
 
-| Ebene | Datei | Vertrauen |
+| Level | File | Trust |
 |---|---|---|
-| global | `~/.vancetope/mcp.json` | Nutzer-eigene Datei — fragt nie |
-| projekt | `<workdir>/.vancetope/mcp.json` | kommt mit dem Workdir (Repo!) — **Trust-Dialog**: once / always for this workdir / no; 25 s Timeout = Ablehnung; „always" matcht Name+Command und landet in `<userData>/tools/<accountId>/trusted-packs.yaml` (nie im Workdir) |
+| global | `~/.vancetope/mcp.json` | the user's own file — never asks |
+| project | `<workdir>/.vancetope/mcp.json` | comes with the workdir (repo!) — **trust dialog**: once / always for this workdir / no; 25 s timeout = refusal; "always" matches name+command and lands in `<userData>/tools/<accountId>/trusted-packs.yaml` (never in the workdir) |
 
-Format: `mcpServers`-Map; Key = Pack-Name; Felder `command` (stdio),
-`labels`, `enabled`, `disabledSubTools`. Merge: Union über den Namen,
-Projekt gewinnt. Auswahl (welche Packs aktiv sind) separat in
-`<workdir>/.vancetope/config.yaml` (`toolPacks:`-Block, wie foot-tool-packs
-§3: `enabled`/`packs`/`disabledPacks`, exakte Namen, jedes Feld optional).
+Format: `mcpServers` map; key = pack name; fields `command` (stdio),
+`labels`, `enabled`, `disabledSubTools`. Merge: union over the name,
+project wins. Selection (which packs are active) separately in
+`<workdir>/.vancetope/config.yaml` (`toolPacks:` block, like foot-tool-packs
+§3: `enabled`/`packs`/`disabledPacks`, exact names, every field optional).
 
-**Tool-Oberfläche:** `<pack>__<subtool>` (Budget-Familie = Pack-Name),
-Labels = Pack-Labels + automatisch `mcp`, `mcp:<pack>`, `side-effect` —
-bestehende `@label`-Recipes greifen unverändert. Registrierung mit den
-Agent-Tools in einem `client-tool-register` (`source: "desktop"`,
+**Tool surface:** `<pack>__<subtool>` (budget family = pack name),
+labels = pack labels + automatically `mcp`, `mcp:<pack>`, `side-effect` —
+existing `@label` recipes apply unchanged. Registration with the
+agent tools in one `client-tool-register` (`source: "desktop"`,
 `allowedProfiles: ["desktop"]`, `deferred: true`).
 
-**Invocation:** `pack_invoke {pack, tool, args}` — **v1 ungated** (foot-
-Parität: das Laden des Packs ist die Zustimmung; das Trust-Gate deckt das
-Materialisieren). Der Brain-Invocation-Timeout (30 s) gilt unverändert.
+**Invocation:** `pack_invoke {pack, tool, args}` — **v1 ungated** (foot
+parity: loading the pack is the consent; the trust gate covers
+materializing). The brain invocation timeout (30 s) applies unchanged.
 
-**Lifecycle:** Materialisierung pro Account (Server-Start, `initialize` +
-`tools/list`) lazy beim ersten Zugriff; **„Reload tool packs"** in der
-Account-Verwaltung verwirft den Cache und verbindet neu (mcp.json-Edits
-ohne App-Neustart). App-Ende killt die Server-Prozesse (`killAll`, wie
-Exec-Jobs).
+**Lifecycle:** materialization per account (server start, `initialize` +
+`tools/list`) lazily on first access; **"Reload tool packs"** in the
+account management discards the cache and reconnects (mcp.json edits
+without an app restart). App end kills the server processes (`killAll`, like
+exec jobs).
 
-**Fehlschläge sind sichtbar:** `packs.list()` liefert `{tools, errors}`;
-das Tool-Inventar (insights) und der Reload-Status zeigen pro Pack die
-Fehlerursache (z.B. `spawn npx ENOENT`).
+**Failures are visible:** `packs.list()` returns `{tools, errors}`;
+the tool inventory (insights) and the reload status show per pack the
+error cause (e.g. `spawn npx ENOENT`).
 
-**Pack-Home pro Projekt (2026-10-12):** Pack-Prozesse laufen mit einem
-HOME, das zum **aktuell in der Face selektierten Projekt** passt — die
-Face reportet bei jeder effektiven Auswahl-Änderung
-(`rememberProject`-Hook, Bridge-Member `packs.setProject`, optional für
-Alt-Builds) `tenant + project`; der Main löst auf:
-`packHomeByProject["tenant/project"] ?? packHome ?? echtes Home` und
-respawnt die Server **nur bei echter Home-Änderung** (Projektwechsel ohne
-eigenen Eintrag ist gratis). Spawn: `HOME` + `cwd` auf das Projekt-Home,
-aber `npm_config_cache`/`XDG_CACHE_HOME` auf die echte User-Cache-Dirs
-gepinnt — sonst lädt `npx` pro Projekt neu herunter. Config client-owned
-in `tools-config.json` (`packHome`, `packHomeByProject`), UI im
-EditAccount; Toggle-Tooltip im Shell zeigt Projekt + effektives Home.
-Ein verwaistes/defektes Home-Dir wird vor dem Spawn rekursiv angelegt
-(gelöschte Dirs erzeugen sonst einen irreführenden
-`spawn <cmd> ENOENT`). Das Home ist client-privat, nicht geheim: der
-Agent sieht es über `client_file_list`-Ergebnisse ohnehin; es wird
-nicht aktiv versteckt und nicht extra in `clientContext` gemeldet.
+**Pack home per project (2026-10-12):** pack processes run with a
+HOME that matches the **project currently selected in the face** — the
+face reports `tenant + project` at every effective selection change
+(`rememberProject` hook, bridge member `packs.setProject`, optional for
+old builds); the main resolves:
+`packHomeByProject["tenant/project"] ?? packHome ?? real home` and
+respawns the servers **only on a real home change** (a project switch without
+an entry of its own is free). Spawn: `HOME` + `cwd` on the project home,
+but `npm_config_cache`/`XDG_CACHE_HOME` pinned to the real user cache dirs
+— otherwise `npx` downloads anew per project. Config client-owned
+in `tools-config.json` (`packHome`, `packHomeByProject`), UI in
+EditAccount; the toggle tooltip in the shell shows project + effective home.
+An orphaned/broken home dir is created recursively before the spawn
+(deleted dirs would otherwise produce a misleading
+`spawn <cmd> ENOENT`). The home is client-private, not secret: the
+agent sees it via `client_file_list` results anyway; it is
+not actively hidden and not additionally reported in `clientContext`.
 
-**Pack-Credentials pro Account (2026-10-12):** Packs authentifizieren
-sich über Env-Variablen; die `mcp.json` **deklariert** nur Referenzen
-(`"env": {"JIRA_TOKEN": "${secret:envtest.token}"}` — Literale für
-harmlose Konfig erlaubt, Klartext-Tokens nie: die Datei kann geteilt sein
-oder im Repo liegen). Die **Werte** verwaltet der Endanwender per Klick in
-der App (EditAccount → „Pack credentials": eine Zeile pro Referenz mit
-Herkunfts-Pack und `set`/`missing`-Chip, Eingabe im Shell-Modal — der
-Wert geht nur Renderer→Main, kommt nie zurück). Ablage pro Account in
-`<userData>/tools/<accountId>/*.pack-secrets.yaml`, Werte
-**`safeStorage`-verschlüsselt** (macOS Keychain; ohne Keychain
-unlesbar); nur der Main-Process liest. Auflösung zur Spawn-Zeit; ein
-fehlendes Secret ist ein **sichtbarer Pack-Fehler mit Name** („waiting
-for credential ‚x' — set it in the app"), kein stiller 401 beim Call.
-Setzen/Löschen triggert Respawn (wie Pack-Home). Syntax-Familie bewusst
-wie die Foot (`${env:NAME}`) — `${secret:…}` = Client-Account-Store;
-`{{secret:…}}` (Brain-Syntax) bleibt tabu: PASSWORD-Settings gehen nie
-an Clients (settings-system.md).
+**Pack credentials per account (2026-10-12):** packs authenticate
+via env variables; the `mcp.json` **declares** only references
+(`"env": {"JIRA_TOKEN": "${secret:envtest.token}"}` — literals allowed for
+harmless config, plaintext tokens never: the file may be shared
+or lie in the repo). The **values** are managed by the end user by click in
+the app (EditAccount → "Pack credentials": one row per reference with
+origin pack and `set`/`missing` chip, input in the shell modal — the
+value goes only renderer→main, never comes back). Storage per account in
+`<userData>/tools/<accountId>/*.pack-secrets.yaml`, values
+**`safeStorage`-encrypted** (macOS Keychain; unreadable
+without keychain); only the main process reads. Resolution at spawn time; a
+missing secret is a **visible pack error with name** ("waiting
+for credential 'x' — set it in the app"), not a silent 401 on the call.
+Setting/deleting triggers a respawn (like pack home). The syntax family deliberately
+like the foot (`${env:NAME}`) — `${secret:…}` = client account store;
+`{{secret:…}}` (brain syntax) stays taboo: PASSWORD settings never go
+to clients (settings-system.md).
 
-**PATH-Vertrag (macOS):** Ein aus dem Finder gestartetes App erbt einen
-Minimal-PATH — der Main holt beim Start den Login-Shell-PATH (`zsh -l`,
-quotings beachten: die äußere `/bin/sh` expandiert `$PATH` ungequotet
-selbst), mit Fallback auf übliche Dev-Pfade. Sonst wären `npx`/Homebrew-
-Binaries für MCP-Spawns und `exec_run` unsichtbar.
+**PATH contract (macOS):** an app launched from the Finder inherits a
+minimal PATH — the main fetches the login-shell PATH at start (`zsh -l`,
+mind the quoting: the outer `/bin/sh` expands `$PATH` unquoted
+itself), with a fallback to common dev paths. Otherwise `npx`/Homebrew
+binaries would be invisible to MCP spawns and `exec_run`.
