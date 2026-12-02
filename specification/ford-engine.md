@@ -1,148 +1,148 @@
 # Vancetope — Ford Think Engine
 
-> **Ford** ist die vollwertige Single-LLM-Engine — der Field-Researcher des Guide. Schnelle Antwort, kein Schnickschnack, weiß wo sein Handtuch liegt: Er empfängt eine User-Message, ruft ein LLM (mit Tools, Memory-Zugriff, RAG/Knowledge-Graph), schreibt die Antwort in den Chat. **Keine Workflow-Eigenschaften** — kein Orchestrieren von Sub-Processes, kein Task-Baum, keine Phasen-Gates. Default-Worker für alle Orchestrator-Engines (Arthur/Marvin/Vogon/Zaphod) und zugleich direkt einsetzbar, wenn man keinen Workflow braucht.
-> Siehe auch: [arthur-engine](arthur-engine.md) (Framework-API, die Ford implementiert), [think-engines](think-engines.md) (Registry, Lifecycle)
+> **Ford** is the full-fledged single-LLM engine — the field researcher of the Guide. Quick answer, no frills, knows where his towel is: it receives a user message, calls an LLM (with tools, memory access, RAG/knowledge graph), writes the answer into the chat. **No workflow properties** — no orchestrating sub-processes, no task tree, no phase gates. The default worker for all orchestrator engines (Arthur/Marvin/Vogon/Zaphod) and at the same time directly usable when no workflow is needed.
+> See also: [arthur-engine](arthur-engine.md) (framework API that Ford implements), [think-engines](think-engines.md) (registry, lifecycle)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Ford ist die **Single-LLM-Engine** im Vancetope-Engine-Set: ein Turn = ein LLM-Call (mit Tool-Loop), keine Steuerung über mehrere Phasen oder Sub-Processes. Damit deckt sie zwei Rollen ab:
+Ford is the **single-LLM engine** in the Vancetope engine set: one turn = one LLM call (with tool loop), no control across several phases or sub-processes. It thereby covers two roles:
 
-- **Generalist-Worker** für die Orchestrator-Engines. Arthur, Marvin, Vogon und Zaphod spawnen Ford-Recipes (`analyze`, `quick-lookup`, `web-research`, `code-read`, `marvin-worker`, …) für die operativen Einzelaufgaben, die im jeweiligen Workflow anfallen.
-- **Direkter Top-Level-Chat** für Sessions, die keinen Workflow brauchen — kurze Recherchen, schnelle Auskünfte, Tool-getriebene Lookups. In diesen Fällen ist Ford die Session-Engine und kein Orchestrator dazwischen.
+- **Generalist worker** for the orchestrator engines. Arthur, Marvin, Vogon and Zaphod spawn Ford recipes (`analyze`, `quick-lookup`, `web-research`, `code-read`, `marvin-worker`, …) for the operative individual tasks arising in the respective workflow.
+- **Direct top-level chat** for sessions that need no workflow — short research, quick answers, tool-driven lookups. In these cases Ford is the session engine and no orchestrator sits in between.
 
-Historisch war Ford zusätzlich das **Walking Skeleton** für das Think-Engine-Framework: Registry-Discovery, Auto-Start bei Session-Create, Pending-Queue, Lane-Turn, `ThinkEngineContext`, LLM-Aufruf, `ChatApi`, WebSocket-Streaming, Suspend/Resume — alles wurde mit Ford zuerst End-to-End validiert. Diese Funktion bleibt als Nebeneffekt erhalten, ist aber nicht mehr der primäre Daseinsgrund.
-
----
-
-## 2. Was Ford NICHT kann (bewusst)
-
-Ford hat **keine Workflow-Eigenschaften**. Was ein Turn nicht enthält:
-
-- **Keine Orchestrierung.** Ford steuert keine fremden Processes und führt keinen Workflow. Ein einzelner Sub-Worker für eine Teilaufgabe ist über `process_spawn` erlaubt (Teil der Engine-Baseline) — die Koordination mehrerer Worker ist aber Arthur's Job (oder eines der anderen Orchestratoren), die ihrerseits Ford spawnen.
-- **Kein Task-Baum.** Keine `Node`-Persistenz, keine Planung, keine Sub-Tasks. Marvin macht das.
-- **Keine Phasen / Gates / Checkpoints.** Kein deterministischer Multi-Step-Ablauf. Vogon macht das.
-- **Keine Multi-Head-Konsultation.** Keine parallelen Personas auf derselben Frage. Zaphod macht das.
-- **Keine Foreground-/Background-Logik auf Session-Ebene.** Wenn Ford Top-Level ist, ist er der einzige Process der Session.
-
-> Memory-Zugriff (RAG, Knowledge-Graph, Projekt-Dokumente) und Tools sind **erlaubt** und werden über Recipe konfiguriert — Ford ist kein "dummer" LLM-Wrapper mehr. Was ihn von Arthur unterscheidet, ist die Abwesenheit von Orchestrierung und persistenter Task-Struktur, nicht die Fähigkeit, externe Daten zu konsultieren.
+Historically Ford was in addition the **walking skeleton** for the think-engine framework: registry discovery, auto-start on session create, pending queue, lane turn, `ThinkEngineContext`, LLM call, `ChatApi`, WebSocket streaming, suspend/resume — everything was first validated end to end with Ford. This function remains as a side effect, but is no longer the primary reason for existing.
 
 ---
 
-## 3. Was Ford kann
+## 2. What Ford deliberately cannot do
 
-Ein Lane-Turn macht exakt das:
+Ford has **no workflow properties**. What a turn does not contain:
 
-1. `drainPending()` → die gesammelte Inbox wird **ein** Turn. `UserChatInput` landet in der Chat-History; `ProcessEvent`, `ToolResult` und `ExternalCommand` sind turn-lokal und gehen als `<process-event>`/`<tool-result>`/`<external-command>`-XML in den Prompt (ein von Ford gespawnter Sub-Worker meldet sich so zurück).
-2. START-Guards (Shooty), Skill-Trigger, aktive Skills.
-3. System-Prompt aus dem Recipe (Pebble, Dokument-Kaskade) plus Memory-Block, Tool-Hinweise, Skill-Sektion, Compaction-Summaries, Datum/Client-Env/Scratchpad, dann die aktive Chat-History.
-4. Memory-Compaction, wenn der Prompt das Kontextfenster zu füllen droht — danach Prompt-Neubau.
-5. **Tool-Loop** (§4a) mit Streaming: Text-Chunks per `CHAT_MESSAGE_STREAM_CHUNK` live zum Client.
-6. Nach dem Loop: Assistant-Message persistieren, History-Tags flushen, Reply über `emitReply` an Parent-Inbox und Session-Clients.
-7. Exit-Status nach Rolle (§4).
+- **No orchestration.** Ford controls no foreign processes and runs no workflow. A single sub-worker for a partial task is allowed via `process_spawn` (part of the engine baseline) — but coordinating several workers is Arthur's job (or one of the other orchestrators), which in turn spawn Ford.
+- **No task tree.** No `Node` persistence, no planning, no sub-tasks. Marvin does that.
+- **No phases / gates / checkpoints.** No deterministic multi-step flow. Vogon does that.
+- **No multi-head consultation.** No parallel personas on the same question. Zaphod does that.
+- **No foreground/background logic at session level.** If Ford is top-level, it is the only process of the session.
 
-Persistiert werden nur User-Input und finale Reply. Tool-Calls und -Ergebnisse leben nur im Turn — sie steuern **diesen** Turn, nicht den nächsten.
+> Memory access (RAG, knowledge graph, project documents) and tools are **allowed** and configured via recipe — Ford is no longer a "dumb" LLM wrapper. What distinguishes it from Arthur is the absence of orchestration and persistent task structure, not the ability to consult external data.
 
 ---
 
-## 4. Lifecycle-Verhalten im Detail
+## 3. What Ford can do
 
-| Methode | Verhalten |
+A lane turn does exactly this:
+
+1. `drainPending()` → the collected inbox becomes **one** turn. `UserChatInput` lands in the chat history; `ProcessEvent`, `ToolResult` and `ExternalCommand` are turn-local and go into the prompt as `<process-event>`/`<tool-result>`/`<external-command>` XML (a sub-worker spawned by Ford reports back this way).
+2. START guards (Shooty), skill triggers, active skills.
+3. System prompt from the recipe (Pebble, document cascade) plus memory block, tool hints, skill section, compaction summaries, date/client env/scratchpad, then the active chat history.
+4. Memory compaction if the prompt threatens to fill the context window — afterwards prompt rebuild.
+5. **Tool loop** (§4a) with streaming: text chunks live to the client via `CHAT_MESSAGE_STREAM_CHUNK`.
+6. After the loop: persist the assistant message, flush history tags, reply via `emitReply` to the parent inbox and session clients.
+7. Exit status by role (§4).
+
+Only user input and the final reply are persisted. Tool calls and results live only within the turn — they control **this** turn, not the next.
+
+---
+
+## 4. Lifecycle behavior in detail
+
+| Method | Behavior |
 |---------|-----------|
-| `start(process, ctx)` | Keine Begrüßung (ein mit `steerContent` gespawnter Worker drained seinen Auftrag sofort). Status → `idle`. Kein LLM-Call. |
-| `resume(process, ctx)` | Status → `idle`; die Queue weckt den nächsten Turn. |
-| `suspend(process, ctx)` | Keine Aufräumarbeit. Status → `suspended`. |
-| `steer` / `runTurn` | Kernroutine (§3). `runTurn` drained in einer Schleife; vor jedem Drain wird `haltRequested` geprüft (Pause-Vertrag: die Inbox bleibt für den Resume in der Queue). Nach einem Turn, der den Prozess geschlossen oder geparkt hat (Worker-Safety-Stop, ESC/`/pause`, CLOSED/PAUSED/SUSPENDED), endet die Schleife — Mid-Turn-Nachrichten feuern keinen weiteren Turn auf einem toten Prozess. |
-| `stop(process, ctx)` | Schließt den Prozess (`stopped`). |
+| `start(process, ctx)` | No greeting (a worker spawned with `steerContent` drains its task immediately). Status → `idle`. No LLM call. |
+| `resume(process, ctx)` | Status → `idle`; the queue wakes the next turn. |
+| `suspend(process, ctx)` | No cleanup work. Status → `suspended`. |
+| `steer` / `runTurn` | Core routine (§3). `runTurn` drains in a loop; before every drain `haltRequested` is checked (pause contract: the inbox stays in the queue for the resume). After a turn that has closed or parked the process (worker safety stop, ESC/`/pause`, CLOSED/PAUSED/SUSPENDED), the loop ends — mid-turn messages fire no further turn on a dead process. |
+| `stop(process, ctx)` | Closes the process (`stopped`). |
 
-Ford erreicht **nie** `done` (genauso wie Arthur). Ford hat **zwei Modi**, abgeleitet aus der Rolle — es gibt kein Modus-Flag:
+Ford **never** reaches `done` (just like Arthur). Ford has **two modes**, derived from the role — there is no mode flag:
 
-| Turn-Ende | **Worker** (Parent vorhanden) | **Chat** (Primary, kein Parent) |
+| Turn end | **Worker** (parent present) | **Chat** (primary, no parent) |
 |---|---|---|
-| Natural-Stop (Antwort) | Reply → `idle` (der Parent kann erneut steuern) | Reply → `idle` (bereit für die nächste Message) |
-| Safety-Stop (§4a) | Reply „⚠️ TASK FAILED — …" mit Grund + Teilarbeit → **terminal `incomplete`** (FAILED-ProcessEvent an den Parent) | Reply „⚠️ I stopped this turn because …" mit Grund + Teilarbeit → `blocked`; „continue" setzt fort |
-| ESC / `/pause` | keine Reply; Halt-Flag → `paused`, Status-Flip → bleibt wie gesetzt | gleich |
+| Natural stop (answer) | Reply → `idle` (the parent can steer again) | Reply → `idle` (ready for the next message) |
+| Safety stop (§4a) | Reply "⚠️ TASK FAILED — …" with reason + partial work → **terminal `incomplete`** (FAILED ProcessEvent to the parent) | Reply "⚠️ I stopped this turn because …" with reason + partial work → `blocked`; "continue" resumes |
+| ESC / `/pause` | no reply; halt flag → `paused`, status flip → stays as set | same |
 
-**`blocked` heißt „Hindernis", nicht „fertig".** Eine Antwort lässt Ford in beiden Modi `idle` (wie Frankie); `blocked` gibt es nur beim Chat-Safety-Stop. Orchestratoren lesen `blocked` als Frage: Magrathea mappt `RUNNING → BLOCKED` auf `needs_input` (→ `gate_task`), `RUNNING → IDLE` auf `success` — ein Ford-`agent_task` (gespawnt ohne Parent) liefert damit für eine Antwort `success` und nur für einen feststeckenden Agenten `needs_input`. (Bis 2026-10 parkte ein Primary-Ford auch nach einer Antwort `blocked`, jeder Magrathea-Ford-Schritt endete so als `needs_input`.)
+**`blocked` means "obstacle", not "done".** An answer leaves Ford `idle` in both modes (like Frankie); `blocked` exists only on the chat safety stop. Orchestrators read `blocked` as a question: Magrathea maps `RUNNING → BLOCKED` to `needs_input` (→ `gate_task`), `RUNNING → IDLE` to `success` — a Ford `agent_task` (spawned without a parent) thus delivers `success` for an answer and `needs_input` only for a stuck agent. (Until 2026-10 a primary Ford also parked `blocked` after an answer, every Magrathea Ford step ended as `needs_input` that way.)
 
-Warum der Worker **schließt** statt fortsetzbar zu parken: Ein `blocked` Worker ist für die Orchestratoren ein fragender Worker — Arthur leitet die nächste User-Message automatisch an ihn weiter (`activeDelegationWorkerId`), synchrone Treiber (Marvin `CALL_RECIPE`, Zaphod-Köpfe, `process_spawn wait=true`) lesen den Stop-Text als Ergebnis, und der Delegation-Watchdog räumt ihn nach Inaktivität als `stopped` ab. Ein Worker, der seine Aufgabe nicht schafft, meldet das daher eindeutig und endet; weitermachen heißt: frischer Worker mit engerem Scope. Im Chat-Modus ist der User selbst da — dort ist Fortsetzen der richtige Ausgang.
+Why the worker **closes** instead of parking resumably: a `blocked` worker is, for the orchestrators, a questioning worker — Arthur automatically forwards the next user message to it (`activeDelegationWorkerId`), synchronous drivers (Marvin `CALL_RECIPE`, Zaphod heads, `process_spawn wait=true`) read the stop text as the result, and the delegation watchdog cleans it up as `stopped` after inactivity. A worker that does not manage its task therefore reports that unambiguously and ends; continuing means: a fresh worker with narrower scope. In chat mode the user themselves is there — there continuing is the right exit.
 
-Ford ist `asyncSteer = false` — der Default. `process_steer` blockiert die aufrufende Lane bis Ford's Turn fertig ist und gibt den Reply als `newMessages` zurück. Genau das, was Arthur und andere Orchestratoren erwarten. Terminal-Kontrakt-Details: [structured-engine-output §3](structured-engine-output.md).
+Ford is `asyncSteer = false` — the default. `process_steer` blocks the calling lane until Ford's turn is finished and returns the reply as `newMessages`. Exactly what Arthur and other orchestrators expect. Terminal contract details: [structured-engine-output §3](structured-engine-output.md).
 
-### 4a. Tool-Loop und Safety-Nets
+### 4a. Tool loop and safety nets
 
-Der Turn endet per **Natural-Stop**: Solange das Modell Tool-Calls emittiert, werden sie ausgeführt und der Loop iteriert; die erste Assistant-Message **ohne** Tool-Call **ist** die Reply. Es gibt kein Pflicht-Terminal-Tool und **kein routinemäßiges Runden-Limit** — eine lange, gesunde Aufgabe läuft bis zu ihrem Natural-Stop.
+The turn ends by **natural stop**: as long as the model emits tool calls, they are executed and the loop iterates; the first assistant message **without** a tool call **is** the reply. There is no mandatory terminal tool and **no routine round limit** — a long, healthy task runs until its natural stop.
 
-Jede Runde prüft zuerst den **Interrupt** (Status SUSPENDED/PAUSED/CLOSED oder Halt-Flag) — vor dem nächsten LLM-Call, also prompt. Die Safety-Nets messen **Feststecken, nicht Volumen**; das Zeit-Netz ist der großzügige letzte Ausweg:
+Every round first checks the **interrupt** (status SUSPENDED/PAUSED/CLOSED or halt flag) — before the next LLM call, i.e. promptly. The safety nets measure **getting stuck, not volume**; the time net is the generous last resort:
 
-| Netz | Auslöser | Konfiguration |
+| Net | Trigger | Configuration |
 |---|---|---|
-| Idle-Stuck | derselbe Tool-Batch (Name + Argumente) N-mal hintereinander. Reine Status-Polls (`exec_status`, `client_exec_status`, `exec_status`) sind ausgenommen und werden stattdessen gedrosselt (wachsende Pause zwischen Polls, ESC-fähig) | `vance.engine-loop.idle-stuck-threshold` (Default 5, `0` = aus); `vance.engine-loop.poll-throttle-step-ms` / `poll-throttle-max-ms` |
-| Leere Antwort | weder Text noch Tool-Call — kein sauberer Stopp, sondern Collapse; ohne Netz endete der Turn ohne Reply und ein asynchroner Parent wartete ewig | — |
-| LLM-Fehler | Stream-Fehler / Retry-Budget erschöpft — auch ohne bisherigen Text gibt es einen Stop-Text (früher: Exception) | — |
-| Wallclock | pro **Turn** (nicht pro Prozess-Lebenszeit) | `vance.engine-loop.max-wallclock-minutes` (Default 60), pro Recipe `params.maxWallclockMinutes` |
-| Runden-Limit | **opt-in**: nur Recipes mit bewusst harter Grenze | `params.maxIterations` (fehlt/`0` = aus); gesetzt von `quick-lookup` (3), `council-member` (15), `feeds-digest` (8), Benjy-Doer (`maxToolCalls`) |
+| Idle-stuck | the same tool batch (name + arguments) N times in a row. Pure status polls (`exec_status`, `client_exec_status`, `exec_status`) are exempt and throttled instead (growing pause between polls, ESC-capable) | `vance.engine-loop.idle-stuck-threshold` (default 5, `0` = off); `vance.engine-loop.poll-throttle-step-ms` / `poll-throttle-max-ms` |
+| Empty answer | neither text nor tool call — no clean stop, but a collapse; without a net the turn ended without a reply and an asynchronous parent waited forever | — |
+| LLM error | stream error / retry budget exhausted — even without text so far there is a stop text (formerly: exception) | — |
+| Wallclock | per **turn** (not per process lifetime) | `vance.engine-loop.max-wallclock-minutes` (default 60), per recipe `params.maxWallclockMinutes` |
+| Round limit | **opt-in**: only recipes with a deliberately hard limit | `params.maxIterations` (missing/`0` = off); set by `quick-lookup` (3), `council-member` (15), `feeds-digest` (8), Benjy doer (`maxToolCalls`) |
 
-Jeder Safety-Stop trägt den **besten Freitext** der Runden als Teilarbeit heraus und hat immer einen nicht-leeren Stop-Text — die Reply ist für den Parent oft das einzige Signal (bei Working-WS-Parents ist das FAILED-Event unterdrückt).
+Every safety stop carries the **best free text** of the rounds out as partial work and always has a non-empty stop text — the reply is often the only signal for the parent (with working-WS parents the FAILED event is suppressed).
 
-Die Netze sind eine gemeinsame Komponente (`thinkengine/loop`: `ToolLoopSafetyNet`, `LoopLimits`, `SafetyStop`, Properties `vance.engine-loop.*`), die auch der Ford-adaptierte Wowbagger-Agent (Pool-Status-Polls `wowbagger_status` zusätzlich ausgenommen, gleiche Ausgänge wie Ford) und die Session-Identitäten über `AbstractEngineSessionLoop` (Hactar/Vogon/Marvin) nutzen — dort parkt ein Safety-Stop die Identität in **beiden** Formen fortsetzbar `blocked`, weil die Maschine (Run, Phasen, Baum) den Lebenszyklus besitzt, nicht der Agent-Turn. Frankie hat eigene, gleichartige Netze (`vance.frankie.*`); Nutrimat bleibt bewusst unabhängig.
+The nets are a shared component (`thinkengine/loop`: `ToolLoopSafetyNet`, `LoopLimits`, `SafetyStop`, properties `vance.engine-loop.*`), which is also used by the Ford-adapted Wowbagger agent (pool status polls `wowbagger_status` additionally exempt, same exits as Ford) and by the session identities via `AbstractEngineSessionLoop` (Hactar/Vogon/Marvin) — there a safety stop parks the identity in **both** forms resumably `blocked`, because the machine (run, phases, tree) owns the lifecycle, not the agent turn. Frankie has its own, similar nets (`vance.frankie.*`); Nutrimat deliberately stays independent.
 
-Optional (`params.validation: true`) korrigiert Ford einen verdächtig knappen Natural-Stop nach großen Tool-Ergebnissen bis zu zweimal (Data-Relay-Gap), bevor er akzeptiert wird.
-
----
-
-## 5. Heutige Rolle in der Architektur
-
-Ford hat zwei produktive Einsatzformen:
-
-**Als Worker für Orchestrator-Engines:**
-
-- **Arthur** → spawnt Ford-Recipes (`analyze`, `quick-lookup`, `web-research`, `code-read`) für operative User-Anfragen.
-- **Marvin** → spawnt `marvin-worker` (Engine: ford, mit JSON-Output-Schema im System-Prompt) für jeden WORKER-Knoten im Tree.
-- **Vogon** → spawnt Phase-spezifische Ford-Recipes (eines pro Phase).
-- **Zaphod** → spawnt Ford-Recipes pro Kopf (mit per-Kopf-Persona-Append).
-
-**Als Top-Level-Engine ohne Workflow:** Sessions, in denen kein Orchestrator, kein Task-Tree und keine Phasen gebraucht werden — typisch für schnelle Recherchen, Tool-getriebene Lookups und einfache Chat-Aufgaben mit Memory-/RAG-Kontext.
-
-Ford selbst weiß von keiner dieser Konstellationen — er macht einfach „eine Frage → eine Antwort" mit Tool-Loop und optionalem Memory-Kontext. Welche Tools erlaubt sind, welcher System-Prompt, welche Persona, welche Memory-Quellen — alles Recipe-Sache.
-
-**Tool-Fläche.** Ford teilt mit Frankie den Worker-Kern (`WorkerEngineTools.CORE` — das Manifest) und nimmt per Turn den Worker-Pool dazu: jedes Tool mit Label `worker` ist deferred erreichbar ([server-tools.md §15](server-tools.md)). Die Recipes `ford` und `default` setzen `params.toolPool: all`: dann ist jedes Tool deferred erreichbar, destruktive Operationen ausgenommen (§15.3). Die deferred Tools stehen namentlich im Prompt; ein per `tool_description` aktiviertes Tool ist in der nächsten Runde aufrufbar. Recipes ziehen Tools per `allowedToolsAdd` ins Manifest oder entfernen sie per `allowedToolsRemove`; `params.toolPool: false` hält einen Worker bewusst schlank (Zaphod-Heads und Magrathea-`agent_task` setzen es, weil sie Delegation entfernen).
+Optionally (`params.validation: true`) Ford corrects a suspiciously terse natural stop after large tool results up to twice (data-relay gap) before it is accepted.
 
 ---
 
-## 6. Was Ford als Test validiert
+## 5. Today's role in the architecture
 
-Wenn Ford in einer echten CLI-Session läuft, sind folgende Pfade bewiesen funktionsfähig:
+Ford has two productive forms of use:
 
-- [x] `ThinkEngineRegistry` findet Beans, indexiert nach `name()`.
-- [x] `SessionService.create(type=INTERACTIVE)` legt atomar Session + Process an.
-- [x] CLI verbindet per WebSocket, Handshake inkl. Client-Fingerprint.
-- [x] `process-steer`-Command landet atomar in `ThinkProcessDocument.pendingMessages`.
-- [x] Lane-Scheduler startet Turn → Status `running` → Engine-Steer → Status `ready`.
-- [x] `ThinkEngineContext` wird pro Turn frisch gebaut, alle Sub-APIs erreichbar.
-- [x] `AiChat`-Provider liefert funktionierenden Client (Settings-Kaskade, Trace-Logging).
-- [x] `ChatMessageService` schreibt/liest in MongoDB geordnet.
-- [x] `ClientEventPublisher.publish(CHAT_MESSAGE_STREAM_CHUNK)` landet live beim Client.
-- [x] Client-Disconnect → Session/Process `suspended`. Reconnect → resume.
+**As a worker for orchestrator engines:**
 
-Der Tool-Loop selbst ist doppelt abgesichert:
+- **Arthur** → spawns Ford recipes (`analyze`, `quick-lookup`, `web-research`, `code-read`) for operative user requests.
+- **Marvin** → spawns `marvin-worker` (engine: ford, with JSON output schema in the system prompt) for every WORKER node in the tree.
+- **Vogon** → spawns phase-specific Ford recipes (one per phase).
+- **Zaphod** → spawns Ford recipes per head (with per-head persona append).
 
-- `FordLoopTest` (vance-brain, Unit, scripted Streaming-Modell) — jedes Safety-Net in beiden Modi, Status-Poll-Ausnahme, Halt am Drain-Kopf, Drain-Abbruch nach Close; dazu ein 60-Runden-Turn ohne Cap.
-- `FordLoopLlmTest` (qa/ai-test, `@Tag("llm")`, echter Provider) — Chat-Turn mit Tool-Runde endet per Natural-Stop → `idle`; opt-in `maxIterations: 1` erzwingt den Safety-Stop: im Chat fortsetzbar `blocked` mit Stop-Text, als Arthur-Worker „⚠️ TASK FAILED" + `closed`/`incomplete`.
+**As a top-level engine without workflow:** sessions in which no orchestrator, no task tree and no phases are needed — typical for quick research, tool-driven lookups and simple chat tasks with memory/RAG context.
 
-Das ist die **Fundamentplatte**. Auf ihr stehen Arthur (Tools + Orchestrierung), Marvin (Tree-Runner), Vogon (Strategy), Zaphod (Multi-Head).
+Ford itself knows none of these constellations — it simply does "one question → one answer" with a tool loop and optional memory context. Which tools are allowed, which system prompt, which persona, which memory sources — all recipe matters.
+
+**Tool surface.** Ford shares the worker core with Frankie (`WorkerEngineTools.CORE` — the manifest) and takes the worker pool along per turn: every tool with label `worker` is reachable deferred ([server-tools.md §15](server-tools.md)). The recipes `ford` and `default` set `params.toolPool: all`: then every tool is reachable deferred, destructive operations excepted (§15.3). The deferred tools stand by name in the prompt; a tool activated via `tool_description` is callable in the next round. Recipes pull tools into the manifest via `allowedToolsAdd` or remove them via `allowedToolsRemove`; `params.toolPool: false` deliberately keeps a worker lean (Zaphod heads and Magrathea `agent_task` set it, because they remove delegation).
 
 ---
 
-## 7. Übergang zu Arthur (historisch)
+## 6. What Ford validates as a test
 
-Solange Arthur nicht fertig war, war **Ford der Default** für Interactive Sessions. Mit Arthur produktionsfähig wurde dieser Default umgestellt — Arthur übernimmt Sessions, die Orchestrierung brauchen. Ford bleibt aber sowohl als Worker-Engine im Pool **als auch** als Top-Level-Engine für Sessions ohne Workflow-Anspruch verfügbar (siehe §5).
+When Ford runs in a real CLI session, the following paths are proven functional:
+
+- [x] `ThinkEngineRegistry` finds beans, indexed by `name()`.
+- [x] `SessionService.create(type=INTERACTIVE)` creates session + process atomically.
+- [x] The CLI connects via WebSocket, handshake including client fingerprint.
+- [x] The `process-steer` command lands atomically in `ThinkProcessDocument.pendingMessages`.
+- [x] The lane scheduler starts the turn → status `running` → engine steer → status `ready`.
+- [x] `ThinkEngineContext` is built fresh per turn, all sub-APIs reachable.
+- [x] The `AiChat` provider delivers a functioning client (settings cascade, trace logging).
+- [x] `ChatMessageService` writes/reads in MongoDB in order.
+- [x] `ClientEventPublisher.publish(CHAT_MESSAGE_STREAM_CHUNK)` lands live at the client.
+- [x] Client disconnect → session/process `suspended`. Reconnect → resume.
+
+The tool loop itself is doubly secured:
+
+- `FordLoopTest` (vance-brain, unit, scripted streaming model) — every safety net in both modes, status poll exception, halt at the drain head, drain abort after close; plus a 60-round turn without a cap.
+- `FordLoopLlmTest` (qa/ai-test, `@Tag("llm")`, real provider) — a chat turn with a tool round ends by natural stop → `idle`; opt-in `maxIterations: 1` forces the safety stop: in chat resumably `blocked` with stop text, as an Arthur worker "⚠️ TASK FAILED" + `closed`/`incomplete`.
+
+This is the **foundation plate**. On it stand Arthur (tools + orchestration), Marvin (tree runner), Vogon (strategy), Zaphod (multi-head).
 
 ---
 
-## 8. Offene Punkte
+## 7. Transition to Arthur (historical)
 
-- **Memory-Compaction.** Erste Implementation existiert (`MemoryCompactionService` triggert via Token-Estimate, einmal pro Turn vor dem Loop — nicht mid-loop wie Frankie). Validation des Pfads gehört noch in den Test-Plan.
-- **Validator-Loop.** Heute pattern-basiert (data-relay-gap). Strukturierter JSON-Output-Validator wie Marvin's `marvin-worker` ist Recipe-spezifisch, kein Engine-Konzept.
-- **Fehler-Marker auf der Reply.** Synchrone Treiber (Marvin `CALL_RECIPE`, Zaphod-Köpfe, `process_spawn wait=true`) erkennen einen Safety-Stop heute nur am Text bzw. am Prozess-Status, nicht an einem strukturierten Flag.
+As long as Arthur was not finished, **Ford was the default** for interactive sessions. With Arthur production-ready this default was switched — Arthur takes over sessions that need orchestration. Ford however remains available both as a worker engine in the pool **and** as a top-level engine for sessions without workflow claims (see §5).
+
+---
+
+## 8. Open points
+
+- **Memory compaction.** A first implementation exists (`MemoryCompactionService` triggers via token estimate, once per turn before the loop — not mid-loop like Frankie). Validation of the path still belongs in the test plan.
+- **Validator loop.** Today pattern-based (data-relay gap). A structured JSON output validator like Marvin's `marvin-worker` is recipe-specific, not an engine concept.
+- **Error marker on the reply.** Synchronous drivers (Marvin `CALL_RECIPE`, Zaphod heads, `process_spawn wait=true`) today recognize a safety stop only by the text or by the process status, not by a structured flag.

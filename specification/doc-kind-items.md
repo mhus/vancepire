@@ -1,93 +1,93 @@
 # Vancetope — Document Kinds with Items
 
 > Specifies the **`items` payload** for documents that carry an ordered list of small records — currently the privileged `kind: list`. Defines a single canonical model that maps to three on-disk formats (markdown, JSON, YAML) and round-trips losslessly.
-> Siehe auch: [web-ui](web-ui.md) | [recipes](recipes.md) | DocumentDocument / DocumentHeader
+> See also: [web-ui](web-ui.md) | [recipes](recipes.md) | DocumentDocument / DocumentHeader
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Documents in Vancetope haben einen `kind`-Header (siehe `DocumentHeader.kind`). Bei einigen Kinds — `list` ist der erste — besteht der eigentliche Inhalt aus einer **geordneten Folge kleiner, gleichförmiger Items**. Das Web-UI soll für solche Documents:
+Documents in Vancetope have a `kind` header (see `DocumentHeader.kind`). For some kinds — `list` is the first — the actual content consists of an **ordered sequence of small, uniform items**. For such documents the web UI should:
 
-- **spezialisierte Editoren/Views** anbieten (CRUD, Drag-and-Drop, Multi-Select), zusätzlich zum vorhandenen Raw-Editor.
-- **format-agnostisch** arbeiten — derselbe Editor bedient Markdown-, JSON- und YAML-Dokumente.
+- offer **specialized editors/views** (CRUD, drag and drop, multi-select), in addition to the existing raw editor.
+- work **format-agnostically** — the same editor serves markdown, JSON and YAML documents.
 
-Damit das funktioniert, brauchen Server und Client ein gemeinsames Item-Schema und eine deterministische Round-trip-Konvention zwischen den drei Formaten und einem typisierten Item-Modell.
+For this to work, server and client need a shared item schema and a deterministic round-trip convention between the three formats and a typed item model.
 
-**Was diese Spec festlegt:**
-- Das kanonische Item-Schema (Felder, Pflicht/Optional, Forward-Kompatibilität).
-- Die On-Disk-Form pro Format (md, json, yaml).
-- Round-trip-Garantien beim Lesen/Schreiben.
-- Einen Stub für `kind: tree` als logische Erweiterung — **nicht in v1**.
+**What this spec determines:**
+- The canonical item schema (fields, required/optional, forward compatibility).
+- The on-disk form per format (md, json, yaml).
+- Round-trip guarantees on reading/writing.
+- A stub for `kind: tree` as a logical extension — **not in v1**.
 
-**Was sie nicht festlegt:**
-- UI-Layout, Tastenkürzel, Drag-and-Drop-Library — siehe `web-ui.md`.
-- Speicherung im DB-Document selbst — die Items leben weiterhin im `inlineText`-Body, dieselbe Persistenz wie alle Documents.
+**What it does not determine:**
+- UI layout, keyboard shortcuts, drag-and-drop library — see `web-ui.md`.
+- Storage in the DB document itself — the items continue to live in the `inlineText` body, the same persistence as all documents.
 
 ---
 
-## 2. Items-Modell
+## 2. Item model
 
-Ein Document mit `kind: list` ist **flach** — eine einzelne Item-Folge ohne Nesting. Jedes Item ist ein Objekt mit:
+A document with `kind: list` is **flat** — a single item sequence without nesting. Every item is an object with:
 
-| Feld    | Typ      | Pflicht | Bedeutung |
+| Field   | Type     | Required | Meaning |
 |---------|----------|---------|-----------|
-| `text`  | `string` | ja      | Anzeigetext des Items, ein- bis mehrzeilig erlaubt. |
+| `text`  | `string` | yes     | Display text of the item, one or several lines allowed. |
 
-**Forward-Kompatibilität:** Spätere Felder (`done`, `tags`, `id`, `dueAt`, …) sind möglich, ohne das Schema zu brechen — Parser akzeptieren unbekannte Felder und tragen sie unverändert wieder zurück (lossless round-trip). Die initiale v1-Implementierung **schreibt** nur `text`; vorhandene Zusatzfelder beim Lesen bleiben erhalten und werden beim Schreiben mit ausgegeben.
+**Forward compatibility:** later fields (`done`, `tags`, `id`, `dueAt`, …) are possible without breaking the schema — parsers accept unknown fields and carry them back unchanged (lossless round trip). The initial v1 implementation **writes** only `text`; additional fields present on reading are preserved and are output again on writing.
 
-**Kanonische Form** (JSON):
+**Canonical form** (JSON):
 
 ```json
 {
   "$meta": { "kind": "list" },
   "items": [
-    { "text": "erstes item" },
-    { "text": "zweites item" }
+    { "text": "first item" },
+    { "text": "second item" }
   ]
 }
 ```
 
-`items` ist eine `List<Item>`; ein leeres Document (`items: []`) ist gültig.
+`items` is a `List<Item>`; an empty document (`items: []`) is valid.
 
-**Header-Konvention pro Format** (wird vom Server-`HeaderStrategy`-Pfad gelesen, der `kind` auf `DocumentDocument.kind` mirrort):
+**Header convention per format** (read by the server `HeaderStrategy` path, which mirrors `kind` onto `DocumentDocument.kind`):
 
 | Format   | Header | Body |
 |----------|--------|------|
-| Markdown | `---`-Frontmatter mit `kind: list` (siehe §3.1) | Bullet-Liste nach dem schließenden Fence |
-| JSON     | Top-Level-Object `"$meta": { "kind": "list" }` | übrige Top-Level-Keys (`items`, etc.) neben `$meta` |
-| YAML     | Top-Level-Mapping mit `$meta: { kind: list }` als erstem Key | `items` etc. auf derselben Ebene neben `$meta` |
+| Markdown | `---` front matter with `kind: list` (see §3.1) | Bullet list after the closing fence |
+| JSON     | Top-level object `"$meta": { "kind": "list" }` | remaining top-level keys (`items`, etc.) next to `$meta` |
+| YAML     | Top-level mapping with `$meta: { kind: list }` as the first key | `items` etc. on the same level next to `$meta` |
 
-Hintergrund: server-seitige `JsonHeaderStrategy` und `YamlHeaderStrategy` erkennen `kind` ausschließlich in der kanonischen `$meta`-Form — sonst wird `kind` nicht gemirrort und Kind-Filter brechen. JSON und YAML sind in der Header-Konvention exakt symmetrisch.
+Background: the server-side `JsonHeaderStrategy` and `YamlHeaderStrategy` recognize `kind` exclusively in the canonical `$meta` form — otherwise `kind` is not mirrored and kind filters break. JSON and YAML are exactly symmetric in the header convention.
 
 ---
 
-## 3. On-Disk-Formate
+## 3. On-disk formats
 
 ### 3.1 Markdown — `kind: list`
 
-Die On-Disk-Form ist eine **reine Bullet-Liste** im Body, nach dem üblichen Front-Matter-Block:
+The on-disk form is a **pure bullet list** in the body, after the usual front-matter block:
 
 ```markdown
 ---
 kind: list
 ---
-- erstes item
-- zweites item
+- first item
+- second item
 ```
 
-**Reading-Regeln:**
-- Der Front-Matter-Parser liest `kind: list` aus den `---`-Fences (siehe `MarkdownHeaderStrategy`); für die Items zählt nur der Body **nach** dem schließenden Fence.
-- Eine Zeile, die mit `- ` (Dash + Space) oder `* ` beginnt, ist ein Item; alles nach dem Marker ist `text` (getrimmt).
-- Mehrzeilige Items: jede Folge-Zeile, die mit mindestens **2 Leerzeichen** eingerückt ist und nicht selbst ein Bullet beginnt, wird Teil des `text` des vorigen Items (mit `\n` als Trennzeichen).
-- Nesting durch tiefere Einrückung (`  - sub-item`) ist **nicht erlaubt** in `kind: list`. Wenn ein Parser solche Zeilen sieht, behandelt er sie wie einen Folge-`text`-Anteil oder ignoriert sie — niemals erzeugt er sub-items. (Das wird `kind: tree`, siehe §5.)
-- Leerzeilen zwischen Items werden ignoriert, aber beim Schreiben nicht reproduziert.
+**Reading rules:**
+- The front-matter parser reads `kind: list` from the `---` fences (see `MarkdownHeaderStrategy`); for the items only the body **after** the closing fence counts.
+- A line that begins with `- ` (dash + space) or `* ` is an item; everything after the marker is `text` (trimmed).
+- Multi-line items: every following line that is indented by at least **2 spaces** and does not itself begin a bullet becomes part of the `text` of the previous item (with `\n` as separator).
+- Nesting through deeper indentation (`  - sub-item`) is **not allowed** in `kind: list`. If a parser sees such lines, it treats them like a continuation `text` part or ignores them — it never produces sub-items. (That becomes `kind: tree`, see §5.)
+- Blank lines between items are ignored, but not reproduced on writing.
 
-**Writing-Regeln (Round-trip):**
-- Front-Matter wird unverändert beibehalten (Server-Schreibpfad lässt das Header-Pre-Block in Ruhe).
-- Items werden als `- {text}` ausgegeben, eine Zeile pro Item, in Reihenfolge.
-- Mehrzeiliger `text` wird mit zwei Leerzeichen Continuation-Indent ausgegeben.
-- Items, die Zusatzfelder ungleich `text` tragen, werden in Markdown **nicht** persistierbar serialisiert — sie würden bei Round-trip verloren gehen. Praktische Konsequenz: Wer die typisierten Editoren mit Markdown-Items nutzt, lebt mit `text`-only. Wer mehr braucht (`done`, `tags`, …), wechselt auf json/yaml.
+**Writing rules (round trip):**
+- Front matter is kept unchanged (the server write path leaves the header pre-block alone).
+- Items are output as `- {text}`, one line per item, in order.
+- Multi-line `text` is output with two spaces of continuation indent.
+- Items that carry additional fields other than `text` are **not** serialized persistably in markdown — they would be lost on a round trip. Practical consequence: whoever uses the typed editors with markdown items lives with `text`-only. Whoever needs more (`done`, `tags`, …) switches to json/yaml.
 
 ### 3.2 JSON
 
@@ -95,21 +95,21 @@ kind: list
 {
   "$meta": { "kind": "list" },
   "items": [
-    { "text": "erstes item" },
-    { "text": "zweites item" }
+    { "text": "first item" },
+    { "text": "second item" }
   ]
 }
 ```
 
-**Reading-Regeln:**
-- Parser akzeptiert den Object-Form. `kind` wird aus `$meta.kind` gelesen; legacy Top-Level-`kind` wird als Fallback akzeptiert (Backward-Compat).
-- Optional: `items` als `string[]` (kompakter shorthand) — dann wird jeder String zu `{ "text": "..." }` befördert.
-- Unbekannte Top-Level-Keys (anderes als `$meta`, `items`) bleiben erhalten und werden als Top-Level zurückgeschrieben (passthrough). Unbekannte Item-Keys ebenso.
-- Reihenfolge der Top-Level-Keys: kanonisch `$meta` zuerst, dann `items`, dann passthrough.
+**Reading rules:**
+- The parser accepts the object form. `kind` is read from `$meta.kind`; a legacy top-level `kind` is accepted as a fallback (backward compat).
+- Optional: `items` as `string[]` (compact shorthand) — each string is then promoted to `{ "text": "..." }`.
+- Unknown top-level keys (other than `$meta`, `items`) are preserved and written back as top level (passthrough). Unknown item keys likewise.
+- Order of the top-level keys: canonically `$meta` first, then `items`, then passthrough.
 
-**Writing-Regeln:**
-- 2-Space-Indent, ein Item pro Zeile (oder pretty-printed über mehrere Zeilen, wenn das Item Zusatzfelder hat).
-- Trailing newline am EOF.
+**Writing rules:**
+- 2-space indent, one item per line (or pretty-printed over several lines if the item has additional fields).
+- Trailing newline at EOF.
 
 ### 3.3 YAML
 
@@ -117,79 +117,79 @@ kind: list
 $meta:
   kind: list
 items:
-  - text: erstes item
-  - text: zweites item
+  - text: first item
+  - text: second item
 ```
 
-**Reading-Regeln:**
-- Top-Level-Mapping mit `$meta` als reserviertem Key, der `kind` (und ggf. weitere scalar-Keys) trägt; übrige Top-Level-Keys (`items`, passthrough) bilden den Body.
-- Optional: `items` als reine String-Sequenz (`- erstes item`) — dann gleiches `text`-Promote wie bei JSON.
-- Unbekannte Keys bleiben erhalten (passthrough).
+**Reading rules:**
+- Top-level mapping with `$meta` as a reserved key that carries `kind` (and possibly further scalar keys); remaining top-level keys (`items`, passthrough) form the body.
+- Optional: `items` as a plain string sequence (`- first item`) — then the same `text` promote as with JSON.
+- Unknown keys are preserved (passthrough).
 
-**Writing-Regeln:**
-- Single-Document, 2-Space-Indent, `$meta` als erster Top-Level-Key, Block-Style-Sequenzen (`- text: …`).
-- Trailing newline am EOF.
-
----
-
-## 4. Server-Pfad
-
-**Kein neuer Endpoint, kein Server-side Parser für Items.** Der List-Editor lädt das Document über den vorhandenen `GET /documents/{id}` (mit `inlineText` im Body), parsed im Browser, editiert lokal, schreibt mit `PUT /documents/{id}` (oder dem bestehenden Update-Path) den neu serialisierten Body zurück. Begründung:
-
-- Doppelter Parser-Pfad (Server + Client) wäre Redundanz, wenn der Editor sowieso ein typisiertes Item-Modell im Browser braucht.
-- Forward-kompatible Felder schleift der Client-Parser über eine `extra`-Map durch — beim Save wird der gesamte Body neu serialisiert; nicht-angefasste Felder bleiben erhalten.
-- Beide Editoren (Raw + List) schreiben über denselben Document-Update-Pfad — keine getrennte Conflict-/ETag-Behandlung.
-
-Server-seitig bleibt nur die existierende **`HeaderStrategy`-Pipeline** (Front-Matter-Parser für `kind`-Mirror, siehe `MarkdownHeaderStrategy` / `JsonHeaderStrategy` / `YamlHeaderStrategy`) — die ist unabhängig vom Item-Body und schon da.
-
-Falls später CLI/Mobile dieselbe Item-Logik brauchen, kommt der Parser dort separat dazu — YAGNI für v1.
+**Writing rules:**
+- Single document, 2-space indent, `$meta` as the first top-level key, block-style sequences (`- text: …`).
+- Trailing newline at EOF.
 
 ---
 
-## 5. Web-UI
+## 4. Server path
 
-### 5.1 Editor-Aktivierung
+**No new endpoint, no server-side parser for items.** The list editor loads the document via the existing `GET /documents/{id}` (with `inlineText` in the body), parses in the browser, edits locally, writes the newly serialized body back with `PUT /documents/{id}` (or the existing update path). Rationale:
 
-Der Document-Editor kennt schon den `kind`-Wert pro Item in der Liste (siehe `DocumentSummary.kind`). Wenn der User ein Document öffnet:
+- A duplicate parser path (server + client) would be redundancy if the editor needs a typed item model in the browser anyway.
+- Forward-compatible fields are passed through by the client parser via an `extra` map — on save the entire body is serialized anew; untouched fields are preserved.
+- Both editors (raw + list) write via the same document update path — no separate conflict/ETag handling.
 
-- **`kind === 'list'`** + Format ∈ {md, json, yaml} → der List-Editor wird **zusätzlich** zum Raw-Editor angeboten. Tab-Wechsel oben (`List` / `Raw`), Default `List`.
-- Sonst: nur Raw-Editor wie bisher.
+On the server side only the existing **`HeaderStrategy` pipeline** remains (front-matter parser for the `kind` mirror, see `MarkdownHeaderStrategy` / `JsonHeaderStrategy` / `YamlHeaderStrategy`) — it is independent of the item body and already there.
 
-Beim Wechsel `Raw → List` parst der Client den aktuellen Body **in-memory** (kein Server-Round-trip); beim Wechsel `List → Raw` wird das Item-Modell zurück serialisiert und in den Raw-Editor geschrieben. Der Save-Button schreibt den serialisierten Body über den **bestehenden** Document-Update-Pfad (`PUT /documents/{id}`) — kein neuer Endpoint.
+If CLI/mobile later need the same item logic, the parser is added there separately — YAGNI for v1.
 
-Ein In-Flight-Switch zwischen Tabs wirft eine Bestätigung „ungespeicherte Änderungen", wenn der jeweils sichtbare Editor unsaved changes hat.
+---
 
-### 5.2 Funktionsumfang v1
+## 5. Web UI
 
-| Feature        | v1 | Notiz |
+### 5.1 Editor activation
+
+The document editor already knows the `kind` value per item in the list (see `DocumentSummary.kind`). When the user opens a document:
+
+- **`kind === 'list'`** + format ∈ {md, json, yaml} → the list editor is offered **in addition** to the raw editor. Tab switch at the top (`List` / `Raw`), default `List`.
+- Otherwise: raw editor only as before.
+
+On the switch `Raw → List` the client parses the current body **in-memory** (no server round trip); on the switch `List → Raw` the item model is serialized back and written into the raw editor. The save button writes the serialized body via the **existing** document update path (`PUT /documents/{id}`) — no new endpoint.
+
+An in-flight switch between tabs throws an "unsaved changes" confirmation if the currently visible editor has unsaved changes.
+
+### 5.2 Scope of functions v1
+
+| Feature        | v1 | Note |
 |----------------|----|-------|
-| Read-only render | ✓ | erste Inkarnation |
-| Add / edit / delete | ✓ | inline Edit pro Item |
-| Reorder (drag-drop) | ✓ | Library: `vue-draggable-plus` |
-| Multi-select | ✓ | Shift-/Ctrl-Click, dann Bulk-Delete |
-| Indent / outdent | ✗ | gehört zu `kind: tree` |
-| Done-Toggle | ✗ | wenn `done`-Feld kommt |
-| Tags pro Item | ✗ | wenn `tags`-Feld kommt |
+| Read-only render | ✓ | first incarnation |
+| Add / edit / delete | ✓ | inline edit per item |
+| Reorder (drag-drop) | ✓ | library: `vue-draggable-plus` |
+| Multi-select | ✓ | shift/ctrl click, then bulk delete |
+| Indent / outdent | ✗ | belongs to `kind: tree` |
+| Done toggle | ✗ | when a `done` field comes |
+| Tags per item | ✗ | when a `tags` field comes |
 
-### 5.3 Komponenten
+### 5.3 Components
 
-- `<ListView>` — read-only-Render, ein `<ul>` mit per-Item-Row.
-- `<ListEditor>` — wraps `<ListView>` + drag-handle, edit-Modus, multi-select.
-- Verwendet **DaisyUI-Primitives** für Buttons (`btn-ghost btn-sm`), Inputs (`input input-bordered`) — keine eigenen Klassen außerhalb `src/components/`.
+- `<ListView>` — read-only render, a `<ul>` with a per-item row.
+- `<ListEditor>` — wraps `<ListView>` + drag handle, edit mode, multi-select.
+- Uses **DaisyUI primitives** for buttons (`btn-ghost btn-sm`), inputs (`input input-bordered`) — no classes of its own outside `src/components/`.
 
-### 5.4 Tastenkürzel (target)
+### 5.4 Keyboard shortcuts (target)
 
-- `Enter` auf einer Item-Row → neue Row danach, Cursor in Edit.
-- `Backspace` auf leerer Row → Row löschen, Fokus ins vorige Item.
-- `Esc` im Edit-Modus → Cancel.
-- `Cmd/Ctrl-Click` → Multi-Select toggle.
-- `Shift-Click` → Range-Select.
+- `Enter` on an item row → new row after it, cursor in edit.
+- `Backspace` on an empty row → delete row, focus into the previous item.
+- `Esc` in edit mode → cancel.
+- `Cmd/Ctrl-Click` → multi-select toggle.
+- `Shift-Click` → range select.
 
 ---
 
-## 6. `kind: tree` (zukünftig, **nicht** in v1)
+## 6. `kind: tree` (future, **not** in v1)
 
-Sobald Nesting gebraucht wird, kommt `kind: tree` als zweiter Items-Variant. Schema-Skizze:
+As soon as nesting is needed, `kind: tree` comes as the second items variant. Schema sketch:
 
 ```yaml
 $meta:
@@ -201,31 +201,31 @@ items:
         children: []
 ```
 
-- Same `ItemsService`-Pipeline, separater `TreeItem`-Recordtyp mit `children: List<TreeItem>`.
-- Markdown-Form nutzt Indent-Nesting (`  - sub-item`), die für `kind: list` ausdrücklich verboten ist.
-- Editor bekommt `Tab` / `Shift+Tab` für Indent/Outdent.
-- Ein Tree kann **nicht** als List geladen werden und umgekehrt — Editor-Wahl folgt strikt dem `kind`-Wert.
+- Same `ItemsService` pipeline, separate `TreeItem` record type with `children: List<TreeItem>`.
+- The markdown form uses indent nesting (`  - sub-item`), which is expressly forbidden for `kind: list`.
+- The editor gets `Tab` / `Shift+Tab` for indent/outdent.
+- A tree **cannot** be loaded as a list and vice versa — the editor choice strictly follows the `kind` value.
 
-Ziel der Trennung: Liste und Baum haben unterschiedliche UI-Affordances (Drag-and-Drop ist bei Liste 1D, bei Baum 2D); ein gemeinsamer Editor mit Mode-Switch wäre unnötig komplex.
-
----
-
-## 7. `kind: checklist` (separate Spec)
-
-Dritter Items-Variant: flache Item-Folge **mit Status pro Item** (open, done, in_progress, blocked, review, needs_info, deferred, delegated, waiting) plus optionalem `priority`-Feld. Markdown-Form nutzt die GFM-Checkbox-Syntax erweitert auf Single-Char-Status (`- [<char>] text`). Eigener Kind statt optionales Feld auf `list`, damit der Editor immer eine Status-Spalte hat und der MD-Round-trip pro Kind eindeutig ist.
-
-Vollständige Spezifikation: **[doc-kind-checklist.md](doc-kind-checklist.md)**.
-
-Verhältnis zu dieser Spec:
-- Item-Modell, Top-Level-Schema (`$meta` / `items` / `extra`), Format-Mapping-Konventionen (JSON/YAML/MD), Server-Pfad (kein Server-Parser, Client-Round-trip via `PUT /documents/{id}`) und UI-Komponenten-Familie (`<ListView>`/`<ListEditor>` analog `<ChecklistView>`/`<ChecklistEditor>`) sind gemeinsam.
-- Delta: `status`-Feld pro Item (Pflicht mit Default), `priority`-Feld (optional), Char-Mapping in der MD-Bullet-Box, Status-Dropdown + Aggregat-Header im Editor.
-
-Eine eventuelle Kombination mit Nesting (`kind: tree-checklist`) ist im Open-Points-Abschnitt der Checklist-Spec angerissen, **nicht in v1**.
+Goal of the separation: list and tree have different UI affordances (drag and drop is 1D for a list, 2D for a tree); a shared editor with a mode switch would be needlessly complex.
 
 ---
 
-## 8. Offene Punkte
+## 7. `kind: checklist` (separate spec)
 
-- **Mehrzeilige Item-Texte in Markdown-Round-trip** — Continuation-Indent funktioniert, ist aber stilistisch nicht jedermanns Sache. Alternative: Einzeilig erzwingen, zusätzliche Zeilen verwerfen. Entscheidung pendet bis zum ersten echten Use-Case.
-- **Sort-Order beim Schreiben** — Keys innerhalb eines Items: `text` zuerst, dann `extra` in Insertion-Order. Reicht für jetzt; falls die LLM-Output-Round-trip-Quality leidet, wird das in `recipes.md` § Tooling separat geregelt.
-- **DB-Index auf `kind`** — gibt es bereits über `DocumentDocument.kind`. Items selbst landen nicht in eigenen Mongo-Spalten; die Item-Folge bleibt ausschließlich im `inlineText`-Body. Falls Bulk-Queries („alle Items mit `done: false` über alle list-Documents") gebraucht werden, ist das ein separater Spec-Punkt.
+Third items variant: a flat item sequence **with a status per item** (open, done, in_progress, blocked, review, needs_info, deferred, delegated, waiting) plus an optional `priority` field. The markdown form uses the GFM checkbox syntax extended to single-char status (`- [<char>] text`). A kind of its own instead of an optional field on `list`, so that the editor always has a status column and the MD round trip is unambiguous per kind.
+
+Full specification: **[doc-kind-checklist.md](doc-kind-checklist.md)**.
+
+Relation to this spec:
+- The item model, top-level schema (`$meta` / `items` / `extra`), format mapping conventions (JSON/YAML/MD), server path (no server parser, client round trip via `PUT /documents/{id}`) and UI component family (`<ListView>`/`<ListEditor>` analogous to `<ChecklistView>`/`<ChecklistEditor>`) are shared.
+- Delta: `status` field per item (mandatory with default), `priority` field (optional), char mapping in the MD bullet box, status dropdown + aggregate header in the editor.
+
+A possible combination with nesting (`kind: tree-checklist`) is touched on in the open points section of the checklist spec, **not in v1**.
+
+---
+
+## 8. Open points
+
+- **Multi-line item texts in the markdown round trip** — continuation indent works, but is stylistically not everyone's taste. Alternative: force single-line, discard additional lines. The decision is pending until the first real use case.
+- **Sort order on writing** — keys within an item: `text` first, then `extra` in insertion order. Enough for now; if the LLM output round-trip quality suffers, this is regulated separately in `recipes.md` § tooling.
+- **DB index on `kind`** — already exists via `DocumentDocument.kind`. Items themselves do not land in Mongo columns of their own; the item sequence stays exclusively in the `inlineText` body. If bulk queries ("all items with `done: false` across all list documents") are needed, that is a separate spec point.

@@ -1,52 +1,52 @@
 # Vancetope — Memory & Knowledge Management
 
-> Definiert wie Wissen in Vancetope strukturiert, gespeichert, getaggt und durchsuchbar gemacht wird.
-> Siehe auch: [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [workflows](workflows.md)
+> Defines how knowledge in Vancetope is structured, stored, tagged and made searchable.
+> See also: [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [workflows](workflows.md)
 
 ---
 
-## 1. Problem mit dem bisherigen Konzept
+## 1. Problem with the previous concept
 
-Das Memory-Modell aus dem [brainstorming think flow](reference/brainstorming think flow.md) und dem Prototyp ist zu simpel:
-- Flache Liste von Strings (`GlobalMemoryService`)
-- Kein Dateibezug — nur Text
-- Keine Struktur — kein Ordner, keine Akte, kein Zusammenhang
-- Kein Tagging — nicht filterbar, nicht kategorisierbar
-- Kein RAG — nicht semantisch durchsuchbar
-- Keine Scope-Isolation — alles ist global oder gar nicht
+The memory model from the [brainstorming think flow](reference/brainstorming think flow.md) and the prototype is too simple:
+- Flat list of strings (`GlobalMemoryService`)
+- No file reference — only text
+- No structure — no folder, no file, no context
+- No tagging — not filterable, not categorizable
+- No RAG — not semantically searchable
+- No scope isolation — everything is global or not at all
 
-Für ein echtes Projektsystem braucht es ein **Knowledge-Management-System** als integralen Teil des Brain.
+A real project system needs a **knowledge management system** as an integral part of the brain.
 
 ---
 
-## 2. Was Memory in Vancetope eigentlich ist
+## 2. What memory in Vancetope actually is
 
-Memory ist nicht nur „Fakten die sich der Brain merkt". Es ist das gesamte Wissen das in einem Scope akkumuliert wird. Das umfasst:
+Memory is not just "facts that the brain remembers". It is all the knowledge that is accumulated in a scope. This includes:
 
-| Typ | Beispiele | Herkunft |
+| Type | Examples | Origin |
 |-----|-----------|----------|
-| **Fakten** | „Betreuer ist Prof. Müller", „Deadline ist 15.06." | User, Think-Process-Ergebnis |
-| **Dateien** | PDFs, Papers, Bilder, Code-Snippets | User-Upload, Think-Process-Output, Tool-Ergebnis |
-| **Notizen** | Freitext-Notizen, Zusammenfassungen, Ideen | User, Think-Process-Ergebnis |
-| **Ergebnisse** | Output eines Task-Knotens, Zwischen- und Endergebnisse | Think-Process-Execution |
-| **Referenzen** | Links, Zitate, Querverweise zwischen Dokumenten | Think-Process, User |
-| **Strukturierte Daten** | Tabellen, JSON, YAML-Konfigurationen | Tools, Think-Process-Output |
+| **Facts** | "Supervisor is Prof. Müller", "Deadline is 15 June" | User, think-process result |
+| **Files** | PDFs, papers, images, code snippets | User upload, think-process output, tool result |
+| **Notes** | Free-text notes, summaries, ideas | User, think-process result |
+| **Results** | Output of a task node, intermediate and final results | Think-process execution |
+| **References** | Links, quotes, cross-references between documents | Think process, user |
+| **Structured data** | Tables, JSON, YAML configurations | Tools, think-process output |
 
 ---
 
-## 3. Organisationsstruktur
+## 3. Organization structure
 
-### 3.1 Dokumente als Grundeinheit
+### 3.1 Documents as the basic unit
 
-Alles in Memory ist ein **Dokument**. Ein Dokument hat:
+Everything in memory is a **document**. A document has:
 
 ```yaml
 id: doc_abc123
-scope: think-process/tp_12          # oder project/proj_5, group/grp_1
+scope: think-process/tp_12          # or project/proj_5, group/grp_1
 type: note                     # note | file | result | fact | reference
-title: "Zusammenfassung: Attention is All You Need"
-content: "..."                 # Text-Inhalt oder Dateipfad
-mime_type: text/markdown       # oder application/pdf, image/png, etc.
+title: "Summary: Attention is All You Need"
+content: "..."                 # text content or file path
+mime_type: text/markdown       # or application/pdf, image/png, etc.
 tags: [attention, transformer, foundational, 2017]
 source:
   type: think_process_result          # user_upload | think_process_result | tool_output | manual
@@ -60,9 +60,9 @@ metadata:
   relevance: high
 ```
 
-### 3.2 Ordner / Akten
+### 3.2 Folders / files
 
-Dokumente können in **Ordnern** organisiert werden. Ein Ordner ist selbst ein Dokument vom Typ `folder`:
+Documents can be organized in **folders**. A folder is itself a document of type `folder`:
 
 ```yaml
 id: doc_folder_papers
@@ -76,9 +76,9 @@ children:
   - doc_ghi789    # Flash Attention Paper
 ```
 
-Ordner können verschachtelt sein:
+Folders can be nested:
 ```
-Projekt: Literature Review
+Project: Literature Review
   └── Papers/
   │     ├── Foundational/
   │     │     ├── Attention is All You Need.pdf
@@ -87,90 +87,90 @@ Projekt: Literature Review
   │     │     ├── Flash Attention.pdf
   │     │     └── Sparse Attention Survey.pdf
   │     └── Unread/
-  └── Notizen/
-  │     ├── Hypothese 1.md
-  │     └── Widersprüche.md
-  └── Ergebnisse/
-        ├── Think-Process: Paper-Analyse/
-        │     ├── Extraktion Vaswani.md
-        │     └── Extraktion Flash Attention.md
-        └── Think-Process: Hypothesen-Check/
-              └── Gegenargumente.md
+  └── Notes/
+  │     ├── Hypothesis 1.md
+  │     └── Contradictions.md
+  └── Results/
+        ├── Think process: paper analysis/
+        │     ├── Extraction Vaswani.md
+        │     └── Extraction Flash Attention.md
+        └── Think process: hypothesis check/
+              └── Counterarguments.md
 ```
 
-### 3.3 Tagging-System
+### 3.3 Tagging system
 
-Tags sind frei definierbar und hierarchisch nutzbar:
+Tags are freely definable and usable hierarchically:
 
 ```
 Tags:
-  #attention          → Thema
-  #efficiency         → Thema
-  #foundational       → Kategorie
-  #hypothesis         → Dokumenttyp
-  #contradiction      → Status
-  #unread             → Workflow-Status
-  #high-relevance     → Bewertung
-  #thinkProcess:tp_12      → automatisch gesetzt bei Think-Process-Ergebnis
-  #2017               → Jahr
+  #attention          → topic
+  #efficiency         → topic
+  #foundational       → category
+  #hypothesis         → document type
+  #contradiction      → status
+  #unread             → workflow status
+  #high-relevance     → rating
+  #thinkProcess:tp_12      → set automatically on think-process result
+  #2017               → year
 ```
 
-Tags können bei der Suche kombiniert werden:
-- „Alle Papers mit `#attention` und `#efficiency`"
-- „Alle Ergebnisse mit `#contradiction`"
-- „Alles `#unread` im Projekt"
+Tags can be combined in search:
+- "All papers with `#attention` and `#efficiency`"
+- "All results with `#contradiction`"
+- "Everything `#unread` in the project"
 
 ---
 
-## 4. Scope-gebundenes Memory
+## 4. Scope-bound memory
 
-Jeder Scope hat seinen eigenen Memory-Bereich. Dokumente gehören zu genau einem Scope, sind aber in höheren Scopes sichtbar.
+Every scope has its own memory area. Documents belong to exactly one scope, but are visible in higher scopes.
 
-### 4.1 Scope-Zugehörigkeit
+### 4.1 Scope membership
 
-| Scope | Typischer Inhalt |
+| Scope | Typical content |
 |-------|-----------------|
-| **Projekt-Gruppe** | Übergreifende Fakten, globale Referenzen, Team-Wissen |
-| **Projekt** | Projekt-Dokumente, Papers, Referenz-Material, Konfiguration |
-| **Session** | Chat-Verlauf, temporärer Kontext einer Arbeitsphase |
-| **Think-Process** | Think-Process-Notizen, Zwischenergebnisse, Think-Process-spezifischer Kontext |
+| **Project group** | Cross-cutting facts, global references, team knowledge |
+| **Project** | Project documents, papers, reference material, configuration |
+| **Session** | Chat history, temporary context of a work phase |
+| **Think process** | Think-process notes, intermediate results, think-process-specific context |
 
-### 4.2 Sichtbarkeitsregel
+### 4.2 Visibility rule
 
-Ein Think-Process sieht:
-1. Eigenes Think-Process-Memory
-2. Session-Memory der eigenen Session
-3. Projekt-Memory des eigenen Projekts
-4. Projekt-Gruppe-Memory der eigenen Gruppe
+A think process sees:
+1. Its own think-process memory
+2. Session memory of its own session
+3. Project memory of its own project
+4. Project group memory of its own group
 
-Ein Think-Process sieht NICHT:
-- Memory anderer Think-Processes (nur über explizite Referenz)
-- Memory anderer Sessions
-- Memory anderer Projekte
-- Memory anderer Projekt-Gruppen
+A think process does NOT see:
+- Memory of other think processes (only via explicit reference)
+- Memory of other sessions
+- Memory of other projects
+- Memory of other project groups
 
-### 4.3 Promotion / Demotion
+### 4.3 Promotion / demotion
 
-Dokumente können zwischen Scopes verschoben werden:
-- **Promote:** Think-Process-Ergebnis → Projekt-Memory (wenn es projektübergreifend relevant ist)
-- **Demote:** Projekt-Dokument → Think-Process-spezifisch (wenn es nur für eine Think-Process gilt)
-- **Auto-Promote:** Bestimmte Tags triggern automatische Promotion (z.B. `#project-relevant`)
+Documents can be moved between scopes:
+- **Promote:** think-process result → project memory (if it is relevant across the project)
+- **Demote:** project document → think-process-specific (if it applies only to one think process)
+- **Auto-promote:** certain tags trigger automatic promotion (e.g. `#project-relevant`)
 
 ---
 
-## 5. RAG-Indizierung
+## 5. RAG indexing
 
-### 5.1 Grundprinzip
+### 5.1 Basic principle
 
-Jedes Dokument wird beim Erstellen/Aktualisieren in einen **VectorStore** indiziert. Der VectorStore ist Scope-aware — Queries werden gegen den richtigen Scope-Bereich ausgeführt.
+Every document is indexed into a **VectorStore** on creation/update. The VectorStore is scope-aware — queries are run against the right scope area.
 
-### 5.2 Indizierungs-Pipeline
+### 5.2 Indexing pipeline
 
 ```
-Dokument erstellt/aktualisiert
-  → Chunking (Markdown-Abschnitte, PDF-Seiten, etc.)
+Document created/updated
+  → Chunking (markdown sections, PDF pages, etc.)
   → Embedding (via langchain4j `EmbeddingModel`)
-  → Speichern in VectorStore mit Scope-Metadaten
+  → Store in VectorStore with scope metadata
        scope: think-process/tp_12
        session: sess_7
        project: proj_5
@@ -180,129 +180,129 @@ Dokument erstellt/aktualisiert
        doc_type: note
 ```
 
-### 5.3 Scope-aware RAG-Query
+### 5.3 Scope-aware RAG query
 
-Wenn ein Think-Process einen RAG-Query macht:
+When a think process makes a RAG query:
 
 ```
-Query: "Was wissen wir über Sparse Attention Skalierbarkeit?"
-Scope: Think-Process tp_12, Session sess_7, Projekt proj_5, Gruppe grp_1
+Query: "What do we know about sparse attention scalability?"
+Scope: think process tp_12, session sess_7, project proj_5, group grp_1
 
-→ Suche in VectorStore mit Filter:
+→ Search in VectorStore with filter:
     (scope = think-process/tp_12)
     OR (scope = session/sess_7)
     OR (scope = project/proj_5)
     OR (scope = group/grp_1)
   
-→ Ergebnisse gewichtet nach Scope-Nähe:
-    Think-Process-Memory: Gewicht 1.0 (am relevantesten)
-    Session-Memory:       Gewicht 0.8
-    Projekt-Memory:       Gewicht 0.5
-    Gruppe-Memory:        Gewicht 0.3
+→ Results weighted by scope proximity:
+    Think-process memory: weight 1.0 (most relevant)
+    Session memory:       weight 0.8
+    Project memory:       weight 0.5
+    Group memory:         weight 0.3
 ```
 
-### 5.4 Tag-Filter in RAG
+### 5.4 Tag filter in RAG
 
-RAG-Queries können zusätzlich nach Tags gefiltert werden:
+RAG queries can additionally be filtered by tags:
 
 ```
-Query: "Skalierbarkeit"
+Query: "scalability"
 Tags: [#efficiency, #benchmark]
-→ Nur Chunks aus Dokumenten die BEIDE Tags haben
+→ Only chunks from documents that have BOTH tags
 ```
 
-### 5.5 Was indiziert wird
+### 5.5 What is indexed
 
-| Dokumenttyp | Chunking-Strategie |
+| Document type | Chunking strategy |
 |-------------|-------------------|
-| Markdown-Notizen | Abschnitte (## Headings als Separator) |
-| PDFs | Seiten, ggf. Absätze bei textlastigen PDFs |
-| Think-Process-Ergebnisse | Gesamter Output als ein Chunk (meist kurz genug) |
-| Fakten | Jeder Fakt als eigener Chunk |
-| Code-Snippets | Gesamter Snippet als ein Chunk |
-| Strukturierte Daten | Key-Value-Paare als einzelne Chunks |
+| Markdown notes | Sections (## headings as separator) |
+| PDFs | Pages, possibly paragraphs for text-heavy PDFs |
+| Think-process results | Entire output as one chunk (usually short enough) |
+| Facts | Each fact as its own chunk |
+| Code snippets | Entire snippet as one chunk |
+| Structured data | Key-value pairs as individual chunks |
 
-### 5.6 VectorStore-Technologie
+### 5.6 VectorStore technology
 
-| Option | Pro | Contra |
+| Option | Pro | Con |
 |--------|-----|--------|
-| **MongoDB Atlas Vector Search** | Gleiche DB wie Rest, kein Extra-Service | Weniger ausgereift als spezialisierte Lösungen |
-| **Qdrant** | Performant, gute Filter, Open Source | Zusätzlicher Service |
-| **pgvector (PostgreSQL)** | Bewährt, SQL-Queries | Zweite DB neben MongoDB |
-| **Embedded (In-Memory)** | Einfach für v1 | Skaliert nicht |
+| **MongoDB Atlas Vector Search** | Same DB as the rest, no extra service | Less mature than specialized solutions |
+| **Qdrant** | Performant, good filters, open source | Additional service |
+| **pgvector (PostgreSQL)** | Proven, SQL queries | Second DB next to MongoDB |
+| **Embedded (in-memory)** | Simple for v1 | Does not scale |
 
-**Empfehlung:** MongoDB Atlas Vector Search für v1 — ein Service, eine DB, alles drin. Migration zu Qdrant wenn Performance-Bedarf wächst. langchain4j abstrahiert den VectorStore über `EmbeddingStore` ohnehin.
-
----
-
-## 6. Memory-Operationen
-
-### 6.1 Für den User (via Client)
-
-```
-memory add "Deadline ist 15. Juni"              → Fakt zum aktuellen Scope
-memory upload paper.pdf --tags attention,2024   → Datei mit Tags hochladen
-memory search "Sparse Attention"                → Semantische Suche
-memory browse                                    → Ordner-Ansicht im aktuellen Scope
-memory tag doc_abc123 --add important            → Tag hinzufügen
-memory promote doc_abc123 --to project           → Hochstufen auf Projekt-Ebene
-memory list --tags hypothesis --scope engine     → Gefilterte Auflistung
-```
-
-### 6.2 Für den Brain (automatisch)
-
-```
-Bei Think-Process-Start:
-  → Lade relevantes Memory in Think-Process-Kontext
-  → RAG-Index für diesen Scope vorbereiten
-
-Bei Task-Execution:
-  → RAG-Query gegen Scope-Kaskade
-  → Ergebnis wird automatisch als Dokument gespeichert
-  → Auto-Tagging basierend auf Knoten-Typ (extract→#extraction, verify→#verification)
-
-Bei Task-Änderung:
-  → Betroffene Ergebnis-Dokumente als #stale markieren
-  → Re-Indizierung nach neuer Ausführung
-```
-
-### 6.3 Für Think-Processes (via Tools)
-
-Think-Processes haben Memory-Tools zur Verfügung:
-
-```
-memory_store(content, tags, scope)     → Dokument speichern
-memory_query(question, tags, scope)    → RAG-Suche
-memory_list(tags, scope)               → Dokumente auflisten
-memory_read(doc_id)                    → Dokument lesen
-memory_tag(doc_id, tags)               → Tags setzen
-```
+**Recommendation:** MongoDB Atlas Vector Search for v1 — one service, one DB, everything in. Migration to Qdrant when performance needs grow. langchain4j abstracts the VectorStore via `EmbeddingStore` anyway.
 
 ---
 
-## 7. Zusammenspiel mit Task-Baum
+## 6. Memory operations
 
-### 7.1 Input-Memory
+### 6.1 For the user (via client)
 
-Jeder Task-Knoten kann **Input-Dokumente** referenzieren:
+```
+memory add "Deadline is 15 June"                → fact in the current scope
+memory upload paper.pdf --tags attention,2024   → upload file with tags
+memory search "Sparse Attention"                → semantic search
+memory browse                                    → folder view in the current scope
+memory tag doc_abc123 --add important            → add tag
+memory promote doc_abc123 --to project           → promote to project level
+memory list --tags hypothesis --scope engine     → filtered listing
+```
+
+### 6.2 For the brain (automatic)
+
+```
+On think-process start:
+  → Load relevant memory into the think-process context
+  → Prepare the RAG index for this scope
+
+On task execution:
+  → RAG query against the scope cascade
+  → Result is automatically stored as a document
+  → Auto-tagging based on node type (extract→#extraction, verify→#verification)
+
+On task change:
+  → Mark affected result documents as #stale
+  → Re-indexing after new execution
+```
+
+### 6.3 For think processes (via tools)
+
+Think processes have memory tools available:
+
+```
+memory_store(content, tags, scope)     → store document
+memory_query(question, tags, scope)    → RAG search
+memory_list(tags, scope)               → list documents
+memory_read(doc_id)                    → read document
+memory_tag(doc_id, tags)               → set tags
+```
+
+---
+
+## 7. Interplay with the task tree
+
+### 7.1 Input memory
+
+Every task node can reference **input documents**:
 
 ```yaml
 - id: extract_paper_1
-  goal: "Extrahiere Kernthesen"
-  input_docs: [doc_abc123]         # Explizite Referenz
-  input_query: "Sparse Attention"  # Oder RAG-Query
-  input_tags: [#unread, #attention] # Oder Tag-Filter
+  goal: "Extract key theses"
+  input_docs: [doc_abc123]         # explicit reference
+  input_query: "Sparse Attention"  # or RAG query
+  input_tags: [#unread, #attention] # or tag filter
 ```
 
-### 7.2 Output-Memory
+### 7.2 Output memory
 
-Jedes Task-Ergebnis wird automatisch als Dokument gespeichert:
+Every task result is automatically stored as a document:
 
 ```yaml
 id: doc_result_node_7_1
 scope: think-process/tp_12
 type: result
-title: "Extraktion: Attention is All You Need"
+title: "Extraction: Attention is All You Need"
 tags: [extraction, attention, foundational, #auto:node_7_1]
 source:
   type: think_process_result
@@ -310,102 +310,102 @@ source:
   node_id: node_7_1
 ```
 
-### 7.3 Memory-Anreicherung durch den Baum
+### 7.3 Memory enrichment through the tree
 
-Der Task-Baum produziert ständig neues Wissen:
+The task tree constantly produces new knowledge:
 ```
-extract    → neue Fakten, Zusammenfassungen
-analyze    → neue Erkenntnisse, Bewertungen  
-verify     → Bestätigungen, Widersprüche
-synthesize → aggregierte Dokumente
+extract    → new facts, summaries
+analyze    → new insights, assessments
+verify     → confirmations, contradictions
+synthesize → aggregated documents
 ```
 
-Dieses Wissen fließt automatisch ins Think-Process-Memory und ist für nachfolgende Tasks via RAG verfügbar. Der Baum baut sich sein eigenes Wissen auf.
+This knowledge flows automatically into think-process memory and is available for subsequent tasks via RAG. The tree builds its own knowledge.
 
 ---
 
-## 8. Beispiel: Wissenschaftler-Workflow
+## 8. Example: scientist workflow
 
 ```
-Projekt: "Transformer-Effizienz Review"
+Project: "Transformer Efficiency Review"
 
-Projekt-Memory:
+Project memory:
   ├── Papers/
   │     ├── vaswani2017.pdf         #foundational #attention
   │     ├── dao2022_flashattention.pdf  #efficiency #hardware
   │     └── kitaev2020_reformer.pdf     #efficiency #sparse
-  ├── Fakten/
-  │     ├── "Betreuer: Prof. Müller"
+  ├── Facts/
+  │     ├── "Supervisor: Prof. Müller"
   │     ├── "Deadline: 15.06.2026"
-  │     └── "Fokus: Inference-Effizienz, nicht Training"
-  └── Referenzen/
+  │     └── "Focus: inference efficiency, not training"
+  └── References/
         └── survey_overview.md       #meta #survey
 
-Think-Process "Paper-Analyse" Memory:
-  ├── Ergebnisse/
-  │     ├── extraktion_vaswani.md    #extraction #foundational
-  │     ├── extraktion_flash.md      #extraction #efficiency
-  │     └── vergleich_methoden.md    #synthesis #comparison
-  └── Notizen/
-        ├── "Flash Attention optimiert IO, nicht Compute"  #insight
-        └── "Reformer und Flash Attention sind orthogonal"  #insight
+Think process "Paper analysis" memory:
+  ├── Results/
+  │     ├── extraction_vaswani.md    #extraction #foundational
+  │     ├── extraction_flash.md      #extraction #efficiency
+  │     └── comparison_methods.md    #synthesis #comparison
+  └── Notes/
+        ├── "Flash Attention optimizes IO, not compute"  #insight
+        └── "Reformer and Flash Attention are orthogonal"  #insight
 
-Think-Process "Hypothesen-Check" Memory:
-  ├── Ergebnisse/
-  │     └── gegenargumente.md        #verification #hypothesis
-  └── Notizen/
-        └── "Hypothese 1 hält unter Einschränkung X"  #finding
+Think process "Hypothesis check" memory:
+  ├── Results/
+  │     └── counterarguments.md      #verification #hypothesis
+  └── Notes/
+        └── "Hypothesis 1 holds under restriction X"  #finding
 ```
 
-RAG-Query in Think-Process "Hypothesen-Check":
+RAG query in think process "Hypothesis check":
 ```
-"Was sind die Hardware-Anforderungen von Flash Attention?"
+"What are the hardware requirements of Flash Attention?"
 
-→ Durchsucht:
-  1. Think-Process "Hypothesen-Check" Memory (nichts relevant)
-  2. Projekt Memory → findet dao2022_flashattention.pdf Chunks
-  3. Auch: Ergebnisse aus Think-Process "Paper-Analyse" → extraktion_flash.md
+→ Searches:
+  1. Think process "Hypothesis check" memory (nothing relevant)
+  2. Project memory → finds dao2022_flashattention.pdf chunks
+  3. Also: results from think process "Paper analysis" → extraction_flash.md
 
-→ Aber NICHT: Memory aus anderen Projekten
+→ But NOT: memory from other projects
 ```
 
-Warte — hier ist ein Problem: Think-Process "Hypothesen-Check" sieht die Ergebnisse von Think-Process "Paper-Analyse" nur wenn diese auf Projekt-Ebene promoted wurden. Sonst sind sie in Think-Process-Scope isoliert.
+Wait — there is a problem here: think process "Hypothesis check" sees the results of think process "Paper analysis" only if these were promoted to project level. Otherwise they are isolated in think-process scope.
 
-**Lösung:** Think-Process-Ergebnisse die als `#project-relevant` getaggt sind, werden automatisch auf Projekt-Scope promoted. Oder: eine explizite "publish to project" Aktion nach Think-Process-Abschluss.
+**Solution:** think-process results tagged `#project-relevant` are automatically promoted to project scope. Or: an explicit "publish to project" action after think-process completion.
 
 ---
 
-## 9. Offene Fragen
+## 9. Open questions
 
-1. **Automatische vs. manuelle Promotion:** Sollen Think-Process-Ergebnisse automatisch ins Projekt-Memory fließen, oder muss der User das explizit tun? Automatisch = weniger Friction, aber Risiko von Noise. Manuell = sauberer, aber mehr Arbeit.
+1. **Automatic vs. manual promotion:** should think-process results flow automatically into project memory, or must the user do that explicitly? Automatic = less friction, but a risk of noise. Manual = cleaner, but more work.
 
-2. **Cross-Think-Process-Sichtbarkeit:** Sollen Think-Processes im selben Projekt die Ergebnisse anderer Think-Processes sehen? Das würde die Scope-Isolation aufweichen, aber ist oft nützlich. Mögliche Lösung: opt-in per Think-Process-Config.
+2. **Cross-think-process visibility:** should think processes in the same project see the results of other think processes? This would soften the scope isolation, but is often useful. A possible solution: opt-in per think-process config.
 
-3. **Versionierung:** Wenn ein Dokument aktualisiert wird (z.B. nach Re-Run eines Tasks), alte Version behalten? Wichtig für Nachvollziehbarkeit, aber kostet Storage.
+3. **Versioning:** when a document is updated (e.g. after re-running a task), keep the old version? Important for traceability, but costs storage.
 
-4. **Embedding-Kosten:** Jedes Dokument wird embedded. Bei vielen PDFs kann das teuer werden. Strategie: nur relevante Chunks embedden? Oder lazy embedding bei erstem Query?
+4. **Embedding costs:** every document is embedded. With many PDFs this can get expensive. Strategy: embed only relevant chunks? Or lazy embedding on the first query?
 
-5. **Dateigrößen-Limits:** Große PDFs (100+ Seiten) müssen anders behandelt werden als kurze Notizen. Chunking-Strategie pro Typ definieren.
-
----
-
-## 10. Conversation-History-Compaction
-
-Chat-Verlauf wächst pro Turn — bei langen Sessions sprengt er irgendwann das Modell-Kontext-Fenster und treibt die Token-Kosten. Vancetope faltet ältere Turns in eine `ARCHIVED_CHAT`-Summary und spielt diese in jedem nachfolgenden Prompt zurück; die Originale bleiben in `chat_messages` audit-readable, archiviert über `archivedInMemoryId`.
-
-Zwei Pfade arbeiten orthogonal:
-
-- **Sliding-Window-Pfad** — automatisch beim Turn-Start wenn `tokensIn / contextWindow` einen Schwellwert überschreitet (`compactionSoftThreshold` / `HardThreshold` / `EmergencyThreshold`). Strength-aware Selektion: PINNED-Messages überleben jede Stufe.
-- **Range-Recompaction-Pfad** — semantisch, am Plan-Completion-Hook. Verdichtet einen User-bestätigten Zeitbereich (Sub-Topic-Abschluss) und schreibt einen sichtbaren Topic-Stitch.
-
-Beide schreiben dasselbe `ARCHIVED_CHAT`-Memory-Format; `markArchived` ist idempotent.
-
-`MemoryContextLoader.composeBlock(...)` re-injiziert die jeweils aktive Summary als `## Earlier Conversation (compacted)`-Block in jeden Prompt — ohne Replay wäre Compaction *de-facto-Vergessen*. Workers mit `parentProcessId != null` bekommen zusätzlich einen `## Parent Context`-Block; same-project Worker erben die Parent-Summary, cross-project Worker nur die Parent-Identity (Confidential-Boundary).
-
-Die erste USER-Message pro Process wird automatisch mit `STRENGTH:pinned` getaggt (`ChatMessageService.maybeAutoPinOriginalTask`), damit der Original-Auftrag jede Compaction-Stufe inkl. EMERGENCY übersteht.
-
-**Vollständige Spec mit Datenmodell, Selector-Tabelle, Pinned-Konvention, Engine-Teilnahme-Liste und Tunables**: [memory-compaction](memory-compaction.md). Range-Pfad-Details: [plan-mode](plan-mode.md) §15 und `planning/archive/topic-recompaction.md`.
+5. **File size limits:** large PDFs (100+ pages) have to be handled differently from short notes. Define the chunking strategy per type.
 
 ---
 
-*Siehe auch: [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [workflows](workflows.md) | [brainstorming think flow](reference/brainstorming think flow.md) | [plan-mode](plan-mode.md)*
+## 10. Conversation history compaction
+
+The chat history grows per turn — in long sessions it eventually bursts the model context window and drives token costs. Vancetope folds older turns into an `ARCHIVED_CHAT` summary and plays this back in every subsequent prompt; the originals stay audit-readable in `chat_messages`, archived via `archivedInMemoryId`.
+
+Two paths work orthogonally:
+
+- **Sliding-window path** — automatically at turn start when `tokensIn / contextWindow` exceeds a threshold (`compactionSoftThreshold` / `HardThreshold` / `EmergencyThreshold`). Strength-aware selection: PINNED messages survive every level.
+- **Range-recompaction path** — semantic, at the plan-completion hook. Condenses a user-confirmed time range (sub-topic completion) and writes a visible topic stitch.
+
+Both write the same `ARCHIVED_CHAT` memory format; `markArchived` is idempotent.
+
+`MemoryContextLoader.composeBlock(...)` re-injects the respectively active summary as a `## Earlier Conversation (compacted)` block in every prompt — without replay, compaction would be *de-facto forgetting*. Workers with `parentProcessId != null` additionally get a `## Parent Context` block; same-project workers inherit the parent summary, cross-project workers only the parent identity (confidential boundary).
+
+The first USER message per process is automatically tagged `STRENGTH:pinned` (`ChatMessageService.maybeAutoPinOriginalTask`), so that the original task survives every compaction level including EMERGENCY.
+
+**Full spec with data model, selector table, pinned convention, engine participation list and tunables**: [memory-compaction](memory-compaction.md). Range path details: [plan-mode](plan-mode.md) §15 and `planning/archive/topic-recompaction.md`.
+
+---
+
+*See also: [vision](vision.md) | [architecture-scopes-clients](architecture-scopes-clients.md) | [workflows](workflows.md) | [brainstorming think flow](reference/brainstorming think flow.md) | [plan-mode](plan-mode.md)*

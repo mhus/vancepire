@@ -1,48 +1,46 @@
-# Vancetope — Document-Change-Events
+# Vancetope — Document Change Events
 
-> Cache-Coherence-Layer für alle subsystem-internen Caches, die aus
-> YAML-Documents gespeist werden (Server-Tools, Scheduler, Hooks, …).
-> `DocumentService` publisht ein Spring-`ApplicationEvent` an exakt
-> einer Stelle nach jedem Mongo-Write; ein Brain-Router entscheidet, ob
-> der lokale Pod, ein Remote-Pod oder alle Live-Pods im Cluster den
-> Refresh sehen müssen, und reicht das in einen separaten
-> `RoutedDocumentChangedEvent` weiter, auf dem die eigentlichen
-> Konsumenten-Listener sitzen. Multi-Pod-Calls laufen über den
-> bestehenden Internal-Token-geschützten `/internal/*`-Pfad.
+> Cache coherence layer for all subsystem-internal caches fed from
+> YAML documents (server tools, scheduler, hooks, …).
+> `DocumentService` publishes a Spring `ApplicationEvent` at exactly
+> one place after every Mongo write; a brain router decides whether
+> the local pod, a remote pod or all live pods in the cluster must see
+> the refresh, and passes it into a separate
+> `RoutedDocumentChangedEvent`, on which the actual
+> consumer listeners sit. Multi-pod calls run via the
+> existing internal-token-protected `/internal/*` path.
 >
-> Siehe auch: cluster-project-management |
+> See also: cluster-project-management |
 > [engine-message-routing](engine-message-routing.md) |
 > [server-tools](server-tools.md) | [scheduler](scheduler.md) |
 > [ursahooks](ursahooks.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Cache-Invalidation tied to the writer ist fragil: jeder Schreibpfad
-(Tools-Editor, Documents-Editor, direkter
-`DocumentService.upsertText`, REST-Admin-Controller, MCP-Bridge) musste
-den passenden Subsystem-`refreshOne` selbst aufrufen. Wer es vergaß,
-produzierte eine Stale-Cache-Bug-Klasse, die nur durch Brain-Restart
-verschwand.
+Cache invalidation tied to the writer is fragile: every write path (tools editor, documents editor, direct
+`DocumentService.upsertText`, REST admin controller, MCP bridge) had to
+call the matching subsystem `refreshOne` itself. Whoever forgot it
+produced a stale-cache bug class that vanished only by brain restart.
 
-Diese Spec bindet die Invalidation an die **Daten**, nicht an den
-Schreiber: jeder erfolgreiche `DocumentService`-Write feuert ein
-`DocumentChangedEvent`. Konsumenten-Listener entscheiden per
-Pfad-Präfix, ob sie reagieren. Multi-Pod ist über das selbe
-HTTP-Internal-Token-Pattern abgedeckt, das `/internal/cluster/*` schon
-nutzt — kein neuer Auth-Mechanismus, kein Mongo-Change-Stream.
+This spec ties the invalidation to the **data**, not to the
+writer: every successful `DocumentService` write fires a
+`DocumentChangedEvent`. Consumer listeners decide by
+path prefix whether they react. Multi-pod is covered by the same
+HTTP internal-token pattern that `/internal/cluster/*` already
+uses — no new auth mechanism, no Mongo change stream.
 
 ---
 
-## 2. Zwei-Stufen-Event
+## 2. Two-stage event
 
-Konsumenten-Listener wissen nichts über Routing oder Cluster-Topologie.
+Consumer listeners know nothing about routing or cluster topology.
 
 ```
 DocumentService write
     │
-    ▼ publishEvent (sync, lokal)
+    ▼ publishEvent (sync, local)
 DocumentChangedEvent (sealed; vance-shared)
     │
     ▼ @EventListener
@@ -60,304 +58,303 @@ DocumentChangeRouter   (vance-brain.documents.events)
                             ▼ remote pod: DocumentChangedInternalController
                           publishEvent(RoutedDocumentChangedEvent)
                             │
-                            ▼ @EventListener (gleicher Listener-Code)
+                            ▼ @EventListener (same listener code)
                           ServerToolDocumentListener
                           UrsaSchedulerDocumentListener
                           UrsaHookDocumentListener
                           …
 ```
 
-**Typ-Trennung:**
+**Type separation:**
 
-- `DocumentChangedEvent` (vance-shared) — Roh-Event vom `DocumentService`.
-  Wird ausschließlich vom Router konsumiert. Layer-Korrektheit:
-  vance-shared darf keine Cluster-Concepts kennen.
-- `RoutedDocumentChangedEvent` (vance-brain) — Post-Routing-Event, das
-  die konkreten Listener bedienen. Brain-Layer, weil hier Cluster/Pod-
-  Wissen reinkommt.
+- `DocumentChangedEvent` (vance-shared) — raw event from the `DocumentService`.
+  Consumed exclusively by the router. Layer correctness:
+  vance-shared must not know cluster concepts.
+- `RoutedDocumentChangedEvent` (vance-brain) — post-routing event that
+  the concrete listeners serve. Brain layer, because cluster/pod
+  knowledge comes in here.
 
-Strukturell identisch (`tenantId` / `projectId` / `path` / `@Nullable
-documentId`); getrennte Typen nur, damit der Router-Listener nicht
-re-entry-schleift.
+Structurally identical (`tenantId` / `projectId` / `path` / `@Nullable
+documentId`); separate types only so that the router listener does not
+loop on re-entry.
 
 ---
 
-## 3. Publish-Filter
+## 3. Publish filter
 
-`DocumentService` feuert nur, wenn der Pfad cache-relevant ist:
+`DocumentService` fires only if the path is cache-relevant:
 
-| Regel | Pfad |
+| Rule | Path |
 |---|---|
-| **INCLUDE** | beginnt mit `_vance/` |
-| **EXCLUDE** | beginnt mit `_vance/logs/` (ephemere Run-Logs aus Scheduler / UrsaEvent — `upsertEphemeralText`) |
+| **INCLUDE** | starts with `_vance/` |
+| **EXCLUDE** | starts with `_vance/logs/` (ephemeral run logs from scheduler / UrsaEvent — `upsertEphemeralText`) |
 
-User-Documents (`documents/…`), Chat-Attachments (`_chatbox/…`), Trash
-(`_vance/trash/…`) feuern **kein** Event — niemand cached die, und der
-Bus-Traffic würde unter Last drowns.
+User documents (`documents/…`), chat attachments (`_chatbox/…`), trash
+(`_vance/trash/…`) fire **no** event — nobody caches those, and the
+bus traffic would drown under load.
 
-Logik in `DocumentService.isEventPublishable(path)`. Listener wenden
-**zusätzlich** ihren eigenen Pfad-Präfix-Filter an (Defense-in-Depth):
-ein nicht-passendes Event ist O(strlen) ein No-Op.
+Logic in `DocumentService.isEventPublishable(path)`. Listeners apply
+**additionally** their own path prefix filter (defense in depth):
+a non-matching event is an O(strlen) no-op.
 
-### 3.1 Schreibpfade die feuern
+### 3.1 Write paths that fire
 
-Alle Leaf-Write-Methoden in `DocumentService` rufen
-`publishUpserted(saved)` bzw. `publishDeleted(doc)` nach erfolgreichem
-Mongo-Write:
+All leaf write methods in `DocumentService` call
+`publishUpserted(saved)` or `publishDeleted(doc)` after a successful
+Mongo write:
 
 - `create(...)` → `Upserted`
-- `update(...)` (Inline-Text, Path-Change, Mime-Change usw.) → `Upserted`
-- `replaceContent(...)` (Streaming-Replace) → `Upserted`
+- `update(...)` (inline text, path change, mime change etc.) → `Upserted`
+- `replaceContent(...)` (streaming replace) → `Upserted`
 - `replaceBinaryContent(...)` → `Upserted`
 - `delete(id)` → `Deleted`
-- `trash(id)` → `Deleted` auf den **ursprünglichen** Pfad (das `_vance/trash/…`-
-  Target ist per Filter ohnehin geblockt)
-- `restore(id, newPath)` → `Upserted` auf den restored Pfad
+- `trash(id)` → `Deleted` on the **original** path (the `_vance/trash/…`
+  target is blocked by the filter anyway)
+- `restore(id, newPath)` → `Upserted` on the restored path
 
-Wrapper-Methoden (`createText`, `upsertText`, `upsertEphemeralText`)
-gehen durch die Leaves; sie publishen nicht selbst, sonst entstünden
-Duplikate. `upsertEphemeralText`s zweites `repository.save` (Flag-Tweak
-nach dem Upsert) feuert bewusst kein Zweit-Event — der Inhalt hat sich
-nicht geändert.
+Wrapper methods (`createText`, `upsertText`, `upsertEphemeralText`)
+go through the leaves; they do not publish themselves, otherwise
+duplicates would arise. The second `repository.save` of `upsertEphemeralText` (flag tweak
+after the upsert) deliberately fires no second event — the content has not
+changed.
 
 ---
 
-## 4. Routing-Regeln
+## 4. Routing rules
 
-`DocumentChangeRouter.classify` mappt `(tenantId, projectId, path)` auf
-einen `Classification`-Record (`kind` + `fireSelf` + `remoteEndpoints`).
+`DocumentChangeRouter.classify` maps `(tenantId, projectId, path)` to
+a `Classification` record (`kind` + `fireSelf` + `remoteEndpoints`).
 
-**Der schreibende Pod refresht sich immer selbst.** Der Besitz entscheidet nur, *wer sonst noch* erfährt:
+**The writing pod always refreshes itself.** Ownership only decides *who else* learns:
 
 | `projectId` | Lease | Target |
 |---|---|---|
-| `_tenant` (Tenant-Projekt, homeless) | — | **Broadcast** an alle `ClusterService.liveClusterPods()`, inkl. self |
-| Reguläres Projekt | von self gehalten | **Nur self** |
-| Reguläres Projekt | abgelaufen / nie geclaimt | **Nur self** |
-| Reguläres Projekt | Halter hat keine Endpoint-Zeile | **Nur self + warn-log** — der Halter lädt beim nächsten Claim frisch |
-| Projekt unbekannt | — | **Nur self** — Scopes sind nach Projekt*name* gekeyt |
+| `_tenant` (tenant project, homeless) | — | **Broadcast** to all `ClusterService.liveClusterPods()`, including self |
+| Regular project | held by self | **Only self** |
+| Regular project | expired / never claimed | **Only self** |
+| Regular project | holder has no endpoint row | **Only self + warn log** — the holder loads fresh on the next claim |
+| Project unknown | — | **Only self** — scopes are keyed by project *name* |
 
-**Warum self bedingungslos.** Vorher wurde das Event verworfen, wenn niemand die Lease hielt — mit der Begründung „kein Owner ⇒ niemand cached". Das ist beweisbar falsch: `ServerToolService.lookup/listAll` bootstrappt einen Projekt-Scope bei **jedem Lesen auf jedem Pod**, ownership-unabhängig. Der Pod, der gerade geschrieben hat, ist also genau der, der einen stale Scope halten kann. Das Verwerfen war außerdem der Grund, warum die Kit-Provisionierung auf das **rohe** Event ausweichen musste — ein Cache-Kohärenz-Router, der im Normalfall (`EPHEMERAL`-Projekt nach einem Neustart) still Events verliert, lädt jedes Subsystem dazu ein, sich einen eigenen Kanal zu bauen.
+**Why self unconditionally.** Previously the event was discarded if nobody held the lease — with the reasoning "no owner ⇒ nobody caches". That is provably wrong: `ServerToolService.lookup/listAll` bootstraps a project scope on **every read on every pod**, ownership-independent. The pod that has just written is thus exactly the one that can hold a stale scope. Discarding was also the reason why the kit provisioning had to evade onto the **raw** event — a cache coherence router that silently loses events in the normal case (`EPHEMERAL` project after a restart) invites every subsystem to build its own channel.
 
-**Was das absichert.** Ein lokales Event darf auf einem Pod, der das Projekt nicht aktiviert hat, **keine Laufzeit erzeugen**. Für einen Cache ist das harmlos — `ServerToolRegistry.refreshOne` no-op't ohne geladenen Scope. Eine Scheduler- oder Hook-Registrierung ist kein Cache: sie bewaffnet einen `ScheduledFuture` bzw. eine Dispatcher-Registry. Die beiden Listener filtern deshalb auf `ProjectActivationRegistry` (siehe §7, Regel 6). Diese Unterscheidung gehört in die Listener, nicht in den Router: nur der Listener weiß, ob sein Zustand ein Cache oder ein laufendes Ding ist.
+**What this safeguards.** A local event must **produce no runtime** on a pod that has not activated the project. For a cache this is harmless — `ServerToolRegistry.refreshOne` no-ops without a loaded scope. A scheduler or hook registration is no cache: it arms a `ScheduledFuture` or a dispatcher registry. The two listeners therefore filter on `ProjectActivationRegistry` (see §7, rule 6). This distinction belongs in the listeners, not in the router: only the listener knows whether its state is a cache or a running thing.
 
-System-Projekt-Schreibvorgänge cascaden in jedes Projekt unter dem
-Tenant. Es reicht nicht, nur den Home-Pod von `_tenant` zu informieren —
-jeder Pod, der ein Projekt im Tenant hostet, hat eine stale
-Cascade-View. Broadcast ist die einfachste korrekte Lösung; bei
-zweistelliger Pod-Zahl pro Cluster trägt der Dispatcher das mit
-Batching + Coalescing problemlos.
+System project writes cascade into every project under the
+tenant. It is not enough to inform only the home pod of `_tenant` —
+every pod that hosts a project in the tenant has a stale
+cascade view. Broadcast is the simplest correct solution; with a
+two-digit number of pods per cluster the dispatcher carries this with
+batching + coalescing without problems.
 
 `ProjectService.findByTenantAndName(...)`, `ProjectOwnership.liveOwnerPodId(...)`
-und `ClusterService.resolveEndpointByPodId(...)` machen den Lookup —
-Liveness kommt aus der Lease am Dokument, nicht aus einem Join gegen
-`brain_pods` (siehe cluster-project-management.md §2a).
-Klassifikation ist sync auf demselben Thread wie der `DocumentService`-
-Write, damit ein lokaler Refresh **vor** der `findConfig`-Antwort
-desselben Calls fertig ist.
+and `ClusterService.resolveEndpointByPodId(...)` do the lookup —
+liveness comes from the lease on the document, not from a join against
+`brain_pods` (see cluster-project-management.md §2a).
+The classification is sync on the same thread as the `DocumentService`
+write, so that a local refresh is done **before** the `findConfig` answer
+of the same call.
 
 ---
 
-## 5. Dispatcher: Queue + Batch
+## 5. Dispatcher: queue + batch
 
-Remote-Targets gehen durch `DocumentChangeDispatcher` (Single Bean,
-brain-weit). Vor Bursts geschützt durch Bounded-Queue:
+Remote targets go through the `DocumentChangeDispatcher` (single bean,
+brain-wide). Protected from bursts by a bounded queue:
 
-- `ArrayBlockingQueue<RemoteChange>(capacity=10_000)` (konfigurierbar
+- `ArrayBlockingQueue<RemoteChange>(capacity=10_000)` (configurable
   via `vance.document.routing.queue.capacity`).
-- Single Worker-Thread (`document-change-dispatcher`): `queue.take()` →
-  `queue.drainTo(batch, max=100, timeout=50ms)` → POST pro Target.
-- **Coalescing** pro Batch via `LinkedHashMap<(tenantId, projectId, path),
-  RemoteChange>` — letztes Op gewinnt. 100 Events für denselben Pfad in
-  50 ms komprimieren zu einem POST.
-- **Drop-on-Full:** `queue.offer(change)` returnt false → warn-log +
-  `vance.document.routing.dispatched outcome=dropped`. Kein Throw.
-- **Single Worker** preserved FIFO pro Target: ein Upsert → Delete für
-  denselben Pfad bleibt in dieser Reihenfolge.
-- **POST-Fehler** (Connection refused, 5xx, Timeout) → warn-log +
-  `outcome=failed`. Kein Retry; nächste Bootstrap des Remote-Pods lädt
-  frisch aus Mongo.
-- **Graceful Shutdown** (`@PreDestroy`): `worker.shutdownNow()` (der
-  Worker hängt auf `queue.take()`, Plain-Shutdown reicht nicht), dann
-  `awaitTermination(3s)`. Verbleibende Queue-Items droppen — Mongo ist
-  Wahrheit.
+- Single worker thread (`document-change-dispatcher`): `queue.take()` →
+  `queue.drainTo(batch, max=100, timeout=50ms)` → POST per target.
+- **Coalescing** per batch via `LinkedHashMap<(tenantId, projectId, path),
+  RemoteChange>` — the last op wins. 100 events for the same path within
+  50 ms compress into one POST.
+- **Drop on full:** `queue.offer(change)` returns false → warn log +
+  `vance.document.routing.dispatched outcome=dropped`. No throw.
+- **Single worker** preserves FIFO per target: an upsert → delete for
+  the same path stays in this order.
+- **POST errors** (connection refused, 5xx, timeout) → warn log +
+  `outcome=failed`. No retry; the next bootstrap of the remote pod loads
+  fresh from Mongo.
+- **Graceful shutdown** (`@PreDestroy`): `worker.shutdownNow()` (the
+  worker hangs on `queue.take()`, a plain shutdown does not suffice), then
+  `awaitTermination(3s)`. Remaining queue items are dropped — Mongo is
+  the truth.
 
-### 5.1 Wire-Format
+### 5.1 Wire format
 
 ```http
 POST /internal/document/changed
 Headers:
-  X-Vancetope-Internal-Token: <shared secret aus vance.internal.token>
+  X-Vancetope-Internal-Token: <shared secret from vance.internal.token>
   Content-Type: application/json
 
 {
   "events": [
     {
-      "op": "UPSERT",            // oder DELETE
+      "op": "UPSERT",            // or DELETE
       "tenantId": "acme",
       "projectId": "_tenant",
       "path": "_vance/server-tools/zoho_imap.yaml",
-      "documentId": "6a0c…"      // optional bei DELETE
+      "documentId": "6a0c…"      // optional on DELETE
     }
   ]
 }
 ```
 
-Response: `200 OK`, leerer Body — reines ACK. Listener-Fehler bleiben
-lokal, kein 207-Partial.
+Response: `200 OK`, empty body — a pure ACK. Listener errors stay
+local, no 207 partial.
 
-`DocumentChangedInternalController` (vance-brain): `@RestController` auf
-`/internal/document`, durch `InternalAccessFilter` geschützt. Pro Event
-einen `RoutedDocumentChangedEvent` lokal feuern. Listener-Exception in
-einem Event killt nicht die anderen — try/catch um jeden Publish.
+`DocumentChangedInternalController` (vance-brain): `@RestController` on
+`/internal/document`, protected by `InternalAccessFilter`. Fire one
+`RoutedDocumentChangedEvent` locally per event. A listener exception in
+one event does not kill the others — try/catch around every publish.
 
-`HttpDocumentChangedClient` (vance-brain): RestClient mit
-`connectTimeout=3s`, `readTimeout=15s`, Default-Header
-`X-Vancetope-Internal-Token`. Endpoint-Auflösung pro POST via
+`HttpDocumentChangedClient` (vance-brain): RestClient with
+`connectTimeout=3s`, `readTimeout=15s`, default header
+`X-Vancetope-Internal-Token`. Endpoint resolution per POST via
 `ClusterService.resolveEndpoint(nodeName)`.
 
 ---
 
-## 6. Sicherheit
+## 6. Security
 
-- **Trust-Model:** Internal-Token = Cluster-intern, kein User-Subject.
-  Wer den Token kennt, ist Pod im selben Vancetope-Cluster. Identisch zum
-  Pattern von `/internal/cluster/*` und `/internal/insights/*`.
-- **Kein Privilege-Escalation:** Der Endpoint feuert ausschließlich
-  `RoutedDocumentChangedEvent`. Listener-Kontrakt (§7) untersagt jede
-  User-scope-Mutation. Body trägt keine Subject-Identity.
-- **Code-Review-Disziplin:** ein neuer `@EventListener` auf
-  `RoutedDocumentChangedEvent`, der etwas anderes tut als
-  Cache-Refresh, ist ein Review-Block.
+- **Trust model:** internal token = cluster-internal, no user subject.
+  Whoever knows the token is a pod in the same Vancetope cluster. Identical to the
+  pattern of `/internal/cluster/*` and `/internal/insights/*`.
+- **No privilege escalation:** the endpoint fires exclusively
+  `RoutedDocumentChangedEvent`. The listener contract (§7) forbids any
+  user-scope mutation. The body carries no subject identity.
+- **Code review discipline:** a new `@EventListener` on
+  `RoutedDocumentChangedEvent` that does anything other than
+  a cache refresh is a review block.
 
 ---
 
-## 7. Listener-Kontrakt
+## 7. Listener contract
 
-Für jeden `@EventListener(RoutedDocumentChangedEvent.class)`:
+For every `@EventListener(RoutedDocumentChangedEvent.class)`:
 
-1. **Idempotent.** Mehrfach-Empfang darf keinen abweichenden Effekt
-   haben — Coalescing minimiert das, garantiert es nicht (Cross-Pod
-   Fan-Out).
-2. **Write-frei.** Kein Aufruf zurück in `DocumentService.upsertText`
-   o.ä. — Re-Entry-Schleife. Sekundär-Effekte (RAG-Index, Derived-Docs)
-   laufen über eine **andere** Schiene.
+1. **Idempotent.** Multiple receipt must not have a different effect
+   — coalescing minimizes this, but does not guarantee it (cross-pod
+   fan-out).
+2. **Write-free.** No call back into `DocumentService.upsertText`
+   or the like — re-entry loop. Secondary effects (RAG index, derived docs)
+   run via a **different** track.
 3. **Catches own RuntimeExceptions.** `try { … } catch (RuntimeException
-   ex) { log.warn(…) }`. Sonst kann ein kaputter YAML einen
-   Document-Write unwind (lokal) oder den Dispatcher zerschießen
-   (remote-empfangen).
-4. **Path-Präfix-Filter zuerst.** `event.path().startsWith(MEIN_PREFIX)`
-   in Zeile 1; sonst return. Cheap auf jedem Fire.
-5. **Keine User-scope-Mutationen.** Refresh = Read-on-Mongo. Wenn ein
-   Listener etwas user-spezifisches tun will, geht das nicht über
-   diesen Event-Pfad.
-6. **Aktivierungs-Filter, wenn der Listener Laufzeit erzeugt.** Wer eine
-   Registrierung anlegt, die von selbst feuert (Scheduler, Hooks), prüft
-   `ProjectActivationRegistry.isActive(tenant, project)` und kehrt sonst
-   zurück. Reine Cache-Listener brauchen das nicht. Seit self
-   bedingungslos feuert (§4), kann jeder Listener auf einem Pod
-   ankommen, der mit dem Projekt nichts zu tun hat — ohne diesen Filter
-   bekäme ein Projekt zwei laufende Crons auf zwei Pods.
+   ex) { log.warn(…) }`. Otherwise a broken YAML can unwind a
+   document write (local) or wreck the dispatcher
+   (remote-received).
+4. **Path prefix filter first.** `event.path().startsWith(MY_PREFIX)`
+   in line 1; otherwise return. Cheap on every fire.
+5. **No user-scope mutations.** Refresh = read on Mongo. If a
+   listener wants to do something user-specific, that does not go via
+   this event path.
+6. **Activation filter if the listener produces runtime.** Whoever creates a
+   registration that fires on its own (scheduler, hooks) checks
+   `ProjectActivationRegistry.isActive(tenant, project)` and otherwise
+   returns. Pure cache listeners do not need this. Since self fires
+   unconditionally (§4), every listener can arrive on a pod
+   that has nothing to do with the project — without this filter
+   a project would get two running crons on two pods.
 
-Konstanten leben jeweils im Loader des Subsystems:
+Constants live in the loader of the respective subsystem:
 `ServerToolLoader.SERVER_TOOL_PATH_PREFIX`,
 `UrsaSchedulerLoader.SCHEDULER_PATH_PREFIX`,
 `UrsaHookLoader.HOOK_PATH_ROOT`.
 
-Inverse Encoder (`nameFromPath` etc.) sind `public static` auf dem
-Loader. Listener nutzen die — keine Duplikate.
+Inverse encoders (`nameFromPath` etc.) are `public static` on the
+loader. Listeners use those — no duplicates.
 
 ---
 
-## 8. Bestehende Konsumenten
+## 8. Existing consumers
 
-| Listener | Subsystem | Pfad-Präfix | Refresh-API |
+| Listener | Subsystem | Path prefix | Refresh API |
 |---|---|---|---|
 | `ServerToolDocumentListener` | `ServerToolRegistry` | `_vance/server-tools/` | `registry.refreshOne(t, p, name)` |
 | `UrsaSchedulerDocumentListener` | `UrsaSchedulerService` | `_vance/scheduler/` | `service.refreshOne(t, p, name)` |
-| `UrsaHookDocumentListener` | `UrsaHookService` | `_vance/hooks/` | `service.refreshOne(t, p, event, name)` — Zwei-Segment-Pfad `_vance/hooks/<event>/<name>.yaml`, gelöst via `UrsaHookLoader.parsePath` |
+| `UrsaHookDocumentListener` | `UrsaHookService` | `_vance/hooks/` | `service.refreshOne(t, p, event, name)` — two-segment path `_vance/hooks/<event>/<name>.yaml`, resolved via `UrsaHookLoader.parsePath` |
 
-**Was NICHT migriert wurde, weil cache-frei:**
+**What was NOT migrated because it is cache-free:**
 
-- **Recipes** (`_vance/recipes/`) — `RecipeLoader` liest auf jeden
-  Lookup direkt aus dem Document-Layer, kein In-Memory-Cache.
-- **AiModelCatalog** (`_vance/ai-models.yaml`) — nur die bundled
-  Classpath-Resource ist eager-gecached (immutable). Tenant- und
-  Project-Overrides werden pro `lookup`-Call frisch gelesen.
-- **UrsaEventTrigger** — kein document-backed Config; reines
-  Runtime-Trigger-Surface.
-- **Setting-Forms / Wizards / Manuals** — read-on-demand, kein
-  In-Memory-Cache.
+- **Recipes** (`_vance/recipes/`) — `RecipeLoader` reads on every
+  lookup directly from the document layer, no in-memory cache.
+- **AiModelCatalog** (`_vance/ai-models.yaml`) — only the bundled
+  classpath resource is eagerly cached (immutable). Tenant and
+  project overrides are read fresh per `lookup` call.
+- **UrsaEventTrigger** — no document-backed config; a pure
+  runtime trigger surface.
+- **Setting forms / wizards / manuals** — read on demand, no
+  in-memory cache.
 
-Falls einer dieser Bereiche je einen Cache bekommt, ist die Erweiterung
-trivial: Listener-Klasse nach demselben Pattern, Pfad-Präfix prüfen,
-Refresh-Methode rufen.
+If any of these areas ever gets a cache, the extension is
+trivial: a listener class following the same pattern, check the path prefix,
+call the refresh method.
 
 ---
 
-## 9. Metriken (Micrometer)
+## 9. Metrics (Micrometer)
 
-| Name | Typ | Tags | Beschreibung |
+| Name | Type | Tags | Description |
 |---|---|---|---|
-| `vance.document.routing.classified` | Counter | `target={self,remote,none,broadcast}` | Router-Entscheidungen |
-| `vance.document.routing.dispatched` | Counter | `outcome={success,failed,dropped}` | Pro Remote-POST |
-| `vance.document.routing.queue.size` | Gauge | — | Dispatcher-Queue-Füllstand |
-| `vance.document.routing.batch.size` | DistributionSummary | — | Items pro Remote-POST |
-| `vance.document.routing.coalesced` | Counter | — | Wegfallende Duplikate pro Batch |
+| `vance.document.routing.classified` | Counter | `target={self,remote,none,broadcast}` | Router decisions |
+| `vance.document.routing.dispatched` | Counter | `outcome={success,failed,dropped}` | Per remote POST |
+| `vance.document.routing.queue.size` | Gauge | — | Dispatcher queue fill level |
+| `vance.document.routing.batch.size` | DistributionSummary | — | Items per remote POST |
+| `vance.document.routing.coalesced` | Counter | — | Duplicates dropped per batch |
 
-Cardinality bewusst niedrig — keine TenantIds / ProjectIds / Pfade als
-Tag.
-
----
-
-## 10. Failure-Modell
-
-- **Mongo-Write hat Vorrang.** `DocumentService.upsertText` returnt
-  erfolgreich, sobald Mongo durch ist. Eine RuntimeException im
-  Event-Publish wird vom `publishUpserted`/`publishDeleted`-Helper
-  geschluckt + geloggt.
-- **Listener-Fehler** sind lokal — `try { refreshOne(...) } catch
-  (RuntimeException ex) { warn-log }`. Andere Listener und der Mongo-
-  Write bleiben unberührt.
-- **Cross-Pod-POST-Fehler** dropped der Dispatcher (warn-log + Metric).
-  Kein Retry — beim nächsten Bootstrap des Remote-Pods wird der Cache
-  aus Mongo frisch geladen. **Eventual Consistency, bewusst.**
-- **Queue-Overflow** dropped beim `enqueue` (warn-log + Metric). Kein
-  Throw an den Publisher.
-- **Home-Pod stale/unbekannt** → kein Event. Nächster Claim auf dem
-  neuen Owner-Pod lädt frisch.
-- **`bootstrapped`-Flag-Drift** ist tot: der Service hält keinen
-  separaten Bootstrap-Marker mehr; `Registry.ensureBootstrapped` liest
-  die Wahrheit aus der Scope-Map (siehe Bug-Fix in der ursprünglichen
-  Implementation).
+Cardinality deliberately low — no tenant IDs / project IDs / paths as a
+tag.
 
 ---
 
-## 11. Was diese Spec NICHT vorgibt
+## 10. Failure model
 
-- **Mongo Change-Streams.** Spring-Events + Internal-REST reichen für
-  unsere Pod-Zahlen.
-- **Persistent-Retry-Queue.** Mongo bleibt Wahrheit; eventual
-  consistency reicht für Cache-Coherence.
-- **Pull-on-Read-Generation-Counter.** Schöne Idee fürs v2, wenn
-  Drift-Bugs trotz Event-Pfad auftauchen.
-- **TTL auf den Caches.** Erst wenn konkretes Bug-Material zeigt, dass
-  `ensureBootstrapped` und Event-Pfad zusammen nicht ausreichen.
-- **API-Änderung an den Admin-Services.** `ServerToolService.create`,
-  `update`, `delete`, `UrsaHookService.save` etc. behalten ihre
-  Validierungs- und Response-Verantwortung; nur der direkte
-  `refreshOne`-Call ist entfallen.
+- **The Mongo write takes precedence.** `DocumentService.upsertText` returns
+  successfully as soon as Mongo is through. A RuntimeException in the
+  event publish is swallowed + logged by the `publishUpserted`/`publishDeleted` helper.
+- **Listener errors** are local — `try { refreshOne(...) } catch
+  (RuntimeException ex) { warn log }`. Other listeners and the Mongo
+  write stay unaffected.
+- **Cross-pod POST errors** are dropped by the dispatcher (warn log + metric).
+  No retry — on the next bootstrap of the remote pod the cache
+  is loaded fresh from Mongo. **Eventual consistency, deliberately.**
+- **Queue overflow** drops on `enqueue` (warn log + metric). No
+  throw to the publisher.
+- **Home pod stale/unknown** → no event. The next claim on the
+  new owner pod loads fresh.
+- **`bootstrapped` flag drift** is dead: the service no longer holds a
+  separate bootstrap marker; `Registry.ensureBootstrapped` reads
+  the truth from the scope map (see bug fix in the original
+  implementation).
 
 ---
 
-## 12. Referenzen
+## 11. What this spec does NOT prescribe
+
+- **Mongo change streams.** Spring events + internal REST suffice for
+  our pod numbers.
+- **Persistent retry queue.** Mongo remains the truth; eventual
+  consistency suffices for cache coherence.
+- **Pull-on-read generation counter.** A nice idea for v2, if
+  drift bugs appear despite the event path.
+- **TTL on the caches.** Only once concrete bug material shows that
+  `ensureBootstrapped` and the event path together are not enough.
+- **API change to the admin services.** `ServerToolService.create`,
+  `update`, `delete`, `UrsaHookService.save` etc. keep their
+  validation and response responsibility; only the direct
+  `refreshOne` call has been dropped.
+
+---
+
+## 12. References
 
 - Implementation: `repos/vance/server/vance-shared/.../document/DocumentChangedEvent.java`,
-  `repos/vance/server/vance-brain/.../documents/events/` (Router, Dispatcher,
-  HTTP-Client, Internal-Controller), pro Subsystem-Package der
-  jeweilige `*DocumentListener`.
-- Multi-Pod-E2E-Test: `qa/ai-test/src/test/java/de/mhus/vance/aitest/MultiBrainDocumentChangedEventTest.java`.
-- Internal-Token-Mechanik: `repos/vance/server/vance-brain/.../workspace/access/InternalAccessFilter.java`
-  und `HttpClusterBringClient.java` als Vorlage.
-- cluster-project-management.md — Home-Pod,
-  ClusterService, Master-Distributor.
+  `repos/vance/server/vance-brain/.../documents/events/` (router, dispatcher,
+  HTTP client, internal controller), per subsystem package the
+  respective `*DocumentListener`.
+- Multi-pod E2E test: `qa/ai-test/src/test/java/de/mhus/vance/aitest/MultiBrainDocumentChangedEventTest.java`.
+- Internal token mechanics: `repos/vance/server/vance-brain/.../workspace/access/InternalAccessFilter.java`
+  and `HttpClusterBringClient.java` as a template.
+- cluster-project-management.md — home pod,
+  ClusterService, master distributor.

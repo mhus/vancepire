@@ -1,71 +1,71 @@
 # Vancetope — Document Kind `data`
 
-> Specifies the **`data` payload** for documents that carry an arbitrary, free-form data tree — objects, arrays, and primitive types. Designed as a **container that other tools or processes consume**, not as a thing humans hand-edit through a structured editor. The Web-UI offers a Preview-only viewer; raw editing is the only write path.
-> Siehe auch: [doc-kind-items](doc-kind-items.md) | [doc-kind-records](doc-kind-records.md) | [web-ui](web-ui.md)
+> Specifies the **`data` payload** for documents that carry an arbitrary, free-form data tree — objects, arrays, and primitive types. Designed as a **container that other tools or processes consume**, not as a thing humans hand-edit through a structured editor. The Web-UI offers a preview-only viewer; raw editing is the only write path.
+> See also: [doc-kind-items](doc-kind-items.md) | [doc-kind-records](doc-kind-records.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-`kind: data` ist die *strukturlose* Schwester der typisierten Kinds. Wo `list` / `tree` / `records` / `sheet` ein klares Item-Modell vorgeben und einen passenden Editor mitbringen, ist `data` ausdrücklich **frei**: das Document hält irgendein JSON- / YAML-Objekt, das von Tools oder Prozessen geschrieben und gelesen wird.
+`kind: data` is the *structureless* sister of the typed kinds. Where `list` / `tree` / `records` / `sheet` prescribe a clear item model and bring a matching editor, `data` is expressly **free**: the document holds some JSON / YAML object that is written and read by tools or processes.
 
-**Use-Cases:**
-- Konfiguration für ein Tool, die im Projekt-Doc-Pool liegt (`config.yaml` mit `kind: data`).
-- Output eines Workers, der strukturierte Daten produziert (z.B. eine Suchergebnis-Liste mit URLs + Scores), die ein Recipe später wieder einliest.
-- Eingabe-Bündel für einen Worker (Parameter-Set, Fixture-Daten).
-- Generelles „strukturiertes Notebook" — Key-Value-Sammlung, Tag-Liste, Lookup-Tabelle ohne Schema-Zwang.
+**Use cases:**
+- Configuration for a tool that lies in the project doc pool (`config.yaml` with `kind: data`).
+- Output of a worker that produces structured data (e.g. a search result list with URLs + scores) that a recipe later reads in again.
+- Input bundle for a worker (parameter set, fixture data).
+- A general "structured notebook" — key-value collection, tag list, lookup table without schema constraint.
 
-**Abgrenzung zu den anderen Kinds:**
+**Distinction from the other kinds:**
 
-| Kind        | Struktur                              | Editor                | Wer schreibt typisch? |
+| Kind        | Structure                             | Editor                | Typical writer? |
 |-------------|---------------------------------------|-----------------------|-----------------------|
-| `list`      | Flache Item-Liste, ein Text pro Item  | List-Editor (CRUD)    | Mensch im Editor      |
-| `tree`      | Hierarchische Items                   | Tree-Editor           | Mensch im Editor      |
-| `records`   | Tabelle mit fixem Schema              | Records-Editor        | Mensch im Editor      |
-| `sheet`     | 2D-Sheet mit Formeln                  | Sheet-Editor          | Mensch im Editor      |
-| `mindmap`   | Graph mit Layout                      | Mindmap-Editor        | Mensch im Editor      |
-| `graph`     | Knoten + Kanten                       | Graph-Editor          | Mensch im Editor      |
-| **`data`**  | **Beliebig (Objekt / Array / Skalar)** | **Preview, kein Editor** | **Tools / Prozesse**, gelegentlich Mensch im Raw-Editor |
-| `text`      | Freitext                              | Raw                   | Mensch im Raw-Editor  |
-| `schema`    | Schema-Definition                     | Raw                   | Mensch im Raw-Editor  |
+| `list`      | Flat item list, one text per item     | List editor (CRUD)    | Human in the editor   |
+| `tree`      | Hierarchical items                    | Tree editor           | Human in the editor   |
+| `records`   | Table with a fixed schema             | Records editor        | Human in the editor   |
+| `sheet`     | 2D sheet with formulas                | Sheet editor          | Human in the editor   |
+| `mindmap`   | Graph with layout                     | Mindmap editor        | Human in the editor   |
+| `graph`     | Nodes + edges                         | Graph editor          | Human in the editor   |
+| **`data`**  | **Arbitrary (object / array / scalar)** | **Preview, no editor** | **Tools / processes**, occasionally a human in the raw editor |
+| `text`      | Free text                             | Raw                   | Human in the raw editor |
+| `schema`    | Schema definition                     | Raw                   | Human in the raw editor |
 
-`data` und `text` sind die zwei „kein eigener Editor"-Kinds — `text` für Markdown-Prosa, `data` für strukturierte Maschinen-Daten.
+`data` and `text` are the two "no editor of its own" kinds — `text` for markdown prose, `data` for structured machine data.
 
-**Was diese Spec festlegt:**
-- On-Disk-Formate JSON und YAML.
-- Header-Konvention (gleicher `kind`-Mirror-Pfad wie list/records).
-- Pass-through-Garantie: was an Top-Level-Keys / Werten reinkommt, kommt unverändert wieder raus (verlustfrei).
-- Web-UI-Aktivierung: Preview-Tab als Default (read-only Tree-View), Raw-Tab für tatsächliches Editieren.
+**What this spec determines:**
+- On-disk formats JSON and YAML.
+- Header convention (the same `kind` mirror path as list/records).
+- Pass-through guarantee: whatever comes in as top-level keys / values comes out again unchanged (lossless).
+- Web UI activation: preview tab as the default (read-only tree view), raw tab for actual editing.
 
-**Was sie nicht festlegt:**
-- Validierung gegen ein Schema. `data` ist per Definition unstrukturiert. Wer Schema will, nutzt `records` (mit fixem Header) oder zukünftig `kind: schema` als Validator-Sidecar.
-- Markdown-Form. Es gibt **kein** `kind: data` für Markdown — Markdown trägt strukturierte Daten schlecht und der Editor-Pfad braucht keinen md-Codec. Wer „Markdown mit YAML-Front-Matter" haben will: `kind: text` reicht.
-- Index-Pfade oder server-seitige Strukturzugriffe. Der Server liest und schreibt nur den ganzen Body; Datenpfad-Zugriffe (z.B. `data.users[0].id`) sind Sache der konsumierenden Tools.
-- Größe-Limits jenseits der bestehenden Document-Limits (Inline-Threshold, Storage-Backed bei größeren Bodies — gleiche Regeln wie für jedes andere Doc).
-
----
-
-## 2. Daten-Modell
-
-Ein `data`-Document besteht aus zwei Teilen:
-
-- **Header** (`$meta` in JSON, erstes Doc in YAML). Trägt mindestens `kind: data`, optional weitere Top-Level-Scalar-Keys, die der `HeaderStrategy`-Pfad mirrort.
-- **Body** (alles andere). Beliebige JSON-/YAML-konforme Struktur:
-  - Objekte (`Map<String, Value>`)
-  - Arrays / Listen (`List<Value>`)
-  - Strings, Numbers, Booleans, `null`
-
-Es gibt **keinen** `items`-Wrapper, **kein** `schema`, **keinen** vorgegebenen Top-Level-Shape. Der ganze Body ist frei. Top-Level kann ein Objekt, ein Array oder sogar ein Skalar sein — alles was JSON / YAML als Top-Level-Wert akzeptieren.
-
-**Round-Trip-Garantie:** Lesen + Schreiben ist verlustfrei. Reihenfolge von Object-Keys bleibt erhalten (Insertion-Order). Kommentare in YAML gehen verloren — das ist der einzige akzeptierte Round-Trip-Verlust und gilt für alle Vancetope-Codecs gleichermaßen.
-
-**Was bleibt unbeobachtet:**
-- Cycles in der Datenstruktur: weder JSON noch YAML können sie nativ. `data` macht keine Cycle-Detection — ein Tool, das Cycles produziert, bekommt einen Codec-Error vom Underlying-Library.
-- Spezielle YAML-Tags (`!!set`, `!!omap`, etc.): werden nicht erhalten; das YAML-Library nutzt nur Standard-Types beim Round-Trip. Wer Set-Semantik braucht, modelliert sie als Array und de-dupliziert beim Konsum.
+**What it does not determine:**
+- Validation against a schema. `data` is unstructured by definition. Whoever wants a schema uses `records` (with a fixed header) or in future `kind: schema` as a validator sidecar.
+- Markdown form. There is **no** `kind: data` for markdown — markdown carries structured data poorly and the editor path needs no md codec. Whoever wants "markdown with YAML front matter": `kind: text` suffices.
+- Index paths or server-side structure access. The server reads and writes only the whole body; data path accesses (e.g. `data.users[0].id`) are the business of the consuming tools.
+- Size limits beyond the existing document limits (inline threshold, storage-backed for larger bodies — the same rules as for any other doc).
 
 ---
 
-## 3. On-Disk-Formate
+## 2. Data model
+
+A `data` document consists of two parts:
+
+- **Header** (`$meta` in JSON, first doc in YAML). Carries at least `kind: data`, optionally further top-level scalar keys that the `HeaderStrategy` path mirrors.
+- **Body** (everything else). Any JSON/YAML-conformant structure:
+  - Objects (`Map<String, Value>`)
+  - Arrays / lists (`List<Value>`)
+  - Strings, numbers, booleans, `null`
+
+There is **no** `items` wrapper, **no** `schema`, **no** prescribed top-level shape. The whole body is free. The top level can be an object, an array or even a scalar — anything that JSON / YAML accept as a top-level value.
+
+**Round-trip guarantee:** reading + writing is lossless. The order of object keys is preserved (insertion order). Comments in YAML are lost — that is the only accepted round-trip loss and applies to all Vancetope codecs alike.
+
+**What stays unobserved:**
+- Cycles in the data structure: neither JSON nor YAML can do them natively. `data` does no cycle detection — a tool that produces cycles gets a codec error from the underlying library.
+- Special YAML tags (`!!set`, `!!omap`, etc.): are not preserved; the YAML library uses only standard types on the round trip. Whoever needs set semantics models them as an array and de-duplicates on consumption.
+
+---
+
+## 3. On-disk formats
 
 ### 3.1 JSON
 
@@ -85,16 +85,16 @@ Es gibt **keinen** `items`-Wrapper, **kein** `schema`, **keinen** vorgegebenen T
 }
 ```
 
-**Reading-Regeln:**
-- `kind` aus `$meta.kind`. Backward-Compat: legacy Top-Level-`kind: "data"` wird als Fallback akzeptiert.
-- Alle übrigen Top-Level-Keys neben `$meta` sind der Body — verlustfrei in `doc.data` (ein generisches `Record<string, unknown>`/`unknown` Field) gehalten.
-- Top-Level kann auch ein Array oder Skalar sein. In dem Fall existiert kein `$meta`-Wrapper-Slot; der Codec akzeptiert das, mirrort `kind: data` aber **nicht** automatisch — solche Dokumente müssen den `kind` über die Document-Metadata-API gesetzt bekommen oder werden vom `HeaderStrategy`-Pfad nicht als `data` erkannt. Empfehlung: Top-Level-Object mit `$meta` ist die kanonische Form.
+**Reading rules:**
+- `kind` from `$meta.kind`. Backward compat: a legacy top-level `kind: "data"` is accepted as a fallback.
+- All other top-level keys next to `$meta` are the body — held losslessly in `doc.data` (a generic `Record<string, unknown>`/`unknown` field).
+- The top level can also be an array or scalar. In that case no `$meta` wrapper slot exists; the codec accepts this, but does **not** automatically mirror `kind: data` — such documents must have their `kind` set via the document metadata API or are not recognized as `data` by the `HeaderStrategy` path. Recommendation: a top-level object with `$meta` is the canonical form.
 
-**Writing-Regeln:**
-- 2-Space-Indent.
-- `$meta` immer als erster Top-Level-Key bei Object-Form.
-- Body-Keys in Insertion-Order.
-- Trailing-Newline am EOF.
+**Writing rules:**
+- 2-space indent.
+- `$meta` always as the first top-level key in object form.
+- Body keys in insertion order.
+- Trailing newline at EOF.
 
 ### 3.2 YAML
 
@@ -113,73 +113,73 @@ list_of_things:
     label: beta
 ```
 
-Single-Document: Top-Level-Mapping mit `$meta` als erstem Key (trägt `kind`), gefolgt von beliebigen Body-Keys auf derselben Ebene. Top-Level-Array/Scalar wird ebenfalls akzeptiert — dann existiert kein Platz für `$meta`, der `kind` muss über die Document-Metadata-API gesetzt sein.
+Single document: a top-level mapping with `$meta` as the first key (carries `kind`), followed by arbitrary body keys on the same level. A top-level array/scalar is also accepted — then there is no place for `$meta`, the `kind` must be set via the document metadata API.
 
-**Reading-Regeln:**
-- Top-Level-Mapping → `$meta.kind` wird ausgelesen und gemirrored, die übrigen Top-Level-Keys sind der Body.
-- Mapping ohne `$meta` → kein Header-Mirror; Body sind alle Top-Level-Keys.
-- Top-Level-Array/Scalar → Body verbatim, kein Header.
-- Kommentare gehen beim Round-Trip verloren — wer Kommentare halten will, dokumentiert in einer Sidecar-`*.md`.
+**Reading rules:**
+- Top-level mapping → `$meta.kind` is read out and mirrored, the remaining top-level keys are the body.
+- Mapping without `$meta` → no header mirror; the body is all top-level keys.
+- Top-level array/scalar → body verbatim, no header.
+- Comments are lost on the round trip — whoever wants to keep comments documents them in a sidecar `*.md`.
 
-**Writing-Regeln:**
-- Single-Document, 2-Space-Indent, `$meta` als erster Key bei Object-Form.
-- Block-Style für tiefe Strukturen, Flow-Style für kompakte Arrays von Skalaren (analog zu records).
-- Trailing-Newline am EOF.
+**Writing rules:**
+- Single document, 2-space indent, `$meta` as the first key in object form.
+- Block style for deep structures, flow style for compact arrays of scalars (analogous to records).
+- Trailing newline at EOF.
 
 ### 3.3 Markdown
 
-Nicht unterstützt. `kind: data` in Markdown-Front-Matter wird vom UI als „use JSON or YAML for data" abgewiesen; der Raw-Editor bleibt nutzbar (es bleibt ja eine `.md`-Datei), aber der Preview-Tab ist deaktiviert. In der Praxis: Documents werden mit dem passenden Format (`.json` / `.yaml`) angelegt, der `kind: data`-Mode setzt das voraus.
+Not supported. `kind: data` in markdown front matter is rejected by the UI as "use JSON or YAML for data"; the raw editor stays usable (it remains an `.md` file after all), but the preview tab is deactivated. In practice: documents are created with the matching format (`.json` / `.yaml`), the `kind: data` mode presupposes this.
 
 ---
 
-## 4. Server-Pfad
+## 4. Server path
 
-Wie alle anderen Kinds: **kein eigener Endpoint**, kein server-seitiger Data-Parser. `GET /documents/{id}` liefert den ganzen Body, `PUT /documents/{id}` schreibt ihn zurück. Der `HeaderStrategy`-Pfad (`JsonHeaderStrategy` / `YamlHeaderStrategy`) erkennt `kind: data` im `$meta` bzw. ersten Doc und mirrort auf `DocumentDocument.kind` — derselbe Code wie für list/records/etc.
+Like all other kinds: **no endpoint of its own**, no server-side data parser. `GET /documents/{id}` delivers the whole body, `PUT /documents/{id}` writes it back. The `HeaderStrategy` path (`JsonHeaderStrategy` / `YamlHeaderStrategy`) recognizes `kind: data` in `$meta` or the first doc and mirrors onto `DocumentDocument.kind` — the same code as for list/records/etc.
 
-Tools / Prozesse, die das Document konsumieren oder produzieren, gehen über die normale Document-Tool-Suite (`doc_read`, `doc_write`, `doc_import_url`) — sie sehen den Body als String und parsen ihn selbst. Es gibt **keinen** Pfad-Zugriff auf einzelne Felder über REST; das wäre Sache eines `data_get(path)`-Tools auf einer höheren Ebene und nicht Teil dieser Spec.
+Tools / processes that consume or produce the document go via the normal document tool suite (`doc_read`, `doc_write`, `doc_import_url`) — they see the body as a string and parse it themselves. There is **no** path access to individual fields via REST; that would be the business of a `data_get(path)` tool at a higher level and is not part of this spec.
 
 ---
 
-## 5. Web-UI
+## 5. Web UI
 
-### 5.1 Editor-Aktivierung
+### 5.1 Editor activation
 
-- **`kind === 'data'`** + Format ∈ {json, yaml} → Tabs `Preview` (Default) / `Raw`.
-- **`kind === 'data'`** + Format = md → nur Raw-Editor; ein dezenter Hinweis in der Toolbar empfiehlt JSON oder YAML.
-- Sonstige Format/Kind-Kombinationen: nur Raw-Editor.
+- **`kind === 'data'`** + format ∈ {json, yaml} → tabs `Preview` (default) / `Raw`.
+- **`kind === 'data'`** + format = md → raw editor only; a subtle hint in the toolbar recommends JSON or YAML.
+- Other format/kind combinations: raw editor only.
 
-Wechsel `Preview → Raw`: kein Re-Serialize nötig (Preview ist read-only — der Raw-Body ist die Wahrheit). Wechsel `Raw → Preview`: der Codec parst den aktuellen Body und rendert das Tree-View; bei Parse-Fehler zeigt der Preview-Tab eine kompakte Fehler-Karte (Zeile, Spalte, Erwartung) anstelle des Trees.
+Switch `Preview → Raw`: no re-serialize needed (preview is read-only — the raw body is the truth). Switch `Raw → Preview`: the codec parses the current body and renders the tree view; on a parse error the preview tab shows a compact error card (line, column, expectation) instead of the tree.
 
-### 5.2 Funktionsumfang v1 — Preview-Tab
+### 5.2 Scope of functions v1 — preview tab
 
-| Feature                                | v1 | Notiz |
+| Feature                                | v1 | Note |
 |----------------------------------------|----|-------|
-| Read-only Tree-View                    | ✓  | JSON-/YAML-Struktur als kollabierbarer Tree |
-| Expand / Collapse pro Node             | ✓  | Click-Toggle, Cmd/Ctrl-Click expandiert rekursiv |
-| Type-Badges (Object / Array / Primitive) | ✓ | Kleines Label rechts neben dem Key |
-| Search / Filter im Tree                | ✗  | v2 |
-| Copy-Path zur Node                     | ✗  | v2 |
-| Editieren im Preview                   | **bewusst nein** | „freie Ablage, Editor nur Preview, editiert wird in der Datei selbst" — Spec-Forderung |
+| Read-only tree view                    | ✓  | JSON/YAML structure as a collapsible tree |
+| Expand / collapse per node             | ✓  | click toggle, Cmd/Ctrl-click expands recursively |
+| Type badges (object / array / primitive) | ✓ | small label to the right of the key |
+| Search / filter in the tree            | ✗  | v2 |
+| Copy path to node                      | ✗  | v2 |
+| Editing in the preview                 | **deliberately no** | "free storage, editor only preview, editing happens in the file itself" — spec requirement |
 
-**Edit-Pfad:** Tab-Wechsel auf `Raw`. Dort ist der unveränderte Datei-Body editierbar wie bei jedem anderen text-basierten Dokument. Save geht über den Raw-Editor; Preview spiegelt nach Save automatisch.
+**Edit path:** tab switch to `Raw`. There the unchanged file body is editable like any other text-based document. Save goes via the raw editor; the preview mirrors automatically after save.
 
-### 5.3 Visuelle Konventionen
+### 5.3 Visual conventions
 
-- **Tree-Layout:** Indented List, ein Knoten pro Zeile. Indent in 1.25 rem-Schritten, Twisty (`▸`/`▾`) am Anfang jeder Knoten-Zeile, Key in `font-mono`, Wert in der Default-Schrift mit Type-Färbung (Strings normal, Numbers blau-tönig, Booleans grün/rot, `null` grau-italic).
-- **Arrays:** Index als Key (`[0]`, `[1]`, …) in `font-mono` plus Type-Badge `Array(<n>)`.
-- **Objects:** Key in Quotes wenn Whitespace / Sonderzeichen, sonst nackt. Type-Badge `Object(<n keys>)`.
-- **Tiefe Strukturen:** kein Hard-Cut der Verschachtelungstiefe; UI ist der vertikale Scroll-Container. Default-Zustand bei Render: alle Top-Level-Knoten expandiert, alles tiefer collapsed — sonst werden große Configs unhandlich.
-- **Lange Werte:** Strings > 200 Zeichen werden mit `…` abgeschnitten und expandieren auf Click in einen kleinen Modal/Popover.
-- **Keine DaisyUI-Klassen** außerhalb der Komponenten-Bibliothek (`VCard` für die Outer-Box, reine Tailwind-Layout-Klassen für Grid und Spacing).
+- **Tree layout:** indented list, one node per line. Indent in 1.25 rem steps, twisty (`▸`/`▾`) at the start of every node line, key in `font-mono`, value in the default font with type coloring (strings normal, numbers bluish, booleans green/red, `null` gray italic).
+- **Arrays:** index as key (`[0]`, `[1]`, …) in `font-mono` plus type badge `Array(<n>)`.
+- **Objects:** key in quotes if whitespace / special characters, otherwise bare. Type badge `Object(<n keys>)`.
+- **Deep structures:** no hard cut of the nesting depth; the UI is the vertical scroll container. Default state on render: all top-level nodes expanded, everything deeper collapsed — otherwise large configs become unwieldy.
+- **Long values:** strings > 200 characters are cut off with `…` and expand on click into a small modal/popover.
+- **No DaisyUI classes** outside the component library (`VCard` for the outer box, pure Tailwind layout classes for grid and spacing).
 
-### 5.4 Komponenten
+### 5.4 Components
 
-- `<DataView>` — Top-Level-Container. Bekommt `:doc: DataDocument` (parsed Body + meta), zeigt Preview oder Raw entsprechend dem aktiven Tab. Emittiert `update:doc` nur aus dem Raw-Tab — der Preview-Tab ist stumm.
-- `<DataNode>` — rekursive Komponente für einen Tree-Knoten. Rendert sich selbst plus alle Children. Eigener `expanded`-State, kein globales Store-Bedürfnis.
+- `<DataView>` — top-level container. Gets `:doc: DataDocument` (parsed body + meta), shows preview or raw according to the active tab. Emits `update:doc` only from the raw tab — the preview tab is mute.
+- `<DataNode>` — recursive component for a tree node. Renders itself plus all children. Own `expanded` state, no global store need.
 
-### 5.5 Parse-Fehler im Preview-Tab
+### 5.5 Parse errors in the preview tab
 
-Wenn der Raw-Body kein gültiges JSON / YAML ist, zeigt der Preview-Tab eine fokussierte Fehler-Karte statt dem Tree:
+If the raw body is not valid JSON / YAML, the preview tab shows a focused error card instead of the tree:
 
 ```
 ─ Parse error ──────────────────────────
@@ -192,33 +192,33 @@ This document is not valid <json|yaml>.
 ─────────────────────────────────────────
 ```
 
-Kein automatisches Reparieren. Kein Render-Versuch eines Teilbaums — alles oder nichts. Der Raw-Tab bleibt voll funktional und ist der Fix-Pfad.
+No automatic repair. No render attempt of a partial tree — all or nothing. The raw tab stays fully functional and is the fix path.
 
 ---
 
-## 6. Future (nicht v1)
+## 6. Future (not v1)
 
-### 6.1 Pfad-Zugriff über Tools
+### 6.1 Path access via tools
 
-Ein `data_get(documentId, path)` / `data_set(documentId, path, value)`-Tool, das punktuelle Reads und Writes auf eine `data`-Dokument-Struktur erlaubt — ähnlich `jq`/`yq`-Pfade. Würde dem ganzen Document-Pool eine Strukturoperator-Ebene geben. Eigener Spec-Schritt.
+A `data_get(documentId, path)` / `data_set(documentId, path, value)` tool that allows selective reads and writes on a `data` document structure — similar to `jq`/`yq` paths. This would give the whole document pool a structure operator level. A spec step of its own.
 
-### 6.2 Schema-Validierung als Sidecar
+### 6.2 Schema validation as a sidecar
 
-Ein optionales `schema:`-Feld im Header (oder `schemaRef:` auf ein anderes Document mit `kind: schema`), gegen das der Codec validieren kann. v1 ist bewusst schemalos, weil der Großteil der Use-Cases keine harte Struktur braucht.
+An optional `schema:` field in the header (or `schemaRef:` to another document with `kind: schema`) against which the codec can validate. v1 is deliberately schemaless, because the majority of use cases need no hard structure.
 
-### 6.3 Diff-View beim Save
+### 6.3 Diff view on save
 
-Wenn ein Tool das Document überschreibt, wäre ein „diff seit letztem Save"-View nützlich, damit der User sieht, was die Maschine geändert hat. UI-Layer, kein Codec-Belang.
+If a tool overwrites the document, a "diff since last save" view would be useful so that the user sees what the machine changed. UI layer, no codec concern.
 
-### 6.4 Search im Preview
+### 6.4 Search in the preview
 
-Volltext-Suche über Keys und Werte mit Highlight im Tree. Schöne UX, aber nicht v1.
+Full-text search across keys and values with highlight in the tree. Nice UX, but not v1.
 
 ---
 
-## 7. Offene Punkte
+## 7. Open points
 
-- **Kanonische Form bei Top-Level-Array:** soll der Codec ein Top-Level-Array akzeptieren oder es vor dem Speichern in ein Object mit Key `items` einwickeln? v1 akzeptiert beides; Empfehlung in der UI: Top-Level-Object, weil `$meta` dort sauber unterzubringen ist.
-- **YAML-Anker / Aliase:** der Library-Default expandiert sie beim Lesen. Round-Trip ist deshalb nicht wirklich verlustfrei wenn der User Anker nutzt — die Anker werden zu Inline-Werten. Akzeptierter Trade-off, weil Vancetope-Tools Anker selten produzieren.
-- **Sehr große Bodies (> Inline-Threshold):** das Document wird Storage-Backed (gleicher Mechanismus wie für andere Kinds). Der Preview-Tab muss die Inhalte streamen können, oder man zeigt einen „Body too large for preview, use a tool to access"-Fallback. v1: Inline-Threshold reicht; storage-backed `kind: data` ist ein Spec-Punkt für später.
-- **Default-Format beim Anlegen:** wenn der User „neues `kind: data`-Document" wählt, soll der Stub `.json` oder `.yaml` sein? Vorschlag: YAML — kompakter, Mensch-lesbarer, von Tools genauso gut konsumierbar.
+- **Canonical form for a top-level array:** should the codec accept a top-level array or wrap it into an object with key `items` before saving? v1 accepts both; recommendation in the UI: a top-level object, because `$meta` can be placed there cleanly.
+- **YAML anchors / aliases:** the library default expands them on reading. The round trip is therefore not really lossless if the user uses anchors — the anchors become inline values. An accepted trade-off, because Vancetope tools rarely produce anchors.
+- **Very large bodies (> inline threshold):** the document becomes storage-backed (the same mechanism as for other kinds). The preview tab must be able to stream the contents, or one shows a "Body too large for preview, use a tool to access" fallback. v1: the inline threshold suffices; storage-backed `kind: data` is a spec point for later.
+- **Default format on creation:** when the user chooses "new `kind: data` document", should the stub be `.json` or `.yaml`? Proposal: YAML — more compact, more human-readable, consumable by tools just as well.

@@ -1,289 +1,289 @@
 # Vancetope — Engine Message Routing
 
-> Wie Engines untereinander und mit Clients kommunizieren: über **Working WebSockets** mit Mongo-basierter Persistenz für At-Least-Once-Garantien. Vereinheitlicht Client→Engine und Engine→Engine zu einem Pattern.
+> How engines communicate with one another and with clients: via **working WebSockets** with Mongo-based persistence for at-least-once guarantees. Unifies client→engine and engine→engine into one pattern.
 >
-> Siehe auch: [execution-and-persistence](execution-and-persistence.md) | [eddie-engine](eddie-engine.md) | [arthur-engine](arthur-engine.md) | [user-progress-channel](user-progress-channel.md)
+> See also: [execution-and-persistence](execution-and-persistence.md) | [eddie-engine](eddie-engine.md) | [arthur-engine](arthur-engine.md) | [user-progress-channel](user-progress-channel.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Sessions und Think-Processes laufen auf dem Brain-Prozess. Eddie läuft im User-Projekt-Home und steuert Worker-Engines.
+Sessions and think processes run on the brain process. Eddie runs in the user-project home and controls worker engines.
 
-Beide Fälle brauchen denselben Mechanismus: eine **Working WS** zum Brain-Prozess, mit zuverlässiger Message-Persistenz für unterwegs verlorene Frames. Diese Spec definiert das Pattern.
+Both cases need the same mechanism: a **working WS** to the brain process, with reliable message persistence for frames lost on the way. This spec defines the pattern.
 
-Die heutige `ThinkProcessDocument.pendingMessages`-Embedded-Inbox plus `ParentNotificationListener`-Spiegel-Mechanik wird abgelöst durch eine zentrale `EngineMessageDocument`-Collection und direkten WS-Push.
+Today's `ThinkProcessDocument.pendingMessages` embedded inbox plus `ParentNotificationListener` mirror mechanics is replaced by a central `EngineMessageDocument` collection and direct WS push.
 
 ---
 
-## 2. Topologie-Überblick
+## 2. Topology overview
 
-Eine **Working WS** ist eine WS-Verbindung, die im Connect-Handshake an eine konkrete Session gebunden wird. Der Brain-Prozess verarbeitet die Session lokal:
+A **working WS** is a WS connection that is bound to a concrete session in the connect handshake. The brain process handles the session locally:
 
 ```
 Client/Eddie ──────► Brain ──► Process (Arthur, etc.)
 ```
 
-### 2.1 Asymmetrie Client vs. Engine
+### 2.1 Asymmetry client vs. engine
 
-| Aspekt | Client → Process | Engine → Process |
+| Aspect | Client → process | Engine → process |
 |---|---|---|
-| Eintritt | Web-UI / Foot-CLI | Direkt zum Brain-Endpoint |
-| Auth | User-JWT | User-JWT (Pass-Through) |
+| Entry | Web UI / Foot CLI | Directly to the brain endpoint |
+| Auth | User JWT | User JWT (pass-through) |
 
-Engines verbinden direkt mit dem Brain-Prozess, ohne Tunnel-Hop.
+Engines connect directly to the brain process, without a tunnel hop.
 
 ---
 
 ## 3. EngineMessageDocument
 
-Zentrale MongoDB-Collection, die jede Message ihren kompletten Lifecycle persistiert — von Sender-Insert bis Lane-Verarbeitung.
+A central MongoDB collection that persists every message's complete lifecycle — from sender insert to lane processing.
 
 ```java
 @Document(collection = "engineMessages")
 @CompoundIndex(name = "outbox_replay", def = "{senderProcessId: 1, deliveredAt: 1}")
 @CompoundIndex(name = "inbox_drain",   def = "{targetProcessId: 1, drainedAt: 1}")
-@Indexed(name = "ttl_drained", expireAfterSeconds = 86400)  // auf drainedAt
+@Indexed(name = "ttl_drained", expireAfterSeconds = 86400)  // on drainedAt
 public class EngineMessageDocument {
-    @Id String messageId;          // ULID/UUID, vom Sender vergeben
+    @Id String messageId;          // ULID/UUID, assigned by the sender
 
     String senderProcessId;
     String targetProcessId;
     EngineMessageType type;        // USER_CHAT_INPUT | PROCESS_EVENT | PROGRESS | CHAT_RESPONSE | …
-    String payload;                // JSON; konkretes Schema pro type
+    String payload;                // JSON; concrete schema per type
 
-    Instant createdAt;             // Sender-Insert
-    @Nullable Instant deliveredAt; // Empfänger persistiert (= in Inbox)
-    @Nullable Instant drainedAt;   // Lane verarbeitet
+    Instant createdAt;             // sender insert
+    @Nullable Instant deliveredAt; // receiver persists (= in inbox)
+    @Nullable Instant drainedAt;   // lane processed
 }
 ```
 
-**Lifecycle-Felder als State:**
+**Lifecycle fields as state:**
 
-| State | Bedingung | Bedeutung |
+| State | Condition | Meaning |
 |---|---|---|
-| Outboxed | `deliveredAt == null` | Beim Sender persistiert, noch nicht zugestellt |
-| Inboxed | `deliveredAt != null AND drainedAt == null` | Beim Empfänger angekommen, wartet auf Lane |
-| Drained | `drainedAt != null` | Verarbeitet, wartet auf TTL-Cleanup |
+| Outboxed | `deliveredAt == null` | Persisted at the sender, not yet delivered |
+| Inboxed | `deliveredAt != null AND drainedAt == null` | Arrived at the receiver, waiting for the lane |
+| Drained | `drainedAt != null` | Processed, waiting for TTL cleanup |
 
-**TTL** auf `drainedAt`: Default `86400s` (24h), konfigurabel via `vance.engine.routing.message-ttl`. Audit-Window für Debugging; nach Ablauf entfernt der Mongo-TTL-Reaper die Einträge.
+**TTL** on `drainedAt`: default `86400s` (24h), configurable via `vance.engine.routing.message-ttl`. An audit window for debugging; after expiry the Mongo TTL reaper removes the entries.
 
 ---
 
-## 4. Working WS Lifecycle (Client-Side)
+## 4. Working WS lifecycle (client side)
 
-### 4.1 Connect + Bind im Handshake
+### 4.1 Connect + bind in the handshake
 
-Client öffnet WS und sendet im Handshake:
+The client opens the WS and sends in the handshake:
 
 ```json
 {
   "type": "session-bind",
-  "sessionId": "<uuid>",        // bei resume
-  "projectId": "<uuid>",        // bei create (alternativ)
+  "sessionId": "<uuid>",        // on resume
+  "projectId": "<uuid>",        // on create (alternatively)
   "userToken": "<JWT>",
-  "profile": "foot"             // optional, default "web" (siehe §4.1.1)
+  "profile": "foot"             // optional, default "web" (see §4.1.1)
 }
 ```
 
-Der Brain-Prozess führt aus:
-1. JWT validieren, User identifizieren.
-2. Wenn `sessionId`: Session laden, Permission prüfen.
-3. Wenn `projectId` (Session-Create): Permission prüfen, Project laden; den projektseitigen Bootstrap-Flow synchron triggern, falls noch nicht erfolgt.
-4. `profile` wird auf der Session-Lane vermerkt und vom Tool-Resolver konsultiert (siehe §4.1.1).
+The brain process executes:
+1. Validate the JWT, identify the user.
+2. If `sessionId`: load the session, check permission.
+3. If `projectId` (session create): check permission, load the project; trigger the project-side bootstrap flow synchronously if it has not yet happened.
+4. `profile` is noted on the session lane and consulted by the tool resolver (see §4.1.1).
 
-Bei Resolve-Fehlern (Project nicht claimed, JWT ungültig, Permission denied): Reject-Frame und Close.
+On resolve errors (project not claimed, JWT invalid, permission denied): reject frame and close.
 
-### 4.1.1 Connection-Profile
+### 4.1.1 Connection profile
 
-Das `profile`-Feld signalisiert die Art des Connect-Akteurs und steuert sowohl tool-seitige Filter als auch Feature-Verfügbarkeit (z.B. Mediation). Kanonische Werte sind als Konstanten in `Profiles` definiert; der Wert ist als open string typisiert, damit Tenants eigene Profile (`ci-bot`, `kiosk`, …) ergänzen können.
+The `profile` field signals the kind of connecting actor and controls both tool-side filters and feature availability (e.g. mediation). Canonical values are defined as constants in `Profiles`; the value is typed as an open string so that tenants can add their own profiles (`ci-bot`, `kiosk`, …).
 
-| Profile | Wer | Kontext |
+| Profile | Who | Context |
 |---|---|---|
-| `foot` | Terminal-Client `vance-foot` (Java-CLI) — Slash-Commands + lokale Tools + Workspace | Vollwertiger Desktop-Akteur. |
-| `web` (Wire-Default) | Browser-UI `@vance/vance-face` (Vue 3) — Slash-Commands, aber kein lokaler FS-Zugriff | Restriktivste kanonische Variante; Wire-Default wenn `?profile=` weggelassen wird. |
-| `mobile` | React-Native-App `@vance/vance-fingers` (Voice-first) | Voice-Output + Voice-Input, beschränkte UI. |
-| `eddie` | Eddie als ausgehender Client zu Arthur (siehe §5.1) | Hub-Engine, indirekter Pfad — kein Direkt-Routing zur User-Maschine. |
-| `daemon` | Headless `vance-foot -d` (zukünftig) — Tool-Provider ohne Chat-Frontend | Reserviert. |
+| `foot` | Terminal client `vance-foot` (Java CLI) — slash commands + local tools + workspace | Full-fledged desktop actor. |
+| `web` (wire default) | Browser UI `@vance/vance-face` (Vue 3) — slash commands, but no local FS access | Most restrictive canonical variant; wire default if `?profile=` is omitted. |
+| `mobile` | React Native app `@vance/vance-fingers` (voice-first) | Voice output + voice input, restricted UI. |
+| `eddie` | Eddie as an outgoing client to Arthur (see §5.1) | Hub engine, indirect path — no direct routing to the user's machine. |
+| `daemon` | Headless `vance-foot -d` (future) — tool provider without a chat frontend | Reserved. |
 
-#### Capability-Mapping
+#### Capability mapping
 
-Pro Profile gibt es ein Capability-Bundle, das Tool-Filter und Feature-Gating zusammenfasst. Resolution über `ProfileCapabilities profile.capabilities()`:
+Per profile there is a capability bundle that combines tool filters and feature gating. Resolution via `ProfileCapabilities profile.capabilities()`:
 
 | Capability | `foot` | `web` | `mobile` | `eddie` |
 |---|---|---|---|---|
-| `clientToolsEnabled` | ja (lokales FS, Exec, JS) | nein (Browser hat kein lokales FS) | ja (RN-eigene Tool-Sphere) | **nein** (Routing-Mehrdeutigkeit, siehe [eddie-engine §8.4](eddie-engine.md)) |
-| `canMediate` | **ja** (`/hub`-Slash-Command als Rückweg, siehe §4.1.2 + [eddie-engine §8.5](eddie-engine.md)) | **ja** (Slash-Commands + UI-Button) | **nein** (Voice-only — kein Trigger für Rückweg) | n/a (Eddie ist nicht Empfänger einer Mediation) |
-| `forwardingTagsExpected` | nein | nein | nein | ja (`forwardedBy`-Tag bei Side-Channel-Frames, siehe [eddie-engine §7.3](eddie-engine.md)) |
+| `clientToolsEnabled` | yes (local FS, exec, JS) | no (the browser has no local FS) | yes (RN's own tool sphere) | **no** (routing ambiguity, see [eddie-engine §8.4](eddie-engine.md)) |
+| `canMediate` | **yes** (`/hub` slash command as the way back, see §4.1.2 + [eddie-engine §8.5](eddie-engine.md)) | **yes** (slash commands + UI button) | **no** (voice-only — no trigger for the way back) | n/a (Eddie is not the recipient of a mediation) |
+| `forwardingTagsExpected` | no | no | no | yes (`forwardedBy` tag on side-channel frames, see [eddie-engine §7.3](eddie-engine.md)) |
 
-**Tool-Filter-Mechanismus**: `Tool.allowedForProfile()` liefert pro Tool den erlaubten Profile-Satz; leeres Set = unrestricted. Client-Tools (`vance-foot/tools/`) überschreiben den Default auf `Set.of(Profiles.FOOT, Profiles.MOBILE)`. `ContextToolsApi.classify(..., profile)` schneidet das Tool-Set vor dem LLM-Call entsprechend zu. Engine-getriebene Features (z.B. Mediation) prüfen die jeweilige Capability direkt vor der Action-Ausführung.
+**Tool filter mechanism**: `Tool.allowedForProfile()` returns the allowed profile set per tool; an empty set = unrestricted. Client tools (`vance-foot/tools/`) override the default to `Set.of(Profiles.FOOT, Profiles.MOBILE)`. `ContextToolsApi.classify(..., profile)` trims the tool set accordingly before the LLM call. Engine-driven features (e.g. mediation) check the respective capability directly before action execution.
 
-**Profile-Erweiterbarkeit** ist explizit vorgesehen: später denkbar `system` (Service-Account-Engine), `peer` (Tenant-übergreifender Hub), etc. Capability-Mapping wird zentral im `ProfileRegistry` gepflegt; unbekannte Profile fallen auf das `default`-Capability-Bundle zurück (sehr restriktiv).
+**Profile extensibility** is explicitly provided for: conceivable later are `system` (service account engine), `peer` (cross-tenant hub), etc. The capability mapping is maintained centrally in the `ProfileRegistry`; unknown profiles fall back to the `default` capability bundle (very restrictive).
 
-### 4.1.2 Session-Switch (Server-getriebener WS-Wechsel)
+### 4.1.2 Session switch (server-driven WS switch)
 
-Wenn eine Engine (typisch: Eddie's `MEDIATE`-Action, siehe [eddie-engine §8.5](eddie-engine.md)) den Client auf eine andere Session umlenken will, pusht der Server eine `switch-to`-Notification:
+When an engine (typically: Eddie's `MEDIATE` action, see [eddie-engine §8.5](eddie-engine.md)) wants to redirect the client to another session, the server pushes a `switch-to` notification:
 
 ```json
 {
   "type": "switch-to",
   "data": {
     "targetSessionId": "sess_…",
-    "targetProjectId": "klimaschutz-verkehr",
+    "targetProjectId": "climate-traffic",
     "targetProcessName": "arthur",
-    "voiceAnnouncement": "Ich verbinde dich jetzt direkt mit Arthur."
+    "voiceAnnouncement": "I'm connecting you directly with Arthur now."
   }
 }
 ```
 
-**Client-Verhalten**: WS-Instanz schließen, neue WS öffnen (selbe URL, selbe Auth), `session-resume` auf `targetSessionId`. Die alte `sessionId` merken (lokaler Back-Stack — single-level in v1, multi-level in v2).
+**Client behavior**: close the WS instance, open a new WS (same URL, same auth), `session-resume` on `targetSessionId`. Remember the old `sessionId` (local back stack — single-level in v1, multi-level in v2).
 
-**Switch-Back** läuft in drei Varianten, alle client-lokal getriggert:
+**Switch-back** runs in three variants, all triggered client-locally:
 
-- **Foot/Web Slash-Command `/hub`** — Client führt close + reopen + session-resume auf die gemerkte previous-sessionId aus. **Kein Server-Roundtrip**, keine spezielle Server-Logik. Aus Server-Sicht eine ganz normale WS-Re-Bindung.
-- **Web UI-Button** („Zurück zum Hub" während aktivem Switch) — identisch zum Slash-Command.
-- **Mobile (`profile=mobile`)**: nicht verfügbar — `canMediate=false`, kein Switch-Initiation, also auch nichts zu beenden.
+- **Foot/web slash command `/hub`** — the client executes close + reopen + session-resume to the remembered previous sessionId. **No server round trip**, no special server logic. From the server's point of view a completely normal WS re-binding.
+- **Web UI button** ("Back to hub" during an active switch) — identical to the slash command.
+- **Mobile (`profile=mobile`)**: not available — `canMediate=false`, no switch initiation, so nothing to end either.
 
-In v2 kann der Server ein `switch-back`-Frame pushen (z.B. Auto-Return bei Worker-Terminierung); Client behandelt es symmetrisch.
+In v2 the server can push a `switch-back` frame (e.g. auto-return on worker termination); the client treats it symmetrically.
 
-**Keine Server-State-Persistenz**: der Back-Stack lebt allein im Client. Brain-Restart ist dadurch ein No-Op für Session-Switch-State.
+**No server state persistence**: the back stack lives solely in the client. A brain restart is thereby a no-op for session switch state.
 
-### 4.2 Unbind / Rebind
+### 4.2 Unbind / rebind
 
-Per Control-Frame `session-unbind` löst der Client die Session-Bindung, ohne die WS abzubauen. `session-bind <other-session>` bindet die WS an eine andere Session. Pro WS gibt es **0 oder 1** aktive Session-Bindung.
+Via the control frame `session-unbind` the client releases the session binding without tearing down the WS. `session-bind <other-session>` binds the WS to another session. Per WS there are **0 or 1** active session bindings.
 
 ---
 
-## 5. Engine-as-Client (Eddie → Arthur)
+## 5. Engine-as-client (Eddie → Arthur)
 
-### 5.1 Mechanik
+### 5.1 Mechanics
 
-Eine Engine, die mit einem Process in einem **anderen** Projekt reden will, öffnet eine **eigene Working WS** zur Ziel-Session. Eddie ist der Hauptkonsument; das Pattern ist generell für Cross-Project-Engine-Kommunikation.
+An engine that wants to talk to a process in a **different** project opens a **working WS of its own** to the target session. Eddie is the main consumer; the pattern is generally for cross-project engine communication.
 
 ```
-Eddie (User-Projekt-Home)
+Eddie (user-project home)
     │
     │ WS connect to Brain
     │   Headers: Authorization: Bearer <User-JWT>
     │   Payload: { type: "engine-bind", sessionId: <worker-session>, profile: "eddie" }
     ▼
-Arthur Chat-Process (Worker-Projekt-Home)
+Arthur chat process (worker-project home)
 ```
 
 ### 5.2 Auth
 
-- **User-JWT-Pass-Through** — Eddie reicht das Token ihres Users durch. Permission-System bleibt user-basiert; Arthur sieht "User X spricht mit mir" (über Eddie als Vermittler).
-- Permission-Check: User muss Schreibrecht im Worker-Projekt haben. Eddie agiert ausschließlich im Namen ihres User.
+- **User JWT pass-through** — Eddie passes on the token of her user. The permission system stays user-based; Arthur sees "user X is talking to me" (via Eddie as an intermediary).
+- Permission check: the user must have write permission in the worker project. Eddie acts exclusively on behalf of her user.
 
-### 5.3 Stateful Connection-Pool
+### 5.3 Stateful connection pool
 
-Eddie hält pro aktivem Worker-Projekt **eine** persistente Working WS (long-lived, mit Heartbeat). Vergleichbar mit MCP-SSE-Connections:
+Eddie holds **one** persistent working WS per active worker project (long-lived, with heartbeat). Comparable with MCP SSE connections:
 
-- Connection wird beim ersten WS-Bedarf zum Projekt aufgebaut (z.B. erstem `project_chat_send` o.ä. Tool-Call).
-- Bleibt offen, solange Eddie aktive Konversation mit dem Worker hat.
-- Bei Inaktivität (konfigurabel, z.B. 1h) auto-close mit Persistierung der Worker-Session-ID in Eddies Engine-State, damit Reconnect später möglich ist.
-- Reconnect bei Bedarf: WS neu auf, gleiches Bind.
+- The connection is established at the first WS need to the project (e.g. the first `project_chat_send` or similar tool call).
+- Stays open as long as Eddie has an active conversation with the worker.
+- On inactivity (configurable, e.g. 1h) auto-close with persistence of the worker session ID in Eddie's engine state, so that reconnect is possible later.
+- Reconnect on demand: open the WS again, same bind.
 
-Eddie hat damit zwei Connection-Welten:
-- **User-WS** (eingehend, eine pro User-Session) — der Mensch redet mit Eddie
-- **Working-WS-Pool** (ausgehend, n Stück) — Eddie redet mit ihren Workern
+Eddie thus has two connection worlds:
+- **User WS** (incoming, one per user session) — the human talks to Eddie
+- **Working WS pool** (outgoing, n of them) — Eddie talks to her workers
 
-### 5.4 Initial Project Bootstrap
+### 5.4 Initial project bootstrap
 
-`project_create` ist **Project-Management-Tool**, **kein** Spawn-Tool für Engines:
+`project_create` is a **project management tool**, **not** a spawn tool for engines:
 
-1. Eddie ruft `project_create` (Tool) → ProjectManagerService legt das Projekt an.
-2. Der Bootstrap-Flow erstellt Session + Standard-Chat-Process (Arthur) — wie für jedes Projekt.
-3. `project_create` blockiert synchron, bis Bootstrap fertig ist.
-4. Eddie öffnet Working WS zur Ziel-Session.
+1. Eddie calls `project_create` (tool) → ProjectManagerService creates the project.
+2. The bootstrap flow creates session + standard chat process (Arthur) — as for every project.
+3. `project_create` blocks synchronously until the bootstrap is done.
+4. Eddie opens a working WS to the target session.
 
-Es gibt **kein** dediziertes Eddie-Tool, das Arthur spawnen würde — das System macht das automatisch beim Project-Bootstrap.
+There is **no** dedicated Eddie tool that would spawn Arthur — the system does this automatically at project bootstrap.
 
 ---
 
-## 6. Message-Type-Routing in Eddie
+## 6. Message type routing in Eddie
 
-Wenn Eddie eine Message von einem Worker auf der Working WS empfängt, klassifiziert sie nach Type:
+When Eddie receives a message from a worker on the working WS, she classifies it by type:
 
-| Type | Behandlung in Eddie |
+| Type | Handling in Eddie |
 |---|---|
-| `PROCESS_EVENT` (DONE / BLOCKED / FAILED) | An Eddies eigene Lane (Inbox-Drain) als Engine-internes Event — Eddie reagiert darauf in ihrem nächsten Turn |
-| `PROGRESS` (Live-Status, Tool-Call-Hints, Phase-Updates) | **1:1 weiter an die User-WS** — der User sieht live mit, was Arthur tut |
-| `CHAT_RESPONSE` (Arthur antwortet auf Eddies Frage) | Eddie verarbeitet selbst, integriert in ihre Antwort an den User |
-| `INBOX_ITEM` (Approval-Request o.ä.) | Eddie entscheidet — selbst antworten oder an User eskalieren |
+| `PROCESS_EVENT` (DONE / BLOCKED / FAILED) | To Eddie's own lane (inbox drain) as an engine-internal event — Eddie reacts to it in her next turn |
+| `PROGRESS` (live status, tool call hints, phase updates) | **1:1 on to the user WS** — the user watches live what Arthur is doing |
+| `CHAT_RESPONSE` (Arthur answers Eddie's question) | Eddie processes herself, integrates into her answer to the user |
+| `INBOX_ITEM` (approval request or similar) | Eddie decides — answer herself or escalate to the user |
 
-Die exakte Type-Taxonomie wird im Zusammenspiel mit den existierenden Message-Strukturen aus [user-progress-channel](user-progress-channel.md) und [user-interaction](user-interaction.md) festgelegt.
+The exact type taxonomy is determined in interplay with the existing message structures from [user-progress-channel](user-progress-channel.md) and [user-interaction](user-interaction.md).
 
 ---
 
-## 7. Ack-Protokoll und At-Least-Once
+## 7. Ack protocol and at-least-once
 
-### 7.1 Ack-on-Persist
+### 7.1 Ack on persist
 
-Empfänger ack'd, **sobald** die Message in seiner Inbox-Queue persistiert ist (`deliveredAt = now`). **Nicht** erst nach Lane-Verarbeitung — das würde den Sender lange blockieren. Antworten (z.B. `PROCESS_EVENT(DONE)`) kommen als separate Messages mit eigenem Ack-Zyklus zurück.
+The receiver acks **as soon as** the message is persisted in its inbox queue (`deliveredAt = now`). **Not** only after lane processing — that would block the sender for a long time. Replies (e.g. `PROCESS_EVENT(DONE)`) come back as separate messages with their own ack cycle.
 
-### 7.2 Receiver-Side-Dedup
+### 7.2 Receiver-side dedup
 
-Der Empfänger nutzt `messageId` als Idempotenz-Key. Pseudo-Logik beim Erhalt:
+The receiver uses `messageId` as the idempotency key. Pseudo-logic on receipt:
 
 ```java
 EngineMessageDocument existing = engineMessageRepo.findById(messageId);
 if (existing == null) {
-    // Erstkontakt: insert
+    // first contact: insert
     engineMessageRepo.insert(new EngineMessageDocument(messageId, ..., deliveredAt = now));
 } else if (existing.deliveredAt == null) {
-    // war in einer alten Outbox des Senders, kommt jetzt erst an
+    // was in an old outbox of the sender, only arrives now
     engineMessageRepo.updateDeliveredAt(messageId, now);
 }
-// else: bereits delivered (oder schon drained) — nichts zu tun
-ack(messageId);  // immer ack — idempotent
+// else: already delivered (or already drained) — nothing to do
+ack(messageId);  // always ack — idempotent
 ```
 
-Damit ist At-Least-Once garantiert; Lane-Verarbeitung muss sich um Idempotenz **nicht** kümmern.
+This guarantees at-least-once; lane processing does **not** have to care about idempotency.
 
-### 7.3 Heartbeat / Liveness
+### 7.3 Heartbeat / liveness
 
-WS-Ping-Pong-Frame (Default alle 30s, `vance.engine.routing.heartbeat-interval`) detektiert tote Connections schneller als TCP-Timeout. Bei Heartbeat-Miss > 2 Intervalle: WS-Close + Sender-Replay (siehe §8.1).
+A WS ping-pong frame (default every 30s, `vance.engine.routing.heartbeat-interval`) detects dead connections faster than the TCP timeout. On heartbeat miss > 2 intervals: WS close + sender replay (see §8.1).
 
 ---
 
-## 8. Pod-Crash Recovery
+## 8. Pod crash recovery
 
-Beim Brain-Boot läuft ein `EngineMessageReplayer`-Pass.
+At brain boot an `EngineMessageReplayer` pass runs.
 
-### 8.1 Outbox-Replay (für reclaimed Sender-Processes)
+### 8.1 Outbox replay (for reclaimed sender processes)
 
 Query: `senderProcessId IN (myProcesses) AND deliveredAt = null`
 
-Für jeden Eintrag: Working WS zum Empfänger-Home-Pod öffnen, Message neu pushen. Receiver-Side-Dedup (§7.2) verhindert Doppelverarbeitung.
+For each entry: open a working WS to the receiver home pod, push the message again. Receiver-side dedup (§7.2) prevents double processing.
 
-### 8.2 Inbox-Drain (für reclaimed Receiver-Processes)
+### 8.2 Inbox drain (for reclaimed receiver processes)
 
 Query: `targetProcessId IN (myProcesses) AND deliveredAt != null AND drainedAt = null`
 
-Diese Messages sind angekommen, aber noch nicht verarbeitet. Lane-Scheduler queue't sie für die jeweiligen Processes ein, Lane drained sequenziell.
+These messages have arrived but are not yet processed. The lane scheduler enqueues them for the respective processes, the lane drains sequentially.
 
-### 8.3 Idle-Cleanup
+### 8.3 Idle cleanup
 
-TTL-Index auf `drainedAt` (§3) entfernt verarbeitete Messages automatisch nach 24h. Kein expliziter Cleanup-Job nötig.
-
----
-
-## 9. Bezug zu anderen Specs
-
-- [execution-and-persistence §3.1](execution-and-persistence.md) — diese Spec konkretisiert die WS-Mechanik.
-- [eddie-engine](eddie-engine.md) — Refactor-Ziel: heutige `project_chat_send`-Mechanik (Mongo-Push in `pendingMessages`) und `ParentNotificationListener`-Spiegelung werden durch Working WS + EngineMessage ersetzt. `parentProcessId`-Verkettung Cross-Project entfällt (Eddie ist Client zu Arthur, nicht Parent).
-- [arthur-engine](arthur-engine.md) — Arthur ist Server-Side im Working-WS-Pattern; `pendingMessages.drainPending()` liest aus EngineMessage-Collection statt Embedded-Array.
-- [user-progress-channel](user-progress-channel.md) — definiert die `PROGRESS`-Message-Variante, die Eddie zur User-WS durchreicht (§6).
-- [recipes](recipes.md) — Worker-Bootstrap (Standard-Chat-Process des Projekts) wird durch das Recipe des Projekts gesteuert.
+The TTL index on `drainedAt` (§3) removes processed messages automatically after 24h. No explicit cleanup job needed.
 
 ---
 
-## 10. Offene Punkte
+## 9. Relation to other specs
 
-- **Auto-Reconnect-Backoff-Policy** für Engine-as-Client: exponential mit Cap, Connection-Pool-Limits.
-- **Bootstrap-Wartezeit bei `project_create`**: Timeout-Behavior, wenn Home Pod den Bootstrap nicht in zumutbarer Zeit fertigstellt.
-- **`EngineMessage.payload`-Schema**: Versioning, Forward-Compatibility bei neuen Message-Types — vermutlich typed JSON mit `@JsonTypeInfo`.
-- **Multi-Reader auf einer Working WS**: kann mehr als ein Sender (z.B. zwei Eddies) gleichzeitig zu demselben Worker connecten? v1 vermutlich nein; Multi-Sender-Steering ist Feature für später.
-- **Heartbeat- und Reconnect-Intervalle**: Initial-Werte mit erster Implementierung empirisch festlegen.
-- **Cross-Project-Sub-Process-Pattern**: ob auch Marvin-/Vogon-Sub-Processes Cross-Project gehen können sollen (heute embedded). Der WS-Mechanismus skaliert dahin, ist aber kein v1-Ziel.
+- [execution-and-persistence §3.1](execution-and-persistence.md) — this spec concretizes the WS mechanics.
+- [eddie-engine](eddie-engine.md) — refactor target: today's `project_chat_send` mechanics (Mongo push into `pendingMessages`) and `ParentNotificationListener` mirroring are replaced by working WS + EngineMessage. The cross-project `parentProcessId` chaining is dropped (Eddie is a client to Arthur, not a parent).
+- [arthur-engine](arthur-engine.md) — Arthur is server-side in the working-WS pattern; `pendingMessages.drainPending()` reads from the EngineMessage collection instead of the embedded array.
+- [user-progress-channel](user-progress-channel.md) — defines the `PROGRESS` message variant that Eddie passes through to the user WS (§6).
+- [recipes](recipes.md) — worker bootstrap (the project's standard chat process) is controlled by the project's recipe.
+
+---
+
+## 10. Open points
+
+- **Auto-reconnect backoff policy** for engine-as-client: exponential with cap, connection pool limits.
+- **Bootstrap wait time on `project_create`**: timeout behavior if the home pod does not complete the bootstrap in a reasonable time.
+- **`EngineMessage.payload` schema**: versioning, forward compatibility for new message types — presumably typed JSON with `@JsonTypeInfo`.
+- **Multi-reader on a working WS**: can more than one sender (e.g. two Eddies) connect to the same worker at the same time? v1 presumably no; multi-sender steering is a feature for later.
+- **Heartbeat and reconnect intervals**: set initial values empirically with the first implementation.
+- **Cross-project sub-process pattern**: whether Marvin/Vogon sub-processes should also be able to go cross-project (today embedded). The WS mechanism scales to that, but it is no v1 goal.

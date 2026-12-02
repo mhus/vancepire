@@ -1,152 +1,152 @@
-# Vancetope — Execution & Persistenz
+# Vancetope — Execution & Persistence
 
-> **Stand Vancepire:** Es gibt genau einen Server-Prozess. Die Abschnitte über Pod-Ownership, Session-Leases, Weiterleitung zwischen Pods und Pod-Shutdown beschreiben Vancetope; Speicherarten und Write-Through gelten weiter. Projekte: `specification/project-lifecycle.md`.
+> **State in Vancepire:** There is exactly one server process. The sections about pod ownership, session leases, forwarding between pods and pod shutdown describe Vancetope; memory types and write-through continue to apply. Projects: `specification/project-lifecycle.md`.
 
-> Wie Vancetope seinen Laufzeit-Zustand organisiert: welche Daten wann persistiert werden, welche Pods welche Think-Processes fahren dürfen, wie Clients auf autonome Sessions zugreifen.
-> Siehe auch: [architecture-scopes-clients §2](architecture-scopes-clients.md) | [think-engines](think-engines.md) | [mcp-tool-routing](mcp-tool-routing.md) | [memory-knowledge-management](memory-knowledge-management.md)
+> How Vancetope organizes its runtime state: which data is persisted when, which pods may run which think processes, how clients access autonomous sessions.
+> See also: [architecture-scopes-clients §2](architecture-scopes-clients.md) | [think-engines](think-engines.md) | [mcp-tool-routing](mcp-tool-routing.md) | [memory-knowledge-management](memory-knowledge-management.md)
 
 ---
 
-## 1. Drei Memory-Typen
+## 1. Three memory types
 
-Vancetope unterscheidet drei Arten von Laufzeit-Daten. Sie sind orthogonal und liegen in separaten MongoDB-Collections.
+Vancetope distinguishes three kinds of runtime data. They are orthogonal and live in separate MongoDB collections.
 
-| Typ | Collection | Scope | Inhalt |
+| Type | Collection | Scope | Content |
 |-----|-----------|-------|--------|
-| **Chat-Memory** | `ChatMessage` | Session | User↔Assistant-Dialog, System-Prompts, Tool-Call/Result-Paare, die im Chat sichtbar waren |
-| **Think-Process-Memory** | `ThinkProcessMemoryEntry` | Think-Process | LLM-Conversation-Turns, Tool-Calls, Tool-Results, Steering-Hints, Zwischenergebnisse — das Arbeitsgedächtnis einer Think Engine |
-| **Task-Node-Status** | `Node` | Task | Was als Nächstes zu tun ist, Ergebnisse, Status (`pending`/`running`/`done`/…), Kind-Relationen — das Strukturmodell des Task-Baums |
+| **Chat memory** | `ChatMessage` | Session | User↔assistant dialog, system prompts, tool call/result pairs that were visible in the chat |
+| **Think-process memory** | `ThinkProcessMemoryEntry` | Think process | LLM conversation turns, tool calls, tool results, steering hints, intermediate results — the working memory of a think engine |
+| **Task node status** | `Node` | Task | What is to be done next, results, status (`pending`/`running`/`done`/…), child relations — the structure model of the task tree |
 
-### Abgrenzung zum Knowledge-Memory
+### Distinction from knowledge memory
 
-Die drei oben genannten Typen sind **Laufzeit-Daten**, die im Verlauf einer Arbeit anfallen. Das ist **nicht** dasselbe wie das **Knowledge-Memory** aus [memory-knowledge-management](memory-knowledge-management.md) — dort geht es um langlebige, user-kuratierte Dokumente mit Tags, Ordnern und RAG-Indexierung.
+The three types named above are **runtime data** that arise in the course of work. That is **not** the same as the **knowledge memory** from [memory-knowledge-management](memory-knowledge-management.md) — that is about long-lived, user-curated documents with tags, folders and RAG indexing.
 
-Fließrichtung: Think-Process-Memory und Task-Node-Status können am Ende eines Tasks in Knowledge-Memory-Dokumente promoted werden, aber sie sind nicht dasselbe.
+Direction of flow: think-process memory and task node status can be promoted into knowledge memory documents at the end of a task, but they are not the same.
 
-### Feld-Skizzen
+### Field sketches
 
 `ChatMessage`:
-- `id`, `sessionId`, `thinkProcessId` (nullable — Zuordnung zu einer Think-Process, wenn die Message während Think-Process-Arbeit fiel), `role` (`user`/`assistant`/`system`/`tool`), `content`, `timestamp`
+- `id`, `sessionId`, `thinkProcessId` (nullable — assignment to a think process if the message occurred during think-process work), `role` (`user`/`assistant`/`system`/`tool`), `content`, `timestamp`
 
 `ThinkProcessMemoryEntry`:
 - `id`, `thinkProcessId`, `nodeId` (nullable), `type` (`llm-turn`/`tool-call`/`tool-result`/`steer`), `content`, `timestamp`
 
-`Node` (Task-Baum-Knoten, intern zum Think-Process): wie in bisherigen Specs.
+`Node` (task tree node, internal to the think process): as in previous specs.
 
-Die konkrete Schema-Finalisierung passiert mit der ersten Implementierung.
-
----
-
-## 2. Persistenz-Prinzip: Write-Through
-
-**Jede** neue Chat-Message, **jeder** Think-Process-Memory-Eintrag, **jede** Task-Node-Status-Änderung wird sofort in MongoDB geschrieben. Es gibt keinen In-Memory-State, der erst „beim Disconnect" oder „beim Shutdown" weggeschrieben wird.
-
-### Konsequenzen
-
-- Client-Disconnect ist trivial — nichts muss gespeichert werden, weil alles schon persistent ist.
-- Pod-Crash verliert höchstens den gerade laufenden LLM-Call — nicht den akkumulierten Zustand.
-- Multiple Pods können read-only parallel auf denselben Session-State lesen (z.B. eine Brain Web UI zum Monitoring).
-- Keine „Save"-Aktion im UI, keine „Dirty"-Flags.
+The concrete schema finalization happens with the first implementation.
 
 ---
 
-## 3. Session-Typen
+## 2. Persistence principle: write-through
 
-Eine Session existiert in zwei Ausprägungen. Der Typ wird **bei Erstellung** festgelegt (Feld `sessionType: interactive | autonomous`) und ist danach **fix** — es gibt keinen Laufzeit-Switch.
+**Every** new chat message, **every** think-process memory entry, **every** task node status change is written to MongoDB immediately. There is no in-memory state that is only written away "on disconnect" or "on shutdown".
 
-| Aspekt | Interactive | Autonomous |
+### Consequences
+
+- Client disconnect is trivial — nothing has to be saved, because everything is already persistent.
+- A pod crash loses at most the LLM call currently running — not the accumulated state.
+- Multiple pods can read the same session state read-only in parallel (e.g. a brain web UI for monitoring).
+- No "save" action in the UI, no "dirty" flags.
+
+---
+
+## 3. Session types
+
+A session exists in two forms. The type is fixed **at creation** (field `sessionType: interactive | autonomous`) and is **fixed** afterwards — there is no runtime switch.
+
+| Aspect | Interactive | Autonomous |
 |--------|-------------|------------|
-| **Pod-Binding** | am **Home Pod** des Projekts (Entry Pod proxied bei Bedarf) | **Lease Holder** via TTL-Lease |
-| **Client-Tool-Nutzung** | ja (Shell, Filesystem, Git, Client-MCP) | nein — nur server-side Tools |
-| **Lebt ohne Client?** | nein — Think-Processes werden bei Disconnect suspendiert | ja — läuft auf dem Lease Holder weiter |
-| **Steering durch Client** | über Entry Pod, der zum Home Pod proxied | fernsteuerbar über beliebigen Brain-Prozess (REST-Forward) |
+| **Pod binding** | on the project's **home pod** (entry pod proxies if needed) | **lease holder** via TTL lease |
+| **Client tool use** | yes (shell, filesystem, git, client MCP) | no — server-side tools only |
+| **Lives without a client?** | no — think processes are suspended on disconnect | yes — keeps running on the lease holder |
+| **Steering by client** | via the entry pod, which proxies to the home pod | remote-controllable via any brain process (REST forward) |
 
-### 3.1 Interactive Session
+### 3.1 Interactive session
 
-- Eine Interactive Session ist an das **Home Pod** ihres Projekts gebunden — den Brain-Prozess, der das Projekt geclaimt hat. Identifiziert via `ProjectDocument.homeNode` (Cluster-Node-Name aus der `brain_pods`-Registry, gepflegt durch `ProjectService.claim` / `ProjectManagerService`); IP+Port werden on-demand via `ClusterService.resolveEndpoint(homeNode)` aufgelöst. Workspace und stateful Tools des Projekts leben dort und können nicht ohne Datenmigration auf einen anderen Brain-Prozess wandern.
-- Der Client kann an einen beliebigen Brain-Prozess connecten (LoadBalancer-Decision). Dieser **Entry Pod** resolved den Home Pod über `Project.homeNode` + Registry-Lookup und proxied die WebSocket-Verbindung dorthin — die Mechanik ist in [engine-message-routing](engine-message-routing.md) spezifiziert (Working WS, Direct- vs. Tunnel-Mode, Same-Pod-Loopback).
-- Alle Think-Processes der Session laufen auf dem Home Pod. Tools aller Location-Typen sind nutzbar (siehe [mcp-tool-routing](mcp-tool-routing.md)).
-- Am `SessionDocument` werden die Client-Connection-ID und der Brain-Endpoint des aktuellen Entry Pods gespeichert. Das Home-Pod-Binding der Session ergibt sich aus dem zugehörigen Projekt und ändert sich beim Reconnect nicht.
+- An interactive session is bound to the **home pod** of its project — the brain process that claimed the project. Identified via `ProjectDocument.homeNode` (cluster node name from the `brain_pods` registry, maintained by `ProjectService.claim` / `ProjectManagerService`); IP+port are resolved on demand via `ClusterService.resolveEndpoint(homeNode)`. The workspace and stateful tools of the project live there and cannot move to another brain process without data migration.
+- The client can connect to any brain process (load balancer decision). This **entry pod** resolves the home pod via `Project.homeNode` + registry lookup and proxies the WebSocket connection there — the mechanics are specified in [engine-message-routing](engine-message-routing.md) (working WS, direct vs. tunnel mode, same-pod loopback).
+- All think processes of the session run on the home pod. Tools of all location types are usable (see [mcp-tool-routing](mcp-tool-routing.md)).
+- The `SessionDocument` stores the client connection ID and the brain endpoint of the current entry pod. The home pod binding of the session follows from the associated project and does not change on reconnect.
 
-**Client-Disconnect** (sauber oder Connection-Lost):
-- Session-Status → `suspended`.
-- Alle Think-Processes der Session werden via Suspend-Kaskade auf `suspended` gesetzt (der laufende LLM-Call bzw. Tool-Call wird am nächsten Lane-Boundary gestoppt; die Think-Process ist nicht `stopped` und auch nicht user-seitig `paused`).
-- Laufende Task-Status werden auf einen konsistenten Stand zurückgerollt (das letzte erfolgreich abgeschlossene Node-Result ist der neue Anker).
-- Write-Through garantiert, dass nichts verloren geht.
+**Client disconnect** (clean or connection lost):
+- Session status → `suspended`.
+- All think processes of the session are set to `suspended` via the suspend cascade (the running LLM call or tool call is stopped at the next lane boundary; the think process is not `stopped` and also not user-side `paused`).
+- Running task statuses are rolled back to a consistent state (the last successfully completed node result is the new anchor).
+- Write-through guarantees that nothing is lost.
 
-**Reconnect** (ggf. an anderem Entry Pod):
-- Client verbindet sich. Client-Fingerprint (`machineId`, `workingDir`) wird gegen den gespeicherten Wert geprüft — Policy siehe [think-engines §6](think-engines.md).
-- Bei passendem Fingerprint: Session wird auf `active` gesetzt, der neue Entry-Pod-Endpoint und `boundConnectionId` atomar am `SessionDocument` eingetragen. Der Entry Pod proxied die WS-Verbindung zum Home Pod. Think-Processes (auf dem Home Pod) gehen von `suspended` auf `ready`.
-- `ready` ≠ automatisches Weiterlaufen. Think-Processes führen erst bei explizitem `process-resume` / `process-continue` den nächsten Schritt aus — WLAN-Flackern soll keinen Process hin und her wackeln lassen.
+**Reconnect** (possibly at another entry pod):
+- The client connects. The client fingerprint (`machineId`, `workingDir`) is checked against the stored value — policy see [think-engines §6](think-engines.md).
+- With a matching fingerprint: the session is set to `active`, the new entry pod endpoint and `boundConnectionId` are atomically entered on the `SessionDocument`. The entry pod proxies the WS connection to the home pod. Think processes (on the home pod) go from `suspended` to `ready`.
+- `ready` ≠ automatic continuation. Think processes execute the next step only on an explicit `process-resume` / `process-continue` — Wi-Fi flicker should not make a process flap back and forth.
 
-### 3.2 Autonomous Session
+### 3.2 Autonomous session
 
-- Läuft unabhängig von Client-Connections auf einem dedizierten Brain-Prozess (**Lease Holder**). Im Unterschied zum Home-Pod-Binding einer Interactive-Session ist diese Bindung TTL-basiert und kann wechseln.
-- Ownership-Modell: `SessionLeaseDocument` mit `sessionId`, `ownerPodId`, `ownerPodIp` (Brain-Endpoint im Format `host:port`), `leaseUntil` (TTL), `heartbeatAt`. Die Feldnamen behalten das `owner`-Präfix als Code-Identifier; in den Spec-Texten sprechen wir vom **Lease Holder**.
-  - Der Lease Holder erneuert den Heartbeat im festen Intervall und verlängert `leaseUntil`.
-  - Bei Lease-Expiry (Pod-Crash, Netzwerk-Partition) kann ein anderer Brain-Prozess die Session via atomic `findAndModify` übernehmen.
-  - Bei graceful Pod-Shutdown: Lease Holder gibt den Lease explizit frei, Think-Processes werden auf `suspended` gesetzt. Entweder holt ein anderer Brain-Prozess die Session direkt in einen neuen Lease (Processes gehen dort wieder auf `ready`) — oder die Session bleibt suspended, bis ein Client sie anstößt.
-- Think-Processes dürfen nur Tools mit `location: server` (oder `location: both` mit Server-Fallback) verwenden. Siehe [mcp-tool-routing](mcp-tool-routing.md). Eine Think-Process, die ein `client`-Tool benötigt, blockiert mit klarer Fehlermeldung.
-- Steering durch Clients läuft über das Command-Routing in §4.
+- Runs independently of client connections on a dedicated brain process (**lease holder**). In contrast to the home pod binding of an interactive session, this binding is TTL-based and can change.
+- Ownership model: `SessionLeaseDocument` with `sessionId`, `ownerPodId`, `ownerPodIp` (brain endpoint in the format `host:port`), `leaseUntil` (TTL), `heartbeatAt`. The field names keep the `owner` prefix as a code identifier; in the spec texts we speak of the **lease holder**.
+  - The lease holder renews the heartbeat at a fixed interval and extends `leaseUntil`.
+  - On lease expiry (pod crash, network partition) another brain process can take over the session via atomic `findAndModify`.
+  - On graceful pod shutdown: the lease holder explicitly releases the lease, think processes are set to `suspended`. Either another brain process picks the session up directly in a new lease (processes go back to `ready` there) — or the session stays suspended until a client nudges it.
+- Think processes may use only tools with `location: server` (or `location: both` with server fallback). See [mcp-tool-routing](mcp-tool-routing.md). A think process that needs a `client` tool blocks with a clear error message.
+- Steering by clients runs via the command routing in §4.
 
 ---
 
-## 4. Command-Routing für Autonomous Sessions
+## 4. Command routing for autonomous sessions
 
-Der Client verbindet sich auf einen beliebigen Brain-Prozess (der Cluster-Load-Balancer entscheidet). Wenn der Client ein Command an eine Autonomous Session schickt:
+The client connects to any brain process (the cluster load balancer decides). When the client sends a command to an autonomous session:
 
-1. Der **Entry Pod** liest das `SessionLeaseDocument` zur `sessionId` und findet `ownerPodIp` — den Brain-Endpoint des Lease Holders.
-2. Ist der Entry Pod selbst Lease Holder → Command lokal verarbeiten.
-3. Ist ein anderer Brain-Prozess Lease Holder → Entry Pod macht einen internen REST-Forward an `http://<ownerPodIp>/internal/session/<sessionId>/command` mit dem Command-Payload (`ownerPodIp` ist der `host:port`-Endpoint, der Port steckt schon im Feldwert).
-4. Lease Holder verarbeitet, gibt Antwort zurück, Entry Pod streamt zum Client.
+1. The **entry pod** reads the `SessionLeaseDocument` for the `sessionId` and finds `ownerPodIp` — the brain endpoint of the lease holder.
+2. If the entry pod is itself the lease holder → process the command locally.
+3. If another brain process is the lease holder → the entry pod makes an internal REST forward to `http://<ownerPodIp>/internal/session/<sessionId>/command` with the command payload (`ownerPodIp` is the `host:port` endpoint, the port is already in the field value).
+4. The lease holder processes, returns the answer, the entry pod streams it to the client.
 
-**Gewählte Lösung: Endpoint-basierter REST-Forward.** Gründe: `ownerPodIp` ist ohnehin im Lease persistiert, kein Pub/Sub-System nötig, niedrige Latenz, einfach zu debuggen.
+**Chosen solution: endpoint-based REST forward.** Reasons: `ownerPodIp` is persisted in the lease anyway, no pub/sub system needed, low latency, easy to debug.
 
 ### Caveats
 
-- Der interne REST-Endpoint wird **nicht** über Ingress exponiert — Brain-zu-Brain-Aufruf innerhalb des Clusters, abgesichert via Kubernetes NetworkPolicy.
-- Brain-Endpoints ändern sich bei Pod-Restarts. Stale-Reads auf das Lease werden via Retry + Re-Lookup abgefangen; die Lease-`ownerPodId` dient als Sanity-Check gegen den aufgerufenen Endpoint.
-- Streaming (LLM-Token-Streaming vom Lease Holder über den Entry Pod zum Client): zweistufiger Forward (Lease Holder ↔ Entry Pod via WebSocket oder Server-Sent-Events, Entry Pod ↔ Client wie gewohnt). Details mit erster Implementierung.
+- The internal REST endpoint is **not** exposed via ingress — a brain-to-brain call within the cluster, secured via Kubernetes NetworkPolicy.
+- Brain endpoints change on pod restarts. Stale reads on the lease are caught via retry + re-lookup; the lease `ownerPodId` serves as a sanity check against the called endpoint.
+- Streaming (LLM token streaming from the lease holder via the entry pod to the client): two-stage forward (lease holder ↔ entry pod via WebSocket or server-sent events, entry pod ↔ client as usual). Details with the first implementation.
 
-Eine allgemeinere **Remote-Control-API** (generische Fernsteuerung von außen, z.B. durch andere Systeme oder andere Brain-Instanzen) wird später separat spezifiziert.
+A more general **remote control API** (generic remote control from outside, e.g. by other systems or other brain instances) will be specified separately later.
 
 ---
 
-## 5. Pod-Shutdown-Verhalten
+## 5. Pod shutdown behavior
 
-**Graceful Shutdown** (SIGTERM, Kubernetes Pod-Termination mit Grace-Period):
+**Graceful shutdown** (SIGTERM, Kubernetes pod termination with grace period):
 
 1. Stop accepting new WebSocket connections.
-2. Für alle **Interactive Sessions, deren Home Pod dieser Brain-Prozess ist:** aktiven Client (über den jeweiligen Entry Pod) informieren (`session.suspended`-Message), alle Think-Processes auf `suspended` (Suspend-Kaskade), Session auf `suspended`. Die Projekt-Claims (`ProjectDocument.homeNode`) dieses Brain-Prozesses bleiben technisch stehen, werden aber beim nächsten Pod-Boot von `ProjectStartupReclaimer` (siehe [project-lifecycle.md §6.1](project-lifecycle.md)) als stale erkannt und nullified — die Arbeitsdaten liegen auf dem Runner und sind von jedem Brain-Prozess aus erreichbar.
-3. Für alle Interactive Sessions, bei denen dieser Brain-Prozess nur **Entry Pod** ist (also nur Connection-Proxy zu einem anderen Home Pod): nur die Client-Connection schließen — die Session selbst läuft auf ihrem Home Pod weiter und nimmt die Connection beim Reconnect über einen neuen Entry Pod wieder auf.
-4. Für alle **Autonomous Sessions** mit Lease auf diesem Brain-Prozess: Think-Processes auf `suspended`, Lease explizit freigeben, Session-Status bleibt erhalten. Andere Brain-Prozesse oder der nächste Client-Befehl können sie wieder aktivieren (Processes gehen dort auf `ready`).
-5. Write-Through-Prinzip bedeutet: keine expliziten Flush-Aktionen nötig.
-6. Prozess beendet sich.
+2. For all **interactive sessions whose home pod is this brain process:** inform the active client (via the respective entry pod) (`session.suspended` message), all think processes to `suspended` (suspend cascade), session to `suspended`. The project claims (`ProjectDocument.homeNode`) of this brain process technically remain, but are recognized as stale and nullified at the next pod boot by `ProjectStartupReclaimer` (see [project-lifecycle.md §6.1](project-lifecycle.md)) — the working data lies on the runner and is reachable from every brain process.
+3. For all interactive sessions for which this brain process is only the **entry pod** (i.e. only a connection proxy to another home pod): close only the client connection — the session itself keeps running on its home pod and takes up the connection again on reconnect via a new entry pod.
+4. For all **autonomous sessions** with a lease on this brain process: think processes to `suspended`, release the lease explicitly, session status is retained. Other brain processes or the next client command can reactivate them (processes go to `ready` there).
+5. The write-through principle means: no explicit flush actions needed.
+6. The process terminates.
 
-**Pod-Crash** (kein graceful Shutdown):
+**Pod crash** (no graceful shutdown):
 
-- Write-Through hat bis zum letzten synchronen Write alles persistiert.
-- **Interactive (Entry Pod gecrasht):** Client-Connection bricht. Client reconnected an einen anderen Brain-Prozess, der wieder zum Home Pod proxied. Aus Sicht des Home Pods war nur die Connection abgerissen — Think-Processes gehen via Suspend-Kaskade auf `suspended`, sobald die Connection als verloren gilt, und beim Reconnect wieder auf `ready`.
-- **Interactive (Home Pod gecrasht):** Session ist nicht erreichbar, bis der Cluster reagiert. Der `ProjectStartupReclaimer` des nächsten startenden (oder bereits laufenden) Brain-Prozesses sieht den toten Cluster-Node nicht mehr in der Registry und nullified `Project.homeNode`. Bei `requiresOwnerPod=true` zieht der `ProjectWakeupTick` (siehe [project-lifecycle.md §6.2](project-lifecycle.md)) das Projekt aktiv auf einen lebenden Pod; sonst übernimmt der nächste Trigger / die nächste Client-Anfrage. Stale-Reads auf `Project.homeNode` werden vom Entry-Pod-Routing-Cache via Retry + Re-Lookup abgefangen (`PodRoutingCache`, `brain/cluster/forward`). Ist der Brain-Prozess dauerhaft tot, übernimmt ein anderer Pod per Lease; Arbeitsdaten liegen auf dem Runner und gehen nicht mit.
-- **Autonomous:** der Lease läuft aus. Ein anderer Brain-Prozess kann via atomic `findAndModify` übernehmen, sobald ein Client oder ein Scheduler das anstößt.
-
----
-
-## 6. Bezug zu anderen Specs
-
-- [architecture-scopes-clients.md §2](architecture-scopes-clients.md) — Session-Grundmodell, Client-Bindung; die zwei Session-Typen werden dort referenziert.
-- [think-engines.md](think-engines.md) — Think Engine Registry, Think-Process-Lifecycle und Status-Set. Der `suspended`-Status wird hier durch Disconnect und Pod-Shutdown ausgelöst; `paused` bleibt User-Pause.
-- [mcp-tool-routing.md](mcp-tool-routing.md) — das bestehende `location`-Feld (`server`/`client`/`both`) regelt, welche Tools in Autonomous Sessions zulässig sind. Die `offline_strategy` greift dort, wo Autonomous Sessions Tools mit `location: client` ansprechen würden.
-- [memory-knowledge-management.md](memory-knowledge-management.md) — Knowledge-Memory (Dokumente, Tags, RAG) ist getrennt von den drei Laufzeit-Memory-Typen hier.
-- [engine-message-routing.md](engine-message-routing.md) — Working-WS-Pattern für Client→Engine und Engine→Engine, EngineMessageDocument-Persistenz, Tunnel- vs. Direct-Mode.
+- Write-through has persisted everything up to the last synchronous write.
+- **Interactive (entry pod crashed):** the client connection breaks. The client reconnects to another brain process, which again proxies to the home pod. From the home pod's point of view only the connection was torn — think processes go to `suspended` via the suspend cascade as soon as the connection counts as lost, and back to `ready` on reconnect.
+- **Interactive (home pod crashed):** the session is unreachable until the cluster reacts. The `ProjectStartupReclaimer` of the next starting (or already running) brain process no longer sees the dead cluster node in the registry and nullifies `Project.homeNode`. With `requiresOwnerPod=true` the `ProjectWakeupTick` (see [project-lifecycle.md §6.2](project-lifecycle.md)) actively pulls the project to a live pod; otherwise the next trigger / the next client request takes over. Stale reads on `Project.homeNode` are caught by the entry pod routing cache via retry + re-lookup (`PodRoutingCache`, `brain/cluster/forward`). If the brain process is permanently dead, another pod takes over via lease; working data lies on the runner and does not go along.
+- **Autonomous:** the lease expires. Another brain process can take over via atomic `findAndModify` as soon as a client or a scheduler triggers it.
 
 ---
 
-## 7. Offene Punkte
+## 6. Relation to other specs
 
-- **Internal REST-Endpoint für Command-Forward**: Auth zwischen Brain-Prozessen (interner JWT, Service-Account-Token, mTLS?) und genauer Pfad — offen für erste Implementierung. Der Port steckt im `host:port`-Brain-Endpoint, ist also kein separater Konfig-Punkt mehr.
-- **Streaming über Pod-Grenzen**: konkretes Protokoll für Token-Streaming vom Lease Holder über den Entry Pod zum Client — offen.
-- **Sharding-Strategie für neue Projekte**: wer entscheidet, auf welchem Brain-Prozess ein neu angelegtes Projekt sein Home findet (Created-By-Pod, Lazy-Claim, Round-Robin, Headroom-aware)? In v1 vermutlich Created-By-Pod als pragmatischer Default mit späterer Re-Sharding-Migration. Offen für erste Cluster-Deployments.
-- **Lease-TTL und Heartbeat-Intervall**: Initial-Werte (z.B. TTL 30s, Heartbeat alle 10s) mit erster Implementierung empirisch festlegen.
-- **Promotion von Think-Process-Memory in Knowledge-Memory**: Triggerpunkte (Task-Abschluss, Think-Process-Abschluss, manueller User-Befehl) und Selektions-Regeln offen. Teil einer späteren Knowledge-Memory-Iteration.
-- **Autonomous-Session-Erzeugung aus einer Interactive-Session**: kein Laufzeit-Switch, aber eventuell Comfort-Feature „neue Autonomous Session mit diesem Goal starten" — später.
+- [architecture-scopes-clients.md §2](architecture-scopes-clients.md) — basic session model, client binding; the two session types are referenced there.
+- [think-engines.md](think-engines.md) — think engine registry, think-process lifecycle and status set. The `suspended` status is triggered here by disconnect and pod shutdown; `paused` remains user pause.
+- [mcp-tool-routing.md](mcp-tool-routing.md) — the existing `location` field (`server`/`client`/`both`) regulates which tools are permissible in autonomous sessions. The `offline_strategy` applies where autonomous sessions would address tools with `location: client`.
+- [memory-knowledge-management.md](memory-knowledge-management.md) — knowledge memory (documents, tags, RAG) is separate from the three runtime memory types here.
+- [engine-message-routing.md](engine-message-routing.md) — working WS pattern for client→engine and engine→engine, EngineMessageDocument persistence, tunnel vs. direct mode.
+
+---
+
+## 7. Open points
+
+- **Internal REST endpoint for command forward**: auth between brain processes (internal JWT, service account token, mTLS?) and the exact path — open for the first implementation. The port is in the `host:port` brain endpoint, so it is no longer a separate config point.
+- **Streaming across pod boundaries**: the concrete protocol for token streaming from the lease holder via the entry pod to the client — open.
+- **Sharding strategy for new projects**: who decides on which brain process a newly created project finds its home (created-by-pod, lazy claim, round robin, headroom-aware)? In v1 presumably created-by-pod as a pragmatic default with later re-sharding migration. Open for the first cluster deployments.
+- **Lease TTL and heartbeat interval**: set initial values (e.g. TTL 30 s, heartbeat every 10 s) empirically with the first implementation.
+- **Promotion of think-process memory into knowledge memory**: trigger points (task completion, think-process completion, manual user command) and selection rules open. Part of a later knowledge memory iteration.
+- **Creating an autonomous session from an interactive session**: no runtime switch, but possibly a convenience feature "start a new autonomous session with this goal" — later.

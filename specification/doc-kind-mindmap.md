@@ -1,71 +1,71 @@
 # Vancetope — Document Kind `mindmap`
 
 > Specifies the **`mindmap` payload** for documents that carry a hierarchical, ordered set of items rendered as a radial mindmap. Reuses the `tree` schema 1:1 and adds optional per-node visual metadata (color, icon, link, tags) plus document-level rendering options.
-> Siehe auch: [doc-kind-tree](doc-kind-tree.md) | [doc-kind-items](doc-kind-items.md) | [web-ui](web-ui.md)
+> See also: [doc-kind-tree](doc-kind-tree.md) | [doc-kind-items](doc-kind-items.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-`kind: tree` (siehe [doc-kind-tree](doc-kind-tree.md)) modelliert hierarchische Items mit Outliner-UX. `kind: mindmap` ist **dieselbe Hierarchie**, aber:
+`kind: tree` (see [doc-kind-tree](doc-kind-tree.md)) models hierarchical items with outliner UX. `kind: mindmap` is **the same hierarchy**, but:
 
-- mit optionaler Pro-Knoten-Metadata für visuelle Auszeichnung (Farbe, Icon, Link, Tags),
-- mit einem **Mindmap-Renderer** statt eines Outliner-Editors — radiales Layout ausgehend vom Wurzel-Item.
+- with optional per-node metadata for visual marking (color, icon, link, tags),
+- with a **mindmap renderer** instead of an outliner editor — radial layout starting from the root item.
 
-**Designprinzip:** Der Topic-Text pro Knoten und ein flüssiges Edit-Handling stehen im Zentrum. Die Zusatzfelder sind **alle optional** — ein Mindmap-Document kann ausschließlich aus `text` + `children` bestehen und voll funktional bleiben. Pflichtfelder über `text` hinaus gibt es bewusst keine.
+**Design principle:** the topic text per node and fluid edit handling are at the center. The additional fields are **all optional** — a mindmap document can consist solely of `text` + `children` and remain fully functional. There are deliberately no mandatory fields beyond `text`.
 
-Trennung von tree:
+Separation from tree:
 
-- **tree** ist textuell-strukturierter Outliner. Edit-fokussiert.
-- **mindmap** ist visuell-strukturierte Mindmap. Anschau-fokussiert; in v1 read-only-Render auf einem zweiten Tab, Edit weiterhin im Tree-View.
+- **tree** is a textual-structured outliner. Edit-focused.
+- **mindmap** is a visually structured mindmap. View-focused; in v1 a read-only render on a second tab, editing continues in the tree view.
 
-**Was diese Spec festlegt:**
-- Erweitertes Items-Modell (tree-Felder + optionale `color`, `icon`, `link`, `tags`).
-- Top-Level-Mindmap-Optionen (`mindmap:` Block — `theme`, `direction`, `initialExpandLevel`).
-- Format-Mapping md/json/yaml — derselbe Codec wie tree, mit Pass-through für die neuen Felder.
-- Web-UI-Aktivierung (Tab `Mindmap` zusätzlich zu `Tree` und `Raw`).
+**What this spec determines:**
+- Extended item model (tree fields + optional `color`, `icon`, `link`, `tags`).
+- Top-level mindmap options (`mindmap:` block — `theme`, `direction`, `initialExpandLevel`).
+- Format mapping md/json/yaml — the same codec as tree, with pass-through for the new fields.
+- Web UI activation (tab `Mindmap` in addition to `Tree` and `Raw`).
 
-**Was sie nicht festlegt:**
-- Free-form-Knotenpositionen (`x`/`y`). Mindmap-Layouts werden aus der Tree-Topologie automatisch berechnet — sowohl `markmap` als auch `mind-elixir` arbeiten so. Concept-Map-artiges Free-Positioning wäre ein eigenes Kind (`graph`).
-- In-Place-Mindmap-Editing (Knoten direkt im radialen Layout drag-&-droppen). Siehe §6.
-- Mindmap-spezifische Server-Indexierung — Items leben weiter im `inlineText`-Body.
-- Eingebettete Bilder pro Knoten. Bewusst draußen, um die Spec einfach zu halten — Bilder in Mindmaps sind selten der Wert-Treiber, und Hosting (Document-Attachment vs. remote URL) wäre ein eigener Spec-Schritt.
+**What it does not determine:**
+- Free-form node positions (`x`/`y`). Mindmap layouts are computed automatically from the tree topology — both `markmap` and `mind-elixir` work like this. Concept-map-like free positioning would be a kind of its own (`graph`).
+- In-place mindmap editing (dragging and dropping nodes directly in the radial layout). See §6.
+- Mindmap-specific server indexing — items continue to live in the `inlineText` body.
+- Embedded images per node. Deliberately out, to keep the spec simple — images in mindmaps are rarely the value driver, and hosting (document attachment vs. remote URL) would be a spec step of its own.
 
 ---
 
-## 2. Items-Modell
+## 2. Item model
 
-Pro Item, gleicher Stamm wie tree:
+Per item, the same trunk as tree:
 
-| Feld       | Typ              | Pflicht | Bedeutung                                                                 |
+| Field      | Type             | Required | Meaning                                                                   |
 |------------|------------------|---------|---------------------------------------------------------------------------|
-| `text`     | `string`         | ja      | Knoten-Topic, ein- bis mehrzeilig.                                        |
-| `children` | `Item[]`         | nein    | Untergeordnete Knoten, rekursiv. Fehlend / leeres Array = Blatt.          |
+| `text`     | `string`         | yes     | Node topic, one or several lines.                                         |
+| `children` | `Item[]`         | no      | Subordinate nodes, recursive. Missing / empty array = leaf.               |
 
-**Mindmap-spezifische Zusatzfelder** (alle optional — keines ist Pflicht, ein Knoten mit nur `text` ist gültig):
+**Mindmap-specific additional fields** (all optional — none is mandatory, a node with only `text` is valid):
 
-| Feld         | Typ        | Bedeutung                                                                                       |
+| Field        | Type       | Meaning                                                                                         |
 |--------------|------------|-------------------------------------------------------------------------------------------------|
-| `color`      | `string`   | Linien- und Textfarbe des Knotens als HTML-Hex (`#rrggbb` oder `#rgb`). Vererbt an Children, sofern diese kein eigenes `color` haben. |
-| `background` | `string`   | Hintergrundfüllung der Knoten-Bubble als HTML-Hex.                                              |
-| `icon`       | `string`   | Glyph vor dem Topic — Emoji oder kurzer Text. Ein einziges Icon (kein Array).                   |
-| `link`       | `string`   | Hyperlink des Knotens (URL) — wird beim Klick geöffnet.                                         |
-| `tags`       | `string[]` | Tag-Chips am Knoten. Reine Anzeige, keine semantische Verknüpfung mit Document-Tags.            |
+| `color`      | `string`   | Line and text color of the node as HTML hex (`#rrggbb` or `#rgb`). Inherited by children, if they have no `color` of their own. |
+| `background` | `string`   | Background fill of the node bubble as HTML hex.                                                 |
+| `icon`       | `string`   | Glyph before the topic — emoji or short text. A single icon (no array).                         |
+| `link`       | `string`   | Hyperlink of the node (URL) — opened on click.                                                  |
+| `tags`       | `string[]` | Tag chips on the node. Pure display, no semantic link to document tags.                         |
 
-**Farb-Format:** Kanonisch ist **HTML-Hex** — `#rrggbb` (z.B. `#3b82f6`) oder als Kurzform `#rgb` (z.B. `#39f`). Begründung:
+**Color format:** canonical is **HTML hex** — `#rrggbb` (e.g. `#3b82f6`) or as the short form `#rgb` (e.g. `#39f`). Rationale:
 
-- Eindeutig parsebar — keine Locale, keine Token-Auflösung, keine Theme-Abhängigkeit.
-- Round-trip-stabil ohne Normalisierungs-Spielraum (genau ein String pro Farbe).
-- Universal in Mindmap-/Diagramm-Tools (markmap, mind-elixir, draw.io, Mermaid).
-- LLM-Output ist hier zuverlässig — Hex-Codes sind im Trainingsdata gut vertreten.
+- Unambiguously parsable — no locale, no token resolution, no theme dependency.
+- Round-trip stable without normalization leeway (exactly one string per color).
+- Universal in mindmap/diagram tools (markmap, mind-elixir, draw.io, Mermaid).
+- LLM output is reliable here — hex codes are well represented in the training data.
 
-Beim Lesen werden auch CSS-Named-Colors (`red`, `blue`, …) und `rgb(…)`/`hsl(…)` akzeptiert; beim Schreiben normalisiert der Codec auf `#rrggbb` (kanonische Lower-Case-Sechs-Hex-Form). Alpha/Transparenz ist v1 nicht vorgesehen — wer durchsichtige Knoten will, wartet auf einen späteren Spec-Punkt.
+On reading, CSS named colors (`red`, `blue`, …) and `rgb(…)`/`hsl(…)` are also accepted; on writing the codec normalizes to `#rrggbb` (canonical lowercase six-hex form). Alpha/transparency is not provided for in v1 — whoever wants transparent nodes waits for a later spec point.
 
-**Forward-Kompatibilität:** Wie bei tree werden zusätzlich, unbekannte Felder per `extra`-Map durchgeschleift. Bekannte Mindmap-Felder leben **flach** neben `text`/`children` — der Tree-Codec kennt sie nicht namentlich, schleift sie aber durch (siehe §3.4).
+**Forward compatibility:** as with tree, additional unknown fields are passed through via the `extra` map. Known mindmap fields live **flat** next to `text`/`children` — the tree codec does not know them by name, but passes them through (see §3.4).
 
-**Markdown-Limitation:** Markdown kann nur `text` + `children` ausdrücken. Alle Mindmap-Zusatzfelder gehen beim md-Round-trip verloren. Wer ein Mindmap-Document mit Farben/Icons pflegt, hält es in JSON oder YAML — gleiche Konvention wie bei tree für Multi-Field-Items.
+**Markdown limitation:** markdown can only express `text` + `children`. All mindmap additional fields are lost on the md round trip. Whoever maintains a mindmap document with colors/icons keeps it in JSON or YAML — the same convention as with tree for multi-field items.
 
-**Kanonische Form** (JSON):
+**Canonical form** (JSON):
 
 ```json
 {
@@ -103,13 +103,13 @@ Beim Lesen werden auch CSS-Named-Colors (`red`, `blue`, …) und `rgb(…)`/`hsl
 }
 ```
 
-**Header-Konvention:** wie bei [doc-kind-items §2](doc-kind-items.md#2-items-modell) — sowohl JSON als auch YAML tragen `kind` in einem `$meta`-Mapping am Top-Level. Der `mindmap:`-Block bleibt am Body-Top-Level (nested object, in `$meta` ohnehin gefiltert).
+**Header convention:** as with [doc-kind-items §2](doc-kind-items.md#2-item-model) — both JSON and YAML carry `kind` in a `$meta` mapping at the top level. The `mindmap:` block stays at the body top level (nested object, filtered in `$meta` anyway).
 
-Genau ein Top-Level-Item ist die kanonische Mindmap-Form (das Wurzel-Item wird radial in die Mitte gesetzt). Mehrere Top-Level-Items sind erlaubt — der Renderer behandelt sie als „Forest" und rendert sie als parallele Bäume nebeneinander.
+Exactly one top-level item is the canonical mindmap form (the root item is placed radially in the center). Several top-level items are allowed — the renderer treats them as a "forest" and renders them as parallel trees next to one another.
 
 ---
 
-## 3. On-Disk-Formate
+## 3. On-disk formats
 
 ### 3.1 Markdown
 
@@ -126,28 +126,28 @@ mindmap:
   - Foot
 ```
 
-**Reading-Regeln:**
-- Front-Matter wie tree (`---`-Fences). `mindmap:`-Block (Mindmap-Optionen) ist optional und steht unter `kind:`.
-- Body: identisch zu tree — `\s*[-*]\s+`-Bullets mit 2-Space-Indent, Tabs = 4 Spaces, Skip-Level wird aufs nächst-flache geclampt.
-- **Keine Pro-Knoten-Felder** — Markdown hat keine Syntax für Color/Icon/Link auf Bullet-Ebene, die Round-trip-stabil wäre. Dokumentierte Limitation.
+**Reading rules:**
+- Front matter like tree (`---` fences). The `mindmap:` block (mindmap options) is optional and stands under `kind:`.
+- Body: identical to tree — `\s*[-*]\s+` bullets with 2-space indent, tabs = 4 spaces, skip level is clamped to the next flatter level.
+- **No per-node fields** — markdown has no syntax for color/icon/link at the bullet level that would be round-trip stable. A documented limitation.
 
-**Writing-Regeln:**
-- Pre-order DFS, identisch zu tree.
-- Pro-Knoten-Mindmap-Felder werden **nicht** geschrieben (ginge beim Lesen verloren — also gar nicht erst rein).
-- Top-Level-`mindmap:`-Block bleibt im Front-Matter erhalten (Pass-through wie alle Front-Matter-Keys).
+**Writing rules:**
+- Pre-order DFS, identical to tree.
+- Per-node mindmap fields are **not** written (they would be lost on reading — so they are not put in at all).
+- The top-level `mindmap:` block stays in the front matter (pass-through like all front matter keys).
 
 ### 3.2 JSON
 
-Identisch zu tree, mit:
+Identical to tree, with:
 
-- `$meta`-Wrapper für `kind` (siehe [doc-kind-items §2](doc-kind-items.md#2-items-modell)).
-- Top-Level-Key `mindmap` (Object) **vor** `items`.
-- Pro Item beliebige zusätzliche Keys aus §2 (color/icon/etc.) als Pass-through.
+- `$meta` wrapper for `kind` (see [doc-kind-items §2](doc-kind-items.md#2-item-model)).
+- Top-level key `mindmap` (object) **before** `items`.
+- Per item arbitrary additional keys from §2 (color/icon/etc.) as pass-through.
 
-Beim Schreiben:
-- 2-Space-Indent.
-- Reihenfolge der Top-Level-Keys: `$meta`, `mindmap`, `items`, dann unbekannte Pass-through-Keys in Insertion-Reihenfolge.
-- Reihenfolge der Item-Keys: `text`, `children`, dann mindmap-Felder (`color`, `background`, `icon`, `link`, `tags`) in genau dieser Reihenfolge — gefolgt von unbekannten Pass-through-Keys. Felder, die für einen Knoten nicht gesetzt sind, fallen weg (kein `null`-Schreiben).
+On writing:
+- 2-space indent.
+- Order of the top-level keys: `$meta`, `mindmap`, `items`, then unknown pass-through keys in insertion order.
+- Order of the item keys: `text`, `children`, then mindmap fields (`color`, `background`, `icon`, `link`, `tags`) in exactly this order — followed by unknown pass-through keys. Fields that are not set for a node are dropped (no writing of `null`).
 
 ### 3.3 YAML
 
@@ -174,110 +174,110 @@ items:
         children: []
 ```
 
-Single-Document: Top-Level-Mapping mit `$meta: { kind: mindmap }` als erstem Key, gefolgt von `mindmap:`-Block und `items` auf derselben Ebene. Block-Style-Sequenzen, 2-Space-Indent. Kein String-Shorthand für Items (selbe Regel wie tree — Trennung Item-Text vs. Sub-Item bliebe sonst mehrdeutig).
+Single document: a top-level mapping with `$meta: { kind: mindmap }` as the first key, followed by the `mindmap:` block and `items` on the same level. Block-style sequences, 2-space indent. No string shorthand for items (the same rule as tree — the separation item text vs. sub-item would otherwise stay ambiguous).
 
-### 3.4 Codec-Auswirkung
+### 3.4 Codec impact
 
-**Wichtig:** Der bestehende `tree`-Codec (`treeItemsCodec.ts` + Server-`HeaderStrategy`) bleibt **unverändert**. Mindmap-Felder reisen automatisch durch `TreeItem.extra: Record<string, unknown>` mit. Die Mindmap-View liest sie aus `extra`, die Mindmap-Edit-View (wenn sie kommt) schreibt sie ebenfalls in `extra`. Damit kostet `kind: mindmap` keinen neuen Codec, kein neues Server-Mapping — nur Renderer-Code im Web-UI.
+**Important:** the existing `tree` codec (`treeItemsCodec.ts` + server `HeaderStrategy`) stays **unchanged**. Mindmap fields travel along automatically through `TreeItem.extra: Record<string, unknown>`. The mindmap view reads them from `extra`, the mindmap edit view (when it comes) also writes them into `extra`. `kind: mindmap` thus costs no new codec, no new server mapping — only renderer code in the web UI.
 
-Erst wenn die Mindmap-spezifischen Felder in der Editor-UI erstklassig werden (Farb-Picker, Icon-Picker), promotet der Codec sie aus `extra` zu typisierten Properties auf einem `MindmapItem`-Subtyp. Das ist additive Erweiterung, kein Breaking Change.
-
----
-
-## 4. Server-Pfad
-
-Wie tree und list: **kein eigener Endpoint**, kein server-seitiger Mindmap-Parser. Der `HeaderStrategy`-Pfad mirrort `kind: mindmap` automatisch auf `DocumentDocument.kind`.
-
-Der `mindmap:`-Top-Level-Block ist für den Server transparent — er landet wie alle Front-Matter-Keys (Markdown) bzw. wie alle Top-Level-JSON/YAML-Keys ungeparst im Body und kommt unverändert zurück.
+Only when the mindmap-specific fields become first-class in the editor UI (color picker, icon picker) does the codec promote them from `extra` to typed properties on a `MindmapItem` subtype. That is an additive extension, no breaking change.
 
 ---
 
-## 5. Web-UI
+## 4. Server path
 
-### 5.1 Editor-Aktivierung
+Like tree and list: **no endpoint of its own**, no server-side mindmap parser. The `HeaderStrategy` path automatically mirrors `kind: mindmap` onto `DocumentDocument.kind`.
 
-- **`kind === 'mindmap'`** + Format ∈ {md, json, yaml} → drei Tabs: `Mindmap` (Default) / `Tree` / `Raw`.
-- Sonst (kein Mindmap-Document): unverändert.
+The `mindmap:` top-level block is transparent to the server — like all front matter keys (markdown) or all top-level JSON/YAML keys it lands unparsed in the body and comes back unchanged.
 
-Der `Tree`-Tab nutzt **die bestehende `<TreeView>`-Komponente** unverändert — die Hierarchie ist dieselbe. Pro-Knoten-Mindmap-Felder werden in v1 im Tree-View **nicht** angezeigt oder editiert (sie bleiben aber via `extra` Round-trip-stabil).
+---
 
-Der `Mindmap`-Tab ist **read-only render** auf Basis von `markmap-lib` + `markmap-view`. Begründung:
+## 5. Web UI
 
-- markmap nimmt unsere Markdown-Bullet-Form direkt entgegen — Adapter ist trivial.
-- markmap ist ~50 KB minified, MIT, aktiv gepflegt.
-- Read-only-Mindmap deckt den Anschau-Use-Case ab (Brainstorming-Vorlage, Strategie-Entwurf), Edit bleibt im Tree-View bequem.
+### 5.1 Editor activation
 
-### 5.2 Funktionsumfang v1
+- **`kind === 'mindmap'`** + format ∈ {md, json, yaml} → three tabs: `Mindmap` (default) / `Tree` / `Raw`.
+- Otherwise (no mindmap document): unchanged.
 
-| Feature                                | v1 | Notiz |
+The `Tree` tab uses **the existing `<TreeView>` component** unchanged — the hierarchy is the same. Per-node mindmap fields are **not** shown or edited in the tree view in v1 (they do remain round-trip stable via `extra`).
+
+The `Mindmap` tab is a **read-only render** based on `markmap-lib` + `markmap-view`. Rationale:
+
+- markmap takes our markdown bullet form directly — the adapter is trivial.
+- markmap is ~50 KB minified, MIT, actively maintained.
+- A read-only mindmap covers the viewing use case (brainstorming template, strategy draft), editing stays convenient in the tree view.
+
+### 5.2 Scope of functions v1
+
+| Feature                                | v1 | Note |
 |----------------------------------------|----|-------|
-| Mindmap-Render (radiales Layout)       | ✓  | markmap |
-| Pan / Zoom                             | ✓  | markmap built-in |
-| Expand / Collapse pro Knoten           | ✓  | markmap built-in (Klick auf Disclosure) |
-| Edit (über Tree-Tab)                   | ✓  | bestehender `<TreeView>` |
-| Pro-Knoten-Color/Icon/Link/Tags        | (◯)| **persistiert** (Round-trip), aber **nicht editierbar** und nur teilweise gerendert in v1 |
-| In-Place-Edit im Mindmap-Layout        | ✗  | siehe §6 |
-| Custom Theme / direction-Optionen      | (◯)| **persistiert** im `mindmap:`-Block, aber UI-Bedienung nur über Raw in v1 |
-| Forest (mehrere Wurzeln)               | ✓  | markmap rendert mehrere Top-Level-Bullets nebeneinander |
+| Mindmap render (radial layout)         | ✓  | markmap |
+| Pan / zoom                             | ✓  | markmap built-in |
+| Expand / collapse per node             | ✓  | markmap built-in (click on disclosure) |
+| Edit (via tree tab)                    | ✓  | existing `<TreeView>` |
+| Per-node color/icon/link/tags          | (◯)| **persisted** (round trip), but **not editable** and only partly rendered in v1 |
+| In-place edit in the mindmap layout    | ✗  | see §6 |
+| Custom theme / direction options       | (◯)| **persisted** in the `mindmap:` block, but UI operation only via raw in v1 |
+| Forest (several roots)                 | ✓  | markmap renders several top-level bullets next to one another |
 
-(◯) = Feature ist nicht aktiv editierbar in v1, aber Daten gehen Round-trip-stabil durch.
+(◯) = the feature is not actively editable in v1, but data passes through round-trip stable.
 
-### 5.3 Komponenten
+### 5.3 Components
 
-- `<MindmapView>` — top-level Mindmap-Tab. Bekommt `:doc: TreeDocument` (gleicher Typ wie TreeView), wandelt es in markmap-Markdown um, instantiiert markmap. Read-only.
-- `<TreeView>` — bestehender Tree-Editor, unverändert. Bedient den `Tree`-Tab.
-- Tab-Bar wie bei tree (`content-tab`-Klasse aus `DocumentApp.vue`), erweitert auf drei Tabs.
+- `<MindmapView>` — top-level mindmap tab. Gets `:doc: TreeDocument` (the same type as TreeView), converts it to markmap markdown, instantiates markmap. Read-only.
+- `<TreeView>` — the existing tree editor, unchanged. Serves the `Tree` tab.
+- Tab bar as with tree (`content-tab` class from `DocumentApp.vue`), extended to three tabs.
 
-### 5.4 Markmap-Adapter
+### 5.4 Markmap adapter
 
-Adapter ist eine Funktion `treeToMarkmapMarkdown(doc: TreeDocument): string`:
+The adapter is a function `treeToMarkmapMarkdown(doc: TreeDocument): string`:
 
 - Pre-order DFS.
-- Pro Item: Indent (Tiefe × 2 Spaces) + `- ` + erste Topic-Zeile.
-- Wenn `link` gesetzt: Topic wird zu `<text>`.
-- `icon` wird als Prefix vor den Topic-Text gesetzt (Emoji direkt, danach ein Leerzeichen).
-- `tags`/`color`/`background` werden in v1 **nicht** an markmap durchgereicht (kein direktes markmap-Pendant — color geht über `colorFreezeLevel` global, tags-Render hat markmap nicht). Sie liegen aber im Document und werden bei einer späteren Edit-/Render-Iteration aktiv.
-- Top-Level: `mindmap:`-Block aus dem Document wird als markmap-Front-Matter (`---\nmarkmap:\n  ...\n---`) vorangestellt — `theme`, `direction`, `initialExpandLevel` mappen 1:1.
+- Per item: indent (depth × 2 spaces) + `- ` + first topic line.
+- If `link` is set: the topic becomes `<text>`.
+- `icon` is placed as a prefix before the topic text (emoji directly, then a space).
+- `tags`/`color`/`background` are **not** passed on to markmap in v1 (no direct markmap counterpart — color goes via `colorFreezeLevel` globally, markmap has no tags render). They do lie in the document and become active in a later edit/render iteration.
+- Top level: the `mindmap:` block from the document is prepended as markmap front matter (`---\nmarkmap:\n  ...\n---`) — `theme`, `direction`, `initialExpandLevel` map 1:1.
 
-### 5.5 Visuelle Konventionen
+### 5.5 Visual conventions
 
-- Mindmap-Tab füllt den Editor-Content vollständig (kein zweites Vertikal-Scrolling — markmap nimmt 100% Höhe).
-- Pan/Zoom-Hinweis dezent unten rechts („Mausrad zoomt, Drag pannt") als kleiner Help-Tooltip.
-- Default-Theme orientiert sich am DaisyUI-Theme via CSS-Variablen — markmap erlaubt CSS-Override, sodass Light/Dark-Mode mitschwimmen.
-
----
-
-## 6. Future (nicht v1)
-
-### 6.1 In-Place-Mindmap-Editing
-
-`mind-elixir` (https://github.com/ssshooter/mind-elixir-core, MIT, ~70 KB minified) ersetzt markmap im `Mindmap`-Tab. Damit:
-
-- Doppelklick auf Knoten → Topic-Edit inline.
-- Drag-&-Drop von Knoten zwischen Eltern (echtes 2D-Re-Parent).
-- Kontextmenü pro Knoten: Color-Picker, Icon-Picker, Link-Editor, Tag-Editor.
-- Tastatur-Shortcuts wie im Tree-Editor (Tab/Shift+Tab/Enter).
-
-mind-elixir hat ein eigenes Data-Model (`{ topic, id, style, tags, icons, hyperLink, expanded, children }`, plus optional `image`, das wir nicht nutzen); Adapter zwischen unserer `TreeItem`-Form und mind-elixir-Form ist 1:1 — alle in §2 definierten Felder mappen direkt.
-
-Migrations-Pfad: codec bleibt gleich, nur `<MindmapView>` wird ausgetauscht. Tree-Tab und Raw-Tab unverändert.
-
-### 6.2 Aktive Mindmap-Felder im Tree-Editor
-
-Pro-Knoten-Color/Icon/Link/etc. werden auch im Tree-View angezeigt und editierbar (Inline-Picker oder Side-Panel). Damit lebt die Mindmap-Metadata nicht nur im Mindmap-Tab. Sinnvoll erst, wenn echte Nutzer das brauchen — bis dahin reicht der Mindmap-View.
-
-### 6.3 Mindmap-Linker / Cross-Document-Verlinkung
-
-Knoten könnten auf andere Documents im selben Project verweisen (`link: doc:<documentId>` oder `link: vance:document/<id>`). Renderer löst das in einen App-internen Tab-Open auf. Erfordert Convention für `vance:`-URLs — eigener Spec-Punkt.
-
-### 6.4 Persistente Expand/Collapse
-
-Wie bei tree (§6.3 dort): per-User-Setting oder per-Item-Feld. Nicht jetzt.
+- The mindmap tab fills the editor content completely (no second vertical scrolling — markmap takes 100% height).
+- Pan/zoom hint subtly at the bottom right ("mouse wheel zooms, drag pans") as a small help tooltip.
+- The default theme follows the DaisyUI theme via CSS variables — markmap allows CSS override, so that light/dark mode swim along.
 
 ---
 
-## 7. Offene Punkte
+## 6. Future (not v1)
 
-- **Single-Root-Pflicht:** Sollen wir `kind: mindmap` auf genau **ein** Top-Level-Item beschränken? markmap rendert auch Forests, aber UX-mäßig erwartet ein Mindmap-Nutzer einen einzigen radialen Mittelpunkt. Vorschlag: erlauben, aber im Editor warnen, wenn mehr als ein Top-Level-Item vorhanden.
-- **markmap vs. mind-elixir Default:** Wenn die erste reale Mindmap-Erstellung zeigt, dass Anschau ohne Edit zu wenig ist, kippt der Default direkt auf mind-elixir. Bis dahin Markmap, weil schlanker Adapter.
-- **Tags-Rendering:** markmap hat keine Tag-Anzeige. Entweder als Inline-Code-Spans (`` `tag` ``) ans Topic anhängen oder bei mind-elixir-Migration nativ. Entscheidung pendet bis zum ersten Use-Case.
+### 6.1 In-place mindmap editing
+
+`mind-elixir` (https://github.com/ssshooter/mind-elixir-core, MIT, ~70 KB minified) replaces markmap in the `Mindmap` tab. This brings:
+
+- Double-click on a node → inline topic edit.
+- Drag-and-drop of nodes between parents (real 2D re-parent).
+- Context menu per node: color picker, icon picker, link editor, tag editor.
+- Keyboard shortcuts as in the tree editor (Tab/Shift+Tab/Enter).
+
+mind-elixir has a data model of its own (`{ topic, id, style, tags, icons, hyperLink, expanded, children }`, plus optional `image`, which we do not use); the adapter between our `TreeItem` form and the mind-elixir form is 1:1 — all fields defined in §2 map directly.
+
+Migration path: the codec stays the same, only `<MindmapView>` is exchanged. Tree tab and raw tab unchanged.
+
+### 6.2 Active mindmap fields in the tree editor
+
+Per-node color/icon/link/etc. are also shown and editable in the tree view (inline picker or side panel). This way the mindmap metadata lives not only in the mindmap tab. Sensible only once real users need it — until then the mindmap view suffices.
+
+### 6.3 Mindmap linker / cross-document linking
+
+Nodes could refer to other documents in the same project (`link: doc:<documentId>` or `link: vance:document/<id>`). The renderer resolves this into an app-internal tab open. Requires a convention for `vance:` URLs — a spec point of its own.
+
+### 6.4 Persistent expand/collapse
+
+As with tree (§6.3 there): a per-user setting or per-item field. Not now.
+
+---
+
+## 7. Open points
+
+- **Single-root requirement:** should we restrict `kind: mindmap` to exactly **one** top-level item? markmap also renders forests, but UX-wise a mindmap user expects a single radial center. Proposal: allow it, but warn in the editor if there is more than one top-level item.
+- **markmap vs. mind-elixir default:** if the first real mindmap creation shows that viewing without editing is too little, the default flips directly to mind-elixir. Until then markmap, because of the lean adapter.
+- **Tags rendering:** markmap has no tag display. Either append as inline code spans (`` `tag` ``) to the topic or natively on the mind-elixir migration. The decision is pending until the first use case.
