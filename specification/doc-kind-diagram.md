@@ -1,122 +1,122 @@
 # Vancetope — Document Kind `diagram`
 
 > Specifies the **`diagram` payload** for documents that carry a single, text-defined diagram (flowchart, sequence, state, ER, gantt, gitGraph, …) rendered to SVG. Renderer is **Mermaid** (`mermaid`, MIT) — a text-DSL → SVG library. The diagram source is an opaque string in Mermaid syntax; the renderer parses it at display time, the codec does not.
-> Siehe auch: [doc-kind-chart](doc-kind-chart.md) | [doc-kind-graph](doc-kind-graph.md) | [doc-kind-mindmap](doc-kind-mindmap.md) | [web-ui](web-ui.md)
+> See also: [doc-kind-chart](doc-kind-chart.md) | [doc-kind-graph](doc-kind-graph.md) | [doc-kind-mindmap](doc-kind-mindmap.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Use-Cases: Flussdiagramme in Strategie-Documents, Sequenzdiagramme für API-Skizzen, State-Machines, ER-Modelle, Gantt-Zeitleisten, Git-Branches, C4-Architektur-Diagramme. Primär als **LLM-Output** gedacht — ein Worker beschreibt einen Prozess oder eine Architektur und legt das als visuelles Artefakt im Project-Doc-Pool ab. Sekundär manuell gepflegt durch den User im Raw-Tab.
+Use cases: flowcharts in strategy documents, sequence diagrams for API sketches, state machines, ER models, Gantt timelines, git branches, C4 architecture diagrams. Primarily intended as **LLM output** — a worker describes a process or an architecture and stores it as a visual artifact in the project doc pool. Secondarily maintained manually by the user in the raw tab.
 
-Abgrenzungen:
+Distinctions:
 
-- **chart**: numerische Datenreihen mit Achsen (Line/Bar/Pie/Heatmap/…). Wer Daten visualisieren will, nicht Prozesse.
-- **graph**: Knoten + Kanten als strukturiertes JSON-Modell mit Drag-Edit. `diagram` ist Text-DSL → SVG ohne Edit-Interaktivität.
-- **mindmap**: hierarchischer Outline mit radialem Render. Mermaid hat zwar selbst einen `mindmap`-Diagrammtyp, der ist hier aber nur eine von vielen möglichen Source-Varianten — semantisch saubere Mindmap-Documents bleiben `kind: mindmap`.
-- **slides**: Foliendeck. Ein einzelnes Mermaid-Diagramm kann in einer Slide referenziert oder eingebettet werden (siehe `slides` §6.3), ist aber kein Slide-Document.
+- **chart**: numeric data series with axes (line/bar/pie/heatmap/…). For whoever wants to visualize data, not processes.
+- **graph**: nodes + edges as a structured JSON model with drag edit. `diagram` is text DSL → SVG without edit interactivity.
+- **mindmap**: hierarchical outline with radial render. Mermaid itself has a `mindmap` diagram type, but here that is only one of many possible source variants — semantically clean mindmap documents stay `kind: mindmap`.
+- **slides**: slide deck. A single Mermaid diagram can be referenced or embedded in a slide (see `slides` §6.3), but is not a slide document.
 
-**Designprinzip — Text als Wahrheit.** Der `source` ist die Quelle. Keine strukturierte Repräsentation der Knoten/Kanten in Vancetope — Mermaid parst zur Render-Zeit selbst. Begründung:
+**Design principle — text as truth.** The `source` is the source. No structured representation of the nodes/edges in Vancetope — Mermaid parses itself at render time. Rationale:
 
-- **LLM-Fluency:** Mermaid-Syntax ist in praktisch jedem LLM-Trainingsset (GitHub-Markdown, Doku-Sites, Stack Overflow). Modelle schreiben es kompakt und meist syntaktisch korrekt. Ein eigenes JSON-Schema dafür würde im Prompt erst erklärt werden müssen.
-- **Token-Effizienz:** 5-10 Zeilen Mermaid vs. dutzende Zeilen JSON mit `x/y`-Koordinaten. Layout macht Mermaid (dagre intern) selbst.
-- **Konsistent zum bestehenden Pattern:** markmap = Markdown→Mindmap, Marpit = Markdown→Slides, Mermaid = DSL-Text→Diagramm. Gleiche Persistenz-Form (`source: string`).
-- **Library-Wechsel-fest:** falls wir später d2 oder PlantUML zusätzlich unterstützen wollen, ist das ein neuer `dialect`-Wert (siehe §2.1), kein neuer Kind und kein Schema-Migrationspfad.
+- **LLM fluency:** Mermaid syntax is in practically every LLM training set (GitHub markdown, doc sites, Stack Overflow). Models write it compactly and mostly syntactically correct. A JSON schema of our own for it would first have to be explained in the prompt.
+- **Token efficiency:** 5-10 lines of Mermaid vs. dozens of lines of JSON with `x/y` coordinates. Layout is done by Mermaid (dagre internally) itself.
+- **Consistent with the existing pattern:** markmap = markdown→mindmap, Marpit = markdown→slides, Mermaid = DSL text→diagram. Same persistence form (`source: string`).
+- **Library-change-proof:** if we later want to support d2 or PlantUML in addition, that is a new `dialect` value (see §2.1), no new kind and no schema migration path.
 
-**Designprinzip — Mermaid als Renderer, nicht als App.** Wir benutzen `mermaid` als reine Library (`mermaid.render(id, src) → { svg }`). Kein Pan/Zoom-Plugin, kein Live-Editor, keine eigene Toolbar im Render-Output. SVG kommt zurück, wir mounten es in einen Container. Begründung:
+**Design principle — Mermaid as renderer, not as app.** We use `mermaid` as a pure library (`mermaid.render(id, src) → { svg }`). No pan/zoom plugin, no live editor, no toolbar of its own in the render output. SVG comes back, we mount it into a container. Rationale:
 
-- Lib-Charakter (Funktion, kein Global-State, keine UI-Shell) passt zum Vancetope-Editor-Embedding analog zu `marked` für `kind: doc` und `marpit` für `kind: slides`.
-- Industriestandard — GitHub, GitLab, Obsidian, Notion rendern Mermaid in Markdown nativ; Roundtrip in andere Tools ist trivial.
-- Renderfehler werden als Exception zurückgegeben — UI kann sie als Banner anzeigen, der LLM kann sie als Tool-Result zurückbekommen ("source had a syntax error on line N").
+- The library character (function, no global state, no UI shell) fits the Vancetope editor embedding analogous to `marked` for `kind: doc` and `marpit` for `kind: slides`.
+- Industry standard — GitHub, GitLab, Obsidian, Notion render Mermaid in markdown natively; round trip to other tools is trivial.
+- Render errors are returned as exceptions — the UI can show them as a banner, the LLM can get them back as a tool result ("source had a syntax error on line N").
 
-**PlantUML / d2 / draw.io bewusst nicht:** PlantUML braucht eine JVM/Server, d2 ist weniger LLM-vertraut, draw.io ist XML-basiert und nicht-LLM-friendly. Mermaid ist die einzige Library, die zugleich (a) reines Client-Side-JS, (b) deklarativ-textuell und (c) LLM-nativ ist.
+**PlantUML / d2 / draw.io deliberately not:** PlantUML needs a JVM/server, d2 is less LLM-familiar, draw.io is XML-based and not LLM-friendly. Mermaid is the only library that is at the same time (a) pure client-side JS, (b) declarative-textual and (c) LLM-native.
 
-**Was diese Spec festlegt:**
+**What this spec determines:**
 
-- Top-Level-Felder `source` (Mermaid-DSL-String) und optionaler `diagram`-Block (Theme, Look).
-- Format-Mapping md/json/yaml — kanonisch ist Markdown mit einer einzigen ```` ```mermaid ```` Code-Fence.
-- Web-UI-Aktivierung mit zwei Tabs (`Diagram` / `Raw`).
-- Render-Pfad mit Lazy-Load der Mermaid-Library.
-- Error-Display bei kaputter Syntax, plus Error-Surfacing für LLM-Tool-Aufrufe.
+- Top-level fields `source` (Mermaid DSL string) and an optional `diagram` block (theme, look).
+- Format mapping md/json/yaml — canonical is Markdown with a single ```` ```mermaid ```` code fence.
+- Web UI activation with two tabs (`Diagram` / `Raw`).
+- Render path with lazy loading of the Mermaid library.
+- Error display on broken syntax, plus error surfacing for LLM tool calls.
 
-**Was sie nicht festlegt:**
+**What it does not determine:**
 
-- Mermaid-Sub-Type-Validierung in `vance-api`. Der `source` ist opak; wir öffnen ihn nicht. Mermaid-Syntax-Updates landen automatisch beim Library-Upgrade ohne Spec-Änderung.
-- In-Place-WYSIWYG-Edit. Edit läuft v1 ausschließlich über den Raw-Tab am Text. Mermaid hat keinen offiziellen Editor-Mode; Dritt-Tools wie Mermaid Live Editor sind eigene Apps.
-- Live-Reload des `Diagram`-Tabs beim Tippen im `Raw`-Tab. v1: User wechselt den Tab, um das Ergebnis zu sehen. Side-by-Side-Live-Preview ist v2 (siehe §6.2).
-- Mehrere Diagramme in einem Document. Ein Document = ein Diagramm. Mehrere Diagramme = mehrere Documents. Sammeldarstellung lebt in einem `kind: doc`-Markdown mit mehreren ```` ```mermaid ```` Fences (siehe §6.4).
-- Custom-Theme-CSS pro Document. Themes sind die fünf Mermaid-Built-ins (`default`/`dark`/`forest`/`neutral`/`base`) — alles weitere ist v3+.
-- PNG/PDF-Export. Mermaid kann SVG; SVG-Download ist trivial, PNG/PDF gehört in den `export`-Pfad eines Document-Operators (analog zu Records → CSV).
-- Interaktive Diagramm-Features (klickbare Knoten, Tooltip-Drilldown). Mermaid unterstützt das mit `click <id> "url"`-Direktiven; das passiert ohne unsere Beteiligung im `source` — wir filtern es nicht, wir aktivieren es aber auch nicht aktiv.
+- Mermaid sub-type validation in `vance-api`. The `source` is opaque; we do not open it. Mermaid syntax updates arrive automatically with the library upgrade without a spec change.
+- In-place WYSIWYG edit. In v1 editing runs exclusively via the raw tab on the text. Mermaid has no official editor mode; third-party tools like the Mermaid Live Editor are apps of their own.
+- Live reload of the `Diagram` tab while typing in the `Raw` tab. v1: the user switches the tab to see the result. A side-by-side live preview is v2 (see §6.2).
+- Several diagrams in one document. One document = one diagram. Several diagrams = several documents. A collective display lives in a `kind: doc` markdown with several ```` ```mermaid ```` fences (see §6.4).
+- Custom theme CSS per document. Themes are the five Mermaid built-ins (`default`/`dark`/`forest`/`neutral`/`base`) — everything else is v3+.
+- PNG/PDF export. Mermaid can do SVG; SVG download is trivial, PNG/PDF belongs in the `export` path of a document operator (analogous to records → CSV).
+- Interactive diagram features (clickable nodes, tooltip drilldown). Mermaid supports that with `click <id> "url"` directives; that happens in the `source` without our involvement — we do not filter it, but we do not actively enable it either.
 
 ---
 
-## 2. Daten-Modell
+## 2. Data model
 
-### 2.1 Top-Level
+### 2.1 Top level
 
-| Feld      | Typ                     | Pflicht | Bedeutung                                                                 |
+| Field      | Type                     | Required | Meaning                                                                 |
 |-----------|-------------------------|---------|---------------------------------------------------------------------------|
-| `kind`    | `string` = `"diagram"`  | ja      | Für die Dispatcher-Erkennung.                                             |
-| `dialect` | `string`                | nein    | Renderer-Dialekt. Default `"mermaid"`. v1 ist `"mermaid"` der einzige akzeptierte Wert; unbekannte Werte fallen auf den Raw-Editor zurück. |
-| `diagram` | `DiagramHeader`         | nein    | Render-Metadaten (Theme, Look). Default `{}`.                             |
-| `source`  | `string`                | ja      | Der Diagramm-Source-Text in der Sprache aus `dialect`. Mindestens ein nicht-Whitespace-Zeichen. |
+| `kind`    | `string` = `"diagram"`  | yes      | For dispatcher detection.                                             |
+| `dialect` | `string`                | no    | Renderer dialect. Default `"mermaid"`. In v1 `"mermaid"` is the only accepted value; unknown values fall back to the raw editor. |
+| `diagram` | `DiagramHeader`         | no    | Render metadata (theme, look). Default `{}`.                             |
+| `source`  | `string`                | yes      | The diagram source text in the language from `dialect`. At least one non-whitespace character. |
 
-Unbekannte Top-Level-Keys bleiben in `doc.extra` und werden beim Schreiben verbatim re-emittiert (Pass-through wie bei allen anderen Kinds).
+Unknown top-level keys stay in `doc.extra` and are re-emitted verbatim on writing (pass-through as with all other kinds).
 
-`dialect` ist als Feld jetzt vorhanden, damit ein späterer Wechsel auf d2 oder PlantUML kein Breaking Change wird. v1 schreibt das Feld nur, wenn es **nicht** dem Default entspricht — der kanonische Markdown-Default-Fall braucht es nicht.
+`dialect` exists as a field now so that a later switch to d2 or PlantUML is no breaking change. v1 writes the field only if it does **not** equal the default — the canonical Markdown default case does not need it.
 
 ### 2.2 DiagramHeader
 
-| Feld         | Typ                                            | Default      | Bedeutung                                                                  |
+| Field         | Type                                            | Default      | Meaning                                                                  |
 |--------------|------------------------------------------------|--------------|----------------------------------------------------------------------------|
-| `theme`      | `enum` `default`\|`dark`\|`forest`\|`neutral`\|`base` | `"default"` | Mermaid-Built-in-Theme. Andere Werte werden beim Lesen mit Codec-Warning auf `default` geclampt. |
-| `look`       | `enum` `classic`\|`handDrawn`                  | `"classic"`  | Mermaid 10+: `handDrawn` aktiviert den rough.js-Sketch-Stil.               |
-| `fontFamily` | `string`                                       | `null`       | Optionale Font-Family-Override. Fehlt → Mermaid-Default.                   |
+| `theme`      | `enum` `default`\|`dark`\|`forest`\|`neutral`\|`base` | `"default"` | Mermaid built-in theme. Other values are clamped to `default` on reading with a codec warning. |
+| `look`       | `enum` `classic`\|`handDrawn`                  | `"classic"`  | Mermaid 10+: `handDrawn` activates the rough.js sketch style.               |
+| `fontFamily` | `string`                                       | `null`       | Optional font family override. Missing → Mermaid default.                   |
 
-Pass-through für unbekannte Header-Keys: ja, in `diagram.extra` (analog zu `chart.extra` und `slides.extra`).
+Pass-through for unknown header keys: yes, in `diagram.extra` (analogous to `chart.extra` and `slides.extra`).
 
-**Bewusst draußen:** `securityLevel` ist nicht User-konfigurierbar — wir erzwingen `securityLevel: 'strict'` zentral im Renderer (siehe §5.4). Damit ist HTML im `source` nicht ausführbar; das ist sicherheitsrelevant und gehört nicht in das User-Document.
+**Deliberately outside:** `securityLevel` is not user-configurable — we enforce `securityLevel: 'strict'` centrally in the renderer (see §5.4). Thus HTML in the `source` is not executable; that is security-relevant and does not belong in the user document.
 
-### 2.3 Mermaid als Source-Sprache
+### 2.3 Mermaid as the source language
 
-Was als `source` akzeptiert wird, ist exakt das, was Mermaid (Version pinned im `package.json` von `@vance/vance-face`) versteht. Aktuell deckt Mermaid u.a. ab:
+What is accepted as `source` is exactly what Mermaid (version pinned in the `package.json` of `@vance/vance-face`) understands. Currently Mermaid covers among others:
 
-| Diagramm-Typ         | Erste Source-Zeile                  | Anmerkung                                       |
+| Diagram type         | First source line                  | Remark                                       |
 |----------------------|-------------------------------------|-------------------------------------------------|
-| Flowchart            | `flowchart TD` / `flowchart LR` / … | Primärer Use-Case.                              |
-| Sequence Diagram     | `sequenceDiagram`                   |                                                 |
-| Class Diagram        | `classDiagram`                      |                                                 |
-| State Diagram        | `stateDiagram-v2`                   | `stateDiagram` (alt) wird auch akzeptiert.      |
-| ER Diagram           | `erDiagram`                         |                                                 |
-| User Journey         | `journey`                           |                                                 |
+| Flowchart            | `flowchart TD` / `flowchart LR` / … | Primary use case.                              |
+| Sequence diagram     | `sequenceDiagram`                   |                                                 |
+| Class diagram        | `classDiagram`                      |                                                 |
+| State diagram        | `stateDiagram-v2`                   | `stateDiagram` (old) is also accepted.      |
+| ER diagram           | `erDiagram`                         |                                                 |
+| User journey         | `journey`                           |                                                 |
 | Gantt                | `gantt`                             |                                                 |
-| Pie Chart            | `pie`                               | Achtung: einfache Pie. Datenreiche Pies → `kind: chart`. |
+| Pie chart            | `pie`                               | Note: simple pie. Data-rich pies → `kind: chart`. |
 | Gitgraph             | `gitGraph`                          |                                                 |
-| Mindmap              | `mindmap`                           | Möglich, aber **Konvention:** echte Mindmap-Documents nutzen `kind: mindmap` mit markmap. |
+| Mindmap              | `mindmap`                           | Possible, but **convention:** real mindmap documents use `kind: mindmap` with markmap. |
 | Timeline             | `timeline`                          |                                                 |
 | C4                   | `C4Context` / `C4Container` / …     |                                                 |
-| Block / Packet / Architecture | `block-beta` / `packet-beta` / `architecture-beta` | Beta-Diagrammtypen — funktionieren, sind aber instabil. |
+| Block / Packet / Architecture | `block-beta` / `packet-beta` / `architecture-beta` | Beta diagram types — they work, but are unstable. |
 
-Die Tabelle ist informativ, nicht erzwingend. Vancetope validiert die Source nicht — Mermaid macht das beim Render und wirft bei kaputter Syntax eine Exception, die im UI als Banner und im LLM-Tool-Result als Fehlertext landet.
+The table is informative, not enforcing. Vancetope does not validate the source — Mermaid does that at render and throws an exception on broken syntax, which lands in the UI as a banner and in the LLM tool result as error text.
 
-**Mermaid's eigenes Frontmatter:** Mermaid erlaubt eine YAML-Front-Matter direkt **innerhalb** der Source (`---\ntitle: …\nconfig:\n  theme: dark\n---\nflowchart TD\n…`). Das ist Mermaid-eigene Syntax und für Vancetope opak — Pass-through, kein Konflikt mit dem Vancetope-Document-Front-Matter (das steht außerhalb der Code-Fence).
+**Mermaid's own front matter:** Mermaid allows a YAML front matter directly **inside** the source (`---\ntitle: …\nconfig:\n  theme: dark\n---\nflowchart TD\n…`). That is Mermaid's own syntax and opaque to Vancetope — pass-through, no conflict with the Vancetope document front matter (which stands outside the code fence).
 
-**Kanonische Form** (JSON):
+**Canonical form** (JSON):
 
 ```json
 {
   "$meta": { "kind": "diagram" },
   "diagram": { "theme": "default", "look": "classic" },
-  "source": "flowchart TD\n  A[Start] --> B{Entscheidung}\n  B -->|ja| C[OK]\n  B -->|nein| D[Ende]\n"
+  "source": "flowchart TD\n  A[Start] --> B{Decision}\n  B -->|yes| C[OK]\n  B -->|no| D[End]\n"
 }
 ```
 
 ---
 
-## 3. On-Disk-Formate
+## 3. On-disk formats
 
-### 3.1 Markdown (kanonisch)
+### 3.1 Markdown (canonical)
 
 ```markdown
 ---
@@ -128,30 +128,30 @@ diagram:
 
 \`\`\`mermaid
 flowchart TD
-  A[Start] --> B{Entscheidung}
-  B -->|ja| C[OK]
-  B -->|nein| D[Ende]
+  A[Start] --> B{Decision}
+  B -->|yes| C[OK]
+  B -->|no| D[End]
 \`\`\`
 ```
 
-**Reading-Regeln:**
+**Reading rules:**
 
-- Front-Matter wie bei allen anderen Kinds (`---`-Fences am File-Anfang). Front-Matter ist optional — ohne ist der Kind aus dem Document-Header-Mapping (`HeaderStrategy`) bekannt.
-- Body: Der Codec erwartet **genau eine** ```` ```mermaid ```` (oder ```` ```<dialect> ````) Code-Fence. Inhalt der Fence wird zu `source`.
-- Mehrere Fences im Body: erster gewinnt, Codec-Warning, restliche Fences landen in `doc.extra._unparsedBody` als Rohtext (Round-trip-stabil).
-- Keine Fence: leerer `source`. Codec-Warning, Render zeigt Empty-State.
-- Text vor/nach der Fence wird in `doc.extra._preamble` / `doc.extra._postamble` als Rohtext geparkt — Round-trip-stabil, aber im `Diagram`-Tab nicht sichtbar.
+- Front matter as with all other kinds (`---` fences at the file start). The front matter is optional — without it the kind is known from the document header mapping (`HeaderStrategy`).
+- Body: the codec expects **exactly one** ```` ```mermaid ```` (or ```` ```<dialect> ````) code fence. The content of the fence becomes `source`.
+- Several fences in the body: the first wins, codec warning, the remaining fences land in `doc.extra._unparsedBody` as raw text (round-trip stable).
+- No fence: empty `source`. Codec warning, render shows an empty state.
+- Text before/after the fence is parked in `doc.extra._preamble` / `doc.extra._postamble` as raw text — round-trip stable, but not visible in the `Diagram` tab.
 
-**Writing-Regeln:**
+**Writing rules:**
 
-- Front-Matter mit `kind: diagram`. `diagram:`-Block nur, wenn er von Defaults abweicht (mindestens ein Nicht-Default-Feld).
-- Body: leerzeilen-getrennt eine einzige ```` ```mermaid ```` Code-Fence mit dem `source`-Inhalt. Trailing-Newline am Source-Ende ist normalisiert (genau eines).
-- `_preamble`/`_postamble`/`_unparsedBody` aus `doc.extra` werden in der Reihenfolge `preamble → fence → postamble → unparsedBody` re-emittiert.
-- Wenn `dialect != "mermaid"`: das Fence-Info-String ist der Dialekt-Name. Damit ist späterer d2-Support reine Renderer-Erweiterung.
+- Front matter with `kind: diagram`. The `diagram:` block only if it deviates from the defaults (at least one non-default field).
+- Body: separated by blank lines a single ```` ```mermaid ```` code fence with the `source` content. The trailing newline at the end of the source is normalized (exactly one).
+- `_preamble`/`_postamble`/`_unparsedBody` from `doc.extra` are re-emitted in the order `preamble → fence → postamble → unparsedBody`.
+- If `dialect != "mermaid"`: the fence info string is the dialect name. Thus later d2 support is a pure renderer extension.
 
 ### 3.2 JSON
 
-Identisch zur kanonischen Form aus §2:
+Identical to the canonical form from §2:
 
 ```json
 {
@@ -161,10 +161,10 @@ Identisch zur kanonischen Form aus §2:
 }
 ```
 
-- 2-Space-Indent.
-- Reihenfolge der Top-Level-Keys: `$meta`, `dialect?`, `diagram`, `source`, dann unbekannte Pass-through-Keys in Insertion-Reihenfolge.
-- `source` ist ein **String** (multi-line, mit `\n`). Wer das Document programmatisch baut, fügt vollständig formatierten Source-Text ein. Keine Array-Form, keine pro-Zeilen-Aufteilung.
-- `dialect` wird nur emittiert, wenn ≠ `"mermaid"`.
+- 2-space indent.
+- Order of the top-level keys: `$meta`, `dialect?`, `diagram`, `source`, then unknown pass-through keys in insertion order.
+- `source` is a **string** (multi-line, with `\n`). Whoever builds the document programmatically inserts fully formatted source text. No array form, no per-line splitting.
+- `dialect` is emitted only if ≠ `"mermaid"`.
 
 ### 3.3 YAML
 
@@ -180,158 +180,158 @@ source: |
     Bob-->>Alice: Hi
 ```
 
-Single-Document: Top-Level-Mapping mit `$meta: { kind: diagram }` als erstem Key, gefolgt von `dialect?`, `diagram`-Block und `source` als `|`-Literal-Scalar. Block-Style-Mapping, 2-Space-Indent. `|` preserved Newlines ohne Escape-Theater.
+Single document: a top-level mapping with `$meta: { kind: diagram }` as the first key, followed by `dialect?`, the `diagram` block and `source` as a `|` literal scalar. Block-style mapping, 2-space indent. `|` preserves newlines without escape theater.
 
-### 3.4 Codec-Auswirkung
+### 3.4 Codec impact
 
-Eigener leichter Codec `diagramCodec.ts` in `@vance/shared`:
+A light codec of its own `diagramCodec.ts` in `@vance/shared`:
 
-- Markdown → Parse: Front-Matter ablösen, Body nach Mermaid-Code-Fence durchsuchen (`fenced_code` mit Info-String == `dialect`), erste Fence extrahieren, Rest in `extra._preamble`/`_postamble`/`_unparsedBody`.
-- Markdown → Write: Front-Matter + `<preamble>\n\n\`\`\`<dialect>\n<source>\n\`\`\`\n\n<postamble>`-Komposition.
-- JSON/YAML: identisch zur Items-Codec-Konvention — `$meta`-Wrapper, optionaler `dialect`, `diagram`-Block, `source` als String.
+- Markdown → parse: detach the front matter, search the body for the Mermaid code fence (`fenced_code` with info string == `dialect`), extract the first fence, rest into `extra._preamble`/`_postamble`/`_unparsedBody`.
+- Markdown → write: front matter + `<preamble>\n\n\`\`\`<dialect>\n<source>\n\`\`\`\n\n<postamble>` composition.
+- JSON/YAML: identical to the items codec convention — `$meta` wrapper, optional `dialect`, `diagram` block, `source` as a string.
 
-Server-Seite: **kein eigener Endpoint, kein Server-seitiges Mermaid-Rendering**. Der `HeaderStrategy`-Pfad mirrort `kind: diagram` automatisch auf `DocumentDocument.kind`. Der `source` landet als Teil des `inlineText`-Body und ist damit RAG-indizierbar — der LLM kann "das Sequence-Diagramm zur Login-Flow" durchaus per Volltext-Suche wiederfinden.
-
----
-
-## 4. Server-Pfad
-
-Wie chart, graph, slides: **kein eigener Endpoint**, kein server-seitiger Mermaid-Parser. Diagramme sind Display-Inhalt; das Backend transportiert sie als Body.
-
-`DocumentDocument.kind = "diagram"` über `HeaderStrategy`. Suche/RAG indiziert den `inlineText`-Body (= den vollen Markdown-Wrapper inkl. Mermaid-Source) wie gewohnt.
-
-**LLM-Tool-Pfad** (informativ, gehört in die Tool-Spec): `document_create(kind="diagram", source="flowchart TD\n  ...")` ist der erwartete Aufruf. Tool-Implementation persistiert das Document; der Render-Roundtrip passiert erst, wenn ein Client (Web-UI, später Mobile) das Document öffnet. Damit hat das Backend keine Mermaid-Dependency und keine Render-Latenz im Hot Path.
+Server side: **no endpoint of its own, no server-side Mermaid rendering**. The `HeaderStrategy` path automatically mirrors `kind: diagram` onto `DocumentDocument.kind`. The `source` lands as part of the `inlineText` body and is thus RAG-indexable — the LLM can well find "the sequence diagram for the login flow" via full-text search.
 
 ---
 
-## 5. Web-UI
+## 4. Server path
 
-### 5.1 Editor-Aktivierung
+Like chart, graph, slides: **no endpoint of its own**, no server-side Mermaid parser. Diagrams are display content; the backend transports them as a body.
 
-- **`kind === 'diagram'`** + `dialect === 'mermaid'` (oder Default) + Format ∈ {md, json, yaml} → zwei Tabs: `Diagram` (Default) / `Raw`.
-- **`kind === 'diagram'`** + unbekannter `dialect` → nur `Raw`-Editor, Banner-Hinweis im Editor: "Unsupported diagram dialect: `<value>`".
-- Sonst (kein Diagram-Document): unverändert.
+`DocumentDocument.kind = "diagram"` via `HeaderStrategy`. Search/RAG indexes the `inlineText` body (= the full Markdown wrapper incl. Mermaid source) as usual.
 
-Beim Wechsel `Diagram → Raw` wird das parsed Modell zurück serialisiert; beim Wechsel `Raw → Diagram` reparst der Codec den aktuellen Body und re-rendert.
+**LLM tool path** (informative, belongs in the tool spec): `document_create(kind="diagram", source="flowchart TD\n  ...")` is the expected call. The tool implementation persists the document; the render round trip happens only when a client (web UI, later mobile) opens the document. Thus the backend has no Mermaid dependency and no render latency in the hot path.
 
-### 5.2 `Diagram`-Tab
+---
 
-Read-only-Render auf Basis von `mermaid`:
+## 5. Web UI
 
-- Adapter `diagramToMermaidInput(doc: DiagramDocument): { source: string, config: MermaidConfig }` baut aus `diagram`-Block die Mermaid-Init-Config (`theme`, `look`, `fontFamily`) und reicht `source` durch.
-- Render-Aufruf: `mermaid.render(uniqueId, source).then(({ svg }) => { container.innerHTML = svg })`.
-- `mermaid` wird **lazy** geladen (`import('mermaid')`), nicht beim Editor-Boot. Erst beim Aktivieren des `Diagram`-Tabs. Mermaid wiegt ~700 KB minified gzipped — wer kein Diagramm aufmacht, bezahlt das nicht. Markmap macht es bei `kind: mindmap` schon so.
-- Layout: Diagramm-Container füllt den Editor-Content auf 65 vh / mind. 420 px Höhe (analog zu Mindmap und Graph). SVG ist initial auf `width: 100%, height: auto` skaliert.
-- Pan/Zoom **nicht** in v1. Wer ein zu großes Diagramm hat, scrollt — oder splittet das Diagramm. Pan/Zoom ist §6.1.
-- SVG-Download-Button unten rechts: speichert das gerenderte SVG als Datei (`<document.title>.svg`). Reine Client-Action, kein Server-Roundtrip.
+### 5.1 Editor activation
 
-### 5.3 `Raw`-Tab
+- **`kind === 'diagram'`** + `dialect === 'mermaid'` (or default) + format ∈ {md, json, yaml} → two tabs: `Diagram` (default) / `Raw`.
+- **`kind === 'diagram'`** + unknown `dialect` → only the `Raw` editor, a banner hint in the editor: "Unsupported diagram dialect: `<value>`".
+- Otherwise (no diagram document): unchanged.
 
-CodeMirror 6 mit Markdown-Mode (für md) bzw. JSON/YAML-Mode. **Innerhalb** des Mermaid-Code-Fences greift kein Mermaid-spezifisches Syntax-Highlighting in v1 — der CodeMirror-Markdown-Modus zeigt den Fence-Inhalt als Code-Block (monospace, leicht abgesetzt), das reicht. Mermaid-spezifischer CodeMirror-Modus existiert nicht out-of-the-box; eigener Modus wäre v2/v3.
+On the switch `Diagram → Raw` the parsed model is serialized back; on the switch `Raw → Diagram` the codec re-parses the current body and re-renders.
 
-Edit am Quelltext, Live-Preview ist v1 nicht synchronisiert — User wechselt auf `Diagram`-Tab, um das Ergebnis zu sehen.
+### 5.2 `Diagram` tab
 
-### 5.4 Render-Konfiguration & Sicherheit
+Read-only render based on `mermaid`:
 
-Mermaid wird mit folgendem Init aufgerufen — **immer**, nicht User-konfigurierbar:
+- Adapter `diagramToMermaidInput(doc: DiagramDocument): { source: string, config: MermaidConfig }` builds the Mermaid init config (`theme`, `look`, `fontFamily`) from the `diagram` block and passes `source` through.
+- Render call: `mermaid.render(uniqueId, source).then(({ svg }) => { container.innerHTML = svg })`.
+- `mermaid` is loaded **lazily** (`import('mermaid')`), not at editor boot. Only when the `Diagram` tab is activated. Mermaid weighs ~700 KB minified gzipped — whoever opens no diagram does not pay that. Markmap already does it this way for `kind: mindmap`.
+- Layout: the diagram container fills the editor content at 65 vh / min. 420 px height (analogous to mindmap and graph). The SVG is initially scaled to `width: 100%, height: auto`.
+- Pan/zoom **not** in v1. Whoever has a diagram that is too large scrolls — or splits the diagram. Pan/zoom is §6.1.
+- SVG download button at the bottom right: saves the rendered SVG as a file (`<document.title>.svg`). A pure client action, no server round trip.
+
+### 5.3 `Raw` tab
+
+CodeMirror 6 with markdown mode (for md) or JSON/YAML mode. **Inside** the Mermaid code fence no Mermaid-specific syntax highlighting applies in v1 — the CodeMirror markdown mode shows the fence content as a code block (monospace, slightly set off), which suffices. A Mermaid-specific CodeMirror mode does not exist out of the box; a mode of our own would be v2/v3.
+
+Edit on the source text, live preview is not synchronized in v1 — the user switches to the `Diagram` tab to see the result.
+
+### 5.4 Render configuration & security
+
+Mermaid is called with the following init — **always**, not user-configurable:
 
 ```js
 mermaid.initialize({
-  securityLevel: 'strict',  // blockt HTML/JS im source
-  startOnLoad: false,       // wir rendern manuell pro Document
+  securityLevel: 'strict',  // blocks HTML/JS in the source
+  startOnLoad: false,       // we render manually per document
   theme: doc.diagram?.theme ?? 'default',
   look: doc.diagram?.look ?? 'classic',
   fontFamily: doc.diagram?.fontFamily ?? undefined,
 })
 ```
 
-`securityLevel: 'strict'` ist Pflicht. Damit kann ein LLM, das via Tool ein Diagram-Document erzeugt, keinen `<script>`-Tag im `source` einschleusen, der dann beim Render im Browser feuert. `click <id> "url"` (Mermaid-eigene Interaktion) bleibt aktiv, wird aber als sichere Link-Navigation behandelt — kein JS-Hook.
+`securityLevel: 'strict'` is mandatory. Thus an LLM that creates a diagram document via a tool cannot smuggle a `<script>` tag into the `source` that then fires in the browser at render. `click <id> "url"` (Mermaid's own interaction) stays active, but is treated as safe link navigation — no JS hook.
 
-### 5.5 Error-Display
+### 5.5 Error display
 
-Mermaid wirft beim Render eine Exception, wenn `source` syntaktisch kaputt ist. Der `<DiagramView>` fängt das ab und zeigt:
+Mermaid throws an exception at render if `source` is syntactically broken. The `<DiagramView>` catches that and shows:
 
-- Banner oben im Diagram-Tab: rotes Alert (`VAlert`) mit der Mermaid-Fehlermeldung (z.B. `Parse error on line 3: Expecting '...' got '...'`).
-- Darunter der ursprüngliche Source als Code-Block (read-only, mit Zeilennummern) — damit der User sofort sieht, wo Mermaid stehengeblieben ist.
-- Kein Crash, kein leerer Tab — der Editor bleibt bedienbar, der Raw-Tab funktioniert.
+- Banner at the top of the diagram tab: a red alert (`VAlert`) with the Mermaid error message (e.g. `Parse error on line 3: Expecting '...' got '...'`).
+- Below it the original source as a code block (read-only, with line numbers) — so that the user sees immediately where Mermaid stopped.
+- No crash, no empty tab — the editor stays operable, the raw tab works.
 
-Bei LLM-Tool-Calls (z.B. `document_create(kind="diagram", source="...")`) wird die Mermaid-Render-Validierung **nicht** im Tool-Pfad ausgeführt — der Backend persistiert blind, der Fehler erscheint erst beim ersten Client-Render. Begründung: Backend ohne Headless-Browser kann kein Mermaid sicher rendern. Wer den LLM zwingen will, "valid Mermaid" zu schreiben, kann optional einen Validator-Roundtrip via `LightLlmService` mit Render-Probe im Client einrichten — out of scope für v1.
+For LLM tool calls (e.g. `document_create(kind="diagram", source="...")`) the Mermaid render validation is **not** executed in the tool path — the backend persists blindly, the error appears only at the first client render. Rationale: a backend without a headless browser cannot render Mermaid safely. Whoever wants to force the LLM to write "valid Mermaid" can optionally set up a validator round trip via `LightLlmService` with a render probe in the client — out of scope for v1.
 
-### 5.6 Funktionsumfang v1
+### 5.6 Scope of functions v1
 
-| Feature                                | v1 | Notiz |
+| Feature                                | v1 | Note |
 |----------------------------------------|----|-------|
-| Diagramm-Render (Mermaid)              | ✓  | SVG, scoped Container |
-| Theme `default`/`dark`/`forest`/`neutral`/`base` | ✓ | über `diagram.theme` |
+| Diagram render (Mermaid)              | ✓  | SVG, scoped container |
+| Theme `default`/`dark`/`forest`/`neutral`/`base` | ✓ | via `diagram.theme` |
 | Look `classic`/`handDrawn`             | ✓  | Mermaid 10+ |
-| Lazy-Load der Library                  | ✓  | erst beim Aktivieren des `Diagram`-Tabs |
-| Syntax-Error-Banner                    | ✓  | Mermaid-Exception als Alert |
-| SVG-Download                           | ✓  | unten rechts, Filename = Document-Title |
-| Pan / Zoom                             | ✗  | siehe §6.1 |
-| Mermaid-CodeMirror-Modus               | ✗  | siehe §6.3 |
-| Side-by-Side Live-Preview              | ✗  | siehe §6.2 |
-| In-Place WYSIWYG-Edit                  | ✗  | nicht geplant — keine Library leistet das gut |
-| Mehrere Diagramme pro Document         | ✗  | siehe §6.4 |
-| PNG/PDF-Export                         | ✗  | siehe §6.5 |
-| Custom-Theme-CSS                       | ✗  | v3+ |
-| Klickbare Knoten (Mermaid `click`)     | (◯)| **persistiert** im Source, **aktiviert** im Render (Mermaid eigenes Feature) — wir filtern nicht, wir bewerben nicht |
+| Lazy load of the library                  | ✓  | only when the `Diagram` tab is activated |
+| Syntax error banner                    | ✓  | Mermaid exception as alert |
+| SVG download                           | ✓  | bottom right, filename = document title |
+| Pan / zoom                             | ✗  | see §6.1 |
+| Mermaid CodeMirror mode               | ✗  | see §6.3 |
+| Side-by-side live preview              | ✗  | see §6.2 |
+| In-place WYSIWYG edit                  | ✗  | not planned — no library does that well |
+| Several diagrams per document         | ✗  | see §6.4 |
+| PNG/PDF export                         | ✗  | see §6.5 |
+| Custom theme CSS                       | ✗  | v3+ |
+| Clickable nodes (Mermaid `click`)     | (◯)| **persisted** in the source, **activated** in the render (Mermaid's own feature) — we do not filter, we do not advertise |
 
-(◯) = Daten gehen Round-trip-stabil durch, Aktivierung via Mermaid eigener Syntax.
+(◯) = data goes through round-trip stable, activation via Mermaid's own syntax.
 
-### 5.7 Komponenten
+### 5.7 Components
 
-- `<DiagramView>` — top-level Diagram-Tab. Bekommt `:doc: DiagramDocument`, ruft Adapter + Mermaid (lazy), mountet SVG in einen gescopten Container. Hält Error-State und rendert Banner bei Exception.
-- `<DiagramDownloadButton>` — kleiner Button unten rechts; serialisiert das aktuelle SVG zu Blob, triggert Download.
-- Tab-Bar wie bei mindmap/slides (`content-tab`-Klasse aus `DocumentApp.vue`).
+- `<DiagramView>` — top-level diagram tab. Gets `:doc: DiagramDocument`, calls adapter + Mermaid (lazy), mounts the SVG into a scoped container. Holds the error state and renders a banner on exception.
+- `<DiagramDownloadButton>` — small button at the bottom right; serializes the current SVG to a blob, triggers the download.
+- Tab bar as with mindmap/slides (`content-tab` class from `DocumentApp.vue`).
 
-### 5.8 Visuelle Konventionen
+### 5.8 Visual conventions
 
-- Default-Theme orientiert sich am DaisyUI-Theme über Mermaid's `default`/`dark` — light/dark folgt dem aktiven DaisyUI-Theme (Wechsel des DaisyUI-Themes triggert Re-Render mit passendem Mermaid-Theme).
-- SVG wird ohne zusätzlichen Rahmen gemountet, der Editor-Hintergrund schimmert durch. Keine Card, keine Border.
-- Render-Latenz typisch <50 ms für kleine Diagramme (<50 Knoten). Loading-Spinner für die initiale Library-Ladung (~700 KB) zeigt ein dezenter Skeleton-Block.
+- The default theme is oriented to the DaisyUI theme via Mermaid's `default`/`dark` — light/dark follows the active DaisyUI theme (switching the DaisyUI theme triggers a re-render with the matching Mermaid theme).
+- The SVG is mounted without an additional frame, the editor background shines through. No card, no border.
+- Render latency typically <50 ms for small diagrams (<50 nodes). A loading spinner for the initial library load (~700 KB) shows a discreet skeleton block.
 
 ---
 
-## 6. Future (nicht v1)
+## 6. Future (not v1)
 
-### 6.1 Pan / Zoom
+### 6.1 Pan / zoom
 
-Mermaid liefert pures SVG ohne eigene Pan/Zoom-Funktionalität. Library wie `svg-pan-zoom` (~10 KB, MIT) lässt sich nachträglich auf den SVG-Knoten anwenden. Sinnvoll, sobald reale Diagramme zu groß für den Editor-Viewport werden — bis dahin reicht Browser-Scrolling.
+Mermaid delivers pure SVG without pan/zoom functionality of its own. A library like `svg-pan-zoom` (~10 KB, MIT) can be applied to the SVG node afterwards. Sensible as soon as real diagrams become too large for the editor viewport — until then browser scrolling suffices.
 
-### 6.2 Side-by-Side Live-Preview
+### 6.2 Side-by-side live preview
 
-CodeMirror links, Mermaid-Render rechts, beim Tippen mit Debounce (~300 ms) neu rendern. Sobald wir das Pattern haben, gilt es auch für `kind: doc` mit Markdown und `kind: slides` mit Marpit — also Kind-übergreifender Layout-Component-Spec, kein Diagram-Solo. Bis dahin: Tab-Wechsel.
+CodeMirror on the left, Mermaid render on the right, re-rendering while typing with debounce (~300 ms). Once we have the pattern, it also applies to `kind: doc` with markdown and `kind: slides` with Marpit — so a cross-kind layout component spec, no diagram solo. Until then: tab switch.
 
-### 6.3 Mermaid-spezifischer CodeMirror-Modus
+### 6.3 Mermaid-specific CodeMirror mode
 
-Eigener CodeMirror-6-Mode für Mermaid-Syntax (Keywords wie `flowchart`, `sequenceDiagram`, Arrow-Operatoren `-->`, Block-Klammern). Erhöht die Editier-Komfortabilität deutlich, ist aber nicht-trivial — kein offizieller Mode existiert, eigene Implementation wäre 200-500 Zeilen Lezer-Grammatik. Wartet auf echte User-Pain.
+A CodeMirror 6 mode of its own for Mermaid syntax (keywords like `flowchart`, `sequenceDiagram`, arrow operators `-->`, block brackets). Raises editing comfort considerably, but is non-trivial — no official mode exists, an implementation of our own would be 200-500 lines of lexer grammar. Waits for real user pain.
 
-### 6.4 Mehrere Diagramme pro Document
+### 6.4 Several diagrams per document
 
-Aktuell: ein Document = ein Diagramm. Falls Sammeldarstellungen aufkommen (z.B. "System-Übersicht mit fünf Sub-Diagrammen"), wäre die natürliche Form ein `kind: doc`-Markdown-Document mit mehreren ```` ```mermaid ```` Code-Fences — kein Schema-Change am `kind: diagram` nötig. `kind: doc`-Renderer bräuchte dann den Mermaid-Adapter als zusätzlichen Markdown-Renderer-Plugin. Eigener Spec-Punkt am `kind: doc`.
+Currently: one document = one diagram. If collective displays arise (e.g. "system overview with five sub-diagrams"), the natural form would be a `kind: doc` markdown document with several ```` ```mermaid ```` code fences — no schema change on `kind: diagram` needed. The `kind: doc` renderer would then need the Mermaid adapter as an additional markdown renderer plugin. A spec point of its own on `kind: doc`.
 
 ### 6.5 Export — PNG, PDF
 
-`mermaid.render()` gibt SVG; PNG geht über Canvas-Zwischenschritt (`svg-to-png` o.ä., ~5 KB), PDF über `jsPDF` (existiert vermutlich schon im Bundle für `kind: chart`). Server-seitiger Export via Headless-Chromium wäre der saubere Pfad — gehört in den `export`-Pfad eines Document-Operators, nicht in den Editor.
+`mermaid.render()` returns SVG; PNG goes via a canvas intermediate step (`svg-to-png` or similar, ~5 KB), PDF via `jsPDF` (probably already in the bundle for `kind: chart`). Server-side export via headless Chromium would be the clean path — belongs in the `export` path of a document operator, not in the editor.
 
-### 6.6 LLM-side Auto-Repair
+### 6.6 LLM-side auto-repair
 
-Wenn der LLM ein syntaktisch falsches Diagramm schreibt, ist das aktuell ein Fehler beim Render. Future-Pattern: `document_create(kind="diagram", source=...)` validiert via `LightLlmService` (Single-Shot LLM-Call mit Mermaid-Render-Probe als Schema-Replacement), retried bei Fehler bis 2x. Erfordert Browser- oder Node-side Mermaid-Headless-Render im Brain — eigenständiger Spec-Punkt, wartet auf Bedarf.
+If the LLM writes a syntactically wrong diagram, that is currently an error at render. Future pattern: `document_create(kind="diagram", source=...)` validates via `LightLlmService` (single-shot LLM call with a Mermaid render probe as schema replacement), retries on error up to 2×. Requires browser- or node-side Mermaid headless render in the brain — a standalone spec point, waits for need.
 
-### 6.7 Embed-Direktive in Slides / Markdown-Documents
+### 6.7 Embed directive in slides / markdown documents
 
-Ein `kind: slides` oder `kind: doc` referenziert ein `kind: diagram`-Document per Vancetope-URI: `![](vance:document/<id>)` rendert das Diagramm inline. Konvention für `vance:`-URLs gehört in eine eigene Spec, dann hängt diese hier dran (gleicher Punkt wie [doc-kind-slides §6.3](doc-kind-slides.md#63-embed-direktiven-chart-mindmap-)).
+A `kind: slides` or `kind: doc` references a `kind: diagram` document via a Vancetope URI: `![](vance:document/<id>)` renders the diagram inline. The convention for `vance:` URLs belongs in a spec of its own, then this one hangs on it (the same point as [doc-kind-slides §6.3](doc-kind-slides.md#63-embed-directives-chart-mindmap-)).
 
-### 6.8 Weitere Dialekte: d2, PlantUML
+### 6.8 Further dialects: d2, PlantUML
 
-`dialect: "d2"` oder `dialect: "plantuml"`. d2 ist ein npm-Paket (`@terrastruct/d2`), läuft Client-Side, ~300 KB — vergleichbar mit Mermaid in Stil und LLM-Verbreitung. PlantUML braucht einen Render-Server (Java) — nicht vereinbar mit dem v1-No-Backend-Render-Prinzip; nur sinnvoll als Server-side Export-Pfad. Entscheidung kommt erst, wenn echter User-Bedarf da ist.
+`dialect: "d2"` or `dialect: "plantuml"`. d2 is an npm package (`@terrastruct/d2`), runs client-side, ~300 KB — comparable to Mermaid in style and LLM prevalence. PlantUML needs a render server (Java) — not compatible with the v1 no-backend-render principle; sensible only as a server-side export path. A decision comes only when real user need exists.
 
 ---
 
-## 7. Offene Punkte
+## 7. Open points
 
-- **Dialect-Validierung beim Schreiben:** akzeptiert der Codec beliebige `dialect`-Werte im Pass-through (für Forward-Compat), oder lehnt er unbekannte Dialekte mit Codec-Warning ab? Vorschlag: akzeptieren mit Warning, Render fällt dann auf Raw-Editor zurück (siehe §5.1). Damit kann ein Future-Vancetope-Client mit d2-Support ein altes Vancetope-v1 Document lesen, ohne dass es kaputt aussieht.
-- **Theme-Auto-Switch:** wenn der Browser-User zwischen DaisyUI-Light und DaisyUI-Dark wechselt, soll der `Diagram`-Tab automatisch zwischen Mermaid `default` und `dark` springen? Vorschlag: ja, sofern `diagram.theme` nicht explizit gesetzt ist (also Default-Fall). Bei explizit gesetztem Theme bleibt User's Wahl.
-- **Mehrfach-Render-Performance:** wenn ein User das `Diagram`-Tab oft auf und zu klickt, will Mermaid das jedes Mal neu rendern? Cache den letzten SVG-Output, invalidate auf `source`/`diagram`-Change. Triviale Memoization, gehört in `<DiagramView>`-Implementation.
-- **Server-side RAG-Indexing:** der `inlineText`-Body enthält die rohe Mermaid-Source. RAG findet "Sequence-Diagramm zum Login-Flow", weil "sequenceDiagram" und "Login" als Tokens auftauchen — das ist OK. Soll man zusätzlich extrahierte Labels (Knoten-Namen, Kanten-Beschriftungen) als strukturiertes Meta-Feld indizieren? v1 nein, weil das einen Server-side Mermaid-Parser brauchen würde, den wir bewusst vermeiden. Falls Suche-nach-Knoten-Name relevant wird, ist Volltext-Fallback meist ausreichend.
-- **Document-Title vs. Mermaid-Frontmatter-Title:** Mermaid akzeptiert in seiner eigenen Source-Frontmatter ein `title:`-Feld, das oben über dem Diagramm gerendert wird. Das Vancetope-Document hat ebenfalls einen `title`. Konflikt-Verhalten: beide bleiben unabhängig, der User entscheidet. Wir greifen nicht in den `source` ein.
+- **Dialect validation on writing:** does the codec accept arbitrary `dialect` values in pass-through (for forward compat), or does it reject unknown dialects with a codec warning? Proposal: accept with a warning, render then falls back to the raw editor (see §5.1). Thus a future Vancetope client with d2 support can read an old Vancetope v1 document without it looking broken.
+- **Theme auto-switch:** when the browser user switches between DaisyUI light and DaisyUI dark, should the `Diagram` tab automatically jump between Mermaid `default` and `dark`? Proposal: yes, provided `diagram.theme` is not set explicitly (i.e. the default case). With an explicitly set theme the user's choice stays.
+- **Multiple render performance:** if a user clicks the `Diagram` tab open and shut often, does Mermaid want to render it anew every time? Cache the last SVG output, invalidate on `source`/`diagram` change. Trivial memoization, belongs in the `<DiagramView>` implementation.
+- **Server-side RAG indexing:** the `inlineText` body contains the raw Mermaid source. RAG finds "sequence diagram for the login flow" because "sequenceDiagram" and "login" appear as tokens — that is OK. Should extracted labels (node names, edge labels) additionally be indexed as a structured meta field? v1 no, because that would need a server-side Mermaid parser, which we deliberately avoid. If search by node name becomes relevant, a full-text fallback is usually sufficient.
+- **Document title vs. Mermaid front matter title:** Mermaid accepts in its own source front matter a `title:` field that is rendered above the diagram. The Vancetope document likewise has a `title`. Conflict behavior: both stay independent, the user decides. We do not intervene in the `source`.

@@ -1,202 +1,202 @@
-# Megadodo — Aktivitäts-Feed pro Projekt
+# Megadodo — Activity Feed per Project
 
-> **Megadodo** ist das grobe Aktivitäts-Log eines Projekts: was ist passiert, und vor allem — was ist schiefgegangen. Benannt nach Megadodo Publications, dem Verlagshaus des Guides auf Ursa Minor Beta: ein Ort, der veröffentlicht, ohne selbst schlau zu sein.
+> **Megadodo** is the coarse activity log of a project: what happened, and above all — what went wrong. Named after Megadodo Publications, the publishing house of the Guide on Ursa Minor Beta: a place that publishes without being clever itself.
 
-Status: **v1 produktiv** (Entity + Service + REST + Insights-Tab), im Browser verifiziert am 2026-08-23. Design-Historie: `planning/archive/megadodo.md`.
+Status: **v1 productive** (entity + service + REST + insights tab), verified in the browser on 2026-08-23. Design history: `planning/archive/megadodo.md`.
 
-## 1. Wofür
+## 1. What for
 
-Der Nutzer sieht die eigentlichen Logs nicht (SLF4J, Loki, Grafana) und soll sie nicht sehen — es sind zu viele, sie beantworten eine andere Frage und stehen hinter Betriebszugängen. Trotzdem läuft in seinem Projekt Arbeit, die er nicht angestoßen hat: Scheduler feuern, Hooks reagieren, Events treffen ein, Tools fallen aus.
+The user does not see the actual logs (SLF4J, Loki, Grafana) and should not — there are too many, they answer a different question and sit behind operations access. Nevertheless work runs in their project that they did not trigger: schedulers fire, hooks react, events arrive, tools fail.
 
-Megadodo beantwortet zwei Fragen und sonst keine:
+Megadodo answers two questions and no others:
 
-1. **Was passiert in meinem Projekt?** — ein Ereignis, eine Zeile.
-2. **Was ist schiefgegangen?** — der wichtigere Fall. Ein kaputtes Skript in einem Ursa-Event, ein Scheduler, der seit Dienstag fehlschlägt, ein Tool, das Agrajag stillgelegt hat.
+1. **What is happening in my project?** — one event, one line.
+2. **What went wrong?** — the more important case. A broken script in an Ursa event, a scheduler that has been failing since Tuesday, a tool that Agrajag has shut down.
 
-Daraus folgen drei harte Regeln:
+Three hard rules follow:
 
-- **Fehlerzeilen tragen eine lesbare Ursache.** „Skript `cleanup.js` Zeile 14: `todo is not defined`", nicht „script execution failed". Eine Fehlerzeile, aus der man nicht weiß, was zu tun ist, hat ihren Zweck verfehlt.
-- **Aufnahmekriterium für ein neues Ereignis:** *würde der Projekt-Verantwortliche es wissen wollen?* — nicht *ist es technisch interessant?*
-- **Fehler sind ohne Suche auffindbar** — hervorgehoben, plus „nur Fehler" als ein Schalter.
+- **Error lines carry a readable cause.** "Script `cleanup.js` line 14: `todo is not defined`", not "script execution failed". An error line from which one does not know what to do has missed its purpose.
+- **Admission criterion for a new event:** *would the project owner want to know it?* — not *is it technically interesting?*
+- **Errors are findable without a search** — highlighted, plus "errors only" as a single switch.
 
-**Abgrenzung.** Megadodo ersetzt **nicht** SLF4J/Loki (Betreiber-Ebene), **nicht** `llm_traces` (LLM-Roundtrips), **nicht** die Detail-Logs unter `_vance/logs/` (ein Protokoll pro Lauf) und **nicht** die [Run-Sicht](runs-view.md) (`runs.html` zeigt *laufende* Instanzen, Megadodo die Chronik). Es ist die Ebene darüber, die auf diese verweist.
+**Delineation.** Megadodo does **not** replace SLF4J/Loki (operator level), **not** `llm_traces` (LLM round trips), **not** the detail logs under `_vance/logs/` (one log per run) and **not** the [run view](runs-view.md) (`runs.html` shows *running* instances, Megadodo the chronicle). It is the layer above that points to these.
 
-## 2. Datenmodell
+## 2. Data model
 
-`MegadodoEventDocument` (`vance-shared`, Collection `megadodo_events`) — append-only, niemand updatet je eine Zeile.
+`MegadodoEventDocument` (`vance-shared`, collection `megadodo_events`) — append-only, nobody ever updates a row.
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
 | `tenantId` | |
-| `projectId` | `null` = tenant-weit (User angelegt, Projekt angelegt) |
+| `projectId` | `null` = tenant-wide (user created, project created) |
 | `timestamp` | |
 | `action` | dotted, lowercase: `scheduler.run`, `session.lifecycle` |
 | `phase` | `START` / `END` / `SINGLE` |
-| `outcome` | `success` / `failure` / `skipped`; `null` auf `START` |
+| `outcome` | `success` / `failure` / `skipped`; `null` on `START` |
 | `severity` | `INFO` / `WARN` / `ERROR` |
-| `traceId` | klammert die Zeilen **eines Vorgangs** |
-| `actor` | wer; `null` = System |
-| `refType` + `refId` | **welches Ding** — das UI verdrahtet daraus den Link |
-| `message` | menschenlesbar; bei Fehlern die Ursache |
-| `logPath` | Projekt-Pfad des Detail-Logs, wenn es eines gibt |
-| `details` | Freiform |
-| `expiresAt` | TTL-Anker; `null` = unbegrenzt |
+| `traceId` | brackets the lines of **one operation** |
+| `actor` | who; `null` = system |
+| `refType` + `refId` | **which thing** — the UI wires the link from it |
+| `message` | human-readable; for errors the cause |
+| `logPath` | project path of the detail log, if there is one |
+| `details` | free-form |
+| `expiresAt` | TTL anchor; `null` = unlimited |
 
 ### 2.1 `refId` vs. `traceId`
 
-> **`refId` identifiziert das *Ding*, `traceId` den *Vorgang*.**
+> **`refId` identifies the *thing*, `traceId` the *operation*.**
 
-Beim Scheduler fallen sie auseinander (`refId` = Scheduler-Name, `traceId` = die `correlationId` **eines** Laufs) — daran sieht man, dass es zwei Felder sein müssen. Beim Session-Leben fallen sie zusammen; das ist in Ordnung und kein Anlass, sie zu verschmelzen.
+For the scheduler they fall apart (`refId` = scheduler name, `traceId` = the `correlationId` of **one** run) — that shows that they have to be two fields. For session life they coincide; that is fine and no reason to merge them.
 
-`traceId` wird **nie neu erfunden**: er ist die Id, die der Vorgang ohnehin hat — `correlationId` bei Scheduler/Hook/Event, `sessionId` beim Session-Leben, der Name bei Projekt und User.
+`traceId` is **never invented anew**: it is the ID that the operation already has — `correlationId` for scheduler/hook/event, `sessionId` for session life, the name for project and user.
 
-`refType` ist ein geschlossenes Enum (`PROJECT`, `SESSION`, `PROCESS`, `USER`, `TOOL`, `SCHEDULER`, `HOOK`, `EVENT`, `DOCUMENT`), und das UI verdrahtet pro Wert **ein** Sprungziel hart. Bewusst so statt einer generischen URI im Datensatz: wo eine Session am besten gezeigt wird, entscheidet die Sicht, nicht der Emitter. Ein dem UI unbekannter Wert rendert einfach ohne Link.
+`refType` is a closed enum (`PROJECT`, `SESSION`, `PROCESS`, `USER`, `TOOL`, `SCHEDULER`, `HOOK`, `EVENT`, `DOCUMENT`), and the UI hard-wires **one** jump target per value. Deliberately so instead of a generic URI in the record: where a session is best shown is decided by the view, not the emitter. A value unknown to the UI simply renders without a link.
 
-### 2.2 `SINGLE` ist Pflicht
+### 2.2 `SINGLE` is mandatory
 
-„User angelegt" hat keine Dauer. Ein reines START/END-Paar würde Punktereignisse zwingen, ein Ende zu erfinden.
+"User created" has no duration. A pure START/END pair would force point events to invent an end.
 
-Umgekehrt gilt: wo ein START rausgegangen ist, **muss** ein END folgen — auch im Übersprungen-Fall. Ein Vorgang ohne END liest sich in der zusammengeklappten Ansicht als „läuft noch", und genau das ist das Signal für hängende Vorgänge; ein übersprungener Scheduler-Tick darf es nicht fälschlich auslösen.
+Conversely: where a START has gone out, an END **must** follow — also in the skipped case. An operation without an END reads in the collapsed view as "still running", and that is exactly the signal for hanging operations; a skipped scheduler tick must not trigger it wrongly.
 
-## 3. Emittieren
+## 3. Emitting
 
-`MegadodoService` (`vance-shared`) — **eine spezialisierte Methode pro Ereignistyp**, direkt an der Stelle aufgerufen, an der das Ereignis passiert.
+`MegadodoService` (`vance-shared`) — **one specialized method per event type**, called directly at the place where the event happens.
 
-Kein Fan-out-Layer, keine Konfigurationsliste, die entscheidet, was zählt: die Call-Site *ist* die Entscheidung, und das vollständige Inventar dessen, was im Feed erscheinen kann, ist die Menge der öffentlichen Methoden dieser Klasse.
+No fan-out layer, no configuration list that decides what counts: the call site *is* the decision, and the complete inventory of what can appear in the feed is the set of public methods of this class.
 
-Verworfen und warum — Details in `planning/archive/megadodo.md`:
+Rejected and why — details in `planning/archive/megadodo.md`:
 
-- **Megadodo als zweiter `AuditConsumer`.** `AuditService` verwirft Events bei voller Queue (by design: „Audit must never block a producer"). Für ein Compliance-Log vertretbar; für einen Feed, der „ist mein Scheduler heute Nacht gescheitert?" beantwortet, ist die lautlos fehlende Zeile genau der Fehler, den das Feature verhindern soll.
-- **Eine Emit-Allowlist als Property.** Sie hätte gefiltert, was ohnehin einzeln hand-gesetzt wird — eine zweite Stelle für dieselbe Entscheidung, und ein vergessener Eintrag scheitert lautlos.
+- **Megadodo as a second `AuditConsumer`.** `AuditService` discards events when the queue is full (by design: "Audit must never block a producer"). Defensible for a compliance log; for a feed that answers "did my scheduler fail last night?" the silently missing line is exactly the error that the feature is meant to prevent.
+- **An emit allowlist as a property.** It would have filtered what is hand-set individually anyway — a second place for the same decision, and a forgotten entry fails silently.
 
-### 3.1 Schreibpfad
+### 3.1 Write path
 
-Synchron, ein Mongo-Insert, in `try/catch`, Fehler nur geloggt. Kein Worker, keine Queue: **Diagnostik darf den Lauf nie gefährden, den sie protokolliert** — dieselbe Regel, nach der `SchedulerLogService` seinen Dokument-Upsert wegfängt.
+Synchronous, one Mongo insert, in `try/catch`, errors only logged. No worker, no queue: **diagnostics must never endanger the run that they record** — the same rule by which `SchedulerLogService` catches its document upsert.
 
-**Beim Schreiben wird nichts verworfen.** Das Leise-Machen passiert beim Lesen (Paare zusammenklappen, Action-Prefix filtern, „nur Fehler"): eine Fehlentscheidung dort ist ein Filter-Fix, beim Schreiben wäre sie Datenverlust.
+**Nothing is discarded on writing.** Making things quiet happens on reading (collapse pairs, filter action prefix, "errors only"): a wrong decision there is a filter fix, on writing it would be data loss.
 
-### 3.1a Der Retention-Lookup dreht die Abhängigkeit um
+### 3.1a The retention lookup reverses the dependency
 
-`MegadodoService` löst seine Retention über die Settings-Cascade auf und hängt damit an `SettingService`. Ein Emit **aus** `SettingService` heraus schließt den Kreis, und kein Spring-Context startet mehr.
+`MegadodoService` resolves its retention via the settings cascade and thereby depends on `SettingService`. An emit **from** `SettingService` closes the circle, and no Spring context starts any more.
 
-Aufgelöst wird das auf der Settings-Seite mit einem `ObjectProvider<MegadodoService>` — bewusst dort und nicht umgekehrt: Settings sind Kern-Infrastruktur, der Feed ist Diagnostik, und der Kern darf den Diagnose-Service nicht offenhalten. Dasselbe Muster nutzt `ProjectService` für die Permission-Schicht.
+This is solved on the settings side with an `ObjectProvider<MegadodoService>` — deliberately there and not the other way round: settings are core infrastructure, the feed is diagnostics, and the core must not hold the diagnostics service open. `ProjectService` uses the same pattern for the permission layer.
 
-**Für neue Emit-Punkte heißt das:** ein Service, den `MegadodoService` selbst braucht, darf Megadodo nur lazy halten. Das sind heute genau `RetentionSettingCache` und `MongoTemplate`.
+**For new emit points that means:** a service that `MegadodoService` itself needs may hold Megadodo only lazily. Today those are exactly `RetentionSettingCache` and `MongoTemplate`.
 
-**Und der Lookup ist gecached.** Er lief pro Feed-Zeile über `SettingService.getStringValueCascade` — bis zu drei ungecachte Mongo-Reads, für eine Zahl, die sich praktisch nie ändert. `RetentionSettingCache` (`vance-shared`, TTL 1 min) sitzt davor; das LLM-Ledger nutzt denselben Cache und hatte dasselbe Problem doppelt (zweimal pro Modell-Aufruf-*Versuch*). Bewusst **kein** allgemeiner Settings-Cache: die meisten Setting-Reads sind korrektheitsrelevant, ein veraltetes Credential ist ein Fehler. Dieser hier ist durch seine Signatur begrenzt — Schlüssel rein, `int` raus, und die einzigen Leser sind Retention-Pfade.
+**And the lookup is cached.** It ran per feed line via `SettingService.getStringValueCascade` — up to three uncached Mongo reads, for a number that practically never changes. `RetentionSettingCache` (`vance-shared`, TTL 1 min) sits in front; the LLM ledger uses the same cache and had the same problem twice over (twice per model call *attempt*). Deliberately **not** a general settings cache: most setting reads are correctness-relevant, a stale credential is an error. This one is bounded by its signature — key in, `int` out, and the only readers are retention paths.
 
-### 3.2 Emit-Punkte v1
+### 3.2 Emit points v1
 
-| Bereich | Aktion | Form |
+| Area | Action | Form |
 |---|---|---|
-| Projekt | `project.lifecycle` | `SINGLE` bei create/close/reopen, tenant-weit; zusätzlich Soll-Status-Wechsel in `ProjectService.transitionStatus` (einziger Schreibpunkt): *suspended* (**WARN**), *running again* (nur aus `SUSPENDED`/`IDLE`; `IDLE` (Systementscheidung) und `INIT → RUNNING` bleiben still, die Create-Zeile deckt den Erststart) |
-| Projekt-Home | `project.home` | `SINGLE`, tenant-weit, **vier** Zeilen: *claimed* (`success`), *released* (**WARN**), *lost* (**ERROR**), *homeless* (**ERROR**). `traceId` = Projekt-Name, die Residenzen lesen sich als eine Historie |
-| Session | `session.lifecycle` | `START` bei create, `END` bei delete, `traceId = sessionId` |
-| User | `user.lifecycle` | `START`/`END`, tenant-weit |
-| Agrajag | `tool.health` | `START` bei DOWN/DEGRADED, `END` bei OK — **nur echte Übergänge** |
-| Ursa Scheduler | `scheduler.run` | `START` beim Tick, `END` bei Erfolg/Fehler/Skip |
-| Ursa Hooks | `hook.run` | `START`/`END` |
-| Ursa Events | `event.trigger` | `SINGLE` — die Trigger-Oberfläche meldet nur einmal, wenn es vorbei ist |
-| Settings | `setting.change` | `SINGLE`; `WARN` bei verschlüsselten Typen. Projekt-scoped Settings landen im Projekt-Feed, tenant-/user-scoped tenant-weit |
-| Trillian | `trillian.wakeup` | `SINGLE` — **nur der geglückte Weckruf**, mit den Befunden als Grund; `traceId` = Idempotency-Key des `<self-check>`-Befehls |
-| Kits | `kit.lifecycle` | `SINGLE` bei install/update/apply/uninstall. Vier Ausgänge: `success`, `incomplete` (**WARN** — geschrieben, aber etwas zurückgehalten), `failure` (**ERROR**), Uninstall als **WARN**/`success`. `traceId` = eine Operation |
-| Kit-Provisioning | `kit.provisioning` | `SINGLE`/`failure` (**ERROR**) — **nur** was scheitert, *bevor* ein Kit einen Namen hat: unerreichbarer Host, unlesbare `provisioning.yaml` |
-| LLM-Diagnostik | `llm.diagnostic` | `SINGLE`, **WARN** — Post-mortem einer erschöpften Empty-Response-Kette: `phantomToolCallSuspected` (ref = erstes genanntes Tool, `traceId` = processId) und `emptyModelResponse` (generisch, ref = processId). Nie bei `finish=LENGTH` |
+| Project | `project.lifecycle` | `SINGLE` on create/close/reopen, tenant-wide; additionally target-status changes in `ProjectService.transitionStatus` (the only write point): *suspended* (**WARN**), *running again* (only from `SUSPENDED`/`IDLE`; `IDLE` (system decision) and `INIT → RUNNING` stay silent, the create line covers the first start) |
+| Project home | `project.home` | `SINGLE`, tenant-wide, **four** lines: *claimed* (`success`), *released* (**WARN**), *lost* (**ERROR**), *homeless* (**ERROR**). `traceId` = project name, the residencies read as one history |
+| Session | `session.lifecycle` | `START` on create, `END` on delete, `traceId = sessionId` |
+| User | `user.lifecycle` | `START`/`END`, tenant-wide |
+| Agrajag | `tool.health` | `START` on DOWN/DEGRADED, `END` on OK — **real transitions only** |
+| Ursa scheduler | `scheduler.run` | `START` at the tick, `END` on success/error/skip |
+| Ursa hooks | `hook.run` | `START`/`END` |
+| Ursa events | `event.trigger` | `SINGLE` — the trigger surface reports only once, when it is over |
+| Settings | `setting.change` | `SINGLE`; `WARN` for encrypted types. Project-scoped settings land in the project feed, tenant-/user-scoped tenant-wide |
+| Trillian | `trillian.wakeup` | `SINGLE` — **only the successful wake-up call**, with the findings as the reason; `traceId` = idempotency key of the `<self-check>` command |
+| Kits | `kit.lifecycle` | `SINGLE` on install/update/apply/uninstall. Four outcomes: `success`, `incomplete` (**WARN** — written, but something withheld), `failure` (**ERROR**), uninstall as **WARN**/`success`. `traceId` = one operation |
+| Kit provisioning | `kit.provisioning` | `SINGLE`/`failure` (**ERROR**) — **only** what fails *before* a kit has a name: unreachable host, unreadable `provisioning.yaml` |
+| LLM diagnostics | `llm.diagnostic` | `SINGLE`, **WARN** — post-mortem of an exhausted empty-response chain: `phantomToolCallSuspected` (ref = first named tool, `traceId` = processId) and `emptyModelResponse` (generic, ref = processId). Never on `finish=LENGTH` |
 
-**LLM-Diagnostik ist Evidenz-Rekonstruktion, kein Engine-Zustand.** Der Anlass ist der stille Drop einzelner Provider (beobachtet: vLLM mit GLM-5.3): ein hallucinierter Tool-Call auf einen Namen außerhalb des `tools`-Arrays wird samt Antwort verworfen — die Engine sieht nur eine leere Antwort, der Name selbst kommt **nie als Daten** an. Die Resilient-Layer feuert nach Erschöpfung der Empty-Retries den vollen `ChatRequest` (Messages **und** `tools`-Array) an die Diagnose; die rekonstruiert mechanisch, welche Built-in-Namen im Konversationstext stehen, aber nicht angeboten wurden (`origin`: `prompt` = Prompt/Recipe lehrt ein Tool, das das Recipe nicht in `allowedToolsAdd` hat · `user` = User fragt nach einem Tool außerhalb der Surface · `context` = Historie). Kein Kandidat → `emptyModelResponse`, ein echtes Blank ohne Handlungshebel. Zwei Zeilen bewusst gleich (WARN): das Phantom ist der actionable Fall, aber auch das Blank muss zählbar sein. Der Feed bekommt **jede** Erscheinung — er ist das Zählwerk.
-**Der Wert einer Einstellung wird nie aufgezeichnet** — auch nicht bei unverschlüsselten Typen. Ein Schlüssel, der heute harmlos aussieht, hält morgen einen Token, und eine Feed-Zeile ist deutlich leichter zu lesen als die Settings-Collection. Wer was wo geändert hat, reicht zum Nachschauen. (Dieselbe Regel gilt im Audit-Log; siehe `AuditService.settingsUpdate`.)
+**LLM diagnostics is evidence reconstruction, not engine state.** The occasion is the silent drop of individual providers (observed: vLLM with GLM-5.3): a hallucinated tool call to a name outside the `tools` array is discarded together with the answer — the engine sees only an empty answer, the name itself **never arrives as data**. After the empty retries are exhausted the resilient layer fires the full `ChatRequest` (messages **and** `tools` array) at the diagnosis; it reconstructs mechanically which built-in names stand in the conversation text but were not offered (`origin`: `prompt` = prompt/recipe teaches a tool that the recipe does not have in `allowedToolsAdd` · `user` = user asks for a tool outside the surface · `context` = history). No candidate → `emptyModelResponse`, a real blank without a lever for action. Two lines deliberately equal (WARN): the phantom is the actionable case, but the blank too must be countable. The feed gets **every** occurrence — it is the counter.
+**The value of a setting is never recorded** — not even for unencrypted types. A key that looks harmless today holds a token tomorrow, and a feed line is much easier to read than the settings collection. Who changed what where suffices for looking it up. (The same rule applies in the audit log; see `AuditService.settingsUpdate`.)
 
-**Das „wer" muss dafür aber ankommen.** `SettingService.set(...)` kennt den Aufrufer nicht, also gibt es daneben `setAs(...)`/`setEncryptedSecretAs(...)` mit einem Akteur-Parameter, den die Pfade füllen, die ihn *haben*: Admin-REST, Setting-Forms, Profil-Editor. Ein `null` ist dabei keine Unbekannte, sondern eine Aussage — **kein Mensch, sondern der Server**: ein Token-Refresh, ein Bootstrap, ein Dienst, der sein eigenes Salt schreibt. Genau deshalb zwei Formen statt einer Pflichtangabe, die die Hälfte der Aufrufer erfinden müsste.
+**The "who" has to arrive for that though.** `SettingService.set(...)` does not know the caller, so next to it there are `setAs(...)`/`setEncryptedSecretAs(...)` with an actor parameter that is filled by the paths that *have* it: admin REST, setting forms, profile editor. A `null` is not an unknown there but a statement — **not a human, but the server**: a token refresh, a bootstrap, a service writing its own salt. Exactly for that reason two forms instead of a mandatory argument that half of the callers would have to invent.
 
-**Die stille Runde bekommt keine Zeile.** Ein fälliger Trillian-Selbst-Check, dessen Nature nichts findet, armiert neu und läuft weiter — stündlich, pro Loop, für immer. Das ist der Normalfall, und Normalfälle gehören nicht in einen Feed, den man liest, um Auffälliges zu finden. Dasselbe Prinzip wie bei `tool.health`, wo nur echte Übergänge zählen: aufgezeichnet wird die Änderung, nicht der Takt. Die Gegenprobe („läuft der Heartbeat überhaupt?") beantwortet die `log.trace`-Zeile des Ticks, nicht der Feed.
+**The quiet round gets no line.** A due Trillian self-check whose nature finds nothing re-arms and keeps running — hourly, per loop, forever. That is the normal case, and normal cases do not belong in a feed that one reads to find the conspicuous. The same principle as with `tool.health`, where only real transitions count: what is recorded is the change, not the beat. The counter-check ("is the heartbeat running at all?") is answered by the `log.trace` line of the tick, not the feed.
 
-**Wo ein Projekt gelebt hat.** Ein Projekt gehört zu jedem Zeitpunkt genau einem Pod und wandert, wenn ein Pod stirbt, neu startet oder der Master umverteilt. „Auf welchem Pod lag es, als das passierte" war danach nicht beantwortbar: es gab nur den *aktuellen* `homePodId` und eine Log-Zeile auf einem Pod, der womöglich weg ist.
+**Where a project has lived.** A project belongs to exactly one pod at any time and moves when a pod dies, restarts or the master redistributes. "On which pod did it lie when that happened" was afterwards not answerable: there was only the *current* `homePodId` and a log line on a pod that may be gone.
 
-**Vier Zeilen, eine pro Sache, die tatsächlich beobachtbar ist:**
+**Four lines, one per thing that is actually observable:**
 
-| Zeile | Severity | wer bemerkt es | wann |
+| Line | Severity | who notices | when |
 |---|---|---|---|
-| `claimed` | INFO | der übernehmende Pod, in `ProjectService.claim` | ein Projekt kommt hier an |
-| `released` | WARN | der abgebende Pod, `@PreDestroy` | sauberes Herunterfahren |
-| `lost` | **ERROR** | der verlierende Pod, `ProjectLeaseService`-Abgleich | Pod lief noch, Lease war trotzdem weg — GC-Pause, Mongo-Aussetzer, Master-Umverteilung |
-| `homeless` | **ERROR** | der Master, `ClusterDistributorTick` | niemand hält es und es ließ sich nicht platzieren |
+| `claimed` | INFO | the taking-over pod, in `ProjectService.claim` | a project arrives here |
+| `released` | WARN | the releasing pod, `@PreDestroy` | clean shutdown |
+| `lost` | **ERROR** | the losing pod, `ProjectLeaseService` reconcile | pod was still running, lease gone nevertheless — GC pause, Mongo hiccup, master redistribution |
+| `homeless` | **ERROR** | the master, `ClusterDistributorTick` | nobody holds it and it could not be placed |
 
-Eine einzelne Ankunfts-Zeile reicht **nicht**, und das ist der Grund für die Aufteilung: „angekommen auf B" sagt, dass A fertig ist — aber nicht, ob A sauber gegangen ist, nicht, ob A noch läuft und es nur nicht mehr hat, und vor allem nichts über ein Projekt, das **gar kein** Zuhause hat. Letzteres erzeugt gerade *deshalb* keine Ankunfts-Zeile, weil nichts es übernommen hat.
+A single arrival line is **not** enough, and that is the reason for the split: "arrived on B" says that A is done — but not whether A left cleanly, not whether A is still running and just no longer has it, and above all nothing about a project that has **no** home at all. The latter produces no arrival line precisely *because* nothing took it over.
 
-**Die Ankunfts-Zeile trägt, woher es kam — und wann jenes Lease zuletzt erneuert wurde.** Ohne den Zeitstempel sagen zwei aufeinanderfolgende Claims nur „dazwischen ist irgendwas passiert"; mit ihm sagen sie, *wie lange* das Projekt in der Luft hing, und damit, ob die Übergabe geordnet war oder ein Ausfall. Das ist nötig, weil eine Abgangs-Art unbeobachtbar bleibt: ein mit SIGKILL beendeter Pod führt weder Shutdown-Hook noch Reconcile-Tick aus.
+**The arrival line carries where it came from — and when that lease was last renewed.** Without the timestamp two consecutive claims say only "something happened in between"; with it they say *how long* the project hung in the air, and thereby whether the handover was orderly or an outage. This is necessary because one kind of departure stays unobservable: a pod killed with SIGKILL runs neither the shutdown hook nor the reconcile tick.
 
-**Die Zeile enthält `ip:port`**, nicht nur die Pod-Id: die Frage eines Betreibers ist „welche Maschine", und eine Pod-Id beantwortet die nicht mehr, sobald der Pod verschwunden ist. Quelle ist `LocationService.getPodAddress()` über `ClusterService.selfEndpoint()` — dieselbe Adresse, die der Pod auch in die Cluster-Registry schreibt.
+**The line contains `ip:port`**, not only the pod ID: the operator's question is "which machine", and a pod ID no longer answers that once the pod has disappeared. The source is `LocationService.getPodAddress()` via `ClusterService.selfEndpoint()` — the same address that the pod also writes into the cluster registry.
 
-**Geschrieben wird beim Übergang, nicht beim Takt.** `claim` ist idempotent und ist gleichzeitig die Lease-Erneuerung; jeder Pfad, der ein Projekt *benutzt*, läuft dort durch — eine Zeile pro Aufruf wäre eine Zeile pro Session-Create. Ein abgelehnter Claim (ein anderer Pod hält ein lebendes Lease) schreibt ebenfalls nichts, es hat sich ja nichts bewegt. Und der Erneuerungs-Beat läuft im Minutentakt auf jedem Pod: eine gesunde Runde schreibt nichts.
+**Written at the transition, not at the beat.** `claim` is idempotent and is at the same time the lease renewal; every path that *uses* a project runs through it — one line per call would be one line per session create. A rejected claim (another pod holds a living lease) writes nothing either, nothing has moved. And the renewal beat runs every minute on every pod: a healthy round writes nothing.
 
-**`homeless` ist die eine Ausnahme davon und wiederholt sich** — einmal pro Distributor-Runde, solange der Zustand anhält. Anders als eine Tool-Störung, die einen Zustandsübergang hat, ist das kein einmaliges Ereignis, sondern ein laufender Vorfall: jede Runde ist eine weitere, in der ein Projekt laufen wollte und nicht lief. Ein erfolgreich platziertes Projekt bekommt hier **keine** Zeile — die schreibt der Ziel-Pod beim Claim, samt Herkunft.
+**`homeless` is the one exception to that and repeats** — once per distributor round, as long as the state persists. Unlike a tool outage, which has a state transition, this is not a one-off event but an ongoing incident: every round is another in which a project wanted to run and did not. A successfully placed project gets **no** line here — the target pod writes that on claim, including the origin.
 
-**Warum Kits überhaupt hier stehen.** Ein Kit ist das Einzige, was *Software* in ein Projekt installiert: Dokumente, Recipes, Tool-Definitionen, Credentials. Ob das passiert ist — und ob **alles** davon passiert ist — muss der Besitzer des Projekts nachschlagen können. Über den Provisioning-Pfad passiert es zudem, ohne dass jemand zusieht, und seine Fehlschläge sind von Natur aus leise: ein Host, der nicht antwortet; ein Credential, das nicht ausgeliefert werden konnte und den Install trotzdem als Erfolg meldet. Bis diese Zeilen existierten war die einzige Spur eine Log-Zeile auf dem Pod, der das Projekt gerade besaß. Genau diese Klasse — „hat nicht funktioniert und niemand hat es gemerkt" — ist das, wofür der Feed da ist.
+**Why kits stand here at all.** A kit is the only thing that installs *software* into a project: documents, recipes, tool definitions, credentials. Whether that happened — and whether **everything** of it happened — the owner of the project must be able to look up. Via the provisioning path it additionally happens without anybody watching, and its failures are by nature quiet: a host that does not answer; a credential that could not be delivered and still reports the install as a success. Until these lines existed the only trace was a log line on the pod that happened to own the project. Exactly this class — "did not work and nobody noticed" — is what the feed is for.
 
-**Emittiert wird in `KitService`, nicht am Aufrufer.** Damit erzeugen Admin-REST, LLM-Tools, Project-Create und Provisioning dieselben Zeilen — und der eine Pfad, der unbeaufsichtigt läuft, ist nicht der eine, der schweigt.
+**Emitted in `KitService`, not at the caller.** Thus admin REST, LLM tools, project create and provisioning produce the same lines — and the one path that runs unattended is not the one that stays silent.
 
-Drei Abgrenzungen, alle absichtlich:
+Three delineations, all deliberate:
 
-- **`incomplete` ist eine eigene Zeile**, kein Detail an einer Erfolgszeile: ein Install, der meldet er sei durch, während ein Credential fehlt, sieht sonst exakt aus wie ein vollständiger.
-- Was wegen eines **Document-Locks** übersprungen wurde, steht *nicht* im Feed — das ist das Lock bei der Arbeit, kein Ausfall.
-- **Argument-Fehler bekommen keine Zeile.** „apply und writeManifest zusammen" sieht der Aufrufer sofort; der Emit sitzt deshalb *innerhalb* des Blocks, der Resolve und Schreiben umschließt, nicht um die Parameterprüfungen davor.
+- **`incomplete` is a line of its own**, not a detail on a success line: an install that reports it is through while a credential is missing otherwise looks exactly like a complete one.
+- What was skipped because of a **document lock** does *not* stand in the feed — that is the lock at work, not an outage.
+- **Argument errors get no line.** "apply and writeManifest together" is seen by the caller immediately; the emit therefore sits *inside* the block that encloses resolve and write, not around the parameter checks before it.
 
-**Die ereignislose Provisioning-Runde bekommt keine Zeile** — dasselbe Prinzip wie oben. Der Tick läuft alle vier Stunden über jedes Projekt des Pods; „geprüft, nichts zu tun" wäre der Normalfall und würde den Feed unlesbar machen. Ein *dauerhaft* kaputter Host meldet sich dagegen bei jeder Runde erneut, und das ist beabsichtigt: anders als eine Tool-Störung, die einen Zustandsübergang hat, ist hier jede Runde ein eigener fehlgeschlagener Versuch.
+**The eventless provisioning round gets no line** — the same principle as above. The tick runs every four hours over every project of the pod; "checked, nothing to do" would be the normal case and would make the feed unreadable. A *permanently* broken host on the other hand reports again every round, and that is intended: unlike a tool outage, which has a state transition, here every round is a failed attempt of its own.
 
-**`kit.provisioning` ist bewusst eine eigene Aktion** und nicht Teil von `kit.lifecycle`: sie feuert, *bevor* ein Kit einen Namen hat — unerreichbarer Host, unlesbares Provisioning-Dokument —, es gibt also keine Kit-Operation, an die sie gehören könnte. Die Fehlschläge der Operationen, die eine Runde *startet*, meldet `kit.lifecycle` wie bei jedem anderen Aufrufer auch.
+**`kit.provisioning` is deliberately an action of its own** and not part of `kit.lifecycle`: it fires *before* a kit has a name — unreachable host, unreadable provisioning document —, so there is no kit operation to which it could belong. The failures of the operations that a round *starts* are reported by `kit.lifecycle` as with any other caller.
 
-Der Scheduler-`START` entsteht am Tick (nicht nach dem Spawn): der Leser will sehen, dass etwas begonnen hat, und der Detail-Log-Pfad ist nur dort berechenbar. Das `END` kommt je nach Aktionsart aus dem Prozess-Terminierungs-Listener (Recipe), synchron (Script) oder gar nicht (Workflow — dafür gibt es `runs.html`).
+The scheduler `START` arises at the tick (not after the spawn): the reader wants to see that something has begun, and the detail log path is only computable there. The `END` comes, depending on the action type, from the process termination listener (recipe), synchronously (script) or not at all (workflow — there is `runs.html` for that).
 
 ## 4. Retention
 
-`expiresAt` wird pro Write aus der Settings-Cascade berechnet, Mongo's TTL-Monitor räumt ab. **Kein Prune-Job** — ein Job, der laufen muss, damit die Daten begrenzt bleiben, läuft irgendwann nicht; der Vorgänger `EventLogService.deleteOlderThan` hatte überhaupt keinen Aufrufer.
+`expiresAt` is computed per write from the settings cascade, Mongo's TTL monitor cleans up. **No prune job** — a job that has to run for the data to stay bounded eventually does not run; its predecessor `EventLogService.deleteOlderThan` had no caller at all.
 
-Tri-state, dieselbe Konvention wie bei den Scheduler-/Event-/Web-Run-Logs:
+Tri-state, the same convention as with the scheduler/event/web-run logs:
 
-| Wert | Bedeutung |
+| Value | Meaning |
 |---|---|
-| `> 0` | Retention in Tagen, auf 3650 geklammert |
-| `0` | `expiresAt` bleibt `null` → unbegrenzt (Mongo überspringt Dokumente ohne das indizierte Feld) |
-| `< 0` | gar nicht schreiben |
+| `> 0` | Retention in days, clamped to 3650 |
+| `0` | `expiresAt` stays `null` → unlimited (Mongo skips documents without the indexed field) |
+| `< 0` | do not write at all |
 
-Property `vance.megadodo.retention-days` (Default 90), pro Tenant/Projekt überschreibbar über das Setting `megadodo.retentionDays`. Gelesen über den `RetentionSettingCache` (§3.1a) — eine Änderung greift also bis zu eine Minute verzögert, was für „ab wann laufen künftige Zeilen ab" folgenlos ist.
+Property `vance.megadodo.retention-days` (default 90), overridable per tenant/project via the setting `megadodo.retentionDays`. Read via the `RetentionSettingCache` (§3.1a) — a change takes effect delayed by up to a minute, which is inconsequential for "from when do future lines expire".
 
-## 5. Lesen
+## 5. Reading
 
-REST unter `/brain/{tenant}/megadodo`:
+REST under `/brain/{tenant}/megadodo`:
 
-| Endpunkt | Zweck |
+| Endpoint | Purpose |
 |---|---|
-| `GET ?projectId&from&to&minSeverity&action&refType&refId&actor&q&cursor&limit` | eine Feed-Seite, neueste zuerst |
-| `GET /trace/{traceId}` | alle Zeilen eines Vorgangs, älteste zuerst |
+| `GET ?projectId&from&to&minSeverity&action&refType&refId&actor&q&cursor&limit` | one feed page, newest first |
+| `GET /trace/{traceId}` | all lines of one operation, oldest first |
 
-**Paging ist keyset**, nicht Offset — der Feed wächst, während er gelesen wird, und ein Offset verschiebt die Grenze zwischen zwei Seiten (dieselbe Lehre, auf der der Centauri-Merge aufbaut). Der Cursor ist Base64 von `(epochMillis, mongoId)` und opak; ein kaputter Cursor bedeutet „von vorn", keine Fehlerseite — ein alter Bookmark soll die neueste Seite zeigen.
+**Paging is keyset**, not offset — the feed grows while it is read, and an offset shifts the boundary between two pages (the same lesson on which the Centauri merge builds). The cursor is Base64 of `(epochMillis, mongoId)` and opaque; a broken cursor means "from the start", no error page — an old bookmark should show the newest page.
 
-Die Abfrage holt **eine Zeile mehr** als das Limit, um die Existenz der nächsten Seite ohne zweite Count-Query zu erkennen; die Extra-Zeile erreicht den Aufrufer nie.
+The query fetches **one more row** than the limit to recognize the existence of the next page without a second count query; the extra row never reaches the caller.
 
-### 5.1 Autorisierung
+### 5.1 Authorization
 
-`Action.ADMIN`, bewusst: der Feed zeigt, was unter fremden Identitäten lief und welche Tools versagt haben.
+`Action.ADMIN`, deliberately: the feed shows what ran under foreign identities and which tools failed.
 
-- mit `projectId` → `Resource.Project(tenant, projectId)`
-- ohne → `Resource.Tenant(tenant)`
+- with `projectId` → `Resource.Project(tenant, projectId)`
+- without → `Resource.Tenant(tenant)`
 
-Tenant-weite Zeilen (User angelegt, Projekt angelegt) tragen keinen `projectId` und können deshalb keinem Projekt-Scope gehören — sie zu lesen ist eine Tenant-Admin-Entscheidung.
+Tenant-wide lines (user created, project created) carry no `projectId` and therefore cannot belong to a project scope — reading them is a tenant admin decision.
 
-**Der geprüfte Scope ist der gelesene Scope.** Das gilt für *beide* Endpunkte, und beim Trace ist es die Stelle, an der es schiefgehen kann: `projectId` kommt dort als Query-Parameter, wird geprüft — und muss dann auch in die Abfrage. `byTrace` filtert deshalb auf `(tenantId, traceId, projectId)`. Sonst wäre `?projectId=<eigenes>` mit einer fremden `traceId` ein funktionierender Blick in ein anderes Projekt, und die `traceId` ist dafür kein Hindernis: sie wird nie neu erfunden (§2.1), ist also eine geborgte Id — `sessionId`, `correlationId`, und bei `setting.change` wörtlich `scope:scopeId:key`, also aufzählbar.
+**The checked scope is the read scope.** That applies to *both* endpoints, and for the trace it is the place where it can go wrong: `projectId` comes there as a query parameter, is checked — and then must also go into the query. `byTrace` therefore filters on `(tenantId, traceId, projectId)`. Otherwise `?projectId=<own>` with a foreign `traceId` would be a working look into another project, and the `traceId` is no obstacle for that: it is never invented anew (§2.1), so it is a borrowed ID — `sessionId`, `correlationId`, and for `setting.change` literally `scope:scopeId:key`, so enumerable.
 
-## 6. Web-UI
+## 6. Web UI
 
-Tab **Activity** in `insights.html` (`MegadodoTab.vue`) — nicht zu verwechseln mit dem bestehenden `EventsTab`, das Ursa-Event-*Definitionen* zeigt.
+Tab **Activity** in `insights.html` (`MegadodoTab.vue`) — not to be confused with the existing `EventsTab`, which shows Ursa event *definitions*.
 
-**Zeilen werden per `traceId` zusammengeklappt**: eine Zeile pro Vorgang mit Dauer, Outcome und farbiger Statusleiste; ein Klick expandiert und zeigt die Einzelzeilen. Damit ist der Store vollständig und die Ansicht trotzdem ruhig.
+**Lines are collapsed by `traceId`**: one line per operation with duration, outcome and a colored status bar; a click expands and shows the individual lines. Thus the store is complete and the view nevertheless calm.
 
-- Farbleiste links ist das „ist etwas kaputt"-Signal: rot = fehlgeschlagen, gelb = läuft/übersprungen, grün = fertig.
-- „Only failures" ist ein Umschalter, keine zusammengeklickte Filterzeile.
-- Ein Vorgang **ohne END** erscheint als `running` — bei einem in `BLOCKED` hängenden Scheduler-Run ist das die gewünschte Sichtbarkeit.
-- **Das Aufklappen lädt `GET /trace/{traceId}` nach**, statt die geladene Seite zu recyceln. Unter „nur Fehler" enthält die Seite nur die END-Zeile — Dauer und Run-Log-Link hängen aber an der START-Zeile, und die braucht man ausgerechnet bei einem Fehler.
-- Dauer wird **nicht** denormalisiert; sie steht in den zwei Zeitstempeln.
+- The color bar on the left is the "is something broken" signal: red = failed, yellow = running/skipped, green = done.
+- "Only failures" is a switch, not a clicked-together filter line.
+- An operation **without an END** appears as `running` — for a scheduler run hanging in `BLOCKED` that is the desired visibility.
+- **Expanding reloads `GET /trace/{traceId}`** instead of recycling the loaded page. Under "errors only" the page contains only the END line — but duration and run log link hang on the START line, and one needs it precisely in the case of an error.
+- Duration is **not** denormalized; it stands in the two timestamps.
 
-## 7. Was v1 nicht macht
+## 7. What v1 does not do
 
-Kein Live-Push (die Sicht wird manuell refresht — Insights-Konvention), kein Export, kein LLM-Tool, keine severity-abhängige Retention (das Feld erlaubt sie, v1 nutzt sie nicht), keine Aggregation („dieser Scheduler ist diese Woche 12× gescheitert").
+No live push (the view is refreshed manually — insights convention), no export, no LLM tool, no severity-dependent retention (the field allows it, v1 does not use it), no aggregation ("this scheduler failed 12× this week").
