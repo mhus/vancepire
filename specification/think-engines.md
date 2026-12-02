@@ -1,402 +1,401 @@
-# Vancetope — Think Engines und Think Processes
+# Vancetope — Think Engines and Think Processes
 
-> Eine **Think Engine** ist ein austauschbarer Algorithmus. Ein **Think Process** ist eine laufende Instanz, die nach dem Algorithmus einer Think Engine arbeitet. Die Architektur ist auf mehrere, namentlich registrierte Think Engines ausgelegt. Registriert sind (Stand Code, Quelle der Wahrheit ist die Registry):
+> A **think engine** is an interchangeable algorithm. A **think process** is a running instance that works according to the algorithm of a think engine. The architecture is designed for several, individually registered think engines. Registered are (as of the code; the source of truth is the registry):
 >
-> - **Session/Chat:** [`arthur`](arthur-engine.md), [`eddie`](eddie-engine.md), [`zaphod`](zaphod-engine.md) (Multi-Head-Council)
-> - **Worker:** [`ford`](ford-engine.md), [`frankie`](frankie-engine.md), [`benjy`](benjy-engine.md), [`wonko`](wonko-engine.md) (Review-Loop)
-> - **Tiefe/Struktur:** [`marvin`](marvin-engine.md), [`vogon`](vogon-engine.md)
-> - **Masse/Entscheidung:** [`wowbagger`](wowbagger-engine.md), [`zem`](zem-engine.md), [`jeltz`](jeltz-engine.md)
-> - **Autonomie:** [`trillian`](trillian-engine.md) — technisch vier Engines `trillian-control`, `trillian-head`, `trillian-user`, `trillian-worker`
-> - **Authoring/System:** [`slartibartfast`](slartibartfast-engine.md), [`hactar`](hactar-engine.md), [`agrajag`](agrajag-engine.md)
-> - **Addon (experimentell):** [`nutrimat-*`](nutrimat-engine.md) — eine Engine pro Loop-Typ
+> - **Session/chat:** [`arthur`](arthur-engine.md), [`eddie`](eddie-engine.md), [`zaphod`](zaphod-engine.md) (multi-head council)
+> - **Worker:** [`ford`](ford-engine.md), [`frankie`](frankie-engine.md), [`benjy`](benjy-engine.md), [`wonko`](wonko-engine.md) (review loop)
+> - **Depth/structure:** [`marvin`](marvin-engine.md), [`vogon`](vogon-engine.md)
+> - **Bulk/decision:** [`wowbagger`](wowbagger-engine.md), [`zem`](zem-engine.md), [`jeltz`](jeltz-engine.md)
+> - **Autonomy:** [`trillian`](trillian-engine.md) — technically four engines `trillian-control`, `trillian-head`, `trillian-user`, `trillian-worker`
+> - **Authoring/system:** [`slartibartfast`](slartibartfast-engine.md), [`hactar`](hactar-engine.md), [`agrajag`](agrajag-engine.md)
+> - **Addon (experimental):** [`nutrimat-*`](nutrimat-engine.md) — one engine per loop type
 >
-> Keine Engines, aber oft daneben genannt: die Workflow-Runtime `magrathea` ([workflows](workflows.md)) und das Trigger-Subsystem `ursa`.
+> Not engines, but often mentioned alongside them: the workflow runtime `magrathea` ([workflows](workflows.md)) and the trigger subsystem `ursa`.
 >
-> **Engines vs. Recipes:** Engines sind die Algorithmus-Schicht (wenige, strukturell verschiedene Klassen). Die *User-facing* Konfiguration heißt **Recipe** — benannte Bündel aus Engine + Default-Params + Prompt-Prefix + Tool-Anpassungen. Recipes sind die Sicht, mit der Arthur und Clients spawnen. Details: [recipes](recipes.md).
+> **Engines vs. recipes:** engines are the algorithm layer (few, structurally different classes). The *user-facing* configuration is called a **recipe** — a named bundle of engine + default params + prompt prefix + tool adjustments. Recipes are the view through which Arthur and clients spawn. Details: [recipes](recipes.md).
 >
-> Siehe auch: [vision §6 Denk-Engine](vision.md) | [workflows](workflows.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [arthur-engine](arthur-engine.md)
+> See also: [vision §6 thinking engine](vision.md) | [workflows](workflows.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [arthur-engine](arthur-engine.md)
 
 ---
 
-## 1. Begriffe
+## 1. Terms
 
-Die beiden Begriffe sind sauber getrennt:
+The two terms are kept strictly apart:
 
-| Begriff | Was es ist |
-|---------|-----------|
-| **Think Engine** | Der **Algorithmus** (Klasse / Implementation), nach dem gedacht wird. Stateless in Bezug auf eine konkrete Instanz. Registriert mit eindeutigem Namen in der Think Engine Registry. |
-| **Think Process** | Eine **laufende Instanz**, die nach einer Think Engine arbeitet. Hat Status (`ready/running/paused/blocked/suspended/done/stopped/stale`), einen Task-Baum, ein Goal, eine Session als Owner. Persistiert als `ThinkProcessDocument`. |
+| Term | What it is |
+|------|-----------|
+| **Think engine** | The **algorithm** (class / implementation) by which thinking is done. Stateless with respect to a concrete instance. Registered under a unique name in the think engine registry. |
+| **Think process** | A **running instance** that works according to a think engine. Has a status (`ready/running/paused/blocked/suspended/done/stopped/stale`), a task tree, a goal, a session as owner. Persisted as `ThinkProcessDocument`. |
 
-Beim Erzeugen eines Think Process wird die Think Engine per Name ausgewählt. Die Auswahl bleibt fix (kein Laufzeit-Wechsel — siehe §10). Der Process hält nur den Namen (`thinkEngine`-Feld); der Algorithmus-Code wird bei jedem Lifecycle-Aufruf frisch aus der Registry geholt. Das erlaubt Deployment-weite Updates einer Think Engine, ohne laufende Processes zu migrieren.
+When a think process is created, the think engine is chosen by name. The choice stays fixed (no switching at runtime — see §10). The process holds only the name (`thinkEngine` field); the algorithm code is fetched fresh from the registry on every lifecycle call. This allows deployment-wide updates of a think engine without migrating running processes.
 
 ---
 
-## 2. Think Engine Registry
+## 2. Think engine registry
 
-Im Brain existiert eine **Think Engine Registry** — ein Name→Implementierung-Mapping, das beim Brain-Startup befüllt wird und zur Laufzeit gelesen wird, wenn ein Process gestartet oder fortgesetzt wird.
+The brain contains a **think engine registry** — a name→implementation mapping that is filled at brain startup and read at runtime when a process is started or resumed.
 
-Eintrags-Schema:
+Entry schema:
 
-| Feld | Typ | Zweck |
+| Field | Type | Purpose |
 |------|-----|-------|
-| `name` | String (unique, lowercase-kebab) | Technischer Schlüssel, persistiert in `ThinkProcessDocument.thinkEngine`. Fachlicher Schlüssel, keine Mongo-ID. |
-| `title` | String | Display-Name für UI/CLI |
-| `description` | String | Kurze Beschreibung, was der Algorithmus tut (für Auswahl-UIs) |
-| `defaultSettings` | Settings-Schema | (Spec-only, **nicht v1 implementiert**) Typed Parameter-Schema der Engine. Heute trägt diese Information das Engine-zugehörige Recipe (siehe [recipes](recipes.md) §10) als ungetypte Map; Schema-Validierung ist offener Punkt. |
-| `allowedTools` | `Set<String>` | Default-Tool-Whitelist der Engine. Recipes können `allowedToolsAdd`/`Remove` darüberlegen. Empty Set = unrestricted. |
-| `version` | Semver | Für Kompatibilitäts-Checks beim Resume persistierter Processes |
+| `name` | String (unique, lowercase-kebab) | Technical key, persisted in `ThinkProcessDocument.thinkEngine`. A domain key, not a Mongo ID. |
+| `title` | String | Display name for UI/CLI |
+| `description` | String | Short description of what the algorithm does (for selection UIs) |
+| `defaultSettings` | Settings schema | (Spec only, **not implemented in v1**) Typed parameter schema of the engine. Today this information is carried by the recipe belonging to the engine (see [recipes](recipes.md) §10) as an untyped map; schema validation is an open point. |
+| `allowedTools` | `Set<String>` | The engine's default tool whitelist. Recipes can layer `allowedToolsAdd`/`Remove` on top. Empty set = unrestricted. |
+| `version` | Semver | For compatibility checks when resuming persisted processes |
 
-Die Registry wird als Spring-Service (`ThinkEngineService`) mit Auto-Discovery über `List<ThinkEngine>`-Autowire umgesetzt.
+The registry is implemented as a Spring service (`ThinkEngineService`) with auto-discovery via `List<ThinkEngine>` autowiring.
 
-**Plugin-Mechanismus** (dritte Parteien bringen eigene Think Engines mit) ist **nicht v1**. In v1 sind alle Einträge fest im Brain-Code enthalten.
+A **plugin mechanism** (third parties bringing their own think engines) is **not v1**. In v1 all entries are built into the brain code.
 
-**Rolle vs. Recipe:** Die Engine bestimmt das *Verhalten* (Lifecycle, Inbox-Handling, Tool-Loop, Streaming). Das *Auftreten* (System-Prompt, Validator-Wortlaut, Default-Params, Tool-Whitelist-Justierung) lebt im Recipe. Beim Spawn eines Process wird das passende Recipe (entweder explizit benannt oder über die `engine`-Name-Konvention) auf den Process kopiert (Snapshot); die Engine konsumiert beim Turn die Override-Felder vom Process, nicht vom Recipe direkt. Damit überleben laufende Processes Recipe-Edits unverändert, und Engines bleiben stateless.
+**Role vs. recipe:** the engine determines the *behavior* (lifecycle, inbox handling, tool loop, streaming). The *appearance* (system prompt, validator wording, default params, tool whitelist adjustment) lives in the recipe. When a process is spawned, the matching recipe (either named explicitly or via the `engine` name convention) is copied onto the process (snapshot); during a turn the engine consumes the override fields from the process, not from the recipe directly. This way running processes survive recipe edits unchanged, and engines stay stateless.
 
 ---
 
-## 3. Think Engine Lifecycle-Kontrakt
+## 3. Think engine lifecycle contract
 
-Jede Think Engine implementiert ein einheitliches Lifecycle-Interface. Alle Aufrufe bekommen den `ThinkProcessDocument` (mutable Persistenz) und einen `ThinkEngineContext` (Zugriffsfläche, §4). Die Think-Engine-Klasse selbst ist **stateless** — sie hält keinen Bezug zu einer konkreten Instanz, und kein laufzeit-relevanter Zustand wohnt in Instanzvariablen.
+Every think engine implements a uniform lifecycle interface. All calls receive the `ThinkProcessDocument` (mutable persistence) and a `ThinkEngineContext` (access surface, §4). The think engine class itself is **stateless** — it holds no reference to a concrete instance, and no runtime-relevant state lives in instance variables.
 
-| Methode | Zweck |
+| Method | Purpose |
 |---------|-------|
-| `start(process, context)` | Erstmaliger Einstieg aus dem Status `INIT`. Initialer Plan (Task-Baum) aus Goal + Kontext. Der erste Task wird vorbereitet und je nach Think Engine direkt oder nach User-Approval ausgeführt. Status-Übergang: `INIT → IDLE` (oder `RUNNING`, wenn `start` direkt einen Turn fährt). |
-| `pause(process, context)` | **User-getriebene Pause.** Lane fährt den aktuellen Turn bis zum nächsten sicheren Boundary (Tool-Grenze, Step-Grenze, LLM-Call-Ende — engine-spezifisch) zu Ende und stoppt dann. Process geht auf `PAUSED`. Steuermessages werden weiter angenommen, lösen aber **keinen** Lane-Wakeup aus, bis `resume` gerufen wird. Abgrenzung zu `suspend`: dort *system-getrieben*, hier *user-getrieben*. Wakeup-Verhalten identisch (kein Auto), Auslöser und Resume-Trigger verschieden — siehe [session-lifecycle §3 + §11](session-lifecycle.md). |
-| `resume(process, context)` | Fortsetzen aus `PAUSED` oder `SUSPENDED`. Lane wird wieder freigeschaltet, drained alle pending-Nachrichten (inkl. zwischenzeitlich angekommener Steerungen) und fährt einen Turn. Status-Übergang: `PAUSED / SUSPENDED → IDLE → (drain) → RUNNING`. |
-| `suspend(process, context)` | **System-getriebene Halt.** Auslöser: Session-Suspend-Cascade (Disconnect bei `onDisconnect=SUSPEND`, Idle-Sweep), Pod-Shutdown, Lease-Verlust. Status-Übergang: → `SUSPENDED`. Läufer hält am nächsten Boundary an, Zustand bleibt im `process`. Wird *nicht* vom Pause-Pfad gerufen. |
-| `steer(process, context, message)` | User liefert neue Info/Richtung zur Laufzeit. Die Think Engine entscheidet, wie sie die Info in Memory und Plan integriert. Erlaubt in `RUNNING`, `IDLE`, `BLOCKED`, `PAUSED`; im `PAUSED`-Fall wartet die Korrektur in der Pending-Queue auf `resume`. Eine Message, die **während eines laufenden Turns** ankommt, wird gequeue't und am nächsten Loop-Rand aufgenommen (aktive Message-Queue — „Weitere Kontrakt-Anforderungen", `planning/archive/active-message-queue.md` §4 P1). |
-| `stop(process, context)` | Finaler Stop durch User oder Parent. Status-Übergang: → `CLOSED` mit `closeReason=STOPPED`. Keine Fortsetzung mehr. |
+| `start(process, context)` | First entry from status `INIT`. Initial plan (task tree) from goal + context. The first task is prepared and, depending on the think engine, executed directly or after user approval. Status transition: `INIT → IDLE` (or `RUNNING` if `start` runs a turn directly). |
+| `pause(process, context)` | **User-driven pause.** The lane finishes the current turn up to the next safe boundary (tool boundary, step boundary, end of LLM call — engine-specific) and then stops. The process goes to `PAUSED`. Steering messages are still accepted but trigger **no** lane wakeup until `resume` is called. Distinction from `suspend`: there it is *system-driven*, here *user-driven*. Wakeup behavior is identical (no auto), trigger and resume trigger differ — see [session-lifecycle §3 + §11](session-lifecycle.md). |
+| `resume(process, context)` | Continue from `PAUSED` or `SUSPENDED`. The lane is unlocked again, drains all pending messages (including steerings that arrived in the meantime) and runs a turn. Status transition: `PAUSED / SUSPENDED → IDLE → (drain) → RUNNING`. |
+| `suspend(process, context)` | **System-driven halt.** Triggers: session suspend cascade (disconnect with `onDisconnect=SUSPEND`, idle sweep), pod shutdown, lease loss. Status transition: → `SUSPENDED`. The runner stops at the next boundary, state stays in `process`. Is *not* called by the pause path. |
+| `steer(process, context, message)` | The user supplies new information/direction at runtime. The think engine decides how to integrate the information into memory and plan. Allowed in `RUNNING`, `IDLE`, `BLOCKED`, `PAUSED`; in the `PAUSED` case the correction waits in the pending queue for `resume`. A message that arrives **during a running turn** is queued and picked up at the next loop edge (active message queue — "Further contract requirements", `planning/archive/active-message-queue.md` §4 P1). |
+| `stop(process, context)` | Final stop by user or parent. Status transition: → `CLOSED` with `closeReason=STOPPED`. No further continuation. |
 
-### Weitere Kontrakt-Anforderungen
+### Further contract requirements
 
-- **Lane-Serialisierung:** alle Lifecycle-Aufrufe zu einem Process laufen seriell durch dessen Think-Process-Lane. Die Think Engine muss nicht thread-safe sein. Siehe [architektur-scopes-clients §5](architektur-scopes-clients.md).
-- **Pause/Resume über Brain-Restart:** alle laufzeit-relevanten Daten leben im `ThinkProcessDocument`. Nach einem Brain-Neustart muss jeder Process aus seinem persistierten Zustand wiederaufnehmbar sein.
-- **Versions-Kompatibilität:** bei inkompatiblem `version`-Unterschied zwischen Persistenz und Resume geht der Process in `stale`; er wird nicht automatisch fortgesetzt.
-- **Keine eigenen LLM-Clients / Tool-Handles:** alle externen Zugriffe laufen ausschließlich über den `ThinkEngineContext`.
-- **Aktive Message-Queue (Aufnahme am Loop-Rand):** Inbound, das während eines Turns ankommt, liegt in der Inbox, bis die Engine es an einer **sicheren Boundary** aufnimmt (nach abgeschlossenem Tool-Result, vor dem nächsten LLM-Call — nie mitten in einer Tool-Chain). `context.hasPending()` meldet „es liegt etwas"; die Aufnahme selbst ist **Opt-in pro Engine** (`pickupPendingMidLoop`, Default aus — deterministische Runner wie Hactar/Wowbagger/Vogon behalten turn-atomare Verarbeitung, Sub-Prozesse ebenso: deren Turn wird vom Parent abgewartet). Die abgebrochene Runde endet ohne Terminal-Action und gibt ihre In-Turn-Narration als ASSISTANT-Message aus; die aufgenommene Message wird im nächsten Turn als Current-Turn-Input verarbeitet. Der persist-gebundene `process-steer`-Ack ist die Client-Seite derselben Kette — `planning/archive/active-message-queue.md` §2 + §4 P1.
+- **Lane serialization:** all lifecycle calls for a process run serially through its think-process lane. The think engine does not need to be thread-safe. See [architektur-scopes-clients §5](architektur-scopes-clients.md).
+- **Pause/resume across brain restart:** all runtime-relevant data lives in the `ThinkProcessDocument`. After a brain restart every process must be resumable from its persisted state.
+- **Version compatibility:** on an incompatible `version` difference between persistence and resume, the process goes to `stale`; it is not continued automatically.
+- **No own LLM clients / tool handles:** all external access goes exclusively through the `ThinkEngineContext`.
+- **Active message queue (pickup at the loop edge):** inbound that arrives during a turn stays in the inbox until the engine picks it up at a **safe boundary** (after a completed tool result, before the next LLM call — never in the middle of a tool chain). `context.hasPending()` reports "something is waiting"; the pickup itself is **opt-in per engine** (`pickupPendingMidLoop`, default off — deterministic runners such as Hactar/Wowbagger/Vogon keep turn-atomic processing, and so do sub-processes: their turn is awaited by the parent). The aborted round ends without a terminal action and emits its in-turn narration as an ASSISTANT message; the picked-up message is processed in the next turn as current-turn input. The persist-bound `process-steer` ack is the client side of the same chain — `planning/archive/active-message-queue.md` §2 + §4 P1.
 
 ---
 
 ## 4. ThinkEngineContext
 
-Der `ThinkEngineContext` ist die **einzige Zugriffsfläche**, die eine Think Engine zur Laufzeit bekommt. Er abstrahiert:
+The `ThinkEngineContext` is the **only access surface** a think engine gets at runtime. It abstracts:
 
-| Bereich | Inhalt |
-|---------|--------|
-| **Wissen** | Memory-API mit Scope-Kaskade (Tenant → Projekt-Gruppe → Projekt → Session), RAG-Queries, Knowledge-Graph-Zugriff, lesender Zugriff auf Projekt-Dokumente. |
-| **Tools** | Einheitliche Tool-Invocation (server-side Tools, client-side Tools via Session, MCP-Tools). Die Think Engine ruft Tools nur über den Context auf — sie kennt nicht, ob der Tool lokal beim Client oder server-seitig läuft. |
-| **LLM** | Zugriff über `LlmResourceManagement` mit per-Call-Client-Instanziierung. Die Think Engine hält keine eigenen LLM-Clients. |
-| **Settings** | Typed Settings mit Scope-Kaskade. Think-Engine-eigene Keys liegen im Namensraum der Think Engine. |
-| **Events** | Streaming von Zwischenergebnissen und Task-Tree-Updates an den gebundenen Client der Session. |
+| Area | Content |
+|---------|-------|
+| **Knowledge** | Memory API with scope cascade (tenant → project group → project → session), RAG queries, knowledge graph access, read access to project documents. |
+| **Tools** | Uniform tool invocation (server-side tools, client-side tools via session, MCP tools). The think engine calls tools only through the context — it does not know whether the tool runs locally at the client or server-side. |
+| **LLM** | Access via `LlmResourceManagement` with per-call client instantiation. The think engine holds no LLM clients of its own. |
+| **Settings** | Typed settings with scope cascade. Keys belonging to a think engine live in that engine's namespace. |
+| **Events** | Streaming of intermediate results and task-tree updates to the session's bound client. |
 
-Der Context wird **pro Lifecycle-Aufruf frisch gebaut**. Die Think Engine darf den Context nicht zwischenspeichern. Grund: Session-Zustand ändert sich (Client-Bindung, Tool-Verfügbarkeit, aktiver Fingerprint) und der Context muss den aktuellen Stand abbilden.
+The context is **built fresh for every lifecycle call**. The think engine must not cache the context. Reason: session state changes (client binding, tool availability, active fingerprint) and the context must reflect the current state.
 
-**Tool-Bedarf ist dynamisch:** welche Tools ein Task braucht, entscheidet sich beim konkreten Task — nicht pauschal pro Think Engine oder pro Process. Deshalb gibt es keine statische Tool-Kategorie-Deklaration auf Engine-Ebene. Welche Tools beim Aufruf verfügbar sind, ergibt sich aus dem Session-Zustand (Client-gebunden / Autonomous).
+**Tool demand is dynamic:** which tools a task needs is decided at the concrete task — not across the board per think engine or per process. That is why there is no static tool category declaration at engine level. Which tools are available at call time follows from the session state (client-bound / autonomous).
 
 ---
 
-## 5. Think-Process Status und Session-Bindung
+## 5. Think-process status and session binding
 
 ### Status
 
-Sieben Stati, plus `closeReason` als Beifeld zu `CLOSED`. Vollständige Tabelle inkl. Wakeup-Verhalten in [session-lifecycle §3](session-lifecycle.md); hier die Kurzform:
+Seven statuses, plus `closeReason` as an accompanying field to `CLOSED`. The full table including wakeup behavior is in [session-lifecycle §3](session-lifecycle.md); the short form here:
 
-| Status | Wann | Auto-Wakeup auf neue Pending-Msg? |
+| Status | When | Auto-wakeup on a new pending message? |
 |--------|------|---|
-| `INIT` | Default beim Erzeugen, vor `engine.start()` | n/a |
-| `RUNNING` | Lifecycle-Aufruf läuft gerade innerhalb der Lane | (läuft) |
-| `IDLE` | Zwischen Turns, Pending-Queue leer | **ja** |
-| `BLOCKED` | Engine hat über die Inbox gefragt, wartet auf User-Antwort | **ja** (Antwort kommt als Pending-Msg) |
-| `PAUSED` | User hat explizit pausiert | nein |
-| `SUSPENDED` | System hat angehalten (Cascade, Pod-Shutdown, Lease-Verlust) | nein |
+| `INIT` | Default on creation, before `engine.start()` | n/a |
+| `RUNNING` | A lifecycle call is currently running inside the lane | (running) |
+| `IDLE` | Between turns, pending queue empty | **yes** |
+| `BLOCKED` | The engine asked via the inbox and is waiting for the user's answer | **yes** (the answer arrives as a pending message) |
+| `PAUSED` | The user paused explicitly | no |
+| `SUSPENDED` | The system halted it (cascade, pod shutdown, lease loss) | no |
 | `CLOSED` | Terminal | (terminal) |
 
-`closeReason` (Beifeld zu `CLOSED`): `DONE` (Goal erreicht), `INCOMPLETE` (ohne Goal terminiert, z.B. Tool-Iterations-Budget aufgebraucht), `STOPPED` (User/Parent-Stop über `engine.stop`), `FORCE` (Force-Stop: `CLOSED` off-lane geschrieben, kein `engine.stop` — der Schnitt, siehe [session-lifecycle §12.1](session-lifecycle.md)), `STALE` (Version-Mismatch, hängt), `ARCHIVED` / `USER_DELETE` / `ABANDONED` / `AUTO_CLOSE` (Session-Kaskaden, siehe [session-lifecycle §3](session-lifecycle.md)). Audit-Info, kein Verhalten.
+`closeReason` (accompanying field to `CLOSED`): `DONE` (goal reached), `INCOMPLETE` (terminated without the goal, e.g. tool iteration budget used up), `STOPPED` (user/parent stop via `engine.stop`), `FORCE` (force stop: `CLOSED` written off-lane, no `engine.stop` — the cut, see [session-lifecycle §12.1](session-lifecycle.md)), `STALE` (version mismatch, stuck), `ARCHIVED` / `USER_DELETE` / `ABANDONED` / `AUTO_CLOSE` (session cascades, see [session-lifecycle §3](session-lifecycle.md)). Audit information, no behavior.
 
-`PAUSED` und `SUSPENDED` haben gleiches Wakeup-Verhalten (kein Auto), aber unterschiedliche Auslöser und Resume-Trigger — siehe [session-lifecycle §3](session-lifecycle.md).
+`PAUSED` and `SUSPENDED` have the same wakeup behavior (no auto), but different triggers and resume triggers — see [session-lifecycle §3](session-lifecycle.md).
 
-**Pause ist eine Anforderung, kein Quittungsbeleg.** Sie läuft über zwei
-Kanäle, und nur einer ist prompt: das Halt-Flag (`requestHalt`) wird
-synchron geschrieben und ist das, was ein Engine-Loop-Kopf mitten im Turn
-liest — daran hängt, dass ESC *innerhalb* des laufenden Turns wirkt. Der
-Statuswechsel auf `PAUSED` ist dagegen ein Lane-Task und landet erst am
-nächsten sicheren Boundary, also nach dem aktuellen Modell-Call.
+**Pause is a request, not a receipt.** It runs over two
+channels, and only one of them is prompt: the halt flag (`requestHalt`) is
+written synchronously and is what an engine loop head reads in the middle of
+the turn — that is why ESC works *within* the running turn. The status
+change to `PAUSED`, by contrast, is a lane task and only lands at the
+next safe boundary, i.e. after the current model call.
 
-**Niemand wartet auf diesen Lane-Task.** Die Lane, auf die man warten würde,
-ist konstruktionsbedingt die beschäftigte — deswegen wurde ja pausiert. Der
-Aufrufer ist immer ein Request-Thread (WS-Frame, REST), und gemessen waren
-das 70 s an einem einzigen Modell-Call, die die ganze WS-Verbindung
-mitgerissen haben ([live-ws §7.1a](live-ws.md)). `pausedProcessNames` in der
-Antwort nennt also, was *angefordert* wurde; wer den gelandeten Zustand
-braucht, hört auf den `ENGINE_PAUSED`-Progress-Ping.
+**Nobody waits for this lane task.** The lane one would wait on
+is by construction the busy one — that is why the pause was issued in the first place. The
+caller is always a request thread (WS frame, REST), and a single model call
+was measured at 70 s, which dragged the whole WS connection down with it
+([live-ws §7.1a](live-ws.md)). `pausedProcessNames` in the
+response therefore names what was *requested*; whoever needs the landed state
+listens for the `ENGINE_PAUSED` progress ping.
 
-`INIT` ist transient: nur `engine.start()` ist im Status `INIT` erlaubt; alle anderen Lifecycle-Calls in `INIT` → 409.
+`INIT` is transient: only `engine.start()` is allowed in status `INIT`; all other lifecycle calls in `INIT` → 409.
 
-### Session als Owner
+### Session as owner
 
-In v1 gilt: **ein Think Process gehört zu genau einer Session**. Die Session ist Owner:
+In v1 the rule is: **a think process belongs to exactly one session**. The session is the owner:
 
-- `ThinkProcessDocument` trägt `sessionId` als Pflichtfeld.
-- Die Liste aller Processes einer Session wird per Session-Query ermittelt.
-- Session-Close (siehe [session-lifecycle §9](session-lifecycle.md)): alle non-`CLOSED`-Processes laufen über `engine.stop` und gehen auf `CLOSED` mit `closeReason=STOPPED`.
-- Die Session erbt den `projectId` — der Process liegt damit implizit auch im Projekt-Scope (für Memory-Kaskade).
+- `ThinkProcessDocument` carries `sessionId` as a mandatory field.
+- The list of all processes of a session is determined by a session query.
+- Session close (see [session-lifecycle §9](session-lifecycle.md)): all non-`CLOSED` processes go through `engine.stop` and move to `CLOSED` with `closeReason=STOPPED`.
+- The session inherits the `projectId` — so the process implicitly also lies in the project scope (for the memory cascade).
 
-**Nicht in v1:** Umhängen eines Processes auf eine andere Session (z.B. auf eine event-driven Session zur Fernsteuerung eines Denkprozesses ohne lokalen Client). Die Architektur blockt das nicht grundsätzlich — das Feature kommt in v2 (siehe offene Punkte).
+**Not in v1:** moving a process to another session (e.g. to an event-driven session for remotely controlling a thought process without a local client). The architecture does not block this in principle — the feature comes in v2 (see open points).
 
 ---
 
-## 6. Suspend-Kaskade und Client-Fingerprint
+## 6. Suspend cascade and client fingerprint
 
-### Disconnect-Verhalten und Suspend-Kaskade
+### Disconnect behavior and suspend cascade
 
-Was bei Client-Disconnect passiert, hängt am typed Property `onDisconnect` der Session (`SUSPEND` / `KEEP_OPEN` / `CLOSE`), nicht direkt am Profile. Das Profile speist nur die Defaults beim `session-create` über das Recipe — zur Laufzeit liest die Lifecycle-Maschine ausschließlich die Property. Konsolidierte Übersicht in [session-lifecycle §5 + §8](session-lifecycle.md); hier die Auswirkungen für Engines:
+What happens on client disconnect depends on the typed property `onDisconnect` of the session (`SUSPEND` / `KEEP_OPEN` / `CLOSE`), not directly on the profile. The profile only feeds the defaults at `session-create` via the recipe — at runtime the lifecycle machine reads only the property. Consolidated overview in [session-lifecycle §5 + §8](session-lifecycle.md); here the effects for engines:
 
-| `onDisconnect` | Bei Disconnect | Engine-Auswirkung |
+| `onDisconnect` | On disconnect | Engine effect |
 |---------|----------------|-------------------|
-| `SUSPEND` | Session → `SUSPENDED` (Cascade), `suspendCause=DISCONNECT` | Alle non-`CLOSED`-Processes → `SUSPENDED`; `engine.suspend(process, ctx)` auf jeder Lane. |
-| `CLOSE` | Session → `CLOSED` direkt | Alle Processes → `CLOSED` mit `closeReason=STOPPED`; `engine.stop(process, ctx)` auf jeder Lane. |
-| `KEEP_OPEN` | Session bleibt `OPEN` | Engines laufen weiter. Ein späteres `SUSPENDED` kommt nur über die Idle-Detection ([session-lifecycle §7](session-lifecycle.md)). |
+| `SUSPEND` | Session → `SUSPENDED` (cascade), `suspendCause=DISCONNECT` | All non-`CLOSED` processes → `SUSPENDED`; `engine.suspend(process, ctx)` on every lane. |
+| `CLOSE` | Session → `CLOSED` directly | All processes → `CLOSED` with `closeReason=STOPPED`; `engine.stop(process, ctx)` on every lane. |
+| `KEEP_OPEN` | Session stays `OPEN` | Engines keep running. A later `SUSPENDED` comes only via idle detection ([session-lifecycle §7](session-lifecycle.md)). |
 
-`SUSPENDED` bedeutet: keine neuen Lifecycle-Aufrufe mehr. Ein gerade laufender Aufruf läuft bis zum nächsten sicheren Punkt zu Ende (Lane-Boundary, nächste Task-Grenze).
+`SUSPENDED` means: no new lifecycle calls any more. A call that is currently running finishes up to the next safe point (lane boundary, next task boundary).
 
-Beim Resume der Session (neuer Client-Bind oder Manual-Resume, [session-lifecycle §10](session-lifecycle.md)) gehen alle Processes zurück auf `IDLE` — vorbehaltlich der Fingerprint-Policy unten. `IDLE` ≠ automatisches Weiterlaufen: der nächste Turn startet erst, wenn die Pending-Queue eine Message trägt (Auto-Wakeup) oder durch explizites `process-resume`. WLAN-Flackern soll keinen Process hin- und herwackeln lassen.
+When the session resumes (new client bind or manual resume, [session-lifecycle §10](session-lifecycle.md)), all processes go back to `IDLE` — subject to the fingerprint policy below. `IDLE` ≠ automatic continuation: the next turn starts only when the pending queue carries a message (auto-wakeup) or through an explicit `process-resume`. Wi-Fi flicker should not make a process flap back and forth.
 
-### Client-Fingerprint
+### Client fingerprint
 
-Client-seitige Tools (Shell, Filesystem, Git) greifen auf **einen konkreten Rechner in einem konkreten Arbeitsverzeichnis** zu. Wenn sich zwischen Suspend und Resume der Client-Kontext ändert, zeigen laufende Tool-Referenzen (z.B. „analysiere `./paper.pdf`") ins Leere oder — schlimmer — auf eine ganz andere Datei gleichen Namens.
+Client-side tools (shell, filesystem, git) access **one concrete machine in one concrete working directory**. If the client context changes between suspend and resume, running tool references (e.g. "analyze `./paper.pdf`") point into the void or — worse — at a completely different file of the same name.
 
-Die Session speichert deshalb beim erstmaligen Client-Bind einen **Fingerprint**:
+The session therefore stores a **fingerprint** at the first client bind:
 
-- `machineId` — stabiler Gerät-Identifier (OS-seitig abfragbar)
-- `workingDir` — absoluter Pfad, in dem der Client gestartet wurde
-- optional: `userHome`, OS-Username
+- `machineId` — stable device identifier (queryable from the OS)
+- `workingDir` — absolute path in which the client was started
+- optional: `userHome`, OS username
 
-Beim Resume prüft Brain den neuen Fingerprint gegen den gespeicherten:
+On resume the brain checks the new fingerprint against the stored one:
 
-| Fall | Policy |
+| Case | Policy |
 |------|--------|
-| **identisch** | Normales Resume. Alle Processes gehen aus `suspended` in `ready`. |
-| **`machineId` unterschiedlich** | Resume verweigert (HTTP 409 bzw. WS-Fehlercode). Client muss eine neue Session anlegen. Die alte Session bleibt `suspended` und ist vom ursprünglichen Client wieder aufnehmbar. |
-| **gleiche Maschine, anderer `workingDir`** | Resume möglich, aber Processes bleiben in `suspended` und bekommen das Flag `contextDrift=true`. Der User entscheidet pro Process explizit: `resume` (auf eigene Verantwortung), `stop`, oder `reset` (Process löschen / neu starten). |
+| **identical** | Normal resume. All processes go from `suspended` to `ready`. |
+| **`machineId` differs** | Resume refused (HTTP 409 or WS error code). The client must create a new session. The old session stays `suspended` and can be resumed by the original client. |
+| **same machine, different `workingDir`** | Resume possible, but processes stay in `suspended` and get the flag `contextDrift=true`. The user decides explicitly per process: `resume` (at their own risk), `stop`, or `reset` (delete / restart the process). |
 
-Hintergrund der milderen Policy bei `workingDir`-Wechsel: der User könnte denselben Client bewusst in einem anderen Unter-Arbeitsverzeichnis öffnen, ohne dass die laufende Analyse betroffen wäre. Die Entscheidung liegt beim User, nicht beim System.
+Background of the milder policy on `workingDir` change: the user might deliberately open the same client in a different subdirectory without the running analysis being affected. The decision lies with the user, not with the system.
 
-**Offen erkannt:** Client-Kontext-Drift ist nicht vollständig lösbar. Dateien auf dem Client können zwischen Suspend und Resume verschoben, umbenannt, gelöscht, geändert werden — ohne dass Brain davon etwas mitbekommt. Die Fingerprint-Policy adressiert nur den groben Fall „anderer Ort". Feinere Invalidierung (z.B. Hash pro referenzierter Datei) bleibt v2+.
+**Known open issue:** client context drift cannot be solved completely. Files on the client can be moved, renamed, deleted, changed between suspend and resume — without the brain noticing. The fingerprint policy addresses only the coarse case "different location". Finer invalidation (e.g. a hash per referenced file) stays v2+.
 
 ---
 
-## 7. Konkrete Think Engines
+## 7. Concrete think engines
 
-### `ford` — minimaler Chat (Walking Skeleton)
+### `ford` — minimal chat (walking skeleton)
 
-Zwei Köpfe, kein Hirn. Minimale Chat-Engine: User-Message → LLM → Antwort. Keine Tools, kein Memory, keine Orchestrierung. Zweck: erste Implementierung, die das ganze Think-Engine-Framework End-to-End validiert. Bleibt danach als Debug-/Smoke-Test-Engine in der Registry.
+Two heads, no brain. Minimal chat engine: user message → LLM → answer. No tools, no memory, no orchestration. Purpose: the first implementation that validates the whole think-engine framework end to end. Afterwards it stays in the registry as a debug/smoke-test engine.
 
-Bis Arthur produktionsfähig ist, ist Ford der **Default** für Interactive Sessions (über Setting `session.defaultChatEngine`).
+Until Arthur is production-ready, Ford is the **default** for interactive sessions (via setting `session.defaultChatEngine`).
 
-Siehe **[ford-engine](ford-engine.md)**.
+See **[ford-engine](ford-engine.md)**.
 
-### `arthur` — Session-Chat (reaktiv, mit Tools)
+### `arthur` — session chat (reactive, with tools)
 
-Die Ziel-Default-Engine des Session-Chat-Process. Reaktiv: hält den Chat mit dem User, orchestriert Worker-Processes über Tool-Calls (`process.start`, `process.steer`, `process.stop`), erreicht nie `done`.
+The target default engine of the session chat process. Reactive: keeps the chat with the user, orchestrates worker processes via tool calls (`process.start`, `process.steer`, `process.stop`), never reaches `done`.
 
-Siehe **[arthur-engine](arthur-engine.md)** — enthält gleichzeitig die konkrete Framework-API (Interface, Context, SteerMessage, Pending-Queue, Persistenz-Integration), an der sich alle Engines orientieren.
+See **[arthur-engine](arthur-engine.md)** — it also contains the concrete framework API (interface, context, SteerMessage, pending queue, persistence integration) that all engines orient themselves on.
 
-### `marvin` — Deep-Think (dynamischer Task-Tree)
+### `marvin` — deep think (dynamic task tree)
 
-Asynchroner Tree-Runner: persistenter, dynamisch wachsender Task-Tree (PLAN/WORKER/USER_INPUT/AGGREGATE-Knoten). Synchroner Worker-Pattern (Marvin treibt Worker-Lane direkt, liest strukturiertes JSON-Output, routet). User-IO erfolgt indirekt — Marvin reicht via `summarizeForParent` an Arthur weiter, der entscheidet ob Inbox-Item.
+Asynchronous tree runner: persistent, dynamically growing task tree (PLAN/WORKER/USER_INPUT/AGGREGATE nodes). Synchronous worker pattern (Marvin drives the worker lane directly, reads structured JSON output, routes). User IO happens indirectly — Marvin passes things on to Arthur via `summarizeForParent`, who decides whether it becomes an inbox item.
 
-Siehe **[marvin-engine](marvin-engine.md)**.
+See **[marvin-engine](marvin-engine.md)**.
 
-### `vogon` — Strategy-Runner (deterministische Multi-Phasen-Choreographie)
+### `vogon` — strategy runner (deterministic multi-phase choreography)
 
-Liest YAML-Strategies (Bundled in `strategies.yaml`, später auch Tenant/Project-Mongo) und fährt sie phase-by-phase ab. Pro Phase: Worker-Spawn (Recipe-driven, synchron) → optionaler Inbox-Checkpoint → Gate-Auswertung → nächste Phase. State persistent in `engineParams.strategyState`, brain-restart-safe. v1: lineare Phasenliste, AND/OR-Gates. v2: Loops, Forks, Escalations, Bounds.
+Reads YAML strategies (bundled in `strategies.yaml`, later also tenant/project Mongo) and runs them phase by phase. Per phase: worker spawn (recipe-driven, synchronous) → optional inbox checkpoint → gate evaluation → next phase. State persistent in `engineParams.strategyState`, brain-restart-safe. v1: linear phase list, AND/OR gates. v2: loops, forks, escalations, bounds.
 
-Siehe **[vogon-engine](vogon-engine.md)**.
+See **[vogon-engine](vogon-engine.md)**.
 
-### `zaphod` — Multi-Head-Council (horizontale Multi-Sicht)
+### `zaphod` — multi-head council (horizontal multi-view)
 
-Mehrere unabhängige Köpfe (jeder ein Ford-Sub-Process mit eigener Persona) bearbeiten dieselbe Frage; ein Synthesizer-LLM-Call kombiniert die Antworten zu einer einzigen Empfehlung mit Konsens / Differenzen / Schluss. v1: nur `council`-Pattern, sequentielle Köpfe, direkter Synthesizer-LLM-Call. v2: parallele Köpfe, weitere Patterns (`debate`, `generator-critic`, `branch-and-vote`).
+Several independent heads (each a Ford sub-process with its own persona) work on the same question; a synthesizer LLM call combines the answers into a single recommendation with consensus / differences / conclusion. v1: only the `council` pattern, sequential heads, direct synthesizer LLM call. v2: parallel heads, further patterns (`debate`, `generator-critic`, `branch-and-vote`).
 
-Siehe **[zaphod-engine](zaphod-engine.md)**.
+See **[zaphod-engine](zaphod-engine.md)**.
 
-### `deep-think` — batch-artige Tiefenanalyse (historisch)
+### `deep-think` — batch-style deep analysis (historical)
 
-Erste Skizze einer LLM-generierten Task-Baum-Planung. Wurde durch `marvin` abgelöst — `marvin` ist die konkrete Implementierung dieses Patterns. Eintrag bleibt für Historie der Vision; siehe `marvin-engine.md` für den Stand-der-Dinge.
+First sketch of LLM-generated task-tree planning. Replaced by `marvin` — `marvin` is the concrete implementation of this pattern. The entry stays for the history of the vision; see `marvin-engine.md` for the current state.
 
-Referenzen: [vision §6 Denk-Engine](vision.md), [workflows](workflows.md), [brainstorming think flow](reference/brainstorming think flow.md) (historisch).
+References: [vision §6 thinking engine](vision.md), [workflows](workflows.md), [brainstorming think flow](reference/brainstorming think flow.md) (historical).
 
-### `agrajag` — Tool-Health-Diagnose (Service-Engine)
+### `agrajag` — tool health diagnosis (service engine)
 
-Erste Service-Engine (siehe §7b). Diagnostiziert mehrdeutige Tool-Fehler, klassifiziert sie, schreibt den Tool-Health-State in `tool_health`. Spawn ist nicht User-getrieben sondern aus einem `AgrajagChecker` im Tool-Dispatch-Pfad oder per System-Event-Queue. Zwei-Schichten-Modell — der synchrone Checker macht 80–90 % der Klassifikation programmatisch ohne LLM, nur mehrdeutige Fälle landen bei der LLM-Engine.
+The first service engine (see §7b). Diagnoses ambiguous tool errors, classifies them, writes the tool health state to `tool_health`. The spawn is not user-driven but comes from an `AgrajagChecker` in the tool dispatch path or from the system event queue. Two-layer model — the synchronous checker does 80–90 % of the classification programmatically without an LLM, only ambiguous cases land with the LLM engine.
 
-Siehe **[agrajag-engine](agrajag-engine.md)** und **[tool-availability](tool-availability.md)**.
+See **[agrajag-engine](agrajag-engine.md)** and **[tool-availability](tool-availability.md)**.
 
-### Ableitungen bestehender Engines (Forks)
+### Derivations of existing engines (forks)
 
-Neben neuen Algorithmen gibt es **Ableitungen**: eine Engine, die den
-Algorithmus einer anderen erbt und nur an benannten Nahtstellen abweicht —
-etwa `trillian-worker` und `trillian-head`, beide `extends FrankieEngine`.
-Die Regel „neue Fähigkeit = Recipe, nicht Engine" gilt weiter; ein Fork ist
-die Ausnahme für genau das, was ein Recipe nicht kann: die Konsequenz eines
-Ausgangs (`_terminate` parkt statt zu schließen), die Tool-*Mitgliedschaft*
-und Engine-Rollen, das Rendering und die Persistenz von Steer-Messages, ein
-Engine-Prompt, der dem der Basis widerspricht. Die Basis-Engine dokumentiert
-ihre Nahtstellen und Ableitungen in ihrer Spec (Frankie:
+Besides new algorithms there are **derivations**: an engine that inherits
+the algorithm of another and deviates only at named seams —
+for example `trillian-worker` and `trillian-head`, both `extends FrankieEngine`.
+The rule "new capability = recipe, not engine" still holds; a fork is
+the exception for exactly what a recipe cannot do: the consequence of an
+outcome (`_terminate` parks instead of closing), tool *membership*
+and engine roles, the rendering and persistence of steer messages, an
+engine prompt that contradicts the one of the base. The base engine documents
+its seams and derivations in its spec (Frankie:
 [frankie-engine](frankie-engine.md) §11.4).
 
-### Weitere — nicht verbindlich
+### Others — not binding
 
-Die Registry öffnet den Weg für weitere Algorithmen. Konkrete Namen und Spezifikationen kommen erst, wenn wir sie tatsächlich bauen — **nicht vorwegnehmen**. Brainstorming-Richtungen (keine Zusage): leichtere Varianten ohne Iteration, Multi-Perspektiv-Varianten mit mehreren Rollen, strikt template-getriebene Varianten ohne LLM-Planung.
+The registry opens the way for further algorithms. Concrete names and specifications come only when we actually build them — **do not anticipate**. Brainstorming directions (no commitment): lighter variants without iteration, multi-perspective variants with several roles, strictly template-driven variants without LLM planning.
 
 ---
 
-## 7a. Hierarchie-Rolle: Top-Level vs. Sub — eine Recipe-Eigenschaft
+## 7a. Hierarchy role: top-level vs. sub — a recipe property
 
-Engines sind **generisch nestbar**. Ein konkreter Prozess hat eine **Hierarchie-Rolle** (Top-Level oder Sub), aber die liegt **nicht im Engine-Code**, sondern wird durch das *Recipe* bestimmt, mit dem der Prozess gespawnt wurde.
+Engines are **generically nestable**. A concrete process has a **hierarchy role** (top-level or sub), but it is **not in the engine code**; it is determined by the *recipe* with which the process was spawned.
 
-**Konkret:**
+**Concretely:**
 
-| Komponente | Trägt was |
+| Component | Carries what |
 |---|---|
-| **Engine-Code** | Algorithmus + Default-Tool-Pool (`allowedTools()`). Weiß **nicht**, ob der laufende Prozess top oder sub ist. Keine `if(parentProcessId == null)`-Logik. |
-| **Recipe** | Konfiguration eines Use-Cases: Prompt + Param-Defaults + `allowedToolsAdd`/`allowedToolsRemove`. Macht aus einer Engine entweder einen Top-Level- oder einen Sub-Prozess. |
-| **Spawner** | Wählt das passende Recipe für den Spawn-Kontext (Session-Bootstrap → `arthur`-Recipe; Vogon-Phase → ein Sub-Recipe). |
+| **Engine code** | Algorithm + default tool pool (`allowedTools()`). Does **not** know whether the running process is top or sub. No `if(parentProcessId == null)` logic. |
+| **Recipe** | Configuration of a use case: prompt + param defaults + `allowedToolsAdd`/`allowedToolsRemove`. Turns an engine into either a top-level or a sub process. |
+| **Spawner** | Chooses the matching recipe for the spawn context (session bootstrap → `arthur` recipe; Vogon phase → a sub recipe). |
 
-**Die zentrale Konsequenz: User-IO-Tools (`inbox_post` etc.) gehören in Top-Level-Recipes — nicht ins Engine-Default.**
+**The central consequence: user-IO tools (`inbox_post` etc.) belong in top-level recipes — not in the engine default.**
 
-Heute existiert genau ein Top-Level-Recipe (`arthur`) — sein Engine `arthur` hat `inbox_post` im Default-Pool, sein Recipe-Prompt ist auf User-Chat ausgerichtet. Andere Engines (`marvin`, `ford`, ggf. `vogon`) haben `inbox_post` *nicht* im Default-Pool; ihre Default-Recipes (`marvin`, `ford`, `marvin-worker`) sind sub-orientiert.
+Today exactly one top-level recipe exists (`arthur`) — its engine `arthur` has `inbox_post` in the default pool, its recipe prompt is oriented towards user chat. Other engines (`marvin`, `ford`, possibly `vogon`) do *not* have `inbox_post` in the default pool; their default recipes (`marvin`, `ford`, `marvin-worker`) are sub-oriented.
 
-**Künftige Erweiterungen ohne Engine-Code-Änderung:**
+**Future extensions without engine code changes:**
 
 ```yaml
-# Sub-Variante einer heute top-level-Engine:
+# Sub variant of an engine that is top-level today:
 - name: arthur-sub
   engine: arthur
   promptPrefix: |
-    Du bist ein Sub-Arthur unter einem Vogon. Dein Ergebnis fließt
-    zurück zu deinem Aufrufer. Du redest NICHT direkt mit dem User.
+    You are a sub-Arthur under a Vogon. Your result flows
+    back to your caller. You do NOT talk directly to the user.
   allowedToolsRemove: [inbox_post]
 
-# Top-Level-Variante einer heute sub-orientierten Engine:
+# Top-level variant of an engine that is sub-oriented today:
 - name: vogon-cron
   engine: vogon
   promptPrefix: |
-    Du bist ein automatischer Workflow-Runner ohne User-Chat. Lege
-    am Ende ein OUTPUT_TEXT-Inbox-Item mit deiner Synthese an.
+    You are an automatic workflow runner without user chat. At the end,
+    create an OUTPUT_TEXT inbox item with your synthesis.
   allowedToolsAdd: [inbox_post]
 ```
 
-Der Engine-Code muss dafür nichts wissen — er hat seinen Default-Pool, das Recipe modifiziert ihn, der `ContextToolsApi` filtert Tool-Aufrufe gegen den effektiven Pool. Wer nicht im Pool steht, kann's nicht aufrufen, fertig.
+The engine code does not have to know anything about this — it has its default pool, the recipe modifies it, the `ContextToolsApi` filters tool calls against the effective pool. Whoever is not in the pool cannot call it, done.
 
-**Projekt-Bindung: Sub-Prozess vs. Engine-Confinement.** Ein Sub-Prozess
-(mit `parentProcessId`) bleibt bei projekt-adressierten Tools in seinem
-geerbten Projekt — ein halluziniertes `projectId` wird still umgebogen
-(`EddieContext.resolveProject`), ein Schutz gegen Halluzination. Strenger ist
-die Engine-Eigenschaft **`ThinkEngine.confinedToOwnProject()`** (seit
-2026-10-14): eine Vertrauensgrenze für Prozesse, die im Auftrag Dritter
-handeln (der Trillian-Gesprächskopf spricht mit einer externen Gegenstelle
-mit den Rechten des Trillian). Ein fremdes `projectId` wird **abgelehnt**
-(„out of reach") statt umgebogen — sonst meldet das Modell das fremde Projekt
-als leer —, und ein per Id geladenes Dokument muss im eigenen Projekt liegen
+**Project binding: sub-process vs. engine confinement.** A sub-process
+(with `parentProcessId`) stays in its inherited project for project-addressed tools — a hallucinated `projectId` is silently redirected
+(`EddieContext.resolveProject`), a protection against hallucination. Stricter is
+the engine property **`ThinkEngine.confinedToOwnProject()`** (since
+2026-10-14): a trust boundary for processes that act on behalf of third parties
+(the Trillian conversation head talks to an external counterpart
+with the rights of the Trillian). A foreign `projectId` is **rejected**
+("out of reach") instead of redirected — otherwise the model reports the foreign project
+as empty — and a document loaded by id must lie in the own project
 (`EddieContext.requireReadableById`).
 
-**Was über die Hierarchie nach oben fließt:**
+**What flows up through the hierarchy:**
 
-Egal an welcher Stelle ein Prozess steht: wenn er auf einen terminalen Status wechselt (`DONE`, `BLOCKED`, `STOPPED`, `FAILED`), wird sein **Parent** über einen `ProcessEvent` benachrichtigt. Den Inhalt des Events liefert die Engine selbst über den Hook:
+Regardless of where a process stands: when it moves to a terminal status (`DONE`, `BLOCKED`, `STOPPED`, `FAILED`), its **parent** is notified via a `ProcessEvent`. The content of the event is supplied by the engine itself through the hook:
 
 ```java
 default ParentReport summarizeForParent(
         ThinkProcessDocument process, ProcessEventType eventType);
 ```
 
-Default produziert eine generische Status-Zeile. Engines, die ein eigenständiges Endergebnis synthetisieren (Marvin's Tree-AGGREGATE, Vogon's Phasen-Synthese), überschreiben den Hook und liefern den echten Inhalt — `humanSummary` (Markdown für LLM-Konsum) plus optionalen `payload` (strukturiert für Workflow-Orchestratoren).
+The default produces a generic status line. Engines that synthesize a standalone final result (Marvin's tree AGGREGATE, Vogon's phase synthesis) override the hook and deliver the real content — `humanSummary` (markdown for LLM consumption) plus an optional `payload` (structured, for workflow orchestrators).
 
-`ParentNotificationListener` ruft den Hook bei jeder relevanten Status-Transition. Top-Level-Prozesse (kein Parent) ignorieren das Signal — sie haben dafür User-IO-Tools im Pool und nutzen die direkt (z.B. Arthur `inbox_post` mit der Faustregel im Recipe-Prompt: bei substantiellen DONE-Reports ein Inbox-Item, bei Quick-Lookups nur Chat).
+`ParentNotificationListener` calls the hook on every relevant status transition. Top-level processes (no parent) ignore the signal — for that they have user-IO tools in the pool and use them directly (e.g. Arthur `inbox_post` with the rule of thumb in the recipe prompt: for substantial DONE reports an inbox item, for quick lookups chat only).
 
-**Damit ist beliebige Verschachtelungstiefe rekursiv konsistent**: Arthur → Vogon → Marvin, Arthur → Vogon → Arthur-Sub → Ford, alles mit derselben Mechanik.
+**This makes arbitrary nesting depth recursively consistent**: Arthur → Vogon → Marvin, Arthur → Vogon → Arthur-Sub → Ford, all with the same mechanics.
 
 ---
 
-## 7b. Service-Engine-Topologie
+## 7b. Service engine topology
 
-Neben Top-Level- und Sub-Prozessen (§7a) gibt es eine dritte Topologie: **Service-Engines**. Sie sind keine eigene Klassenhierarchie und kein neues Interface — sondern eine Kombination von Recipe-Markern und Spawn-Mechanik, die zusammen einen anderen Lebenslauf ergibt als ein User-Worker.
+Besides top-level and sub-processes (§7a) there is a third topology: **service engines**. They are not a separate class hierarchy and not a new interface — but a combination of recipe markers and spawn mechanics that together yield a different life cycle than a user worker.
 
-### Worker vs. Service — die Achse
+### Worker vs. service — the axis
 
-| Aspekt | Worker (z.B. Ford als Sub) | Service (z.B. Agrajag) |
+| Aspect | Worker (e.g. Ford as sub) | Service (e.g. Agrajag) |
 |---|---|---|
-| Wer triggert den Spawn? | Eine User-Engine via `process_spawn` | System-Event, AgrajagChecker im Dispatcher, oder REST-Endpoint |
-| Wartet ein Caller auf das Ergebnis? | Ja — Parent-Engine bekommt `ParentReport` | Nein — Ergebnis ist Side-Effect (Doc-Update, Inbox-Item) |
-| Output-Pfad | `ProcessEvent` an Parent | Doc-Update + optional Inbox-Item |
-| Owner-Session | Parent's User-Session | System-Session pro Projekt mit `system: true`, `userId: _system` |
-| User-Visibility | Indirect (über Parent im Chat) | Versteckt — nur über Inspector / Admin-UI |
-| Lifecycle | abhängig vom Task | spawn-per-task, kurz |
+| Who triggers the spawn? | A user engine via `process_spawn` | System event, AgrajagChecker in the dispatcher, or REST endpoint |
+| Does a caller wait for the result? | Yes — the parent engine gets a `ParentReport` | No — the result is a side effect (doc update, inbox item) |
+| Output path | `ProcessEvent` to the parent | Doc update + optional inbox item |
+| Owner session | The parent's user session | System session per project with `system: true`, `userId: _system` |
+| User visibility | Indirect (via the parent in the chat) | Hidden — only via inspector / admin UI |
+| Lifecycle | depends on the task | spawn-per-task, short |
 
-Beide Topologien teilen sich denselben Engine-Lifecycle-Kontrakt (§3). Eine Service-Engine ist in jedem strukturellen Sinn eine reguläre Think Engine; was sie zur „Service"-Engine macht, ist die Trigger- und Owner-Seite plus die Recipe-Marker unten.
+Both topologies share the same engine lifecycle contract (§3). A service engine is, in every structural sense, a regular think engine; what makes it a "service" engine is the trigger and owner side plus the recipe markers below.
 
-### Recipe-Marker
+### Recipe markers
 
-Service-Engines deklarieren sich im Recipe:
+Service engines declare themselves in the recipe:
 
 ```yaml
 agrajag:
   engine: agrajag
-  category: service                   # UI-Filter, Session-Listing skip
+  category: service                   # UI filter, session listing skip
   roles: [tool-prober, tool-health-writer]
   ...
 ```
 
-- `category: service` schaltet UI- und Listings-Filter ein (Process taucht nicht in der User-Process-Liste auf; Session ist `system: true`).
-- `roles: [...]` sind Audience-Tags, die mit `requiresEngineRoles` in Tool-Manifesten matchen — Service-Engines bekommen Spezial-Tools sichtbar, die anderen Engines nicht zur Verfügung stehen.
+- `category: service` switches on the UI and listings filter (the process does not appear in the user process list; the session is `system: true`).
+- `roles: [...]` are audience tags that match against `requiresEngineRoles` in tool manifests — service engines see special tools that are not available to other engines.
 
-### Engine-Rollen als Audience-Filter
+### Engine roles as an audience filter
 
-Tool-Manifeste können `requiresEngineRoles: [...]` deklarieren. Der Manifest-Builder filtert beim Tool-Listing pro Engine — Tools, deren Rollen nicht von der Engine getragen werden, sind im Manifest unsichtbar. Damit sind LLM-facing Spezial-Tools (Tool-Health-Schreiber, Audit-Read-APIs, Repair-Aktoren) **auch dann sicher**, wenn eine Engine sie via Name kennen würde — sie existieren für sie schlicht nicht.
+Tool manifests can declare `requiresEngineRoles: [...]`. The manifest builder filters per engine when listing tools — tools whose roles are not carried by the engine are invisible in the manifest. This makes LLM-facing special tools (tool health writers, audit read APIs, repair actors) **safe even if** an engine knew them by name — for it they simply do not exist.
 
-Plus ein orthogonaler `safety`-Marker (`SAFE_PROBE` vs. `MUTATING`), den eine Engine bei Bedarf hart enforcen kann (Agrajags Probe-Turn lässt nur `SAFE_PROBE`-Tools zu).
+Plus an orthogonal `safety` marker (`SAFE_PROBE` vs. `MUTATING`) that an engine can enforce strictly if needed (Agrajag's probe turn allows only `SAFE_PROBE` tools).
 
-### System-Session-Bootstrap
+### System session bootstrap
 
-Service-Engines leben in einer System-Session pro `(tenantId, projectId, serviceName)`:
+Service engines live in a system session per `(tenantId, projectId, serviceName)`:
 
 - `userId: _system`, `displayName: _<service>`, `system: true`.
-- Lifecycle-Properties: typisch `onIdle: SUSPEND`, kurzer `idleTimeoutMs` (z.B. 5 min), `onSuspend: KEEP`.
-- Bootstrapping läuft analog zum Scheduler-Pattern — lazy beim ersten Auftrag oder eager beim Project-Bring auf dem hostenden Pod.
-- User-Context-Threading: der Spawn-Auftrag trägt `originatingUserId`; der Service-Process wird mit diesem User im `ThinkEngineContext` instanziiert (relevant für Tools wie Agrajags `tool_probe_as_user`).
+- Lifecycle properties: typically `onIdle: SUSPEND`, short `idleTimeoutMs` (e.g. 5 min), `onSuspend: KEEP`.
+- Bootstrapping works analogously to the scheduler pattern — lazily at the first job or eagerly on project bring-up on the hosting pod.
+- User context threading: the spawn job carries `originatingUserId`; the service process is instantiated with this user in the `ThinkEngineContext` (relevant for tools such as Agrajag's `tool_probe_as_user`).
 
-### Wer kommt sonst noch?
+### Who else is coming?
 
-Agrajag ist die erste konkrete Service-Engine. Im Adams-Universum bereits benannt und absehbar als gleicher Engine-Typ:
+Agrajag is the first concrete service engine. Already named in the Adams universe and foreseeable as the same engine type:
 
-- **Frankie** — generischer Pi-style Executor-Engine, aktiv (siehe [frankie-engine](frankie-engine.md)). Bisher mit User-spawnbarem `coding`-Recipe; geplante Service-Recipes: `frankie-repair` (MCP-Reconnect, Token-Refresh-Trigger; Rollen: `tool-health-writer`, `repair-actor`), `frankie-fook-upstream` (GitHub-Ticket-Worker).
-- **Prak** — Audit-Engine (Read-Scan über Tool-Calls + Anomaly-Detection). Rollen: `audit-reader`, `audit-writer`.
-- **Agrajag** — Failure-Tracking (kategorisiert wiederkehrende Engine-Failures). Rollen: `audit-reader`, `failure-tracker`.
+- **Frankie** — generic Pi-style executor engine, active (see [frankie-engine](frankie-engine.md)). So far with a user-spawnable `coding` recipe; planned service recipes: `frankie-repair` (MCP reconnect, token refresh trigger; roles: `tool-health-writer`, `repair-actor`), `frankie-fook-upstream` (GitHub ticket worker).
+- **Prak** — audit engine (read scan over tool calls + anomaly detection). Roles: `audit-reader`, `audit-writer`.
+- **Agrajag** — failure tracking (categorizes recurring engine failures). Roles: `audit-reader`, `failure-tracker`.
 
-Die hier definierte Infrastruktur (Queue mit Coalescing, System-Session-Bootstrap, Engine-Rollen, `category: service`) ist generisch für alle vier auslegt — siehe [agrajag-engine §12](agrajag-engine.md).
-
----
-
-## 8. Client-Sicht
-
-- **Process-Erstellung** (WS): Client schickt Goal + `thinkEngine` (Name aus Registry). Implizit gebunden an die aktuelle Session. Default, wenn `thinkEngine` nicht angegeben: `deep-think`.
-- **Process-Liste**: pro Session abrufbar; jeder Process trägt Status, Goal, Think-Engine-Name, letzter Task, ggf. `contextDrift`-Flag.
-- **Discovery**: ein Endpoint (`GET /think-engines` oder WS-Handler `thinkengines-list`) liefert verfügbare Registry-Einträge (`name`, `title`, `description`, `defaultSettings`) für Auswahl-UIs.
-- **Lifecycle-Commands**: der Client schickt high-level Commands (`process-create`, `process-start`, `process-pause`, `process-resume`, `process-steer`, `process-stop`, `process-reset`) — das Brain löst sie in Lifecycle-Aufrufe der Think Engine auf.
+The infrastructure defined here (queue with coalescing, system session bootstrap, engine roles, `category: service`) is generic for all four — see [agrajag-engine §12](agrajag-engine.md).
 
 ---
 
-## 9. Beziehung zu Workflows
+## 8. Client view
 
-Workflows (Task-Baum-Templates, siehe [workflows](workflows.md)) sind **orthogonal** zu Think Engines. Ein Template instanziiert einen vorbefüllten Task-Baum — welche Think Engine diesen Baum dann ausführt, ist eine separate Auswahl beim Process-Start.
-
-In v1 wird jeder Template-Start mit `deep-think` ausgeführt. Später können Templates optional eine Think Engine vorschreiben (z.B. „dieser Workflow verlangt den `debate`-Algorithmus"), das ist aber nicht v1-Scope.
+- **Process creation** (WS): the client sends goal + `thinkEngine` (name from the registry). Implicitly bound to the current session. Default if `thinkEngine` is not given: `deep-think`.
+- **Process list**: retrievable per session; each process carries status, goal, think engine name, last task, possibly the `contextDrift` flag.
+- **Discovery**: an endpoint (`GET /think-engines` or WS handler `thinkengines-list`) returns the available registry entries (`name`, `title`, `description`, `defaultSettings`) for selection UIs.
+- **Lifecycle commands**: the client sends high-level commands (`process-create`, `process-start`, `process-pause`, `process-resume`, `process-steer`, `process-stop`, `process-reset`) — the brain resolves them into lifecycle calls of the think engine.
 
 ---
 
-## 10. Offene Punkte
+## 9. Relation to workflows
 
-- **Kein Laufzeit-Wechsel der Think Engine:** ein Process kann nicht seine Think Engine wechseln. Wenn das je anders wird, ist das ein Versions-Bump mit Migrations-Story.
-- **Entfernte Registry-Einträge:** was passiert, wenn ein persistierter Process `thinkEngine=x` hat, aber `x` nicht mehr in der Registry steht? Default: Process geht in `stale`, kein Fallback-Algorithmus.
-- **Session-Ende-Policy für Processes:** werden Processes bei Session-Close auf `stopped` gesetzt oder mit-gelöscht? Details pro Policy (Timeout-Cleanup, User-Close, Admin-Force) präzisieren, wenn Cleanup gebaut wird.
-- **Process-Umhängen (v2):** Umhängen eines Think-Process auf eine andere Session, inkl. Autonomous Session zur Fernsteuerung eines Denkprozesses ohne lokalen Client. Heute nicht, Architektur blockt es nicht.
-- **Feinere Fingerprint-Invalidierung:** pro-Datei-Hash oder Git-HEAD als zusätzliche Fingerprint-Komponente. v2, wenn sich zeigt, dass `machineId + workingDir` nicht reicht.
+Workflows (task tree templates, see [workflows](workflows.md)) are **orthogonal** to think engines. A template instantiates a prefilled task tree — which think engine then executes this tree is a separate choice at process start.
+
+In v1 every template start is executed with `deep-think`. Later, templates may optionally prescribe a think engine (e.g. "this workflow requires the `debate` algorithm"), but that is not v1 scope.
+
+---
+
+## 10. Open points
+
+- **No runtime switching of the think engine:** a process cannot change its think engine. If that ever changes, it is a version bump with a migration story.
+- **Removed registry entries:** what happens if a persisted process has `thinkEngine=x`, but `x` is no longer in the registry? Default: the process goes to `stale`, no fallback algorithm.
+- **Session-end policy for processes:** are processes set to `stopped` on session close or deleted along with it? Specify details per policy (timeout cleanup, user close, admin force) when cleanup is built.
+- **Moving processes (v2):** moving a think process to another session, including an autonomous session for remotely controlling a thought process without a local client. Not today, the architecture does not block it.
+- **Finer fingerprint invalidation:** per-file hash or git HEAD as an additional fingerprint component. v2, if it turns out that `machineId + workingDir` is not enough.

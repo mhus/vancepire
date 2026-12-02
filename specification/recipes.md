@@ -1,94 +1,94 @@
 # Vancetope — Recipes
 
-> Ein **Recipe** ist ein benannter, wiederverwendbarer Bauplan für einen Worker-Process: Engine + Default-Params + Prompt-Prefix + Tool-Anpassungen. Beim Spawn (z.B. durch Arthur via `process_spawn`) wird das Recipe in einen konkreten `ThinkProcessDocument` aufgelöst. Die Trennung Engine ↔ Recipe ist die saubere Zwei-Schichten-Architektur, mit der Vancetope ohne Engine-Wildwuchs skaliert.
+> A **recipe** is a named, reusable blueprint for a worker process: engine + default params + prompt prefix + tool adjustments. At spawn (e.g. by Arthur via `process_spawn`) the recipe is resolved into a concrete `ThinkProcessDocument`. The engine ↔ recipe separation is the clean two-layer architecture with which Vancetope scales without engine sprawl.
 >
-> **Persistenz:** Recipes liegen als YAML-Dokumente unter `recipes/<name>.yaml` im Document-Layer. Der Cascade-Lookup `project → _tenant → classpath:vance-defaults/recipes/` läuft über `DocumentService.lookupCascade` — dieselbe Mechanik wie Documents/Prompts. Es gibt keine eigene Mongo-Collection für Recipes mehr.
+> **Persistence:** recipes live as YAML documents under `recipes/<name>.yaml` in the document layer. The cascade lookup `project → _tenant → classpath:vance-defaults/recipes/` runs via `DocumentService.lookupCascade` — the same mechanics as documents/prompts. There is no separate Mongo collection for recipes any more.
 >
-> Siehe auch: [think-engines](think-engines.md) | [arthur-engine](arthur-engine.md) | [settings-system](settings-system.md) | [server-tools](server-tools.md) | [inline-and-embedded-content](inline-and-embedded-content.md) (Rich-Content-Output via `doc_link`-Tool + `vance:`-URIs, gehört per Default in jeden Engine-`promptPrefix`)
+> See also: [think-engines](think-engines.md) | [arthur-engine](arthur-engine.md) | [settings-system](settings-system.md) | [server-tools](server-tools.md) | [inline-and-embedded-content](inline-and-embedded-content.md) (rich-content output via the `doc_link` tool + `vance:` URIs, belongs by default in every engine `promptPrefix`)
 
 ---
 
-## 1. Begriffe und Abgrenzung
+## 1. Terms and distinctions
 
-| Begriff | Was es ist | Cardinality | Ort |
+| Term | What it is | Cardinality | Location |
 |---|---|---|---|
-| **Engine** | Algorithmus mit Lifecycle (start/resume/steer/stop), Tool-Loop, Streaming. Stateless in Bezug auf Instanzen. Java-Code. | wenige (3-5) | `vance-brain/.../<name>/` |
-| **Recipe** | Rezept: welche Engine, welche Defaults, welcher Prompt-Prefix, welche Tools an/aus. Konfiguration. | viele (10-100) | YAML-Document unter `recipes/<name>.yaml` (Cascade) |
-| **Process** | Laufende Instanz, geboren aus genau einem Recipe (oder ohne — direkter `engine`-Spawn ist weiter erlaubt). Persistiert als `ThinkProcessDocument`. | n pro Session | Mongo |
+| **Engine** | Algorithm with a lifecycle (start/resume/steer/stop), tool loop, streaming. Stateless with respect to instances. Java code. | few (3-5) | `vance-brain/.../<name>/` |
+| **Recipe** | Recipe: which engine, which defaults, which prompt prefix, which tools on/off. Configuration. | many (10-100) | YAML document under `recipes/<name>.yaml` (cascade) |
+| **Process** | Running instance, born from exactly one recipe (or none — a direct `engine` spawn is still allowed). Persisted as `ThinkProcessDocument`. | n per session | Mongo |
 
-**Engines** sind selten und strukturell. Ein neuer Engine-Typ ist ein großes Feature: anderer Lifecycle (reactive vs. batch), andere Inbox-Verarbeitung, ggf. andere Persistenz. Wir haben heute `arthur` und `ford`; geplant ist `deep-think`.
+**Engines** are rare and structural. A new engine type is a big feature: different lifecycle (reactive vs. batch), different inbox processing, possibly different persistence. Today we have `arthur` and `ford`; `deep-think` is planned.
 
-**Recipes** sind viele und feature-getrieben. Ein neues Recipe ist eine Konfigurationsänderung: „spawn `analyze` mit ford, validation an, Sonnet-Modell, Prompt-Prefix für Analyse-Worker". Kein Code-Change.
+**Recipes** are many and feature-driven. A new recipe is a configuration change: "spawn `analyze` with ford, validation on, Sonnet model, prompt prefix for analysis workers". No code change.
 
 ---
 
-## 2. Recipe-Schema (YAML)
+## 2. Recipe schema (YAML)
 
-Ein Recipe ist eine YAML-Datei mit folgenden Top-Level-Feldern. Der `name` kommt aus dem Dateinamen (`recipes/<name>.yaml`), nicht aus einem Feld:
+A recipe is a YAML file with the following top-level fields. The `name` comes from the file name (`recipes/<name>.yaml`), not from a field:
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| `description` | `String` | ja | Eine Zeile, was das Recipe leistet — gerendert in `recipe_list` und im Arthur-Prompt |
-| `engine` | `String` | ja | Engine-Name (`ford`, `arthur`, `marvin`, …) |
-| `params` | `Map<String, Object>` | nein | Default-`engineParams`. Werden mit Aufrufer-Params gemerged (siehe §4). Verbreitete Keys: `model`, `validation`, `maxIterations`, `modelSize`, `rag.autoInject`, `rag.minScore`, `rag.topK` (siehe [rag.md §5](rag.md) — RAG-AutoInject ist heute in Arthur aktiv). LLM-Sampling-Knöpfe siehe §5c |
-| `promptPrefix` | `String` (Pebble-Template) | nein | System-Prompt-Inhalt für die Engine — Single-Source-of-Truth für Engine-Persona. Wird **als Pebble-Template** durch den Renderer geschickt, mit Zugriff auf `tier`, `model`, `provider`, `mode`, `profile`, `recipe`, `engine`, `params` (siehe §5 für Render-Kontext und §5b für Syntax-Subset) |
-| `promptMode` | `APPEND \| OVERWRITE` | default `APPEND` | Wie `promptPrefix` mit dem Engine-Default-Fallback kombiniert wird (siehe §5) |
-| `dataRelayCorrection` | `String` | nein | Override für die "data-relay-gap" Validator-Korrektur (siehe §5a) |
-| `allowedToolsAdd` | `List<String>` | nein | Tools, die dem Engine-Default hinzugefügt werden. Einträge mit `@`-Prefix werden als Label-Selektoren aufgelöst — über [server-tools](server-tools.md) **und** über die Client-Tool-Registrierung der Session (siehe §6.2) |
-| `allowedToolsRemove` | `List<String>` | nein | Tools, die aus dem Engine-Default entfernt werden (gleiche `@`-Selektor-Syntax) |
-| `allowedToolsKeep` | `List<String>` | nein | **Reine Rangordnung, keine Sichtbarkeit.** Diese Tools bleiben im Manifest, wenn das Tool-Surface-Budget schneiden muss ("wichtig"). Einträge dürfen Namen, `@`-Label-Selektoren oder Prefix-Muster (`doc_*`) sein. Ohne `maxTools` am Endpoint wirkungslos — siehe [server-tools §14](server-tools.md) |
-| `allowedToolsDropFirst` | `List<String>` | nein | Gegenstück: diese Tools werden als erste nach deferred verschoben ("weniger wichtig"). Gleiche Eintrags-Syntax; `allowedToolsKeep` gewinnt bei Überschneidung |
-| `defaultActiveSkills` | `List<String>` | nein | Skills, die ab Spawn sticky-aktiv sind (`fromRecipe=true`). Siehe §6c |
-| `allowedSkills` | `List<String>` | nein | Whitelist: nur diese Skills dürfen je aktiv werden (Trigger / Default / `/skill`). Fehlend ⇒ keine Beschränkung. Leere Liste ⇒ Lockdown. Siehe §6c |
-| `relevantSkills` | `List<String>` | nein | Welche Skills für das Recipe Sinn ergeben: Namen, `@label`, `!`-Ausschlüsse. Nicht ausgewählte sind `hidden` (ausgeblendet, kein Trigger, nicht in „Available skills“), aber bewusst aktivierbar. Fehlend ⇒ alles relevant. Siehe §6c |
-| `locked` | `boolean` | default `false` | Bei `true`: Aufrufer-Overrides werden ignoriert (Recipe ist verbindlich) |
-| `listed` | `boolean` | default `false` | Opt-in für den User-Facing Recipe-Picker (Web-UI Session-Start-Modal). Server filtert `internal: true` zusätzlich hart raus. Foot listet weiterhin alle Recipes — das Flag betrifft nur Discovery-Clients (siehe §6e) |
-| `projectKind` | `String` | default `normal` | Picker-Filter nach Projektart: `normal` (Default) ⇒ nur in regulären Projekten wählbar, `system` ⇒ nur in SYSTEM-Hub-Projekten (`_user_*`, `_tenant`), `any` ⇒ überall. Grund: der Hub-Chat ist immer Eddie (`SessionChatBootstrapper` ignoriert dort Recipe-Overrides), reguläre Projekte laufen auf Arthur/Worker — ein Recipe im falschen Picker ist eine anklickbare Lüge. Unbekannte Werte scheitern den Recipe-Load (kein stilles Fallback). Nur ein Anzeige-Filter: explizite Namen über `--recipe`/`session-bootstrap`/Spawn-Tools bleiben frei (siehe §6e) |
-| `web` | `boolean` | default `false` | Freigabe für **Web-Aufrufer**: nur mit `web: true` darf die generische Light-LLM-Route `POST /brain/{tenant}/light-llm/{project}` dieses Recipe ausführen. Zweites Gate **über** `internal` (das der `LightLlmService` ohnehin fordert), nicht dessen Alternative. Bewusst am Recipe und nicht am Aufrufer: eine Custom-App **ist** ein Web-Client, jeder Web-Client erreicht dieselbe Route mit derselben Session — eine per-App-Erlaubnis wäre eine Fiktion, die wie eine Grenze aussieht. Zweckgebundene Routen (`/follow-up`) behalten ihren eigenen Kontrakt und brauchen das Flag nicht. Siehe [light-llm-service.md](light-llm-service.md) |
-| `tenants` | `List<String>` | nein | Für welche Mandanten dieses Recipe gilt. Fehlend oder leer ⇒ **alle** — jedes Recipe, das ohne dieses Feld geschrieben wurde, bleibt damit gültig. Nötig, weil ein gebündeltes Recipe im Classpath liegt und die Classpath-Schicht der Lookup-Cascade mandanten-agnostisch ist: was ein Addon mitliefert, findet **jeder** Mandant — für ein Recipe, das einen Agenten mit eigenen Credentials startet, die falsche Reichweite. **Durchgesetzt in `RecipeLoader.load`, nicht an einer Anzeigestelle** (siehe §2a) |
-| `title` | `String` | nein | Anzeigename für Recipe-Picker-UIs. Fällt auf den Recipe-`name` zurück, wenn nicht gesetzt |
-| `category` | `String` | nein | Picker-Gruppierungsschlüssel (kebab-case, beim Parse normalisiert auf trim + lowercase). Reine Anzeige-Metadaten für den User-Facing Recipe-Picker — Spawn-, Engine- und Tool-Logik lesen das Feld nie. Die Gruppenreihenfolge und lokalisierte Labels kommen aus [`_vance/config/recipe_categories.yaml`](#6e-user-facing-recipe-picker) (§6e). Fehlt das Feld, landet das Recipe in der letzten „Weitere"-Gruppe des Pickers |
-| `surface` | `String` | default `standard` | Picker-Filter nach Oberflächen-Stufe: `standard` (Default) ⇒ für alle sichtbar, `expert` ⇒ im Recipe-Picker (neuer Chat) nur für Leser, die in ihrem Profil die Oberfläche `expert` gewählt haben (`webui.uiLevel`). Der Server listet beide mit dem Feld `surface`, der Client filtert (`visibleForLevel`). Unbekannte Werte scheitern den Recipe-Load. Nur ein Anzeige-Filter wie `projectKind`: explizite Namen (`--recipe`, `chatRecipe`, Spawn-Tools) bleiben frei |
-| `webTheme` | `String` | nein | Chat-Theme-Name (`[a-z0-9-]+`, beim Load validiert) — das CSS, das die Web-UI über das Chat-Transcript der Session legt. Reine UI-Metadaten wie `title`/`category`: Spawn-, Engine- und Tool-Logik lesen das Feld nie; ein invalider Name **scheitert den Recipe-Load** (der Wert wird ein Pfad-Segment des Theme-Endpunkts), ein nicht auflösbarer Name degradiert beim Serve auf das regelfreie `default`-Theme. Siehe chat-themes |
-| `tags` | `List<String>` | nein | Frei für Discovery (z.B. `[research, code, web]`) |
-| `guard` | `List<Map>` | nein | **Engine-übergreifend** (Frankie, Arthur, Eddie). Liste von [Shooty-Guards](shooty.md): ein JS-Guard-Skript an einem **Point** — Yield-Punkt (`continueWith` injiziert einen Follow-up in die eigene Queue, sodass die Engine weiterarbeitet), Turn-Start (`activateSkill`) oder Command-Dispatch (`deny`, fail-closed). Pro Eintrag: `script` **oder** `scriptBody` (Pflicht, genau eines), `params` (optional, → `vance.params.*`), `trigger` (`start`\|`command`\|`stop`\|`terminate`\|`both`, default `stop`), `maxRounds` (nur stop/terminate), `allowTools`. Ohne Block = No-op. Vollständige Semantik in [shooty.md](shooty.md) |
+| `description` | `String` | yes | One line on what the recipe does — rendered in `recipe_list` and in the Arthur prompt |
+| `engine` | `String` | yes | Engine name (`ford`, `arthur`, `marvin`, …) |
+| `params` | `Map<String, Object>` | no | Default `engineParams`. Merged with caller params (see §4). Common keys: `model`, `validation`, `maxIterations`, `modelSize`, `rag.autoInject`, `rag.minScore`, `rag.topK` (see [rag.md §5](rag.md) — RAG auto-inject is active in Arthur today). LLM sampling knobs see §5c |
+| `promptPrefix` | `String` (Pebble template) | no | System prompt content for the engine — single source of truth for the engine persona. Is sent **as a Pebble template** through the renderer, with access to `tier`, `model`, `provider`, `mode`, `profile`, `recipe`, `engine`, `params` (see §5 for the render context and §5b for the syntax subset) |
+| `promptMode` | `APPEND \| OVERWRITE` | default `APPEND` | How `promptPrefix` is combined with the engine default fallback (see §5) |
+| `dataRelayCorrection` | `String` | no | Override for the "data-relay-gap" validator correction (see §5a) |
+| `allowedToolsAdd` | `List<String>` | no | Tools added to the engine default. Entries with the `@` prefix are resolved as label selectors — via [server-tools](server-tools.md) **and** via the client-tool registration of the session (see §6.2) |
+| `allowedToolsRemove` | `List<String>` | no | Tools removed from the engine default (same `@` selector syntax) |
+| `allowedToolsKeep` | `List<String>` | no | **Pure ranking, no visibility.** These tools stay in the manifest when the tool-surface budget has to cut ("important"). Entries may be names, `@` label selectors or prefix patterns (`doc_*`). Without `maxTools` at the endpoint it has no effect — see [server-tools §14](server-tools.md) |
+| `allowedToolsDropFirst` | `List<String>` | no | Counterpart: these tools are moved to deferred first ("less important"). Same entry syntax; `allowedToolsKeep` wins on overlap |
+| `defaultActiveSkills` | `List<String>` | no | Skills that are sticky-active from spawn (`fromRecipe=true`). See §6c |
+| `allowedSkills` | `List<String>` | no | Whitelist: only these skills may ever become active (trigger / default / `/skill`). Missing ⇒ no restriction. Empty list ⇒ lockdown. See §6c |
+| `relevantSkills` | `List<String>` | no | Which skills make sense for the recipe: names, `@label`, `!` exclusions. Unselected ones are `hidden` (not shown, no trigger, not in "Available skills"), but can still be activated deliberately. Missing ⇒ everything relevant. See §6c |
+| `locked` | `boolean` | default `false` | If `true`: caller overrides are ignored (the recipe is binding) |
+| `listed` | `boolean` | default `false` | Opt-in for the user-facing recipe picker (web UI session-start modal). The server additionally hard-filters out `internal: true`. Foot still lists all recipes — the flag only concerns discovery clients (see §6e) |
+| `projectKind` | `String` | default `normal` | Picker filter by project kind: `normal` (default) ⇒ selectable only in regular projects, `system` ⇒ only in SYSTEM hub projects (`_user_*`, `_tenant`), `any` ⇒ everywhere. Reason: the hub chat is always Eddie (`SessionChatBootstrapper` ignores recipe overrides there), regular projects run on Arthur/workers — a recipe in the wrong picker is a clickable lie. Unknown values fail the recipe load (no silent fallback). Only a display filter: explicit names via `--recipe`/`session-bootstrap`/spawn tools stay free (see §6e) |
+| `web` | `boolean` | default `false` | Approval for **web callers**: only with `web: true` may the generic light-LLM route `POST /brain/{tenant}/light-llm/{project}` execute this recipe. A second gate **on top of** `internal` (which the `LightLlmService` demands anyway), not its alternative. Deliberately on the recipe and not on the caller: a custom app **is** a web client, every web client reaches the same route with the same session — a per-app permission would be a fiction that looks like a boundary. Purpose-bound routes (`/follow-up`) keep their own contract and do not need the flag. See [light-llm-service.md](light-llm-service.md) |
+| `tenants` | `List<String>` | no | For which tenants this recipe applies. Missing or empty ⇒ **all** — every recipe written without this field thus stays valid. Needed because a bundled recipe sits on the classpath and the classpath layer of the lookup cascade is tenant-agnostic: whatever an addon ships is found by **every** tenant — the wrong reach for a recipe that starts an agent with its own credentials. **Enforced in `RecipeLoader.load`, not at a display point** (see §2a) |
+| `title` | `String` | no | Display name for recipe picker UIs. Falls back to the recipe `name` if not set |
+| `category` | `String` | no | Picker grouping key (kebab-case, normalized to trim + lowercase on parse). Pure display metadata for the user-facing recipe picker — spawn, engine and tool logic never read the field. Group order and localized labels come from [`_vance/config/recipe_categories.yaml`](#6e-user-facing-recipe-picker) (§6e). If the field is missing, the recipe lands in the last "More" group of the picker |
+| `surface` | `String` | default `standard` | Picker filter by surface level: `standard` (default) ⇒ visible to all, `expert` ⇒ in the recipe picker (new chat) only for readers who selected the surface `expert` in their profile (`webui.uiLevel`). The server lists both with the field `surface`, the client filters (`visibleForLevel`). Unknown values fail the recipe load. Only a display filter like `projectKind`: explicit names (`--recipe`, `chatRecipe`, spawn tools) stay free |
+| `webTheme` | `String` | no | Chat theme name (`[a-z0-9-]+`, validated on load) — the CSS the web UI lays over the chat transcript of the session. Pure UI metadata like `title`/`category`: spawn, engine and tool logic never read the field; an invalid name **fails the recipe load** (the value becomes a path segment of the theme endpoint), a name that cannot be resolved degrades on serve to the rule-free `default` theme. See chat-themes |
+| `tags` | `List<String>` | no | Free for discovery (e.g. `[research, code, web]`) |
+| `guard` | `List<Map>` | no | **Cross-engine** (Frankie, Arthur, Eddie). List of [Shooty guards](shooty.md): a JS guard script at a **point** — yield point (`continueWith` injects a follow-up into the own queue so that the engine keeps working), turn start (`activateSkill`) or command dispatch (`deny`, fail-closed). Per entry: `script` **or** `scriptBody` (required, exactly one), `params` (optional, → `vance.params.*`), `trigger` (`start`\|`command`\|`stop`\|`terminate`\|`both`, default `stop`), `maxRounds` (stop/terminate only), `allowTools`. Without the block = no-op. Full semantics in [shooty.md](shooty.md) |
 
-> **Falle: `params` verschluckt verrutschte Top-Level-Felder.** `params`
-> ist eine offene Map — unbekannte Keys landen als `engineParams` am
-> Process. Ein Feld, das eine Ebene zu tief eingerückt ist, wird also
-> anstandslos akzeptiert und wirkt nie. Das ist real passiert:
-> `coding.yaml` und `trillian-worker-void.yaml` trugen ihren kompletten
-> `promptPrefix` unter `params` und liefen ohne eine Zeile davon — das
-> Symptom sah aus wie ein Modell, das Anweisungen ignoriert, statt wie
-> Anweisungen, die nie ankamen. `RecipeLoader` warnt seitdem beim Laden,
-> und `BundledRecipeStructureTest` prüft alle gebundelten Recipes auf
-> diese Form.
+> **Trap: `params` swallows misplaced top-level fields.** `params`
+> is an open map — unknown keys end up as `engineParams` on the
+> process. A field indented one level too deep is therefore accepted
+> without complaint and never takes effect. This really happened:
+> `coding.yaml` and `trillian-worker-void.yaml` carried their entire
+> `promptPrefix` under `params` and ran without a line of it — the
+> symptom looked like a model ignoring instructions rather than like
+> instructions that never arrived. `RecipeLoader` has warned on load
+> since then, and `BundledRecipeStructureTest` checks all bundled recipes for
+> this shape.
 
-Es gibt **keine Mongo-Collection** für Recipes. Persistenz, Versionierung, Audit kommen vom Document-Layer (Soft-Delete, `createdBy`, Storage-Backend für inline-vs-blob, etc.).
-
----
-
-## 2a. `tenants:` — eine Ladeschranke, kein Anzeigefilter
-
-Das Feld beantwortet eine Frage, die vorher nicht gestellt werden konnte: **wem gehört ein mitgeliefertes Recipe?** Ein Addon, das ein Recipe bündelt, legt es in den Classpath — und die Classpath-Schicht der Cascade (§3) ist mandanten-agnostisch. Damit findet es jeder Mandant. Für die meisten Recipes ist das richtig; für eines, das einen Agenten mit eigenen Zugangsdaten startet, ist es die falsche Reichweite.
-
-**Geprüft wird in `RecipeLoader.load`.** Das ist die eine Stelle, durch die jede Nutzung geht — `RecipeResolver`, alle vier Spawn-Pfade, der `LightLlmService`. Ein dort abgelehntes Recipe ist damit **nicht erreichbar**, nicht bloß unsichtbar.
-
-Die Unterscheidung ist der ganze Zweck: läge die Prüfung an einer Listen-Route, hieße „wird nicht angezeigt" etwas anderes als „kann nicht benutzt werden", und ein `process_create(recipe: "…")` aus einem fremden Mandanten liefe daran vorbei. `listAll` filtert mit — ein gelisteter Name, der beim Laden „gibt es nicht" antwortet, wäre eine Falle.
-
-Drei Festlegungen, die dazugehören:
-
-- **Fehlend oder leer heißt „alle".** Jede andere Wahl hätte jedes bestehende Recipe stillgelegt.
-- **Abgelehnt wird als „nicht gefunden"**, nicht als eigener Fehler. Ein „existiert, aber nicht für dich" wäre ein Orakel über die Recipes fremder Mandanten.
-- **Die Cascade sucht nicht weiter.** Trifft sie ein Recipe, das hier nicht gilt, ist das Ergebnis leer — der Selektor sagt „das gilt hier nicht", nicht „nimm ein anderes". Ein Mandant mit einem eigenen Recipe gleichen Namens bekommt seines ohnehin zuerst, weil die Cascade bei ihm beginnt.
-
-**Was das Feld nicht leistet.** Es begrenzt die Reichweite, nicht die Wirkung. Das Recipe-Dokument liegt im Classpath des Brains; wer dort hinsieht, sieht es. Und was ein damit gestarteter Agent *tun* kann, hängt an seinen Settings und den Permissions seines Accounts — nicht am Recipe-Namen.
+There is **no Mongo collection** for recipes. Persistence, versioning and audit come from the document layer (soft delete, `createdBy`, storage backend for inline vs. blob, etc.).
 
 ---
 
-## 3. Cascade — wie ein Recipe-Name aufgelöst wird
+## 2a. `tenants:` — a load barrier, not a display filter
 
-Bei `process_spawn(recipe="analyze")` läuft der Resolver über `RecipeLoader`, der wiederum `DocumentService.lookupCascade` nutzt:
+The field answers a question that could not be asked before: **who does a shipped recipe belong to?** An addon that bundles a recipe puts it on the classpath — and the classpath layer of the cascade (§3) is tenant-agnostic. So every tenant finds it. For most recipes that is right; for one that starts an agent with its own credentials it is the wrong reach.
+
+**The check happens in `RecipeLoader.load`.** That is the one place every use goes through — `RecipeResolver`, all four spawn paths, the `LightLlmService`. A recipe rejected there is **not reachable**, not merely invisible.
+
+The distinction is the whole point: if the check sat in a list route, "is not displayed" would mean something different from "cannot be used", and a `process_create(recipe: "…")` from a foreign tenant would bypass it. `listAll` filters too — a listed name that answers "does not exist" on load would be a trap.
+
+Three determinations belong to it:
+
+- **Missing or empty means "all".** Any other choice would have disabled every existing recipe.
+- **Rejection is reported as "not found"**, not as a separate error. An "exists, but not for you" would be an oracle about the recipes of foreign tenants.
+- **The cascade does not search further.** If it hits a recipe that does not apply here, the result is empty — the selector says "this does not apply here", not "take another one". A tenant with its own recipe of the same name gets its own first anyway, because the cascade starts at it.
+
+**What the field does not do.** It limits reach, not effect. The recipe document sits on the brain's classpath; whoever looks there sees it. And what an agent started with it can *do* depends on its settings and the permissions of its account — not on the recipe name.
+
+---
+
+## 3. Cascade — how a recipe name is resolved
+
+On `process_spawn(recipe="analyze")` the resolver runs through `RecipeLoader`, which in turn uses `DocumentService.lookupCascade`:
 
 ```
 load(tenantId, projectId, name) → Optional<ResolvedRecipe> :=
@@ -100,34 +100,34 @@ load(tenantId, projectId, name) → Optional<ResolvedRecipe> :=
     4. → empty
 ```
 
-**Erstes-Treffer-gewinnt** — innermost wins. Project-Override schlägt `_tenant`-Override schlägt Resource-Default. Kein Field-Merge zwischen Stufen: wer überschreibt, schreibt alle Felder neu, sonst wird unübersichtlich, welche Werte gerade aktiv sind.
+**First hit wins** — innermost wins. Project override beats `_tenant` override beats resource default. No field merge between levels: whoever overrides rewrites all fields, otherwise it becomes unclear which values are currently active.
 
-**Resource-Recipes sind die Quelle der Wahrheit für Standard-Funktionalität.** Sie liegen unter `vance-brain/src/main/resources/vance-defaults/recipes/<name>.yaml` und überleben Mongo-Datenverluste. `_tenant`- und Project-Recipes existieren nur, wenn sie aktiv konfiguriert wurden.
+**Resource recipes are the source of truth for standard functionality.** They live under `vance-brain/src/main/resources/vance-defaults/recipes/<name>.yaml` and survive Mongo data loss. `_tenant` and project recipes exist only if they were actively configured.
 
-**Hot-Reload:**
-- Resource-Recipes brauchen einen Brain-Restart (klassischer Classpath-Read).
-- `_tenant`- und Project-Recipes werden bei jedem Lookup frisch gelesen — das ist die identische Cascade-Mechanik wie für Documents.
+**Hot reload:**
+- Resource recipes need a brain restart (classic classpath read).
+- `_tenant` and project recipes are read fresh on every lookup — this is the identical cascade mechanics as for documents.
 
-**Listing** (`recipe_list` und der eingebettete Catalog im Arthur/Marvin-Prompt) läuft über `DocumentService.listByPrefixCascade(tenantId, projectId, "recipes/")` und merged inner über outer per Pfad.
+**Listing** (`recipe_list` and the embedded catalog in the Arthur/Marvin prompt) runs via `DocumentService.listByPrefixCascade(tenantId, projectId, "recipes/")` and merges inner over outer by path.
 
 ---
 
-**Kind und Verwaltung.** Recipe-Dokumente tragen das Kind `vance-recipe` — der Ordner ist der Marker
-(serverseitiger `RecipeDocKindHandler`, `detectsPath` auf `_vance/recipes/`, Slarts Arbeitsbäume
-`_user/`/`_slart/` eingeschlossen). Die Validierung meldet genau das, was ein Recipe **still
-unbrauchbar** macht — der Loader loggt WARN und tut dann so, als gäbe es das Recipe nicht: fehlende
-`description`/`engine`, unbekannte Engine, `params` ohne Map-Form, ein `promptPrefix`, der Pebble
-nicht kompiliert. Die Tiefen-Validierung (Profiles, Modes, Guards) bleibt beim Loader, dem einen
-Ort, der Recipes für alle Aufrufer parst. Verwaltet wird der Ordner als **Bereich „Recipes“** auf
-der Settings-Page ([settings-panel.md](settings-panel.md) §3): flaches, pfad-basiertes Inventar
-(was der Loader namentlich auflöst — ohne die Slart-Unterordner), Anlegen mit Minimal-Body
-(`description` + `engine` sind Pflicht), Bearbeiten im Rohtext-Editor **inline** (bewusst ohne
-Form-View: Recipe-YAMLs sind die komplexesten Konfigurations-Dokumente des Systems; eine Form
-würde entweder einen Bruchteil rendern oder den Loader-Parser duplizieren).
+**Kind and management.** Recipe documents carry the kind `vance-recipe` — the folder is the marker
+(server-side `RecipeDocKindHandler`, `detectsPath` on `_vance/recipes/`, including Slart's working trees
+`_user/`/`_slart/`). The validation reports exactly what makes a recipe **silently
+unusable** — the loader logs WARN and then acts as if the recipe did not exist: missing
+`description`/`engine`, unknown engine, `params` without map form, a `promptPrefix` that Pebble
+does not compile. The deep validation (profiles, modes, guards) stays with the loader, the one
+place that parses recipes for all callers. The folder is managed as the **"Recipes" area** on
+the settings page ([settings-panel.md](settings-panel.md) §3): a flat, path-based inventory
+(what the loader resolves by name — without the Slart subfolders), creation with a minimal body
+(`description` + `engine` are mandatory), editing in a raw-text editor **inline** (deliberately without
+a form view: recipe YAMLs are the most complex configuration documents of the system; a form
+would either render a fraction or duplicate the loader parser).
 
-## 4. Aufrufer-Params und Override-Semantik
+## 4. Caller params and override semantics
 
-Beim Spawn kann der Aufrufer (Arthur via Tool, Foot via Bootstrap, REST-Client) zusätzlich zu `recipe` auch `params` mitgeben:
+At spawn the caller (Arthur via tool, Foot via bootstrap, REST client) can pass `params` in addition to `recipe`:
 
 ```
 process_spawn(
@@ -138,16 +138,16 @@ process_spawn(
 )
 ```
 
-**Merge-Regeln** (Recipe ungelockt, default):
+**Merge rules** (recipe unlocked, default):
 
 ```
 effectiveParams = recipe.params ⊕ caller.params
                   // caller wins per key
 ```
 
-Wenn `recipe.locked == true`: `caller.params` wird ignoriert und der Override mit einer Warnung im Log notiert. Das ist die „verbindliche Recipe"-Variante für Tenant-Compliance-Cases.
+If `recipe.locked == true`: `caller.params` is ignored and the override is noted with a warning in the log. This is the "binding recipe" variant for tenant compliance cases.
 
-**Audit-Logging**: jeder Override wird auf INFO-Level geloggt:
+**Audit logging**: every override is logged at INFO level:
 
 ```
 INFO RecipeResolver: recipe='analyze' override applied
@@ -155,53 +155,53 @@ INFO RecipeResolver: recipe='analyze' override applied
      caller=process:69e8c8d... tenant=acme
 ```
 
-So lässt sich später nachvollziehen, welche Workers mit Recipe-Defaults und welche mit Overrides liefen.
+This makes it possible to trace later which workers ran with recipe defaults and which with overrides.
 
 ---
 
-## 5. Prompt-Komposition
+## 5. Prompt composition
 
-**Recipes sind die Single Source of Truth für Engine-Prompts.** In Source-Code halten Engines nur noch einen einzeiligen Fallback-Prompt für den Edge-Case, dass kein Recipe-Override anliegt (passiert in der Praxis nicht, da `default`/`arthur`/`ford`-Recipes verpflichtend in `vance-defaults/recipes/` stehen).
+**Recipes are the single source of truth for engine prompts.** In source code, engines hold only a one-line fallback prompt for the edge case that no recipe override is present (this does not happen in practice, since the `default`/`arthur`/`ford` recipes are mandatory in `vance-defaults/recipes/`).
 
-### 5.1 Render-Kontext
+### 5.1 Render context
 
-`promptPrefix` ist ein **Pebble-Template**. Tier/Modell/Mode/Profile-Varianten leben **innerhalb** des Template-Bodys, nicht in separaten Feldern. Der Renderer (`PromptTemplateRenderer`) wird beim Turn-Start aufgerufen und befüllt folgenden Variablen-Kontext:
+`promptPrefix` is a **Pebble template**. Tier/model/mode/profile variants live **inside** the template body, not in separate fields. The renderer (`PromptTemplateRenderer`) is called at turn start and fills the following variable context:
 
-| Variable | Typ | Wert |
+| Variable | Type | Value |
 |---|---|---|
-| `tier` | `String` | `"small"` / `"large"` — aus `ModelInfo.size` (lowercase) |
-| `model` | `String` | Resolved-Modellname, z.B. `"claude-sonnet-4-6"`, `"gemini-2.5-flash"` |
+| `tier` | `String` | `"small"` / `"large"` — from `ModelInfo.size` (lowercase) |
+| `model` | `String` | Resolved model name, e.g. `"claude-sonnet-4-6"`, `"gemini-2.5-flash"` |
 | `provider` | `String` | `"anthropic"`, `"google"`, `"openai"`, … (lowercase) |
-| `mode` | `String` | `"NORMAL"`, `"EXPLORING"`, `"PLANNING"`, `"EXECUTING"` (Plan-Mode) |
+| `mode` | `String` | `"NORMAL"`, `"EXPLORING"`, `"PLANNING"`, `"EXECUTING"` (plan mode) |
 | `profile` | `String` | `"foot"`, `"web"`, `"default"` |
-| `recipe` | `String` | Recipe-Name |
-| `engine` | `String` | Engine-Name |
-| `lang` | `String` | Chat-Sprache aus Memory-Cascade (leer bis Sprach-Settings landen) |
-| `params` | `Map<String, Object>` | Gemergte Recipe-Params, lese-Zugriff via `{{ params.maxIterations }}` |
-| `profileAppend` | `String` | Pre-rendered Inhalt des aktiven `profileBlock.promptPrefixAppend`. Recipe-Template kann `{{ profileAppend }}` an beliebiger Stelle einsetzen — z.B. **vor** den Hard-Rules statt am Ende. Wenn die Variable **nicht** referenziert wird UND der Append non-blank ist, klebt der Renderer ihn als Fallback ans Ende (Backwards-Compat). Siehe `planning/archive/prompt-inlining.md` §3 |
+| `recipe` | `String` | Recipe name |
+| `engine` | `String` | Engine name |
+| `lang` | `String` | Chat language from the memory cascade (empty until language settings land) |
+| `params` | `Map<String, Object>` | Merged recipe params, read access via `{{ params.maxIterations }}` |
+| `profileAppend` | `String` | Pre-rendered content of the active `profileBlock.promptPrefixAppend`. The recipe template can insert `{{ profileAppend }}` at any place — e.g. **before** the hard rules instead of at the end. If the variable is **not** referenced AND the append is non-blank, the renderer glues it to the end as a fallback (backwards compat). See `planning/archive/prompt-inlining.md` §3 |
 
-Effektiver Tier-Wert lässt sich pro Recipe-Aufruf via `params.modelSize` (`SMALL` / `LARGE` / `AUTO`, Default `AUTO`) erzwingen — z.B. um auf einem Large-Modell bewusst die Small-Variante zu fahren oder noch unklassifizierte Modelle zu testen. `AUTO` ⇒ Catalog gewinnt.
+The effective tier value can be forced per recipe call via `params.modelSize` (`SMALL` / `LARGE` / `AUTO`, default `AUTO`) — e.g. to deliberately run the small variant on a large model or to test not-yet-classified models. `AUTO` ⇒ the catalog wins.
 
-### 5.2 Pebble-Syntax & Sicherheitsgrenze
+### 5.2 Pebble syntax & security boundary
 
-Es steht die **volle Pebble-Grammatik** zur Verfügung — `{{ var }}`, `{% if/elseif/else/endif %}` (beachte: `elseif`, **nicht** `elif`), `{% for %}`, `{% raw %}…{% endraw %}`, Boolean-Operatoren (`and`/`or`/`not`), Builtin- und die registrierten Custom-Filters (`slug`, `yamlIndent`) sowie der Jinja2-Kompat-Test `{% if model is matching("regex") %}`.
+The **full Pebble grammar** is available — `{{ var }}`, `{% if/elseif/else/endif %}` (note: `elseif`, **not** `elif`), `{% for %}`, `{% raw %}…{% endraw %}`, Boolean operators (`and`/`or`/`not`), built-in and the registered custom filters (`slug`, `yamlIndent`) as well as the Jinja2-compat test `{% if model is matching("regex") %}`.
 
-**Die Sicherheitsgrenze ist nicht ein Syntax-Subset, sondern die Deaktivierung von Method-/Reflection-Zugriff.** Prompt-/Recipe-/Setting-Form-/Wizard-/Template-Bodies stammen effektiv aus DB-Dokumenten, die jeder mit Doc-Write anlegen kann — sie sind also untrusted. Der Renderer pinnt deshalb einen **deny-all `MethodAccessValidator`** (`DenyMethodAccessValidator`): aus einem Template lässt sich **keine** Methode und **kein** Getter aufrufen. Damit ist die klassische SSTI→RCE-Kette (`{{ x.getClass().forName(…) }}`) zu und der Kontext-Inhalt für die Sicherheit irrelevant — ein Render, der eine Methode zu rufen versucht, scheitert fail-closed. Map-/Listen-/Array-Zugriff (`{{ m.key }}`, `{{ xs[0] }}`) und Filter laufen an dieser Prüfung vorbei und funktionieren normal.
+**The security boundary is not a syntax subset, but the deactivation of method/reflection access.** Prompt/recipe/setting-form/wizard/template bodies effectively come from DB documents that anyone with doc-write can create — they are thus untrusted. The renderer therefore pins a **deny-all `MethodAccessValidator`** (`DenyMethodAccessValidator`): from a template **no** method and **no** getter can be called. This closes the classic SSTI→RCE chain (`{{ x.getClass().forName(…) }}`) and makes the context content irrelevant for security — a render that tries to call a method fails closed. Map/list/array access (`{{ m.key }}`, `{{ xs[0] }}`) and filters bypass this check and work normally.
 
-Kontrollstrukturen (`for`/`if`/`include`) sind für einen untrusted Autor **keine** Rechte-Eskalation über `{{ }}` hinaus (gleiche Engine, gleicher gesperrter Validator) — sie bleiben daher erlaubt. Zwei bewusste **Stil**-Empfehlungen (keine harte Grenze): hand-geschriebene Recipe-Prompts sollten nicht iterativ sein (`{% for %}` bläht den Prompt), und `{% include %}` re-rendert einen Variablenwert als Template (Footgun bei indirekt-injizierten Daten) — vermeiden, wo nicht nötig. Interne Recipes (z.B. `zarniwoop-*`, `zaphod-*`, `fook`) nutzen `{% for %}` legitim zum Rendern von Kandidatenlisten.
+Control structures (`for`/`if`/`include`) are **no** privilege escalation beyond `{{ }}` for an untrusted author (same engine, same locked validator) — they therefore remain allowed. Two deliberate **style** recommendations (not a hard boundary): hand-written recipe prompts should not be iterative (`{% for %}` bloats the prompt), and `{% include %}` re-renders a variable value as a template (footgun with indirectly injected data) — avoid where not needed. Internal recipes (e.g. `zarniwoop-*`, `zaphod-*`, `fook`) use `{% for %}` legitimately to render candidate lists.
 
-> **DoS-Restrisiko (bewusst offen):** `{% for i in range(0, 10000000) %}` bleibt möglich (CPU/Heap). Method-Access ist zu, RCE damit nicht; ein Render-Timeout/Output-Cap ist ein separater, noch offener Härtungspunkt.
+> **Residual DoS risk (deliberately open):** `{% for i in range(0, 10000000) %}` remains possible (CPU/heap). Method access is closed, so RCE is too; a render timeout/output cap is a separate, still open hardening point.
 
-### 5.3 Komposition
+### 5.3 Composition
 
-Bei Turn-Start läuft `SystemPrompts.compose(process, engineDefault, renderer, ctx)`:
+At turn start `SystemPrompts.compose(process, engineDefault, renderer, ctx)` runs:
 
 ```
 renderedDefault   = renderer.render(engineDefault, ctx)
 renderedOverride  = renderer.render(process.promptOverride, ctx)
 
 if renderedOverride is empty:
-    finalSystemPrompt = renderedDefault                       // kein Recipe-Override
+    finalSystemPrompt = renderedDefault                       // no recipe override
 elif promptMode == APPEND:
     finalSystemPrompt = renderedDefault
                       + "\n\n--- recipe extension ---\n\n"
@@ -210,102 +210,102 @@ elif promptMode == OVERWRITE:
     finalSystemPrompt = renderedOverride
 ```
 
-Profile-`promptPrefixAppend` (Pebble-Template) wird in `RecipeResolver.apply` schon vor der Render-Stufe an `recipe.promptPrefix` mit `\n\n`-Separator angeklebt — d.h. die Profile-Append nimmt am gleichen Render-Lauf teil. Profile-Append ist immer additiv, auch im OVERWRITE-Mode.
+The profile `promptPrefixAppend` (Pebble template) is glued to `recipe.promptPrefix` with a `\n\n` separator in `RecipeResolver.apply`, before the render stage — i.e. the profile append takes part in the same render run. The profile append is always additive, even in OVERWRITE mode.
 
-**Arthur-Spezialfall**: Arthur hängt nach dem Compose-Schritt zusätzlich den Recipe-Catalog an, sodass der LLM die Worker-Rezepte zur Wahl sieht. Marvin macht das ähnlich für seinen Planner.
+**Arthur special case**: after the compose step, Arthur additionally appends the recipe catalog so that the LLM sees the worker recipes to choose from. Marvin does something similar for its planner.
 
-### 5.4 Compile-Validation
+### 5.4 Compile validation
 
-`RecipeLoader` ruft `PromptTemplateRenderer.compile(promptPrefix)` und `compile(profileBlock.promptPrefixAppend)` beim Laden auf. Syntax-Fehler scheitern als `RecipeParseException` mit klarer Diagnose (Pebble-Linenummer, Token). `ValidatingPhase` (Slartibartfast) macht denselben Compile-Check für vom LLM erzeugte Drafts unter `RULE_PROMPT_PREFIX_TEMPLATE_VALID`.
+`RecipeLoader` calls `PromptTemplateRenderer.compile(promptPrefix)` and `compile(profileBlock.promptPrefixAppend)` on load. Syntax errors fail as `RecipeParseException` with a clear diagnosis (Pebble line number, token). `ValidatingPhase` (Slartibartfast) does the same compile check for LLM-generated drafts under `RULE_PROMPT_PREFIX_TEMPLATE_VALID`.
 
-Compile-Validation ist **Syntax-only** (Parse-Fehler früh abfangen). Die Sicherheitsgrenze (§5.2) ist der deny-all `MethodAccessValidator` und greift zur **Render-Zeit** — ein Template, das Method-/Reflection-Zugriff versucht, kompiliert, scheitert aber beim Render fail-closed.
+Compile validation is **syntax-only** (catch parse errors early). The security boundary (§5.2) is the deny-all `MethodAccessValidator` and takes effect at **render time** — a template that attempts method/reflection access compiles, but fails closed at render.
 
-### 5.5 Speicherung am Process
+### 5.5 Storage on the process
 
-Beim Spawn werden auf den Process geschrieben: `recipeName`, `promptOverride` (unrendered Pebble-String), `promptMode`, `dataRelayCorrectionOverride`, `allowedToolsOverride`, `engineParams`. Render passiert pro Turn — Tier/Mode/Modell können sich zwischen Turns ändern (Modell-Switch, Plan-Mode-Übergang). Recipe-Edits beeinflussen laufende Processes nicht (Snapshot-Semantik).
+At spawn the following are written to the process: `recipeName`, `promptOverride` (unrendered Pebble string), `promptMode`, `dataRelayCorrectionOverride`, `allowedToolsOverride`, `engineParams`. Rendering happens per turn — tier/mode/model can change between turns (model switch, plan-mode transition). Recipe edits do not affect running processes (snapshot semantics).
 
-### 5.6 Stance / Proaktivität
+### 5.6 Stance / proactiveness
 
-**Engine-Base** (`prompts/<engine>-prompt.md`) liefert den Default-Stance — wie das Modell auf Anfragen mit fehlender Detail-Information reagiert. Aktuell gilt:
+The **engine base** (`prompts/<engine>-prompt.md`) supplies the default stance — how the model reacts to requests with missing detail information. Currently:
 
-- **Arthur**: balanced. Pflicht-Info (was, woran) → ASK_USER. Optionale Details (Pfad, Titel, Format) → sinnvoll wählen, direkt ausführen, gewählte Defaults in der ANSWER nennen.
-- Andere Engines (Eddie, Ford, Marvin, …): Engine-Base gibt einen sinnvollen Default für die Engine-Rolle; Recipes overriden bei Bedarf.
+- **Arthur**: balanced. Mandatory info (what, on what) → ASK_USER. Optional details (path, title, format) → choose sensibly, execute directly, name the chosen defaults in the ANSWER.
+- Other engines (Eddie, Ford, Marvin, …): the engine base gives a sensible default for the engine role; recipes override as needed.
 
-**Recipe-Override per `promptPrefixAppend`**. Jedes Recipe (Profile-Block) kann den Default kippen, indem es eine eigene Stance-Sektion anhängt. Konvention:
+**Recipe override via `promptPrefixAppend`**. Every recipe (profile block) can flip the default by appending its own stance section. Convention:
 
-- Eine Markdown-Subsektion (`## Stil — …`), die unmissverständlich beschreibt, wie das Modell mit Vagheit umgeht: aggressiver Defaults wählen, restriktiver ASK_USER, oder mit spezifischen Domain-Regeln (Zitierpflicht, Source-Validation, …).
-- Klartext, keine Schema-Variable. Drift-Toleranz ist akzeptabel — jede Persönlichkeit darf eigene Nuancen haben.
+- A markdown subsection (`## Style — …`) that unmistakably describes how the model deals with vagueness: choose defaults more aggressively, ASK_USER more restrictively, or with specific domain rules (citation duty, source validation, …).
+- Plain text, no schema variable. Drift tolerance is acceptable — every personality may have its own nuances.
 
-**Beispiele in den bundled Recipes:**
+**Examples in the bundled recipes:**
 
-- **eddie.yaml** — Frontman-Stance: bei kreativ-offenen Anfragen ("schreib ein Gedicht") autonom defaulten, Thema/Titel/Pfad selbst wählen, im ANSWER nennen. Frag nur nach, wenn die Antwort von User-Wissen abhängt. Der Block ist pro Profile (eddie, foot, web, default) wiederholt, weil `promptPrefixAppend` per-Profile lebt und einige Profile zusätzlich Client-Context-Sektionen haben — ein YAML-Anchor (`*frontman_stance`) deduplilziert wo möglich.
-- **arthur.yaml** — kein Override, Engine-Default (balanced) reicht für den Orchestrator-Use-Case.
-- **(zukünftig)** `analyze`, `web-research` — strict-Stance: Zitierpflicht, keine Annahmen, ASK_USER bei Lücken; Recipe-Author entscheidet pro Use-Case.
+- **eddie.yaml** — frontman stance: for creative open requests ("write a poem") default autonomously, choose topic/title/path yourself, name them in the ANSWER. Ask only if the answer depends on user knowledge. The block is repeated per profile (eddie, foot, web, default), because `promptPrefixAppend` lives per profile and some profiles additionally have client-context sections — a YAML anchor (`*frontman_stance`) deduplicates where possible.
+- **arthur.yaml** — no override, the engine default (balanced) suffices for the orchestrator use case.
+- **(future)** `analyze`, `web-research` — strict stance: citation duty, no assumptions, ASK_USER on gaps; the recipe author decides per use case.
 
-**Warum free-form statt Schema-Variable.** Ein Schema-Enum (`proactiveness: strict|balanced|creative`) wäre konsistenter, koppelt aber das Persönlichkeits-Vokabular an einen Engine-Edit, sobald eine neue Nuance gewünscht ist. Free-form `promptPrefixAppend` nutzt einen bestehenden Mechanismus, sieht im Recipe direkt was passiert, und lässt unterschiedliche Recipes unterschiedliche Persönlichkeiten ausdrücken. Drift-Risiko ist niedrig — Recipes sind selten und werden gemeinsam reviewed.
+**Why free-form instead of a schema variable.** A schema enum (`proactiveness: strict|balanced|creative`) would be more consistent, but couples the personality vocabulary to an engine edit as soon as a new nuance is wanted. Free-form `promptPrefixAppend` uses an existing mechanism, shows directly in the recipe what happens, and lets different recipes express different personalities. The drift risk is low — recipes are rare and reviewed together.
 
-**Wann hochrücken auf einen Schema-Mechanismus.** Wenn 10+ Recipes ähnliche Stance-Texte wiederholen, oder Tenant/UI Auswahl zwischen Stances exposen will, lohnt sich ein Recipe-Top-Level-Append-Slot + benannte Stance-Konstanten. Bis dahin: free-form pro Recipe, YAML-Anchor für DRY.
-
----
-
-## 5a. Validator-Korrekturen
-
-Engines mit aktivierter Validation (`params.validation: true`) injizieren bei erkanntem Failure-Pattern einen korrektiven `SystemMessage`. Beide Trigger sind sprach-agnostisch (strukturell, nicht regex-basiert) — siehe [structured-engine-output](structured-engine-output.md):
-
-- **No-Tool-Call** — der LLM-Reply enthält keinerlei Tool-Call (weder Work-Tool noch `respond`). Engine-default-Wortlaut, kein Recipe-Override (der Korrektur-Text ist eng an das `respond`-Tool gekoppelt).
-- **Data-Relay-Gap** — Tool-Result groß (≥ 500 Zeichen), Reply kurz (≤ 200 Zeichen). Indiziert, dass der LLM die Tool-Daten nicht weitergegeben hat. Override via `dataRelayCorrection` (Format-String mit zwei `%d`-Placeholdern: `toolDataChars`, `replyLen`).
-
-`null`/leer → Engine-Default (einzeiliger Fallback) wird verwendet. Die Bundled-Recipes `default`, `arthur`, `ford` carryieren ausführlichere, auf den Engine-Kontext zugeschnittene Wortlaute für die data-relay-Variante.
-
-`formatSafe(...)` schützt vor falsch formatierten Templates: bei einer Format-Exception wird der Template-String wörtlich genommen statt den Turn zu crashen.
-
-Die alte regex-basierte "intent-without-action"-Heuristik (`INTENT_PATTERNS`) ist abgelöst worden durch die strukturierte `respond`-Tool-Konvention plus den No-Tool-Call-Validator.
+**When to move up to a schema mechanism.** If 10+ recipes repeat similar stance texts, or tenant/UI wants to expose a choice between stances, a recipe top-level append slot + named stance constants is worthwhile. Until then: free-form per recipe, YAML anchor for DRY.
 
 ---
 
-## 5c. LLM-Sampling-Params
+## 5a. Validator corrections
 
-Die folgenden `params`-Keys steuern die LLM-Wire-Parameter pro Call. Sie werden vom `EngineChatFactory` aus `EngineChatFactory.effectiveParams(process)` gelesen — dem Recipe-`engineParams` mit dem Runtime-Overlay `engineParamOverrides` davor gemergt (siehe Override-Semantik unten) — und auf `AiChatOptions` gelegt; die jeweiligen `AiModelProvider` mappen auf das Wire-Feld des Backends. Provider, die ein Feld nicht kennen, ignorieren es still — Recipes laufen also portable über Provider hinweg, ohne dass jede Mapping-Lücke einen Spawn bricht.
+Engines with validation enabled (`params.validation: true`) inject a corrective `SystemMessage` when a failure pattern is detected. Both triggers are language-agnostic (structural, not regex-based) — see [structured-engine-output](structured-engine-output.md):
 
-| Key | Typ | Default | Wirkung |
+- **No tool call** — the LLM reply contains no tool call at all (neither a work tool nor `respond`). Engine default wording, no recipe override (the correction text is tightly coupled to the `respond` tool).
+- **Data-relay gap** — tool result large (≥ 500 characters), reply short (≤ 200 characters). Indicates that the LLM did not pass the tool data on. Override via `dataRelayCorrection` (format string with two `%d` placeholders: `toolDataChars`, `replyLen`).
+
+`null`/empty → the engine default (one-line fallback) is used. The bundled recipes `default`, `arthur`, `ford` carry more detailed wordings tailored to the engine context for the data-relay variant.
+
+`formatSafe(...)` protects against wrongly formatted templates: on a format exception the template string is taken literally instead of crashing the turn.
+
+The old regex-based "intent-without-action" heuristic (`INTENT_PATTERNS`) has been replaced by the structured `respond` tool convention plus the no-tool-call validator.
+
+---
+
+## 5c. LLM sampling params
+
+The following `params` keys control the LLM wire parameters per call. They are read by the `EngineChatFactory` from `EngineChatFactory.effectiveParams(process)` — the recipe `engineParams` merged with the runtime overlay `engineParamOverrides` in front (see override semantics below) — and placed on `AiChatOptions`; the respective `AiModelProvider` maps to the wire field of the backend. Providers that do not know a field ignore it silently — so recipes run portably across providers without every mapping gap breaking a spawn.
+
+| Key | Type | Default | Effect |
 |---|---|---|---|
-| `temperature` | `Double` (0..2) | `0.7` | Sampling-Temperatur. Recipe gewinnt über den Caller-Default (`temperature` hat keinen `null`-Default — daher keine Caller-Detection möglich). |
-| `maxTokens` | `Integer` | `null` (Provider-Default) | Harter Cap auf generierte Tokens. Caller-explizite Werte gewinnen. |
-| `topP` | `Double` (0..1) | `null` | Nucleus-Sampling. |
-| `topK` | `Integer` | `null` | Top-K-Cutoff. |
-| `stopSequences` | `List<String>` | `null` | Hard-Stop-Strings. YAML-Single-Strings werden zu einer Ein-Element-Liste gewrappt. Leere Einträge werden gefiltert. |
-| `seed` | `Long` | `null` | Determinismus-Seed für Replay/QA. |
-| `frequencyPenalty` | `Double` | `null` | Penalty proportional zur Häufigkeit. |
-| `presencePenalty` | `Double` | `null` | Penalty für jedes bereits gesehene Token. |
+| `temperature` | `Double` (0..2) | `0.7` | Sampling temperature. The recipe wins over the caller default (`temperature` has no `null` default — so no caller detection is possible). |
+| `maxTokens` | `Integer` | `null` (provider default) | Hard cap on generated tokens. Caller-explicit values win. |
+| `topP` | `Double` (0..1) | `null` | Nucleus sampling. |
+| `topK` | `Integer` | `null` | Top-K cutoff. |
+| `stopSequences` | `List<String>` | `null` | Hard-stop strings. YAML single strings are wrapped into a one-element list. Empty entries are filtered. |
+| `seed` | `Long` | `null` | Determinism seed for replay/QA. |
+| `frequencyPenalty` | `Double` | `null` | Penalty proportional to frequency. |
+| `presencePenalty` | `Double` | `null` | Penalty for every token already seen. |
 
-### Override-Semantik
+### Override semantics
 
-- **Nullable-Felder** (alle außer `temperature`): Recipe-Param wird nur geschrieben, wenn der Caller das Feld nicht bereits gesetzt hat. Aufruf-Code, der `AiChatOptions.builder().topP(0.1)…` baut, gewinnt.
-- **`temperature`**: hat einen Non-Null-Default (`0.7`), Caller-explizit und Default sind nicht unterscheidbar. Hier gewinnt das Recipe immer, wenn `params.temperature` gesetzt ist. Das passt zur Single-Source-of-Truth-Regel für Recipes; Caller, die einen festen Wert erzwingen müssen, setzen ihn auf der Options-Instanz nach dem `EngineChatFactory.forProcess(...)`-Call.
-- **Runtime-Overlay** (`engineParamOverrides`): live über das `//llm`-Engine-Command gesetzt (Reasoning zusätzlich via `//thinking`), gewinnt über den Recipe-Default — Precedence **Override > Recipe > Option-Default**. Pro Turn frisch gemergt, kein Respawn. Sub-Caller mit `lockSampling` (Judges/Validatoren) überspringen `applySamplingParams` und sind unberührt. Details: [engine-commands.md §9](engine-commands.md).
+- **Nullable fields** (all except `temperature`): the recipe param is written only if the caller has not already set the field. Calling code that builds `AiChatOptions.builder().topP(0.1)…` wins.
+- **`temperature`**: has a non-null default (`0.7`), caller-explicit and default are indistinguishable. Here the recipe always wins if `params.temperature` is set. This fits the single-source-of-truth rule for recipes; callers that need to force a fixed value set it on the options instance after the `EngineChatFactory.forProcess(...)` call.
+- **Runtime overlay** (`engineParamOverrides`): set live via the `//llm` engine command (reasoning additionally via `//thinking`), wins over the recipe default — precedence **override > recipe > option default**. Merged fresh per turn, no respawn. Sub-callers with `lockSampling` (judges/validators) skip `applySamplingParams` and are unaffected. Details: [engine-commands.md §9](engine-commands.md).
 
-### Type-Tolerance
+### Type tolerance
 
-YAML-Parser liefern Zahlen je nach Pfad als `Integer`, `Long` oder `Double`. Der Reader akzeptiert jeden `Number`-Subtyp und parsed außerdem Strings (`"0.4"` → `0.4`). Ungültige Werte werden mit einer WARN-Logzeile fallengelassen, statt den Spawn zu crashen.
+YAML parsers deliver numbers as `Integer`, `Long` or `Double` depending on the path. The reader accepts any `Number` subtype and also parses strings (`"0.4"` → `0.4`). Invalid values are dropped with a WARN log line instead of crashing the spawn.
 
-### Provider-Coverage
+### Provider coverage
 
 | Param | OpenAI | LM Studio | Anthropic | Gemini | Ollama / Ollama Cloud |
 |---|---|---|---|---|---|
 | `temperature` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `maxTokens` | ✓ | ✓ | ✓ (Pflicht, Default 4096) | ✓ (als `maxOutputTokens`) | ✓ (als `numPredict`) |
+| `maxTokens` | ✓ | ✓ | ✓ (required, default 4096) | ✓ (as `maxOutputTokens`) | ✓ (as `numPredict`) |
 | `topP` | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `topK` | ignoriert | ignoriert | ✓ | ✓ | ✓ |
+| `topK` | ignored | ignored | ✓ | ✓ | ✓ |
 | `stopSequences` | ✓ (`stop`) | ✓ (`stop`) | ✓ (`stop_sequences`) | ✓ | ✓ (`stop`) |
-| `seed` | ✓ (Integer-Cast) | ✓ (Integer-Cast) | ignoriert | ✓ (Integer-Cast) | ✓ (Integer-Cast) |
-| `frequencyPenalty` | ✓ | ✓ | ignoriert | ✓ | ignoriert |
-| `presencePenalty` | ✓ | ✓ | ignoriert | ✓ | ignoriert |
+| `seed` | ✓ (integer cast) | ✓ (integer cast) | ignored | ✓ (integer cast) | ✓ (integer cast) |
+| `frequencyPenalty` | ✓ | ✓ | ignored | ✓ | ignored |
+| `presencePenalty` | ✓ | ✓ | ignored | ✓ | ignored |
 
-**„Ignoriert"** heißt: der Wert wird auf der Java-Seite still verworfen, kein API-Call und kein Fehler. Recipe-Authoren können denselben YAML-Block über alle Provider deployen.
+**"Ignored"** means: the value is silently discarded on the Java side, no API call and no error. Recipe authors can deploy the same YAML block across all providers.
 
-`seed` ist überall `Long` im Recipe, wird aber bei OpenAI/Gemini/Ollama auf `Integer` gecastet (die nativen SDKs erwarten `int`-Range). Werte > 2^31 verlieren stillschweigend ihre oberen Bits — das ist hinnehmbar, weil Seeds Werte zur Reproduktion sind, nicht semantische Zahlen.
+`seed` is `Long` everywhere in the recipe, but is cast to `Integer` for OpenAI/Gemini/Ollama (the native SDKs expect the `int` range). Values > 2^31 silently lose their upper bits — acceptable, because seeds are values for reproduction, not semantic numbers.
 
-### Beispiel — deterministischer Worker
+### Example — deterministic worker
 
 ```yaml
 engine: ford
@@ -319,9 +319,9 @@ params:
   maxTokens: 2048
 ```
 
-Anthropic ignoriert `seed`, alle anderen Provider geben mit diesen Settings reproduzierbare Outputs.
+Anthropic ignores `seed`, all other providers give reproducible outputs with these settings.
 
-### Beispiel — kreatives Long-Form-Recipe (OpenAI/Gemini)
+### Example — creative long-form recipe (OpenAI/Gemini)
 
 ```yaml
 engine: arthur
@@ -333,60 +333,60 @@ params:
   presencePenalty: 0.2
 ```
 
-Auf Anthropic werden `frequencyPenalty`/`presencePenalty` ignoriert; das Recipe läuft, der Long-Form-Effekt fehlt nur auf Claude.
+On Anthropic `frequencyPenalty`/`presencePenalty` are ignored; the recipe runs, only the long-form effect is missing on Claude.
 
 ---
 
-## 6. Tool-Pool-Anpassung
+## 6. Tool pool adjustment
 
-Engines deklarieren über `allowedTools()` ihre Default-Tool-Whitelist. Recipes können diese justieren:
+Engines declare their default tool whitelist via `allowedTools()`. Recipes can adjust it:
 
 ```
 finalAllowed = (engine.allowedTools ∪ recipe.allowedToolsAdd) ∖ recipe.allowedToolsRemove
 ```
 
-Bei einer leeren Engine-Whitelist (= unrestricted, Ford-Default) wirkt das Add nicht (alles ist eh da), aber Remove erzeugt eine konkrete Whitelist aus „all minus removed". Das ist der Pfad, um z.B. einen Ford-Worker temporär ohne Shell-Tools zu starten.
+With an empty engine whitelist (= unrestricted, Ford default) the add has no effect (everything is there anyway), but remove produces a concrete whitelist of "all minus removed". This is the path to e.g. start a Ford worker temporarily without shell tools.
 
-### 6.1 Konvention: Engine-Base leer, Recipe ist Single Source of Truth
+### 6.1 Convention: engine base empty, recipe is the single source of truth
 
-Engines wie Arthur und Eddie deklarieren `allowedTools() = Set.of()` — keine hardcoded Java-Liste. Begründung:
+Engines such as Arthur and Eddie declare `allowedTools() = Set.of()` — no hardcoded Java list. Rationale:
 
-- **Keine doppelte Pflege.** Ein neues Tool im Brain wird automatisch von `dispatcher.resolveAll(ctx)` mitgenommen; die Engine muss nicht in Java aktualisiert werden.
-- **Single Source of Truth.** Das Recipe-YAML beschreibt vollständig, was die Engine sieht und wie sie's klassifiziert (`allowedToolsAdd / Remove / Defer`, plus Label-Selektoren wie `@write`, `@executive`).
-- **Klassifizierung über Labels, nicht Listen.** Ein Recipe sagt z.B. *"defer @write, @executive, @side-effect; remove @destructive — Bulk-Wipes wie doc_purge / kit_apply"*, statt 80 Tool-Namen einzeln aufzuzählen. Neue Tools landen sofort korrekt klassifiziert, wenn sie ihre Labels setzen.
+- **No double maintenance.** A new tool in the brain is automatically picked up by `dispatcher.resolveAll(ctx)`; the engine does not have to be updated in Java.
+- **Single source of truth.** The recipe YAML completely describes what the engine sees and how it classifies it (`allowedToolsAdd / Remove / Defer`, plus label selectors such as `@write`, `@executive`).
+- **Classification via labels, not lists.** A recipe says e.g. *"defer @write, @executive, @side-effect; remove @destructive — bulk wipes like doc_purge / kit_apply"*, instead of enumerating 80 tool names individually. New tools are classified correctly right away when they set their labels.
 
-Bei `base.isEmpty() && filter` expandiert `ContextToolsApi.classify` zur Laufzeit auf die vollständige Dispatcher-Pool und wendet die Recipe-Overlays an (siehe Java-Doku der Methode). Specialty-Engines (Marvin-Worker, Vogon-Strategy, Zaphod) dürfen weiterhin enge statische Listen führen — bei denen ist der enge Scope Feature, nicht Wartungslast.
+With `base.isEmpty() && filter`, `ContextToolsApi.classify` expands at runtime to the full dispatcher pool and applies the recipe overlays (see the Java doc of the method). Specialty engines (Marvin worker, Vogon strategy, Zaphod) may still keep narrow static lists — for them the narrow scope is a feature, not a maintenance burden.
 
-**Implikation für action-internal Tools.** Tools wie `project_create`, `project_chat_send`, die Engines nur via `invokeInternal` aus Action-Handlers rufen, sind im LLM-Catalog sichtbar (Recipe versteckt sie nicht). Das ist erlaubt — mit Auto-Activate-on-direct-call kann das LLM sie auch direkt rufen, der Action-Handler übersetzt dasselbe Vokabular (Endpoint-Einschränkung siehe server-tools.md §13: auf Endpoints mit eingeschränkter Tool-Call-Dekodierung schreibt der Prompt Activate-First vor, weil Direkt-Calls dort still fallen können). System-Prompt-Vorgaben (Arthur: *"DELEGATE statt process_spawn"*) lenken das Modell zum strukturierten Pfad, sind aber kein Zwang.
+**Implication for action-internal tools.** Tools such as `project_create`, `project_chat_send`, which engines call only via `invokeInternal` from action handlers, are visible in the LLM catalog (the recipe does not hide them). This is allowed — with auto-activate-on-direct-call the LLM can also call them directly, and the action handler translates the same vocabulary (endpoint restriction see server-tools.md §13: on endpoints with restricted tool-call decoding the prompt prescribes activate-first, because direct calls there can silently fall away). System prompt instructions (Arthur: *"DELEGATE instead of process_spawn"*) steer the model towards the structured path, but are not a constraint.
 
-### 6.2 Label-Selektoren über Client-Tools
+### 6.2 Label selectors over client tools
 
-Ein `@<label>`-Selektor löst gegen **zwei** Quellen auf:
+An `@<label>` selector resolves against **two** sources:
 
-1. **Server-Tools** — `ServerToolService.findByLabel` (tenant-/projekt-gescoped, siehe [server-tools.md](server-tools.md)).
-2. **Client-Tools der Session** — die Registrierung des verbundenen Clients (`ClientToolRegistry`). Foot pushed seine Labels auf `ToolSpec.labels`; ein MCP-Pack aus `foot-tools/*.json` (global und/oder projekt-lokal, siehe [foot-tool-packs.md](foot-tool-packs.md)) trägt die `labels:` aus der Pack-Datei plus automatisch `mcp`, `mcp:<pack>` und `side-effect`. Dasselbe gilt für die Desktop-App: deren Packs aus der `mcp.json` ([desktop-agent-tools](desktop-agent-tools.md) §12) registrieren dieselbe Label-Menge — ein `@browser`-Recipe greift foot- wie desktop-seitig unverändert.
+1. **Server tools** — `ServerToolService.findByLabel` (tenant/project-scoped, see [server-tools.md](server-tools.md)).
+2. **Client tools of the session** — the registration of the connected client (`ClientToolRegistry`). Foot pushes its labels onto `ToolSpec.labels`; an MCP pack from `foot-tools/*.json` (global and/or project-local, see [foot-tool-packs.md](foot-tool-packs.md)) carries the `labels:` from the pack file plus automatically `mcp`, `mcp:<pack>` and `side-effect`. The same applies to the desktop app: its packs from `mcp.json` ([desktop-agent-tools](desktop-agent-tools.md) §12) register the same label set — a `@browser` recipe works unchanged on the foot side as well as on the desktop side.
 
-Damit adressiert ein Recipe eine **Capability**, keine generierten Namen:
+A recipe thus addresses a **capability**, not generated names:
 
 ```yaml
 allowedToolsAdd:
-  - "@browser"        # → chrome__navigate_page, chrome__take_snapshot, … (29 Tools)
+  - "@browser"        # → chrome__navigate_page, chrome__take_snapshot, … (29 tools)
 ```
 
-Zwei Eigenschaften fallen aus dem Design und sind gewollt:
+Two properties fall out of the design and are intended:
 
-- **Nur per-Turn, nie am Spawn.** Der Spawn-Pfad (`applyDefaulting` → `allowedToolsOverride`) hat keinen Session-Scope, expandiert Client-Labels also zu nichts. Auflösung passiert bei **jedem Turn** in `toolFilterFor`. Ein `/tools reload` im Foot (anderes Pack-Set) wirkt dadurch sofort, ohne dass eine im Process eingefrorene Namensliste veraltet. Fehlt das Pack (Client disconnected, Pack deaktiviert), expandiert das Label wie jeder unaufgelöste Selektor zu leer.
-- **`add` erweitert den Dispatch-Pool.** Ein `allowedToolsAdd`-Eintrag, der ein Tool **außerhalb** von `base` benennt, wird von `ContextToolsApi.classify` in den Pool aufgenommen statt verworfen — sonst könnte ein per-Turn aufgelöstes Client-Tool die am Spawn eingefrorene Allow-Set nie erreichen. Namen, die schon in `base` liegen, behalten die alte Bedeutung („nach primary hochziehen"); neu aufgenommene behalten ihr **eigenes** `deferred()`-Flag. Ein Pack mit `defaultDeferred: true` ist damit über `tool_list` erreichbar, ohne 29 Schemas in jeden Turn zu legen. Role-Gate, Profile-Gate und `allowedToolsRemove` greifen unverändert auch auf neu aufgenommene Namen.
+- **Only per turn, never at spawn.** The spawn path (`applyDefaulting` → `allowedToolsOverride`) has no session scope and thus expands client labels to nothing. Resolution happens on **every turn** in `toolFilterFor`. A `/tools reload` in the foot (different pack set) therefore takes effect immediately, without a name list frozen in the process going stale. If the pack is missing (client disconnected, pack disabled), the label expands to empty like any unresolved selector.
+- **`add` extends the dispatch pool.** An `allowedToolsAdd` entry that names a tool **outside** `base` is taken into the pool by `ContextToolsApi.classify` instead of being discarded — otherwise a client tool resolved per turn could never reach the allow set frozen at spawn. Names already in `base` keep the old meaning ("raise to primary"); newly added ones keep their **own** `deferred()` flag. A pack with `defaultDeferred: true` is thus reachable via `tool_list` without putting 29 schemas into every turn. Role gate, profile gate and `allowedToolsRemove` apply unchanged to newly added names too.
 
 ---
 
-## 6a. Connection-Profile-Block
+## 6a. Connection-profile block
 
-Recipes können je Connection-Profile einen optionalen Override-Block tragen. Der Profile-Block adjustiert das Recipe für die konkrete Client-Klasse, ohne dass das Recipe pro Client dupliziert werden muss.
+Recipes can carry an optional override block per connection profile. The profile block adjusts the recipe for the concrete client class, without having to duplicate the recipe per client.
 
-**Profile-Wert kommt vom WebSocket-Handshake** als offener String (`?profile=…`, siehe [client-protokoll-erweiterbarkeit](client-protokoll-erweiterbarkeit.md) §2.1a). Profile-Block-Keys sind ebenfalls offene Strings — Tenants können eigene Profile (z.B. `ci-bot`, `kiosk`) per Recipe-Konfiguration einführen, ohne dass das Brain im Code geändert werden muss. Die kanonischen Werte (`foot`, `desktop`, `web`, `mobile`, `daemon`) sind in `de.mhus.vance.api.ws.Profiles` als String-Konstanten dokumentiert.
+**The profile value comes from the WebSocket handshake** as an open string (`?profile=…`, see [client-protokoll-erweiterbarkeit](client-protokoll-erweiterbarkeit.md) §2.1a). Profile block keys are open strings too — tenants can introduce their own profiles (e.g. `ci-bot`, `kiosk`) via recipe configuration without the brain having to be changed in code. The canonical values (`foot`, `desktop`, `web`, `mobile`, `daemon`) are documented as string constants in `de.mhus.vance.api.ws.Profiles`.
 
-**Motivation:** `foot` (Terminal-Client) bringt Filesystem- und Shell-Tools mit und der Worker soll sie aktiv nutzen; `web` läuft im Browser ohne lokale Tools — `client_*`-Tools müssen entfernt werden, sonst halluziniert der LLM Aufrufe die nichts tun; `desktop` ist die Facelift-Desktop-App (Electron): Web-UI-Oberfläche, aber mit Electron-Bridge lokale Capabilities — die Coding-Recipes armen dort dieselben `client_file_*`/`client_exec_*` wie am Foot ([desktop-agent-tools](desktop-agent-tools.md) §3); `mobile` will kürzere/billigere Sessions. Drei Recipes (`foot_arthur`, `web_arthur`, `mobile_arthur`) wären Wildwuchs auf Recipe-Ebene — der Profile-Block hält das in einem Recipe.
+**Motivation:** `foot` (terminal client) brings filesystem and shell tools and the worker should use them actively; `web` runs in the browser without local tools — `client_*` tools must be removed, otherwise the LLM hallucinates calls that do nothing; `desktop` is the facelift desktop app (Electron): web UI surface, but with the Electron bridge local capabilities — the coding recipes arm the same `client_file_*`/`client_exec_*` there as at the foot ([desktop-agent-tools](desktop-agent-tools.md) §3); `mobile` wants shorter/cheaper sessions. Three recipes (`foot_arthur`, `web_arthur`, `mobile_arthur`) would be sprawl at recipe level — the profile block keeps this in one recipe.
 
 ### Schema
 
@@ -397,7 +397,7 @@ arthur:
     You are Arthur, the coordinator...
   allowedToolsAdd: [...]                 # base
   params:
-    manualPaths: [docs/]                 # base — siehe §6b
+    manualPaths: [docs/]                 # base — see §6b
   profiles:
     foot:
       promptPrefixAppend: |
@@ -416,65 +416,65 @@ arthur:
         client_file_* / client_exec_* like at the CLI.
     mobile:
       allowedToolsRemove: [client_file_*, client_exec_*]
-      params: { maxIterations: 6 }       # mobile: kürzere Sessions
-    default:                             # Catch-all für unbekannte Profile-Werte
+      params: { maxIterations: 6 }       # mobile: shorter sessions
+    default:                             # catch-all for unknown profile values
       allowedToolsRemove: [client_file_*, client_exec_*]
       promptPrefixAppend: |
         Non-CLI client — workspace_* only.
-  protected: false                       # base-Sichtbarkeit (Such-/Spawn-Liste)
+  protected: false                       # base visibility (search/spawn list)
 ```
 
-### Block-Felder
+### Block fields
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `allowedToolsAdd` | `List<String>` | Zusätzlich zu `recipe.allowedToolsAdd` (gleiche `@`-Selektor-Syntax) |
-| `allowedToolsRemove` | `List<String>` | Zusätzlich zu `recipe.allowedToolsRemove` |
+| `allowedToolsAdd` | `List<String>` | In addition to `recipe.allowedToolsAdd` (same `@` selector syntax) |
+| `allowedToolsRemove` | `List<String>` | In addition to `recipe.allowedToolsRemove` |
 
-**Familien-Selektoren (`client_*`)** gelten in allen drei Sichtbarkeits-Listen
-(`allowedToolsAdd` / `allowedToolsDefer` / `allowedToolsRemove`, auf Recipe-Base
-**und** in Profile-/Mode-Blöcken): Ein Eintrag mit führendem `*` am Ende matcht
-per Präfix **alle** Tools der Familie — exakte Namen weiterhin zuerst. `*` kann
-in einem Tool-Namen nicht vorkommen, die Formen kollidieren also nie (dieselbe
-Regel wie bei `allowedToolsKeep`/`allowedToolsDropFirst` im Budget). Der Sinn:
-eine Familie, die wächst — etwa `client_*` um die Desktop-Agent-Tools — ist
-mit einem Eintrag vollständig behandelt, statt dass jedes neue Tool in jedem
-Recipe nachgetragen werden muss. Zusätzlich zu den `client_*`-Selektoren
-funktioniert dasselbe Muster für jede Namens-Familie (`doc_*`, `runner_exec_*`).
-Zwei Sonderfälle: Ein **Add**-Selektor kann erst per Turn expandieren
-(dispatch-Abhängig, Session-Tools inklusive) — beim Spawn wird er
-übersprungen; ein **Remove**-Selektor wirkt an beiden Stellen.
-| `promptPrefixAppend` | `String` (Pebble-Template) | Wird **nach** `recipe.promptPrefix` angehängt — additiv, nicht ersetzend. Auch hier ist Pebble erlaubt (z.B. `{% if profile == "foot" %}…{% endif %}`-Verzweigungen). Für `OVERWRITE`-Mode bleibt das Recipe der Master, der Profile-Append wird trotzdem angehängt (Profile-Append ist immer additiv) |
-| `params` | `Map<String, Object>` | Profile-spezifische Param-Defaults — werden zwischen Recipe-Defaults und Caller-Params gemerged. Häufig genutzt: `manualPaths` (siehe §6b), `maxIterations`, `model` |
+**Family selectors (`client_*`)** apply in all three visibility lists
+(`allowedToolsAdd` / `allowedToolsDefer` / `allowedToolsRemove`, on the recipe base
+**and** in profile/mode blocks): an entry with a trailing `*` matches
+**all** tools of the family by prefix — exact names still come first. `*` cannot
+occur in a tool name, so the forms never collide (the same
+rule as with `allowedToolsKeep`/`allowedToolsDropFirst` in the budget). The point:
+a family that grows — such as `client_*` with the desktop agent tools — is
+fully handled with one entry, instead of every new tool having to be added in every
+recipe. In addition to the `client_*` selectors, the same pattern
+works for any name family (`doc_*`, `runner_exec_*`).
+Two special cases: an **add** selector can only expand per turn
+(dispatch-dependent, session tools included) — at spawn it is
+skipped; a **remove** selector works in both places.
+| `promptPrefixAppend` | `String` (Pebble template) | Appended **after** `recipe.promptPrefix` — additive, not replacing. Pebble is allowed here too (e.g. `{% if profile == "foot" %}…{% endif %}` branches). For `OVERWRITE` mode the recipe stays the master, the profile append is appended anyway (the profile append is always additive) |
+| `params` | `Map<String, Object>` | Profile-specific param defaults — merged between recipe defaults and caller params. Commonly used: `manualPaths` (see §6b), `maxIterations`, `model` |
 
-### Profile-Block-Lookup mit Fallback
+### Profile block lookup with fallback
 
-Der Resolver wählt den effektiven Profile-Block entlang einer Cascade:
+The resolver selects the effective profile block along a cascade:
 
 ```
 profileBlock(connectionProfile) :=
   1. recipe.profiles.get(connectionProfile)         → exact match wins
-  2. recipe.profiles.get("default")                 → catch-all-Block, falls definiert
-  3. ∅                                              → Recipe-Base ohne Profile-Overlay
+  2. recipe.profiles.get("default")                 → catch-all block, if defined
+  3. ∅                                              → recipe base without profile overlay
 ```
 
-Damit greift der Fallback in zwei Fällen:
-1. **Profile nicht angegeben** — Wire-Default `web` (siehe Erweiterbarkeits-Spec §2.1a) durchläuft denselben Lookup; ohne `profiles.web`-Block landet man bei `profiles.default` oder Recipe-Base.
-2. **Profile angegeben, aber kein Block konfiguriert** — z.B. ein Tenant-Custom-Profil `ci-bot`, für das das Recipe noch keinen expliziten Block hat: greift `profiles.default`.
+The fallback thus applies in two cases:
+1. **Profile not given** — the wire default `web` (see extensibility spec §2.1a) goes through the same lookup; without a `profiles.web` block you land at `profiles.default` or the recipe base.
+2. **Profile given, but no block configured** — e.g. a tenant custom profile `ci-bot` for which the recipe has no explicit block yet: `profiles.default` applies.
 
-`profiles.default` ist der einzige Profile-Key mit reservierter Semantik (Catch-all). Alle anderen Keys sind frei wählbar.
+`profiles.default` is the only profile key with reserved semantics (catch-all). All other keys are freely selectable.
 
-### Recipe-Sichtbarkeit
+### Recipe visibility
 
-Auf Recipe-Top-Level, nicht im Profile-Block:
+On the recipe top level, not in the profile block:
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `protected` | `boolean` | Bei `true`: Recipe nur als Login-/Bootstrap-Recipe wählbar, nicht in der Such-/Spawn-Liste sichtbar (für Default-Engines wie `arthur`, die nicht versehentlich als Worker-Recipe gewählt werden sollen) |
+| `protected` | `boolean` | If `true`: the recipe is selectable only as a login/bootstrap recipe, not visible in the search/spawn list (for default engines such as `arthur`, which should not be chosen by accident as a worker recipe) |
 
-Eine Profile-spezifische Sichtbarkeit (`visibleTo: [foot, web]`) ist nicht im Schema — wer ein Recipe für ein Profil verbergen will, lässt einfach den Profile-Block weg und nutzt den `default`-Fallback, oder das Recipe ist generell `protected`.
+A profile-specific visibility (`visibleTo: [foot, web]`) is not in the schema — whoever wants to hide a recipe for a profile simply omits the profile block and uses the `default` fallback, or the recipe is generally `protected`.
 
-### Merge-Semantik
+### Merge semantics
 
 ```
 effectiveTools     = (engine.allowed
@@ -484,68 +484,68 @@ effectiveTools     = (engine.allowed
                         ∪ profile.allowedToolsRemove)
 
 effectivePrompt    = render(recipe.promptPrefix, ctx + {profileAppend: rendered(profile.promptPrefixAppend)})
-                     // Wenn das Template {{ profileAppend }} nicht referenziert UND
-                     // profile.promptPrefixAppend non-blank ist, klebt der Renderer
-                     // den gerenderten Append automatisch ans Ende (Auto-Append-
-                     // Fallback). Siehe planning/archive/prompt-inlining.md §3.
+                     // If the template does not reference {{ profileAppend }} AND
+                     // profile.promptPrefixAppend is non-blank, the renderer glues
+                     // the rendered append to the end automatically (auto-append
+                     // fallback). See planning/archive/prompt-inlining.md §3.
 
 effectiveParams    = recipe.params ⊕ profile.params ⊕ caller.params   // last wins
 ```
 
-Bei `recipe.locked == true` werden Caller-Params ignoriert (siehe §4) — Profile-Params **werden weiter angewandt**, da sie Recipe-Author-Intent sind, nicht Caller-Override.
+With `recipe.locked == true` caller params are ignored (see §4) — profile params **are still applied**, since they are recipe-author intent, not a caller override.
 
 ### Daemon
 
-`daemon` ist als kanonischer Profile-Wert für `vance-foot -d` reserviert (geplant), hat aber im aktuellen Resolver keinen Sondereffekt — fließt durch dieselbe Block-Lookup-Cascade wie jedes andere Profil. Wenn Daemon-Mode implementiert wird, wandert die Sonderbehandlung in den Connect-Handler im Brain (kein Chat-Bootstrap, statt dessen `DaemonRegistry`-Eintrag), nicht in das Recipe-Schema.
+`daemon` is reserved as the canonical profile value for `vance-foot -d` (planned), but has no special effect in the current resolver — it flows through the same block lookup cascade as any other profile. When daemon mode is implemented, the special handling moves into the connect handler in the brain (no chat bootstrap, instead a `DaemonRegistry` entry), not into the recipe schema.
 
 ---
 
-## 6b. Manuals — recipe-konfigurierbare How-To-Doku
+## 6b. Manuals — recipe-configurable how-to docs
 
-`manual_list` und `manual_read` sind die generischen Doku-Tools: sie lesen eine Ordner-Liste aus `params.manualPaths` und unionen die gefundenen Markdown-Dateien.
+`manual_list` and `manual_read` are the generic documentation tools: they read a folder list from `params.manualPaths` and union the markdown files found.
 
 ```yaml
 params:
   manualPaths:
-    - manuals/                # generelle Manuals
-    - eddie/manuals/          # engine-spezifisch (Eddie-Hub)
+    - manuals/                # general manuals
+    - eddie/manuals/          # engine-specific (Eddie hub)
 profiles:
   web:
     params:
-      manualPaths:         # web-Profile zeigt zusätzlich web-spezifische Manuals
+      manualPaths:         # the web profile additionally shows web-specific manuals
         - manuals/
         - manuals/web/
         - eddie/manuals/
 ```
 
-### Auflösung
+### Resolution
 
-Pro Pfad in `manualPaths`:
+For each path in `manualPaths`:
 
 ```
 DocumentService.listByPrefixCascade(tenantId, projectId, "<folder>/")
 ```
 
-— läuft also durch project → `_tenant` → classpath:vance-defaults/. Dann werden die Treffer aller Pfade in **Recipe-Reihenfolge** gemerged: erster Treffer pro `<name>` gewinnt. Damit kann ein engine-spezifischer Pfad einen gleich-benannten general-Pfad-Treffer überschreiben (Spezifika-Reihenfolge: spezifisch zuerst).
+— thus running through project → `_tenant` → classpath:vance-defaults/. Then the hits of all paths are merged in **recipe order**: the first hit per `<name>` wins. This lets an engine-specific path override a same-named hit from the general path (specificity order: specific first).
 
-`manual_read(name)` walkt dieselbe Pfad-Liste, holt sich das erste `<folder>/<name>.md`, das die Cascade liefert.
+`manual_read(name)` walks the same path list and takes the first `<folder>/<name>.md` the cascade delivers.
 
-### Abgrenzung zu anderen Doc-Quellen
+### Distinction from other doc sources
 
-| Tool | Was | Wo konfiguriert |
+| Tool | What | Where configured |
 |---|---|---|
-| `manual_list` / `manual_read` | Kuratierte How-To-Doku (Markdown-Files) | Recipe `params.manualPaths` |
-| `workspace_*` | Project-eigene Files (vom User hochgeladen / vom Worker erzeugt) | Storage-Backend pro Project |
-| `client_file_*` | Lokales FS auf dem Foot-Client | Foot-Process |
-| Server-Tool `doc_lookup` | Einzelnes pinned Dokument als eigenes Tool | `ServerToolDocument` mit Type `doc_lookup` |
+| `manual_list` / `manual_read` | Curated how-to docs (markdown files) | Recipe `params.manualPaths` |
+| `workspace_*` | The project's own files (uploaded by the user / produced by the worker) | Storage backend per project |
+| `client_file_*` | Local FS on the foot client | Foot process |
+| Server tool `doc_lookup` | A single pinned document as its own tool | `ServerToolDocument` with type `doc_lookup` |
 
-`manual_*` ersetzt die alten engine-spezifischen `docs_*` und `eddie_docs_*`-Tools — eine Implementation, mehrere Pfade, recipe-konfiguriert.
+`manual_*` replaces the old engine-specific `docs_*` and `eddie_docs_*` tools — one implementation, several paths, recipe-configured.
 
 ---
 
-## 6c. Skill-Integration
+## 6c. Skill integration
 
-Recipes steuern Skills auf zwei Achsen — *welche Skills sind ab Spawn aktiv* und *welche Skills dürfen überhaupt aktiv werden*. Beide Felder sind optional und unabhängig voneinander einsetzbar. Skills selbst sind in [skills.md](skills.md) beschrieben — Recipes legen nur fest, welcher Subset ihrer Spawn-Bubble in Frage kommt.
+Recipes control skills along two axes — *which skills are active from spawn* and *which skills may become active at all*. Both fields are optional and can be used independently of each other. Skills themselves are described in [skills.md](skills.md) — recipes only determine which subset of their spawn bubble comes into question.
 
 ### Schema
 
@@ -553,8 +553,8 @@ Recipes steuern Skills auf zwei Achsen — *welche Skills sind ab Spawn aktiv* u
 analyze:
   engine: ford
   defaultActiveSkills:
-    - naming-conventions          # ab Spawn sticky aktiv
-  allowedSkills:                  # Whitelist
+    - naming-conventions          # sticky active from spawn
+  allowedSkills:                  # whitelist
     - naming-conventions
     - code-review
     - typescript-style
@@ -562,96 +562,96 @@ analyze:
 
 ### `defaultActiveSkills`
 
-Liste von Skill-Namen, die beim Spawn als sticky aktive Skills auf den frischen Process geschrieben werden. Jeder Eintrag wird zu einem `ActiveSkillRefEmbedded` mit:
-- `fromRecipe: true` — der `/skill clear`-Pfad respektiert das (recipe-bound Skills lassen sich nicht clearen, sofern die Recipe locked ist; siehe `skills.md` §7a)
-- `oneShot: false` — sticky, läuft bis Session-Ende
-- `resolvedFromScope: RESOURCE` als safe Default; Engines re-resolven beim Turn
+List of skill names written onto the fresh process as sticky active skills at spawn. Each entry becomes an `ActiveSkillRefEmbedded` with:
+- `fromRecipe: true` — the `/skill clear` path respects this (recipe-bound skills cannot be cleared if the recipe is locked; see `skills.md` §7a)
+- `oneShot: false` — sticky, runs until the end of the session
+- `resolvedFromScope: RESOURCE` as a safe default; engines re-resolve on the turn
 
-Einträge sind **exakte** Skill-Namen — Aktivierung ist immer eine benannte Entscheidung. Ein `@label`- oder `!`-Selektor ist hier ein Parse-Fehler; Selektoren entscheiden nur, welche Skills relevant sind (`relevantSkills`).
+Entries are **exact** skill names — activation is always a named decision. An `@label` or `!` selector is a parse error here; selectors only decide which skills are relevant (`relevantSkills`).
 
-Wenn die Recipe-Cascade die genannten Skill-Namen zur Spawn-Zeit nicht findet, wird der Eintrag still mitgezogen — Engines (`Ford.resolveActiveSkills`) verwerfen ihn dann beim nächsten Turn mit einem Warn-Log. Recipe-Autor kann durch einen Spawn-Smoke-Test verifizieren.
+If the recipe cascade does not find the named skill names at spawn time, the entry is silently carried along — engines (`Ford.resolveActiveSkills`) then discard it on the next turn with a warn log. The recipe author can verify this with a spawn smoke test.
 
-### `relevantSkills` — welche Skills hier Sinn ergeben
+### `relevantSkills` — which skills make sense here
 
-Liste von exakten Skill-Namen, `@label`-Gruppen-Selektoren und `!`-Ausschlüssen beider Formen (Details [skills.md](skills.md) §7e). Das Recipe sagt, welche Skills für es **Sinn ergeben**; die Skill sagt per `activation:`, auf welcher Stufe sie dann erscheint (`manual` / `trigger` = Wort-Aktivierung / `agent` = Liste „Available skills“ für das Modell, [skills.md](skills.md) §4g). Was nicht ausgewählt ist, ist auf Prozessen dieses Recipes `hidden`: im Skill-Panel eingeklappt, kein Trigger, nicht in der Liste — bewusst aktivierbar bleibt es trotzdem. **Nichts wird aktiviert.**
+List of exact skill names, `@label` group selectors and `!` exclusions of both forms (details [skills.md](skills.md) §7e). The recipe says which skills **make sense** for it; the skill says via `activation:` at which level it then appears (`manual` / `trigger` = word activation / `agent` = "Available skills" list for the model, [skills.md](skills.md) §4g). What is not selected is `hidden` on processes of this recipe: collapsed in the skill panel, no trigger, not in the list — it can still be activated deliberately. **Nothing is activated.**
 
 ```yaml
-relevantSkills: ["!@coding"]   # Chat: alles außer der Coding-Gruppe
-relevantSkills: ["@coding", "@design"]  # Coding-Worker: Coding + Design (Designer-Web-Dateien)
+relevantSkills: ["!@coding"]   # chat: everything except the coding group
+relevantSkills: ["@coding", "@design"]  # coding worker: coding + design (designer web files)
 ```
 
-| Wert | Wirkung |
+| Value | Effect |
 |---|---|
-| Feld nicht gesetzt | alles relevant (abwärtskompatibel) |
-| nur `!`-Ausschlüsse | alles außer den Ausgeschlossenen |
-| mit Einschließungen | nur die Eingeschlossenen, abzüglich Ausschlüsse |
-| `[]` | nichts relevant |
+| Field not set | everything relevant (backwards compatible) |
+| only `!` exclusions | everything except the excluded |
+| with inclusions | only the included, minus exclusions |
+| `[]` | nothing relevant |
 
-Ausgewertet wird pro Turn gegen den Prozess-Scope — neu getaggte Skills und Recipe-Edits wirken ohne Respawn, und jeder Worker bekommt die Relevanz seines eigenen Recipes. Der `RecipeLoader` prüft nur die Form (`@`, `!`, `!@` ohne Inhalt = Parse-Fehler). Das frühere Feld `advertisedSkills` ist ein Load-Fehler mit Hinweis auf `relevantSkills`.
+It is evaluated per turn against the process scope — newly tagged skills and recipe edits take effect without a respawn, and every worker gets the relevance of its own recipe. The `RecipeLoader` checks only the form (`@`, `!`, `!@` without content = parse error). The former field `advertisedSkills` is a load error with a pointer to `relevantSkills`.
 
-### `allowedSkills` — Whitelist
+### `allowedSkills` — whitelist
 
-| Wert | Wirkung |
+| Value | Effect |
 |---|---|
-| Feld nicht gesetzt / `null` | Keine Beschränkung — heutiges Verhalten. Trigger-Match, Default-Active und `/skill <x>` arbeiten gegen den vollen Skill-Cascade-Sichtbereich |
-| Liste mit Einträgen | Whitelist. Trigger-Match-Iteration filtert auf diese Namen; `/skill <x>` mit nicht-gelistetem Skill schlägt fehl mit `SkillNotAllowedByRecipeException` ("Skill 'foo' is not allowed by recipe 'analyze'") |
-| Leere Liste `[]` | Hard Lockdown — kein Skill kann je aktiv werden. Auch `defaultActiveSkills` muss dann leer sein, sonst Recipe-Parse-Fehler |
+| Field not set / `null` | No restriction — today's behavior. Trigger match, default-active and `/skill <x>` work against the full skill cascade visibility |
+| List with entries | Whitelist. Trigger-match iteration filters to these names; `/skill <x>` with a non-listed skill fails with `SkillNotAllowedByRecipeException` ("Skill 'foo' is not allowed by recipe 'analyze'") |
+| Empty list `[]` | Hard lockdown — no skill can ever become active. `defaultActiveSkills` must then be empty too, otherwise recipe parse error |
 
-**Validation beim Recipe-Parse:** wenn `allowedSkills` gesetzt ist, muss `defaultActiveSkills ⊆ allowedSkills`. Sonst wirft `RecipeLoader.parse` `IllegalStateException`.
+**Validation at recipe parse:** if `allowedSkills` is set, `defaultActiveSkills ⊆ allowedSkills` must hold. Otherwise `RecipeLoader.parse` throws `IllegalStateException`.
 
-### Snapshot-Persistenz
+### Snapshot persistence
 
-Beim Spawn wird `allowedSkills` als `Set<String>` ins `ThinkProcessDocument.allowedSkillsOverride` geschrieben — Snapshot, gleiches Pattern wie `allowedToolsOverride`. Wenn das Recipe später editiert oder gelöscht wird, ändert sich am laufenden Process nichts. Die `defaultActiveSkills`-Einträge wandern direkt in `process.activeSkills` und unterliegen ab da der normalen Skill-Lifecycle-Logik.
+At spawn, `allowedSkills` is written as a `Set<String>` into `ThinkProcessDocument.allowedSkillsOverride` — a snapshot, same pattern as `allowedToolsOverride`. If the recipe is edited or deleted later, nothing changes on the running process. The `defaultActiveSkills` entries move directly into `process.activeSkills` and are subject to the normal skill lifecycle logic from then on.
 
-### Verhältnis zu Recipe-Lock
+### Relation to recipe lock
 
-`recipe.locked == true` schützt `engineParams` vor Caller-Overrides. Auf Skill-Ebene wirkt das anders: `defaultActiveSkills` werden so oder so geschrieben (Recipe-Author-Intent), und `allowedSkills` ist eine Spawn-Time-Snapshot-Decision — nach dem Spawn gibt's keinen "Caller", sondern nur User-Eingaben (`/skill`). Hier gilt: User darf Recipe-skills *nicht* clearen wenn Recipe locked ist, und neue Skills nur aus `allowedSkills` aktivieren. Beide Regeln sind in `SkillSteerProcessor` implementiert.
+`recipe.locked == true` protects `engineParams` from caller overrides. On the skill level this works differently: `defaultActiveSkills` are written either way (recipe-author intent), and `allowedSkills` is a spawn-time snapshot decision — after the spawn there is no "caller", only user input (`/skill`). The rule here: the user may *not* clear recipe skills if the recipe is locked, and may activate new skills only from `allowedSkills`. Both rules are implemented in `SkillSteerProcessor`.
 
-### Profile-Block-Override (nicht in v1)
+### Profile block override (not in v1)
 
-Profile-Blocks (`profiles.foot:`) können heute keine `allowedSkills` / `defaultActiveSkills` overriden. Use-Case dünn: Skills sind meistens client-agnostisch. Falls ein konkreter Bedarf auftaucht (z.B. ein client-spezifischer Style-Skill nur für `foot`), kann das Schema erweitert werden — bricht keine bestehende Konfiguration.
+Profile blocks (`profiles.foot:`) cannot override `allowedSkills` / `defaultActiveSkills` today. Thin use case: skills are mostly client-agnostic. If a concrete need arises (e.g. a client-specific style skill only for `foot`), the schema can be extended — this breaks no existing configuration.
 
 ---
 
-## 6d. Completion-Guard-Block (`guard:`)
+## 6d. Completion guard block (`guard:`)
 
-Ein Recipe kann einen oder mehrere **Completion-Guards** als Spawn-Default mitgeben. Ein Guard ist ein **JS-Skript**, das an einem Yield-Punkt (Frankie-Stop, Arthur/Eddie-Reply→IDLE) läuft und entscheidet, ob die Engine ausliefert oder weiterarbeitet — über `vance.guard.continueWith(prompt)` injiziert es einen Follow-up in die eigene Queue, und die Engine läuft erneut.
+A recipe can ship one or more **completion guards** as a spawn default. A guard is a **JS script** that runs at a yield point (Frankie stop, Arthur/Eddie reply→IDLE) and decides whether the engine delivers or keeps working — via `vance.guard.continueWith(prompt)` it injects a follow-up into the own queue, and the engine runs again.
 
 ```yaml
 guard:
-  - script: _vance/guards/llm-judge.js   # Cascade-Pfad ODER inline scriptBody
+  - script: _vance/guards/llm-judge.js   # cascade path OR inline scriptBody
     params:                              # optional → vance.params.*
-      judge: "Ist damit eine Entwicklungsaufgabe fertiggestellt worden?"
-      prompt: "Wurde auch build gemacht und die Spezifikation aktualisiert?"
-    trigger: stop          # stop | terminate | both   (Default: stop)
+      judge: "Has a development task been completed with this?"
+      prompt: "Was the build also done and the specification updated?"
+    trigger: stop          # stop | terminate | both   (default: stop)
     maxRounds: 2
-    allowTools: false      # false: Supervisor-Surface; true: volle Process-Tools
+    allowTools: false      # false: supervisor surface; true: full process tools
 ```
 
-Genau **eines** von `script`/`scriptBody` ist Pflicht. Das bundled `_vance/guards/llm-judge.js` ist ein reusable „LLM-Judge + fester Prompt"-Guard, konfiguriert über `params: {judge, prompt}` — der 90%-Fall ohne JS-Schreiben. Der Recipe-Block ist der **Spawn-Default**; im Betrieb ist ein zusätzlicher Runtime-Guard über die [`guard`-Command-Familie](engine-commands.md) (`//guard script <path>`) additiv installierbar — typischerweise durch einen Skill mit `activate:`-Sequenz ([skills.md §2a](skills.md)). Mechanik (Skript-Lauf, `continueWith`, Round-Cap, Fail-open, loop/session-Scratch, Per-User-Turn-Reset) vollständig in [shooty.md](shooty.md).
+Exactly **one** of `script`/`scriptBody` is mandatory. The bundled `_vance/guards/llm-judge.js` is a reusable "LLM judge + fixed prompt" guard, configured via `params: {judge, prompt}` — the 90% case without writing JS. The recipe block is the **spawn default**; in operation an additional runtime guard can be installed additively via the [`guard` command family](engine-commands.md) (`//guard script <path>`) — typically by a skill with an `activate:` sequence ([skills.md §2a](skills.md)). Mechanics (script run, `continueWith`, round cap, fail-open, loop/session scratch, per-user-turn reset) are fully described in [shooty.md](shooty.md).
 
 ---
 
-## 6e. User-facing Recipe-Picker
+## 6e. User-facing recipe picker
 
-Die Web-UI öffnet beim Session-Start (`+`-Button im Picker) ein Modal mit auswählbaren Recipes. Welche Recipes dort erscheinen, steuert das `listed`-Flag aus §2 — keine Auto-Erfassung über die ganze Recipe-Liste, weil 90% der Recipes Helper / Validator / Light-LLM-Profile sind, die in einem User-Picker nichts verloren haben.
+At session start (`+` button in the picker) the web UI opens a modal with selectable recipes. Which recipes appear there is controlled by the `listed` flag from §2 — no auto-collection over the whole recipe list, because 90% of the recipes are helper / validator / light-LLM profiles that have no business in a user picker.
 
-**REST-Surface:**
+**REST surface:**
 
 ```
 GET /brain/{tenant}/projects/{project}/recipes/listed
   → 200 {
-       categories: [ { id, title? } ],   // Doc-Reihenfolge; title = Locale → Text
+       categories: [ { id, title? } ],   // doc order; title = locale → text
        recipes:   [ { name, title?, description?, category? } ]
      }
 ```
 
 - Permission: `Resource.Project(tenant, project)` READ
-- Cascade-Auflösung wie bei `recipe_list` (Project → `_vance` → Bundled), Merge per Recipe-Name
-- Filter: `listed == true && internal == false` **plus Projektart-Filter** (`projectKind`, §2): `system`-Recipes (Eddie) erscheinen nur in SYSTEM-Hub-Projekten, `normal` (Default) nur in regulären Projekten, `any` überall. Der Hub-Chat ist immer Eddie — ein Arthur-Eintrag im Hub-Picker wäre eine Auswahl, die `SessionChatBootstrapper` still ignoriert; ein Eddie-Eintrag im regulären Projekt würde eine Hub-Engine ohne Hub spawnen
-- Sortierung (serverseitig, `RecipeCategoriesService`): **(1)** Kategorie-Gruppe — dokumentierte Kategorien in Doc-Reihenfolge, dann undokumentierte Kategorien alphabetisch, Recipes ohne `category` zuletzt — **(2)** innerhalb `title || name`, case-insensitive. Die Liste bleibt flach; der Client gruppiert per Key nach Erstauftreten und vertraut der Server-Sortierung.
+- Cascade resolution as with `recipe_list` (project → `_vance` → bundled), merge per recipe name
+- Filter: `listed == true && internal == false` **plus project-kind filter** (`projectKind`, §2): `system` recipes (Eddie) appear only in SYSTEM hub projects, `normal` (default) only in regular projects, `any` everywhere. The hub chat is always Eddie — an Arthur entry in the hub picker would be a choice that `SessionChatBootstrapper` silently ignores; an Eddie entry in a regular project would spawn a hub engine without a hub
+- Sorting (server-side, `RecipeCategoriesService`): **(1)** category group — documented categories in doc order, then undocumented categories alphabetically, recipes without `category` last — **(2)** within it `title || name`, case-insensitive. The list stays flat; the client groups by key by first occurrence and trusts the server sorting.
 
-**Kategorien-Dokument `_vance/config/recipe_categories.yaml`:**
+**Categories document `_vance/config/recipe_categories.yaml`:**
 
 ```yaml
 categories:
@@ -661,47 +661,48 @@ categories:
       de: Programmierung
 ```
 
-Das Dokument ist eine **Sortier-Hilfe, kein Registry** — bewusst weich:
+The document is a **sorting aid, not a registry** — deliberately soft:
 
-- **Weder vollständig noch verpflichtend.** Kategorien, die es nicht nennt, erscheinen trotzdem (alphabetisch hinter den dokumentierten); ein fehlendes Dokument bedeutet alphabetische Gruppenordnung ohne Labels; Recipes ohne `category` bilden die letzte „Weitere"-Gruppe.
-- **Fail-open.** Ein malformedes Dokument (falscher Typ, fehlende/leere `id`, doppelte `id`, leere Title-Einträge) wird mit WARN geloggt und ignoriert — der Picker zeigt dann den No-Document-Fallback, blockiert aber den Session-Start nie.
-- **Locale-Map, keine Locale-Auflösung im Server.** `title` ist eine offene Sprache→Text-Map; der Server reicht sie durch, der Client löst auf: exakte UI-Locale → Basis-Sprache (`de-CH` → `de`) → `en` → humanisierte Id (`code-read` → `Code Read`). Tenant-Kategorien sind eine offene Vokabel, echte i18n ist dafür unmöglich — Humanize ist der einzige generische Fallback.
-- **Cascade wie Recipes:** Project → `_vance` → Bundled (`vance-brain`-Resource `vance-defaults/_vance/config/recipe_categories.yaml`), erstes-Treffer-gewinnt, kein Field-Merge — wer überschreibt, schreibt alle Felder neu.
-- **Kein Cache, kein Event-Listener:** das Dokument wird pro Picker-Request gelesen (Parse-on-every-read wie Recipes).
+- **Neither complete nor mandatory.** Categories it does not name appear anyway (alphabetically after the documented ones); a missing document means alphabetical group order without labels; recipes without `category` form the last "More" group.
+- **Fail-open.** A malformed document (wrong type, missing/empty `id`, duplicate `id`, empty title entries) is logged with WARN and ignored — the picker then shows the no-document fallback, but never blocks the session start.
+- **Locale map, no locale resolution on the server.** `title` is an open language→text map; the server passes it through, the client resolves: exact UI locale → base language (`de-CH` → `de`) → `en` → humanized id (`code-read` → `Code Read`). Tenant categories are an open vocabulary, real i18n is impossible for them — humanize is the only generic fallback.
+- **Cascade like recipes:** project → `_vance` → bundled (`vance-brain` resource `vance-defaults/_vance/config/recipe_categories.yaml`), first hit wins, no field merge — whoever overrides rewrites all fields.
+- **No cache, no event listener:** the document is read per picker request (parse on every read like recipes).
 
-**Client-Verhalten:**
+**Client behavior:**
 
-- Der Modal-Eintrag „Default" wird vom Client gerendert und sendet `chatRecipe: null` an `session-bootstrap` → Server-`RecipeResolver.applyDefaulting` greift wie bisher (`recipe → engine → default`). Dadurch reflektiert die „Default"-Auswahl automatisch jedes projekt-/tenant-weite Override des `default`-Recipes — kein eigener Sentinel nötig. „Default" steht ungruppiert über allen Kategorie-Gruppen.
-- Über der Liste steht ein schmales Suchfeld, das die Anzeige eingrenzt: case-insensitiver Substring-Filter über `title || name` und `description` (`filterListedRecipes`). Gefiltert wird vor der Gruppierung — Gruppen ohne Treffer verschwinden, „Default" bleibt unabhängig vom Filter stehbar. Der Filter wird bei jedem Öffnen des Modals zurückgesetzt.
-- Der bundled `default.yaml` ist deshalb **nicht** mit `listed: true` markiert; sonst gäbe es doppelte „Default"-Einträge.
-- Foot hat denselben Picker als UI-Command: `/ui-new` (Fullscreen-Lanterna, Suchfeld, Default + Kategorie-Gruppen, Enter startet, Esc bricht ab) — es ruft denselben REST-Endpoint und startet den Pick per `session-bootstrap` mit `chatRecipe`. `/new [recipe]` ist der Text-Gegenstück ohne Dialog. Explizite Namen bleiben überall frei: `--recipe`, `/session-bootstrap` und Spawn-Tools akzeptieren weiterhin **alle** Recipes, nicht nur gelistete — `listed`/`category` steuern nur die Discovery-Picker.
-**Bundled Defaults mit `listed: true`** (mit Kategorie): `arthur`, `eddie`, `discuss` (*chat*); `trillian-adam`, `trillian-void` (*agents*); `coding`, `benjy-coding`, `code-read`, `app-builder` (*coding*, App-Builder aus dem Bistromath-Addon); `web-research`, `analyze`, `quick-lookup` (*research*); `ford`, `frankie`, `benjy`, `marvin`, `creator` (*workers*). Davon trägt nur `eddie` **`projectKind: system`** — sie erscheint ausschließlich im Hub-Picker (`_user_*`, `_tenant`), alle anderen nur in regulären Projekten. **`surface: expert`** tragen davon `arthur`, alle `trillian-*`, `council-chat`, `app-builder`, `benjy`, `benjy-research`, alle *workers* sowie alle *experimental* (`nutrimat-*`); auf der Standard-Oberfläche bleiben `eddie`, `discuss`, `coding`, `code-read`, `benjy-coding`, `philosophical-council` und die *research*-Recipes `web-research`, `analyze`, `quick-lookup`. Tenant- und Project-Layer können beliebige weitere Recipes opt-in markieren oder Bundled-Einträge mit einem Override-File ohne `listed: true` aus dem Picker entfernen.
+- The modal entry "Default" is rendered by the client and sends `chatRecipe: null` to `session-bootstrap` → the server `RecipeResolver.applyDefaulting` takes effect as before (`recipe → engine → default`). As a result the "Default" selection automatically reflects every project/tenant-wide override of the `default` recipe — no separate sentinel needed. "Default" stands ungrouped above all category groups.
+- Above the list is a narrow search field that narrows the display: case-insensitive substring filter over `title || name` and `description` (`filterListedRecipes`). Filtering happens before grouping — groups without hits disappear, "Default" stays selectable regardless of the filter. The filter is reset every time the modal opens.
+- The bundled `default.yaml` is therefore **not** marked `listed: true`; otherwise there would be duplicate "Default" entries.
+- Foot has the same picker as a UI command: `/ui-new` (fullscreen Lanterna, search field, default + category groups, Enter starts, Esc aborts) — it calls the same REST endpoint and starts the pick via `session-bootstrap` with `chatRecipe`. `/new [recipe]` is the text counterpart without a dialog. Explicit names stay free everywhere: `--recipe`, `/session-bootstrap` and spawn tools still accept **all** recipes, not only listed ones — `listed`/`category` control only the discovery pickers.
+
+**Bundled defaults with `listed: true`** (with category): `arthur`, `eddie`, `discuss` (*chat*); `trillian-adam`, `trillian-void` (*agents*); `coding`, `benjy-coding`, `code-read`, `app-builder` (*coding*, app builder from the Bistromath addon); `web-research`, `analyze`, `quick-lookup` (*research*); `ford`, `frankie`, `benjy`, `marvin`, `creator` (*workers*). Of these only `eddie` carries **`projectKind: system`** — it appears exclusively in the hub picker (`_user_*`, `_tenant`), all others only in regular projects. **`surface: expert`** is carried by `arthur`, all `trillian-*`, `council-chat`, `app-builder`, `benjy`, `benjy-research`, all *workers* as well as all *experimental* (`nutrimat-*`); on the standard surface `eddie`, `discuss`, `coding`, `code-read`, `benjy-coding`, `philosophical-council` and the *research* recipes `web-research`, `analyze`, `quick-lookup` remain. Tenant and project layers can opt-in mark any further recipes or remove bundled entries from the picker with an override file without `listed: true`.
 
 ---
 
-## 7. Felder am ThinkProcessDocument
+## 7. Fields on the ThinkProcessDocument
 
-Damit Engines beim Turn die Recipe-abgeleiteten Werte sehen, bekommen sie auf den Process projiziert:
+So that engines see the recipe-derived values on the turn, they are projected onto the process:
 
-| Feld | Quelle |
+| Field | Source |
 |---|---|
-| `recipeName` | für Audit/UI — nicht für Engine-Logik |
-| `connectionProfile` | aktiver Profile-Wert beim Spawn (`foot`/`web`/`mobile`) — für Audit, falls man später nachvollziehen will, unter welchem Profil ein Process erzeugt wurde |
-| `activeSkills` | beim Spawn aus Recipe-`defaultActiveSkills` geseedet (jeder Eintrag mit `fromRecipe=true`, sticky). Danach normaler Skill-Lifecycle |
-| `allowedSkillsOverride` | Snapshot von Recipe-`allowedSkills` als `Set<String>?`. `null` = keine Beschränkung; nicht-null = Whitelist gegen die Trigger-Match und `/skill` validieren. Spiegel zu `allowedToolsOverride` |
-| `engineParams` | gefüllt mit `effectiveParams` (Recipe-Defaults + Profile-Defaults + Caller-Merge) |
-| `promptOverride` | Recipe-`promptPrefix` + Profile-`promptPrefixAppend` als unrendered Pebble-Template (Render erfolgt pro Turn mit aktuellem Tier/Mode/Profile-Kontext) |
+| `recipeName` | for audit/UI — not for engine logic |
+| `connectionProfile` | active profile value at spawn (`foot`/`web`/`mobile`) — for audit, in case one later wants to trace under which profile a process was created |
+| `activeSkills` | seeded at spawn from recipe `defaultActiveSkills` (each entry with `fromRecipe=true`, sticky). Afterwards normal skill lifecycle |
+| `allowedSkillsOverride` | Snapshot of recipe `allowedSkills` as `Set<String>?`. `null` = no restriction; non-null = whitelist against which trigger match and `/skill` validate. Mirror of `allowedToolsOverride` |
+| `engineParams` | filled with `effectiveParams` (recipe defaults + profile defaults + caller merge) |
+| `promptOverride` | Recipe `promptPrefix` + profile `promptPrefixAppend` as an unrendered Pebble template (rendering happens per turn with the current tier/mode/profile context) |
 | `promptMode` | `APPEND` / `OVERWRITE` |
-| `dataRelayCorrectionOverride` | Recipe-`dataRelayCorrection`, falls gesetzt |
-| `allowedToolsOverride` | `effectiveAllowed`, falls != Engine-Default |
+| `dataRelayCorrectionOverride` | Recipe `dataRelayCorrection`, if set |
+| `allowedToolsOverride` | `effectiveAllowed`, if != engine default |
 
-Das Recipe ist nach dem Spawn nicht mehr referenziert — der Process trägt seine effektive Konfiguration selbst. So überleben Processes, wenn das ursprüngliche Recipe später gelöscht oder editiert wird.
+After the spawn the recipe is no longer referenced — the process carries its effective configuration itself. This way processes survive if the original recipe is later deleted or edited.
 
 ---
 
-## 8. Discovery — wie Arthur Recipes findet
+## 8. Discovery — how Arthur finds recipes
 
-**Statisch im Prompt:** Beim Boot des Arthur-System-Prompts wird ein Abschnitt eingehängt:
+**Statically in the prompt:** when the Arthur system prompt boots, a section is hooked in:
 
 ```
 ## Available worker recipes
@@ -714,9 +715,9 @@ Das Recipe ist nach dem Spawn nicht mehr referenziert — der Process trägt sei
 - `code-read` — Reads codebases, summarises structure, finds references.
 ```
 
-Die statische Liste enthält genau die **bundled** Recipes (aus YAML). Tenant- und Project-Recipes sind dort nicht eingebettet — sie müssen über das Tool entdeckt werden (siehe unten). Vorteil: Bundled-Defaults sind dem LLM ohne extra Round-Trip bekannt; die Liste ändert sich nur bei Brain-Restart.
+The static list contains exactly the **bundled** recipes (from YAML). Tenant and project recipes are not embedded there — they must be discovered via the tool (see below). Advantage: bundled defaults are known to the LLM without an extra round trip; the list changes only on a brain restart.
 
-**Dynamisch via Tool:** `recipe_list` (primary für Arthur) liefert den effektiven Catalog für die aktuelle Tenant/Project-Sicht — also bundled + tenant + project mit korrekter Override-Aufrechnung. Arthur ruft es bei Bedarf, wenn der eingebaute Default-Set nicht reicht.
+**Dynamically via tool:** `recipe_list` (primary for Arthur) returns the effective catalog for the current tenant/project view — i.e. bundled + tenant + project with correct override accounting. Arthur calls it when needed, if the built-in default set is not enough.
 
 Schema:
 
@@ -727,111 +728,111 @@ recipe_list() → {
 }
 ```
 
-Optionales `recipe_describe(name)` als Secondary-Tool — gibt das vollständige Recipe-Document zurück, falls Arthur die Default-Params/Prompt sehen will.
+An optional `recipe_describe(name)` as a secondary tool — returns the full recipe document, if Arthur wants to see the default params/prompt.
 
 ---
 
-## 9. Spawn-Cascade — `RecipeResolver.applyDefaulting`
+## 9. Spawn cascade — `RecipeResolver.applyDefaulting`
 
-Jeder Spawn-Pfad außerhalb der Engine-Internas geht durch eine zentrale Defaulting-Methode. Nach der Trigger-Pipeline-Konsolidierung läuft der eigentliche `create + start` durch genau **einen** Executor (`SpawnActionExecutor` über die `ActionExecutorRegistry`); die `ProcessCreateTool` / `ProcessRunTool` / `SessionBootstrapHandler` / `ScriptCortexController` sind dünne Caller, die eine `TriggerAction.Recipe` bauen und dispatchen. `SessionChatBootstrapper` ist die einzige Spawn-Stelle, die direkt `thinkProcessService.create` ruft — sie braucht sehr enge Lifecycle-Kontrolle (siehe [arthur-engine](arthur-engine.md)). Siehe [trigger-actions](trigger-actions.md) für das Pipeline-Vokabular.
+Every spawn path outside the engine internals goes through a central defaulting method. After the trigger-pipeline consolidation, the actual `create + start` runs through exactly **one** executor (`SpawnActionExecutor` via the `ActionExecutorRegistry`); `ProcessCreateTool` / `ProcessRunTool` / `SessionBootstrapHandler` / `ScriptCortexController` are thin callers that build a `TriggerAction.Recipe` and dispatch it. `SessionChatBootstrapper` is the only spawn site that calls `thinkProcessService.create` directly — it needs very tight lifecycle control (see [arthur-engine](arthur-engine.md)). See [trigger-actions](trigger-actions.md) for the pipeline vocabulary.
 
 ```
 applyDefaulting(tenantId, projectId, recipeName, engineName, callerParams) →
   recipeName != null         → apply(recipeName)
-                                (Fehler wenn Recipe unbekannt)
+                                (error if recipe unknown)
   recipeName == null,
   engineName == X            → if recipe X exists  → apply(X)
                                 else                → empty Optional
-                                (Caller fällt dann auf engine-direct zurück)
-  beide null                 → apply("default")
-                                (Fehler wenn `default`-Recipe fehlt — bundled, also immer da)
+                                (the caller then falls back to engine-direct)
+  both null                  → apply("default")
+                                (error if the `default` recipe is missing — bundled, so always there)
 ```
 
-Spawn-Beispiele:
+Spawn examples:
 
-| Aufruf | Verhalten |
+| Call | Behavior |
 |---|---|
-| `process_spawn(recipe="analyze", params={...})` | apply `analyze`, merge caller-params |
-| `process_spawn(engine="ford", params={...})` | apply Recipe `ford` (bundled) — gibt prompt + validator overrides; merge caller-params |
-| `process_spawn(engine="arthur")` | apply Recipe `arthur` |
-| `process_spawn(name="foo")` (weder engine noch recipe) | apply Recipe `default` (ford-basiert, generischer Prompt) |
-| `process_spawn(engine="custom-x")` (kein Recipe `custom-x`) | engine-direct fallback ohne Recipe-Override (Engine-Fallback-Prompt) |
-| `process_spawn(engine="ford", recipe="analyze", ...)` | Konflikt — `recipe` gewinnt, `engine`-Argument wird logged-and-ignored |
+| `process_spawn(recipe="analyze", params={...})` | apply `analyze`, merge caller params |
+| `process_spawn(engine="ford", params={...})` | apply recipe `ford` (bundled) — gives prompt + validator overrides; merge caller params |
+| `process_spawn(engine="arthur")` | apply recipe `arthur` |
+| `process_spawn(name="foo")` (neither engine nor recipe) | apply recipe `default` (ford-based, generic prompt) |
+| `process_spawn(engine="custom-x")` (no recipe `custom-x`) | engine-direct fallback without recipe override (engine fallback prompt) |
+| `process_spawn(engine="ford", recipe="analyze", ...)` | Conflict — `recipe` wins, the `engine` argument is logged and ignored |
 
-Arthur's System-Prompt empfiehlt Recipe-Pfad als Standard. Engine-direct ist Fallback für nicht-katalogisierte Custom-Engines.
+Arthur's system prompt recommends the recipe path as the standard. Engine-direct is a fallback for non-cataloged custom engines.
 
 ---
 
-## 10. Initiales Repertoire (bundled Resources)
+## 10. Initial repertoire (bundled resources)
 
-Aktuelle Lieferung als einzelne YAML-Dateien in `vance-brain/src/main/resources/vance-defaults/recipes/`. Drei Konventions-Recipes plus eine Reihe spezialisierter Worker:
+Current delivery as individual YAML files in `vance-brain/src/main/resources/vance-defaults/recipes/`. Three convention recipes plus a series of specialized workers:
 
-| Name | Engine | Rolle | Verwendung |
+| Name | Engine | Role | Usage |
 |---|---|---|---|
-| `default` | ford | Generalist-Fallback | Wird aufgerufen, wenn weder Recipe noch Engine gesetzt sind. Validation an, `default:analyze`-Modell |
-| `arthur` | arthur | Engine-Default für Arthur | Volles Arthur-System-Prompt (Coordinator-Rolle), Validator-Override für Intent-Without-Action. Auto-applied bei `engine="arthur"` ohne Recipe |
-| `ford` | ford | Engine-Default für Ford | Worker-Personality + beide Validator-Overrides. Auto-applied bei `engine="ford"` ohne Recipe |
-| `quick-lookup` | ford | Schneller One-Shot | Validation an, `default:fast` (SMALL-Modell), 3 Iterationen |
-| `analyze` | ford | Multi-Step-Analyse | Validation an, `default:analyze` (LARGE), 10 Iterationen, dedizierter Small-Variant-Prompt |
-| `web-research` | ford | Multi-Source Web-Recherche | `default:web`, 12 Iterationen |
-| `code-read` | ford | Read-only Codebase-Inspektion | `default:code`, removes write-tools (`client_file_write`, `client_file_edit`, `workspace_write`, `workspace_delete`) |
+| `default` | ford | Generalist fallback | Called when neither recipe nor engine is set. Validation on, `default:analyze` model |
+| `arthur` | arthur | Engine default for Arthur | Full Arthur system prompt (coordinator role), validator override for intent-without-action. Auto-applied for `engine="arthur"` without a recipe |
+| `ford` | ford | Engine default for Ford | Worker personality + both validator overrides. Auto-applied for `engine="ford"` without a recipe |
+| `quick-lookup` | ford | Quick one-shot | Validation on, `default:fast` (SMALL model), 3 iterations |
+| `analyze` | ford | Multi-step analysis | Validation on, `default:analyze` (LARGE), 10 iterations, dedicated small-variant prompt |
+| `web-research` | ford | Multi-source web research | `default:web`, 12 iterations |
+| `code-read` | ford | Read-only codebase inspection | `default:code`, removes write tools (`client_file_write`, `client_file_edit`, `workspace_write`, `workspace_delete`) |
 
-**Konvention:** Recipes mit dem Namen einer Engine (`arthur`, `ford`, später `deep-think`) sind ihre Default-Bundles und tragen die Source-of-Truth-Prompts. Spezialisierte Recipes (`analyze`, `code-read`, …) sitzen darauf — gleiche Engine, anderer Prompt-Prefix + andere Params.
+**Convention:** recipes named after an engine (`arthur`, `ford`, later `deep-think`) are its default bundles and carry the source-of-truth prompts. Specialized recipes (`analyze`, `code-read`, …) sit on top of them — same engine, different prompt prefix + different params.
 
-Mit Einführung von `deep-think` kommen z.B. `deep-think` (Engine-Default), `task-tree-plan`, `deep-analyze` dazu — auf der gleichen Recipe-Schiene, neue Engine darunter.
-
----
-
-## 11. Tenant- und Project-Customisation
-
-Recipes sind Documents — Editing läuft daher über den Document-Layer:
-
-- **Tenant-weiter Override:** Document mit Pfad `recipes/<name>.yaml` im `_tenant`-Project. Schlägt den Resource-Default ohne weitere Konfiguration.
-- **Project-Override:** Document mit Pfad `recipes/<name>.yaml` im jeweiligen User-Projekt. Schlägt `_tenant` und Resource.
-- **Rollback auf den Default:** Document löschen — der nächste Lookup fällt auf die nächst-äußere Cascade-Stufe zurück.
-
-Es gibt keinen dedizierten Recipe-REST-Controller mehr — der Document-Editor (CLI / Web-UI Document-Editor) reicht. Wer was darf, kommt aus dem Document-ACL-Modell, sobald das definiert ist.
+With the introduction of `deep-think`, e.g. `deep-think` (engine default), `task-tree-plan`, `deep-analyze` are added — on the same recipe track, a new engine underneath.
 
 ---
 
-## 11a. Model-Alias-Resolution
+## 11. Tenant and project customization
 
-Recipe-`params.model` referenziert idealerweise Aliase, nicht konkrete Provider-Modelle:
+Recipes are documents — editing therefore runs via the document layer:
+
+- **Tenant-wide override:** a document with the path `recipes/<name>.yaml` in the `_tenant` project. Beats the resource default without further configuration.
+- **Project override:** a document with the path `recipes/<name>.yaml` in the respective user project. Beats `_tenant` and resource.
+- **Rollback to the default:** delete the document — the next lookup falls back to the next outer cascade level.
+
+There is no dedicated recipe REST controller any more — the document editor (CLI / web UI document editor) suffices. Who may do what comes from the document ACL model, once that is defined.
+
+---
+
+## 11a. Model alias resolution
+
+Recipe `params.model` ideally references aliases, not concrete provider models:
 
 ```yaml
 params:
-  model: default:analyze    # Alias, wird via Settings aufgelöst
+  model: default:analyze    # alias, resolved via settings
 ```
 
-Auflösungsregeln (siehe `llm-resource-management.md` für Details):
+Resolution rules (see `llm-resource-management.md` for details):
 
 ```
 input := <prefix>:<rest>
 
   prefix ∈ registered providers (gemini, anthropic, …)
-    → direkt verwenden: (prefix, rest)
+    → use directly: (prefix, rest)
 
-  Setting `ai.alias.<prefix>.<rest>` gesetzt
-    → rekursiv mit dem aufgelösten Wert auflösen
+  setting `ai.alias.<prefix>.<rest>` set
+    → resolve recursively with the resolved value
 
-  prefix == "default" und kein Alias konfiguriert
-    → fall back zu (ai.default.provider, ai.default.model)
+  prefix == "default" and no alias configured
+    → fall back to (ai.default.provider, ai.default.model)
 
-  sonst
+  otherwise
     → UnknownModelException
 ```
 
-Damit:
-- Recipes laufen out-of-the-box auf jedem Tenant — egal ob er Gemini-, Anthropic- oder OpenAI-Keys hat. `default:fast`/`default:analyze`/`default:deep` müssen vom Tenant nur als Aliase konfiguriert werden (oder fallen still auf `ai.default.*` zurück).
-- Modelle gehen kommen ohne Recipe-Edit. `gpt-5` veröffentlicht? Tenant-Setting `ai.alias.default.deep = openai:gpt-5` setzen, fertig.
-- Direkt provider-konkrete Specs (`anthropic:claude-sonnet-4-5`) bleiben gültig — z.B. wenn ein Recipe-Author absichtlich an ein bestimmtes Modell binden will.
+Thus:
+- Recipes run out of the box on every tenant — no matter whether it has Gemini, Anthropic or OpenAI keys. `default:fast`/`default:analyze`/`default:deep` only have to be configured as aliases by the tenant (or silently fall back to `ai.default.*`).
+- Models come and go without a recipe edit. `gpt-5` released? Set the tenant setting `ai.alias.default.deep = openai:gpt-5`, done.
+- Directly provider-concrete specs (`anthropic:claude-sonnet-4-5`) remain valid — e.g. when a recipe author deliberately wants to bind to a specific model.
 
 ---
 
-## 12. Offene Punkte
+## 12. Open points
 
-- **Versionierung von Recipes**. Heute: Recipe ist mutable, Edits überschreiben in-place. Für Reproduzierbarkeit (welche Version eines Recipe lief am Tag X?) müsste das Recipe versioniert werden, mit Verweis vom Process auf die spezifische Version. Nicht v1, aber nicht durch das Schema verbaut.
-- **Recipe-Composition**. Können Recipes andere Recipes erweitern (`extends: analyze`)? Nicht v1 — bei Bedarf nachträglich.
-- **Schema-Validierung der `params`**. Heute frei `Map<String,Object>`. Wenn Engines ein typed `defaultSettings()`-Schema erhalten (siehe `think-engines.md` Punkt 4), kann der Recipe-Resolver gegen das Engine-Schema validieren, bevor er den Spawn auslöst.
-- **Recipe-Kosten-Modell**. Recipes könnten ein `costClass` (`cheap/normal/expensive`) tragen, das in das Quota-System (`llm-resource-management.md`) reinwirkt. Saubere Anbindung wäre, das Quota-System pro Recipe-Aufruf zu fragen, bevor der Spawn erlaubt wird.
-- **Recipe-Discovery aus einer Worker-Engine heraus**. Dürfen Worker (Ford, Deep-Think) selbst Recipes inspizieren oder Sub-Worker via Recipe spawnen? V1 nein — nur Arthur orchestriert; bei Mehrebenen-Orchestrierung (deep-think → sub-deep-think) muss das überdacht werden.
+- **Versioning of recipes**. Today: a recipe is mutable, edits overwrite in place. For reproducibility (which version of a recipe ran on day X?) the recipe would have to be versioned, with the process referencing the specific version. Not v1, but not blocked by the schema.
+- **Recipe composition**. Can recipes extend other recipes (`extends: analyze`)? Not v1 — retrofit if needed.
+- **Schema validation of `params`**. Today a free `Map<String,Object>`. If engines get a typed `defaultSettings()` schema (see `think-engines.md` point 4), the recipe resolver can validate against the engine schema before triggering the spawn.
+- **Recipe cost model**. Recipes could carry a `costClass` (`cheap/normal/expensive`) that feeds into the quota system (`llm-resource-management.md`). A clean connection would be to ask the quota system per recipe call before the spawn is allowed.
+- **Recipe discovery from a worker engine**. May workers (Ford, deep-think) inspect recipes themselves or spawn sub-workers via recipe? V1 no — only Arthur orchestrates; with multi-level orchestration (deep-think → sub-deep-think) this has to be reconsidered.

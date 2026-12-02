@@ -30,7 +30,7 @@ Wenn die Arbeit eine Fläche berührt, zuerst die Datei lesen:
 
 ## Grundregeln
 
-- Quellcode, Kommentare, Prompts, Manuals und das `README.md` in Englisch; sonstige Doku in Deutsch.
+- Quellcode, Kommentare, Prompts, Manuals, das `README.md` und die Specs unter `specification/` in Englisch; sonstige Doku in Deutsch.
 - Keine TODOs, keine toten Stubs, keine Hacks: typisierte Klassen, DTOs, Services mit klaren Zuständigkeiten.
 - Java 25, JSpecify (`@NullMarked` je Package, nur `@Nullable`), Lombok. Property-Namen in kebab-case.
 - Datenzugriff nur über den zuständigen Service.

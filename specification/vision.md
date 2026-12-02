@@ -1,51 +1,51 @@
-# Vancepire — Ziel und Aufbau
+# Vancepire — Goals and Structure
 
-## Wozu
+## Purpose
 
-Vancepire ist eine schlanke, eigenständige Open-Source-Variante (AGPL) von
-[Vancetope](https://github.com/mhus/vance) für die **Forschung an agentischen Loops**: Wie baut man Agenten am besten?
+Vancepire is a slim, independent open-source variant (AGPL) of
+[Vancetope](https://github.com/mhus/vance) for **research on agentic loops**: what is the best way to build agents?
 
-Es ist ein Forschungsprojekt, kein Produkt: keine Zusage an Stabilität, kein Produktionsbetrieb, kein Abgleich mit
+It is a research project, not a product: no promise of stability, no production operation, no syncing with
 Vancetope.
 
-## Abnahmekriterium
+## Acceptance criteria
 
-1. Brain, Foot und MongoDB starten lokal.
-2. Alle Engines inklusive Nutrimat laufen.
-3. `qa/benchmark` und `qa/model-lab` laufen.
-4. Ein Dritter kann eine eigene Engine als Maven-Abhängigkeit einbinden.
-5. Chat, Insights, Dokument-Editor und Settings funktionieren im Web.
+1. Brain, Foot and MongoDB start locally.
+2. All engines, including Nutrimat, run.
+3. `qa/benchmark` and `qa/model-lab` run.
+4. A third party can pull in their own engine as a Maven dependency.
+5. Chat, Insights, the document editor and Settings work in the web UI.
 
-Was dafür nicht gebraucht wird, darf fehlen.
+Whatever is not needed for this may be missing.
 
-## Grundprinzipien
+## Core principles
 
-- **Alles ist ein Dokument.** Recipes, Prompts, Scheduler, Hooks, Settings und Manuals liegen als Dokumente in der
-  Datenbank. Ein neues Verhalten ist meist ein neues oder geändertes Dokument, kein Code.
-- **Agenten steuern fast alles.** Fähigkeiten sind als Tools verfügbar.
-- **Projekte grenzen ab.** Eigene Dokumente, eigene Konfiguration, eigene Agenten; Settings und Memory erben über die
-  Kaskade Tenant → Projekt → Session → Think-Process.
-- **Der Code steuert den Ablauf.** Engines sind wenige, strukturell verschiedene Java-Algorithmen; Recipes sind viele
-  benannte Konfigurationen darüber ([think-engines](think-engines.md), [recipes](recipes.md)).
-- **Erweiterbar.** Eigene Engines und Tools kommen als Maven-Abhängigkeit dazu ([addon-system](addon-system.md)).
+- **Everything is a document.** Recipes, prompts, scheduler, hooks, settings and manuals are stored as documents in the
+  database. New behavior is usually a new or changed document, not code.
+- **Agents control almost everything.** Capabilities are available as tools.
+- **Projects delimit.** Own documents, own configuration, own agents; settings and memory inherit through the cascade
+  tenant → project → session → think process.
+- **The code drives the flow.** Engines are few, structurally different Java algorithms; recipes are many named
+  configurations on top of them ([think-engines](think-engines.md), [recipes](recipes.md)).
+- **Extensible.** Custom engines and tools are added as a Maven dependency ([addon-system](addon-system.md)).
 
-## Aufbau
+## Structure
 
-| Teil | Aufgabe |
+| Part | Responsibility |
 |---|---|
-| Brain (`vancepire-brain`) | ein Server-Prozess mit dem gesamten Zustand in MongoDB |
-| Foot (`vancepire-foot`) | Terminal-Client und Daemon |
-| Runner (`vancepire-runner`) | zweiter Ausführungsort für Kommandos und Dateien |
-| Web-UI (`client/`) | Chat, Cortex, Insights, Settings |
-| QA (`qa/`) | Integrationstests, LLM-Tests, Benchmarks, Modell-Labor |
+| Brain (`vancepire-brain`) | one server process holding all state in MongoDB |
+| Foot (`vancepire-foot`) | terminal client and daemon |
+| Runner (`vancepire-runner`) | second place to execute commands and work with files |
+| Web UI (`client/`) | chat, Cortex, Insights, Settings |
+| QA (`qa/`) | integration tests, LLM tests, benchmarks, model lab |
 
-Technik: Java 25, Spring Boot 4, MongoDB 7, langchain4j, langgraph4j; TypeScript, Vue 3, Vite, Tailwind. Verbindlich
-ist [java-cli-modulstruktur](java-cli-modulstruktur.md) §1.5.
+Technology: Java 25, Spring Boot 4, MongoDB 7, langchain4j, langgraph4j; TypeScript, Vue 3, Vite, Tailwind. The binding
+reference is [java-cli-modulstruktur](java-cli-modulstruktur.md) §1.5.
 
-## Zeichen, Name, Farbe
+## Mark, name, color
 
-- Zeichen: 𝕧 (U+1D567) aus STIX Two Math, immer als SVG-Pfad, nie als Font-Glyph.
-- Name: „Vancepire“ in allem Sichtbaren; CLI-Befehl `vancepire`. Java-Pakete (`de.mhus.vance`), npm-Pakete
-  (`@vance/*`) und einige Protokollnamen behalten den alten Namen.
-- Farbe: Navy `#1e3a8a`.
-- Name und Zeichen von Vancetope gehören nicht zu diesem Projekt.
+- Mark: 𝕧 (U+1D567) from STIX Two Math, always as an SVG path, never as a font glyph.
+- Name: "Vancepire" in everything visible; CLI command `vancepire`. Java packages (`de.mhus.vance`), npm packages
+  (`@vance/*`) and some protocol names keep the old name.
+- Color: navy `#1e3a8a`.
+- The name and mark of Vancetope do not belong to this project.

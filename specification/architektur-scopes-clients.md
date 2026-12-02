@@ -1,198 +1,198 @@
-# Vancetope — Architektur: Scopes & Clients
+# Vancetope — Architecture: Scopes & Clients
 
-> **Stand Vancepire:** Es gibt genau einen Server-Prozess. Was hier über Home Pods, Entry Pods, Lease Holder und autonome Sessions auf eigenen Pods steht, beschreibt Vancetope.
+> **State in Vancepire:** There is exactly one server process. What is written here about home pods, entry pods, lease holders and autonomous sessions on their own pods describes Vancetope.
 
-> Definiert die Hierarchie der Scopes, das Client-Modell und das Session-Konzept.
-> Siehe auch: [vision](vision.md) | [workflows](workflows.md)
+> Defines the scope hierarchy, the client model and the session concept.
+> See also: [vision](vision.md) | [workflows](workflows.md)
 
 ---
 
-## 1. Scope-Hierarchie
+## 1. Scope hierarchy
 
-Fünf Ebenen, von außen nach innen. Jede Ebene hat eigenes Memory das nach unten vererbt wird.
+Five levels, from the outside in. Each level has its own memory, which is inherited downwards.
 
-| Ebene | Lebensdauer | Beispiel | Memory-Inhalt |
-|-------|-------------|----------|---------------|
-| **Tenant** | Ewig | „Wiles Vancetope" | API-Keys, Preferences, Billing (v2+) |
-| **Projekt-Gruppe** | Monate/Jahre | „Doktorarbeit", „Vancetope Dev" | Übergreifende Fakten, Begriffe, Personen |
-| **Projekt** | Wochen/Monate | „Literature Review", „Brain Architecture" | Projekt-Kontext, Referenz-Dokumente, Tool-Config |
-| **Session** | Stunden/Tage | „Montag vormittag Arbeitssession" | Chat-Verlauf, temporärer Kontext, Undo-History |
-| **Think-Process** | innerhalb einer Session | „Papers zu Attention analysieren" | Process-Ziel, Task-Baum, Zwischenergebnisse |
+| Level | Lifetime | Example | Memory content |
+|-------|----------|---------|----------------|
+| **Tenant** | Forever | "Wiles Vancetope" | API keys, preferences, billing (v2+) |
+| **Project group** | Months/years | "Doctoral thesis", "Vancetope Dev" | Cross-cutting facts, terms, people |
+| **Project** | Weeks/months | "Literature Review", "Brain Architecture" | Project context, reference documents, tool config |
+| **Session** | Hours/days | "Monday morning work session" | Chat history, temporary context, undo history |
+| **Think process** | Within a session | "Analyze papers on attention" | Process goal, task tree, intermediate results |
 
-### Memory-Kaskade (Sichtbarkeit nach unten)
+### Memory cascade (visibility downwards)
 
 ```
-Tenant Memory
-  └→ Projekt-Gruppe Memory
-       └→ Projekt Memory
-            └→ Session Memory
-                 └→ Think-Process Memory
+Tenant memory
+  └→ Project group memory
+       └→ Project memory
+            └→ Session memory
+                 └→ Think process memory
 ```
 
-Jeder Knoten sieht sein eigenes Memory plus alles darüber. Seitlich (zwischen Processes derselben Session, zwischen Sessions, zwischen Projekten) ist nichts sichtbar — Austausch nur über die gemeinsame Elternebene.
+Each node sees its own memory plus everything above it. Sideways (between processes of the same session, between sessions, between projects) nothing is visible — exchange happens only through the shared parent level.
 
-Internen Sub-Fokus innerhalb eines Think-Process (z.B. einzelne Task-Baum-Knoten) verwalten die Think-Engine-Implementierungen selbst — das ist keine globale Scope-Ebene mehr.
+The internal sub-focus inside a think process (e.g. individual task-tree nodes) is managed by the think-engine implementations themselves — it is no longer a global scope level.
 
-### Vereinfachung für v1
+### Simplification for v1
 
-- **Tenant:** Ignorieren, aber `tenantId` Feld überall vorsehen
-- **Projekt-Gruppe:** Optional — kann in v1 flach bleiben (nur Projekte)
-- **Pflicht in v1:** Projekt → Session → Think-Process
+- **Tenant:** ignore it, but provide a `tenantId` field everywhere
+- **Project group:** optional — may stay flat in v1 (projects only)
+- **Required in v1:** project → session → think process
 
 ---
 
 ## 2. Sessions
 
-Eine Session ist ein **zusammenhängender Arbeitsblock** — nicht eine WebSocket-Connection und nicht ein einzelner Denkprozess. Sie ist in v1 gleichzeitig der **Owner-Scope** aller Think-Processes, die in ihr gestartet werden.
+A session is a **coherent block of work** — not a WebSocket connection and not a single thought process. In v1 it is also the **owner scope** of all think processes started within it.
 
-### Eigenschaften
+### Properties
 
-| Aspekt | Beschreibung |
+| Aspect | Description |
 |--------|-------------|
-| **Dauer** | Stunden bis Tage. „Ich arbeite heute vormittag an der Analyse" |
-| **Scope** | Gehört zu einem Projekt. Ist Owner ihrer Think-Processes. |
-| **Client-Bindung** | 0 oder 1 lokaler Client gleichzeitig (plus gespeicherter Fingerprint, siehe [think-engines §6](think-engines.md)) |
-| **Inhalt** | Chat-Verlauf dieser Arbeitsphase, ihre Think-Processes, temporäre Notizen |
-| **Persistenz** | In MongoDB. Überlebt Client-Disconnects |
-| **Ende** | Explizit geschlossen oder Timeout — beendet auch alle zugehörigen Processes |
+| **Duration** | Hours to days. "I'm working on the analysis this morning" |
+| **Scope** | Belongs to a project. Owns its think processes. |
+| **Client binding** | 0 or 1 local client at a time (plus a stored fingerprint, see [think-engines §6](think-engines.md)) |
+| **Content** | Chat history of this work phase, its think processes, temporary notes |
+| **Persistence** | In MongoDB. Survives client disconnects |
+| **End** | Closed explicitly or by timeout — which also ends all associated processes |
 
-### Session ≠ Connection ≠ Think-Process
+### Session ≠ connection ≠ think process
 
 ```
-Session        lebt Stunden/Tage              → ein Arbeitsfenster
-Think-Process  lebt innerhalb einer Session   → der Denkprozess
-Connection     lebt Minuten                   → eine WebSocket-Verbindung
+Session        lives hours/days               → one working window
+Think process  lives within a session         → the thought process
+Connection     lives minutes                  → one WebSocket connection
 ```
 
-- Eine Session kann beliebig viele Think-Processes parallel besitzen.
-- In v1 gehört jeder Think-Process fest zu einer Session und wandert **nicht** auf andere Sessions. Umhängen (inkl. Übergabe an eine Autonomous Session zur Fernsteuerung) ist v2 — siehe [think-engines §10](think-engines.md).
-- Eine Connection ist die technische Verbindung eines Clients an eine Session.
+- A session can own any number of think processes in parallel.
+- In v1 every think process belongs to one session for good and does **not** move to other sessions. Re-parenting (including handing over to an autonomous session for remote control) is v2 — see [think-engines §10](think-engines.md).
+- A connection is the technical link of a client to a session.
 
-### Session hat maximal einen lokalen Client
+### A session has at most one local client
 
 ```
 Session
-  └→ 0 oder 1 Client (CLI / Desktop / Mobile) via WebSocket
+  └→ 0 or 1 client (CLI / desktop / mobile) via WebSocket
 ```
 
-Nicht mehrere gleichzeitig. Das eliminiert Synchronisations-Komplexität. Wenn ein neuer Client sich an eine Session bindet, wird der alte getrennt.
+Not several at once. This eliminates synchronization complexity. When a new client binds to a session, the old one is disconnected.
 
-Die Web UI ist **kein Client** im Session-Sinne. Sie greift stateless auf die Brain-API zu und ist nicht an Sessions gebunden.
+The web UI is **not a client** in the session sense. It accesses the brain API statelessly and is not bound to sessions.
 
-### Suspend-Kaskade
+### Suspend cascade
 
-Session-Status und Process-Status sind gekoppelt: geht die Session in `suspended` (Client weg, aber Session lebt weiter), gehen **alle** ihre Think-Processes mit in `suspended`. Grund: die Processes können jederzeit client-lokale Tools brauchen (Filesystem, Shell, Git), und die sind ohne Client nicht verfügbar. Beim Resume der Session gehen sie wieder auf `ready` — vorbehaltlich der Fingerprint-Policy (siehe [think-engines §6](think-engines.md)).
+Session status and process status are coupled: when the session goes to `suspended` (client gone, but session lives on), **all** its think processes go to `suspended` with it. Reason: the processes may need client-local tools at any time (filesystem, shell, git), and these are unavailable without a client. When the session resumes, they return to `ready` — subject to the fingerprint policy (see [think-engines §6](think-engines.md)).
 
-### Zwei Session-Typen: Interactive vs. Autonomous
+### Two session types: interactive vs. autonomous
 
-Sessions existieren in zwei Ausprägungen. Der Typ wird bei Erstellung festgelegt und ist danach fix.
+Sessions exist in two forms. The type is set at creation and is fixed afterwards.
 
-| Typ | Pod-Binding | Client-Tool-Nutzung | Lebt ohne Client? |
-|-----|-------------|---------------------|-------------------|
-| **Interactive** | am **Home Pod** des Projekts (Entry Pod proxied) | ja (Shell, Filesystem, Git, Client-MCP) | nein — Processes werden bei Disconnect suspended |
-| **Autonomous** | **Lease Holder** mit TTL-Lease, fernsteuerbar | nein (nur server-side Tools) | ja — läuft auf dem Lease Holder weiter |
+| Type | Pod binding | Client tool use | Lives without a client? |
+|------|-------------|-----------------|-------------------------|
+| **Interactive** | on the project's **home pod** (entry pod proxies) | yes (shell, filesystem, git, client MCP) | no — processes are suspended on disconnect |
+| **Autonomous** | **lease holder** with TTL lease, remote-controllable | no (server-side tools only) | yes — keeps running on the lease holder |
 
-Interactive Sessions sind der Normalfall für aktives Arbeiten. Sie laufen auf dem Home Pod ihres Projekts (dem Brain-Prozess, der das Projekt geclaimt hat — Workspace und stateful Tools leben dort); Clients connecten an einen beliebigen Brain-Prozess (Entry Pod), der die WS-Verbindung zum Home Pod proxied. Autonomous Sessions sind der Mechanismus für autonomen Brain-Betrieb (Vision §6) — sie leben auf einem TTL-basierten Lease Holder und werden von Clients über REST-Forwards ferngesteuert. In v1 startet ein Think-Process direkt in dem Session-Typ, in dem er angelegt wird; Umhängen zwischen den Typen ist v2.
+Interactive sessions are the normal case for active work. They run on the home pod of their project (the brain process that claimed the project — workspace and stateful tools live there); clients connect to any brain process (entry pod), which proxies the WS connection to the home pod. Autonomous sessions are the mechanism for autonomous brain operation (vision §6) — they live on a TTL-based lease holder and are remote-controlled by clients through REST forwards. In v1 a think process starts directly in the session type in which it was created; moving between types is v2.
 
-Jede Interactive Session bekommt beim Erzeugen **automatisch einen Session-Chat-Think-Process**. Welche Think-Engine dafür verwendet wird, liest der `SessionService` aus dem Setting `session.defaultChatEngine`:
+Every interactive session automatically gets a **session chat think process** on creation. Which think engine is used for it is read by the `SessionService` from the setting `session.defaultChatEngine`:
 
-- Initial / Entwicklungs-Phase: `ford` (minimal, keine Tools — siehe [ford-engine](ford-engine.md)) als Walking Skeleton.
-- Zielzustand: `arthur` (reaktiv, mit Tools, orchestriert Worker-Processes — siehe [arthur-engine](arthur-engine.md)).
+- Initial / development phase: `ford` (minimal, no tools — see [ford-engine](ford-engine.md)) as a walking skeleton.
+- Target state: `arthur` (reactive, with tools, orchestrates worker processes — see [arthur-engine](arthur-engine.md)).
 
-Der Chat-Process ist der primäre Interaktionskanal der Session. Autonomous Sessions haben keinen Chat-Process.
+The chat process is the session's primary interaction channel. Autonomous sessions have no chat process.
 
-Persistenz-Details, Pod-Ownership, Lease-Mechanismus und Command-Routing stehen in [execution-und-persistenz](execution-und-persistenz.md).
+Persistence details, pod ownership, lease mechanism and command routing are described in [execution-und-persistenz](execution-und-persistenz.md).
 
 ---
 
-## 3. Client-Modell
+## 3. Client model
 
-### Zwei Kategorien
+### Two categories
 
-| | Lokale Clients | Brain Web UI |
-|--|----------------|-------------|
-| **Verbindung** | WebSocket, Session-gebunden | REST, stateless |
-| **Lokale Tools** | Ja (Filesystem, Shell, Git, etc.) | Nein |
-| **Session-Bindung** | Ja — genau einer pro Session | Nein |
-| **Installation** | Ja (App/Binary) | Nein (nur Browser) |
-| **Zweck** | Produktives Arbeiten, lokale Execution | Monitoring, Review, leichtes Editing |
+| | Local clients | Brain web UI |
+|--|---------------|-------------|
+| **Connection** | WebSocket, session-bound | REST, stateless |
+| **Local tools** | Yes (filesystem, shell, git, etc.) | No |
+| **Session binding** | Yes — exactly one per session | No |
+| **Installation** | Yes (app/binary) | No (browser only) |
+| **Purpose** | Productive work, local execution | Monitoring, review, light editing |
 
-### Tech Stack: TypeScript durchgängig
+### Tech stack: TypeScript throughout
 
-Alle Clients bauen auf einem gemeinsamen **TypeScript Client SDK**:
+All clients build on a shared **TypeScript client SDK**:
 
 ```
-TypeScript Client SDK
-  ├── WebSocket-Kommunikation mit Brain
-  ├── Session-Management (connect, disconnect, resume)
-  ├── Lokale Tool-Registry und -Execution (Node.js APIs)
-  ├── Task-Empfang und Ergebnis-Rückmeldung
-  └── Streaming von Brain-Output
+TypeScript client SDK
+  ├── WebSocket communication with the brain
+  ├── Session management (connect, disconnect, resume)
+  ├── Local tool registry and execution (Node.js APIs)
+  ├── Receiving tasks and reporting results
+  └── Streaming of brain output
 ```
 
-Darauf bauen alle UIs:
+All UIs are built on top of it:
 
 ```
 Client SDK (TypeScript)
   ├── CLI (Node.js + Ink/Readline)
   ├── Desktop (Electron + React)
-  ├── Mobile (React Native oder PWA)
-  └── Shared UI Components (React)
-         ├── Baum-Visualisierung (D3)
-         ├── Think-Process-Dashboard
-         ├── Chat-Interface
-         └── Memory-Browser
+  ├── Mobile (React Native or PWA)
+  └── Shared UI components (React)
+         ├── Tree visualization (D3)
+         ├── Think-process dashboard
+         ├── Chat interface
+         └── Memory browser
 ```
 
-### Lokale Clients im Detail
+### Local clients in detail
 
-#### CLI Client
+#### CLI client
 
-| Aspekt | Details |
+| Aspect | Details |
 |--------|---------|
-| **Zielgruppe** | Entwickler |
+| **Audience** | Developers |
 | **Runtime** | Node.js |
-| **UI** | Terminal (Ink oder Readline) |
-| **Lokale Tools** | Voll — Shell, Filesystem, Git, Code-Analyse, Build-Tools |
-| **Plattform** | macOS, Linux, Windows |
+| **UI** | Terminal (Ink or Readline) |
+| **Local tools** | Full — shell, filesystem, git, code analysis, build tools |
+| **Platform** | macOS, Linux, Windows |
 
-#### Desktop Client
+#### Desktop client
 
-| Aspekt | Details |
+| Aspect | Details |
 |--------|---------|
-| **Zielgruppe** | Wissensarbeiter, Wissenschaftler |
-| **Runtime** | Electron (Node.js Backend + Chromium Frontend) |
-| **UI** | React — Baum-Visualisierung, Dashboard, Drag-and-drop, Chat |
-| **Lokale Tools** | Voll — Filesystem, lokale Skripte, PDF-Verarbeitung, ggf. LaTeX |
-| **Plattform** | macOS, Linux, Windows |
-| **Code-Sharing** | UI-Komponenten shared mit Web UI und Mobile |
+| **Audience** | Knowledge workers, scientists |
+| **Runtime** | Electron (Node.js backend + Chromium frontend) |
+| **UI** | React — tree visualization, dashboard, drag and drop, chat |
+| **Local tools** | Full — filesystem, local scripts, PDF processing, possibly LaTeX |
+| **Platform** | macOS, Linux, Windows |
+| **Code sharing** | UI components shared with web UI and mobile |
 
-#### Mobile Client
+#### Mobile client
 
-| Aspekt | Details |
+| Aspect | Details |
 |--------|---------|
-| **Zielgruppe** | Alle — unterwegs |
-| **Runtime** | React Native oder PWA |
-| **UI** | Reduzierte Variante der Desktop-Komponenten |
-| **Features** | Think-Process-Status, Task-Review, Steering, Chat, Approval, Notizen |
-| **Lokale Tools** | Eingeschränkt — kein Shell, kein Git, aber Kamera, Dateien, Spracheingabe |
-| **Plattform** | iOS, Android |
+| **Audience** | Everyone — on the go |
+| **Runtime** | React Native or PWA |
+| **UI** | Reduced variant of the desktop components |
+| **Features** | Think-process status, task review, steering, chat, approval, notes |
+| **Local tools** | Limited — no shell, no git, but camera, files, voice input |
+| **Platform** | iOS, Android |
 
-### Brain Web UI
+### Brain web UI
 
-| Aspekt | Details |
+| Aspect | Details |
 |--------|---------|
-| **Zielgruppe** | Alle — wenn kein Client installiert |
-| **Runtime** | React SPA im Browser |
-| **Verbindung** | REST + ggf. Server-Sent Events für Live-Updates |
-| **Features** | Dashboard, Think-Process-Übersicht, Baum-Ansicht (read/light-edit), Memory-Browser, Ergebnis-Review |
-| **Lokale Tools** | Keine |
-| **Session-Bindung** | Keine |
-| **Code-Sharing** | Shared React-Komponenten mit Desktop/Mobile |
+| **Audience** | Everyone — when no client is installed |
+| **Runtime** | React SPA in the browser |
+| **Connection** | REST + optionally server-sent events for live updates |
+| **Features** | Dashboard, think-process overview, tree view (read/light edit), memory browser, result review |
+| **Local tools** | None |
+| **Session binding** | None |
+| **Code sharing** | React components shared with desktop/mobile |
 
 ---
 
-## 4. Gesamtarchitektur
+## 4. Overall architecture
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -201,103 +201,103 @@ Client SDK (TypeScript)
 ├──────────┬───────────────┬───────────────────────────────┤
 │ CLI      │ Desktop       │ Mobile                         │
 │ Node.js  │ Electron+React│ React Native / PWA             │
-│ Terminal │ Volle UI      │ Reduzierte UI                  │
-│ Alle     │ Alle lokale   │ Eingeschränkte                 │
-│ lokale   │ Tools         │ lokale Tools                   │
-│ Tools    │               │                                │
+│ Terminal │ Full UI       │ Reduced UI                     │
+│ All      │ All local     │ Limited                        │
+│ local    │ tools         │ local tools                    │
+│ tools    │               │                                │
 └────┬─────┴──────┬────────┴──────────┬────────────────────┘
      │            │                   │
      └────────────┼───────────────────┘
-                  │ WebSocket (max 1 pro Session)
+                  │ WebSocket (max 1 per session)
                   ▼
 ┌──────────────────────────────────────────────────────────┐
 │                     Vancetope Brain                           │
 │                   Java / Spring Boot                      │
 │                                                           │
-│  Think-Process Registry · Task-Baum · Memory Manager             │
+│  Think-Process Registry · Task Tree · Memory Manager             │
 │  LLM Orchestration · Invalidation · Tool Dispatcher       │
 │  Session Manager · Lane Serializer                        │
-│  Autonomer Betrieb (Cron, Background Think-Processes)             │
+│  Autonomous operation (cron, background think processes)             │
 │                                                           │
 │  REST API  ◄─── Brain Web UI (React SPA, stateless)       │
-│  WebSocket ◄─── Lokale Clients (Session-gebunden)         │
+│  WebSocket ◄─── Local clients (session-bound)             │
 │                                                           │
 ├──────────────────────────────────────────────────────────┤
 │  MongoDB · LLM Providers · Remote Tools                   │
 └──────────────────────────────────────────────────────────┘
 ```
 
-### Sprachaufteilung
+### Language split
 
-| Komponente | Sprache | Begründung |
-|-----------|---------|-----------|
-| **Brain** | Java 25 / Spring Boot 4 | Erfahrung, Prototyp existiert, langchain4j + langgraph4j, Kubernetes-nativ. Verbindlicher Stack: [java-cli-modulstruktur](java-cli-modulstruktur.md) §1.5 |
-| **Client SDK** | TypeScript | Ein SDK für alle Clients, Node.js für lokale Tools |
-| **CLI** | TypeScript / Node.js | SDK direkt nutzen |
-| **Desktop** | TypeScript / Electron + React | SDK + UI, volle lokale Tools via Node.js |
-| **Mobile** | TypeScript / React Native oder PWA | Gleiche Codebase wie Desktop (reduziert) |
-| **Web UI** | TypeScript / React | Shared Komponenten mit Desktop |
-| **Shared UI** | React-Komponentenbibliothek | Baum, Dashboard, Chat — einmal bauen, überall nutzen |
+| Component | Language | Rationale |
+|-----------|----------|-----------|
+| **Brain** | Java 25 / Spring Boot 4 | Experience, prototype exists, langchain4j + langgraph4j, Kubernetes-native. Binding stack: [java-cli-modulstruktur](java-cli-modulstruktur.md) §1.5 |
+| **Client SDK** | TypeScript | One SDK for all clients, Node.js for local tools |
+| **CLI** | TypeScript / Node.js | Use the SDK directly |
+| **Desktop** | TypeScript / Electron + React | SDK + UI, full local tools via Node.js |
+| **Mobile** | TypeScript / React Native or PWA | Same codebase as desktop (reduced) |
+| **Web UI** | TypeScript / React | Components shared with desktop |
+| **Shared UI** | React component library | Tree, dashboard, chat — build once, use everywhere |
 
 ---
 
 ## 5. Lanes
 
-Lanes sind **Execution-Queues die Serialisierung garantieren**.
+Lanes are **execution queues that guarantee serialization**.
 
-| Lane-Typ | Scope | Zweck |
-|----------|-------|-------|
-| **Think-Process Lane** | 1 pro Think-Process | Verhindert dass zwei Lifecycle-Aufrufe desselben Process gleichzeitig laufen |
-| **Project Lane** | 1 pro Projekt | Serialisiert projektweite Operationen (Memory-Updates, etc.) |
+| Lane type | Scope | Purpose |
+|-----------|-------|---------|
+| **Think-process lane** | 1 per think process | Prevents two lifecycle calls of the same process from running at the same time |
+| **Project lane** | 1 per project | Serializes project-wide operations (memory updates, etc.) |
 
-Wenn ein Client `continue` sagt und die Process-Lane gerade busy ist (Brain arbeitet am nächsten Task), wird der Request queued. Kein Race-Condition, kein verschränkter State.
-
----
-
-## 6. Wie ein Arbeitstag aussieht
-
-```
-08:00  Wissenschaftler öffnet Desktop Client (Electron)
-       → Verbindet sich mit Projekt „Literature Review"
-       → Erstellt neue (Interactive) Session
-       → Startet Think-Process (deep-think): „Papers zu Transformer-Effizienz"
-       → Brain plant Task-Baum, Wissenschaftler arbeitet 3 Tasks durch
-       → Pausiert den Process
-
-09:30  Startet zweiten Think-Process: „Hypothese: Sparse Attention skaliert besser"
-       → Brain plant Baum, arbeitet ersten Task
-       → Wissenschaftler gibt Feedback via Steering
-       → Brain integriert, passt Baum an
-
-10:00  Desktop Client disconnected (Meeting)
-       → Session geht in suspended → beide Processes ebenfalls suspended
-       → Brain wartet, keine autonome Fortsetzung (Interactive Session)
-
-12:00  Checkt auf dem Handy (Mobile Client / PWA)
-       → Neuer Fingerprint (andere machineId) → Resume der Desktop-Session verweigert
-       → Sieht Session-Liste read-only: Status der laufenden Processes, letzte Ergebnisse
-       → Kann optional eine neue Mobile-Session im selben Projekt eröffnen
-       → Disconnected
-
-14:00  Zurück am Rechner, Desktop Client wieder offen
-       → Gleicher Fingerprint → Resume der ursprünglichen Session
-       → Processes gehen von suspended zurück auf ready
-       → Continue bei Process 1 → Brain schickt lokalen Task
-       → Desktop führt ihn aus (PDF parsen), Ergebnisse fließen in den Baum
-
-18:00  Entwickler-Kollege nutzt CLI Client für anderes Projekt
-       → Eigene Session, eigenes Projekt
-       → Brain schickt Shell-Tasks → CLI führt aus
-       → Gleicher Brain, verschiedene Arbeitskontexte
-
-20:00  Wissenschaftler checkt Brain Web UI im Browser zu Hause
-       → Sieht Gesamtstatus aller Processes (quer über Sessions/Projekte)
-       → Liest Ergebnis-Zusammenfassungen
-       → Keine lokale Execution nötig, kein Client-Install
-```
-
-**Hinweis zu autonomer Fortsetzung:** Das obige Szenario nutzt eine Interactive Session — wenn der Client weg ist, ruhen die Processes. Wer seinen Denkprozess während eines Meetings weiterlaufen lassen will, kann in v2 den Process auf eine Autonomous Session umhängen (Fernsteuerung ohne Client-Abhängigkeit). In v1 ist das nicht implementiert.
+When a client says `continue` and the process lane is busy (the brain is working on the next task), the request is queued. No race condition, no interleaved state.
 
 ---
 
-*Siehe auch: [vision](vision.md) | [workflows](workflows.md) | [brainstorming think flow](reference/brainstorming think flow.md)*
+## 6. What a working day looks like
+
+```
+08:00  Scientist opens the desktop client (Electron)
+       → Connects to the project "Literature Review"
+       → Creates a new (interactive) session
+       → Starts a think process (deep-think): "Papers on transformer efficiency"
+       → Brain plans the task tree, scientist works through 3 tasks
+       → Pauses the process
+
+09:30  Starts a second think process: "Hypothesis: sparse attention scales better"
+       → Brain plans the tree, works on the first task
+       → Scientist gives feedback via steering
+       → Brain integrates it, adjusts the tree
+
+10:00  Desktop client disconnected (meeting)
+       → Session goes to suspended → both processes suspended as well
+       → Brain waits, no autonomous continuation (interactive session)
+
+12:00  Checks on the phone (mobile client / PWA)
+       → New fingerprint (different machineId) → resume of the desktop session refused
+       → Sees the session list read-only: status of running processes, latest results
+       → Can optionally open a new mobile session in the same project
+       → Disconnects
+
+14:00  Back at the desk, desktop client open again
+       → Same fingerprint → resume of the original session
+       → Processes go from suspended back to ready
+       → Continue on process 1 → brain sends a local task
+       → Desktop executes it (parse PDF), results flow into the tree
+
+18:00  A developer colleague uses the CLI client for another project
+       → Own session, own project
+       → Brain sends shell tasks → CLI executes them
+       → Same brain, different working contexts
+
+20:00  Scientist checks the brain web UI in the browser at home
+       → Sees the overall status of all processes (across sessions/projects)
+       → Reads result summaries
+       → No local execution needed, no client install
+```
+
+**Note on autonomous continuation:** The scenario above uses an interactive session — when the client is gone, the processes rest. Anyone who wants their thought process to keep running during a meeting can, in v2, move the process to an autonomous session (remote control without client dependency). This is not implemented in v1.
+
+---
+
+*See also: [vision](vision.md) | [workflows](workflows.md) | [brainstorming think flow](reference/brainstorming think flow.md)*
