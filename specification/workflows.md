@@ -1,40 +1,40 @@
 # Vancetope — Workflows
 
-> Ein **Workflow** ist eine projekt-scoped Automation: ein State-Machine-Plan aus typisierten Tasks (Agent / Shell / Script / Tool / Gate / Timer / Condition / Sub-Workflow / Terminal), der durch externe Auslöser gestartet wird und über append-only Journal-Records läuft. Workflows leben als YAML-Dokumente unter `_vance/workflows/<name>.yaml` im Document-Layer.
+> A **workflow** is a project-scoped automation: a state-machine plan made of typed tasks (agent / shell / script / tool / gate / timer / condition / sub-workflow / terminal) that is started by external triggers and runs over append-only journal records. Workflows live as YAML documents under `_vance/workflows/<name>.yaml` in the document layer.
 >
-> Workflows sind **kein** Ersatz für Session-getriebene Chat-Engines (Arthur). Sie sind die Schicht *über* den Engines: sie spawnen Jeltz/Ford/Marvin als Sub-Tasks, evaluieren Bedingungen auf strukturierten Outputs, und überleben Session-Boundaries — manche Workflows laufen Wochen.
+> Workflows are **not** a replacement for session-driven chat engines (Arthur). They are the layer *above* the engines: they spawn Jeltz/Ford/Marvin as sub-tasks, evaluate conditions on structured outputs, and survive session boundaries — some workflows run for weeks.
 >
-> **Vogon ist derselbe Runner mit anderer Bindung**: ein Lauf, der einer Session und einem Prozess gehört, statt nur einem Projekt. Eine Grammatik, ein Journal, zwei Betriebsarten — siehe §13a und [vogon-engine](vogon-engine.md).
+> **Vogon is the same runner with a different binding**: a run that belongs to a session and a process, instead of only to a project. One grammar, one journal, two modes of operation — see §13a and [vogon-engine](vogon-engine.md).
 >
-> Jede Workflow-Definition ist deklarative Konfiguration. Bei jedem Start friert die Engine den vollständigen YAML als Snapshot in den Run ein — Edits am Source-Document beeinflussen laufende Runs nicht.
+> Every workflow definition is declarative configuration. On every start the engine freezes the complete YAML as a snapshot in the run — edits to the source document do not affect running runs.
 >
-> Siehe auch: [kits](kits.md) | [scheduler](scheduler.md) | [events](events.md) | [recipes](recipes.md) | [jeltz-engine](jeltz-engine.md) | [vogon-engine](vogon-engine.md) | [user-interaction](user-interaction.md)
+> See also: [kits](kits.md) | [scheduler](scheduler.md) | [events](events.md) | [recipes](recipes.md) | [jeltz-engine](jeltz-engine.md) | [vogon-engine](vogon-engine.md) | [user-interaction](user-interaction.md)
 
 ---
 
-## 1. Begriffe
+## 1. Terms
 
-| Begriff | Was es ist |
+| Term | What it is |
 |---|---|
-| **Workflow-Doc** | YAML-Document unter `_vance/workflows/<name>.yaml` im Projekt oder im `_tenant`-Tenant-Scope. Dateiname (ohne `.yaml`) ist der Workflow-Name. |
-| **Workflow-Run** | Eine laufende Instanz, identifiziert durch eine `workflowRunId` (volle 32-Hex-UUID, dash-stripped — eindeutig über alle Scopes). Persistiert als append-only Journal in der Mongo-Collection `magrathea_journal`. |
-| **State** | Eintrag unter `states:` in der YAML. Trägt einen Task-Typ, eine optionale `storeAs:`-Variable, Transitions (`on:`/`catch:`) und ggf. einen Retry-Block. |
-| **Task** | Eine Execution-Instanz eines State. Persistiert in der Mongo-Collection `magrathea_tasks` während sie pending/claimed/running ist. |
-| **Outcome** | String, den eine Task am Ende produziert (`success`, `failure`, oder type-spezifisch wie `approved`, `business_error`, `timeout`, `fired`). Wird vom Transition-Resolver gegen `on:`/`catch:` gematched. |
-| **Journal** | Append-only Audit-Trail aus typisierten Records (`StartRecord`, `StateEnteredRecord`, `TaskStartedRecord`, `TaskResultRecord`, `VarRecord`, `StatusRecord`, `ResultRecord`, …). Quelle der Wahrheit für jeden Run; alle Status-Sichten sind Projektionen. |
-| **Frozen Snapshot** | Der vollständige YAML-Body, der beim `start()` in den `StartRecord` gespeichert wird. Laufende Runs lesen ausschließlich daraus. |
+| **Workflow doc** | YAML document under `_vance/workflows/<name>.yaml` in the project or in the `_tenant` tenant scope. The file name (without `.yaml`) is the workflow name. |
+| **Workflow run** | A running instance, identified by a `workflowRunId` (full 32-hex UUID, dash-stripped — unique across all scopes). Persisted as an append-only journal in the Mongo collection `magrathea_journal`. |
+| **State** | Entry under `states:` in the YAML. Carries a task type, an optional `storeAs:` variable, transitions (`on:`/`catch:`) and possibly a retry block. |
+| **Task** | An execution instance of a state. Persisted in the Mongo collection `magrathea_tasks` while it is pending/claimed/running. |
+| **Outcome** | String that a task produces at the end (`success`, `failure`, or type-specific such as `approved`, `business_error`, `timeout`, `fired`). Matched by the transition resolver against `on:`/`catch:`. |
+| **Journal** | Append-only audit trail of typed records (`StartRecord`, `StateEnteredRecord`, `TaskStartedRecord`, `TaskResultRecord`, `VarRecord`, `StatusRecord`, `ResultRecord`, …). Source of truth for every run; all status views are projections. |
+| **Frozen snapshot** | The complete YAML body stored in the `StartRecord` at `start()`. Running runs read exclusively from it. |
 
-**Workflow ↔ Recipe ↔ Engine:** Engines sind Code (Arthur/Ford/Vogon/Marvin/Jeltz). Recipes sind benannte Engine-Konfigurationen. Workflows orchestrieren Tasks — manche dieser Tasks spawnen Recipes. Eine Workflow-State-Definition referenziert ein Recipe per Name; Inline-Recipe-Definitionen sind nicht erlaubt.
+**Workflow ↔ recipe ↔ engine:** engines are code (Arthur/Ford/Vogon/Marvin/Jeltz). Recipes are named engine configurations. Workflows orchestrate tasks — some of these tasks spawn recipes. A workflow state definition references a recipe by name; inline recipe definitions are not allowed.
 
 ---
 
-## 2. Workflow-YAML-Schema
+## 2. Workflow YAML Schema
 
 ```yaml
 # _vance/workflows/pr-review.yaml
 
 description: |
-  Pull-Request-Review-Flow: Plan, Tests, Review-Gate, Merge.
+  Pull request review flow: plan, tests, review gate, merge.
 
 version: "1"
 start: plan
@@ -45,7 +45,7 @@ parameters:
 
 bounds:
   maxTotalCostUsd:     10.0
-  maxWallclockSeconds: 604800       # 7 Tage
+  maxWallclockSeconds: 604800       # 7 days
   maxTaskSpawns:       100
 
 allowedTools:
@@ -62,7 +62,7 @@ states:
     params:
       prompt: "Analyse PR ${params.pr_url}, identify risks, propose review plan."
       schema:
-        type: object                  # Pflicht — Jeltz lehnt alles andere ab
+        type: object                  # mandatory — Jeltz rejects anything else
         properties:
           risk:        { type: string, enum: [low, medium, high] }
           focus_areas: { type: array,  items: { type: string } }
@@ -153,43 +153,43 @@ states:
     outcome: failure
 ```
 
-### 2.1 Top-Level-Felder
+### 2.1 Top-level fields
 
-| Feld | Pflicht | Bedeutung |
+| Field | Required | Meaning |
 |---|---|---|
-| `$meta` | optional | Reservierter Header-Block des Document-Layers. Trägt `kind: vance-workflow` (§2.5). Vom Workflow-Parser ignoriert. |
-| `description` | optional | Audit-Marker, in Web-UI-Listings sichtbar. |
-| `version` | optional | Frei-String, landet in `StartRecord.workflowVersion`. |
-| `start` | **ja** | Name des initialen States. Muss in `states:` existieren. |
-| `parameters` | optional | Map von Caller-Param-Schemas. Permissive Pass-through: Caller-Params außerhalb des Schemas werden durchgereicht. |
-| `bounds` | optional | Globale Schutzschienen pro Run (§9). |
-| `allowedTools` | optional | Workflow-spezifische Tool-Whitelist; AND-kombiniert mit Project + Tenant-Pools (§10). |
-| `tags` | optional | Audit-Labels. |
-| `layout` | optional | **Nur für die Zeichnung.** Map State-Name → `[x, y]`, die linke obere Ecke des States im Diagramm (`plan: [120, 40]`, ganze Zahlen, ein 20er-Raster). Fehlt der Block, ordnet der Editor selbst an (§13.1). Die Engine liest ihn nicht; er steht im eingefrorenen YAML eines Laufs und die Run-Sicht zeigt damit die Anordnung des Autors. Ein Eintrag, der kein Zahlenpaar ist, wird übersehen. |
-| `states` | **ja** | Map state-name → state-spec. Mindestens ein State, muss `start` enthalten. |
+| `$meta` | optional | Reserved header block of the document layer. Carries `kind: vance-workflow` (§2.5). Ignored by the workflow parser. |
+| `description` | optional | Audit marker, visible in web UI listings. |
+| `version` | optional | Free string, ends up in `StartRecord.workflowVersion`. |
+| `start` | **yes** | Name of the initial state. Must exist in `states:`. |
+| `parameters` | optional | Map of caller param schemas. Permissive pass-through: caller params outside the schema are passed on. |
+| `bounds` | optional | Global guard rails per run (§9). |
+| `allowedTools` | optional | Workflow-specific tool whitelist; AND-combined with project + tenant pools (§10). |
+| `tags` | optional | Audit labels. |
+| `layout` | optional | **For the drawing only.** Map state name → `[x, y]`, the upper left corner of the state in the diagram (`plan: [120, 40]`, integers, a 20 grid). If the block is missing, the editor arranges on its own (§13.1). The engine does not read it; it stands in the frozen YAML of a run, so the run view shows the author's arrangement. An entry that is not a number pair is overlooked. |
+| `states` | **yes** | Map state name → state spec. At least one state, must contain `start`. |
 
-### 2.2 Gemeinsame State-Felder
+### 2.2 Common state fields
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| `type` | Pflicht. Einer von `agent_task` / `shell_task` / `script_task` / `tool_task` / `gate_task` / `timer_task` / `condition_task` / `workflow_task` / `for_each_task` / `end` / `terminal`. |
-| `description` | Audit-String. |
-| `timeoutSeconds` | Task-level Timeout. Synchrone Typen (`shell_task`/`script_task`) blocken die Lane bis `waitMs`. Die asynchronen — `gate_task`, `agent_task`, `workflow_task` — haben nichts zu blocken und bekommen stattdessen einen parallelen Timer, den der Scanner mit Outcome `timeout` feuert (§5.4). Läuft der Timer zuerst, wird ein wartender `agent_task` zusätzlich abgeräumt: sein ThinkProcess wird geschlossen, damit kein Agent an einer Antwort weiterrechnet, die niemand mehr liest. Ein `workflow_task` lässt seinen Sub-Run weiterlaufen — einen Lauf von außen zu beenden braucht den Stop-Pfad, den es noch nicht gibt. |
-| `storeAs` | Variable-Key. Bei nicht-null Output schreibt der Dispatcher einen `VarRecord(key, value)` ins Journal. |
-| `on:` | Map outcome → next-state. Wird vom Resolver zuerst geprüft. |
-| `catch:` | Map error-kind → next-state. Outcome als `ErrorKind`-Enum interpretiert (case-insensitive, dashes→underscores). |
-| `retry:` | Spec mit `maxAttempts`, `on: [error-kinds]`, `backoffSeconds`. State-level Retry preempted die Resolver-Routing (§4.3). |
-| `enterCounter:` | Name einer Variable, die bei **jedem** Eintritt in diesen State um 1 erhöht wird (§2.2a). |
-| `resetCounters:` | Liste von Variablen, die beim Eintritt auf 0 gesetzt werden — vor `enterCounter`. |
+| `type` | Required. One of `agent_task` / `shell_task` / `script_task` / `tool_task` / `gate_task` / `timer_task` / `condition_task` / `workflow_task` / `for_each_task` / `end` / `terminal`. |
+| `description` | Audit string. |
+| `timeoutSeconds` | Task-level timeout. Synchronous types (`shell_task`/`script_task`) block the lane up to `waitMs`. The asynchronous ones — `gate_task`, `agent_task`, `workflow_task` — have nothing to block and instead get a parallel timer that the scanner fires with outcome `timeout` (§5.4). If the timer runs first, a waiting `agent_task` is additionally cleaned up: its ThinkProcess is closed, so that no agent keeps computing on an answer nobody reads any more. A `workflow_task` lets its sub-run keep running — ending a run from outside needs the stop path that does not exist yet. |
+| `storeAs` | Variable key. For non-null output the dispatcher writes a `VarRecord(key, value)` into the journal. |
+| `on:` | Map outcome → next state. Checked first by the resolver. |
+| `catch:` | Map error kind → next state. Outcome interpreted as an `ErrorKind` enum (case-insensitive, dashes→underscores). |
+| `retry:` | Spec with `maxAttempts`, `on: [error-kinds]`, `backoffSeconds`. State-level retry preempts the resolver routing (§4.3). |
+| `enterCounter:` | Name of a variable that is incremented by 1 on **every** entry into this state (§2.2a). |
+| `resetCounters:` | List of variables that are set to 0 on entry — before `enterCounter`. |
 
-### 2.2a Zähler — wie ein Plan seine Runden zählt
+### 2.2a Counters — how a plan counts its rounds
 
-Eine Rückkante ist erst dann eine Schleife, wenn sie begrenzt ist. `enterCounter:` zählt Eintritte in einen State, `resetCounters:` setzt zurück. Beides sind **gewöhnliche Variablen** (`VarRecord` im Journal): lesbar als `#state['rounds']` in einer Condition, als `${state.rounds}` in einem Prompt, sichtbar in der Run-Sicht. Kein zweiter Zustandsbegriff, keine zweite Stelle zum Nachsehen.
+A back edge is only a loop once it is bounded. `enterCounter:` counts entries into a state, `resetCounters:` resets. Both are **ordinary variables** (`VarRecord` in the journal): readable as `#state['rounds']` in a condition, as `${state.rounds}` in a prompt, visible in the run view. No second notion of state, no second place to look.
 
 ```yaml
 setup:
   type: condition_task
-  resetCounters: [rounds]        # am State, der den Abschnitt BEGINNT
+  resetCounters: [rounds]        # on the state that BEGINS the section
   transitions:
     - else: work
 
@@ -206,30 +206,30 @@ check:
     - else: work
 ```
 
-**Der Reset ist nicht optional.** Ein rein monotoner Zähler ist beim zweiten Betreten desselben Abschnitts falsch — und das passiert, sobald ein `catch:` dorthin zurückroutet. Der Fehler ist still: der Plan gibt nach einer Runde auf statt nach fünf, und nichts sagt es.
+**The reset is not optional.** A purely monotonic counter is wrong on the second entry into the same section — and that happens as soon as a `catch:` routes back there. The error is silent: the plan gives up after one round instead of five, and nothing says so.
 
-Reihenfolge: erst `resetCounters`, dann `enterCounter`. Ein State, der einen Abschnitt beginnt *und* dessen erster Schritt ist, kann daher beides deklarieren und landet auf 1.
+Order: first `resetCounters`, then `enterCounter`. A state that begins a section *and* is its first step can therefore declare both and ends up at 1.
 
-Nicht-numerische Werte (weil der Plan dieselbe Variable anderweitig benutzt) starten die Zählung neu, statt den Lauf zu killen — ein kaputter Zähler ist ein Plan-Bug zum Nachsehen im Journal, kein Grund, mitten im Lauf abzubrechen.
+Non-numeric values (because the plan uses the same variable otherwise) restart the count instead of killing the run — a broken counter is a plan bug to look up in the journal, not a reason to abort in the middle of a run.
 
-### 2.3 YAML-1.2-Boolean-Semantik
+### 2.3 YAML 1.2 boolean semantics
 
-Der Workflow-Parser verwendet einen Custom-Resolver mit YAML-1.2-Boolean-Regeln: nur `true`/`false` werden coerced. Die barewords `on:`/`off:`/`yes:`/`no:` bleiben Strings — sonst würden SnakeYAML-Defaults (YAML 1.1) das `on:`-Transition-Block-Keyword in `Boolean.TRUE` umschreiben.
+The workflow parser uses a custom resolver with YAML 1.2 boolean rules: only `true`/`false` are coerced. The barewords `on:`/`off:`/`yes:`/`no:` stay strings — otherwise the SnakeYAML defaults (YAML 1.1) would rewrite the `on:` transition block keyword into `Boolean.TRUE`.
 
 ### 2.4 Dataflow — `${params.X}` / `${state.X}`
 
-Jeder String-Wert in einer State-Spec darf Platzhalter tragen, die **unmittelbar vor** der Task-Ausführung aufgelöst werden (zentral im Dispatcher über die gesamte Spec-Map, bevor der Type-Executor sie sieht):
+Every string value in a state spec may carry placeholders that are resolved **immediately before** task execution (centrally in the dispatcher over the whole spec map, before the type executor sees it):
 
-- `${params.<key>}` — ein Run-Parameter (aus `parameters:`).
-- `${state.<key>}` — eine Variable, die ein **früherer** State via `storeAs: <key>` geschrieben hat. Verschachtelter Zugriff funktioniert: `${state.review.summary}`.
+- `${params.<key>}` — a run parameter (from `parameters:`).
+- `${state.<key>}` — a variable that an **earlier** state wrote via `storeAs: <key>`. Nested access works: `${state.review.summary}`.
 
-So fließen Daten von Task zu Task: eine Task schreibt ihren Output mit `storeAs`, eine spätere liest ihn per `${state.<key>}` in Prompt, Tool-Param, Gate-Titel/-Body oder Terminal-`result`. Ein fehlender Key löst zu einem leeren String auf (kein Crash). Werte ohne `${…}` bleiben unangetastet.
+That is how data flows from task to task: a task writes its output with `storeAs`, a later one reads it via `${state.<key>}` in prompt, tool param, gate title/body or terminal `result`. A missing key resolves to an empty string (no crash). Values without `${…}` stay untouched.
 
-Das ist **verschieden** von der SpEL in `condition_task.transitions[].if` (`#state['k']` / `#params['k']`, §3.6) — SpEL evaluiert Bedingungen, `${…}` substituiert Text.
+This is **different** from the SpEL in `condition_task.transitions[].if` (`#state['k']` / `#params['k']`, §3.6) — SpEL evaluates conditions, `${…}` substitutes text.
 
-### 2.5 Dokument-Kind `vance-workflow`
+### 2.5 Document kind `vance-workflow`
 
-Ein Workflow-Dokument trägt den Document-Kind **`vance-workflow`** — der erste Vertreter der `vance-*`-Kind-Familie, die Vance-eigene Konfigurationsdokumente typisiert (`vance-scheduler` ist umgesetzt — [scheduler](scheduler.md) §2a; künftig `vance-recipe`, …). Gesetzt wird er wie bei jedem YAML-Dokument über den reservierten `$meta`-Block am Dateianfang:
+A workflow document carries the document kind **`vance-workflow`** — the first member of the `vance-*` kind family that types Vance's own configuration documents (`vance-scheduler` is implemented — [scheduler](scheduler.md) §2a; in future `vance-recipe`, …). It is set as with every YAML document via the reserved `$meta` block at the start of the file:
 
 ```yaml
 $meta:
@@ -240,36 +240,36 @@ states:
   …
 ```
 
-`YamlHeaderStrategy` spiegelt `$meta.kind` in das `kind`-Feld des Dokuments; der Workflow-Parser liest ausschließlich benannte Top-Level-Keys und ignoriert `$meta`. Bestandsdokumente ohne Header bleiben damit gültig — sie sind lediglich untypisiert.
+`YamlHeaderStrategy` mirrors `$meta.kind` into the `kind` field of the document; the workflow parser reads only named top-level keys and ignores `$meta`. Existing documents without a header thereby stay valid — they are merely untyped.
 
-**Kind und Ort sind unabhängig.** Der Kind sagt *was das Dokument ist*, der Pfad sagt *ob es aktiv ist*:
+**Kind and location are independent.** The kind says *what the document is*, the path says *whether it is active*:
 
-- Ein Dokument mit `kind: vance-workflow` ist überall im Projekt eine Workflow-Definition — als Entwurf, Vorlage oder archivierte Kopie — und wird überall gleich validiert.
-- **Per Namen auflösbar** ist nur, was unter `_vance/workflows/<name>.yaml` liegt: nur dort greift die Cascade (§6). Alle namensbasierten Trigger (§8) — Tool, Scheduler, Ursahook, Sub-Workflow — finden einen Workflow ausschließlich dort. Der Pfad ist kein Bestandteil des Typs, und der Kind macht ein Dokument nicht startbar.
-- **Direkt startbar** ist dagegen jedes Dokument, über den pfadbasierten Start (§8.7) — der Weg, den die Run-Sicht für „Dieses Dokument ausführen“ nimmt.
+- A document with `kind: vance-workflow` is a workflow definition anywhere in the project — as a draft, template or archived copy — and is validated the same everywhere.
+- **Resolvable by name** is only what lies under `_vance/workflows/<name>.yaml`: only there does the cascade (§6) apply. All name-based triggers (§8) — tool, scheduler, Ursahook, sub-workflow — find a workflow exclusively there. The path is not part of the type, and the kind does not make a document startable.
+- **Directly startable**, on the other hand, is any document, via the path-based start (§8.7) — the way the run view takes for "Run this document".
 
-**Validierung.** Der `WorkflowKindHandler` (`vance-shared`, Package `magrathea`) delegiert an denselben Parser, den `start()` fährt (`MagratheaWorkflowLoader.parseYaml`) — ein Finding bedeutet also exakt das, was ein Start ablehnen würde: fehlendes `start:`/`states:`, unbekannter Task-Typ oder Error-Kind, Transition auf einen nicht deklarierten State. Der Handler ist **nicht** an `vance.services.magrathea` gekoppelt: der Kind bleibt auf jedem Pod bekannt und prüfbar, auch wo kein Workflow läuft. Sichtbar über `kind_validate`, `GET /brain/{tenant}/documents/validate` und den Auto-Check der Body-Write-Tools.
-Der dritte Schreibpfad ist `doc_write` ohne `kind`: `WorkflowKindHandler.detectsPath` beansprucht genau die Pfade, die der Lader liest (`<prefix><name>.yaml`), sodass ein ungetypter Write als `vance-workflow` landet statt als `text` und die Validierung oben läuft.
+**Validation.** The `WorkflowKindHandler` (`vance-shared`, package `magrathea`) delegates to the same parser that `start()` runs (`MagratheaWorkflowLoader.parseYaml`) — a finding therefore means exactly what a start would reject: missing `start:`/`states:`, unknown task type or error kind, transition to an undeclared state. The handler is **not** coupled to `vance.services.magrathea`: the kind stays known and checkable on every pod, even where no workflow runs. Visible via `kind_validate`, `GET /brain/{tenant}/documents/validate` and the auto-check of the body-write tools.
+The third write path is `doc_write` without `kind`: `WorkflowKindHandler.detectsPath` claims exactly the paths that the loader reads (`<prefix><name>.yaml`), so that an untyped write lands as `vance-workflow` instead of `text` and the validation above runs.
 
 ---
 
-## 3. Task-Types
+## 3. Task Types
 
-Elf Typen, alle teilen sich dasselbe Lifecycle-Modell: jede Task produziert ein `TaskCompletedEvent` mit einem Outcome-String, das den Transition-Resolver triggert. Sync- vs. Async-Typen unterscheiden sich nur darin, **wer** das `TaskResultRecord` schreibt.
+Eleven types, all sharing the same lifecycle model: every task produces a `TaskCompletedEvent` with an outcome string that triggers the transition resolver. Sync vs. async types differ only in **who** writes the `TaskResultRecord`.
 
-| Typ | Synchron? | Was er tut |
+| Type | Synchronous? | What it does |
 |---|---|---|
-| `condition_task` | ja | SpEL-Branch-Match über `transitions:`-Liste. Setzt `nextStateOverride`. |
-| `tool_task` | ja | Ruft `tool:` via Tool-Dispatcher. Output = Tool-Result-Map. |
-| `shell_task` | ja (blockt Lane bis `timeoutSeconds`) | Shell-Command auf dem Runner des Projekts. Output = `{status, exitCode, stdout, stderr, durationMs}`. |
-| `script_task` | ja (blockt Lane bis `timeoutSeconds`) | JS-Script via den Unified-Script-Executor (`ScriptActionExecutor`). Output = Script-Return-Value. |
-| `terminal` | ja | Schreibt `StatusRecord(DONE/FAILED)` + optional `ResultRecord`. Keine Transitions. |
-| `agent_task` | nein | Spawnt ThinkProcess via Recipe. Completion via ThinkProcess-Termination-Event. |
-| `gate_task` | nein | Erzeugt Inbox-Item. Completion via Inbox-Answer-Event. |
-| `timer_task` | nein | Plant Eintrag in `magrathea_timers`. Completion via Timer-Scanner. |
-| `workflow_task` | nein | Spawnt Sub-Workflow. Completion via Sub-Run-Terminal-Event. |
-| `for_each_task` | ja | Schleife über eine Liste im selben Workflow: entscheidet `each` (in den Körper) oder `done`, setzt das Element als Variable (§3.9). |
-| `end` | ja | Ende des umgebenden Blocks, heute: eines Schleifendurchlaufs — schickt den Lauf zurück zur Schleife; kein weiterer Pfeil (§3.9). |
+| `condition_task` | yes | SpEL branch match over the `transitions:` list. Sets `nextStateOverride`. |
+| `tool_task` | yes | Calls `tool:` via the tool dispatcher. Output = tool result map. |
+| `shell_task` | yes (blocks lane up to `timeoutSeconds`) | Shell command on the project's runner. Output = `{status, exitCode, stdout, stderr, durationMs}`. |
+| `script_task` | yes (blocks lane up to `timeoutSeconds`) | JS script via the unified script executor (`ScriptActionExecutor`). Output = script return value. |
+| `terminal` | yes | Writes `StatusRecord(DONE/FAILED)` + optional `ResultRecord`. No transitions. |
+| `agent_task` | no | Spawns a ThinkProcess via recipe. Completion via ThinkProcess termination event. |
+| `gate_task` | no | Creates an inbox item. Completion via inbox answer event. |
+| `timer_task` | no | Schedules an entry in `magrathea_timers`. Completion via timer scanner. |
+| `workflow_task` | no | Spawns a sub-workflow. Completion via sub-run terminal event. |
+| `for_each_task` | yes | Loop over a list in the same workflow: decides `each` (into the body) or `done`, sets the element as a variable (§3.9). |
+| `end` | yes | End of the surrounding block, today: of a loop pass — sends the run back to the loop; no further arrow (§3.9). |
 
 ### 3.1 `agent_task`
 
@@ -288,27 +288,27 @@ plan:
     agent_error: human_review
 ```
 
-`recipe:` ist Pflicht, wird über die normale Recipe-Cascade aufgelöst. `params:` landet als `engineParams` auf dem gespawnten ThinkProcess. Jeltz konsumiert `prompt`+`schema` direkt; Ford/Vogon/Marvin lesen Recipe-spezifische Felder.
+`recipe:` is mandatory, resolved via the normal recipe cascade. `params:` lands as `engineParams` on the spawned ThinkProcess. Jeltz consumes `prompt`+`schema` directly; Ford/Vogon/Marvin read recipe-specific fields.
 
-**`params.prompt` wird zugestellt.** Nach dem `start()` schiebt der Executor den Prompt als `USER_CHAT_INPUT` in die Pending-Queue des gespawnten Prozesses — dieselbe Saat, die `SpawnActionExecutor` für `initialMessage` legt. Reaktive Engines brauchen das: sie warten auf eine Nachricht und würden sonst im Leerlauf stehen bleiben. Jeltz liest seinen Prompt aus `engineParams` und ignoriert die Queue.
+**`params.prompt` is delivered.** After `start()` the executor pushes the prompt as `USER_CHAT_INPUT` into the pending queue of the spawned process — the same seed that `SpawnActionExecutor` lays for `initialMessage`. Reactive engines need this: they wait for a message and would otherwise stand idle. Jeltz reads its prompt from `engineParams` and ignores the queue.
 
-**Keine Delegation im Schritt.** Der Executor nimmt `process_spawn` aus dem Tool-Surface des Agenten. Ein Agent, der eigene Worker aufmacht, baut einen zweiten Plan neben dem geschriebenen — unsichtbar im Diagramm, unsichtbar in der Run-Sicht, und an `bounds.maxTaskSpawns` vorbei, das Workflow-Tasks zählt und keine agenten-eigenen Prozesse. Fan-out gehört in den Workflow: weitere States oder ein `workflow_task`. Nebeneffekt, auf den das Abschluss-Kriterium unten angewiesen ist: ohne Delegation ist `IDLE` eindeutig „fertig" und nicht „ich warte auf mein Kind".
+**No delegation in the step.** The executor removes `process_spawn` from the agent's tool surface. An agent that opens workers of its own builds a second plan next to the written one — invisible in the diagram, invisible in the run view, and past `bounds.maxTaskSpawns`, which counts workflow tasks and no agent-owned processes. Fan-out belongs in the workflow: further states or a `workflow_task`. A side effect on which the completion criterion below depends: without delegation `IDLE` unambiguously means "done" and not "I am waiting for my child".
 
-Outcome-Mapping:
+Outcome mapping:
 
-- **Jeltz**: Wrapper-Parse aus letzter Assistant-Message. `success: true` → `outcome=success`, `output=data`. `success: false` → `outcome=agent_error`, `output=lastInvalid`.
-- **Turn-Ende (alle anderen Engines)**: Nur Jeltz beendet sich selbst — Ford, Vogon, Marvin und Arthur enden einen Turn bei `IDLE` oder `BLOCKED` und warten auf die nächste Nachricht, die im Workflow nie kommt. Deshalb ist das **Ende des Turns** das Abschluss-Kriterium, nicht das Schließen des Prozesses: `RUNNING → IDLE` → `success`, `RUNNING → BLOCKED` → `needs_input`. Output ist jeweils die letzte Assistant-Message; den Prozess schließt Magrathea danach selbst. Entscheidend ist der **vorherige** Status: `INIT → IDLE` ist ein gestarteter Agent, der noch nichts getan hat, und darf nicht als Abschluss zählen.
-- **Terminaler Close**: `DONE`/`AUTO_CLOSE` → `success`. `STALE` → `technical_error`. `STOPPED`/`ARCHIVED`/`USER_DELETE`/`ABANDONED` → `cancelled`.
+- **Jeltz**: wrapper parse from the last assistant message. `success: true` → `outcome=success`, `output=data`. `success: false` → `outcome=agent_error`, `output=lastInvalid`.
+- **Turn end (all other engines)**: only Jeltz ends itself — Ford, Vogon, Marvin and Arthur end a turn at `IDLE` or `BLOCKED` and wait for the next message, which never comes in the workflow. Therefore the **end of the turn** is the completion criterion, not the closing of the process: `RUNNING → IDLE` → `success`, `RUNNING → BLOCKED` → `needs_input`. Output is the last assistant message in each case; Magrathea closes the process itself afterwards. What matters is the **previous** status: `INIT → IDLE` is a started agent that has done nothing yet and must not count as completion.
+- **Terminal close**: `DONE`/`AUTO_CLOSE` → `success`. `STALE` → `technical_error`. `STOPPED`/`ARCHIVED`/`USER_DELETE`/`ABANDONED` → `cancelled`.
 
-**Urteile: `decide:` und `score:`.** Ein `agent_task`, dessen Zweck eine Beurteilung ist, kann deklarieren, wie seine Antwort gelesen werden soll. Die Lesung wird zum **Outcome**, also routet `on:` sie wie jeden anderen — kein zweites Verzweigungs-Vokabular.
+**Judgments: `decide:` and `score:`.** An `agent_task` whose purpose is a judgment can declare how its answer is to be read. The reading becomes the **outcome**, so `on:` routes it like any other — no second branching vocabulary.
 
 ```yaml
 classify:
   type: agent_task
   recipe: ford
-  params: { prompt: "Ist die Outline eindeutig, mehrdeutig oder widersprüchlich?" }
+  params: { prompt: "Is the outline unambiguous, ambiguous or contradictory?" }
   decide:
-    options: [unambiguous, ambiguous, contradictory]   # ohne options: [yes, no]
+    options: [unambiguous, ambiguous, contradictory]   # without options: [yes, no]
     maxCorrections: 2
   storeAs: clarity
   on: { unambiguous: write, ambiguous: ask_human, contradictory: rebuild }
@@ -318,27 +318,27 @@ classify:
 review:
   type: agent_task
   recipe: ford
-  params: { prompt: "Bewerte. Antworte als JSON-Objekt mit score 0.0–1.0." }
+  params: { prompt: "Rate it. Answer as a JSON object with score 0.0–1.0." }
   score:
     bands:
       - { atLeast: 0.7, outcome: approved }
       - { atLeast: 0.2, outcome: revise }
       - { default: true, outcome: rejected }
     maxCorrections: 2
-  storeAs: review          # das ganze Objekt, nicht nur der Score
+  storeAs: review          # the whole object, not only the score
   on: { approved: publish, revise: writer, rejected: escalate }
 ```
 
-Regeln:
+Rules:
 
-- **Genau eines von beiden** pro State. Zwei Urteile aus einem Schritt würden sich um den Outcome streiten; wer beides braucht, schreibt zwei States.
-- **Die Skala ist fest `[0.0, 1.0]`.** Eine Antwort außerhalb wird zurückgewiesen statt gemappt — sonst hieße `0.7` in jedem Plan etwas anderes. Der Score wird aus dem **letzten** JSON-Objekt der Antwort gelesen.
-- **Bänder werden von oben nach unten gematcht**, das erste passende gewinnt. Also **absteigend** schreiben, `default:` zuletzt. Aufsteigende Schwellen oder ein `default:` vor anderen Bändern werden beim Laden des Plans abgelehnt — sonst liefe eine `0.9` still ins niedrigste Band, und der Plan routet anders als er sich liest.
-- **`decide:` matcht ganze Wörter**, case-insensitiv, erstes Vorkommen gewinnt. „noise" ist kein „no". Zu einem Wort gehören auch `_` und `-`: `needs_work` ist **ein** Token, aus dem kein `work` gelesen wird.
-- **Mis-geformte Antworten werden nachgefragt**, nicht bewertet: bis zu `maxCorrections` mal (Default 2) im **selben** Prozess, damit das Modell seinen eigenen Versuch und den Einwand sieht. Erst danach endet der State als `agent_error`. Ein Modell, das Prosa statt eines Tokens liefert, hat die Aufgabe nicht verfehlt — es hat die Frage missverstanden.
-- **Kein passendes Band und kein `default:`** ist eine Autoren-Lücke, kein Modellfehler: der State endet als `agent_error`, Nachfragen könnte daran nichts ändern.
+- **Exactly one of the two** per state. Two judgments from one step would fight over the outcome; whoever needs both writes two states.
+- **The scale is fixed `[0.0, 1.0]`.** An answer outside is rejected instead of mapped — otherwise `0.7` would mean something different in every plan. The score is read from the **last** JSON object of the answer.
+- **Bands are matched top to bottom**, the first matching one wins. So write them **descending**, `default:` last. Ascending thresholds or a `default:` before other bands are rejected when the plan is loaded — otherwise a `0.9` would silently run into the lowest band, and the plan would route differently from how it reads.
+- **`decide:` matches whole words**, case-insensitively, first occurrence wins. "noise" is not a "no". `_` and `-` belong to a word as well: `needs_work` is **one** token, from which no `work` is read.
+- **Malformed answers are asked again**, not rated: up to `maxCorrections` times (default 2) in the **same** process, so that the model sees its own attempt and the objection. Only after that does the state end as `agent_error`. A model that delivers prose instead of a token has not missed the task — it has misunderstood the question.
+- **No matching band and no `default:`** is an author gap, not a model error: the state ends as `agent_error`, asking again could change nothing about it.
 
-`needs_input` ist **kein** Error-Kind, sondern ein regulärer Outcome für `on:` — der Agent hat eine Rückfrage gestellt statt zu scheitern. Der Workflow routet sie typischerweise auf ein `gate_task`:
+`needs_input` is **not** an error kind but a regular outcome for `on:` — the agent asked a question instead of failing. The workflow typically routes it to a `gate_task`:
 
 ```yaml
   work:
@@ -351,7 +351,7 @@ Regeln:
       needs_input: ask_human
 ```
 
-Vollständig wird das Muster mit einem FEEDBACK-Gate, das die Rückfrage (die letzte Assistant-Message, per `storeAs`) stellt und die Antwort in dieselbe Phase zurückgibt — die Antwort steht als `${state.<key>.text}` im nächsten Prompt, beim ersten Lauf leer. Eine Rückfrage auf ein Freigabe-Gate zu routen legt dem Menschen eine Frage zur Abnahme vor (so war `waterfall` bis 2026-10 verdrahtet):
+The pattern is completed by a FEEDBACK gate that puts the question (the last assistant message, via `storeAs`) and returns the answer into the same phase — the answer stands as `${state.<key>.text}` in the next prompt, empty on the first run. Routing a question to an approval gate puts a question for sign-off to the human (that is how `waterfall` was wired until 2026-10):
 
 ```yaml
   work:
@@ -374,15 +374,15 @@ Vollständig wird das Muster mit einem FEEDBACK-Gate, das die Rückfrage (die le
       success: work
 ```
 
-Ein Ford-Agent liefert `needs_input` nur noch, wenn er feststeckt (Chat-Safety-Stop, [ford-engine §4](ford-engine.md)) — eine Antwort ist `success`.
+A Ford agent delivers `needs_input` only if it is stuck (chat safety stop, [ford-engine §4](ford-engine.md)) — an answer is `success`.
 
-Sub-ThinkProcesses laufen in einer dedizierten System-Session `_magrathea_<runId>` analog zum Scheduler-Pattern.
+Sub-ThinkProcesses run in a dedicated system session `_magrathea_<runId>`, analogous to the scheduler pattern.
 
 ### 3.2 `shell_task` & `script_task`
 
-Zwei getrennte Task-Typen — historisch war `script_task` shell-only; die JS-Ausführung ist inzwischen ein eigener Typ, und der Shell-Executor heißt jetzt `shell_task` (Rename in `MagratheaTaskType`, symmetrisch zu `trigger-actions.md` §4).
+Two separate task types — historically `script_task` was shell-only; JS execution is now a type of its own, and the shell executor is now called `shell_task` (rename in `MagratheaTaskType`, symmetrical to `trigger-actions.md` §4).
 
-**`shell_task`** — Shell-Command auf dem Runner:
+**`shell_task`** — shell command on the runner:
 
 ```yaml
 run_checks:
@@ -397,26 +397,26 @@ run_checks:
     technical_error: escalate
 ```
 
-Delegiert an den Runner des Projekts (`exec.start`/`exec.status`). `dirName:` referenziert ein RootDir auf dem Runner; fehlt es, legt der Task eines für die Dauer des Befehls an. Hat das Projekt keinen Runner (auch keinen zentralen Fallback), endet der Task mit `technical_error` (`unavailable`). Output = `{status, exitCode, stdout, stderr, durationMs}`.
+Delegates to the project's runner (`exec.start`/`exec.status`). `dirName:` references a RootDir on the runner; if it is missing, the task creates one for the duration of the command. If the project has no runner (also no central fallback), the task ends with `technical_error` (`unavailable`). Output = `{status, exitCode, stdout, stderr, durationMs}`.
 
-Outcome-Mapping:
+Outcome mapping:
 
-| ExecJob-Status | exitCode | Workflow-Outcome |
+| ExecJob status | exitCode | Workflow outcome |
 |---|---|---|
 | `COMPLETED` | `0` | `success` |
-| `COMPLETED` oder `FAILED` mit Exit-Code | `≠0` | `business_error` (das Kommando hat „nein“ gesagt) |
-| `KILLED` | — | `timeout` (Watchdog-Kill) |
+| `COMPLETED` or `FAILED` with exit code | `≠0` | `business_error` (the command said "no") |
+| `KILLED` | — | `timeout` (watchdog kill) |
 | `RUNNING` | — | `timeout` (waitMs exhausted) |
-| `FAILED` ohne Exit-Code / `ORPHANED` | — | `technical_error` (das Kommando konnte nicht laufen) |
+| `FAILED` without exit code / `ORPHANED` | — | `technical_error` (the command could not run) |
 
-**`script_task`** — JS-Script via den Unified-Script-Executor (`ScriptActionExecutor`, derselbe Pfad wie Script-Trigger-Actions — siehe `trigger-actions.md` §4.4):
+**`script_task`** — JS script via the unified script executor (`ScriptActionExecutor`, the same path as script trigger actions — see `trigger-actions.md` §4.4):
 
 ```yaml
 transform:
   type: script_task
   source: document          # document | workspace
   path: _vance/scripts/transform.js
-  dirName: workspace        # optional Workspace-RootDir
+  dirName: workspace        # optional workspace RootDir
   timeoutSeconds: 120
   on:
     success: next
@@ -424,85 +424,85 @@ transform:
     technical_error: escalate
 ```
 
-Der Script-Return-Value ist der Task-Output (via `storeAs` lesbar). Outcomes: `success` / `technical_error`.
+The script return value is the task output (readable via `storeAs`). Outcomes: `success` / `technical_error`.
 
-### 3.2a Trigger im Service-Katalog
+### 3.2a Triggers in the service catalog
 
-Der Katalog ist **eine Quelle mit zwei Konsumenten**: `tool_task` liest die Tools, Hooks (Events) lesen `triggers:`. Ein Trigger ist
-eine **Vorlage**, nichts daran läuft von selbst:
+The catalog is **one source with two consumers**: `tool_task` reads the tools, hooks (events) read `triggers:`. A trigger is
+a **template**, nothing about it runs by itself:
 
 ```yaml
 triggers:
   - name: push
     description: { en: "A push to a repository" }
-    mode: webhook                 # webhook (Default) | poll
-    handler: github               # optional: SPI-Klasse für das, was sich nicht deklarieren lässt
-    event:                        # webhook: womit der erzeugte Event beginnt (auth.signature, idempotencyHeader, rateLimit, reply, …)
+    mode: webhook                 # webhook (default) | poll
+    handler: github               # optional: SPI class for what cannot be declared
+    event:                        # webhook: what the generated event starts with (auth.signature, idempotencyHeader, rateLimit, reply, …)
       auth: { signature: { header: X-Hub-Signature-256, secretSetting: webhook.github.secret, prefix: "sha256=" } }
       idempotencyHeader: X-GitHub-Delivery
-    subscribe:                    # optionales Paar: Aufrufe, die die URL beim Anbieter an- und abmelden
+    subscribe:                    # optional pair: calls that register and deregister the URL with the provider
       tool: github_rest__repos_create_webhook
       params: { owner: "…", repo: "…", config: { url: "${url}", secret: "${secret}", content_type: json } }
-      idFrom: json.id             # wo im Ergebnis die ID der Registrierung steht
+      idFrom: json.id             # where in the result the ID of the registration stands
     unsubscribe:
       tool: github_rest__repos_delete_webhook
       params: { hook_id: "${subscription}" }
-    inputs:                       # was die Person beim Einschalten sagt; verfügbar als ${input.<name>}
+    inputs:                       # what the person says when switching on; available as ${input.<name>}
       - { name: owner, description: { en: "Repository owner" } }
       - { name: repo,  description: { en: "Repository name" } }
     payloadSchema: { type: object }
   - name: new-message
-    mode: poll                    # statt eines Events entsteht ein Scheduler
+    mode: poll                    # instead of an event a scheduler arises
     poll:
       tool: slack_rest__conversations_history
-      schedule: "0 0/5 * * * *"      # Quartz-Cron mit Sekunden, wie der Scheduler
+      schedule: "0 0/5 * * * *"      # Quartz cron with seconds, like the scheduler
       params: { channel: "C0123", oldest: "${cursor}" }
-      itemsFrom: json.messages       # Liste im Ergebnis (Default json)
-      idFrom: ts                     # ID eines Eintrags (Default id)
-      cursorFrom: json.latest        # optional: Wert, den der nächste Abruf als ${cursor} bekommt
-      initial: skip                  # skip (Default) | all
+      itemsFrom: json.messages       # list in the result (default json)
+      idFrom: ts                     # ID of an entry (default id)
+      cursorFrom: json.latest        # optional: value that the next fetch receives as ${cursor}
+      initial: skip                  # skip (default) | all
 ```
 
-**Eingaben (`inputs:`).** Was der Dienst nicht wissen kann — ein Kanal, ein Repository — fragt der Trigger beim Einschalten ab
-(`name`, `description`, `required`, Default true). Verfügbar als `${input.<name>}` in der Event-Vorlage, in `subscribe`/`unsubscribe` und
-in `poll.params`. Fehlende Pflichteingaben und unbekannte Namen werden abgelehnt (ein Tippfehler im Namen ließe den Wert sonst still
-ungenutzt). Sie stehen im erzeugten Event unter `inputs:` (die Abmeldung braucht sie wieder) bzw. in den Parametern von `catalog_poll`.
+**Inputs (`inputs:`).** What the service cannot know — a channel, a repository — the trigger asks for when switched on
+(`name`, `description`, `required`, default true). Available as `${input.<name>}` in the event template, in `subscribe`/`unsubscribe` and
+in `poll.params`. Missing required inputs and unknown names are rejected (a typo in the name would otherwise leave the value silently
+unused). They stand in the generated event under `inputs:` (deregistration needs them again) or in the parameters of `catalog_poll`.
 
-**Tool-Namen.** `tool:` nennt eine Operation entweder vollständig (`slack_rest__conversations_history`) oder kurz
-(`conversations_history`). Kurz wird gegen die installierten Packs aufgelöst, die der Eintrag beschreibt (`match`), denn der Name, unter dem
-ein Operator ein Pack installiert hat, ist seine Sache; fehlt die Operation, heißt es „is its tool pack installed?“.
-Ein Eintrag, der Packs **nach Typ** beschreibt, hat mehrere mögliche Packs; welches gemeint ist, sagt der Trigger über eine Eingabe: `poll.tool` darf
-Platzhalter tragen (`${input.pack}__list_messages`), und die Eingabe `pack` nennt den Namen des Packs. Der Trigger `new-mail` des Eintrags `imap` nutzt das
-(Standardordner des Postfachs, ungelesene Mails, `idFrom: messageId`; eine Mail wird einmal übergeben, auch wenn sie ungelesen bleibt).
+**Tool names.** `tool:` names an operation either completely (`slack_rest__conversations_history`) or short
+(`conversations_history`). Short is resolved against the installed packs that the entry describes (`match`), because the name under which
+an operator installed a pack is their business; if the operation is missing, it says "is its tool pack installed?".
+An entry that describes packs **by type** has several possible packs; which one is meant is said by the trigger via an input: `poll.tool` may
+carry placeholders (`${input.pack}__list_messages`), and the input `pack` names the name of the pack. The trigger `new-mail` of the entry `imap` uses this
+(default folder of the mailbox, unread mails, `idFrom: messageId`; a mail is handed over once, even if it stays unread).
 
-Platzhalter in den `params`: `${url}` (öffentliche URL des Events aus `vance.web.public-base-url`), `${secret}`, `${event}`, beim
-Abmelden `${subscription}` (die ID aus `idFrom`).
+Placeholders in the `params`: `${url}` (public URL of the event from `vance.web.public-base-url`), `${secret}`, `${event}`, on
+deregistration `${subscription}` (the ID from `idFrom`).
 
-**Polling.** Ein Poll-Trigger erzeugt zwei gewöhnliche Dokumente, die der Nutzer danach frei bearbeitet: einen **Workflow** `_vance/workflows/<name>.yaml` und einen **Scheduler** `_vance/scheduler/<name>.yaml` (`overlap: skip`, Tags `catalog` und `<service>/<trigger>`), der ihn startet. Es gibt keinen versteckten Hilfs-Workflow. Der Workflow hat sechs States:
+**Polling.** A poll trigger creates two ordinary documents that the user then edits freely: a **workflow** `_vance/workflows/<name>.yaml` and a **scheduler** `_vance/scheduler/<name>.yaml` (`overlap: skip`, tags `catalog` and `<service>/<trigger>`) that starts it. There is no hidden helper workflow. The workflow has six states:
 
 ```yaml
 start: poll
 states:
-  poll:                                # fragt den Anbieter (nur lesend): neue Einträge + pending
+  poll:                                # asks the provider (read only): new entries + pending
     type: tool_task
     tool: catalog_poll
     params: { name: <name>, from: <service>/<trigger>, inputs: {…} }
     storeAs: polled
     retry: { maxAttempts: 3, on: [rate_limited, unavailable], backoffSeconds: 30 }
     on: { success: each }
-  each:                                # die Schleife (§3.9) über die neuen Einträge
+  each:                                # the loop (§3.9) over the new entries
     type: for_each_task
     items: "${state.polled.items}"
     on: { each: handle, done: commit }
-  handle:                              # der Körper — das ist der Teil des Nutzers; der Eintrag steht in ${state.item}
+  handle:                              # the body — this is the user's part; the entry stands in ${state.item}
     type: agent_task
     recipe: ford
     params: { prompt: "Handle this new entry from <service>/<trigger>:\n${state.item}" }
     on: { success: next }
     catch: { agent_error: next, technical_error: next, timeout: next }
-  next:                                # das Ende des Körpers (§3.9): zurück zur Schleife
+  next:                                # the end of the body (§3.9): back to the loop
     type: end
-  commit:                              # erst jetzt wird der Zustand geschrieben
+  commit:                              # only now is the state written
     type: tool_task
     tool: catalog_poll_commit
     params: { name: <name>, pending: "${state.polled.pending}" }
@@ -510,15 +510,15 @@ states:
   done: { type: terminal, outcome: success }
 ```
 
-Nennt der Aufruf einen vorhandenen **Ziel-Workflow**, der einen Eintrag schon bearbeitet, wird `handle` stattdessen ein `workflow_task` auf ihn (`params.payload: "${state.item}"`, `on: { success: next, failure: next }`) — derselbe Workflow kann dann Webhook und Poll bedienen. Ein Eintrag, der scheitert, wird übersprungen (`catch` bzw. `failure` führen zum `end`), damit der Tick trotzdem committet; ohne diesen Weg bliebe der Lauf stehen und derselbe Eintrag käme bei jedem Tick wieder. Nimmt man die `catch`-Zeile heraus, hält ein Fehler den Lauf an.
+If the call names an existing **target workflow** that already processes an entry, `handle` becomes a `workflow_task` on it instead (`params.payload: "${state.item}"`, `on: { success: next, failure: next }`) — the same workflow can then serve webhook and poll. An entry that fails is skipped (`catch` or `failure` lead to the `end`), so that the tick commits anyway; without this path the run would stop and the same entry would come again at every tick. If you take the `catch` line out, an error stops the run.
 
-Erst das Commit schreibt den Zustand (`_vance/trigger-state/<name>.yaml`: die letzten 1000 IDs und der Cursor) — stirbt ein Tick dazwischen, wird er wiederholt und ein Eintrag kommt **mindestens einmal**, nicht womöglich nie. Der erste Abruf ist eine Grundlinie (`initial: skip`): er merkt sich, was da ist, und liefert nichts; die ganze Geschichte eines Dienstes soll keinen Lauf pro Eintrag auslösen. Eine Fehlerantwort des Anbieters (`ok: false`) gibt `catalog_poll` unverändert zurück, damit das `tool_task` sie sortiert (429 → Wiederholung mit `Retry-After`, 401 → keine). Ein Eintrag, der älter ist als die 1000 gemerkten IDs, würde erneut geliefert.
+Only the commit writes the state (`_vance/trigger-state/<name>.yaml`: the last 1000 IDs and the cursor) — if a tick dies in between, it is repeated and an entry comes **at least once**, not possibly never. The first fetch is a baseline (`initial: skip`): it remembers what is there and delivers nothing; the whole history of a service should not trigger one run per entry. An error answer of the provider (`ok: false`) is returned unchanged by `catalog_poll`, so that the `tool_task` sorts it (429 → retry with `Retry-After`, 401 → none). An entry older than the 1000 remembered IDs would be delivered again.
 
-Weil Workflow und Scheduler gewöhnliche Dokumente sind, **entfernt `DELETE …/workflow-triggers/{name}` nur den Scheduler und den Zustand**: der Workflow bleibt, denn er ist nach der ersten Änderung Arbeit des Nutzers. Der Scheduler zeigt direkt auf den Workflow, deshalb erscheint der Poll-Trigger im Editor als Quelle dieses Workflows (§13.1).
+Because workflow and scheduler are ordinary documents, **`DELETE …/workflow-triggers/{name}` removes only the scheduler and the state**: the workflow stays, because after the first change it is the user's work. The scheduler points directly at the workflow, which is why the poll trigger appears in the editor as a source of this workflow (§13.1).
 
-Geprüft beim Laden: eindeutige Namen, bekannter `mode`, `subscribe`/`unsubscribe` nur zusammen (eine Anmeldung, die sich nicht
-entfernen lässt, ist ein Leck), `poll` braucht `tool` und `schedule` und schließt `event`/`subscribe` aus. Ausgeliefert wird die Liste mit
-dem Katalog des `workflow-tools`-Endpunkts. Daraus einen Event machen: `events.md` §2a. Plan: `planning/integrations-catalog-trigger.md`.
+Checked on load: unique names, known `mode`, `subscribe`/`unsubscribe` only together (a registration that cannot be
+removed is a leak), `poll` needs `tool` and `schedule` and excludes `event`/`subscribe`. The list is delivered with
+the catalog of the `workflow-tools` endpoint. Turning one into an event: `events.md` §2a. Plan: `planning/integrations-catalog-trigger.md`.
 
 ### 3.3 `tool_task`
 
@@ -536,47 +536,47 @@ merge:
     technical_error: retry_or_abort
 ```
 
-Direkt-Aufruf via `ToolDispatcher`. Der Tool-Invocation-Context trägt `tenantId`/`projectId`/`userId=startedBy`, aber `sessionId`/`processId` sind null — Tools, die diese brauchen, müssen defensiv validieren.
+Direct call via `ToolDispatcher`. The tool invocation context carries `tenantId`/`projectId`/`userId=startedBy`, but `sessionId`/`processId` are null — tools that need these must validate defensively.
 
-Outcome: `success`, `permission_error` (PermissionDeniedException) und die Fehlerarten aus §4.2 — ein Fehlschlag wird nach HTTP-Status eingeordnet (`rate_limited`, `auth_error`, `not_found`, `unavailable`, sonst `technical_error`/`business_error`).
+Outcome: `success`, `permission_error` (PermissionDeniedException) and the error kinds from §4.2 — a failure is classified by HTTP status (`rate_limited`, `auth_error`, `not_found`, `unavailable`, otherwise `technical_error`/`business_error`).
 
-**Welche Tools gibt es, und was kommt zurück?** `GET /brain/{tenant}/project/{project}/workflow-tools` (Project READ) listet
-die Tools, die ein `tool_task` aufrufen kann, **gruppiert nach Service** (`ToolServiceDto`: `service`, `tools`), jedes
-als `ToolSpec` mit `paramsSchema` (was hinein geht) und `outputSchema` (was zurückkommt). Das ist die Grundlage für einen
-Editor, der „Tool wählen, Parameter ausfüllen, in das Ergebnis greifen“ anbietet, und für Slart. Gelesen wird aus
-demselben Dispatcher, durch den der `tool_task` ruft — was gelistet ist, läuft auch; es gibt keine zweite Liste zu
-pflegen. Tools, die ein `tool_task` ablehnt (an eine Engine-Rolle gebunden), fehlen. Ob der Aufrufer ein Tool benutzen
-**darf**, entscheidet erst der Aufruf.
+**Which tools exist, and what comes back?** `GET /brain/{tenant}/project/{project}/workflow-tools` (Project READ) lists
+the tools that a `tool_task` can call, **grouped by service** (`ToolServiceDto`: `service`, `tools`), each
+as a `ToolSpec` with `paramsSchema` (what goes in) and `outputSchema` (what comes back). That is the basis for an
+editor that offers "choose tool, fill in parameters, reach into the result", and for Slart. It is read from
+the same dispatcher through which the `tool_task` calls — what is listed also runs; there is no second list to
+maintain. Tools that a `tool_task` rejects (bound to an engine role) are missing. Whether the caller **may** use a tool
+is decided only by the call.
 
-- **`outputSchema` beschreibt das Ergebnis, wie der Workflow es sieht** — die Map, die `storeAs:` behält und in die
-  `${state.x.…}` greift. Bei einem **REST-Pack** ist das der Umschlag `{ status, ok, headers, body, json }`; `json` trägt
-  das Schema der 2xx-Antwort der Operation aus der OpenAPI-Spec (200 und 201 zuerst, nur JSON-Bodies) und fehlt, wenn die
-  Spec keines nennt. Der Umschlag selbst ist immer bekannt. Bei einem **MCP-Tool** ist es `{ structuredContent, isError }`;
-  `structuredContent` hat das `outputSchema`, das der Server in `tools/list` angibt (optional im Protokoll — ohne es bleibt
-  das Schema leer).
-- **`service`** ist das Pack (REST, MCP), zu dem das Tool gehört; Tools ohne Service stehen unter dem Namen ihrer
-  Quelle.
-- **Service-Katalog.** Jede Gruppe trägt, wenn es einen Eintrag gibt, `catalog` (`ServiceCatalogDto`): Titel und Beschreibung in der
-  gewünschten Sprache (`?lang=`, Rückfall Englisch), Icon (`icon:` — der Name eines Icons aus dem UI-Vokabular oder der Pfad eines Logos unter `_vance/webui/`, etwa `icons/jira.svg`, siehe webui-assets), die **Anmeldung** (`loginProvider`, ob der Aufrufer sie hat: `connected`,
-  und das Manual dazu) und **Highlights** — die Operationen, zu denen man zuerst greift, mit dem vollen Tool-Namen, einer Zeile
-  Beschreibung und einem Beispiel der Parameter, von dem ein Formular ausgehen kann. Ein Highlight, das das Pack nicht anbietet,
-  entfällt. Der Katalog ist **keine zweite Liste der Tools**: Tools, Parameter und Ergebnisse kommen aus den Packs; ein Eintrag
-  beschreibt nur den Dienst und zeigt auf Operationen. Ein Dienst ohne Eintrag erscheint trotzdem, nur ohne Beschreibung.
-  Einträge sind Dokumente `_vance/service-catalog/<name>.yaml` im üblichen Cascade (mitgeliefert → Tenant → Projekt; innen gewinnt
-  nach Namen), also beschreibt ein Tenant seine eigenen Integrationen auf dieselbe Weise. Mitgeliefert sind `jira` (Anmeldung
-  `atlassian`) und `slack` (Anmeldung `slack`; die REST-Tools nehmen das Token als Parameter, das Beispiel zeigt
-  `{{secret:user:oauth.slack.access_token}}`). `match:` nennt die Pack-Namen — `jira` trifft `jira` und `jira_rest`. Ein Eintrag kann statt der Namen einen **Typ** nennen (`type: imap_mailbox`): er beschreibt dann jedes Pack, das aus diesem Server-Tool-Typ
-  gemacht ist, **gleich wie der Operator es genannt hat** (`sales`, `support`) — erkannt am Label `<typ>:<pack>`, das die Tools eines solchen Packs
-  tragen. Dafür melden die Mail-Packs (`imap_mailbox`, `smtp_sender`) ihren Pack-Namen als `service`; in der Palette bilden sie also je eine eigene
-  Gruppe statt in der großen Gruppe `server` zu stehen. Mitgeliefert sind `imap` (Highlights `list_messages`, `preview_message`, `get_message`,
-  `set_seen`, `move_message`; Trigger `new-mail`) und `smtp` (`send_message`).
-- **Unbekannt ist erlaubt.** Ein Tool, das sein Ergebnis nicht beschreibt, listet ohne `outputSchema`; der Editor fällt auf
-  ein freies Feld zurück. Eingebaute Tools deklarieren es nach und nach selbst — ein neues Tool braucht keinen
-  Katalogeintrag.
+- **`outputSchema` describes the result as the workflow sees it** — the map that `storeAs:` keeps and into which
+  `${state.x.…}` reaches. For a **REST pack** that is the envelope `{ status, ok, headers, body, json }`; `json` carries
+  the schema of the 2xx response of the operation from the OpenAPI spec (200 and 201 first, JSON bodies only) and is missing if the
+  spec names none. The envelope itself is always known. For an **MCP tool** it is `{ structuredContent, isError }`;
+  `structuredContent` has the `outputSchema` that the server states in `tools/list` (optional in the protocol — without it
+  the schema stays empty).
+- **`service`** is the pack (REST, MCP) to which the tool belongs; tools without a service stand under the name of their
+  source.
+- **Service catalog.** Every group carries, if there is an entry, `catalog` (`ServiceCatalogDto`): title and description in the
+  requested language (`?lang=`, fallback English), icon (`icon:` — the name of an icon from the UI vocabulary or the path of a logo under `_vance/webui/`, e.g. `icons/jira.svg`, see webui-assets), the **sign-in** (`loginProvider`, whether the caller has it: `connected`,
+  and the manual for it) and **highlights** — the operations to reach for first, with the full tool name, a line
+  of description and an example of the parameters from which a form can start. A highlight that the pack does not offer
+  drops out. The catalog is **no second list of tools**: tools, parameters and results come from the packs; an entry
+  describes only the service and points to operations. A service without an entry appears anyway, just without a description.
+  Entries are documents `_vance/service-catalog/<name>.yaml` in the usual cascade (shipped → tenant → project; inner wins
+  by name), so a tenant describes its own integrations the same way. Shipped are `jira` (sign-in
+  `atlassian`) and `slack` (sign-in `slack`; the REST tools take the token as a parameter, the example shows
+  `{{secret:user:oauth.slack.access_token}}`). `match:` names the pack names — `jira` hits `jira` and `jira_rest`. An entry can name a **type** instead of the names (`type: imap_mailbox`): it then describes every pack made from this server tool type,
+  **just as the operator named it** (`sales`, `support`) — recognized by the label `<type>:<pack>` that the tools of such a pack
+  carry. For that, the mail packs (`imap_mailbox`, `smtp_sender`) report their pack name as `service`; in the palette they therefore each form a group
+  of their own instead of standing in the big group `server`. Shipped are `imap` (highlights `list_messages`, `preview_message`, `get_message`,
+  `set_seen`, `move_message`; trigger `new-mail`) and `smtp` (`send_message`).
+- **Unknown is allowed.** A tool that does not describe its result lists without `outputSchema`; the editor falls back to
+  a free field. Built-in tools declare it themselves step by step — a new tool needs no
+  catalog entry.
 
 ### 3.4 `gate_task`
 
-Pause auf einem User-Inbox-Item. Drei Varianten:
+Pause on a user inbox item. Three variants:
 
 ```yaml
 review:
@@ -585,11 +585,11 @@ review:
     kind: APPROVAL                # APPROVAL | DECISION | FEEDBACK
     title: "Approve?"
     body: "${state.summary}"
-    assignedTo: "@maintainers"    # oder ein User-Name oder Tag
+    assignedTo: "@maintainers"    # or a user name or tag
     criticality: NORMAL           # LOW | NORMAL | CRITICAL
     tags: [pr-review]
-    options: [approve, reject]    # nur für DECISION
-  timeoutSeconds: 604800          # optional: paralleler Timeout-Timer
+    options: [approve, reject]    # only for DECISION
+  timeoutSeconds: 604800          # optional: parallel timeout timer
   storeAs: review_decision
   on:
     approved: merge
@@ -598,22 +598,22 @@ review:
     timeout: escalate
 ```
 
-**`assignedTo`-Fallback:** Spec-Wert → `startedBy` → `"@system"`.
+**`assignedTo` fallback:** spec value → `startedBy` → `"@system"`.
 
-**Outcome-Mapping nach Answer-Outcome × MaximegalonType:**
+**Outcome mapping by answer outcome × MaximegalonType:**
 
 | Type \ Answer | DECIDED | INSUFFICIENT_INFO | UNDECIDABLE |
 |---|---|---|---|
-| APPROVAL | `approved`/`rejected` (aus `value.approved` bool) | `insufficient_info` | `undecidable` |
-| DECISION | `<chosen option>` (aus `value.chosen` string) | `insufficient_info` | `undecidable` |
+| APPROVAL | `approved`/`rejected` (from `value.approved` bool) | `insufficient_info` | `undecidable` |
+| DECISION | `<chosen option>` (from `value.chosen` string) | `insufficient_info` | `undecidable` |
 | FEEDBACK | `success` (text in `value.text`) | `insufficient_info` | `undecidable` |
 
-Das Inbox-Item trägt `payload.kind = "workflow.gate"` als Diskriminator plus `workflowRunId`, `workflowName`, `workflowState` für die UI.
+The inbox item carries `payload.kind = "workflow.gate"` as a discriminator plus `workflowRunId`, `workflowName`, `workflowState` for the UI.
 
-**Timeout-Mechanik:** wenn `timeoutSeconds:` gesetzt ist, legt der Executor zusätzlich zum Inbox-Item einen Timer-Eintrag mit `firedOutcome = "timeout"`. Zwei race-Pfade konkurrieren:
+**Timeout mechanics:** if `timeoutSeconds:` is set, the executor additionally lays a timer entry with `firedOutcome = "timeout"` next to the inbox item. Two race paths compete:
 
-- User antwortet zuerst → Inbox-Listener fires Outcome → Timer-Fire wird später durch `appendIfAbsent`-Idempotenz verworfen.
-- Timer fires zuerst → `outcome=timeout`, Run advanced via `catch.timeout:`. Subsequente User-Antwort landet noch im Inbox, der Run reagiert aber nicht mehr.
+- User answers first → inbox listener fires the outcome → the timer fire is later discarded by `appendIfAbsent` idempotence.
+- Timer fires first → `outcome=timeout`, run advances via `catch.timeout:`. A subsequent user answer still lands in the inbox, but the run no longer reacts.
 
 ### 3.5 `timer_task`
 
@@ -625,9 +625,9 @@ wait_for_feedback:
     fired: send_reminder
 ```
 
-`duration:` parser-Format: ISO-8601 (`P7D`, `PT5M30S`) oder Shortcuts (`7d`, `4h`, `30m`, `45s`, `250ms`).
+`duration:` parser format: ISO-8601 (`P7D`, `PT5M30S`) or shortcuts (`7d`, `4h`, `30m`, `45s`, `250ms`).
 
-Outcome: immer `fired`. Timer fallen nicht aus — der Scanner-Pfad ist deterministisch.
+Outcome: always `fired`. Timers do not fail — the scanner path is deterministic.
 
 ### 3.6 `condition_task`
 
@@ -642,15 +642,15 @@ route_by_risk:
     - else: triage
 ```
 
-Reine SpEL-Evaluation. Erste matchende Regel gewinnt; `else:` muss als letzte Regel stehen (Loader-Validation).
+Pure SpEL evaluation. First matching rule wins; `else:` must be the last rule (loader validation).
 
-SpEL-Variablen:
+SpEL variables:
 
-- `#state['<key>']` — Workflow-Variablen aus vorherigen `storeAs:`-Writes.
-- `#params['<key>']` — Caller-Params (gesetzt beim `start()`).
-- `#tasks['<state>']['output']` — reserviert für künftige Nutzung.
+- `#state['<key>']` — workflow variables from earlier `storeAs:` writes.
+- `#params['<key>']` — caller params (set at `start()`).
+- `#tasks['<state>']['output']` — reserved for future use.
 
-Sandbox: `T(...)`, `new ...` und Method-Calls sind blockiert. Operatoren `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`, `in {...}`, `matches '<regex>'`, ternary `? :`, Elvis `?:` sind erlaubt.
+Sandbox: `T(...)`, `new ...` and method calls are blocked. Operators `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`, `in {...}`, `matches '<regex>'`, ternary `? :`, Elvis `?:` are allowed.
 
 ### 3.7 `workflow_task`
 
@@ -668,168 +668,168 @@ build_subprojects:
     failure: escalate
 ```
 
-Spawnt einen Sub-Run und wartet auf dessen Terminal. Variable-Übergabe:
+Spawns a sub-run and waits for its terminal. Variable passing:
 
-- **Eingehend** (Parent → Sub): nur über `params:`. Kein impliziter Vererbungs-Mechanismus.
-- **Ausgehend** (Sub → Parent): der Terminal-State des Sub-Runs schreibt `ResultRecord(result)`. Der Parent capturet das via `storeAs:`.
+- **Incoming** (parent → sub): only via `params:`. No implicit inheritance mechanism.
+- **Outgoing** (sub → parent): the terminal state of the sub-run writes `ResultRecord(result)`. The parent captures it via `storeAs:`.
 
-Parent-Identity (`workflowRunId`, `state-name`) wird in `StartRecord.parentMagratheaProcessId` + `parentState` des Sub-Runs persistiert — Audit-Chain durch beliebig tiefe Verschachtelung.
+Parent identity (`workflowRunId`, `state-name`) is persisted in `StartRecord.parentMagratheaProcessId` + `parentState` of the sub-run — audit chain through arbitrarily deep nesting.
 
-Outcome: `success` (Sub `DONE`), `failure` (Sub `FAILED`/`TERMINATED`).
+Outcome: `success` (sub `DONE`), `failure` (sub `FAILED`/`TERMINATED`).
 
-#### 3.7a For-Each: `items:`
+#### 3.7a For-each: `items:`
 
-> Für eine Schleife **im selben Workflow** — der Körper sind States dieses Dokuments, kein zweites — gibt es `for_each_task` (§3.9). `workflow_task` mit `items:` bleibt für „führe einen anderen, wiederverwendbaren Workflow je Element aus“.
+> For a loop **in the same workflow** — the body is states of this document, not a second one — there is `for_each_task` (§3.9). `workflow_task` with `items:` remains for "run another, reusable workflow per element".
 
-Mit `items:` startet der State **pro Element einen Sub-Run** — Fan-out gehört in den Workflow (§3.1), und ein
-Sub-Run je Element liefert Journal, Eintrag in der Run-Sicht (als Unterlauf von diesem State) und Debugbarkeit
-ohne neue Mechanik.
+With `items:` the state starts **one sub-run per element** — fan-out belongs in the workflow (§3.1), and a
+sub-run per element delivers a journal, an entry in the run view (as a sub-run of this state) and debuggability
+without new mechanics.
 
 ```yaml
 handle_each:
   type: workflow_task
-  workflow: handle-one              # der Sub-Workflow für ein Element
-  items: "${params.tickets}"        # eine Liste (typisiert, siehe unten)
-  as: ticket                        # Parametername des Elements, Default: item
-  params: { channel: "#ops" }       # gilt für jedes Element
-  onItemError: continue             # fail (Default) | continue
-  maxItems: 50                      # Default 100, harte Grenze 1000
+  workflow: handle-one              # the sub-workflow for one element
+  items: "${params.tickets}"        # a list (typed, see below)
+  as: ticket                        # parameter name of the element, default: item
+  params: { channel: "#ops" }       # applies to every element
+  onItemError: continue             # fail (default) | continue
+  maxItems: 50                      # default 100, hard limit 1000
   storeAs: handled
   on:
     success: report
 ```
 
-- **Reihenfolge:** die Elemente laufen **nacheinander**; das nächste startet, wenn der Sub-Run des vorigen
-  endet. (Parallelität ist ausdrücklich nicht Teil von v1 — sie hängt an der Projekt-Lane.)
-- **Eingang pro Element:** `params:` plus der Name aus `as:` (das Element, mit seiner Struktur), `index`
-  (ab 0) und `count` (Anzahl der Elemente). Die Namen `index` und `count` sind fest; ein gleichnamiger Eintrag
-  in `params:` wird überschrieben.
-- **Ergebnis:** `storeAs:` bekommt eine **Liste** der Sub-Run-Ergebnisse in der Reihenfolge der Elemente.
-- **Fehler:** bei `onItemError: fail` beendet der erste fehlgeschlagene Sub-Run den State mit `failure`
-  (die späteren Elemente laufen nicht). Bei `continue` laufen alle Elemente; an der Stelle eines
-  fehlgeschlagenen steht `{ "failed": true, "message": "…" }`, und der State endet `success`.
-- **Leere Liste:** der State endet sofort `success` mit der Ergebnisliste `[]`.
-- **Fehler im Eingang:** ist `items:` keine Liste oder länger als `maxItems`, endet der State mit `failure`,
-  ohne dass ein Sub-Run startet.
-- **Stop:** ein Stop des Parent-Laufs beendet den gerade laufenden Sub-Run; weitere Elemente starten nicht.
-  Eine **Pause** hält die schon laufende Reihe **nicht** an — sie ist keine Task des Parent, ihre Sub-Runs
-  starten weiter (bekannte Grenze von v1).
-- **Typisierte Platzhalter:** in `params:` und `items:` eines `tool_task` oder `workflow_task` behält ein Wert, der
-  genau aus einem Platzhalter besteht (`"${state.list}"`), seinen **Typ** — Liste, Objekt, Zahl, Boolean — statt zu
-  Text zu werden. Überall sonst (Prompts, Titel, Bodies) bleibt ein Platzhalter Text. Der Zugriff auf
-  Listenelemente geht mit `${state.items[0]}` (feste Indizes; ein dynamischer Index wird nicht ausgewertet).
+- **Order:** the elements run **one after another**; the next starts when the sub-run of the previous
+  ends. (Parallelism is explicitly not part of v1 — it depends on the project lane.)
+- **Input per element:** `params:` plus the name from `as:` (the element, with its structure), `index`
+  (from 0) and `count` (number of elements). The names `index` and `count` are fixed; an entry of the same name
+  in `params:` is overwritten.
+- **Result:** `storeAs:` receives a **list** of the sub-run results in the order of the elements.
+- **Errors:** with `onItemError: fail` the first failed sub-run ends the state with `failure`
+  (the later elements do not run). With `continue` all elements run; in the place of a
+  failed one stands `{ "failed": true, "message": "…" }`, and the state ends `success`.
+- **Empty list:** the state ends immediately `success` with the result list `[]`.
+- **Error in the input:** if `items:` is not a list or longer than `maxItems`, the state ends with `failure`,
+  without a sub-run starting.
+- **Stop:** a stop of the parent run ends the currently running sub-run; further elements do not start.
+  A **pause** does **not** halt the series already running — it is not a task of the parent, its sub-runs
+  keep starting (known limit of v1).
+- **Typed placeholders:** in `params:` and `items:` of a `tool_task` or `workflow_task`, a value that consists
+  exactly of a placeholder (`"${state.list}"`) keeps its **type** — list, object, number, boolean — instead of becoming
+  text. Everywhere else (prompts, titles, bodies) a placeholder stays text. Access to
+  list elements works with `${state.items[0]}` (fixed indices; a dynamic index is not evaluated).
 
 ### 3.8 `terminal`
 
 ```yaml
 done:
   type: terminal
-  outcome: success                # success | failure (Default success)
+  outcome: success                # success | failure (default success)
   result:
     summary: "..."
 ```
 
-Endknoten. Schreibt:
-- `StatusRecord(DONE)` wenn `outcome: success`, `StatusRecord(FAILED)` sonst.
-- `ResultRecord(state, result)` wenn `result:` gesetzt.
-- Bei Sub-Workflows: triggert `WorkflowCompletedEvent` an den Parent.
+End node. Writes:
+- `StatusRecord(DONE)` if `outcome: success`, `StatusRecord(FAILED)` otherwise.
+- `ResultRecord(state, result)` if `result:` is set.
+- For sub-workflows: triggers `WorkflowCompletedEvent` to the parent.
 
-Mehrere Terminal-States sind erlaubt und üblich — typische Namen: `done`, `merged`, `escalated`, `aborted`.
+Several terminal states are allowed and common — typical names: `done`, `merged`, `escalated`, `aborted`.
 
 ### 3.9 `for_each_task`
 
-Eine Schleife über eine Liste, **im selben Workflow**: der Körper der Schleife sind gewöhnliche States dieses Dokuments, im Diagramm ein Pfad, der zur Schleife zurückführt.
+A loop over a list, **in the same workflow**: the body of the loop is ordinary states of this document, in the diagram a path that leads back to the loop.
 
 ```yaml
 handle_all:
   type: for_each_task
-  items: "${state.polled.items}"    # eine Liste; ein reiner Platzhalter behält seinen Typ
-  as: message                       # Name des Elements, Default item
-  maxItems: 100                     # Default 100, harte Grenze 1000
-  collect: "${state.reply}"         # optional: was ein Durchlauf an die Ergebnisliste gibt
-  storeAs: handled                  # die Liste der gesammelten Werte (nur mit collect)
+  items: "${state.polled.items}"    # a list; a pure placeholder keeps its type
+  as: message                       # name of the element, default item
+  maxItems: 100                     # default 100, hard limit 1000
+  collect: "${state.reply}"         # optional: what a pass gives to the result list
+  storeAs: handled                  # the list of collected values (only with collect)
   on:
-    each: handle                    # der erste State des Körpers — für jedes Element
-    done: report                    # nach dem letzten Element, auch bei einer leeren Liste
+    each: handle                    # the first state of the body — for every element
+    done: report                    # after the last element, also for an empty list
 
 handle:
   type: agent_task
   recipe: ford
-  params: { prompt: "Beantworte: ${state.message.text}" }
+  params: { prompt: "Answer: ${state.message.text}" }
   storeAs: reply
   on:
-    success: next                   # das Ende des Körpers
+    success: next                   # the end of the body
   catch:
-    agent_error: next               # ein Element, das nicht geht, wird übersprungen
+    agent_error: next               # an element that does not work is skipped
 
 next:
-  type: end                         # zurück zur Schleife: das nächste Element
+  type: end                         # back to the loop: the next element
 ```
 
-**`each` und `done` sind gewöhnliche Outcomes** in `on:`. Resolver, `catch:` und `retry:` arbeiten wie überall; der Loader verlangt beide Ausgänge und weist `on: each` auf den Loop selbst zurück (der Körper wäre leer). Der State führt nichts aus — wie `condition_task` entscheidet er nur, wohin es weitergeht, ist synchron und blockt die Lane nicht; `timeoutSeconds:` hat bei ihm keine Wirkung.
+**`each` and `done` are ordinary outcomes** in `on:`. Resolver, `catch:` and `retry:` work as everywhere; the loader requires both exits and rejects `on: each` pointing at the loop itself (the body would be empty). The state executes nothing — like `condition_task` it only decides where to go on, is synchronous and does not block the lane; `timeoutSeconds:` has no effect on it.
 
-**Der Körper** ist nirgends deklariert, er ergibt sich aus den Pfeilen: alle States, die von `each` aus erreichbar sind, ohne den Loop-State zu durchlaufen (`on:`, `catch:` und `transitions:` zählen).
+**The body** is declared nowhere, it results from the arrows: all states that are reachable from `each` without passing through the loop state (`on:`, `catch:` and `transitions:` count).
 
-**Das Ende des Körpers: `end`.** Ein State `type: end` beendet einen Durchlauf, so wie `terminal` den Lauf beendet: er führt nichts aus, hat **keinen** `on:` und kein `catch:` (der Loader weist beides ab) und schickt den Lauf zurück zur Schleife, die dann das nächste Element nimmt. Ein Körper darf mehrere `end`-Knoten haben — einen am normalen Ende, einen, auf den ein `catch:` zeigt („Element überspringen“). Welche Schleife gemeint ist, steht nirgends: es ist die **innerste**, in deren Körper der `end` liegt (der Körper einer inneren Schleife gehört zum Körper der äußeren; ein `end` hinter dem `done` der inneren gehört zur äußeren). Liegt ein `end` in keinem Schleifenkörper oder in den Körpern zweier Schleifen, die nicht ineinander liegen, lehnt der Loader den Workflow ab. Ein `end` außerhalb einer Schleife beendet nicht den Lauf — dafür gibt es `terminal`. Dieselbe Wirkung hat auch eine **Kante direkt zurück auf den Loop-State** (`on: success: <loop>`); der `end` ist die lesbare Form ohne Rückpfeil im Diagramm.
+**The end of the body: `end`.** A state `type: end` ends a pass, just as `terminal` ends the run: it executes nothing, has **no** `on:` and no `catch:` (the loader rejects both) and sends the run back to the loop, which then takes the next element. A body may have several `end` nodes — one at the normal end, one to which a `catch:` points ("skip element"). Which loop is meant stands nowhere: it is the **innermost** one in whose body the `end` lies (the body of an inner loop belongs to the body of the outer one; an `end` behind the `done` of the inner one belongs to the outer one). If an `end` lies in no loop body or in the bodies of two loops that do not lie within each other, the loader rejects the workflow. An `end` outside a loop does not end the run — that is what `terminal` is for. An **edge directly back to the loop state** (`on: success: <loop>`) has the same effect; the `end` is the readable form without a back arrow in the diagram.
 
-**Elementzugriff.** Vor jedem Durchlauf schreibt der State drei gewöhnliche Variablen: das Element unter dem Namen aus `as:` (`${state.message}`, bei einem Objekt mit Pfad `${state.message.text}`), `${state.index}` (ab 0) und `${state.count}` (Länge der Liste). `index` und `count` sind als Elementname verboten. Die Variablen bleiben nach der Schleife stehen; einen eigenen Gültigkeitsbereich gibt es nicht. Verschachtelte Schleifen überschreiben `index` und `count` des äußeren Durchlaufs, solange der innere läuft; endet der innere (auch leer), setzt der Motor beide auf den Platz des äußeren zurück. Wer `index`/`count` des äußeren *während* des inneren Laufs braucht, kopiert vorher mit `storeAs:`.
+**Element access.** Before every pass the state writes three ordinary variables: the element under the name from `as:` (`${state.message}`, for an object with path `${state.message.text}`), `${state.index}` (from 0) and `${state.count}` (length of the list). `index` and `count` are forbidden as element names. The variables stay after the loop; there is no scope of their own. Nested loops overwrite `index` and `count` of the outer pass as long as the inner one runs; when the inner one ends (also empty), the engine resets both to the place of the outer one. Whoever needs `index`/`count` of the outer one *during* the inner run copies beforehand with `storeAs:`.
 
-**Nächstes Element oder neue Schleife.** Der State unterscheidet an dem State **davor**: kommt der Lauf aus einem State des Körpers (ein `end` oder eine Kante zurück), ist es das nächste Element; kommt er von irgendwo sonst, **beginnt die Schleife neu** — mit frisch ausgewerteter Liste und Index 0. Eine Schleife, die über eine Kante aus dem Körper heraus verlassen wurde (ein `break`), setzt deshalb nichts Halbes fort, wenn der Lauf später wieder von außen ankommt. Eine abgeschlossene Schleife (`done` war da) beginnt bei erneutem Eintritt ebenfalls neu.
+**Next element or new loop.** The state distinguishes by the state **before**: if the run comes from a state of the body (an `end` or an edge back), it is the next element; if it comes from anywhere else, the **loop begins anew** — with a freshly evaluated list and index 0. A loop that was left via an edge out of the body (a `break`) therefore continues nothing half-finished if the run later arrives again from outside. A completed loop (`done` was there) also begins anew on re-entry.
 
-**`collect:`** wird bei jeder Rückkehr zur Schleife ausgewertet — also mit den Variablen, die der Durchlauf gerade geschrieben hat (`${state.reply}`) — und an die Ergebnisliste gehängt. Am Ende bekommt `storeAs:` die Liste in Elementreihenfolge. Ein reiner Platzhalter behält seinen Typ (Objekt, Liste, Zahl). Ohne `collect:` entsteht keine Liste und `storeAs:` bleibt ohne Wirkung.
+**`collect:`** is evaluated on every return to the loop — thus with the variables that the pass has just written (`${state.reply}`) — and appended to the result list. At the end `storeAs:` gets the list in element order. A pure placeholder keeps its type (object, list, number). Without `collect:` no list arises and `storeAs:` stays without effect.
 
-**Fehler.** Es gibt kein `onItemError:`; ein Fehler im Körper wird dort mit `catch:` gefangen, wie überall. Eine `catch:`-Kante auf einen `end` des Körpers (oder zurück auf den Loop-State) heißt „nächstes Element“ (der Durchlauf zählt dann mit dem `collect:`-Wert, der gerade steht), eine Kante auf einen anderen State heißt „Schleife verlassen“. Was nicht geroutet ist, beendet den Lauf mit `failure` — wie jeder State. Ist `items:` keine Liste oder länger als `maxItems:`, endet der **Loop-State** mit Outcome `failure` (ohne dass ein Körper läuft); die Fehlermeldung nennt Typ bzw. Länge und Grenze.
+**Errors.** There is no `onItemError:`; an error in the body is caught there with `catch:`, as everywhere. A `catch:` edge to an `end` of the body (or back to the loop state) means "next element" (the pass then counts with the `collect:` value that stands at the moment), an edge to another state means "leave the loop". What is not routed ends the run with `failure` — like every state. If `items:` is not a list or longer than `maxItems:`, the **loop state** ends with outcome `failure` (without a body running); the error message names type or length and limit.
 
-**Leere Liste:** sofort `done`, mit `[]` als Ergebnis, wenn `collect:` gesetzt ist.
+**Empty list:** immediately `done`, with `[]` as result if `collect:` is set.
 
-**Reihenfolge:** die Elemente laufen **nacheinander**; Parallelität ist, wie beim `workflow_task`, nicht Teil von v1.
+**Order:** the elements run **one after another**; parallelism is, as with `workflow_task`, not part of v1.
 
-**Grenzen.** Jeder Durchlauf startet die States des Körpers, einen `end` und den Loop-State erneut; `bounds.maxTaskSpawns` (§9) zählt jeden `TaskStartedRecord` mit — eine Schleife über 50 Elemente mit drei States im Körper kommt auf rund 250. Wer `bounds:` setzt, muss das einrechnen; `maxItems:` ist die zusätzliche Obergrenze der Elemente selbst.
+**Bounds.** Every pass starts the states of the body, an `end` and the loop state again; `bounds.maxTaskSpawns` (§9) counts every `TaskStartedRecord` — a loop over 50 elements with three states in the body comes to about 250. Whoever sets `bounds:` has to factor that in; `maxItems:` is the additional upper limit of the elements themselves.
 
-**Wo der Zustand liegt.** Die Schleife merkt sich ihren Platz in gewöhnlichen Variablen, im Journal, nichts hängt an einem Pod: `_loop_<state>_items` (die Liste, einmal beim Start), `_loop_<state>_index`, `_loop_<state>_done` und je Element `_loop_<state>_result_<i>`. Nach dem Index und dem einen Ergebnis wird je Element nichts neu geschrieben — das Journal wächst linear mit der Liste. Die Variablen erscheinen in der Run-Sicht; die Run-Sicht zählt die Eintritte je State (`×N`) und zeigt so die Durchläufe. Haltepunkte an einem State des Körpers halten bei jedem Eintritt an, also je Element; der Loop-State selbst ist wie `condition_task` nicht simulierbar.
+**Where the state lies.** The loop remembers its place in ordinary variables, in the journal, nothing hangs on a pod: `_loop_<state>_items` (the list, once at the start), `_loop_<state>_index`, `_loop_<state>_done` and per element `_loop_<state>_result_<i>`. After the index and the one result, nothing is rewritten per element — the journal grows linearly with the list. The variables appear in the run view; the run view counts the entries per state (`×N`) and thereby shows the passes. Breakpoints on a state of the body stop at every entry, i.e. per element; the loop state itself, like `condition_task`, cannot be simulated.
 
-**Gegen `workflow_task` mit `items:` (§3.7a).** Die Schleife im selben Workflow ist der Normalfall: ein Pfad, ein Diagramm, ein Journal. Der Sub-Run je Element lohnt, wenn der Körper ein **eigener, wiederverwendbarer** Workflow ist, wenn jedes Element ein eigenes Journal und einen eigenen Eintrag in der Run-Sicht haben soll, oder wenn ein Element für sich neu gestartet werden können soll.
+**Versus `workflow_task` with `items:` (§3.7a).** The loop in the same workflow is the normal case: one path, one diagram, one journal. The sub-run per element pays off if the body is a **separate, reusable** workflow, if every element is to have a journal of its own and an entry of its own in the run view, or if an element is to be restartable on its own.
 
 ---
 
-## 4. State-Übergänge
+## 4. State Transitions
 
-### 4.1 Resolver-Reihenfolge
+### 4.1 Resolver order
 
-1. **`nextStateOverride`** — nur `condition_task` setzt das.
-2. **`on:`** — exact-string-match gegen Outcome.
-3. **`catch:`** — Outcome als `ErrorKind`-Enum interpretiert.
-4. Kein Match → Run failed mit `StatusRecord(FAILED, reason="no transition for outcome '<x>'")`.
+1. **`nextStateOverride`** — only `condition_task` sets this.
+2. **`on:`** — exact string match against the outcome.
+3. **`catch:`** — outcome interpreted as an `ErrorKind` enum.
+4. No match → run failed with `StatusRecord(FAILED, reason="no transition for outcome '<x>'")`.
 
-### 4.2 ErrorKind-Vokabular
+### 4.2 ErrorKind vocabulary
 
-Elf Kategorien, die `catch:` und `retry.on:` verstehen. Sie sagen, was man **tun** soll — warten, neu anmelden,
-den „gibt es nicht“-Zweig nehmen —, nicht welche Statusnummer zurückkam.
+Eleven categories that `catch:` and `retry.on:` understand. They say what to **do** — wait, sign in again,
+take the "does not exist" branch — not which status number came back.
 
-| Kind | Wann |
+| Kind | When |
 |---|---|
-| `technical_error` | Tool/API/Shell-Infra kaputt (IOException, 5xx, …). |
-| `business_error` | Erwarteter Fachfehler (exit !=0, Validation-Fail). |
-| `agent_error` | LLM produzierte invalides Output (Jeltz `schema_violation`). |
-| `timeout` | Task-Timeout oder Gate-Timeout. |
-| `permission_error` | Tool nicht erlaubt für diesen Workflow/Caller. |
-| `human_rejected` | Alias für gate-`rejected` falls einheitlich katchen. |
-| `cancelled` | Workflow per `cancel`/Bounds-Exhaustion gestoppt, oder ein Schritt per `ABORT` abgebrochen (§8.11). |
-| `rate_limited` | Der Dienst bittet um Langsamkeit (HTTP 429). Retry lohnt; der Backoff folgt `Retry-After`. |
-| `auth_error` | Der Dienst lehnt die Anmeldung ab (HTTP 401): Token abgelaufen oder nie gegeben. Ein Retry mit denselben Daten hilft nicht — an ein Gate leiten, das einen Menschen neu anmelden lässt. |
-| `not_found` | Das Gesuchte gibt es nicht (HTTP 404) — ein normaler Ausgang des Suchens, kein Fehler. |
-| `unavailable` | Der Dienst ist nicht erreichbar oder liefert gerade nicht (Verbindungsfehler, HTTP 408, 502, 503, 504). Retry lohnt; übrige 5xx bleiben `technical_error`. |
+| `technical_error` | Tool/API/shell infra broken (IOException, 5xx, …). |
+| `business_error` | Expected domain failure (exit !=0, validation fail). |
+| `agent_error` | LLM produced invalid output (Jeltz `schema_violation`). |
+| `timeout` | Task timeout or gate timeout. |
+| `permission_error` | Tool not allowed for this workflow/caller. |
+| `human_rejected` | Alias for gate `rejected` if catching uniformly. |
+| `cancelled` | Workflow stopped via `cancel`/bounds exhaustion, or a step aborted via `ABORT` (§8.11). |
+| `rate_limited` | The service asks for slowness (HTTP 429). Retry is worthwhile; the backoff follows `Retry-After`. |
+| `auth_error` | The service rejects the sign-in (HTTP 401): token expired or never given. A retry with the same data does not help — route to a gate that lets a human sign in again. |
+| `not_found` | What was sought does not exist (HTTP 404) — a normal outcome of searching, not an error. |
+| `unavailable` | The service is unreachable or not delivering right now (connection error, HTTP 408, 502, 503, 504). Retry is worthwhile; other 5xx stay `technical_error`. |
 
-**Einordnung eines `tool_task`.** Ein Tool-Aufruf wird nach dem **HTTP-Status** sortiert, wo es einen gibt: 401 →
+**Classification of a `tool_task`.** A tool call is sorted by **HTTP status** where there is one: 401 →
 `auth_error`, 403 → `permission_error`, 404 → `not_found`, 429 → `rate_limited`, 408/502/503/504 → `unavailable`,
-übrige 5xx → `technical_error`, übrige 4xx → `business_error`; ein Netzfehler des REST-Packs ist `unavailable`.
-Zwei Wege führen dorthin: ein Aufruf, der **warf** (ein MCP-Server mit Status; der Status wird auch gefunden, wenn
-der Fehler verpackt ist), und ein REST-Aufruf, der ein Ergebnis `{ ok: false, status, … }` **zurückgab** — das war
-früher für den Workflow ein `success`, jetzt ist es der passende Fehler, und das Ergebnis bleibt als Ausgabe
-(`storeAs:` behält den Body, den der Dienst schickte). **Verhaltensänderung:** ein Workflow, der `ok: false` bisher
-per `condition_task` selbst auswertete, bekommt jetzt einen Fehler-Outcome und braucht dafür ein `catch:`.
+other 5xx → `technical_error`, other 4xx → `business_error`; a network error of the REST pack is `unavailable`.
+Two ways lead there: a call that **threw** (an MCP server with status; the status is also found if
+the error is wrapped), and a REST call that **returned** a result `{ ok: false, status, … }` — that was
+formerly a `success` for the workflow, now it is the matching error, and the result stays as output
+(`storeAs:` keeps the body that the service sent). **Behavior change:** a workflow that previously evaluated `ok: false`
+itself via `condition_task` now gets an error outcome and needs a `catch:` for it.
 
-### 4.3 Retry preempt Resolution
+### 4.3 Retry preempts resolution
 
 ```yaml
 flaky:
@@ -845,112 +845,112 @@ flaky:
     technical_error: escalate
 ```
 
-Reihenfolge in `handleCompletion`:
+Order in `handleCompletion`:
 
 1. `TaskResultRecord` writes (idempotent).
-2. `VarRecord` für `storeAs:`.
-3. Terminal-Spezialfall (StatusRecord+ResultRecord wenn `type: terminal`).
-4. **Retry-Check**: wenn Outcome match `retry.on:` und `retryCount+1 < maxAttempts` → re-enqueue im selben State mit `retryCount+1` und `backoffSeconds`. Catch wird übersprungen.
-5. **Bounds-Check** (§9).
-6. Transition-Resolver (on → catch → fail).
+2. `VarRecord` for `storeAs:`.
+3. Terminal special case (StatusRecord+ResultRecord if `type: terminal`).
+4. **Retry check**: if the outcome matches `retry.on:` and `retryCount+1 < maxAttempts` → re-enqueue in the same state with `retryCount+1` and `backoffSeconds`. Catch is skipped.
+5. **Bounds check** (§9).
+6. Transition resolver (on → catch → fail).
 
-`maxAttempts` zählt **inklusive** des ersten Versuchs. `maxAttempts: 3` = original + 2 retries.
+`maxAttempts` counts **including** the first attempt. `maxAttempts: 3` = original + 2 retries.
 
-**`Retry-After`.** Nannte der Dienst, wann man wiederkommen soll (Header `Retry-After`, Sekunden oder HTTP-Datum), merkt
-sich der Task das (`retryNotBefore`), und der Retry startet **nicht früher** als das — er wartet auf das Spätere aus
-`backoffSeconds` und dem Wunsch des Dienstes. Ein Wunsch über **einer Stunde** wird auf eine Stunde gekappt; wer länger
-warten will, schreibt ein `timer_task` davor. `rate_limited` und `unavailable` sind die Arten, für die das gedacht
-ist: `retry: { maxAttempts: 5, on: [rate_limited, unavailable], backoffSeconds: 10 }`.
+**`Retry-After`.** If the service named when to come back (header `Retry-After`, seconds or HTTP date), the task
+remembers it (`retryNotBefore`), and the retry does **not** start earlier than that — it waits for the later of
+`backoffSeconds` and the wish of the service. A wish of **more than an hour** is capped to an hour; whoever wants to wait
+longer writes a `timer_task` before it. `rate_limited` and `unavailable` are the kinds this is meant
+for: `retry: { maxAttempts: 5, on: [rate_limited, unavailable], backoffSeconds: 10 }`.
 
 ---
 
-## 5. Lifecycle eines Workflow-Runs
+## 5. Lifecycle of a Workflow Run
 
 ```
 start(name, params, startedBy)
   ↓
-  StartRecord (mit Frozen-YAML, parent-Identity wenn Sub-Run)
+  StartRecord (with frozen YAML, parent identity if sub-run)
   StateEnteredRecord(<start-state>)
   magrathea_tasks.insert(PENDING)
   ↓
-Claim-Scanner (alle 2s, pro Pod):
+Claim scanner (every 2s, per pod):
   CLAIMED → ProjectLane.submit(execute)
   ↓
 TaskExecutor:
   TaskStartedRecord
   TypeExecutor.execute()
   ↓
-  ├── Sync: TaskCompletedEvent direkt
-  └── Async: WAITING_*, Listener feuert später
+  ├── Sync: TaskCompletedEvent directly
+  └── Async: WAITING_*, listener fires later
   ↓
-handleCompletion (auf der Projekt-Lane):
+handleCompletion (on the project lane):
   TaskResultRecord (idempotent appendIfAbsent)
-  VarRecord für storeAs
-  Terminal-Spezialfall ODER:
-    Retry-Check → re-enqueue same state
-    Bounds-Check → fail run
+  VarRecord for storeAs
+  Terminal special case OR:
+    Retry check → re-enqueue same state
+    Bounds check → fail run
     Transition resolve → enqueue next state
   ↓
-  ... bis Terminal-State
+  ... until terminal state
   ↓
-StatusRecord(DONE/FAILED) — Run beendet.
+StatusRecord(DONE/FAILED) — run ended.
 ```
 
-Jeder Run hat eine eigene `workflowRunId` (volle 32-Hex-UUID, dash-stripped). Pro Run läuft maximal ein Task gleichzeitig — Tasks werden über die Projekt-Lane serialisiert (§11).
+Every run has its own `workflowRunId` (full 32-hex UUID, dash-stripped). Per run at most one task runs at a time — tasks are serialized via the project lane (§11).
 
 ---
 
-## 6. Cascade — wie Workflows aufgelöst werden
+## 6. Cascade — How Workflows Are Resolved
 
 ```
-project/_vance/workflows/<name>.yaml   (project-lokales Override)
-  ↓ fällt zurück auf
-_tenant-tenant/_vance/workflows/<name>.yaml   (tenant-weit)
-  ↓ fällt zurück auf
+project/_vance/workflows/<name>.yaml   (project-local override)
+  ↓ falls back to
+_tenant-tenant/_vance/workflows/<name>.yaml   (tenant-wide)
+  ↓ falls back to
 UnknownWorkflowException
 ```
 
-**Es gibt keinen Resource-Tier** (Classpath/Bundled) für Workflows. Workflows sind immer projekt- oder tenant-spezifisch. Bundled-Beispiele werden über **Kits** verteilt (siehe [kits](kits.md)) — ein Kit kopiert seine `documents/_vance/workflows/*.yaml` in den Document-Layer des Ziel-Projekts.
+**There is no resource tier** (classpath/bundled) for workflows. Workflows are always project- or tenant-specific. Bundled examples are distributed via **kits** (see [kits](kits.md)) — a kit copies its `documents/_vance/workflows/*.yaml` into the document layer of the target project.
 
-Der Resolver liest pro `start()` direkt aus Mongo. Es gibt **keinen** Refresh-Endpunkt — anders als bei Schedulers, wo die Cron-Registry separat gepflegt werden muss.
+The resolver reads directly from Mongo on every `start()`. There is **no** refresh endpoint — unlike schedulers, where the cron registry has to be maintained separately.
 
 ---
 
 ## 7. Frozen Snapshot
 
-Beim `start()` kopiert der Service den gesamten YAML-Body in `StartRecord.definitionYaml`. Jede nachfolgende Task-Execution re-parst aus diesem Snapshot.
+On `start()` the service copies the whole YAML body into `StartRecord.definitionYaml`. Every subsequent task execution re-parses from this snapshot.
 
-**Konsequenzen:**
+**Consequences:**
 
-- Edits am Source-Document beeinflussen **keine** laufenden Runs.
-- Lange Workflows (Tage/Wochen mit Gates) sind robust gegen mid-flight-Schema-Drift.
-- Bug-Fix-Rollouts: erst neuer Run, alte Runs müssen explizit gecancelt werden.
-- Audit: `StartRecord.definitionYaml` ist die authoritative Antwort auf "was hat dieser Run ausgeführt", auch wenn die Source-Doc gelöscht oder umgeschrieben wurde.
+- Edits to the source document do **not** affect running runs.
+- Long workflows (days/weeks with gates) are robust against mid-flight schema drift.
+- Bug-fix rollouts: first a new run, old runs must be cancelled explicitly.
+- Audit: `StartRecord.definitionYaml` is the authoritative answer to "what did this run execute", even if the source doc was deleted or rewritten.
 
 ---
 
-## 8. Trigger-Pfade
+## 8. Trigger Paths
 
-### 8.1 Agent-Tool `workflow_start`
+### 8.1 Agent tool `workflow_start`
 
 ```yaml
-# Tool-Schema
+# Tool schema
 name: workflow_start
 params:
-  name:   { type: string, optional }   # über die Cascade
-  path:   { type: string, optional }   # exakt dieses Dokument (§8.7)
+  name:   { type: string, optional }   # via the cascade
+  path:   { type: string, optional }   # exactly this document (§8.7)
   params: { type: object, optional }
-  debug:  { type: boolean, optional }          # Schrittmodus, §8.10
-  breakpoints: { type: array, optional }       # Haltepunkte (State-Namen), §8.10
+  debug:  { type: boolean, optional }          # step mode, §8.10
+  breakpoints: { type: array, optional }       # breakpoints (state names), §8.10
 ```
 
-Genau eines von `name` / `path` — beides zusammen ist ein Fehler, keines auch. Das Schema sagt das nicht (`required: []`), weil ein `anyOf` von Modellen schlecht gelesen wird; `invoke()` erzwingt es mit einer klaren Meldung. Ein `name`, der wie ein Pfad aussieht (Slash oder `.yaml`/`.yml`-Endung), wird als Pfad gelesen statt abgelehnt — der Wert sagt bereits, wie er aufgelöst werden will, und die Alternative, zu der ein Agent sonst greift, ist das Kopieren der Datei.
+Exactly one of `name` / `path` — both together is an error, so is neither. The schema does not say this (`required: []`), because an `anyOf` is read badly by models; `invoke()` enforces it with a clear message. A `name` that looks like a path (slash or `.yaml`/`.yml` ending) is read as a path instead of being rejected — the value already says how it wants to be resolved, and the alternative that an agent otherwise reaches for is copying the file.
 
-Default nicht im Recipe-Pool. Engines, die Workflows starten dürfen sollen (typisch Marvin/Vogon, nicht Arthur-Chat), nehmen es in `allowedToolsAdd` auf.
+Not in the recipe pool by default. Engines that are to be allowed to start workflows (typically Marvin/Vogon, not Arthur chat) include it in `allowedToolsAdd`.
 
-Rückgabewert: `{ workflowRunId, workflowName }`, bei Pfad-Start zusätzlich `workflowPath`. `workflowName` ist dann der Datei-Stem. Mit `debug`/`breakpoints` kommt `debug: true` und ein Hinweis dazu: der Lauf steht dann vor seinem ersten haltenden State (§8.10) und wird mit den Tools aus §8.12 freigegeben. Ein Haltepunkt auf einen Namen, der kein State des Workflows ist, ist ein Tool-Fehler (wie `400` im REST-Start).
+Return value: `{ workflowRunId, workflowName }`, for a path start additionally `workflowPath`. `workflowName` is then the file stem. With `debug`/`breakpoints` comes `debug: true` and a hint: the run then stands before its first halting state (§8.10) and is released with the tools from §8.12. A breakpoint on a name that is not a state of the workflow is a tool error (like `400` in the REST start).
 
-Der Run ist **immer headless** (`MagratheaRunBinding.headless()`) — auch wenn der Aufrufer in einer Session sitzt. Wer auf das Ergebnis wartet, spawnt stattdessen das `vogon`-Recipe (§13a).
+The run is **always headless** (`MagratheaRunBinding.headless()`) — even if the caller sits in a session. Whoever waits for the result spawns the `vogon` recipe instead (§13a).
 
 ### 8.2 REST
 
@@ -966,38 +966,38 @@ GET  /brain/{tenant}/project/{project}/workflows/runs?workflow=<name>
   Reply: List<MagratheaProcessDto>, newest first, max 100
 ```
 
-`GET /runs/{runId}` macht Tenant/Project-Cross-Check und returnt 404 (nicht 403) wenn der Run zu einem anderen Scope gehört — Existenz wird nicht geleaked.
+`GET /runs/{runId}` does a tenant/project cross-check and returns 404 (not 403) if the run belongs to another scope — existence is not leaked.
 
 ### 8.3 WebSocket
 
-`MessageType.WORKFLOW_START` — Symmetrisch zu REST, läuft über die bound Session des Clients (Foot, Web-UI).
+`MessageType.WORKFLOW_START` — symmetrical to REST, runs over the bound session of the client (Foot, web UI).
 
 ```
 client → brain: { type: "workflow-start", data: { name, params? } }
 brain → client: { type: "workflow-start", data: { workflowRunId, workflowName } }
 ```
 
-### 8.4 Scheduler-Trigger
+### 8.4 Scheduler trigger
 
-Ein Scheduler-Doc (`_vance/scheduler/<name>.yaml`) kann ein `workflow:`-Feld statt `recipe:` tragen — siehe [scheduler](scheduler.md) §4.2. Beim Cron-Tick (oder One-Shot-`at:`) ruft der `UrsaSchedulerService` `MagratheaWorkflowService.start(tenantId, projectId, workflowName, params, runAs)`. Das Scheduler-Event-Log bekommt die `workflowRunId` als Payload-Feld, damit das Web-UI die Verbindung zwischen Scheduler-Tick und Workflow-Run rekonstruieren kann.
+A scheduler doc (`_vance/scheduler/<name>.yaml`) can carry a `workflow:` field instead of `recipe:` — see [scheduler](scheduler.md) §4.2. On the cron tick (or one-shot `at:`) the `UrsaSchedulerService` calls `MagratheaWorkflowService.start(tenantId, projectId, workflowName, params, runAs)`. The scheduler event log gets the `workflowRunId` as a payload field, so that the web UI can reconstruct the connection between scheduler tick and workflow run.
 
 ```yaml
 # _vance/scheduler/daily-audit.yaml
-description: "Daily-Audit-Workflow um 06:00 starten"
+description: "Start the daily audit workflow at 06:00"
 cron: "0 0 6 * * *"
-workflow: daily-audit                  # statt recipe:
+workflow: daily-audit                  # instead of recipe:
 params:
   scope: "production"
 runAs: "ops"
 ```
 
-`recipe:` und `workflow:` sind mutually exclusive — wer beide setzt, kriegt einen Parse-Error vom UrsaSchedulerLoader.
+`recipe:` and `workflow:` are mutually exclusive — whoever sets both gets a parse error from the UrsaSchedulerLoader.
 
-### 8.5 Ursahook-Trigger
+### 8.5 Ursahook trigger
 
-Ursahooks (siehe [ursahooks](ursahooks.md)) können Workflows aus ihrem Host-API heraus starten — sowohl JS-Ursahooks als auch LLM-Ursahooks (über die `workflow.start`-Action im strukturierten Action-Schema).
+Ursahooks (see [ursahooks](ursahooks.md)) can start workflows from their host API — both JS Ursahooks and LLM Ursahooks (via the `workflow.start` action in the structured action schema).
 
-**JS-Ursahook:**
+**JS Ursahook:**
 
 ```javascript
 // hooks.js
@@ -1005,32 +1005,32 @@ const runId = workflows.start("pr-review", { pr_url: event.pr.url });
 log.info("started workflow", { runId });
 ```
 
-**LLM-Ursahook (strukturierte Action):**
+**LLM Ursahook (structured action):**
 
 ```json
 { "kind": "workflow.start", "name": "pr-review", "params": { "pr_url": "..." } }
 ```
 
-Der UrsaHookDispatcher pinnt `tenantId`/`projectId` aus dem Ursahook-Scope — Skripte können nicht cross-tenant oder cross-project spawnen. Der Lauf gehört der Ausführungs-Identität des Hooks (`runAs` bei privilegiertem Dokument, sonst sein Ersteller). Hat ein Hook keine solche Identität, wird der Start verweigert — ein Lauf ohne Identität gibt es nicht (§10a).
+The UrsaHookDispatcher pins `tenantId`/`projectId` from the Ursahook scope — scripts cannot spawn cross-tenant or cross-project. The run belongs to the execution identity of the hook (`runAs` for a privileged document, otherwise its creator). If a hook has no such identity, the start is refused — a run without identity does not exist (§10a).
 
-Wenn Magrathea nicht aktiv ist (`vance.services.magrathea=false`), liefert `workflows.start()` `null` zurück und loggt WARN — das Script entscheidet, wie es darauf reagiert.
+If Magrathea is not active (`vance.services.magrathea=false`), `workflows.start()` returns `null` and logs WARN — the script decides how to react to it.
 
-### 8.6 Event-Trigger (extern, REST)
+### 8.6 Event trigger (external, REST)
 
-Events sind der externe, REST-erreichbare Trigger-Pfad — `GET|POST /brain/{tenant}/event/{project}/{event}`, JWT-frei, optional Bearer-authentisiert. Ein Event-Doc trägt nur `workflow:`-Name + Auth-Config + statische Params; ein POST-Body wird unter `params.payload` an den Workflow durchgereicht. Siehe [events](events.md).
+Events are the external, REST-reachable trigger path — `GET|POST /brain/{tenant}/event/{project}/{event}`, JWT-free, optionally bearer-authenticated. An event doc carries only the `workflow:` name + auth config + static params; a POST body is passed through to the workflow under `params.payload`. See [events](events.md).
 
 ```yaml
 # _vance/events/github-pr.yaml
-description: "GitHub-PR-Hook → pr-review"
+description: "GitHub PR hook → pr-review"
 workflow: pr-review
 methods: [POST]
 auth:
   tokenSetting: events.github.token
 ```
 
-Events sind explizit ohne Rate-Limit, Signatur-Validierung oder Replay-Protection — Operator-Verantwortung, oder per dediziertem Provider-Receiver vor dem Brain.
+Events are explicitly without rate limit, signature validation or replay protection — operator responsibility, or via a dedicated provider receiver in front of the Brain.
 
-### 8.7 Pfad-basierter Start (Cortex „Start")
+### 8.7 Path-based start (Cortex "Start")
 
 ```
 POST /brain/{tenant}/project/{project}/workflows/start-document
@@ -1038,333 +1038,329 @@ POST /brain/{tenant}/project/{project}/workflows/start-document
   Reply: { workflowRunId, workflowName }
 ```
 
-**Die Identität des Laufs kommt nie aus dem Request.** `startedBy` bestimmt, unter welchem
-`SecurityContext` `tool_task`, `script_task` und `shell_task` handeln. Es ist deshalb immer der
-authentifizierte Aufrufer (REST: JWT-User, WS: User der Session, Tool: `ctx.userId`) und kein
-Body-Feld — sonst könnte ein Projekt-MEMBER einen Plan als TENANT_ADMIN laufen lassen
-([permission-system](permission-system.md) §5.2). Ohne authentifizierten User antwortet die
-REST-Route mit 401, statt headless (= SYSTEM) zu starten.
+**The identity of the run never comes from the request.** `startedBy` determines under which
+`SecurityContext` `tool_task`, `script_task` and `shell_task` act. It is therefore always the
+authenticated caller (REST: JWT user, WS: user of the session, tool: `ctx.userId`) and not a
+body field — otherwise a project MEMBER could run a plan as TENANT_ADMIN
+([permission-system](permission-system.md) §5.2). Without an authenticated user the
+REST route answers 401 instead of starting headless (= SYSTEM).
 
-Startet das Dokument **an diesem Pfad**, statt einen Namen über die Cascade aufzulösen. Das ist der
-Weg, den die Run-Sicht nimmt, wenn der Cortex mit `runs.html?project=…&start=<pfad>` dorthin
-verweist (§13): der User schaut auf eine Definition und meint *diese*, unabhängig davon, wo sie liegt.
-Der Body kennt zusätzlich `debug` (§8.10).
+Starts the document **at this path** instead of resolving a name via the cascade. That is the
+way the run view takes when the Cortex points there with `runs.html?project=…&start=<path>`
+(§13): the user looks at a definition and means *this one*, independent of where it lies.
+The body additionally knows `debug` (§8.10).
 
-Der Ort war nie eine Bedingung der Ausführung — jeder Task re-parst das eingefrorene YAML aus dem
-`StartRecord`, und der Cascade-Prefix kommt außerhalb des Loaders nirgends vor. Es fehlte nur der
-Ausdruck dafür.
+The location was never a condition of execution — every task re-parses the frozen YAML from the
+`StartRecord`, and the cascade prefix appears nowhere outside the loader. Only the
+expression for it was missing.
 
-**Same-project by construction:** das Projekt steht im URL-Pfad, das Dokument wird darin aufgelöst —
-ein Cross-Project-Start ist über diese Route nicht ausdrückbar. Autorisierung wie beim
-namensbasierten Start (`Project WRITE`).
+**Same-project by construction:** the project stands in the URL path, the document is resolved in it —
+a cross-project start cannot be expressed via this route. Authorization as with the
+name-based start (`Project WRITE`).
 
-**Was im Journal landet:** `workflowName` ist der Datei-Stem (damit Runs in Listings weiter
-gruppieren), zusätzlich hält `StartRecord.sourcePath` den vollen Pfad. Sobald ein Run überall
-beginnen kann, identifiziert der Name die Quelle nicht mehr eindeutig — zwei `helloworld.yaml` in
-verschiedenen Ordnern heißen gleich. Bei namensbasierten Starts bleibt `sourcePath` leer.
+**What lands in the journal:** `workflowName` is the file stem (so that runs keep grouping in listings),
+additionally `StartRecord.sourcePath` holds the full path. As soon as a run can
+begin anywhere, the name no longer identifies the source uniquely — two `helloworld.yaml` in
+different folders are named the same. For name-based starts `sourcePath` stays empty.
 
-**Kein Kind-Zwang:** der Parser ist das Gate, nicht der `$meta`-Header. Würde `kind: vance-workflow`
-verlangt, ließen sich Bestandsdefinitionen ohne Header nicht mehr aus Cortex starten, während der
-namensbasierte Weg sie klaglos nimmt. Der Kind entscheidet, wer den Knopf *anbietet* (§2.5), nicht
-wer laufen darf.
+**No kind requirement:** the parser is the gate, not the `$meta` header. If `kind: vance-workflow`
+were required, existing definitions without a header could no longer be started from the Cortex, while the
+name-based way takes them without complaint. The kind decides who *offers* the button (§2.5), not
+who may run.
 
-#### 8.7a Über das Tool ist der Ort doch eine Bedingung
+#### 8.7a Via the tool, the location is a condition after all
 
-Für `workflow_start(path=…)` — und **nur** dort, die REST-Route oben bleibt unverändert — muss das
-Dokument entweder unter `_vance/workflows/` liegen **oder** `$meta.privileged: true` tragen.
-`WorkflowStartTool.requireAuthoredPlan` prüft das vor dem Start; sonst eine `ToolException`, die
-beide Auswege benennt.
+For `workflow_start(path=…)` — and **only** there, the REST route above remains unchanged — the
+document must either lie under `_vance/workflows/` **or** carry `$meta.privileged: true`.
+`WorkflowStartTool.requireAuthoredPlan` checks this before the start; otherwise a `ToolException` that names
+both ways out.
 
-Der Grund ist der Unterschied zwischen den beiden Aufrufern. An der REST-Route fragt ein **Mensch**
-mit `Project WRITE`, und dort war der Ort nie eine Bedingung. Am Tool fragt ein **Agent** — und ein
-Plan ist keine inerte Datei: `shell_task` läuft auf dem Runner, `tool_task` ruft den
-Dispatcher direkt, keiner von beiden passiert den Tool-Filter des Recipes. Ein Agent, der
-`documents/foo.yaml` schreiben darf (jeder WRITER darf das), hätte sich damit einen Weg um genau
-das Tool-Set gebaut, das sein Recipe ihm genommen hat — ein `doc_write`, dann ein `workflow_start`.
+The reason is the difference between the two callers. At the REST route a **human** asks
+with `Project WRITE`, and there the location was never a condition. At the tool an **agent** asks — and a
+plan is not an inert file: `shell_task` runs on the runner, `tool_task` calls the
+dispatcher directly, neither passes the recipe's tool filter. An agent that may write
+`documents/foo.yaml` (every WRITER may) would thereby have built itself a way around exactly
+the tool set that its recipe took from it — a `doc_write`, then a `workflow_start`.
 
-Die beiden erlaubten Orte sind deshalb die, die ein Agent nicht selbst herstellen kann: der
-`_vance/`-Prefix ist reserviert (ADMIN, R4), und `$meta.privileged` zu setzen ist ebenfalls ADMIN
-(`DocumentService.enforcePrivilegedAdmin`) — dasselbe Wort, das der Baum schon für „dieses Dokument
-darf in fremdem Namen ausführen" benutzt (Ursas `runAs`-Gate). Der namensbasierte Weg hatte diese
-Eigenschaft immer gratis; erst der Pfad-Parameter hat sie eingebüßt.
+The two allowed locations are therefore those that an agent cannot produce itself: the
+`_vance/` prefix is reserved (ADMIN, R4), and setting `$meta.privileged` is likewise ADMIN
+(`DocumentService.enforcePrivilegedAdmin`) — the same word that the tree already uses for "this document
+may execute in another's name" (Ursa's `runAs` gate). The name-based way always had this
+property for free; only the path parameter lost it.
 
-### 8.8 Aus einem JavaScript-Script — `vance.workflow`
+### 8.8 From a JavaScript script — `vance.workflow`
 
 ```js
 const run = vance.workflow.start({
-    path: "workflows/helloworld.yaml",   // ODER: name: "release"
+    path: "workflows/helloworld.yaml",   // OR: name: "release"
     params: { ticket: vance.params.ticket }
 });
 run.workflowRunId;
 
-const s = vance.workflow.status(run.workflowRunId);   // null wenn unbekannt
+const s = vance.workflow.status(run.workflowRunId);   // null if unknown
 s.status;         // "RUNNING" | "WAITING" | "DONE" | …
-s.currentState;   // aktueller State-Name
-s.vars.version;   // materialisierte Variablen
+s.currentState;   // current state name
+s.vars.version;   // materialized variables
 
-vance.workflow.current;   // null — außer in einem script_task, siehe unten
+vance.workflow.current;   // null — except in a script_task, see below
 ```
 
-`start(...)` ist ein dünner Wrapper über `vance.tools.call("workflow_start", …)` — genau wie
-`vance.process.spawn` über `process_spawn`. Der Call geht also durch denselben `ToolDispatcher`, und
-damit greifen Allow-Set, Server-Tool-Cascade, Quoten und die trigger-scoped Spawn-Sperre unverändert.
-Ein Script kann über diesen Weg nichts starten, was der ausführende Process im LLM-Tool-Loop nicht
-auch starten könnte. Am Dispatcher vorbeizugehen wäre bequemer und würde genau die eine Fähigkeit
-aushändigen, die einem Scheduler-Script vorenthalten werden soll.
+`start(...)` is a thin wrapper over `vance.tools.call("workflow_start", …)` — just like
+`vance.process.spawn` over `process_spawn`. The call thus goes through the same `ToolDispatcher`, and
+therefore allow set, server tool cascade, quotas and the trigger-scoped spawn lock apply unchanged.
+A script cannot start anything this way that the executing process in the LLM tool loop could not
+also start. Bypassing the dispatcher would be more convenient and would hand out exactly the one capability
+that is to be withheld from a scheduler script.
 
-`status(...)` liest dagegen direkt die Journal-Projektion (`MagratheaStateProjector`) — es gibt
-bewusst **kein** `workflow_status`-Tool. Das Manual `plans` sagt Agenten in klaren Worten, einen Run
-*nicht* zu pollen, und ein Tool ist genau die Einladung dazu; ein Script, das selbst gestartet hat und
-das Urteil braucht, ist ein anderer Fall als ein Modell, das nachschauen möchte. Wer einen Lauf
-*untersuchen* will (warum ist er fehlgeschlagen, wo steht er), nimmt `workflow_run_get` aus §8.12 —
-dort ist es Diagnose mit gedeckeltem Warten, nicht Statusabfrage in einer Schleife. Fehlt Magrathea auf
-diesem Brain, wirft `status` einen benannten Fehler statt still `null` zu liefern. Ein Run aus einem
-fremden Tenant/Projekt liest sich wie ein unbekannter (`null`) — dieselbe Form wie die REST-Route,
-damit Existenz nicht über die Scope-Grenze leakt.
+`status(...)`, on the other hand, reads the journal projection (`MagratheaStateProjector`) directly — there is
+deliberately **no** `workflow_status` tool. The manual `plans` tells agents in plain words *not* to poll a run,
+and a tool is exactly the invitation to do so; a script that started itself and
+needs the verdict is a different case from a model that wants to look. Whoever wants to *investigate* a run (why did it fail, where is it)
+takes `workflow_run_get` from §8.12 —
+there it is diagnosis with capped waiting, not status polling in a loop. If Magrathea is missing on
+this Brain, `status` throws a named error instead of silently returning `null`. A run from a
+foreign tenant/project reads like an unknown one (`null`) — the same form as the REST route,
+so that existence does not leak across the scope boundary.
 
-**Ein Snapshot, kein Warten.** Ein Script läuft geradeaus durch und endet; es kann nicht auf einen Run
-blocken. Wenn ein Schritt auf einen anderen Plan warten muss, ist das ein `workflow_task` (§3.7) im
-umgebenden Plan.
+**A snapshot, no waiting.** A script runs straight through and ends; it cannot block on a run.
+If a step has to wait for another plan, that is a `workflow_task` (§3.7) in the
+surrounding plan.
 
-**Wo `start` geht, entscheidet der Scope-Level** des Script-Laufs, nicht der Aufrufer:
-`workflow_start` trägt `@SpawnTool`, und in `TRIGGER_SCOPED`-Läufen sind Spawn-Tools hart abgelehnt
+**Where `start` works is decided by the scope level** of the script run, not by the caller:
+`workflow_start` carries `@SpawnTool`, and in `TRIGGER_SCOPED` runs spawn tools are hard-rejected
 (`trigger-actions.md` §8).
 
-| Script-Kontext | Scope | `workflow_start` |
+| Script context | Scope | `workflow_start` |
 |---|---|---|
-| Cortex-/Hactar-Run (`ExecutingPhase`) | `PROCESS_SCOPED` | ja |
-| `script_task` in einem Workflow | `PROCESS_SCOPED` (`TriggerKind.WORKFLOW`) | ja |
-| Damogran-`js`-Task, Skill-Script, `execute_javascript` | `PROCESS_SCOPED` (`TriggerKind.TOOL`) | ja |
-| Scheduler-, Hook-, Event-Trigger-Script | `TRIGGER_SCOPED` | **nein** — `ScriptHostException` |
-| Completion-Guard-Script | `PROCESS_SCOPED`, aber Supervisor-Tool-Set | nur mit `allowTools: true` |
+| Cortex/Hactar run (`ExecutingPhase`) | `PROCESS_SCOPED` | yes |
+| `script_task` in a workflow | `PROCESS_SCOPED` (`TriggerKind.WORKFLOW`) | yes |
+| Damogran `js` task, skill script, `execute_javascript` | `PROCESS_SCOPED` (`TriggerKind.TOOL`) | yes |
+| Scheduler, hook, event trigger script | `TRIGGER_SCOPED` | **no** — `ScriptHostException` |
+| Completion guard script | `PROCESS_SCOPED`, but supervisor tool set | only with `allowTools: true` |
 
-Zusätzlich muss `vance.services.magrathea=true` sein (sonst existiert die Tool-Bean nicht) und
-`workflow_start` im effektiven Allow-Set liegen — leeres Allow-Set heißt unrestricted, ein
-`@allowTools`-Header kann nur verengen (`script-engine.md` §3.5.6). Dass das Tool `deferred()` ist,
-stört nicht: der direkte Aufruf aktiviert es. `status` und `current` sind von der Spawn-Sperre **nicht**
-betroffen — sie starten nichts.
+In addition `vance.services.magrathea=true` must be set (otherwise the tool bean does not exist) and
+`workflow_start` must be in the effective allow set — an empty allow set means unrestricted, an
+`@allowTools` header can only narrow (`script-engine.md` §3.5.6). That the tool is `deferred()`
+does not matter: the direct call activates it. `status` and `current` are **not** affected by the spawn lock — they start nothing.
 
-#### 8.8.1 `vance.workflow.current` — der eigene Run im `script_task`
+#### 8.8.1 `vance.workflow.current` — the own run in the `script_task`
 
-In einem `script_task` ist `current` gefüllt, überall sonst `null`:
+In a `script_task` `current` is filled, everywhere else `null`:
 
 ```js
 const run = vance.workflow.current;
 if (run) {
     run.runId;         // workflowRunId
-    run.workflowName;  // Definitions-Name (Datei-Stem bei Pfad-Start)
-    run.state;         // Name des laufenden States — also dieser Task
-    run.taskId;        // Zeile in magrathea_tasks
-    run.startedBy;     // null bei headless
-    run.params.version;  // Caller-Params des Runs
-    run.vars.sha;        // bisher via storeAs geschriebene Variablen
+    run.workflowName;  // definition name (file stem for path start)
+    run.state;         // name of the running state — i.e. this task
+    run.taskId;        // row in magrathea_tasks
+    run.startedBy;     // null for headless
+    run.params.version;  // caller params of the run
+    run.vars.sha;        // variables written so far via storeAs
 }
 ```
 
-Bis dahin sah ein Task nur, was der Plan-Autor ihm über `params:` mit `${state.X}`/`${params.X}`
-hineinsubstituiert hat — eine vergessene Variable löst zum Leerstring auf und fiel als schlechte
-Daten auf, nicht als Fehler. `current` schließt das auf der **Lese**-Seite.
+Until then a task saw only what the plan author substituted into it via `params:` with `${state.X}`/`${params.X}` —
+a forgotten variable resolves to the empty string and showed up as bad data, not as an error. `current` closes
+that on the **read** side.
 
-**Es gibt keinen Setter, und das ist Absicht.** Variablen sind eine Projektion des Journals, und
-`MagratheaTaskContext` formuliert die Regel, auf der das Subsystem ruht: Type-Executors fassen das
-Journal nicht an — der `MagratheaTaskExecutor` leitet jeden persistenten Effekt aus dem
-zurückgegebenen `TaskOutcome` ab. Ein Out-of-band-Write aus einem Script bräuchte einen eigenen
-Record-Typ und würde den Replay aufweichen. Der Schreibweg bleibt Return-Wert + `storeAs:` (§3.2).
+**There is no setter, and that is intentional.** Variables are a projection of the journal, and
+`MagratheaTaskContext` formulates the rule on which the subsystem rests: type executors do not touch the
+journal — the `MagratheaTaskExecutor` derives every persistent effect from the
+returned `TaskOutcome`. An out-of-band write from a script would need a record type of its own
+and would soften replay. The write path remains return value + `storeAs:` (§3.2).
 
-### 8.9 Geplant (außerhalb v1)
+### 8.9 Planned (outside v1)
 
-- **Provider-spezifische Webhook-Receiver** (GitHub `X-Hub-Signature-256`, Stripe-Signatur, …) mit eingebauter Signatur-Verifikation, vor dem Event-Endpoint vorgeschaltet.
-- **Async/SSE-Antwort** für Events, die auf Workflow-Completion warten wollen.
+- **Provider-specific webhook receivers** (GitHub `X-Hub-Signature-256`, Stripe signature, …) with built-in signature verification, placed in front of the event endpoint.
+- **Async/SSE response** for events that want to wait for workflow completion.
 
-### 8.10 Debug-Lauf und Haltepunkte
+### 8.10 Debug run and breakpoints
 
-Ein Lauf kann **debuggbar** gestartet werden. Zwei unabhängige Wege, auch kombiniert:
+A run can be started **debuggable**. Two independent ways, also combined:
 
-- `debug: true` (**Schrittmodus**): der Lauf hält vor **jedem** State an.
-- `breakpoints: ["<state>", …]` (**Haltepunkte**): der Lauf läuft frei und hält nur vor den **genannten**
-  States an. Die Namen müssen States des Workflows sein, sonst `400`.
+- `debug: true` (**step mode**): the run halts before **every** state.
+- `breakpoints: ["<state>", …]` (**breakpoints**): the run runs freely and halts only before the **named**
+  states. The names must be states of the workflow, otherwise `400`.
 
-Beides steht im Body von `…/workflows/{name}/start` und `…/workflows/start-document`. Die Aufrufe sind
-echt — Debug ist **kein** Trockenlauf. Ein Lauf ohne beides ist ein gewöhnlicher Lauf und zahlt nichts dafür
-(kein zusätzlicher Journal-Zugriff bei seinen Übergängen).
+Both stand in the body of `…/workflows/{name}/start` and `…/workflows/start-document`. The calls are
+real — debug is **not** a dry run. A run without either is an ordinary run and pays nothing for it
+(no additional journal access at its transitions).
 
-- **Anhalten** nutzt die Pause-Mechanik: Beim Eintritt in einen State schreibt der Service
-  `StatusRecord(PAUSED, "<Grund>: before state '<name>'")` und legt den Task als `HELD` an; Grund ist `debug`
-  (Schrittmodus) oder `breakpoint`. Der Run-Status ist `PAUSED`, `currentState` der State, vor dem er steht.
-  Auch der erste State wartet, wenn er ein Haltepunkt ist oder der Lauf Schritte macht.
-- **Schritt (`STEP`)** gibt genau diesen State frei und hält vor dem **nächsten** an — egal ob der ein
-  Haltepunkt ist. **Weiter (`RESUME`)** beendet den Schrittmodus: der Lauf geht bis zum nächsten Haltepunkt
-  oder zum Ende. Ein späterer `STEP` schaltet den Schrittmodus wieder ein. `STOP` gilt wie immer. Freigegebene
-  Tasks gehen sofort an die Lane und warten nicht auf den nächsten Claimer-Durchlauf.
-- **Haltepunkte ändern** geht, solange der Lauf nicht beendet ist: `PUT /brain/{tenant}/runs/{runId}/breakpoints`
-  (Body: die **ganze** Menge, leer löscht). Die neue Menge gilt für jeden State, den der Lauf ab jetzt betritt;
-  ein Lauf, der schon vor einem State steht, bleibt dort. Nur ein debuggbar gestarteter Lauf hat Haltepunkte;
-  bei einem gewöhnlichen ist der Aufruf wirkungslos.
-- **Journal:** `StartRecord.debug` (Schrittmodus am Start) und `StartRecord.breakpoints` (Start-Menge);
-  `DebugRecord(stepping)` schaltet den Schrittmodus ein und aus, `BreakpointsRecord(breakpoints)` ersetzt die
-  Menge. Der aktuelle Stand ist jeweils der letzte Eintrag, sonst der vom Start (ohne `DebugRecord` steht ein
-  im Schrittmodus gestarteter Lauf im Schrittmodus, ein nur mit Haltepunkten gestarteter nicht).
-- **`STEP` wird nur angeboten**, wenn der Lauf debuggbar ist **und** angehalten (`PAUSED`).
-- **Simulieren (`POST /brain/{tenant}/runs/{runId}/simulate`, Body `{ outcome, output?, errorMessage? }`)**
-  gibt einem **angehaltenen** Debug-Lauf ein Ergebnis, **statt** den State auszuführen, vor dem er steht. Der Task
-  läuft nicht: kein Tool-Aufruf, kein Skript, kein Agent, kein Inbox-Eintrag, kein Warten. Das Ergebnis wird als
-  das des Tasks journalliert (`TaskStartedRecord`, `TaskResultRecord(simulated: true)`), `storeAs:`, Zähler und
-  Übergänge laufen wie bei jedem Ergebnis, und der Lauf hält danach wie nach einem **Step** vor dem nächsten State
-  an (Schrittmodus an).
-  - **Simulierbar** sind `tool_task`, `shell_task`, `script_task`, `agent_task`, `gate_task`, `timer_task`,
-    `workflow_task`. **Nicht** `condition_task` (rein, hat keine Wirkung zu ersetzen) und `terminal`.
-  - **Outcome:** nur einer, für den der Plan einen Weg kennt — die Schlüssel von `on:`, dann die Fehlerarten von
-    `catch:`. Ein anderer ergibt `400`, weil der Lauf sonst mit „no transition“ scheitern würde. Der Zustand
-    ändert sich dabei nicht.
-  - **Kein Retry:** ein simuliertes Fehler-Outcome löst den `retry:`-Block nicht aus (der Retry würde ausführen).
-  - **Angeboten** wird es über `RunDetailDto.simulation` (`state`, `kind`, `outcomes`), nur solange der Lauf
-    angehalten und debuggbar ist und vor einem simulierbaren State steht. Kein `RunAction`, weil Verben keine
-    Parameter kennen. `Project WRITE`; ein Lauf, der nichts anbietet, ignoriert den Aufruf.
-  - Schrittliste und Plan zeigen „simuliert“; eine Dauer gibt es nicht.
-- **Unterläufe werden mitdebuggt.** Ein Unterlauf (`workflow_task`, auch jedes Element eines For-Each §3.7a)
-  übernimmt das Debug-Setup des Laufs, der ihn startet — ist der Parent nicht debuggbar, ist es der Unterlauf auch
-  nicht:
-  - **Schrittmodus:** der Unterlauf steppt, **solange der Parent jetzt steppt** (letzter `DebugRecord`, sonst
-    Start-Flag), und hält vor seinem ersten State. `STEP` auf dem Parent vor dem `workflow_task` heißt damit
-    „hineinsteigen". Der Parent bleibt `RUNNING`, solange ein Unterlauf angehalten ist; die Run-Sicht zeigt den
-    Status je Unterlauf und einen Hinweis mit Link auf den angehaltenen.
-  - **Haltepunkte gehören dem Workflow, nicht dem Lauf:** `StartRecord.subBreakpoints` und
-    `BreakpointsRecord.workflows` halten Haltepunkte **je Workflow-Name** für die Unterläufe eines Laufs. Ein
-    Unterlauf nimmt den Eintrag seines Workflows als seine Haltepunkte (Namen, die der Workflow nicht mehr kennt,
-    entfallen) und reicht die ganze Map an seine eigenen Unterläufe weiter. Wer in einem Unterlauf Haltepunkte
-    setzt (`PUT …/breakpoints`), setzt sie damit für den Workflow: sie werden in jedem noch laufenden, debuggbaren
-    Vorfahren vermerkt, und das nächste Element des For-Each hält an derselben Stelle.
-  - **`RESUME` in einem Unterlauf** beendet auch den Schrittmodus der Vorfahren (sonst stiege jeder weitere
-    Unterlauf wieder im Schrittmodus ein). Soll nur dieses Element durchlaufen, wird es per `STEP` zu Ende
-    gesteppt; das nächste Element hält dann wieder vor seinem ersten State.
-  - Haltepunkte direkt am Parent vorzubelegen, bevor ein Unterlauf existiert, gibt es nicht: der erste Unterlauf
-    hält im Schrittmodus, dort werden sie gesetzt.
-- Retries halten nicht an — sie gehören zum selben State. Den Flag und die Haltepunkte setzen können der
-  REST-Start (Run-Sicht) und das Agent-Tool `workflow_start` (§8.1); der WebSocket-Start kennt sie nicht.
-  Gesteuert wird ein debuggbarer Lauf ebenso von Agenten, mit den Tools aus §8.12.
+- **Halting** uses the pause mechanics: on entering a state the service writes
+  `StatusRecord(PAUSED, "<reason>: before state '<name>'")` and lays the task as `HELD`; reason is `debug`
+  (step mode) or `breakpoint`. The run status is `PAUSED`, `currentState` the state before which it stands.
+  The first state also waits if it is a breakpoint or the run takes steps.
+- **Step (`STEP`)** releases exactly this state and halts before the **next** — regardless of whether that is a
+  breakpoint. **Continue (`RESUME`)** ends step mode: the run goes to the next breakpoint
+  or to the end. A later `STEP` switches step mode on again. `STOP` applies as always. Released
+  tasks go to the lane immediately and do not wait for the next claimer pass.
+- **Changing breakpoints** works as long as the run is not ended: `PUT /brain/{tenant}/runs/{runId}/breakpoints`
+  (body: the **whole** set, empty clears). The new set applies to every state the run enters from now on;
+  a run that already stands before a state stays there. Only a run started debuggable has breakpoints;
+  for an ordinary one the call is without effect.
+- **Journal:** `StartRecord.debug` (step mode at the start) and `StartRecord.breakpoints` (start set);
+  `DebugRecord(stepping)` switches step mode on and off, `BreakpointsRecord(breakpoints)` replaces the
+  set. The current state is always the last entry, otherwise the one from the start (without a `DebugRecord` a run
+  started in step mode is in step mode, one started only with breakpoints is not).
+- **`STEP` is offered only** if the run is debuggable **and** halted (`PAUSED`).
+- **Simulate (`POST /brain/{tenant}/runs/{runId}/simulate`, body `{ outcome, output?, errorMessage? }`)**
+  gives a **halted** debug run a result **instead of** executing the state before which it stands. The task
+  does not run: no tool call, no script, no agent, no inbox entry, no waiting. The result is journaled as
+  that of the task (`TaskStartedRecord`, `TaskResultRecord(simulated: true)`), `storeAs:`, counters and
+  transitions run as with any result, and the run afterwards halts as after a **step** before the next state
+  (step mode on).
+  - **Simulable** are `tool_task`, `shell_task`, `script_task`, `agent_task`, `gate_task`, `timer_task`,
+    `workflow_task`. **Not** `condition_task` (pure, has no effect to replace) and `terminal`.
+  - **Outcome:** only one for which the plan knows a way — the keys of `on:`, then the error kinds of
+    `catch:`. Another yields `400`, because the run would otherwise fail with "no transition". The state
+    does not change in the process.
+  - **No retry:** a simulated error outcome does not trigger the `retry:` block (the retry would execute).
+  - **Offered** via `RunDetailDto.simulation` (`state`, `kind`, `outcomes`), only as long as the run is
+    halted and debuggable and stands before a simulable state. No `RunAction`, because verbs know no
+    parameters. `Project WRITE`; a run that offers nothing ignores the call.
+  - Step list and plan show "simulated"; there is no duration.
+- **Sub-runs are debugged along.** A sub-run (`workflow_task`, also every element of a for-each §3.7a)
+  takes over the debug setup of the run that starts it — if the parent is not debuggable, the sub-run is not either:
+  - **Step mode:** the sub-run steps **as long as the parent is stepping now** (last `DebugRecord`, otherwise
+    start flag), and halts before its first state. `STEP` on the parent before the `workflow_task` thereby means
+    "step into". The parent stays `RUNNING` as long as a sub-run is halted; the run view shows the
+    status per sub-run and a hint with a link to the halted one.
+  - **Breakpoints belong to the workflow, not to the run:** `StartRecord.subBreakpoints` and
+    `BreakpointsRecord.workflows` hold breakpoints **per workflow name** for the sub-runs of a run. A
+    sub-run takes the entry of its workflow as its breakpoints (names that the workflow no longer knows
+    drop out) and passes the whole map on to its own sub-runs. Whoever sets breakpoints in a sub-run
+    (`PUT …/breakpoints`) thereby sets them for the workflow: they are noted in every still running, debuggable
+    ancestor, and the next element of the for-each halts at the same place.
+  - **`RESUME` in a sub-run** also ends the step mode of the ancestors (otherwise every further
+    sub-run would again start in step mode). If only this element is to run through, it is stepped to its end via `STEP`; the
+    next element then halts again before its first state.
+  - Pre-setting breakpoints directly on the parent before a sub-run exists does not exist: the first sub-run
+    halts in step mode, and they are set there.
+- Retries do not halt — they belong to the same state. The flag and the breakpoints can be set by the
+  REST start (run view) and the agent tool `workflow_start` (§8.1); the WebSocket start does not know them.
+  A debuggable run is likewise steered by agents, with the tools from §8.12.
 
-### 8.11 Schritt abbrechen, Schritt überspringen, Lauf wiederholen
+### 8.11 Abort step, skip step, repeat run
 
-Ablaufsteuerung am einzelnen Schritt und über das Ende eines Laufs hinaus. Alles in der Run-Sicht, alles `Project WRITE`.
+Flow control on the single step and beyond the end of a run. All in the run view, all `Project WRITE`.
 
-- **Schritt abbrechen (`ABORT`, Verb im `RunAction`-Vokabular):** beendet den Task, auf den der Lauf wartet, als
-  Fehlerart **`cancelled`**. Der Lauf geht seinen eigenen `catch: { cancelled: … }`-Weg; gibt es keinen, scheitert er
-  mit „no transition for outcome 'cancelled'“. Ein `retry:` greift für `cancelled` **nicht** — abgebrochen heißt
-  „nicht nochmal“. Angeboten wird `ABORT` nur, solange ein Task **einen Griff hat, den ein Aufruf lösen kann**: ein
-  Gate (Item verworfen), ein Agent (Prozess geschlossen), ein Sub-Run (gestoppt, auch ein For-Each-Element) oder ein
-  Timer (verbraucht). Ein `shell_task`/`script_task` mitten im Lauf hat keinen — dafür gibt es kein Abbrechen, weil ein
-  Knopf, der nur den Status ändert und den Prozess weiterlaufen lässt, schlimmer wäre als keiner (der Lauf selbst
-  lässt sich über `STOP` auslaufen). Bei einem For-Each beendet der Abbruch des **States** das laufende Element und
-  startet kein weiteres; der Abbruch des Tasks **in** einem Element lässt das Element scheitern, und `onItemError`
-  entscheidet.
-- **Schritt überspringen (`skip task`):** ist **Simulate** (§8.10) ohne die Debug-Voraussetzung. Ein **pausierter**
-  Lauf (Pause oder Debug-Halt), dessen nächster Task `HELD` ist, bietet `simulation` an; der Task läuft nicht, der Lauf
-  bekommt das gewählte Outcome und die Ausgabe. Bei einem Debug-Lauf gilt weiter „danach wie nach einem Step“; ein
-  nur pausierter Lauf **bleibt pausiert** — der nächste Task wird vom Status gehalten, der Leser macht mit `RESUME`
-  weiter.
-- **Wiederholen (`POST /brain/{tenant}/runs/{runId}/restart`, Body `{ fromState?, debug?, breakpoints? }`,
-  Antwort `{ runId }`):** startet aus einem **beendeten** Lauf (`DONE`/`FAILED`/`TERMINATED`) einen **neuen** Lauf. Der
-  alte wird nicht wiedereröffnet — sein Journal bleibt, wie es war. Ein Lauf, der noch geht, ergibt `409`
-  (erst `STOP`), ein State, den der Lauf nie betreten hat oder der ein Terminal ist, `400`.
-  - **`rerun`** (ohne `fromState`): dieselben Parameter, ab dem Start-State.
-  - **`retry from`** (`fromState`): der neue Lauf beginnt in diesem State mit den Variablen, die der alte Lauf beim
-    **letzten** Eintritt dort hatte — sein Journal wird bis zu diesem `StateEnteredRecord` abgespielt, nicht der
-    Endstand, der Werte von Schritten enthält, die danach liefen.
-  - **Definition:** immer der **eingefrorene Snapshot** des alten Laufs; eine geänderte aktuelle Definition passte
-    nicht zu den alten Variablen. `DetailDto.restartableStates` nennt die möglichen States (die betretenen ohne
-    Terminals, in Eintrittsreihenfolge), `null` solange der Lauf geht.
-  - **Verknüpfung:** `StartRecord.restartOf` (alter Lauf) und `restartFrom` (State). **Kein** Parent: niemand wartet
-    auf den neuen Lauf, ein Stop kaskadiert nicht. Die Run-Sicht zeigt den Link „Repeats an earlier run“.
-  - **Identität:** der neue Lauf gehört dem, der wiederholt (`startedBy`), und läuft headless; Berechtigung wie
-    Start (Project WRITE).
-  - **Debug:** `debug`/`breakpoints` wie beim Start — „Wiederholen im Debugger“ ist der Weg, einen Trigger-Lauf
-    (Webhook, Cron) ohne Dokumentänderung anzusehen.
-  - **Seiteneffekte:** ab dem State laufen die Schritte **echt** wieder (Tool-Aufrufe, die schreiben oder senden,
-    ebenso); die Run-Sicht sagt das im Hinweis der Karte „Run again“, rechnet es aber **nicht** pro Schritt aus.
-    Gates erzeugen neue Inbox-Items, Timer laufen ab Eintritt neu, Agenten werden neu gestartet.
-  - Wiederholt man einen **Sub-Lauf**, entsteht ein eigenständiger Lauf ohne Parent; der alte Parent erfährt nichts.
+- **Abort step (`ABORT`, verb in the `RunAction` vocabulary):** ends the task the run is waiting on as
+  error kind **`cancelled`**. The run goes its own `catch: { cancelled: … }` way; if there is none, it fails
+  with "no transition for outcome 'cancelled'". A `retry:` does **not** apply to `cancelled` — aborted means
+  "not again". `ABORT` is offered only as long as a task has **a handle that a call can release**: a
+  gate (item discarded), an agent (process closed), a sub-run (stopped, also a for-each element) or a
+  timer (consumed). A `shell_task`/`script_task` in the middle of running has none — there is no aborting for it, because a
+  button that only changes the status and lets the process keep running would be worse than none (the run itself
+  can be run out via `STOP`). For a for-each, aborting the **state** ends the running element and
+  starts no further one; aborting the task **in** an element lets the element fail, and `onItemError`
+  decides.
+- **Skip step (`skip task`):** is **simulate** (§8.10) without the debug prerequisite. A **paused**
+  run (pause or debug halt) whose next task is `HELD` offers `simulation`; the task does not run, the run
+  gets the chosen outcome and the output. For a debug run "afterwards as after a step" continues to apply; a
+  merely paused run **stays paused** — the next task is held by the status, the reader continues with `RESUME`.
+- **Repeat (`POST /brain/{tenant}/runs/{runId}/restart`, body `{ fromState?, debug?, breakpoints? }`,
+  answer `{ runId }`):** starts from an **ended** run (`DONE`/`FAILED`/`TERMINATED`) a **new** run. The
+  old one is not reopened — its journal stays as it was. A run that is still going yields `409`
+  (first `STOP`), a state that the run never entered or that is a terminal, `400`.
+  - **`rerun`** (without `fromState`): the same parameters, from the start state.
+  - **`retry from`** (`fromState`): the new run begins in this state with the variables that the old run had at its
+    **last** entry there — its journal is replayed up to this `StateEnteredRecord`, not the
+    final state, which contains values of steps that ran afterwards.
+  - **Definition:** always the **frozen snapshot** of the old run; a changed current definition would not
+    fit the old variables. `DetailDto.restartableStates` names the possible states (the entered ones without
+    terminals, in order of entry), `null` as long as the run is going.
+  - **Link:** `StartRecord.restartOf` (old run) and `restartFrom` (state). **No** parent: nobody waits
+    for the new run, a stop does not cascade. The run view shows the link "Repeats an earlier run".
+  - **Identity:** the new run belongs to whoever repeats (`startedBy`), and runs headless; permission as for
+    start (Project WRITE).
+  - **Debug:** `debug`/`breakpoints` as at the start — "repeat in the debugger" is the way to look at a trigger run
+    (webhook, cron) without a document change.
+  - **Side effects:** from the state on the steps run **for real** again (tool calls that write or send,
+    too); the run view says so in the hint of the card "Run again", but does **not** compute it per step.
+    Gates create new inbox items, timers start anew from entry, agents are restarted.
+  - If one repeats a **sub-run**, an independent run without a parent arises; the old parent learns nothing.
 
-### 8.12 Agent-Tools: Läufe untersuchen und debuggen
+### 8.12 Agent tools: investigating and debugging runs
 
-Ein Agent soll einen Workflow so untersuchen und debuggen können wie ein Mensch in der Run-Sicht (§8.10, §8.11).
-Dafür gibt es eine Tool-Familie **`workflow_*`**, zusammen mit `workflow_start` (§8.1). Sie ist eine zweite
-Oberfläche über **derselben** Schicht wie die Run-Sicht — `RunSourceRegistry`/`RunSource` (`runs-view.md`) —, kein
-eigener Pfad: was ein angehaltener Lauf anbietet, welches Outcome eine Simulation annimmt, von wo ein Neustart
-möglich ist, entscheidet die Run-Quelle, nicht das Tool. Ein Tool kann deshalb nicht von der Run-Sicht abweichen.
+An agent should be able to investigate and debug a workflow like a human in the run view (§8.10, §8.11).
+For that there is a tool family **`workflow_*`**, together with `workflow_start` (§8.1). It is a second
+surface over **the same** layer as the run view — `RunSourceRegistry`/`RunSource` (`runs-view.md`) —, no
+path of its own: what a halted run offers, which outcome a simulation accepts, from where a restart
+is possible is decided by the run source, not the tool. A tool therefore cannot deviate from the run view.
 
-**Warum `workflow_*` und nicht `run_*`.** Haltepunkte, Simulieren, Neustart ab State und Schritt gibt es nur
-für Workflow-Läufe; `ThinkProcessRunSource` und `ComposeRunSource` verweigern sie. Ein Präfix `run_*` würde
-eine Allgemeinheit versprechen, die nicht gilt. Pause/Resume/Stop eines Think-Prozesses bleiben bei der Familie
-`process_*` (`process_status`, `process_stop`, …) — eine zweite Tür dafür gäbe dem Modell nur eine Frage mehr.
+**Why `workflow_*` and not `run_*`.** Breakpoints, simulating, restart from state and step exist only
+for workflow runs; `ThinkProcessRunSource` and `ComposeRunSource` refuse them. A prefix `run_*` would promise
+a generality that does not hold. Pause/resume/stop of a think process stay with the family
+`process_*` (`process_status`, `process_stop`, …) — a second door for that would give the model only one more question.
 
-**Die Tools** (alle `deferred`, `Set.of(worker, …)`; Einführung über das Manual `workflow-debug`, nicht über den Prompt):
+**The tools** (all `deferred`, `Set.of(worker, …)`; introduction via the manual `workflow-debug`, not via the prompt):
 
-| Tool | Zweck | Recht |
+| Tool | Purpose | Right |
 |---|---|---|
-| `workflow_start` | Lauf starten, auch halbiert (`debug`, `breakpoints`), §8.1 | wie bisher |
-| `workflow_list` | Definitionen, die per Name startbar sind (Name, Beschreibung, Version, Herkunft, Start-State) | Project READ |
-| `workflow_get` | eine Definition: YAML, **State-Namen** (gültige Haltepunkte), Start-State, Parameter | Project READ |
-| `workflow_runs` | Läufe des Projekts, neueste zuerst; Filter `workflow`, `status`, `limit` | Project READ |
-| `workflow_run_get` | ein Lauf: Status, State, Schritte mit Outcome/Ausgabe, Variablen, Params, Ergebnis, Fehler, Unterläufe, Kosten — und was er als Nächstes anbietet | Project READ |
-| `workflow_control` | `step`, `resume`, `pause`, `stop`, `abort` (das `RunAction`-Vokabular, §8.10/§8.11) | Project WRITE |
-| `workflow_breakpoints` | die **ganze** Haltepunkt-Menge ersetzen (`[]` löscht), §8.10 | Project WRITE |
-| `workflow_simulate` | einem angehaltenen Lauf ein Ergebnis statt der Ausführung geben, §8.10 | Project WRITE |
-| `workflow_restart` | neuen Lauf aus einem beendeten starten: Rerun oder `fromState`, optional `debug`/`breakpoints`, §8.11 | Project WRITE |
+| `workflow_start` | Start a run, also halved (`debug`, `breakpoints`), §8.1 | as before |
+| `workflow_list` | Definitions that are startable by name (name, description, version, origin, start state) | Project READ |
+| `workflow_get` | one definition: YAML, **state names** (valid breakpoints), start state, parameters | Project READ |
+| `workflow_runs` | Runs of the project, newest first; filters `workflow`, `status`, `limit` | Project READ |
+| `workflow_run_get` | one run: status, state, steps with outcome/output, variables, params, result, error, sub-runs, cost — and what it offers next | Project READ |
+| `workflow_control` | `step`, `resume`, `pause`, `stop`, `abort` (the `RunAction` vocabulary, §8.10/§8.11) | Project WRITE |
+| `workflow_breakpoints` | replace the **whole** breakpoint set (`[]` clears), §8.10 | Project WRITE |
+| `workflow_simulate` | give a halted run a result instead of execution, §8.10 | Project WRITE |
+| `workflow_restart` | start a new run from an ended one: rerun or `fromState`, optionally `debug`/`breakpoints`, §8.11 | Project WRITE |
 
-- **Lauf-ID.** Die Tools sprechen die **native** `workflowRunId` — den Wert, den `workflow_start` liefert. Die
-  zusammengesetzte Run-Sicht-ID (`workflow:<id>`) bleibt intern; wird sie übergeben, wird sie als die native gelesen,
-  und in Antworten (Kinder, Eltern, Neustart) stehen immer native IDs. Ein unbekannter oder fremder Lauf ist ein
-  Tool-Fehler mit derselben Meldung — Existenz leakt nicht über die Projektgrenze (wie `404` im REST).
-- **Berechtigung** ist die der Run-Sicht: `Project READ` zum Ansehen, `Project WRITE` zum Steuern, geprüft über
-  `PermissionService` mit dem Subjekt des Aufrufers (ohne gebundenen User das System-Subjekt, wie bei `workflow_start`).
-  Dass `visibleTo` der Run-Quelle zusätzlich filtert, bleibt unverändert.
-- **`workflow_run_get`.** Schrittausgaben sind auf 1 500 Zeichen gekürzt (`outputCut: true`), damit ein langer Lauf
-  lesbar bleibt; `step: "<state>"` liefert die Ausgabe dieses States vollständig (die Quelle selbst kürzt bei 20 000,
-  das Journal hält den Rest). Die Definition des Laufs steht nicht in der Antwort — sie ist der eingefrorene Snapshot,
-  `workflow_get` zeigt die *aktuelle*; wer beides braucht, liest beides. Die Felder `allowedActions`, `simulation`
-  (`state`, `kind`, `outcomes`) und `restartableStates` sind die Antwort auf „was darf ich jetzt?“ und ersetzen Raten.
-- **`workflow_control` führt nur Angebotenes aus.** Die Run-Sicht behandelt eine nicht angebotene Aktion als stilles
-  No-op, weil ihr Knopf aus einem Schnappschuss stammt. Ein Modell hat keinen Knopf; ein stilles No-op läse sich als
-  Erfolg. Das Tool prüft deshalb vorab gegen `allowedActions` und antwortet `applied: false` mit einem Hinweis, wenn
-  die Aktion nicht angeboten wird. Wiederholen hilft dann nicht; `allowedActions` sagt, was geht.
-- **Gedeckeltes Warten.** `workflow_run_get` und `workflow_control` (`step`/`resume`) nehmen `waitSeconds`
-  (höchstens 20): es wartet, bis der Lauf nicht mehr `RUNNING` ist — angehalten, wartend oder beendet. Bei einer
-  Freigabe zählt dazu, dass der Lauf sich **bewegt** hat (anderer Status oder State als vor dem Aufruf): ein soeben
-  freigegebener Lauf steht für einen Augenblick noch als angehalten in der Sicht, und das wäre die Antwort auf eine
-  Frage, die niemand gestellt hat. Das Tool hält einen Turn so höchstens 20 Sekunden; ein Lauf, der danach noch geht,
-  wird von `workflow_control` mit einem Hinweis zurückgegeben (`workflow_run_get` zeigt den Stand, wie er ist). Das ist **kein** Freibrief zum Pollen (§8.8, Manual `plans`): `waitSeconds`
-  ist für den einen Fall, in dem Warten der Sinn ist — ein Lauf, den man eben freigegeben hat und der gleich wieder
-  stehen wird.
-- **`workflow_simulate`** verlangt, dass der Lauf eine Simulation **anbietet** (`simulation` in der Sicht), und sagt
-  sonst, wie ein Lauf dahin kommt (debuggbar neu starten, vor einem simulierbaren State anhalten). Ein Outcome, das der
-  State nicht kennt, wird mit der Liste der gültigen abgelehnt.
-- **`workflow_breakpoints`** gilt nur für einen debuggbar gestarteten Lauf; bei einem gewöhnlichen sagt das Tool, dass
-  er keine Haltepunkte hat und wie man einen debuggbaren Lauf bekommt (`workflow_restart` mit `debug`/`breakpoints`),
-  statt wie die Run-Sicht stillschweigend nichts zu tun.
-- **`workflow_restart` ist ein Spawn-Tool** (`@SpawnTool`, wie `workflow_start`): es startet Ausführung und ist in
-  `TRIGGER_SCOPED`-Läufen gesperrt (`trigger-actions.md` §8). Der neue Lauf ist headless und gehört dem Aufrufer
-  (§8.11). **Die Schritte laufen wieder echt**; die Beschreibung des Tools und das Manual sagen es, und der empfohlene
-  Weg zum Nachstellen ist `debug`/`breakpoints` plus `workflow_simulate` für den riskanten Schritt. Ein Lauf, der noch
-  geht, ist ein Fehler, der auf `workflow_control(action=stop)` verweist.
-- **Manual statt Prompt.** Die Familie wird über das Manual `workflow-debug` eingeführt (Trigger auf Fehlschlag,
-  Hängen, Haltepunkt, Schrittmodus; Kurzfassung des Ablaufs *untersuchen → neu starten im Debugger → steuern → simulieren*).
-  Die Tool-Beschreibungen verweisen darauf mit `manual_read('workflow-debug')`; `plans` verweist im Related-Abschnitt.
-  Zugewiesen wird nichts einzeln: Die Familie wird **über Labels** erreicht (`server-tools.md` §15).
-  Jedes Tool trägt die Freigabe `worker` und das Familien-Label `workflow` (dazu die Wirkungs-Labels `read-only` bzw.
-  `write`/`side-effect`). Die Worker-Engines (Ford, Frankie, Trillian-Head) bekommen sie damit pro Turn über den
-  Worker-Pool als `deferred`; eine Engine ohne Pool (Arthur, Eddie) oder ein Recipe, das sie ins Manifest ziehen will,
-  schreibt `allowedToolsAdd: ["@workflow"]` — so tun es die gebündelten Recipes `arthur` und `eddie` (Modus `NORMAL`); deren `allowedToolsDefer` auf `@write`/`@side-effect` lässt die steuernden Tools deferred. Eine Auswahl entsteht durch Kombination der vorhandenen Labels, nicht
-  durch Namenslisten — nur Lesen: `@workflow` plus `allowedToolsRemove: ["@write"]`; ohne die Tools, die Ausführung auslösen:
-  `allowedToolsRemove: ["@side-effect"]` (`workflow_control`, `workflow_restart`, `workflow_start`). Ein später
-  hinzukommendes Familien-Tool landet so ohne Recipe-Änderung korrekt. Alle Tools der Familie sind `deferred` und belegen im Standard keinen Platz im Tool-Surface-Budget (`server-tools.md` §14).
-- **Für externe Agenten** (Claude Code, Cursor) steht dieselbe Familie auf der projektscharfen MCP-Tür
-  `POST /mcp/{project}` bereit, wenn ein Eintrag in `_vance/config/mcp-access.yaml` die Capability
-  `workflow` freigibt ([mcp-project-access](mcp-project-access.md) §4.2). Die Tools erzwingen
-  `Project READ`/`WRITE` selbst, weil diese Tür ohne Dispatcher-Schranke ruft; `workflow_start` nimmt dort
-  nur `name`, kein `path`.
-- **Bewusst nicht.** Kein Tool zum Ändern von Variablen eines Laufs (§8.8.1: Variablen sind Projektion des Journals;
-  der Schreibweg ist Rückgabewert + `storeAs:`, im Debugger also `workflow_simulate` mit `output`). Kein
-  `workflow_status` (§8.8). Kein Löschen von Läufen (`RunAction`: das Journal ist der Beleg).
+- **Run ID.** The tools speak the **native** `workflowRunId` — the value that `workflow_start` returns. The
+  composite run-view ID (`workflow:<id>`) stays internal; if it is passed, it is read as the native one,
+  and in answers (children, parents, restart) native IDs always stand. An unknown or foreign run is a
+  tool error with the same message — existence does not leak across the project boundary (like `404` in REST).
+- **Permission** is that of the run view: `Project READ` to look, `Project WRITE` to steer, checked via
+  `PermissionService` with the caller's subject (without a bound user the system subject, as with `workflow_start`).
+  That `visibleTo` of the run source additionally filters stays unchanged.
+- **`workflow_run_get`.** Step outputs are cut to 1 500 characters (`outputCut: true`), so that a long run
+  stays readable; `step: "<state>"` delivers the output of this state in full (the source itself cuts at 20 000,
+  the journal holds the rest). The definition of the run does not stand in the answer — it is the frozen snapshot,
+  `workflow_get` shows the *current* one; whoever needs both reads both. The fields `allowedActions`, `simulation`
+  (`state`, `kind`, `outcomes`) and `restartableStates` are the answer to "what may I do now?" and replace guessing.
+- **`workflow_control` executes only what is offered.** The run view treats a non-offered action as a silent
+  no-op, because its button comes from a snapshot. A model has no button; a silent no-op would read as
+  success. The tool therefore checks beforehand against `allowedActions` and answers `applied: false` with a hint if
+  the action is not offered. Repeating then does not help; `allowedActions` says what works.
+- **Capped waiting.** `workflow_run_get` and `workflow_control` (`step`/`resume`) take `waitSeconds`
+  (at most 20): it waits until the run is no longer `RUNNING` — halted, waiting or ended. For a
+  release it also counts that the run has **moved** (different status or state than before the call):
+  a just released run still stands as halted in the view for a moment, and that would be the answer to a
+  question nobody asked. The tool thus holds a turn for at most 20 seconds; a run that is still going afterwards
+  is returned by `workflow_control` with a hint (`workflow_run_get` shows the state as it is). This is **no** license to poll (§8.8, manual `plans`): `waitSeconds`
+  is for the one case in which waiting is the point — a run that you have just released and that will stand again shortly.
+- **`workflow_simulate`** requires that the run **offers** a simulation (`simulation` in the view), and says
+  otherwise how a run gets there (restart debuggable, halt before a simulable state). An outcome that the
+  state does not know is rejected with the list of valid ones.
+- **`workflow_breakpoints`** applies only to a run started debuggable; for an ordinary one the tool says that
+  it has no breakpoints and how to get a debuggable run (`workflow_restart` with `debug`/`breakpoints`),
+  instead of silently doing nothing like the run view.
+- **`workflow_restart` is a spawn tool** (`@SpawnTool`, like `workflow_start`): it starts execution and is blocked in
+  `TRIGGER_SCOPED` runs (`trigger-actions.md` §8). The new run is headless and belongs to the caller
+  (§8.11). **The steps run for real again**; the tool description and the manual say so, and the recommended
+  way to reproduce is `debug`/`breakpoints` plus `workflow_simulate` for the risky step. A run that is still
+  going is an error that points to `workflow_control(action=stop)`.
+- **Manual instead of prompt.** The family is introduced via the manual `workflow-debug` (trigger on failure,
+  hanging, breakpoint, step mode; short version of the flow *investigate → restart in the debugger → steer → simulate*).
+  The tool descriptions refer to it with `manual_read('workflow-debug')`; `plans` refers in the related section.
+  Nothing is assigned individually: the family is reached **via labels** (`server-tools.md` §15).
+  Every tool carries the release `worker` and the family label `workflow` (plus the effect labels `read-only` or
+  `write`/`side-effect`). The worker engines (Ford, Frankie, Trillian head) thereby get them per turn via the
+  worker pool as `deferred`; an engine without a pool (Arthur, Eddie) or a recipe that wants to pull them into the manifest
+  writes `allowedToolsAdd: ["@workflow"]` — so do the bundled recipes `arthur` and `eddie` (mode `NORMAL`); their `allowedToolsDefer` on `@write`/`@side-effect` leaves the steering tools deferred. A selection arises by combining the existing labels, not
+  by name lists — read only: `@workflow` plus `allowedToolsRemove: ["@write"]`; without the tools that trigger execution:
+  `allowedToolsRemove: ["@side-effect"]` (`workflow_control`, `workflow_restart`, `workflow_start`). A family tool added
+  later thereby lands correctly without a recipe change. All tools of the family are `deferred` and by default occupy no space in the tool surface budget (`server-tools.md` §14).
+- **For external agents** (Claude Code, Cursor) the same family stands ready on the project-scoped MCP door
+  `POST /mcp/{project}` if an entry in `_vance/config/mcp-access.yaml` grants the capability
+  `workflow` ([mcp-project-access](mcp-project-access.md) §4.2). The tools enforce
+  `Project READ`/`WRITE` themselves, because this door calls without a dispatcher barrier; `workflow_start` takes there
+  only `name`, no `path`.
+- **Deliberately not.** No tool for changing variables of a run (§8.8.1: variables are a projection of the journal;
+  the write path is return value + `storeAs:`, in the debugger thus `workflow_simulate` with `output`). No
+  `workflow_status` (§8.8). No deleting of runs (`RunAction`: the journal is the evidence).
 
 ---
 
@@ -1372,322 +1368,320 @@ eine Allgemeinheit versprechen, die nicht gilt. Pause/Resume/Stop eines Think-Pr
 
 ```yaml
 bounds:
-  maxTotalCostUsd:     5.0           # reserviert, siehe unten
-  maxWallclockSeconds: 604800        # 7 Tage hard limit
-  maxTaskSpawns:       100           # absoluter Cap inkl. Retries
+  maxTotalCostUsd:     5.0           # reserved, see below
+  maxWallclockSeconds: 604800        # 7 days hard limit
+  maxTaskSpawns:       100           # absolute cap incl. retries
 ```
 
-Der Bounds-Check läuft **nach jeder Task-Completion** und **vor** dem nächsten Enqueue. Wird ein Bound überschritten, schreibt der Service `StatusRecord(FAILED, reason="bounds exhausted: …")` und beendet den Run. Bounds routen **nicht** über `catch:` — sie sind ein harter Stop.
+The bounds check runs **after every task completion** and **before** the next enqueue. If a bound is exceeded, the service writes `StatusRecord(FAILED, reason="bounds exhausted: …")` and ends the run. Bounds do **not** route via `catch:` — they are a hard stop.
 
-> **Bounds sind kein Hänger-Schutz.** Sie werden nur ausgewertet, wenn etwas fertig wird — ein Run, in dem nichts fertig wird, erreicht seinen `maxWallclockSeconds` nie. Gegen Stillstand greifen die Fristen und der Watchdog aus §12a, die aus dem Scanner kommen statt aus dem Completion-Pfad.
+> **Bounds are no protection against hangs.** They are evaluated only when something completes — a run in which nothing completes never reaches its `maxWallclockSeconds`. Against standstill the deadlines and the watchdog from §12a apply, which come from the scanner instead of the completion path.
 
-| Bound | Was er prüft |
+| Bound | What it checks |
 |---|---|
 | `maxWallclockSeconds` | `now - firstJournalEntry.createdAt > maxWallclockSeconds`. |
-| `maxTaskSpawns` | Anzahl `TaskStartedRecord`-Einträge im Journal. Retries zählen mit. |
-| `maxTotalCostUsd` | Summe der Modellkosten der **Agenten** des Laufs und seiner Unterläufe in USD (§9a). Überschritten → `FAILED` mit `bounds exhausted: maxTotalCostUsd=…`. |
+| `maxTaskSpawns` | Number of `TaskStartedRecord` entries in the journal. Retries count. |
+| `maxTotalCostUsd` | Sum of the model costs of the **agents** of the run and its sub-runs in USD (§9a). Exceeded → `FAILED` with `bounds exhausted: maxTotalCostUsd=…`. |
 
 ---
 
-## 9a. Kosten eines Laufs
+## 9a. Cost of a Run
 
-Ein `agent_task` schreibt beim Spawn einen `ProcessSpawnedRecord(taskId, processId)` ins Journal — die Task-Zeile vergisst ihren
-Prozess, sobald der Schritt endet, das Journal nicht. Die Kosten eines Laufs sind die Summe der Modellaufrufe dieser Prozesse im
-Usage-Ledger (`LlmUsageService.costOfProcesses`, Detailzeilen nach `processId`, Fehlversuche nicht mitgerechnet) **plus** die der Läufe
-darunter: ein Unterlauf (ein Element eines For-Each, ein `workflow_task`) ist ein Lauf mit eigenem Journal und wird über den
-Parent-Zeiger auf seinem `StartRecord` gefunden. Mehrere Währungen bleiben mehrere Beträge, nichts wird umgerechnet.
+An `agent_task` writes a `ProcessSpawnedRecord(taskId, processId)` into the journal on spawn — the task row forgets its
+process as soon as the step ends, the journal does not. The cost of a run is the sum of the model calls of these processes in the
+usage ledger (`LlmUsageService.costOfProcesses`, detail rows by `processId`, failed attempts not counted) **plus** those of the runs
+below it: a sub-run (an element of a for-each, a `workflow_task`) is a run with its own journal and is found via the
+parent pointer on its `StartRecord`. Several currencies remain several amounts, nothing is converted.
 
-- **Anzeige:** `RunDetailDto.cost` (`currency`, `amount`, `unpricedCalls`) und in der Run-Sicht neben dem Startzeitpunkt („Agent cost").
-  `null`, solange der Lauf keinen Agenten gestartet hat.
-- **Grenze:** `bounds.maxTotalCostUsd` wird nach **jedem** abgeschlossenen Schritt gegen die USD-Summe geprüft, vor dem nächsten
-  Enqueue (§9). Die Kosten eines Agenten stehen im Ledger, sobald seine Aufrufe fertig sind, die Prüfung sieht also alles bis zum
-  Ende des gerade beendeten Schritts. **Ein einzelner Schritt kann die Grenze überschreiten**, bevor sie greift — sie hält den Lauf
-  an, sie unterbricht keinen Agenten mitten im Turn.
-- **Was nicht darin ist:** Modellaufrufe ohne Prozess (ein `LightLlm`-Einzelaufruf aus einem Tool hat keinen), Aufrufe, die älter sind als die
-  Detailzeilen des Ledgers (`vance.usage.detail-retention-days`, Default 60 Tage — ein älterer Lauf zeigt, was noch da ist), und Modelle ohne
-  Preis (sie stehen als `unpricedCalls`, nicht im Betrag). Es sind die Kosten der **Agenten**, und dort fließt das Geld.
-- Das ist **kein** Budget im Sinne von `llm-resource-management.md` §5a: das Tenant-/Projekt-Budget bleibt das Gate in der
-  Decorator-Kette und stoppt Aufrufe; `maxTotalCostUsd` stoppt einen *Lauf*.
+- **Display:** `RunDetailDto.cost` (`currency`, `amount`, `unpricedCalls`) and in the run view next to the start time ("Agent cost").
+  `null` as long as the run has not started an agent.
+- **Limit:** `bounds.maxTotalCostUsd` is checked after **every** completed step against the USD sum, before the next
+  enqueue (§9). The cost of an agent stands in the ledger as soon as its calls are done, so the check sees everything up to the
+  end of the step that has just ended. **A single step can exceed the limit** before it applies — it halts
+  the run, it does not interrupt an agent in the middle of a turn.
+- **What is not in it:** model calls without a process (a `LightLlm` single call from a tool has none), calls that are older than the
+  detail rows of the ledger (`vance.usage.detail-retention-days`, default 60 days — an older run shows what is still there), and models without
+  a price (they stand as `unpricedCalls`, not in the amount). It is the cost of the **agents**, and that is where the money flows.
+- This is **no** budget in the sense of `llm-resource-management.md` §5a: the tenant/project budget remains the gate in the
+  decorator chain and stops calls; `maxTotalCostUsd` stops a *run*.
 
 ---
 
-## 10. Tool-Permission-Cascade
+## 10. Tool Permission Cascade
 
 ```
 allowed = tenant.allowedTools  ∩  project.allowedTools  ∩  workflow.allowedTools
-denied  = tenant.denied  ∪  project.denied  (überschreibt jedes allow)
+denied  = tenant.denied  ∪  project.denied  (overrides every allow)
 ```
 
-Drei Schichten, AND-kombiniert. Workflow-Definitionen können den Projekt-Pool nur **verengen**, nie erweitern. Wer kein `allowedTools:` deklariert, bekommt den Default-Pool ohne Side-Effects (`web_search`, `doc_read`, `doc_list`, `inbox_read`).
+Three layers, AND-combined. Workflow definitions can only **narrow** the project pool, never widen it. Whoever declares no `allowedTools:` gets the default pool without side effects (`web_search`, `doc_read`, `doc_list`, `inbox_read`).
 
-Tool-Calls in `tool_task` und indirekt aus `agent_task`-Sub-Engines werden gegen diesen Pool geprüft.
-
----
-
-## 10a. Identität und Verengung eines Laufs
-
-**Ein Lauf hat immer eine Identität.** `startedBy` bestimmt den `SecurityContext`, unter dem `tool_task`,
-`script_task` und `shell_task` handeln. `MagratheaWorkflowService` verweigert deshalb jeden Start ohne
-nicht-leeres `startedBy`: der `ToolDispatcher` bildet einen fehlenden User auf `SecurityContext.SYSTEM` ab, ein
-Lauf ohne Identität liefe still mit Systemvertrauen (etwa ein Hook, dessen Ersteller gelöscht ist). Die Identität
-kommt nie aus dem Request (§8.7).
-
-**Ein verengtes Credential bleibt verengt.** Startet ein projekt-gepinnter Token (Integration- oder OAuth-Token,
-[integration-tokens](integration-tokens.md) §3.2) einen Lauf, friert der Start den Pin als
-`StartRecord.confinedToProject` ein (`MagratheaRunBinding.confinedTo`). Von dort aus:
-
-- **`tool_task`** reicht ihn in den `ToolInvocationContext` weiter; `forToolSubject(ctx)` und der Dispatcher bilden
-  daraus einen verengten Kontext. Der Lauf kann so nie mehr als der Token, der ihn gestartet hat.
-- **Sub-Runs** (`workflow_task`, `for_each`) erben den Pin aus dem `StartRecord` ihres Parents, nicht aus dem
-  Binding des Aufrufers — wer den Child anders startet, kann ihn nicht abwerfen.
-- **Restarts** (`rerun` / `retry from`) sind nie weniger verengt als der alte Lauf **und** nie weniger als der
-  Aufrufer des Restarts.
-- **`agent_task`, `script_task`, `shell_task` sind unter einem Pin nicht zulässig.** Agent, Skript-Token und Runner
-  handeln über Sessions und eigene Tokens, in denen der Pin nicht ankommt. Der Start verweigert den Plan, über alle
-  States geprüft (wie `requireLogins`), statt ihn mit still verlorenem Pin laufen zu lassen. Erlaubt sind `tool`,
-  `condition`, `gate`, `timer`, `workflow`, `for_each` und die Terminals.
-
-Dieselbe Regel schließt eine Lücke an der MCP-Projekt-Tür: `workflow_start` ist dort ohne Dokument-`path` erreichbar,
-und ein Plan unter `_vance/workflows/` rief seine Tools bisher mit den vollen Rechten des Users auf.
+Tool calls in `tool_task` and indirectly from `agent_task` sub-engines are checked against this pool.
 
 ---
 
-## 11. Pod-Lane-Serialisierung
+## 10a. Identity and Narrowing of a Run
 
-Pro Projekt läuft maximal **eine** `ProjectLane` gleichzeitig — ein Single-Thread-Executor pro `(projectId)`. Jede Task-Execution, jede Completion-Verarbeitung und jede Transition-Resolution läuft auf dieser Lane. Race-Schutz für die Variable-Map und die Task-Queue kommt von der Lane-Serialisierung.
+**A run always has an identity.** `startedBy` determines the `SecurityContext` under which `tool_task`,
+`script_task` and `shell_task` act. `MagratheaWorkflowService` therefore refuses every start without a
+non-empty `startedBy`: the `ToolDispatcher` maps a missing user to `SecurityContext.SYSTEM`, a
+run without identity would silently run with system trust (e.g. a hook whose creator is deleted). The identity
+never comes from the request (§8.7).
 
-Tasks werden cross-pod via Mongo-Optimistic-Locking geclaimt (CAS auf `version`). Pro Pod läuft ein `TaskClaimer` (alle 2s) der `PENDING`-Tasks claimt und in die lokale ProjectLane wirft. Wenn ein Pod stirbt, übernimmt der nächste Claim-Versuch eines anderen Pods (siehe §12).
+**A narrowed credential stays narrowed.** If a project-pinned token (integration or OAuth token,
+[integration-tokens](integration-tokens.md) §3.2) starts a run, the start freezes the pin as
+`StartRecord.confinedToProject` (`MagratheaRunBinding.confinedTo`). From there:
 
-Within-Run-Serialisierung: pro `workflowRunId` ist zu jedem Zeitpunkt maximal ein Task in der Queue, weil der nächste Task erst beim Completion des aktuellen enqueued wird.
+- **`tool_task`** passes it on into the `ToolInvocationContext`; `forToolSubject(ctx)` and the dispatcher form
+  a narrowed context from it. The run can thus never do more than the token that started it.
+- **Sub-runs** (`workflow_task`, `for_each`) inherit the pin from the `StartRecord` of their parent, not from the
+  binding of the caller — whoever starts the child differently cannot shed it.
+- **Restarts** (`rerun` / `retry from`) are never less narrowed than the old run **and** never less than the
+  caller of the restart.
+- **`agent_task`, `script_task`, `shell_task` are not permitted under a pin.** Agent, script token and runner
+  act via sessions and tokens of their own, in which the pin does not arrive. The start refuses the plan, checked across all
+  states (like `requireLogins`), instead of letting it run with a silently lost pin. Allowed are `tool`,
+  `condition`, `gate`, `timer`, `workflow`, `for_each` and the terminals.
+
+The same rule closes a gap at the MCP project door: `workflow_start` is reachable there without a document `path`,
+and a plan under `_vance/workflows/` so far called its tools with the full rights of the user.
+
+---
+
+## 11. Pod-Lane Serialization
+
+Per project at most **one** `ProjectLane` runs at a time — a single-thread executor per `(projectId)`. Every task execution, every completion processing and every transition resolution runs on this lane. Race protection for the variable map and the task queue comes from the lane serialization.
+
+Tasks are claimed cross-pod via Mongo optimistic locking (CAS on `version`). Per pod a `TaskClaimer` runs (every 2s) that claims `PENDING` tasks and throws them into the local ProjectLane. If a pod dies, the next claim attempt of another pod takes over (see §12).
+
+Within-run serialization: per `workflowRunId` at most one task is in the queue at any time, because the next task is enqueued only on completion of the current one.
 
 ---
 
 ## 12. Reclaim & Heartbeat
 
-Pod-Crash-Resilience:
+Pod crash resilience:
 
-- **WAITING_*-Tasks** (`agent_task`/`gate_task`/`timer_task`/`workflow_task`) brauchen im Normalfall **keinen** Reclaim — ihre Completion-Listener feuern Pod-unabhängig. Ein 7-Tage-Gate auf einem gestorbenen Pod wird vom Inbox-Listener auf einem anderen Pod weitergetragen. **Ausnahme `WAITING_SUBPROCESS`:** geht das In-Memory-Completion-Event bei einem Pod-Crash verloren, würde der Task dauerhaft verklemmen — ein Recovery-Scanner (`ReclaimScanner.recoverLostSubprocessCompletions`, nach 5-Minuten-Grace) rekonziliiert solche Tasks gegen den persistierten ThinkProcess-Status.
-- **Sync-Tasks** (`condition_task`/`tool_task`/`shell_task`/`script_task`/`terminal`) mit `runStatus = null` können stale werden, wenn der Pod mitten in der Execution stirbt. Der `ReclaimScanner` (alle 60s, pro Pod) findet `CLAIMED`-Tasks mit `claimedAt < now - 5min` und re-queued sie als `PENDING` (Optimistic-CAS).
-- **Heartbeat** für lang laufende Sync-Executors: der Dispatcher (`MagratheaTaskExecutor`) pingt automatisch alle 60s `touchHeartbeat(taskId)`, während ein synchroner Type-Executor läuft — kein Executor ruft das selbst. Der Scanner respektiert `heartbeatAt`, sodass ein Task, der länger als die Reclaim-Grace läuft, nicht fälschlich doppelt ausgeführt wird; ein Crash stoppt den Heartbeat, ein echt toter Task wird also weiterhin stale.
-- **Exhausted attempts**: nach `maxClaimAttempts` (Default 3) failed der Task terminal mit `outcome=technical_error` — der `catch:`-Block routet wenn deklariert.
+- **WAITING_* tasks** (`agent_task`/`gate_task`/`timer_task`/`workflow_task`) normally need **no** reclaim — their completion listeners fire pod-independently. A 7-day gate on a dead pod is carried on by the inbox listener on another pod. **Exception `WAITING_SUBPROCESS`:** if the in-memory completion event is lost in a pod crash, the task would be stuck permanently — a recovery scanner (`ReclaimScanner.recoverLostSubprocessCompletions`, after a 5-minute grace) reconciles such tasks against the persisted ThinkProcess status.
+- **Sync tasks** (`condition_task`/`tool_task`/`shell_task`/`script_task`/`terminal`) with `runStatus = null` can go stale if the pod dies in the middle of execution. The `ReclaimScanner` (every 60s, per pod) finds `CLAIMED` tasks with `claimedAt < now - 5min` and re-queues them as `PENDING` (optimistic CAS).
+- **Heartbeat** for long-running sync executors: the dispatcher (`MagratheaTaskExecutor`) automatically pings `touchHeartbeat(taskId)` every 60s while a synchronous type executor runs — no executor calls that itself. The scanner respects `heartbeatAt`, so that a task that runs longer than the reclaim grace is not wrongly executed twice; a crash stops the heartbeat, so a truly dead task still goes stale.
+- **Exhausted attempts**: after `maxClaimAttempts` (default 3) the task fails terminally with `outcome=technical_error` — the `catch:` block routes if declared.
 
 ---
 
-## 12a. Stillstand — die zwei Netze
+## 12a. Standstill — the Two Nets
 
-§12 beantwortet **benannte** Fehler: der Pod ist gestorben, das Completion-Event ist verloren gegangen. Die Liste solcher Fehler ist aber nicht endlich — ein Defekt im Type-Executor, eine verklemmte Lane, ein Timer, der nicht eingefügt werden konnte, ein `catch:`, das in denselben Hänger zurückroutet. Jeder davon hinterlässt einen Run, der lebt und sich nicht bewegt, und jeder ist ein anderer Bug. Ein Netz, das erst greift, wenn man die Ursache benennen kann, greift bei der nächsten Ursache nicht.
+§12 answers **named** failures: the pod died, the completion event was lost. The list of such failures is not finite, though — a defect in the type executor, a stuck lane, a timer that could not be inserted, a `catch:` that routes back into the same hang. Each of them leaves a run that lives and does not move, and each is a different bug. A net that applies only once you can name the cause does not apply at the next cause.
 
-Deshalb zwei ursachen-blinde Schranken, die nur fragen *wie lange schon*:
+Hence two cause-blind barriers that ask only *how long already*:
 
-### 12a.1 Default-Deadline pro Task-Typ (erholbar)
+### 12a.1 Default deadline per task type (recoverable)
 
-Ein **fehlendes** `timeoutSeconds:` heißt nicht „keine Frist". Die drei Typen, die Kontrolle nach außen geben — `agent_task`, `gate_task`, `workflow_task` — bekommen ohne Deklaration die konfigurierte Typ-Default-Frist:
+A **missing** `timeoutSeconds:` does not mean "no deadline". The three types that hand control to the outside — `agent_task`, `gate_task`, `workflow_task` — get the configured type default deadline without a declaration:
 
-| Property | Default | Wartet auf |
+| Property | Default | Waits for |
 |---|---|---|
-| `vance.magrathea.default-agent-timeout` | `2h` | einen ThinkProcess |
-| `vance.magrathea.default-gate-timeout` | `7d` | einen Menschen |
-| `vance.magrathea.default-sub-workflow-timeout` | `24h` | einen Sub-Run |
+| `vance.magrathea.default-agent-timeout` | `2h` | a ThinkProcess |
+| `vance.magrathea.default-gate-timeout` | `7d` | a human |
+| `vance.magrathea.default-sub-workflow-timeout` | `24h` | a sub-run |
 
-Die Fristen unterscheiden sich um Größenordnungen, weil die wartende Partei es tut. Ein deklariertes `timeoutSeconds:` gewinnt immer — **auch die 0**, die genau dafür da ist zu sagen „dieser hier darf wirklich ewig warten".
+The deadlines differ by orders of magnitude, because the waiting party does. A declared `timeoutSeconds:` always wins — **also the 0**, which exists precisely to say "this one may really wait forever".
 
-Ein abgelaufener Timer ist **erholbar**: er trägt `outcome: timeout` in die `on:`/`catch:`-Routing des States, der Workflow darf also reagieren, statt einfach zu sterben.
+An expired timer is **recoverable**: it carries `outcome: timeout` into the `on:`/`catch:` routing of the state, so the workflow may react instead of simply dying.
 
 ### 12a.2 Watchdog (terminal)
 
-Dahinter der `MagratheaWatchdogScanner` (`vance.magrathea.watchdog-interval`, Default stündlich): ein Task, der länger als `vance.magrathea.stall-ceiling` (Default `14d`) in einem nicht-terminalen Status sitzt, bedeutet, dass sein Run steht — egal warum. Der Run wird `FAILED` mit derselben Abwicklung wie ein Stop (Agenten geschlossen, Gates verworfen, Sub-Runs gestoppt) und der Grund `watchdog: no progress for …` im `StatusRecord`.
+Behind it the `MagratheaWatchdogScanner` (`vance.magrathea.watchdog-interval`, default hourly): a task that sits longer than `vance.magrathea.stall-ceiling` (default `14d`) in a non-terminal status means its run is stuck — no matter why. The run becomes `FAILED` with the same handling as a stop (agents closed, gates discarded, sub-runs stopped) and the reason `watchdog: no progress for …` in the `StatusRecord`.
 
-Das Ceiling liegt bewusst weit über den Typ-Fristen: die sollen zuerst greifen. Beim Watchdog anzukommen heißt, dass auch das Netz darüber versagt hat — deshalb ist sein Urteil terminal und nicht erholbar.
+The ceiling deliberately lies far above the type deadlines: they are to apply first. Arriving at the watchdog means that the net above it has also failed — that is why its verdict is terminal and not recoverable.
 
-Takt und Ceiling sind zwei verschiedene Fragen: der Takt entscheidet, wie **spät** ein Urteil sein darf, nicht wann es fällig ist. Gegen 14 Tage ist eine Stunde Verspätung nichts — ein Lauf, der zwei Wochen steht, ist nicht dringlicher, weil er zwei Wochen und fünf Minuten steht.
+Interval and ceiling are two different questions: the interval decides how **late** a verdict may be, not when it is due. Against 14 days an hour of delay is nothing — a run that has stood for two weeks is not more urgent because it has stood for two weeks and five minutes.
 
-Alle fünf Werte stehen als Defaults in der `application.yml` unter `vance.magrathea:`.
+All five values stand as defaults in the `application.yml` under `vance.magrathea:`.
 
-**Ein langsamer Aufruf hält das Projekt nicht an.** Jeder Schritt eines Projekts läuft auf **einer** Lane (ein Thread,
-ein Schreiber des Journals). Ein `tool_task` ruft aber oft einen fremden Dienst, und ein synchroner Aufruf der Dauer *d*
-hielt jeden anderen synchronen Schritt desselben Projekts *d* lang an (gemessen: ein 3-s-Aufruf ließ einen trivialen
-Lauf im selben Projekt 2,8 s warten, in einem anderen Projekt 70 ms; zwanzig Läufe mit je 500 ms Dienstzeit brauchten in
-einem Projekt 11 s, auf sechs Projekten verteilt 2,2 s — `planning/archive/magrathea-praxistauglichkeit.md` §3.5). Deshalb läuft
-der Aufruf eines `tool_task` **neben** der Lane: `MagratheaTypeExecutor.runsOffLane()` stellt ihn auf einen eigenen
-(virtuellen) Thread, die Lane ist sofort wieder frei, und das Ergebnis kommt — wie bei einem Agenten — als
-`TaskCompletedEvent` zurück und geht für Journal und Übergang wieder **durch die Lane**. Nur das Warten ist
-heruntergenommen, die Reihenfolge der Schreibvorgänge nicht.
-- **Obergrenze:** `vance.magrathea.max-concurrent-calls` (Default `5`) Aufrufe je Projekt gleichzeitig. Ein Aufruf darüber
-  wartet auf einen freien Platz, er wird nicht abgelehnt; `0` hebt die Grenze auf. Sie schützt den Dienst vor einem Stoß
-  von Läufen, nicht die Lane.
-- **Stop und Abbruch erreichen den Aufruf:** ein laufender Aufruf auf diesem Pod wird unterbrochen und sein späteres Ergebnis
-  verworfen (`MagratheaTaskExecutor.cancelInFlight`); damit ist ein `tool_task` jetzt auch per `ABORT` abbrechbar (§8.11).
-  Ein Aufruf auf einem anderen Pod ist von hier nicht erreichbar und läuft aus.
-- **Reclaim wie bisher:** der Task bleibt `CLAIMED`, solange der Aufruf läuft, und der Heartbeat hält die Anspruchnahme
-  am Leben; stirbt der Pod, bleibt der Heartbeat aus, der Task wird veraltet und nach der Karenzzeit wieder `PENDING`
-  (ein Seiteneffekt kann dabei doppelt laufen — das galt für synchrone Tasks schon).
-- **`shell_task` und `script_task` laufen ebenso neben der Lane** (`runsOffLane()`); ein Skript wird bei Stop oder Abort
-  nur über die Thread-Unterbrechung beendet (nach bestem Bemühen, die Skript-Engine prüft das an ihren Kontrollpunkten) —
-  Skripte sollen kurz geschnitten sein. Die Obergrenze zählt **je Projekt und je Task-Art** (Tool-Aufrufe, Shell-Befehle und Skripte
-  getrennt), damit fünf lange Shells keinen Tool-Aufruf am Start hindern.
-- **`shell_task` läuft nur auf dem Runner:** hat das Projekt (oder sein Mandant, oder die zentrale Fallback-Konfiguration) einen **Runner**, läuft der Befehl dort (`exec.start`, danach `exec.stat`, am Ende `exec.status` für die Ausgabe). Ohne Runner endet der Task mit `unavailable`; ein gebundener, aber **nicht erreichbarer** Runner ist ebenfalls ein Fehler (`unavailable`). Die Frist (`timeoutSeconds`, Default 30 s) geht als Deadline an den Runner, der den Job dort beendet.
-- **`dirName` darf fehlen:** dann bekommt der Task ein eigenes RootDir für die Dauer des Befehls (auf dem Runner mit
-  `root.create`) und es wird danach entfernt (`root.delete`). Schritte, die einander Dateien übergeben, nennen dasselbe
+**A slow call does not halt the project.** Every step of a project runs on **one** lane (one thread,
+one writer of the journal). A `tool_task` often calls a foreign service, though, and a synchronous call of duration *d*
+held every other synchronous step of the same project for *d* (measured: a 3-s call made a trivial
+run in the same project wait 2.8 s, in another project 70 ms; twenty runs with 500 ms service time each took 11 s in
+one project, 2.2 s spread over six projects — `planning/archive/magrathea-praxistauglichkeit.md` §3.5). Therefore
+the call of a `tool_task` runs **beside** the lane: `MagratheaTypeExecutor.runsOffLane()` puts it on a separate
+(virtual) thread, the lane is free again immediately, and the result comes back — as with an agent — as a
+`TaskCompletedEvent` and goes for journal and transition again **through the lane**. Only the waiting is
+taken off, not the order of the writes.
+- **Upper limit:** `vance.magrathea.max-concurrent-calls` (default `5`) calls per project at the same time. A call above that
+  waits for a free slot, it is not rejected; `0` lifts the limit. It protects the service from a burst
+  of runs, not the lane.
+- **Stop and abort reach the call:** a running call on this pod is interrupted and its later result
+  discarded (`MagratheaTaskExecutor.cancelInFlight`); thereby a `tool_task` can now also be aborted via `ABORT` (§8.11).
+  A call on another pod cannot be reached from here and runs out.
+- **Reclaim as before:** the task stays `CLAIMED` as long as the call runs, and the heartbeat keeps the claim
+  alive; if the pod dies, the heartbeat stops, the task goes stale and after the grace period becomes `PENDING` again
+  (a side effect may run twice — that already applied to synchronous tasks).
+- **`shell_task` and `script_task` likewise run beside the lane** (`runsOffLane()`); a script is ended on stop or abort
+  only via thread interruption (best effort, the script engine checks that at its checkpoints) —
+  scripts should be cut short. The upper limit counts **per project and per task kind** (tool calls, shell commands and scripts
+  separately), so that five long shells do not keep a tool call from starting.
+- **`shell_task` runs only on the runner:** if the project (or its tenant, or the central fallback configuration) has a **runner**, the command runs there (`exec.start`, then `exec.stat`, finally `exec.status` for the output). Without a runner the task ends with `unavailable`; a bound but **unreachable** runner is likewise an error (`unavailable`). The deadline (`timeoutSeconds`, default 30 s) goes as a deadline to the runner, which ends the job there.
+- **`dirName` may be missing:** then the task gets a RootDir of its own for the duration of the command (on the runner with
+  `root.create`) and it is removed afterwards (`root.delete`). Steps that hand each other files name the same
   `dirName`.
-- **Stop und Abort beenden den Befehl wirklich:** `cancelRunning` tötet den Job (auf dem Runner mit `exec.kill`) —
-  ein Thread-Interrupt allein ließe das Programm auf dem Host weiterlaufen. Damit ist ein laufendes `shell_task` zum ersten Mal per `ABORT`
-  abbrechbar.
-- Einen Zugriff auf RootDirs **serialisiert das System nicht** (weder `ExecJobs` noch der Runner): zwei Runs mit demselben
-  `dirName` können gleichzeitig dort arbeiten, wie auch Agenten es können. Das ist Sache des Workflow-Autors.
+- **Stop and abort really end the command:** `cancelRunning` kills the job (on the runner with `exec.kill`) —
+  a thread interrupt alone would let the program keep running on the host. Thereby a running `shell_task` can be aborted via `ABORT` for the first time.
+- The system does **not serialize** access to RootDirs (neither `ExecJobs` nor the runner): two runs with the same
+  `dirName` can work there at the same time, as agents can too. That is the workflow author's business.
 
-`HELD`-Tasks sind ausgenommen: ein pausierter Run steht mit Absicht.
+`HELD` tasks are exempt: a paused run stands on purpose.
 
-**Ausgenommen ist auch ein State mit deklariertem `timeoutSeconds: 0`** — aus demselben Grund. Die 0 ist die einzige Art, wie ein Autor „dieser hier darf wirklich ewig warten" sagt (§12a.1); ohne diese Ausnahme widersprächen sich die beiden Netze, und der Watchdog gewänne: ein absichtlich offen gelassenes Gate würde nach dem Ceiling mit dem Grund „no progress" beendet, also als Defekt gemeldet, obwohl es die geschriebene Absicht war. Der Scan liest dafür pro Kandidat den eingefrorenen Plan (ein Journal-Read plus ein YAML-Parse, stündlich, maximal 64 Zeilen). Ein Plan, der sich **nicht** parsen lässt, gilt dabei **nicht** als ausgenommen: ein unlesbares Run-Dokument ist genau die Art Defekt, für die dieses Netz da ist.
+**A state with a declared `timeoutSeconds: 0` is also exempt** — for the same reason. The 0 is the only way an author says "this one may really wait forever" (§12a.1); without this exception the two nets would contradict each other, and the watchdog would win: a deliberately left-open gate would be ended after the ceiling with the reason "no progress", i.e. reported as a defect, although it was the written intent. For that the scan reads the frozen plan per candidate (one journal read plus one YAML parse, hourly, at most 64 rows). A plan that **cannot** be parsed does **not** count as exempt: an unreadable run document is exactly the kind of defect this net is for.
 
-**Master-only.** Der Watchdog läuft — anders als Claimer und Reclaim-Scanner — auf **einem** Pod. Die beiden anderen dürfen pod-lokal laufen, weil jeder ihrer Schritte ein Mongo-CAS ist und ein Rennen einfach einen Gewinner produziert. Die Watchdog-Abwicklung ist dagegen eine Kette von Seiteneffekten ohne Compare-and-Set: Prozesse schließen, Inbox-Items verwerfen, Sub-Runs stoppen, terminalen Record anhängen. Zwei Pods gleichzeitig würden denselben Run doppelt abwickeln und zwei terminale Records journalen. Er nimmt deshalb das Master-Lease wie die anderen cluster-weiten Sweeps (`ClusterCleanupTick` & Co.); ohne `ClusterMasterService` (Feature aus ⇒ Single-Pod) läuft er unbedingt.
+**Master-only.** The watchdog — unlike claimer and reclaim scanner — runs on **one** pod. The other two may run pod-locally, because each of their steps is a Mongo CAS and a race simply produces a winner. The watchdog handling, on the other hand, is a chain of side effects without compare-and-set: closing processes, discarding inbox items, stopping sub-runs, appending the terminal record. Two pods at the same time would handle the same run twice and journal two terminal records. It therefore takes the master lease like the other cluster-wide sweeps (`ClusterCleanupTick` & co.); without `ClusterMasterService` (feature off ⇒ single pod) it runs unconditionally.
 
-Nicht Projekt-Home-Pod: Magrathea kennt keine Projekt-Pod-Affinität — Tasks werden cross-pod per CAS geclaimt, die `ProjectLane` serialisiert nur pod-lokal. Eine Home-Pod-Zuordnung nur für den Watchdog wäre ein Konzept, das das Subsystem sonst nirgends hat.
+Not project home pod: Magrathea knows no project-pod affinity — tasks are claimed cross-pod by CAS, the `ProjectLane` serializes only pod-locally. A home-pod assignment only for the watchdog would be a concept the subsystem has nowhere else.
 
-`FAILED` statt `TERMINATED` ist kein Kosmetik-Unterschied. Ein Stop ist eine Entscheidung, die jemand getroffen hat; ein Stillstand ist ein Defekt. Eine Run-Liste, die beides gleich anzeigt, versteckt genau das, was man ansehen müsste.
+`FAILED` instead of `TERMINATED` is no cosmetic difference. A stop is a decision that somebody made; a standstill is a defect. A run list that shows both the same hides exactly what one would have to look at.
 
-Jede Setting-Null schaltet das jeweilige Netz ab.
-
----
-
-## 13. Web-UI
-
-- **Listing**: `GET /workflows/runs` returniert MagratheaProcessDto-Liste, newest first.
-- **Detail**: `GET /workflows/runs/{runId}` liefert Status, currentState, vars, params, result, timestamps.
-- **Workflow-YAML-Editor**: der Edit-Tab des generischen Document-Editors (Pfad `_vance/workflows/`) bleibt der Weg zum rohen YAML; der grafische Editor (§13.1) schreibt in dasselbe Dokument.
-- **Flow-Ansicht**: ein Dokument mit `kind: vance-workflow` (§2.5) bekommt im Cortex einen View-Tab (`WorkflowFlowView`), der die State-Machine als Diagramm zeichnet — in zwei Modi: **Show** (nur lesen) und **Build** (bearbeiten, §13.1). Das Zeichnen ist die geteilte, rein lesende Komponente `WorkflowGraph` (`src/workflowGraph/`, VueFlow + Dagre-Auto-Layout, Top-Down oder Links-Rechts); der Tab fügt den Knopf **Ausführen** hinzu, der `runs.html?project=…&start=<pfad>` in einem neuen Tab öffnet. **Gestartet wird ausschließlich in der Run-Sicht** (Parameter, Debug, Schritt), nicht im Cortex und nicht im Insights-Tab, der nur dorthin verweist. Der Graph ist rein abgeleitet: es gibt keine gespeicherten Knoten-Positionen, auch im Build-Modus nicht. Der **Körper einer Schleife** (§3.9) ist mit einem gestrichelten Rahmen umgeben, der den Namen der Schleife trägt; verschachtelte Schleifen geben ineinanderliegende Rahmen. Der Rahmen wird nicht gezeichnet, sondern vom Layout erzwungen: der Körper ist ein Cluster des Layout-Graphen (Dagre, compound), seine States bleiben zusammen und kein fremder State liegt im Rahmen. Der Name der Schleife steht **über** der gestrichelten Linie, im Abstand zum nächsten äußeren Rahmen, damit er keine Kantenbeschriftung verdeckt. Knoten tragen das **Icon ihres Task-Typs** (eine Bedeutung je Typ im UI-Vokabular, `task-agent`, `task-shell`, `task-script`, `task-tool`, `task-gate`, `task-timer`, `task-condition`, `task-workflow`, `task-for-each`, `task-end`, `task-terminal`; die Zuordnung steht in `workflowGraph/taskIcon.ts`), den Task-Typ — bei einem `tool_task` statt des Typ-Icons das **Logo des Dienstes**, dem das Tool gehört (Icon des Katalog-Eintrags; der Dienst steht in der Tool-Liste, die der Editor beim ersten `tool_task` holt; ohne Eintrag oder Icon bleibt das Typ-Icon, ein nicht ladbares Logo fällt darauf zurück) —, Start-Marker, Retry-Marker und die typ-spezifische Kernangabe (Recipe / Tool / Command / Duration / …); Kanten sind nach Herkunft unterschieden — `on:` durchgezogen, `catch:` gestrichelt-warm, `condition:`-Branches in Akzentfarbe. Kanten zwischen denselben zwei States (etwa mehrere `catch:`-Arten auf einen Handler) werden **als eine Kante gezeichnet**, deren Beschriftung alle Namen nennt (`success, business_error, technical_error`); sie trägt Id und Stil der ersten. Das gilt nur für die Zeichnung: der Inspektor des Quell-States listet weiterhin jede Kante einzeln, und ein Klick auf die gemeinsame Kante wählt die erste. Strukturprobleme, die das Bild zeigen kann (Transition auf einen nicht deklarierten State, unbekannter Task-Typ, `start` ohne Ziel), erscheinen als Banner über dem Canvas plus Ghost-Knoten — die verbindliche Prüfung bleibt serverseitig.
-- **Run-Sicht** (`runs.html`, [runs-view](runs-view.md)): Liste, Detail, Steuerung (Pause/Resume/Stop/Step) und der **Plan des Laufs** — dieselbe `WorkflowGraph`-Komponente, gezeichnet aus dem **eingefrorenen** YAML des `StartRecord` (nicht aus dem Dokument, wie es inzwischen aussieht), mit dem Laufzustand je State als Overlay (erledigt, Fehler, läuft, angehalten, Anzahl der Eintritte).
-- **Trennung:** Bearbeitungscode liegt unter `cortex/workflowEdit/` und wird von Run-Sicht und `WorkflowGraph` nie importiert; eine ESLint-Regel (`vance/read-only-workflow-views`) erzwingt die Richtung für `@/cortex/*` und `@/kindViews/*`, auch für Unterordner. Geteilt wird nur, was nichts über Bearbeiten weiß (§13.1, „Aufbau“): Codec, Layout, Knotenkarte, Kantenstil.
-
-Event-Stream und Live-Updates sind v2 (Pause/Resume/Stop gibt es, siehe runs-view) — der Snapshot-Endpoint reicht für die v1-"was läuft gerade?"-Sicht und ist günstig (eine Journal-Read).
-
-### 13.1 Der Editor (Modus „Build“)
-
-**Aufbau.** `WorkflowGraph` (Show) und der Editor-Canvas `WorkflowEditGraph` (Build) zeichnen mit denselben Bausteinen in `workflowGraph/`: dem Codec `parseWorkflowGraph`, dem Layout (`layout.ts`, Dagre), der Knotenkarte `WorkflowNodeCard.vue` und dem Kantenstil (`flowElements.ts`). Der Editor erweitert `WorkflowGraph` nicht — Handles, Auswahl und Verbindungs-Drag lägen sonst im Bundle der Run-Sicht. Ein Umschalter „Show | Build“ im Tab wechselt zwischen beiden; Build ist bei einem schreibgeschützten Dokument gesperrt. Rechts zeigt ein Inspektor den gewählten State (in Show nur lesend) oder die gewählte Verbindung.
-
-**Schreiben.** Jede Aktion ist eine Funktion Text → Text auf einem `yaml`-Document (`workflowMutations.ts`, ohne Vue): sie ändert genau den betroffenen Knoten und druckt das Dokument neu. Kommentare, Reihenfolge, `$meta` und unbekannte Felder bleiben erhalten; ein Aufruf ohne Wirkung liefert den Text byte-gleich zurück. Eine Ausnahme: ein Kommentar am Zeilenende direkt hinter einem Schlüssel ohne Wert (`plan:  # …`) rutscht in die Zeile darunter. Eine Änderung verlässt den Editor als neuer Dokumenttext (`update:doc`); **Speichern, Dirty-Anzeige und ETag macht die Shell** wie bei jedem anderen Edit, der Editor hat keinen eigenen Schreibpfad. Was die Mutationsschicht verweigert, wäre strukturell kaputt (doppelter State-Name, Übergang auf einen nicht vorhandenen State, zweites `else`); ob das Ergebnis läuft, entscheidet der Server (§2.5).
-
-**Anordnung.** Das Diagramm ordnet sich ohne weitere Angabe **selbst** an (Dagre, jedes Mal neu). Im Build-Modus lassen sich States mit der Maus verschieben; sie rasten auf einem 20er-Raster ein. Beim ersten Verschieben wird die Anordnung **für alle States** festgehalten — ein Block `layout:` (§2.1) im Workflow, damit nichts anderes springt —, danach ändert jedes Verschieben nur den Eintrag dieses States. Ein neuer State bekommt in einer festgehaltenen Anordnung sofort einen Platz unter dem gewählten (oder dem State, von dem aus er angelegt wurde), dem Nachbarn weicht er aus. Umbenennen und Löschen führen den Block mit. **„Re-arrange“** entfernt den Block: die automatische Anordnung ist wieder da. Solange ein Block besteht, ist der Umschalter Vertikal/Horizontal gesperrt (er gilt nur für die automatische Anordnung); ein State, den der Block nicht nennt, wird automatisch platziert. Der Rahmen einer Schleife (§13) ist das Rechteck um ihre Körper-States an den Stellen, an denen sie stehen — er folgt einem verschobenen State; ob dabei fremde States hineinragen, prüft nichts. Das Speichern geht wie jeder Edit durch die Shell und ändert damit das Dokument (Version, Diff).
-
-**States.** „Add state“ öffnet eine durchsuchbare **Palette**: die elf Task-Typen mit je einem Starter-Rumpf und ihrem Icon, darunter jedes Tool, das ein `tool_task` aufrufen kann (`GET …/workflow-tools`, §3.3), nach Service gruppiert mit dem Katalog-Eintrag (Titel, fehlende Anmeldung, Highlights mit Parameter-Beispiel). Die Gruppe trägt das Icon oder Logo ihres Eintrags in der Überschrift; ein Tool legt ein `tool_task` mit `tool:` und dem Beispiel an. Im Inspektor: umbenennen (`start:` und alle Übergänge ziehen mit), „Make start“, löschen (die Rückfrage nennt die Übergänge, die mit verschwinden; war der State der Start, wird der erste verbleibende zum Start).
-
-**Verbindungen.** Eine Linie vom unteren Handle eines States zu einem anderen fragt in einem Dialog nach **Art** (`on`, `catch`, Branch einer `condition_task`, `else`) und **Name**; auf leerem Canvas losgelassen öffnet sie zuerst die **Palette** — Task-Typ oder Tool, dieselbe Auswahl wie bei „Add state“ — und fragt danach nach Art und Name; die Verbindung legt dann den gewählten State neu an. Wird die Palette ohne Wahl geschlossen, entsteht nichts. Die angebotenen Wörter sind Vorschläge je Task-Typ (Outcomes wie `approved`/`rejected`/`fired`, die elf Fehlerarten aus §4.2), kein Zwang. Eine gewählte Verbindung lässt sich umhängen, umbenennen und löschen. Regeln der Mutationsschicht: ein `terminal` hat keine Ausgänge, Branches und `else` nur an einer `condition_task`, ein `else` steht zuletzt und nur einmal, ein Outcome nur einmal je State.
-
-**Parameter.** Der Inspektor zeigt pro Task-Typ ein Formular (Recipe, Prompt, Command, Duration, Inbox, Items, `timeoutSeconds`, `storeAs`, Zähler, …; `stateFieldSpecs.ts`). Text wird geschrieben, sobald das Tippen pausiert; ein leeres Feld entfernt den Schlüssel und eine dadurch leere Map. Beim `tool_task` entsteht das Formular aus dem `paramsSchema` des Tools: Pflichtparameter und schon gesetzte zuerst, der Rest eingeklappt; Zahlen, Booleans und Enums sind getypt, Verschachteltes ist ein kleines YAML-Feld, und ein **Platzhalter** (`${state.x}`) ist immer erlaubt und bleibt Text (§3.7a, typisierte Platzhalter). Ist das Tool unbekannt oder ohne Schema, bleiben die Parameter als YAML editierbar. Darunter zeigt ein aufklappbarer Block **„Was das Tool zurückgibt“** die Felder des `outputSchema` (§3.3) als Pfade mit Typ und Beschreibung — den Umschlag (`status`, `ok`, `headers`, `body`, `json`, bei MCP `structuredContent`) und darunter das Schema der Antwort, Listen mit `[0]`. Ist `storeAs:` gesetzt, steht jedes Feld als der Platzhalter da, der es in einem späteren State liest (`${state.msgs.json.messages[0].ts}`), und lässt sich kopieren; sonst weist der Block auf `storeAs:` hin. Ein großes Schema wird mit einem Suchfeld eingegrenzt (es zeigt 40 Treffer, behält höchstens 400 Felder). Beschreibt ein Tool sein Ergebnis nicht, sagt der Block das. Alles, was kein Feld abdeckt (`retry`, `decide`, `score`, `result`), steht als **YAML-Fragment** darunter. Geteilte Blöcke (`inbox.tags`, `params.schema` eines Agents) bleiben beim Schreiben erhalten, sind aber nur im Raw-Tab sichtbar.
-
-**Quellen.** Eine Zeile „Starts with“ listet die Events (`workflow:` nennt diesen Workflow) und Scheduler (`workflow:` ebenso), die ihn starten, als Chips (`GET …/events`, `GET …/scheduler`, §8.4, §8.6). In Build öffnet „Add source“ einen Dialog: ein **Service-Trigger** aus dem Katalog (Eingaben wie Kanal oder Repository, `POST …/workflow-triggers` — Event, Secret und Anmeldung beim Dienst bzw. Poll-Scheduler, §3.2a), ein schlichter **Webhook** (`POST …/events`: Event mit generiertem Bearer-Token, der **einmal** im Dialog angezeigt wird, [events](events.md) §2b) oder ein **Zeitplan** (Name, Beschreibung, Cron; `PUT …/scheduler/{name}`). Entfernen kann der Editor jedes Event und jeden Scheduler des Projekts (ein vom Tenant geerbter bleibt stehen): Katalog-Events über den Katalog (der Dienst wird abgemeldet), andere Events mit ihrem Token über `DELETE …/events/{name}`. Grenzen: nur ein Workflow unter `_vance/workflows/` ist per Namen auffindbar, sonst steht in der Zeile ein Hinweis statt der Quellen. Ein **Poll-Trigger** legt einen neuen Workflow samt Scheduler an (§3.2a); im Dialog steht ein entsprechender Hinweis, und die Quelle erscheint als Chip des **neuen** Workflows, nicht des geöffneten.
-
-**Prüfen.** Strukturprobleme, die das Bild zeigen kann, stehen live über dem Canvas (wie in Show). „Check on server“ ruft `GET /brain/{tenant}/documents/validate` auf — dieselbe Prüfung wie ein Start (§2.5), aber auf der **gespeicherten** Fassung des Dokuments, nicht auf dem getippten Text.
-
-Plan und Verlauf: `planning/archive/workflow-editor.md`.
+Every setting zero switches the respective net off.
 
 ---
 
-### 13.2 Mitgelieferte Vorlagen
+## 13. Web UI
 
-Neue Workflows entstehen aus **Dokument-Vorlagen** (`_vance/templates/workflow-*.yaml` + `.tmpl.yaml`, siehe document-templates):
-Ein Formular, das einen Workflow erzeugt, der sofort läuft. Die Vorlagen tragen die Schritte, die man sonst von Hand baut — Tool-Aufrufe der
-Dienste, eine Schleife, ein Tor zum Menschen. Mitgeliefert sind:
+- **Listing**: `GET /workflows/runs` returns a MagratheaProcessDto list, newest first.
+- **Detail**: `GET /workflows/runs/{runId}` delivers status, currentState, vars, params, result, timestamps.
+- **Workflow YAML editor**: the edit tab of the generic document editor (path `_vance/workflows/`) remains the way to the raw YAML; the graphical editor (§13.1) writes into the same document.
+- **Flow view**: a document with `kind: vance-workflow` (§2.5) gets in the Cortex a view tab (`WorkflowFlowView`) that draws the state machine as a diagram — in two modes: **Show** (read only) and **Build** (edit, §13.1). Drawing is the shared, purely reading component `WorkflowGraph` (`src/workflowGraph/`, VueFlow + Dagre auto layout, top-down or left-right); the tab adds the button **Run**, which opens `runs.html?project=…&start=<path>` in a new tab. **Starting happens exclusively in the run view** (parameters, debug, step), not in the Cortex and not in the Insights tab, which only points there. The graph is purely derived: there are no stored node positions, not even in Build mode. The **body of a loop** (§3.9) is surrounded by a dashed frame that carries the name of the loop; nested loops give nested frames. The frame is not drawn, but enforced by the layout: the body is a cluster of the layout graph (Dagre, compound), its states stay together and no foreign state lies in the frame. The name of the loop stands **above** the dashed line, at a distance from the next outer frame, so that it covers no edge label. Nodes carry the **icon of their task type** (one meaning per type in the UI vocabulary, `task-agent`, `task-shell`, `task-script`, `task-tool`, `task-gate`, `task-timer`, `task-condition`, `task-workflow`, `task-for-each`, `task-end`, `task-terminal`; the mapping stands in `workflowGraph/taskIcon.ts`), the task type — for a `tool_task`, instead of the type icon, the **logo of the service** to which the tool belongs (icon of the catalog entry; the service stands in the tool list that the editor fetches at the first `tool_task`; without entry or icon the type icon stays, a logo that cannot be loaded falls back to it) —, start marker, retry marker and the type-specific key information (recipe / tool / command / duration / …); edges are distinguished by origin — `on:` solid, `catch:` dashed-warm, `condition:` branches in accent color. Edges between the same two states (e.g. several `catch:` kinds to one handler) are **drawn as one edge** whose label names all the names (`success, business_error, technical_error`); it carries the ID and style of the first. That applies only to the drawing: the inspector of the source state still lists every edge individually, and a click on the shared edge selects the first. Structural problems that the picture can show (transition to an undeclared state, unknown task type, `start` without target) appear as a banner above the canvas plus ghost nodes — the binding check stays server-side.
+- **Run view** (`runs.html`, [runs-view](runs-view.md)): list, detail, control (pause/resume/stop/step) and the **plan of the run** — the same `WorkflowGraph` component, drawn from the **frozen** YAML of the `StartRecord` (not from the document as it looks by now), with the run state per state as an overlay (done, error, running, halted, number of entries).
+- **Separation:** editing code lies under `cortex/workflowEdit/` and is never imported by the run view and `WorkflowGraph`; an ESLint rule (`vance/read-only-workflow-views`) enforces the direction for `@/cortex/*` and `@/kindViews/*`, also for subfolders. Only what knows nothing about editing is shared (§13.1, "Structure"): codec, layout, node card, edge style.
 
-| Vorlage | Was sie tut |
+Event stream and live updates are v2 (pause/resume/stop exist, see runs-view) — the snapshot endpoint suffices for the v1 "what is running right now?" view and is cheap (one journal read).
+
+### 13.1 The editor (mode "Build")
+
+**Structure.** `WorkflowGraph` (Show) and the editor canvas `WorkflowEditGraph` (Build) draw with the same building blocks in `workflowGraph/`: the codec `parseWorkflowGraph`, the layout (`layout.ts`, Dagre), the node card `WorkflowNodeCard.vue` and the edge style (`flowElements.ts`). The editor does not extend `WorkflowGraph` — handles, selection and connection drag would otherwise lie in the bundle of the run view. A toggle "Show | Build" in the tab switches between the two; Build is locked for a read-only document. On the right an inspector shows the selected state (in Show only reading) or the selected connection.
+
+**Writing.** Every action is a function text → text on a `yaml` document (`workflowMutations.ts`, without Vue): it changes exactly the affected node and reprints the document. Comments, order, `$meta` and unknown fields are preserved; a call without effect returns the text byte-identical. One exception: a comment at the end of the line directly behind a key without a value (`plan:  # …`) slips into the line below. A change leaves the editor as new document text (`update:doc`); **saving, dirty display and ETag are done by the shell** as with every other edit, the editor has no write path of its own. What the mutation layer refuses would be structurally broken (duplicate state name, transition to a nonexistent state, second `else`); whether the result runs is decided by the server (§2.5).
+
+**Arrangement.** Without further specification the diagram arranges **itself** (Dagre, anew every time). In Build mode states can be moved with the mouse; they snap to a 20 grid. On the first move the arrangement is **fixed for all states** — a block `layout:` (§2.1) in the workflow, so that nothing else jumps —, afterwards every move changes only the entry of this state. A new state gets in a fixed arrangement a place right below the selected one (or the state from which it was created), and yields to the neighbor. Renaming and deleting carry the block along. **"Re-arrange"** removes the block: the automatic arrangement is back. As long as a block exists, the toggle vertical/horizontal is locked (it applies only to the automatic arrangement); a state that the block does not name is placed automatically. The frame of a loop (§13) is the rectangle around its body states at the places where they stand — it follows a moved state; whether foreign states protrude into it is checked by nothing. Saving goes like every edit through the shell and thereby changes the document (version, diff).
+
+**States.** "Add state" opens a searchable **palette**: the eleven task types, each with a starter skeleton and its icon, below them every tool that a `tool_task` can call (`GET …/workflow-tools`, §3.3), grouped by service with the catalog entry (title, missing sign-in, highlights with parameter example). The group carries the icon or logo of its entry in the heading; a tool creates a `tool_task` with `tool:` and the example. In the inspector: rename (`start:` and all transitions follow), "Make start", delete (the confirmation names the transitions that disappear with it; if the state was the start, the first remaining one becomes the start).
+
+**Connections.** A line from the lower handle of a state to another asks in a dialog for **kind** (`on`, `catch`, branch of a `condition_task`, `else`) and **name**; released on an empty canvas it first opens the **palette** — task type or tool, the same selection as for "Add state" — and then asks for kind and name; the connection then creates the chosen state anew. If the palette is closed without a choice, nothing arises. The offered words are suggestions per task type (outcomes such as `approved`/`rejected`/`fired`, the eleven error kinds from §4.2), not a compulsion. A selected connection can be re-hung, renamed and deleted. Rules of the mutation layer: a `terminal` has no exits, branches and `else` only on a `condition_task`, an `else` stands last and only once, an outcome only once per state.
+
+**Parameters.** The inspector shows per task type a form (recipe, prompt, command, duration, inbox, items, `timeoutSeconds`, `storeAs`, counters, …; `stateFieldSpecs.ts`). Text is written as soon as typing pauses; an empty field removes the key and a map that thereby becomes empty. For a `tool_task` the form arises from the `paramsSchema` of the tool: required parameters and already set ones first, the rest collapsed; numbers, booleans and enums are typed, nested things are a small YAML field, and a **placeholder** (`${state.x}`) is always allowed and stays text (§3.7a, typed placeholders). If the tool is unknown or without a schema, the parameters stay editable as YAML. Below, a collapsible block **"What the tool returns"** shows the fields of the `outputSchema` (§3.3) as paths with type and description — the envelope (`status`, `ok`, `headers`, `body`, `json`, for MCP `structuredContent`) and below it the schema of the answer, lists with `[0]`. If `storeAs:` is set, every field stands there as the placeholder that reads it in a later state (`${state.msgs.json.messages[0].ts}`), and can be copied; otherwise the block points to `storeAs:`. A large schema is narrowed with a search field (it shows 40 hits, keeps at most 400 fields). If a tool does not describe its result, the block says so. Everything that no field covers (`retry`, `decide`, `score`, `result`) stands as a **YAML fragment** below. Shared blocks (`inbox.tags`, `params.schema` of an agent) are preserved on writing, but visible only in the raw tab.
+
+**Sources.** A line "Starts with" lists the events (`workflow:` names this workflow) and schedulers (`workflow:` likewise) that start it as chips (`GET …/events`, `GET …/scheduler`, §8.4, §8.6). In Build "Add source" opens a dialog: a **service trigger** from the catalog (inputs such as channel or repository, `POST …/workflow-triggers` — event, secret and registration with the service or poll scheduler, §3.2a), a plain **webhook** (`POST …/events`: event with a generated bearer token that is shown **once** in the dialog, [events](events.md) §2b) or a **schedule** (name, description, cron; `PUT …/scheduler/{name}`). The editor can remove every event and every scheduler of the project (one inherited from the tenant stays): catalog events via the catalog (the service is deregistered), other events with their token via `DELETE …/events/{name}`. Limits: only a workflow under `_vance/workflows/` is findable by name, otherwise a hint stands in the line instead of the sources. A **poll trigger** creates a new workflow together with a scheduler (§3.2a); in the dialog a corresponding hint stands, and the source appears as a chip of the **new** workflow, not of the opened one.
+
+**Checking.** Structural problems that the picture can show stand live above the canvas (as in Show). "Check on server" calls `GET /brain/{tenant}/documents/validate` — the same check as a start (§2.5), but on the **saved** version of the document, not on the typed text.
+
+Plan and history: `planning/archive/workflow-editor.md`.
+
+---
+
+### 13.2 Shipped templates
+
+New workflows arise from **document templates** (`_vance/templates/workflow-*.yaml` + `.tmpl.yaml`, see document-templates):
+a form that creates a workflow that runs immediately. The templates carry the steps that one otherwise builds by hand — tool calls of the
+services, a loop, a gate to the human. Shipped are:
+
+| Template | What it does |
 |---|---|
-| `workflow` | der leere Rahmen: ein Agent arbeitet, ein Mensch prüft |
-| `workflow-draft-approve-act` | Entwurf → Freigabe → Aktion (ein beliebiges Tool) |
-| `workflow-triage-route` | einen Eingang einordnen (dringend, normal, ignorieren) und verteilen — für Events und Webhooks |
-| `workflow-iterate-until-good` | Schreiben und Prüfen in Runden |
-| `workflow-wait-and-follow-up` | Ergebnis, Warten, Nachfassen |
-| `workflow-call-with-sign-in` | Dienst aufrufen, bei Bedarf neu anmelden |
-| `workflow-mail-triage` | die ungelesenen Mails eines IMAP-Postfachs holen, **jede bewerten** (dringend, normal, ignorieren), bei dringenden eine Nachricht in den Posteingang legen (`inbox_post`, wartet nicht), auf Wunsch als gelesen markieren (`set_seen`) |
-| `workflow-mail-reply` | zu jeder ungelesenen Mail eine Antwort entwerfen, **im Posteingang freigeben lassen**, über ein SMTP-Pack senden, die Mail als gelesen markieren |
-| `workflow-mail-send` | eine Mail nach Anweisung schreiben, auf Wunsch freigeben lassen, über ein SMTP-Pack senden — für Zeitpläne und Events |
-| `workflow-slack-digest` | die letzten Nachrichten eines Slack-Kanals lesen, zusammenfassen, die Zusammenfassung in den Posteingang legen |
-| `workflow-for-each-item` | die Vorlage für „für jedes … tu …“: eine Schleife (§3.9) über eine Liste, ein Agent je Element, die Ergebnisse werden eingesammelt |
+| `workflow` | the empty frame: an agent works, a human reviews |
+| `workflow-draft-approve-act` | draft → approval → action (any tool) |
+| `workflow-triage-route` | classify an incoming item (urgent, normal, ignore) and distribute — for events and webhooks |
+| `workflow-iterate-until-good` | write and check in rounds |
+| `workflow-wait-and-follow-up` | result, wait, follow up |
+| `workflow-call-with-sign-in` | call a service, sign in again if needed |
+| `workflow-mail-triage` | fetch the unread mails of an IMAP mailbox, **rate each** (urgent, normal, ignore), for urgent ones put a message into the inbox (`inbox_post`, does not wait), optionally mark as read (`set_seen`) |
+| `workflow-mail-reply` | draft a reply to every unread mail, **have it approved in the inbox**, send via an SMTP pack, mark the mail as read |
+| `workflow-mail-send` | write a mail as instructed, optionally have it approved, send via an SMTP pack — for schedules and events |
+| `workflow-slack-digest` | read the latest messages of a Slack channel, summarize, put the summary into the inbox |
+| `workflow-for-each-item` | the template for "for each … do …": a loop (§3.9) over a list, one agent per element, the results are collected |
 
-Die Mail- und Slack-Vorlagen nennen das Pack **beim Namen**, den der Operator ihm gab (`pack`, `imapPack`, `smtpPack`); der Rest — Tool-Namen,
-Parameter, wohin eine Schleife schließt — ist festgelegt. Wer neue Mails **eintreffen** lassen will statt sie im Zeitplan zu holen, nimmt den Trigger
-`new-mail` des Katalog-Eintrags `imap` (§3.2a) und lässt `handle` den Körper der Vorlage übernehmen. Ein Wert, der in ein YAML-Block-Skalar
-fällt (`criteria`, `instruction`), ist **einzeilig**; ein Wert in Anführungszeichen (`subject`, `to`) enthält keine.
+The mail and Slack templates name the pack **by the name** the operator gave it (`pack`, `imapPack`, `smtpPack`); the rest — tool names,
+parameters, where a loop closes — is fixed. Whoever wants new mails to **arrive** instead of fetching them on a schedule takes the trigger
+`new-mail` of the catalog entry `imap` (§3.2a) and lets `handle` take over the body of the template. A value that falls into a YAML block scalar
+(`criteria`, `instruction`) is **single-line**; a value in quotation marks (`subject`, `to`) contains none.
 
-## 13a. Prozess-gebundener Betrieb (Vogon)
+## 13a. Process-Bound Operation (Vogon)
 
-Derselbe Runner, dieselbe Grammatik, ein anderer Start: wird ein Lauf von einem **ThinkProcess** gestartet statt von Scheduler, Event oder Tool, gehört er dieser Session und diesem Prozess. Das ist die [Vogon-Engine](vogon-engine.md).
+The same runner, the same grammar, a different start: if a run is started by a **ThinkProcess** instead of by scheduler, event or tool, it belongs to this session and this process. That is the [Vogon engine](vogon-engine.md).
 
-Was daran hängt:
+What hangs on it:
 
-| | headless | prozess-gebunden |
+| | headless | process-bound |
 |---|---|---|
-| Gate | Inbox-Item | Inbox-Item **plus** `ProcessEvent(BLOCKED)` an den Owner; Antwort auch als durchgereichter Chat-Text |
-| Ergebnis | `ResultRecord` im Journal | zusätzlich `REPLY` an den Owner-Prozess |
-| Fortschritt | still | ein Status pro State-Eintritt (außer `condition_task`/`terminal` — Kontrollfluss, kein Fortschritt) |
-| Session der `agent_task`-Worker | `_magrathea_<runId>` (system) | die Session des Owners |
-| `inheritContext:` | nicht verfügbar | verfügbar |
+| Gate | inbox item | inbox item **plus** `ProcessEvent(BLOCKED)` to the owner; answer also as passed-through chat text |
+| Result | `ResultRecord` in the journal | additionally `REPLY` to the owner process |
+| Progress | silent | one status per state entry (except `condition_task`/`terminal` — control flow, not progress) |
+| Session of the `agent_task` workers | `_magrathea_<runId>` (system) | the session of the owner |
+| `inheritContext:` | not available | available |
 
-**Capabilities.** Ein State kann deklarieren, dass er ohne bestimmte Bindung nicht laufen *kann* (`MagratheaTypeExecutor.requires`) — heute genau ein Fall: `inheritContext:` braucht einen Owner-Prozess. Geprüft wird **beim Start**, über alle States, nicht nur die erreichbaren: ein Plan, der je nach Pfad läuft oder stirbt, ist schlechter als einer, der abgelehnt wird, solange jemand hinsieht.
+**Capabilities.** A state can declare that it *cannot* run without a certain binding (`MagratheaTypeExecutor.requires`) — today exactly one case: `inheritContext:` needs an owner process. Checked **at start**, over all states, not only the reachable ones: a plan that runs or dies depending on the path is worse than one that is rejected while somebody is looking.
 
-Wer den Fall behandeln will, deklariert `catch: { capability_missing: <state> }` — dann lässt der Start durch und die Unmöglichkeit ist ein Outcome, den der Autor eingeplant hat.
+Whoever wants to handle the case declares `catch: { capability_missing: <state> }` — then the start lets it through and the impossibility is an outcome that the author planned for.
 
-Capabilities werden beim Start in den `StartRecord` eingefroren. Eine später gelöschte Session darf einen laufenden Plan nicht nachträglich illegal machen.
+Capabilities are frozen into the `StartRecord` at start. A session deleted later must not make a running plan retroactively illegal.
 
-**Anmeldung des Benutzers.** Dasselbe Muster, eine andere Frage: ruft ein `tool_task` ein Tool, das das **OAuth-Token des
-Benutzers** schickt, muss dieser Benutzer das Konto verbunden haben. `MagratheaTypeExecutor.unmetLogins` beantwortet das
-**beim Start**, ebenfalls über alle States; der Start wird mit einem Satz abgelehnt („user 'alice' has not connected
-'slack'“), statt in der Mitte des Laufs an einem 401 zu scheitern. Ein Tool meldet seine Anmeldungen über
-`Tool.requiredUserLogins()` — ein REST-Pack aus den `{{secret:user:oauth.<provider>.access_token}}`-Verweisen seiner
-`auth`-Felder; eine **projekt- oder tenantweite** Anmeldung braucht keinen Benutzer und taucht dort nicht auf. Ein Lauf
-**ohne Benutzer** hat kein Konto und wird abgelehnt, wo ein solches Tool aufgerufen wird. Ein Tool, dessen Name aus einem
-Platzhalter entsteht oder das das Projekt nicht kennt, wird nicht geprüft; das entscheidet der Aufruf.
+**Sign-in of the user.** The same pattern, a different question: if a `tool_task` calls a tool that sends the **user's OAuth token**, this user must have connected the account. `MagratheaTypeExecutor.unmetLogins` answers that
+**at start**, likewise over all states; the start is rejected with one sentence ("user 'alice' has not connected
+'slack'"), instead of failing in the middle of the run on a 401. A tool reports its sign-ins via
+`Tool.requiredUserLogins()` — a REST pack from the `{{secret:user:oauth.<provider>.access_token}}` references of its
+`auth` fields; a **project- or tenant-wide** sign-in needs no user and does not appear there. A run
+**without a user** has no account and is rejected where such a tool is called. A tool whose name arises from a
+placeholder or that the project does not know is not checked; the call decides that.
 
-Wer den Fall behandeln will, deklariert `catch: { auth_error: <state> }` am State — dann lässt der Start durch, und das
-Fehlen der Anmeldung ist ein Outcome, den der Autor eingeplant hat (§4.2). Das übliche Muster ist ein Gate, das einen
-Menschen neu anmelden lässt, und ein Schritt zurück zum Aufruf; die Vorlage **„Workflow: Dienst aufrufen, bei Bedarf neu
-anmelden“** (`workflow-call-with-sign-in`) bringt es fertig mit — Retry mit Wartezeit für `rate_limited`/`unavailable`,
-höchstens zwei Anmelde-Runden über `enterCounter`, `not_found` als gewöhnlicher Ausgang.
-Grenze: MCP-Server mit OAuth-Anmeldung des Benutzers bieten ihre Tools **nur an, solange die Anmeldung besteht**; ohne sie
-fehlt das Tool, und der Start sieht es nicht als „Anmeldung fehlt“.
+Whoever wants to handle the case declares `catch: { auth_error: <state> }` on the state — then the start lets it through, and the
+missing sign-in is an outcome that the author planned for (§4.2). The usual pattern is a gate that lets a
+human sign in again, and a step back to the call; the template **"Workflow: call a service, sign in again if needed"**
+(`workflow-call-with-sign-in`) brings it ready-made — retry with waiting time for `rate_limited`/`unavailable`,
+at most two sign-in rounds via `enterCounter`, `not_found` as an ordinary exit.
+Limit: MCP servers with OAuth sign-in of the user offer their tools **only as long as the sign-in exists**; without it
+the tool is missing, and the start does not see it as "sign-in missing".
 
-**Sichtbarkeit.** Ein gebundener Lauf gehört zur Session eines Menschen; die Projekt-Prüfung des `RunController` deckt das nicht ab. `MagratheaRunSource.visibleTo` lässt ihn deshalb nur für den Session-Owner oder einen Projekt-Admin durch, und hängt einen Session-Link an die Detailsicht.
+**Visibility.** A bound run belongs to the session of a human; the project check of the `RunController` does not cover that. `MagratheaRunSource.visibleTo` therefore lets it through only for the session owner or a project admin, and attaches a session link to the detail view.
 
-## 14. Implementation-Hinweise
+## 14. Implementation Notes
 
-Java-Implementierung unter `de.mhus.vance.brain.magrathea.*` (Service-Layer) und `de.mhus.vance.shared.magrathea.*` (Persistenz). Die Bezeichnung **Magrathea** (Adams-Universum: ein Computer aus Sub-Computern, der Aufgaben durch Komposition löst) ist die interne Namensgebung; user-facing bleiben alle Surfaces "Workflow" benannt.
+Java implementation under `de.mhus.vance.brain.magrathea.*` (service layer) and `de.mhus.vance.shared.magrathea.*` (persistence). The name **Magrathea** (Adams universe: a computer made of sub-computers that solves tasks by composition) is the internal naming; user-facing, all surfaces stay named "workflow".
 
-Mongo-Collections:
+Mongo collections:
 
-| Collection | Inhalt |
+| Collection | Content |
 |---|---|
-| `magrathea_journal` | Append-only Audit-Records pro Run. Indexed auf `(tenantId, projectId, workflowRunId, createdAt)`, plus partial-unique-Index auf `(tenantId, projectId, workflowRunId, taskId, type=TaskResultRecord)` für idempotente Completion-Append. Reads sind durchgängig tenant/project-scoped (nicht mehr rein über `workflowRunId`). |
-| `magrathea_tasks` | Pending/Claimed/Done-Tasks. Indexed auf `(projectId, status, nextAttemptAt)` für Claim-Scan, `(claimedBy, claimedAt)` für Reclaim. |
-| `magrathea_timers` | Pending Timer mit `linkedTaskId` + `firedOutcome`. Indexed auf `(firedAt, fireAt)` für Scanner, unique auf `linkedTaskId`. |
+| `magrathea_journal` | Append-only audit records per run. Indexed on `(tenantId, projectId, workflowRunId, createdAt)`, plus a partial unique index on `(tenantId, projectId, workflowRunId, taskId, type=TaskResultRecord)` for idempotent completion append. Reads are consistently tenant/project-scoped (no longer purely via `workflowRunId`). |
+| `magrathea_tasks` | Pending/claimed/done tasks. Indexed on `(projectId, status, nextAttemptAt)` for the claim scan, `(claimedBy, claimedAt)` for reclaim. |
+| `magrathea_timers` | Pending timers with `linkedTaskId` + `firedOutcome`. Indexed on `(firedAt, fireAt)` for the scanner, unique on `linkedTaskId`. |
 
-Service-Aktivierung über `vance.services.magrathea: true` in `application.yml`. 
+Service activation via `vance.services.magrathea: true` in `application.yml`. 
 
-Vollständige Implementierungs-Details: `planning/archive/workflow-service.md`.
-
----
-
-## 15. Was v1 NICHT macht
-
-- **Webhooks von außen.** Externe HTTP-Calls bräuchten ein Gateway-Modul mit Auth/Rate-Limit/Tenant-Routing — das Event-Subsystem dafür existiert noch nicht.
-- **Cross-Project-Workflows.** Ein Workflow lebt im Scope eines Projekts. Cross-Project geht nur über `workflow_start`-Tool-Calls mit explizitem Cross-Project-Routing.
-- **Inline-Recipe-Definitionen** im YAML. Tasks referenzieren nur Recipe-Namen.
-- **Parallele Branches** (Fan-Out / Fan-In). Heute nur sequenzielle Transitions. Wer Parallelität braucht: mehrere `workflow_task`-Sub-Spawns + manuelle Aggregation.
-- **Versionierte Run-Migration.** Wenn eine Workflow-Definition geändert wird, laufen aktive Runs auf ihrem Frozen-Snapshot weiter.
-- **Live-Event-Stream im Web-UI.** Snapshot-Refresh statt Push.
-- **Visueller Workflow-Editor.** YAML-Authoring über den Document-Editor.
+Complete implementation details: `planning/archive/workflow-service.md`.
 
 ---
 
-## 16. Offene Punkte
+## 15. What v1 Does NOT Do
 
-- **Cross-Project-Globale-Locks.** Variablen leben pro Run; ein "nur ein Deploy zur Zeit"-Lock über mehrere Workflows hinweg braucht eine separate Project-Level-Lock-Collection.
-- **Cross-Pod-ThinkProcess-Termination.** Aktuell muss der ThinkProcess auf dem gleichen Pod wie sein parent-Workflow leben (Projekt-Lane-Affinität). Wenn ThinkProcesses später pod-übergreifend deployt werden, braucht der `ThinkProcessCompletionListener` einen Mongo-vermittelten Sync-Pfad.
-- **`condition_task`-Fast-Path.** v1 schreibt für jeden 1-µs-Eval einen `TaskStartedRecord` + `TaskResultRecord`. Ein Hot-Path könnte beide Records in einem einzigen Mongo-Write zusammenfassen.
-- **Auto-Default für `criticality: LOW` Gates.** Vogon §2.3 hat das Pattern; Magrathea v1 implementiert es nicht.
-- **Listing-Pagination.** `GET /runs` ist auf 100 Treffer gecappt. Echte Pagination kommt, wenn ein Projekt regelmäßig viele Runs hat.
+- **Webhooks from outside.** External HTTP calls would need a gateway module with auth/rate limit/tenant routing — the event subsystem for that does not exist yet.
+- **Cross-project workflows.** A workflow lives in the scope of one project. Cross-project works only via `workflow_start` tool calls with explicit cross-project routing.
+- **Inline recipe definitions** in the YAML. Tasks reference only recipe names.
+- **Parallel branches** (fan-out / fan-in). Today only sequential transitions. Whoever needs parallelism: several `workflow_task` sub-spawns + manual aggregation.
+- **Versioned run migration.** If a workflow definition is changed, active runs keep running on their frozen snapshot.
+- **Live event stream in the web UI.** Snapshot refresh instead of push.
+- **Visual workflow editor.** YAML authoring via the document editor.
 
 ---
 
-## 17. Vorgänger-Konzept (historisch)
+## 16. Open Points
 
-Vor dem Magrathea-Workflow-Subsystem gab es ein anderes "Workflow"-Konzept: **Templates für Marvin-Task-Bäume** mit `fixed:`-Knoten, die der LLM nicht umstrukturieren darf. Diese Idee ist in der Marvin-Engine selbst aufgegangen — siehe [marvin-engine](marvin-engine.md). Der Begriff "Workflow" gehört seitdem dem Magrathea-State-Machine-Subsystem.
+- **Cross-project global locks.** Variables live per run; an "only one deploy at a time" lock across several workflows needs a separate project-level lock collection.
+- **Cross-pod ThinkProcess termination.** Currently the ThinkProcess must live on the same pod as its parent workflow (project lane affinity). If ThinkProcesses are later deployed across pods, the `ThinkProcessCompletionListener` needs a Mongo-mediated sync path.
+- **`condition_task` fast path.** v1 writes a `TaskStartedRecord` + `TaskResultRecord` for every 1-µs eval. A hot path could combine both records in a single Mongo write.
+- **Auto default for `criticality: LOW` gates.** Vogon §2.3 has the pattern; Magrathea v1 does not implement it.
+- **Listing pagination.** `GET /runs` is capped at 100 hits. Real pagination comes when a project regularly has many runs.
 
-`instructions/workflows.md` (Designdiskussion vom 2026-05-14) ist die Quelle des hier dokumentierten Magrathea-Konzepts.
+---
+
+## 17. Predecessor Concept (historical)
+
+Before the Magrathea workflow subsystem there was a different "workflow" concept: **templates for Marvin task trees** with `fixed:` nodes that the LLM must not restructure. This idea has been absorbed into the Marvin engine itself — see [marvin-engine](marvin-engine.md). The term "workflow" has belonged to the Magrathea state-machine subsystem since.
+
+`instructions/workflows.md` (design discussion of 2026-05-14) is the source of the Magrathea concept documented here.
