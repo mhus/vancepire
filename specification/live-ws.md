@@ -1,81 +1,81 @@
-# Vancetope — Live-WS (Multi-Channel WebSocket)
+# Vancetope — Live WS (multi-channel WebSocket)
 
-> **Stand Vancepire:** Es gibt genau einen Server-Prozess. Cross-Pod-Routing, Tunnel und `/internal`-Endpunkte gibt es nicht.
+> **State in Vancepire:** There is exactly one server process. Cross-pod routing, tunnel and `/internal` endpoints do not exist.
 
-> Multi-Channel-Envelope-Protokoll für externe Vancetope-Clients (Web, Foot, Mobile)
-> und die zugehörige Cross-Pod-Chat-Streaming-Architektur.
-> Siehe auch: [websocket-protocol](websocket-protocol.md) (Inner Chat-Frame
-> Format), [architecture-scopes-clients](architecture-scopes-clients.md)
-> (Sessions, Scopes), identity-credentials (JWT-
-> Auth), [client-protocol-extensibility](client-protocol-extensibility.md)
-> (externe Clients).
-> Status: v1 produktiv.
+> A multi-channel envelope protocol for external Vancetope clients (web, foot, mobile)
+> and the associated cross-pod chat streaming architecture.
+> See also: [websocket-protocol](websocket-protocol.md) (inner chat frame
+> format), [architecture-scopes-clients](architecture-scopes-clients.md)
+> (sessions, scopes), identity-credentials (JWT
+> auth), [client-protocol-extensibility](client-protocol-extensibility.md)
+> (external clients).
+> Status: v1 in production.
 
-> Historie + Begründung des Refactors: [planning/archive/live-ws.md](live-ws.md).
-> Dieses Dokument beschreibt nur das aktuelle End-Verhalten.
+> History + rationale of the refactor: [planning/archive/live-ws.md](live-ws.md).
+> This document describes only the current end behavior.
 
 ---
 
-## 1. Übersicht
+## 1. Overview
 
-Externe Vancetope-Clients (Web-UI, Foot-CLI, Eddie-Worker, Mobile) sprechen über
-**einen** WebSocket-Endpunkt mit dem Brain. Das Wire-Format ist ein
-**multi-channel-fähiges Envelope** (`LiveEnvelope`), das auf der `session`-
-Channel-Variante die bestehenden Chat-Frames (`WebSocketEnvelope`) wrappt.
-Weitere Channels (`documents`, `notify`, `progress`, `control`) sind im
-Protokoll reserviert, in v1 aber **nicht** belegt.
+External Vancetope clients (web UI, foot CLI, Eddie worker, mobile) talk to the brain via
+**one** WebSocket endpoint. The wire format is a
+**multi-channel-capable envelope** (`LiveEnvelope`) that on the `session`
+channel variant wraps the existing chat frames (`WebSocketEnvelope`).
+Further channels (`documents`, `notify`, `progress`, `control`) are reserved in the
+protocol, but **not** occupied in v1.
 
-Cross-Pod-Streaming (User-WS landet via Loadbalancer auf einem Pod, der
-Project-Home-Pod ist ein anderer) läuft über einen separaten **Pod-zu-Pod-
-Tunnel** mit raw Chat-Frames — der Face-Pod entpackt das `LiveEnvelope` und
-reicht den inneren Chat-Frame 1:1 durch den Tunnel; Antworten gehen den
-umgekehrten Weg.
+Cross-pod streaming (the user WS lands via load balancer on a pod, the
+project home pod is a different one) runs over a separate **pod-to-pod
+tunnel** with raw chat frames — the face pod unpacks the `LiveEnvelope` and
+passes the inner chat frame through the tunnel 1:1; answers go the
+reverse way.
 
-**Connection-Modell:** eine WS pro Browser-Tab / CLI-Prozess, eine attached
-Session zur Zeit. Session-Wechsel innerhalb der gleichen Connection per
-`session-resume`/`session-unbind`-Frames — die WS bleibt bestehen.
+**Connection model:** one WS per browser tab / CLI process, one attached
+session at a time. Session switch within the same connection via
+`session-resume`/`session-unbind` frames — the WS stays.
 
 ## 2. Endpoints
 
-| Pfad | Tenant im Pfad | Zugang | Auth | Zweck |
+| Path | Tenant in path | Access | Auth | Purpose |
 |---|---|---|---|---|
-| `/brain/{tenant}/ws` | ✓ | extern, ingress | JWT (Header oder `?token=`) | User-facing Multi-Channel-WS |
-| `/internal/{tenant}/ws/chat` | ✓ | pod-zu-pod, off-ingress | Shared-Secret + forwarded Identity-Headers | Cross-Pod-Chat-Tunnel zwischen Face-Pod und Home-Pod |
-| `/internal/engine-bind` | ✗ | pod-zu-pod, off-ingress | Shared-Secret | Engine-Message-Bus (orthogonales System, siehe [engine-message-routing](engine-message-routing.md)) |
+| `/brain/{tenant}/ws` | ✓ | external, ingress | JWT (header or `?token=`) | User-facing multi-channel WS |
+| `/internal/{tenant}/ws/chat` | ✓ | pod-to-pod, off-ingress | shared secret + forwarded identity headers | Cross-pod chat tunnel between face pod and home pod |
+| `/internal/engine-bind` | ✗ | pod-to-pod, off-ingress | shared secret | Engine message bus (orthogonal system, see [engine-message-routing](engine-message-routing.md)) |
 
-`/internal/*`-Pfade sind durch `InternalAccessFilter` (Pfad-Präfix +
-constant-time Token-Check) und K8s NetworkPolicy off-ingress gehalten —
-nicht direkt von außen erreichbar.
+`/internal/*` paths are kept off-ingress by `InternalAccessFilter` (path prefix +
+constant-time token check) and K8s NetworkPolicy — not
+reachable directly from outside.
 
-### 2.1 Handshake auf `/brain/{tenant}/ws`
+### 2.1 Handshake on `/brain/{tenant}/ws`
 
-Identisch zu [websocket-protocol](websocket-protocol.md) §2: JWT im
-`Authorization: Bearer …`-Header (oder `?token=…` als Query-Fallback für
-Browser), `X-Vancetope-Profile`, `X-Vancetope-Client-Version`, optional
-`X-Vancetope-Client-Name`. JWT wird vom `BrainAccessFilter` validiert,
-`VanceHandshakeInterceptor` baut den `ConnectionContext`.
+Identical to [websocket-protocol](websocket-protocol.md) §2: JWT in the
+`Authorization: Bearer …` header (or `?token=…` as a query fallback for
+browsers), `X-Vancetope-Profile`, `X-Vancetope-Client-Version`, optionally
+`X-Vancetope-Client-Name`. The JWT is validated by the `BrainAccessFilter`,
+`VanceHandshakeInterceptor` builds the `ConnectionContext`.
 
-### 2.2 Handshake auf `/internal/{tenant}/ws/chat`
+### 2.2 Handshake on `/internal/{tenant}/ws/chat`
 
-Zusätzlich zum Shared-Secret-Header (`X-Vancetope-Internal-Token`) trägt der
-Face-Pod die getunnelte Identität in dedizierten Headern:
+In addition to the shared secret header (`X-Vancetope-Internal-Token`) the
+face pod carries the tunneled identity in dedicated headers:
 
-| Header | Pflicht | Beschreibung |
+| Header | Required | Description |
 |---|---|---|
-| `X-Vancetope-Internal-Token` | ✓ | Cluster-internes Shared-Secret (constant-time Vergleich) |
-| `X-Vancetope-Forwarded-User-Id` | ✓ | UserId des ursprünglichen Anrufers (Face-Pod hat ihn JWT-validiert) |
-| `X-Vancetope-Forwarded-Tenant-Id` | ✓ | Muss dem `{tenant}` im URL-Pfad entsprechen — defense-in-depth |
-| `X-Vancetope-Forwarded-Display-Name` | nein | Fallback auf `forwarded-user-id` wenn leer |
-| `X-Vancetope-Forwarded-Client-Ip` | nein | Original-Client-IP, für Audit; Fallback auf Face-Pod-IP |
-| `X-Vancetope-Profile`, `X-Vancetope-Client-Version`, `X-Vancetope-Client-Name` | wie extern | Werden 1:1 weitergereicht |
+| `X-Vancetope-Internal-Token` | ✓ | Cluster-internal shared secret (constant-time comparison) |
+| `X-Vancetope-Forwarded-User-Id` | ✓ | UserId of the original caller (the face pod has validated it via JWT) |
+| `X-Vancetope-Forwarded-Tenant-Id` | ✓ | Must match the `{tenant}` in the URL path — defense in depth |
+| `X-Vancetope-Forwarded-Display-Name` | no | Fallback to `forwarded-user-id` if empty |
+| `X-Vancetope-Forwarded-Client-Ip` | no | Original client IP, for audit; fallback to the face pod IP |
+| `X-Vancetope-Profile`, `X-Vancetope-Client-Version`, `X-Vancetope-Client-Name` | as external | Passed on 1:1 |
 
-Der Home-Pod-Handler ist identisch zum externen User-WS-Handler — er sieht
-eine reguläre User-Connection, nur dass die Identität nicht aus JWT, sondern
-aus den Forwarded-Headern kommt.
+The home pod handler is identical to the external user WS handler — it sees
+a regular user connection, only that the identity comes not from the JWT, but
+from the forwarded headers.
 
-## 3. Envelope-Format
+## 3. Envelope format
 
-Jeder Frame auf `/brain/{tenant}/ws` ist eine `LiveEnvelope`:
+Every frame on `/brain/{tenant}/ws` is a `LiveEnvelope`:
 
 ```json
 {
@@ -85,207 +85,207 @@ Jeder Frame auf `/brain/{tenant}/ws` ist eine `LiveEnvelope`:
 }
 ```
 
-| Feld | Pflicht | Beschreibung |
+| Field | Required | Description |
 |---|---|---|
-| `channel` | ✓ | Channel-Router. v1 nur `"session"` aktiv |
-| `sessionId` | bei `channel="session"`: nach erstem Bind | Bound Session-ID (auch Face-Pod-Routing). Bei `session-create`/`session-resume`/`session-bootstrap` darf sie auf der ersten Outgoing-Frame leer sein |
-| `payload` | ✓ | Channel-spezifisch. Für `session`: ein [WebSocketEnvelope](websocket-protocol.md) (`{id, type, data, replyTo}`) |
+| `channel` | ✓ | Channel router. In v1 only `"session"` active |
+| `sessionId` | for `channel="session"`: after the first bind | Bound session ID (also face pod routing). On `session-create`/`session-resume`/`session-bootstrap` it may be empty on the first outgoing frame |
+| `payload` | ✓ | Channel-specific. For `session`: a [WebSocketEnvelope](websocket-protocol.md) (`{id, type, data, replyTo}`) |
 
-Frame-Routing am Face-Pod hängt vom `payload.type` ab (siehe §5).
+Frame routing at the face pod depends on the `payload.type` (see §5).
 
-### 3.1 Channel-Inventar
+### 3.1 Channel inventory
 
-| Channel | Status | Vorgesehen für |
+| Channel | Status | Intended for |
 |---|---|---|
-| `session` | v1 produktiv | Chat-Stream, Session-Lifecycle, Process-Lifecycle |
-| `documents` | v1 produktiv | Presence + Live-Push bei Dokument-Writes. Detailspec: [`documents-channel.md`](documents-channel.md) |
-| `pointers` | v1 produktiv | Ephemere Live-Cursor pro Dokument-Pfad (reines Fan-Out, kein State). Detailspec: `pointers-channel.md` |
-| `signals` | v1 produktiv | Generischer ephemerer Per-Doc-Signalkanal (Fan-Out, kein State/Persistenz); ein Frame `SignalFrame{path,signal,data}` mit `signal`-Diskriminator. Erster Konsument: `compose-run`-Status. Detailspec: [`signals-channel.md`](signals-channel.md) |
-| `notify` | reserviert | User-bound Notification-Push, session-übergreifend |
-| `progress` | reserviert | `PROCESS_PROGRESS`-Side-Channel pro Process |
-| `control` | reserviert | Keepalive, Auth-Refresh, Capability-Handshake, Editor-Registration |
+| `session` | v1 in production | Chat stream, session lifecycle, process lifecycle |
+| `documents` | v1 in production | Presence + live push on document writes. Detail spec: [`documents-channel.md`](documents-channel.md) |
+| `pointers` | v1 in production | Ephemeral live cursors per document path (pure fan-out, no state). Detail spec: `pointers-channel.md` |
+| `signals` | v1 in production | Generic ephemeral per-doc signal channel (fan-out, no state/persistence); one frame `SignalFrame{path,signal,data}` with a `signal` discriminator. First consumer: `compose-run` status. Detail spec: [`signals-channel.md`](signals-channel.md) |
+| `notify` | reserved | User-bound notification push, across sessions |
+| `progress` | reserved | `PROCESS_PROGRESS` side channel per process |
+| `control` | reserved | Keepalive, auth refresh, capability handshake, editor registration |
 
-Reservierte Channels werden vom Server mit `400 Channel not supported`
-abgelehnt — sie sind hier dokumentiert damit Clients sie nicht versehentlich
-versenden und die zukünftige Erweiterung keine Format-Migration braucht.
+Reserved channels are rejected by the server with `400 Channel not supported`
+— they are documented here so that clients do not send them by accident
+and the future extension needs no format migration.
 
-## 4. Identitäts-Hierarchie
+## 4. Identity hierarchy
 
 ```
-userId         — JWT-Identität (sub-Claim)
-  └── editorId — Write-/Subscribe-Capability-Handle
-        └── sessionId — Attached Conversation
+userId         — JWT identity (sub claim)
+  └── editorId — write/subscribe capability handle
+        └── sessionId — attached conversation
 ```
 
-| Konzept | Wo gepflegt | Lifecycle |
+| Concept | Where maintained | Lifecycle |
 |---|---|---|
-| `userId` | JWT-Claim | Konstant für die Lebensdauer der Connection |
-| `editorId` | Client-Connection oder Brain-Thread, Server-vergeben (UUID) | Beim WS-Open implizit für User-Verbindungen, explizit `editor_register` für Brain-internal (`engine`/`script`/`autonomous`/`system`) — siehe [planning/archive/live-ws.md] für die geplante v2-Form. **In v1 deckt sich `editorId` faktisch mit dem WS-Lifecycle.** |
-| `sessionId` | Server-persistent (`SessionDocument`), Mongo | Lebt unabhängig von Connections, überdauert Disconnect/Reconnect. Genau **ein** attached Client zur Zeit (exklusiver Lock via `SessionService.bind`) |
+| `userId` | JWT claim | Constant for the lifetime of the connection |
+| `editorId` | Client connection or brain thread, server-assigned (UUID) | Implicit at WS open for user connections, explicit `editor_register` for brain-internal (`engine`/`script`/`autonomous`/`system`) — see [planning/archive/live-ws.md] for the planned v2 form. **In v1 `editorId` de facto coincides with the WS lifecycle.** |
+| `sessionId` | Server-persistent (`SessionDocument`), Mongo | Lives independently of connections, survives disconnect/reconnect. Exactly **one** attached client at a time (exclusive lock via `SessionService.bind`) |
 
-## 5. Session-Channel-Verhalten
+## 5. Session channel behavior
 
-### 5.1 Frame-Format
+### 5.1 Frame format
 
-`payload` ist ein regulärer `WebSocketEnvelope` mit allen Message-Types aus
+`payload` is a regular `WebSocketEnvelope` with all message types from
 [websocket-protocol §6](websocket-protocol.md) — `session-create`,
 `session-resume`, `session-unbind`, `session-bootstrap`, `process-steer`,
 `chat-message-appended`, `assistant-token`, `process-progress`, etc.
 
-### 5.2 Session-Binding-Lebenszyklus
+### 5.2 Session binding lifecycle
 
-1. **Open WS** → keine Session gebunden, `sessionId` leer.
-2. **Client sendet `session-resume` / `session-bootstrap` / `session-create`** →
-   Server bindet die Session in `SessionService` + `SessionConnectionRegistry`.
-3. **Reply trägt `sessionId`** → Client merkt sie und setzt sie in
-   nachfolgenden Live-Envelope-Frames als Routing-Hinweis.
-4. **Frame mit `payload.type=session-unbind`** → Server unbinded, Client
-   setzt seine cached `sessionId` zurück. WS bleibt offen.
-5. **Disconnect** → Server unbinded automatisch nach Heartbeat-Miss; eine
-   neue Connection kann via `session-resume` reattachen.
+1. **Open WS** → no session bound, `sessionId` empty.
+2. **The client sends `session-resume` / `session-bootstrap` / `session-create`** →
+   the server binds the session in `SessionService` + `SessionConnectionRegistry`.
+3. **The reply carries `sessionId`** → the client remembers it and sets it in
+   subsequent live envelope frames as a routing hint.
+4. **Frame with `payload.type=session-unbind`** → the server unbinds, the client
+   resets its cached `sessionId`. The WS stays open.
+5. **Disconnect** → the server unbinds automatically after a heartbeat miss; a
+   new connection can reattach via `session-resume`.
 
-### 5.2a Reconnect mitten in einen laufenden Turn
+### 5.2a Reconnect in the middle of a running turn
 
-Ein Turn überlebt die Connection, die ihn gestartet hat — der „busy"-Zustand
-eines Clients nicht: beide rekonstruieren ihn aus den Turn-Pings
-(`ENGINE_TURN_START`/`ENGINE_TURN_END`), und nach dem Reconnect sehen sie nur
-noch das `_END`, dessen `_START` in der toten Connection verloren ging. Der
-`process-steer`-Ack ist seit der aktiven Message-Queue persist-gebunden und
-kehrt in Millisekunden zurück — er überbrückt einen Turn nicht mehr
-(`planning/archive/active-message-queue.md` §2). Die Engine arbeitet weiter und
-ihre Antworten laufen ein, während die Oberfläche „untätig" zeigt — das liest
-sich, als handle der Agent von selbst.
+A turn survives the connection that started it — the "busy" state
+of a client does not: both reconstruct it from the turn pings
+(`ENGINE_TURN_START`/`ENGINE_TURN_END`), and after the reconnect they see only
+the `_END` whose `_START` was lost in the dead connection. The
+`process-steer` ack has been persist-bound since the active message queue and
+returns within milliseconds — it no longer bridges a turn
+(`planning/archive/active-message-queue.md` §2). The engine keeps working and
+its answers arrive while the surface shows "idle" — that
+reads as if the agent acted on its own.
 
-Die Antwort steht deshalb in der `session-resume`-Reply: **`activeProcesses`**
-(`[{processId, name}]`) nennt die Prozesse, die gerade mitten im Turn sind
-(`RUNNING`/`INIT`; leer, wenn die Session ruhig ist). Beide Adressformen, weil
-die zwei Leser verschieden korrelieren — gegen die `processId` der
-Progress-Pings (foot) bzw. gegen den `chatProcessName` (Web).
+The answer is therefore in the `session-resume` reply: **`activeProcesses`**
+(`[{processId, name}]`) names the processes that are currently in the middle of a turn
+(`RUNNING`/`INIT`; empty if the session is quiet). Both address forms, because
+the two readers correlate differently — against the `processId` of the
+progress pings (foot) or against the `chatProcessName` (web).
 
-Warum die Reply und nicht eine eigene Abfrage: sie reist über **dieselbe
-Connection wie die Progress-Pings**, ein Turn, der direkt danach endet, meldet
-sich also mit einem `ENGINE_TURN_END`, das beweisbar *nach* ihr ankommt. Eine
-separate „welche Prozesse laufen"-Anfrage hat diese Ordnung nicht und kann
-einen Spinner hinterlassen, den nie etwas schließt.
+Why the reply and not a separate query: it travels over the **same
+connection as the progress pings**, so a turn that ends right afterwards reports
+with an `ENGINE_TURN_END` that provably arrives *after* it. A
+separate "which processes are running" request does not have this order and can
+leave behind a spinner that nothing ever closes.
 
-### 5.2b Plan-/Todo-Zustand bei (Re)Connect
+### 5.2b Plan/todo state on (re)connect
 
-Der Plan-Zustand ist an die Connection gebunden — eine frisch gebundene
-Connection hat den aktuellen Plan nicht gesehen. Der Server stellt ihm den
-persistierten Plan-Zustand je offener (= nicht CLOSED) Prozess der Session
-mit **einem Wert pro Prozess** bereit (`ProcessPlanState`: mode + todos;
-`PlanStateInitialPusher.collectPlanStates`) — über **zwei Träger**:
+The plan state is bound to the connection — a freshly bound
+connection has not seen the current plan. The server provides it with the
+persisted plan state per open (= not CLOSED) process of the session
+with **one value per process** (`ProcessPlanState`: mode + todos;
+`PlanStateInitialPusher.collectPlanStates`) — via **two carriers**:
 
-- **Reply-Träger** (Web-UI): `planStates` in der `session-resume`- und
-  `session-bootstrap`-Reply, direkt neben `activeProcesses`. Der Reply ist
-  der richtige Träger, weil er mit dem Chat-Prozess-Pointer in **einer**
-  Rundreise ankommt: Ein frisch gebundener Client kann gepushte
-  `todos-updated`-Frames noch nicht korrelieren — der Web-UI-Filter auf den
-  Chat-Prozess greift erst, nachdem das Bind abgeschlossen ist (§5.2a-
-  Begründung, wortwörtlich).
-- **Frame-Träger** (foot): `process-mode-changed` (wenn `mode ≠ NORMAL`;
-  Arthur/Eddie Plan-Mode) und `todos-updated` (wenn Todos vorhanden),
-  gepusht an die neue Connection — foot korreliert per Prozessnamen allein,
-  ohne Filter-Rennen.
+- **Reply carrier** (web UI): `planStates` in the `session-resume` and
+  `session-bootstrap` reply, directly next to `activeProcesses`. The reply is
+  the right carrier, because it arrives together with the chat process pointer in **one**
+  round trip: a freshly bound client cannot yet correlate pushed
+  `todos-updated` frames — the web UI filter on the
+  chat process takes effect only after the bind is completed (§5.2a
+  rationale, verbatim).
+- **Frame carrier** (foot): `process-mode-changed` (if `mode ≠ NORMAL`;
+  Arthur/Eddie plan mode) and `todos-updated` (if todos are present),
+  pushed to the new connection — foot correlates by process name alone,
+  without a filter race.
 
-Die Web-UI verwirft die Frames (Filter greift noch nicht) und restauriert
-aus der Reply: der Store fängt `planStates` auf (dasselbe Muster wie
-`chatTurnActiveOnResume`), der Chat-Editor wendet sie an, sobald **beides**
-vorliegt — Pointer und gecapturter Zustand; wer später ankommt, gewinnt.
-Ab da übernehmen die Live-Frames.
+The web UI discards the frames (the filter does not yet apply) and restores
+from the reply: the store catches `planStates` (the same pattern as
+`chatTurnActiveOnResume`), the chat editor applies them as soon as **both**
+are present — pointer and captured state; whichever arrives later wins.
+From then on the live frames take over.
 
-Bewusst **kein** Engine-Callback: der Plan ist persistierte Projektion
-(`ThinkProcessDocument.mode/todos`), das Lesen braucht keine Engine-Lane,
-kein Aufwecken, keine Side-Effects. CLOSED-Prozesse werden übersprungen
-(deren Todos sind historischer Datensatz; ein Restore renderte eine Box,
-die sich nie wieder ändert). Bekannter Rest: `plan-proposed` (Summary +
-planVersion) ist nicht persistiert — nach Reconnect zeigt die Web-UI die
-vorgeschlagenen Plan-Schritte, aber nicht den „awaiting approval"-Banner.
+Deliberately **no** engine callback: the plan is a persisted projection
+(`ThinkProcessDocument.mode/todos`), reading needs no engine lane,
+no waking up, no side effects. CLOSED processes are skipped
+(their todos are a historical record; a restore would render a box
+that never changes again). Known remainder: `plan-proposed` (summary +
+planVersion) is not persisted — after a reconnect the web UI shows the
+proposed plan steps, but not the "awaiting approval" banner.
 
-Schließt die Box (leere Projektion oder Mode → `NORMAL`), rendert die Web-UI
-einmalig eine **lokale `SYSTEM`-Chat-Message** mit dem letzten Box-Inhalt
-(Marker wie in der Box) — dadurch können Engines die Projektion am
-Prozessende leeren, ohne dass die Info mit der Box verschwindet. Lokal und
-unpersistiert: die Box ist Projektion, keine Message; wo der Inhalt
-langfristig zählt, steht er schon im Transkript (Benjys Abschlussbericht
-trägt die Item-Liste). Details: `readme/plan-state-restore.md`.
+When the box closes (empty projection or mode → `NORMAL`), the web UI renders
+once a **local `SYSTEM` chat message** with the last box content
+(marker as in the box) — this allows engines to empty the projection at the
+end of the process without the info disappearing with the box. Local and
+unpersisted: the box is a projection, no message; where the content
+matters in the long run, it already stands in the transcript (Benjy's final report
+carries the item list). Details: `readme/plan-state-restore.md`.
 
-### 5.3 Client-Session-Wechsel
+### 5.3 Client session switch
 
-Wechsel von Session A → B auf derselben Connection erfolgt durch
-`session-unbind` (für A) gefolgt von `session-resume` (für B). Same-Session
-ist ein No-op. Web-UI implementiert dies im `wsConnectionStore` mit einem
-10-Sekunden-Grace-Timer (User-Pause zwischen Editor-Wechseln innerhalb
-einer Page führt **nicht** sofort zum Unbind).
+A switch from session A → B on the same connection occurs through
+`session-unbind` (for A) followed by `session-resume` (for B). Same session
+is a no-op. The web UI implements this in the `wsConnectionStore` with a
+10-second grace timer (a user pause between editor switches within
+a page does **not** lead to an immediate unbind).
 
-## 7. Lifecycle-Verhalten
+## 7. Lifecycle behavior
 
 ### 7.1 Server-side
 
-- WS-Close → `SessionLifecycleService.onDisconnect` läuft die per-Session
-  Disconnect-Policy ab (Suspend / Close / nothing — siehe [session-lifecycle](session-lifecycle.md)).
-- Kein Server-side Reconnect-Tracking; die nächste Connection mit
-  `session-resume` reaktiviert die Session, wenn sie noch existiert.
+- WS close → `SessionLifecycleService.onDisconnect` runs the per-session
+  disconnect policy (suspend / close / nothing — see [session-lifecycle](session-lifecycle.md)).
+- No server-side reconnect tracking; the next connection with
+  `session-resume` reactivates the session if it still exists.
 
-### 7.1a Der Read-Thread gehört keinem Handler
+### 7.1a The read thread belongs to no handler
 
-Ein Servlet-Container liest **eine Connection auf einem Thread**: der nächste
-Frame wird erst gelesen, wenn der Handler des vorigen zurückkehrt. Worauf ein
-Handler wartet, hält damit *die ganze Verbindung* an — nicht nur den einen
-Request. Das ist keine Latenzfrage, sondern eine Liveness-Frage: die PONGs des
-Browsers stehen mit in der Schlange, und die Eviction-Sweep (§7.1) hält eine
-bloß beschäftigte Verbindung nach zwei verpassten Pings für tot.
+A servlet container reads **one connection on one thread**: the next
+frame is read only when the handler of the previous one returns. Whatever a
+handler waits for stops *the whole connection* — not just the one
+request. This is not a question of latency, but of liveness: the browser's PONGs
+are in the queue too, and the eviction sweep (§7.1) considers a merely busy
+connection dead after two missed pings.
 
-Gemessen: ein `process-pause` wartete 70 s auf eine Engine-Lane, in der ein
-Modell-Call lief. In dieser Zeit kam kein PONG durch, der Sweep schloss den
-Socket, und die Nachricht, die der Nutzer inzwischen getippt hatte, lag noch
-ungelesen im Socket-Puffer, als er verworfen wurde — von außen las sich das als
-„die Verbindung ist gestorben und hat meine Eingabe gefressen".
+Measured: a `process-pause` waited 70 s on an engine lane in which a
+model call was running. During this time no PONG got through, the sweep closed the
+socket, and the message the user had typed in the meantime was still
+unread in the socket buffer when it was discarded — from outside this read as
+"the connection died and ate my input".
 
-Deshalb zwei Regeln, die zusammengehören:
+Therefore two rules that belong together:
 
-1. **Frame-Arbeit läuft nicht auf dem Read-Thread.** `LiveWebSocketHandler`
-   und `VanceWebSocketHandler` übergeben jeden Text-Frame an
-   `WsInboundExecutor` und kehren zurück. Der Executor ist **pro Connection
-   seriell** (ein `session-resume` muss binden, bevor der `process-steer`
-   dahinter dispatcht wird) und **über Connections parallel**. Die Queue ist
-   beschränkt (`vance.ws.inboundQueueLimit`, Default 256); darüber wird mit
-   `1013 Service Overload` geschlossen statt still zu verwerfen — ein
-   verschwundener Frame ist für den Client unsichtbar, ein geschlossener Socket
-   löst seinen Reconnect aus. PONGs laufen weiter direkt auf dem Read-Thread
-   und werden nie eingereiht.
-2. **Ein Handler wartet trotzdem nicht auf eine Engine-Lane.** Regel 1 rettet
-   die Verbindung, nicht die Latenz: ein langsamer Handler verzögert weiterhin
-   die Frames *seiner* Connection. Wer eine Lane anstößt, submitted und kehrt
-   zurück (`LaneScheduler`); wo ein Cascade das Ergebnis wirklich braucht, ist
-   das Warten gedeckelt. Konkret für Pause siehe
-   [think-engines](think-engines.md) — der Halt-Flag wirkt sofort, der
-   `PAUSED`-Statuswechsel landet auf der Lane, und niemand wartet darauf.
+1. **Frame work does not run on the read thread.** `LiveWebSocketHandler`
+   and `VanceWebSocketHandler` hand every text frame to the
+   `WsInboundExecutor` and return. The executor is **serial per
+   connection** (a `session-resume` must bind before the `process-steer`
+   behind it is dispatched) and **parallel across connections**. The queue is
+   bounded (`vance.ws.inboundQueueLimit`, default 256); beyond that it closes with
+   `1013 Service Overload` instead of silently discarding — a
+   vanished frame is invisible to the client, a closed socket
+   triggers its reconnect. PONGs continue to run directly on the read thread
+   and are never queued.
+2. **A handler still does not wait on an engine lane.** Rule 1 saves
+   the connection, not the latency: a slow handler still delays
+   the frames of *its* connection. Whoever triggers a lane submits and returns
+   (`LaneScheduler`); where a cascade really needs the result, the waiting
+   is capped. Concretely for pause see
+   [think-engines](think-engines.md) — the halt flag takes effect immediately, the
+   `PAUSED` status change lands on the lane, and nobody waits for it.
 
-### 7.2 Client-side (Web-UI Referenz)
+### 7.2 Client-side (web UI reference)
 
-- **Eine Connection pro Browser-Tab.** Gehalten vom `wsConnectionStore` in
-  `@vance/vance-face/src/ws/`. Editor-Komponenten (Chat, Cortex, später
-  Documents) binden / unbinden Sessions, **öffnen / schließen aber nicht
-  den Socket**.
-- Reconnect-Loop: Exponential Backoff (1s → 2s → 4s → … cap 30s), max 8
-  Versuche → manueller Retry-Button im `<ReconnectOverlay>`.
-- Browser-Resume (iPad-Wake, Tab-Switch zurück, Netzwerk-`online`) →
-  sofortiger Reconnect-Versuch, Backoff resettet.
-- Nach erfolgreichem Reconnect: Auto-`session-resume` der zuletzt gewollten
-  Session, sodass das laufende Chat ohne UI-Reset weitergeht.
+- **One connection per browser tab.** Held by the `wsConnectionStore` in
+  `@vance/vance-face/src/ws/`. Editor components (chat, Cortex, later
+  documents) bind / unbind sessions, but **do not open / close
+  the socket**.
+- Reconnect loop: exponential backoff (1s → 2s → 4s → … cap 30s), max 8
+  attempts → manual retry button in the `<ReconnectOverlay>`.
+- Browser resume (iPad wake, tab switch back, network `online`) →
+  immediate reconnect attempt, backoff reset.
+- After a successful reconnect: auto-`session-resume` of the last wanted
+  session, so that the running chat continues without a UI reset.
 
-### 7.3 Client-side (Foot)
+### 7.3 Client-side (foot)
 
-`vance-foot/ConnectionService` + `vance-api/VanceWebSocketClient` machen
-funktional dasselbe, ohne Resume-/Multi-Editor-Komplikationen: eine WS,
-eine Session, expliziter `/connect`-Befehl bei Verbindungsproblem.
+`vance-foot/ConnectionService` + `vance-api/VanceWebSocketClient` do
+functionally the same, without resume/multi-editor complications: one WS,
+one session, an explicit `/connect` command on a connection problem.
 
-## 8. Wire-Beispiele
+## 8. Wire examples
 
-### 8.1 Initial Connect + Session-Create
+### 8.1 Initial connect + session create
 
-Client → Server:
+Client → server:
 ```json
 { "channel": "session", "payload": {
   "id": "req_1",
@@ -294,7 +294,7 @@ Client → Server:
 }}
 ```
 
-Server → Client:
+Server → client:
 ```json
 { "channel": "session", "payload": {
   "replyTo": "req_1",
@@ -303,21 +303,21 @@ Server → Client:
 }}
 ```
 
-Client merkt `sess_abc123` als aktive sessionId.
+The client remembers `sess_abc123` as the active sessionId.
 
-### 8.2 Folgende User-Eingabe
+### 8.2 Subsequent user input
 
 ```json
 { "channel": "session", "sessionId": "sess_abc123", "payload": {
   "id": "req_2",
   "type": "process-steer",
-  "data": { "content": "hallo", "role": "USER" }
+  "data": { "content": "hello", "role": "USER" }
 }}
 ```
 
-Face-Pod routet ggf. via Tunnel zum Home-Pod von `sess_abc123`'s Projekt.
+The face pod routes via the tunnel to the home pod of `sess_abc123`'s project if needed.
 
-### 8.3 Server-initiierte Notification (Token-Stream)
+### 8.3 Server-initiated notification (token stream)
 
 ```json
 { "channel": "session", "sessionId": "sess_abc123", "payload": {
@@ -326,9 +326,9 @@ Face-Pod routet ggf. via Tunnel zum Home-Pod von `sess_abc123`'s Projekt.
 }}
 ```
 
-(Beachte: `WebSocketSender` wrappt das Envelope automatisch in
-`LiveEnvelope`, wenn die WS-Session mit `ATTR_LIVE_PROTOCOL` markiert ist
-— siehe `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/ws/WebSocketSender.java`.)
+(Note: `WebSocketSender` wraps the envelope automatically in a
+`LiveEnvelope` if the WS session is marked with `ATTR_LIVE_PROTOCOL`
+— see `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/ws/WebSocketSender.java`.)
 
 ### 8.4 Unbind
 
@@ -338,44 +338,44 @@ Face-Pod routet ggf. via Tunnel zum Home-Pod von `sess_abc123`'s Projekt.
 }}
 ```
 
-Client darf danach die cached sessionId auf `null` setzen.
+The client may then set the cached sessionId to `null`.
 
-## 9. Was NICHT in v1 ist
+## 9. What is NOT in v1
 
-Bewusst weggelassen, damit das Foundation-Refactor klein bleibt und das
-Protokoll erst durch Praxis lernt, bevor Channels gehärtet werden:
+Deliberately left out, so that the foundation refactor stays small and the
+protocol learns from practice before channels are hardened:
 
-- **`notify`-Channel** als User-bound Push. Heute ist NOTIFY noch
-  session-scoped; cross-session Notify würde diesen Channel brauchen.
-- **`progress`-Channel** als eigene Lane für `PROCESS_PROGRESS` — derzeit
-  als Push-Frame im `session`-Channel.
-- **`control`-Channel** für Keepalive/Auth-Refresh/Capabilities.
-- **CRDT für gleichzeitiges Multi-User-Editieren** auf `documents` —
-  bewusst nicht implementiert. Der `documents`-Channel bringt seit v1
-  Presence + Live-Push + 3-way-Merge der Cortex-Editor-Buffer (siehe
-  [`documents-channel.md`](documents-channel.md)), aber Vancetope bleibt ein
-  Think-Tool und kein Google-Docs. Der `pointers`-Channel ergänzt seit v1
-  ephemere Live-Cursor für räumliche Flächen (Canvas) — das ist reine
-  Awareness (wer zeigt wohin), **kein** Edit-Sync und kein CRDT.
-- **SharedWorker / Multi-Tab-Connection-Sharing** im Browser. Heute eine
-  WS pro Tab.
+- **`notify` channel** as a user-bound push. Today NOTIFY is still
+  session-scoped; a cross-session notify would need this channel.
+- **`progress` channel** as a lane of its own for `PROCESS_PROGRESS` — currently
+  as a push frame in the `session` channel.
+- **`control` channel** for keepalive/auth refresh/capabilities.
+- **CRDT for simultaneous multi-user editing** on `documents` —
+  deliberately not implemented. Since v1 the `documents` channel brings
+  presence + live push + 3-way merge of the Cortex editor buffers (see
+  [`documents-channel.md`](documents-channel.md)), but Vancetope remains a
+  think tool and not Google Docs. Since v1 the `pointers` channel adds
+  ephemeral live cursors for spatial surfaces (canvas) — that is pure
+  awareness (who points where), **no** edit sync and no CRDT.
+- **SharedWorker / multi-tab connection sharing** in the browser. Today one
+  WS per tab.
 
-## 10. Code-Anker
+## 10. Code anchors
 
-| Konzept | Datei |
+| Concept | File |
 |---|---|
-| Envelope-DTO | `vance-api/.../ws/LiveEnvelope.java` |
-| User-Handler (multi-channel demux) | `vance-brain/.../ws/LiveWebSocketHandler.java` |
-| Inner Chat-Handler (per-Type-Dispatch) | `vance-brain/.../ws/VanceWebSocketHandler.java` |
-| Inbound-Ausführung (pro Connection seriell, off-read-thread) | `vance-brain/.../ws/WsInboundExecutor.java` + `OrderedWsInboundExecutor.java` |
-| Keep-Alive + Stale-Eviction | `vance-brain/.../ws/WebSocketKeepAliveService.java` |
-| Cross-Pod-Lookup | `vance-brain/.../ws/live/HomePodLookupService.java` |
-| Tunnel-Client | `vance-brain/.../ws/live/LiveChatTunnel.java` |
-| Tunnel-Pool | `vance-brain/.../ws/live/LiveChatTunnelRegistry.java` |
-| Internal-Endpoint-Handshake | `vance-brain/.../ws/InternalChatHandshakeInterceptor.java` |
-| Auto-Wrap on send | `vance-brain/.../ws/WebSocketSender.java` (`ATTR_LIVE_PROTOCOL`) |
-| Property-Surface | `vance-brain/.../ws/VanceBrainProperties.Paths` (`external`, `internalChat`) |
-| Browser-Connection-Manager | `@vance/vance-face/src/ws/wsConnectionStore.ts` |
-| Reconnect-Overlay | `@vance/vance-face/src/ws/ReconnectOverlay.vue` |
-| Web-Wire-Wrapper | `@vance/shared/src/ws/brainWebSocket.ts` |
-| Foot-Wire-Wrapper | `vance-api/.../ws/client/VanceWebSocketClient.java` |
+| Envelope DTO | `vance-api/.../ws/LiveEnvelope.java` |
+| User handler (multi-channel demux) | `vance-brain/.../ws/LiveWebSocketHandler.java` |
+| Inner chat handler (per-type dispatch) | `vance-brain/.../ws/VanceWebSocketHandler.java` |
+| Inbound execution (serial per connection, off read thread) | `vance-brain/.../ws/WsInboundExecutor.java` + `OrderedWsInboundExecutor.java` |
+| Keep-alive + stale eviction | `vance-brain/.../ws/WebSocketKeepAliveService.java` |
+| Cross-pod lookup | `vance-brain/.../ws/live/HomePodLookupService.java` |
+| Tunnel client | `vance-brain/.../ws/live/LiveChatTunnel.java` |
+| Tunnel pool | `vance-brain/.../ws/live/LiveChatTunnelRegistry.java` |
+| Internal endpoint handshake | `vance-brain/.../ws/InternalChatHandshakeInterceptor.java` |
+| Auto wrap on send | `vance-brain/.../ws/WebSocketSender.java` (`ATTR_LIVE_PROTOCOL`) |
+| Property surface | `vance-brain/.../ws/VanceBrainProperties.Paths` (`external`, `internalChat`) |
+| Browser connection manager | `@vance/vance-face/src/ws/wsConnectionStore.ts` |
+| Reconnect overlay | `@vance/vance-face/src/ws/ReconnectOverlay.vue` |
+| Web wire wrapper | `@vance/shared/src/ws/brainWebSocket.ts` |
+| Foot wire wrapper | `vance-api/.../ws/client/VanceWebSocketClient.java` |

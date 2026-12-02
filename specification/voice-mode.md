@@ -1,66 +1,66 @@
 # Vancetope — Voice Mode
 
-> Dynamischer Per-Turn-Toggle, der Engines (Arthur, Eddie, später Foot-with-TTS) signalisiert: *"User hört diese Antwort und/oder spricht den nächsten Input."* Output wird kürzer, lange/strukturierte Teile werden in Markdown-Konstrukte verpackt, die der bestehende `MarkdownToSpeech`-Stripper überspringt. Input wird tolerant für STT-Artefakte interpretiert. Toggle ist ein einziges Boolean — UI darf mehrere Schalter haben, der Brain bekommt **ein** Signal.
+> A dynamic per-turn toggle that signals to engines (Arthur, Eddie, later foot with TTS): *"The user hears this answer and/or speaks the next input."* Output becomes shorter, long/structured parts are packaged into markdown constructs that the existing `MarkdownToSpeech` stripper skips. Input is interpreted tolerantly for STT artifacts. The toggle is a single boolean — the UI may have several switches, the brain gets **one** signal.
 >
-> Siehe auch: [inline-and-embedded-content §10.3](inline-and-embedded-content.md) (MarkdownToSpeech-Regeln) · [recipes §5](recipes.md) (Pebble-Render) · [web-ui](web-ui.md) · mobile-ui · [arthur-engine](arthur-engine.md) · [eddie-engine](eddie-engine.md)
+> See also: [inline-and-embedded-content §10.3](inline-and-embedded-content.md) (MarkdownToSpeech rules) · [recipes §5](recipes.md) (Pebble render) · [web-ui](web-ui.md) · mobile-ui · [arthur-engine](arthur-engine.md) · [eddie-engine](eddie-engine.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Voice-Mode ist eine **dynamische Per-Turn-Eigenschaft** — kein persistenter Session-State. Der User kann mitten in der Konversation umschalten; der nächste Turn sieht das neue Flag.
+Voice mode is a **dynamic per-turn property** — no persistent session state. The user can switch in the middle of the conversation; the next turn sees the new flag.
 
-Was sich verhaltensmäßig ändert wenn `voiceMode=true`:
+What changes behaviorally when `voiceMode=true`:
 
-- **Output kürzer & prägnanter** — 1–3 Sätze Prosa pro Antwort.
-- **Output-Form genutzt für Speak/Show-Trennung** — der LLM verpackt Material, das **sichtbar** aber **nicht vorgelesen** werden soll, in triple-backtick fences oder Pipe-Tabellen. `MarkdownToSpeech` reduziert diese zu *"(Code-Block mit N Zeilen)"* bzw. *"(Tabelle mit X Zeilen, Y Spalten)"*. Der User hört nur die Prosa + diesen kurzen Hinweis, sieht aber den vollen Block am Bildschirm.
-- **Input-Tolerance** — der Engine interpretiert STT-Output großzügig (Homophone, Tippfehler, abgeschnittene Wörter). Bei echter Ambiguität → `ASK_USER`.
-- **Long-Reply-Routing** — substanzielle Worker-Outputs werden nicht vorgelesen, sondern als Pointer angekündigt; das eigentliche Material landet in Inbox/Document.
+- **Output shorter & more concise** — 1–3 sentences of prose per answer.
+- **Output form used for speak/show separation** — the LLM packages material that should be **visible** but **not read aloud** in triple-backtick fences or pipe tables. `MarkdownToSpeech` reduces these to *"(code block with N lines)"* or *"(table with X rows, Y columns)"*. The user hears only the prose + this short hint, but sees the full block on the screen.
+- **Input tolerance** — the engine interprets STT output generously (homophones, typos, truncated words). On real ambiguity → `ASK_USER`.
+- **Long-reply routing** — substantial worker outputs are not read aloud, but announced as a pointer; the actual material lands in the inbox/document.
 
-Was sich **nicht** ändert: Action-Schema, Tool-Inventory, Engine-Lifecycle, Recipe-Auswahl. Voice-Mode ist eine reine Output-Stil-Variation.
+What does **not** change: action schema, tool inventory, engine lifecycle, recipe selection. Voice mode is purely an output style variation.
 
 ---
 
-## 2. Signal-Architektur
+## 2. Signal architecture
 
-**Single Boolean.** Brain-seitig gibt es nur eine Variable `voiceMode: true|false`. UI-Seite kann mehrere Schalter zeigen (Lautsprecher / Talk-Mode / Mikrofon) — die werden client-seitig zu einem boolean kombiniert, bevor der WS-Frame an das Brain geht. Der **Talk-Mode** ist dabei ein rein client-seitiger Über-Modus mit eigener Mechanik (Freihand-Diktat + Sprachbefehle) — siehe §13.
+**Single boolean.** On the brain side there is only one variable `voiceMode: true|false`. The UI side can show several switches (speaker / talk mode / microphone) — these are combined client-side into a boolean before the WS frame goes to the brain. **Talk mode** is a purely client-side super-mode with its own mechanics (hands-free dictation + voice commands) — see §13.
 
-**Mapping Web-UI → voiceMode:**
+**Mapping web UI → voiceMode:**
 
-| Speaker (TTS) | Talk-Mode (Hands-Free) | Mikrofon (STT) | `voiceMode` |
+| Speaker (TTS) | Talk mode (hands-free) | Microphone (STT) | `voiceMode` |
 |---|---|---|---|
 | off | off | * | **false** |
 | on | * | * | **true** |
 | * | on | * | **true** |
-| off | off | on | **false** *(STT allein toggelt nicht voice; siehe §6)* |
+| off | off | on | **false** *(STT alone does not toggle voice; see §6)* |
 
-Begründung: solo-STT (User diktiert, liest die Antwort visuell) profitiert nicht zwingend vom Voice-Mode — er will keine gekürzte Antwort, sondern bekommt sie ohnehin als Text. Wir folgen dem Lautsprecher / Talk-Mode-Signal.
+Rationale: solo STT (the user dictates, reads the answer visually) does not necessarily benefit from voice mode — they do not want a shortened answer, but get it as text anyway. We follow the speaker / talk mode signal.
 
-**Mobile-UI:** äquivalente Logik — sobald TTS aktiv ist oder ein Voice-First-Mode (Push-to-Talk / Headphones) explizit aktiv ist → `voiceMode=true`.
+**Mobile UI:** equivalent logic — as soon as TTS is active or a voice-first mode (push-to-talk / headphones) is explicitly active → `voiceMode=true`.
 
 ---
 
 ## 3. Transport
 
-Pro **WS-Chat-Input-Frame** trägt der Client das Flag mit:
+Per **WS chat input frame** the client carries the flag along:
 
 ```jsonc
 {
   "type": "USER_CHAT_INPUT",
-  "text": "zeig mir bilder von lissabon",
-  "voiceMode": true            // ← neu, optional, default false
+  "text": "show me pictures of lisbon",
+  "voiceMode": true            // ← new, optional, default false
 }
 ```
 
-`ChatInputService` schreibt das Flag auf die `PendingMessage` (existiert bereits pro Inbox-Item) — **nicht** auf den ThinkProcess. Begründung: Process-State zu mutieren wäre Nebenwirkungs-belastet (alle künftigen Turns würden den Mode erben), Per-Message ist atomar und reversibel.
+`ChatInputService` writes the flag onto the `PendingMessage` (which already exists per inbox item) — **not** onto the ThinkProcess. Rationale: mutating process state would be burdened with side effects (all future turns would inherit the mode), per message is atomic and reversible.
 
-**WS-Frame-DTO** wird minimal erweitert — boolean field, `@Nullable`, default `false` für Abwärtskompatibilität. Alte Clients senden nichts → Engine sieht `voiceMode=false`.
+The **WS frame DTO** is extended minimally — a boolean field, `@Nullable`, default `false` for backward compatibility. Old clients send nothing → the engine sees `voiceMode=false`.
 
 ---
 
-## 4. Per-Turn-Übertragung (Pebble-Render)
+## 4. Per-turn transmission (Pebble render)
 
-`PromptContextBuilder` bekommt einen neuen Setter:
+`PromptContextBuilder` gets a new setter:
 
 ```java
 public PromptContextBuilder voiceMode(boolean voiceMode) {
@@ -69,212 +69,212 @@ public PromptContextBuilder voiceMode(boolean voiceMode) {
 }
 ```
 
-Pro Turn ruft der Engine (Arthur / Eddie) den Builder und reicht das Flag aus dem aktuellen Drain-Batch durch — siehe §6 zur Multi-Message-Regel.
+Per turn the engine (Arthur / Eddie) calls the builder and passes the flag through from the current drain batch — see §6 for the multi-message rule.
 
-Der Pebble-Render (`SystemPrompts.compose(...)`) wird **bei jedem LLM-Call neu ausgeführt** (siehe `thinkengine/SystemPrompts.java` JavaDoc und `prompt/PromptContextBuilder.java:77`). Heißt: Mid-Conversation-Toggle wirkt im allernächsten Turn, kein Restart.
+The Pebble render (`SystemPrompts.compose(...)`) is **re-executed on every LLM call** (see `thinkengine/SystemPrompts.java` JavaDoc and `prompt/PromptContextBuilder.java:77`). That means: a mid-conversation toggle takes effect in the very next turn, no restart.
 
 ---
 
-## 5. Prompt-Konvention
+## 5. Prompt convention
 
-Im engine-default Prompt (arthur-prompt.md, eddie-prompt.md) am **Ende** (siehe §7 zum Caching) ein Pebble-If-Block:
+In the engine default prompt (arthur-prompt.md, eddie-prompt.md) at the **end** (see §7 on caching) a Pebble if block:
 
 ```pebble
 {% if voiceMode %}
-## Voice-Modus aktiv
+## Voice mode active
 
-Der User spricht und/oder hört. Output wird per TTS vorgelesen
-(Markdown wird client-seitig gestrippt).
+The user speaks and/or listens. Output is read aloud via TTS
+(markdown is stripped client-side).
 
-**Output-Form:**
+**Output form:**
 
-- **Kurz.** 1–3 Sätze Prosa = das, was gesprochen wird.
-- **Lange/strukturierte Inhalte in triple-backtick fences oder
-  Pipe-Tabellen.** Die werden vom TTS übersprungen — der User
-  sieht sie am Bildschirm, hört nur einen Hinweis wie
-  "(Code-Block mit 12 Zeilen)".
-- **Kurze Bullet-Listen (≤3 Items) ok** — werden als
-  "Erstens, Zweitens, Drittens" gesprochen. Längere → Fence.
-- **Inline-Code** (single backticks) wird gesprochen — gut für
-  kurze technische Begriffe, schlecht für Pfade/URLs.
+- **Short.** 1–3 sentences of prose = what is spoken.
+- **Long/structured content in triple-backtick fences or
+  pipe tables.** These are skipped by the TTS — the user
+  sees them on the screen, hears only a hint such as
+  "(code block with 12 lines)".
+- **Short bullet lists (≤3 items) are ok** — they are spoken as
+  "First, second, third". Longer → fence.
+- **Inline code** (single backticks) is spoken — good for
+  short technical terms, bad for paths/URLs.
 
-**Beispiel** — User fragt nach Lissabon-Sehenswürdigkeiten:
+**Example** — the user asks about sights in Lisbon:
 
-  In Lissabon lohnen sich vor allem Alfama, Belém und das
-  Tramfahren mit der 28. Die ganze Liste hier:
+  In Lisbon, Alfama, Belém and riding tram 28 are especially
+  worthwhile. The whole list here:
 
   ```
-  - Alfama: Altstadt, Fado-Bars
-  - Belém: Mosteiro dos Jerónimos, Pastéis
-  - Castelo de São Jorge: Burg + Aussicht
-  - Tram 28: Strecke durch die Altstadt
-  - Praça do Comércio: Hafenplatz
-  - LX Factory: Galerien
+  - Alfama: old town, fado bars
+  - Belém: Jerónimos Monastery, pastéis
+  - Castelo de São Jorge: castle + view
+  - Tram 28: route through the old town
+  - Praça do Comércio: harbor square
+  - LX Factory: galleries
   ```
 
-  Sag, wenn du zu einem mehr willst.
+  Tell me if you want more on any of them.
 
-**STT-Input-Tolerance:** User-Input kann Tippfehler, Homophone,
-abgeschnittene Wörter haben (z.B. "Lisa bonn" → "Lissabon").
-Großzügig interpretieren; bei echter Ambiguität `ASK_USER`.
+**STT input tolerance:** user input can have typos, homophones,
+truncated words (e.g. "lease bone" → "Lisbon").
+Interpret generously; on real ambiguity `ASK_USER`.
 
-**Routing für substanzielle Outputs:** Worker-Antworten nicht
-voll vorlesen. {% if engine == "eddie" %}Nutze `RELAY_INBOX` —
-kurzer Hub-Satz + Pointer.{% else %}Speichere via
-`doc_write(kind="text", …)` und gib in `ANSWER` nur einen Pointer-Satz
-("Den vollen Plan habe ich dir in der Inbox abgelegt.").
+**Routing for substantial outputs:** do not read worker answers
+out in full. {% if engine == "eddie" %}Use `RELAY_INBOX` —
+a short hub sentence + pointer.{% else %}Save via
+`doc_write(kind="text", …)` and give only a pointer sentence in `ANSWER`
+("I have put the full plan in your inbox.").
 {% endif %}
 {% endif %}
 ```
 
-Engine-spezifisch:
+Engine-specific:
 
-- **Eddie** hat `RELAY_INBOX` — speak + save ist ein nativer Action-Type. Voice-Block sagt dem Modell: bevorzuge das für Worker-Outputs.
-- **Arthur** hat heute kein Inbox-Pendant. Fallback: `doc_write(kind="text", …)` + Pointer-`ANSWER`. In v2 könnte Arthur ein analoges Routing bekommen; für v1 reicht das Pattern.
-
----
-
-## 6. Multi-Message-Drain & Edge-Cases
-
-`drainPending()` faltet mehrere Pending-Messages in **einen** Turn. Wenn Messages mit verschiedenen `voiceMode`-Werten reinkommen (z.B. User schaltet zwischen zwei Messages um):
-
-**Regel — letzte Message gewinnt.** Begründung: die UI zeigt einen aktuellen Toggle-Zustand; was der User zuletzt aktiv hatte, ist seine momentane Erwartung. `OR`-Strategie wäre auch verteidigbar, aber führt zu Voice-Output, obwohl der User in der Zwischenzeit auf Text umgeschaltet hat.
-
-**Off → On / On → Off mid-conversation:** der nächste Turn sieht das neue Flag. Keine Verzögerung, kein Restart, kein State-Reset.
-
-**Leerer / fehlender Toggle (alte Clients):** `voiceMode=false`. Der Pebble-If-Block rendert nichts. Verhalten identisch zu Pre-Voice-Mode.
-
-**STT-only (Mikrofon aktiv, Lautsprecher aus):** `voiceMode=false` per UI-Mapping. Der Engine merkt nicht, dass der Input ursprünglich STT war — aber das ist OK, weil der User die Antwort visuell konsumiert und keine Kürzung will. (Wenn sich später herausstellt, dass STT-Tolerance auch in Solo-STT gebraucht wird, wird ein separater `sttTolerance`-Toggle nachgezogen — nicht v1.)
+- **Eddie** has `RELAY_INBOX` — speak + save is a native action type. The voice block tells the model: prefer it for worker outputs.
+- **Arthur** has no inbox counterpart today. Fallback: `doc_write(kind="text", …)` + pointer `ANSWER`. In v2 Arthur could get an analogous routing; for v1 the pattern suffices.
 
 ---
 
-## 7. Anthropic-Prompt-Caching
+## 6. Multi-message drain & edge cases
 
-Der Voice-Block ist **variabel** — er hat zwei Inkarnationen (an / aus). Das bricht den Cache, wenn er mitten im Prompt steht.
+`drainPending()` folds several pending messages into **one** turn. If messages with different `voiceMode` values come in (e.g. the user switches between two messages):
 
-Lösung: **Voice-Block ans Ende des System-Prompts**, direkt vor dem Action-Schema. Der `CacheBoundary.SYSTEM_AND_TOOLS` (Default in `prompt-caching.md`) endet den gecachten Präfix vor dem variablen Teil — der stabile Prefix (Identität + Tools + Hot-Path-Hooks) bleibt zwischen Voice-on/off-Turns identisch und cached weiter; nur das letzte Stückchen variiert.
+**Rule — the last message wins.** Rationale: the UI shows a current toggle state; what the user had active last is their current expectation. An `OR` strategy would also be defensible, but leads to voice output although the user has meanwhile switched to text.
 
-In der Praxis: Voice-Block ist eine der **letzten** Sektionen im jeweiligen `*-prompt.md`. Wenn die `CacheBoundary` heute `SYSTEM_AND_TOOLS` ist, wird der Block ohnehin außerhalb des Caches eingebunden. Recipe-Autoren, die ihren Cache aggressiver pinnen wollen (`CacheBoundary.MESSAGE`), müssen den Voice-Block bewusst hinter den Marker stellen.
+**Off → on / on → off mid-conversation:** the next turn sees the new flag. No delay, no restart, no state reset.
+
+**Empty / missing toggle (old clients):** `voiceMode=false`. The Pebble if block renders nothing. Behavior identical to pre-voice mode.
+
+**STT-only (microphone active, speaker off):** `voiceMode=false` per UI mapping. The engine does not notice that the input was originally STT — but that is OK, because the user consumes the answer visually and wants no shortening. (If it later turns out that STT tolerance is also needed in solo STT, a separate `sttTolerance` toggle will be added — not v1.)
 
 ---
 
-## 8. Engines im Scope
+## 7. Anthropic prompt caching
+
+The voice block is **variable** — it has two incarnations (on / off). That breaks the cache if it stands in the middle of the prompt.
+
+Solution: **voice block at the end of the system prompt**, directly before the action schema. The `CacheBoundary.SYSTEM_AND_TOOLS` (default in `prompt-caching.md`) ends the cached prefix before the variable part — the stable prefix (identity + tools + hot-path hooks) stays identical between voice-on/off turns and keeps being cached; only the last little piece varies.
+
+In practice: the voice block is one of the **last** sections in the respective `*-prompt.md`. If the `CacheBoundary` is `SYSTEM_AND_TOOLS` today, the block is included outside the cache anyway. Recipe authors who want to pin their cache more aggressively (`CacheBoundary.MESSAGE`) have to deliberately place the voice block behind the marker.
+
+---
+
+## 8. Engines in scope
 
 | Engine | v1 | v2 |
 |---|---|---|
-| **Arthur** | ✓ Pebble-Block, `doc_write(kind="text", …)`-Fallback für Long-Outputs | optional: analog `RELAY_INBOX` nachziehen |
-| **Eddie** | ✓ Pebble-Block, nutzt natives `RELAY_INBOX` | — |
-| **Foot (TTS-Client)** | — | TTS hört im Client, der ChatInputService liest das WS-Flag wie Web |
-| **Worker (Ford, Vogon, Marvin, …)** | nein | Worker antworten an Arthur/Eddie, nicht direkt an den User — kein Voice-Bedarf |
+| **Arthur** | ✓ Pebble block, `doc_write(kind="text", …)` fallback for long outputs | optional: add an analogous `RELAY_INBOX` |
+| **Eddie** | ✓ Pebble block, uses the native `RELAY_INBOX` | — |
+| **Foot (TTS client)** | — | TTS listens in the client, the ChatInputService reads the WS flag like web |
+| **Workers (Ford, Vogon, Marvin, …)** | no | Workers answer to Arthur/Eddie, not directly to the user — no voice need |
 
 ---
 
-## 9. Action-Schema-Implikationen
+## 9. Action schema implications
 
-Keine neuen Action-Types. Voice-Mode ändert **wie** Existenz-Actions formuliert werden, nicht **welche** verfügbar sind. Konkret:
+No new action types. Voice mode changes **how** existing actions are phrased, not **which** are available. Concretely:
 
-- **Eddie**: `RELAY_INBOX` existiert bereits → Voice-Mode promotet dessen Nutzung.
-- **Arthur**: `doc_write(kind="text", …)` + Pointer-`ANSWER` ist das v1-Workaround; kein Schema-Patch nötig.
-- **`ANSWER`-message-Form**: vom LLM bewusst kürzer/strukturierter gestaltet — kein Engine-Code-Eingriff.
+- **Eddie**: `RELAY_INBOX` already exists → voice mode promotes its use.
+- **Arthur**: `doc_write(kind="text", …)` + pointer `ANSWER` is the v1 workaround; no schema patch needed.
+- **`ANSWER` message form**: deliberately designed shorter/more structured by the LLM — no engine code intervention.
 
-Späteres `ANSWER_VOICE` mit separaten `speakText`/`displayText`-Feldern ist denkbar, aber **erst** wenn die Markdown-Konvention nicht reicht. v1 sagt: reicht.
+A later `ANSWER_VOICE` with separate `speakText`/`displayText` fields is conceivable, but **only** if the markdown convention is not enough. v1 says: enough.
 
 ---
 
-## 10. Phased Rollout
+## 10. Phased rollout
 
-| Phase | Ergebnis | Aufwand |
+| Phase | Result | Effort |
 |---|---|---|
-| **V1.1** | WS-Frame-DTO + `ChatInputService` + `PendingMessage` erweitert um `voiceMode`-boolean | klein |
-| **V1.2** | `PromptContextBuilder.voiceMode()` + Drain-Logik (letzte gewinnt) in Arthur und Eddie | klein |
-| **V1.3** | Pebble-Voice-Block in `arthur-prompt.md` + `eddie-prompt.md` einbauen (am Ende, hinter potentiellem Cache-Marker) | klein |
-| **V1.4** | Web-UI: Speaker- + Talk-Mode-Schalter mappen zu `voiceMode` im WS-Frame; Mikrofon-Toggle ausgespart | klein |
-| **V1.5** | Live-Test: Lisbon-artige Frage im Voice-Modus, Output kurz + Code-Block für Liste | manuell |
-| **V2** | ggf. Mobile-Voice analog, ggf. `ANSWER_VOICE` mit explizitem Speak/Show-Split, ggf. STT-Tolerance-Solo-Toggle | offen |
+| **V1.1** | WS frame DTO + `ChatInputService` + `PendingMessage` extended by the `voiceMode` boolean | small |
+| **V1.2** | `PromptContextBuilder.voiceMode()` + drain logic (last wins) in Arthur and Eddie | small |
+| **V1.3** | Build the Pebble voice block into `arthur-prompt.md` + `eddie-prompt.md` (at the end, behind a potential cache marker) | small |
+| **V1.4** | Web UI: speaker + talk mode switches map to `voiceMode` in the WS frame; microphone toggle left out | small |
+| **V1.5** | Live test: a Lisbon-like question in voice mode, output short + code block for the list | manual |
+| **V2** | possibly mobile voice analogously, possibly `ANSWER_VOICE` with an explicit speak/show split, possibly a solo STT tolerance toggle | open |
 
 ---
 
-## 11. Failure-Modes
+## 11. Failure modes
 
-| Situation | Verhalten |
+| Situation | Behavior |
 |---|---|
-| Alter Client ohne `voiceMode`-Field | `voiceMode=false` — Voice-Block rendert nicht, gleiches Verhalten wie pre-V1 |
-| LLM ignoriert Voice-Block (zu lange Antwort) | Cosmetisch, kein Fehler. `MarkdownToSpeech` stripped die Markdown-Formatierung trotzdem; lange Prosa wird halt vorgelesen — User-Feedback steuert Prompt-Schärfung |
-| LLM packt Wichtiges in einen Fence-Block (TTS überspringt) | User hört nichts Substanzielles. Voice-Block-Beispiel zeigt das richtige Pattern (Prosa + sichtbare Anhänge); Korrektur über Prompt-Iteration |
-| Mid-Conversation-Toggle nicht zugestellt (WS-Verbindungs-Hickser) | Nächster Frame trägt das aktuelle Flag → in spätestens 1 Turn synchron |
-| `voiceMode=true` aber `ANSWER`-Reply ist sehr lang | Akzeptiert. Nur Hinweis: `MarkdownToSpeech` wird das Markdown trotzdem für TTS aufbereiten. Längen-Hard-Caps gibt es in v1 nicht |
+| Old client without the `voiceMode` field | `voiceMode=false` — the voice block does not render, same behavior as pre-V1 |
+| LLM ignores the voice block (answer too long) | Cosmetic, no error. `MarkdownToSpeech` strips the markdown formatting anyway; long prose is simply read aloud — user feedback steers prompt sharpening |
+| LLM puts something important in a fence block (TTS skips) | The user hears nothing substantial. The voice block example shows the right pattern (prose + visible attachments); correction via prompt iteration |
+| Mid-conversation toggle not delivered (WS connection hiccup) | The next frame carries the current flag → synchronous within 1 turn at the latest |
+| `voiceMode=true` but the `ANSWER` reply is very long | Accepted. Only a note: `MarkdownToSpeech` will prepare the markdown for TTS anyway. There are no hard length caps in v1 |
 
 ---
 
-## 12. Open Questions (für v2)
+## 12. Open questions (for v2)
 
-- **Voice-Profile** — soll der User Voice-Stil-Präferenzen persistieren (z.B. *"sehr knapp"*, *"erklärend"*)? Heute: nur on/off.
-- **Inline-Code in Voice-Output** — single-backtick-Code wird vom Stripper als Markup entfernt, der Text gesprochen. Bei langen Pfaden / URLs unangenehm; Prompt-Konvention rät schon zu Fences.
-- **Per-Engine Voice-Schärfe** — manche Engines (z.B. Marvin als Deep-Think-Worker) sollten Voice-Mode möglicherweise **ignorieren**, weil ihre Antworten an Arthur gehen, nicht direkt zum User. v1 ignoriert das — Worker rendern keinen Voice-Block.
-- **STT-Tolerance ohne TTS-Out** — falls sich herausstellt, dass solo-STT (Diktat ohne Vorlesen) auch Tolerance braucht: separater `sttTolerance`-Toggle. Heute nicht.
+- **Voice profile** — should the user persist voice style preferences (e.g. *"very terse"*, *"explanatory"*)? Today: only on/off.
+- **Inline code in voice output** — single-backtick code is removed as markup by the stripper, the text is spoken. Unpleasant for long paths / URLs; the prompt convention already advises fences.
+- **Per-engine voice strictness** — some engines (e.g. Marvin as a deep-think worker) should possibly **ignore** voice mode, because their answers go to Arthur, not directly to the user. v1 ignores that — workers render no voice block.
+- **STT tolerance without TTS out** — if it turns out that solo STT (dictation without reading aloud) also needs tolerance: a separate `sttTolerance` toggle. Not today.
 
 ---
 
-## 13. Talk-Mode (Client, Web-UI)
+## 13. Talk mode (client, web UI)
 
-Talk-Mode ist der Freihand-Modus des Chat-Editors (📞-Button in `ChatComposer.vue`): der User spricht durchgehend, ohne Tastatur oder Maus. Er ist **rein client-seitig** — das Brain sieht davon nur das kombinierte `voiceMode`-Flag (§2). Kein Backend-Call, kein LLM in der Command-Erkennung.
+Talk mode is the hands-free mode of the chat editor (📞 button in `ChatComposer.vue`): the user speaks continuously, without keyboard or mouse. It is **purely client-side** — the brain sees of it only the combined `voiceMode` flag (§2). No backend call, no LLM in the command recognition.
 
-### 13.1 Zwei-Stufen-Pipeline
+### 13.1 Two-stage pipeline
 
-Talk-Mode verlässt sich **nicht** auf die STT-Silence-Detection als Satz-Ende-Signal — das ist unzuverlässig (der User macht mitten im Satz eine Denkpause). Stattdessen:
+Talk mode does **not** rely on STT silence detection as a sentence-end signal — that is unreliable (the user takes a thinking pause in the middle of a sentence). Instead:
 
-- **Stage 1 — Capture (Block-Modus):** Der Composer läuft in Multiline; jede finale STT-Phrase wird nur an den Buffer **angehängt**. Nichts wird bei einer Sprechpause automatisch gesendet. Der User sieht den wachsenden Prompt und committet explizit.
-- **Stage 2 — Analyze:** Jede Phrase wird gegen eine **status-gegatete Command-Tabelle** geprüft. Ein Treffer führt die Aktion aus; der Command-Text wird aus dem diktierten Inhalt gestrippt (Tail-Match, damit der Befehl auch am Satzende erkannt wird: *„…das war der Plan, Computer senden"*).
+- **Stage 1 — capture (block mode):** the composer runs in multiline; every final STT phrase is merely **appended** to the buffer. Nothing is sent automatically on a speech pause. The user sees the growing prompt and commits explicitly.
+- **Stage 2 — analyze:** every phrase is checked against a **status-gated command table**. A hit executes the action; the command text is stripped from the dictated content (tail match, so that the command is also recognized at the end of a sentence: *"…that was the plan, computer send"*).
 
-Ein späterer **Direct-Modus** (Silence-basierter Auto-Send) ist als zweiter Modus denkbar — v1 ist bewusst Block-only.
+A later **direct mode** (silence-based auto-send) is conceivable as a second mode — v1 is deliberately block-only.
 
-### 13.2 Status-Modell
+### 13.2 Status model
 
-| Status | Verhalten |
+| Status | Behavior |
 |---|---|
-| `OFF` | Talk-Mode aus. Mikrofon-Button diktiert (falls aktiv) ohne Command-Interpretation. |
-| `ACTIVE` | Sammelt Sprache; honoriert `send` / `clear` / `pause` / `end`. |
-| `PAUSED` | Mikro läuft weiter, aber Diktat wird **verworfen** und der Assistent bleibt stumm; honoriert nur `resume` / `clear` / `end`. Für Zwischengespräche im Raum oder Nachdenken. |
+| `OFF` | Talk mode off. The microphone button dictates (if active) without command interpretation. |
+| `ACTIVE` | Collects speech; honors `send` / `clear` / `pause` / `end`. |
+| `PAUSED` | The mic keeps running, but dictation is **discarded** and the assistant stays silent; honors only `resume` / `clear` / `end`. For side conversations in the room or thinking. |
 
-### 13.3 Sprachbefehle
+### 13.3 Voice commands
 
-Ein Befehl ist `<Auslöse-Name> <Wort>`, z.B. **„Computer senden"**. Default-Auslöser ist **„Computer"** (die Spracherkennung transkribiert das zuverlässig, im Gegensatz zu Engine-Namen wie „Arthur") plus „Vancetope".
+A command is `<trigger name> <word>`, e.g. **"Computer send"**. The default trigger is **"Computer"** (speech recognition transcribes this reliably, unlike engine names such as "Arthur") plus "Vancetope".
 
-| Aktion | Default-Wörter | erlaubt in |
+| Action | Default words | allowed in |
 |---|---|---|
 | `send` | senden, abschicken, send | ACTIVE |
 | `clear` | korrektur, verwerfen, correction, clear | ACTIVE, PAUSED |
 | `pause` | pause, stopp, stop | ACTIVE |
 | `resume` | weiter, fortsetzen, resume, continue | PAUSED |
-| `end` | ende, beenden, end | überall |
+| `end` | ende, beenden, end | everywhere |
 
-DE- und EN-Synonyme sind beide im Default, weil die STT-Sprache der Chat-Sprache folgt.
+DE and EN synonyms are both in the default, because the STT language follows the chat language.
 
-### 13.4 Konfiguration
+### 13.4 Configuration
 
-Die Command-Config ist eine profil-persistente Web-UI-Setting `webui.speech.talkCommands` (JSON, Cookie-backed wie die übrigen `webui.speech.*`-Prefs). Der Default ist gebündelt; ein Override merged pro Feld (Synonym-Listen ersetzen die Default-Liste ganz). Editiert wird das im **Profil → Sprache & Audio → Talk-Modus Sprachbefehle** (Auslöse-Namen, „Name erforderlich", Wörter pro Aktion). Malformed JSON fällt fail-safe auf den Default zurück, sodass eine kaputte Setting den Talk-Mode nie deaktiviert.
+The command config is a profile-persistent web UI setting `webui.speech.talkCommands` (JSON, cookie-backed like the other `webui.speech.*` prefs). The default is bundled; an override merges per field (synonym lists replace the default list completely). It is edited in **Profile → Speech & audio → Talk mode voice commands** (trigger names, "name required", words per action). Malformed JSON falls back fail-safe to the default, so that a broken setting never disables talk mode.
 
-Der `requireTriggerName`-Default ist **true**: ein nackt gesprochenes „senden" fließt als Text ein, nur „Computer senden" committet — Schutz gegen Fehlauslöser.
+The `requireTriggerName` default is **true**: a bare spoken "send" flows in as text, only "Computer send" commits — protection against false triggers.
 
-### 13.5 Weitere Regeln
+### 13.5 Further rules
 
-- **Idle-Timeout:** 120s ohne Mikro-Input *und* ohne Assistant-Output → Talk-Mode hart aus.
-- **Manuelles 🎤/🔊-Antippen** bei aktivem Talk-Mode → hart aus (User nimmt Kontrolle).
-- **Persistenz:** tab-scoped `sessionStorage`; überlebt einen Session-Wechsel (Composer-Remount), nicht den Tab-Neustart.
-- **voiceMode-Kopplung:** Talk-Mode an (ACTIVE oder PAUSED) ⇒ `voiceMode=true` (§2).
-- **Implementierung:** Status/Orchestrierung in `ChatComposer.vue`; die reine Matching-Logik (`matchTalkCommand`/`stripCommandTail`/`normalizeForMatch`) liegt seiteneffektfrei in `chat/talkCommands.ts` mit Unit-Tests.
+- **Idle timeout:** 120 s without mic input *and* without assistant output → talk mode hard off.
+- **Manually tapping 🎤/🔊** while talk mode is active → hard off (the user takes control).
+- **Persistence:** tab-scoped `sessionStorage`; survives a session switch (composer remount), not a tab restart.
+- **voiceMode coupling:** talk mode on (ACTIVE or PAUSED) ⇒ `voiceMode=true` (§2).
+- **Implementation:** status/orchestration in `ChatComposer.vue`; the pure matching logic (`matchTalkCommand`/`stripCommandTail`/`normalizeForMatch`) lies side-effect-free in `chat/talkCommands.ts` with unit tests.
 
 ---
 
 ## Status
 
-Spec ist Stand 2026-05-26 in Draft. Designentscheidungen:
+The spec is in draft as of 2026-05-26. Design decisions:
 
-- **Single Boolean** `voiceMode` — UI darf mehrere Schalter zeigen, Brain sieht einen.
-- **Speaker + Talk-Mode triggern**, Mikrofon-Solo nicht.
-- **Per-WS-Frame**, nicht Session-/Process-State.
-- **Letzte Message gewinnt** bei Multi-Drain.
-- **Pebble-Block am Ende** des Prompts wegen Anthropic-Cache.
-- **Kein neuer Action-Type** in v1 — Eddie nutzt `RELAY_INBOX`, Arthur nutzt `doc_write(kind="text", …)`-Fallback.
-- **Worker** (Ford/Vogon/Marvin/…) ignorieren das Flag in v1.
-- **Talk-Mode (§13)** ist client-seitig, Block-Modus (kein Silence-Auto-Send), deterministische Sprachbefehle `<Name> <Wort>` mit Default-Auslöser „Computer"; Direct-Modus ist v2.
+- **Single boolean** `voiceMode` — the UI may show several switches, the brain sees one.
+- **Speaker + talk mode trigger**, microphone solo does not.
+- **Per WS frame**, not session/process state.
+- **The last message wins** on multi-drain.
+- **Pebble block at the end** of the prompt because of the Anthropic cache.
+- **No new action type** in v1 — Eddie uses `RELAY_INBOX`, Arthur uses the `doc_write(kind="text", …)` fallback.
+- **Workers** (Ford/Vogon/Marvin/…) ignore the flag in v1.
+- **Talk mode (§13)** is client-side, block mode (no silence auto-send), deterministic voice commands `<name> <word>` with the default trigger "Computer"; direct mode is v2.

@@ -1,35 +1,35 @@
 # Vancetope — Light LLM Service
 
-> Zentraler Helper-Service für **Single-Shot-LLM-Calls** mit Recipe als Config-Profil. Kein Process-Spawn, kein Lane-Lock, kein eigener Chat-Audit-Trail. Wer einen schnellen LLM-Call braucht (Klassifikation, Title-Generierung, Discovery, Anti-Halluzinations-Check, Summary), nutzt diesen Service statt einer eigenen `ThinkEngine` zu schreiben oder `ChatModel` direkt zu wiren.
+> A central helper service for **single-shot LLM calls** with a recipe as a config profile. No process spawn, no lane lock, no chat audit trail of its own. Whoever needs a quick LLM call (classification, title generation, discovery, anti-hallucination check, summary) uses this service instead of writing a `ThinkEngine` of their own or wiring `ChatModel` directly.
 >
-> Das Recipe-System dient als **Konfigurations-Layer** (Modell-Alias, Pebble-Template, Schema-Retry-Budget, Fallback-Models) — exakt der gleiche Mechanismus den Engines heute schon nutzen. Tenants können einzelne Light-LLM-Use-Cases per Recipe-Override umkonfigurieren ohne Code-Eingriff.
+> The recipe system serves as the **configuration layer** (model alias, Pebble template, schema retry budget, fallback models) — exactly the same mechanism that engines already use today. Tenants can reconfigure individual light-LLM use cases via recipe override without code intervention.
 >
-> Siehe auch: [recipes](recipes.md) | [llm-resource-management](llm-resource-management.md) | [jeltz-engine](jeltz-engine.md) | [how-do-i](how-do-i.md)
+> See also: [recipes](recipes.md) | [llm-resource-management](llm-resource-management.md) | [jeltz-engine](jeltz-engine.md) | [how-do-i](how-do-i.md)
 
 ---
 
-## 1. Zweck & Abgrenzung
+## 1. Purpose & distinction
 
-**Problem.** Mehrere Use-Cases brauchen einen Single-Shot-LLM-Call mit tenant-konfigurierbarer Modellwahl, Pebble-templated Prompt und optionaler JSON-Schema-Validierung:
+**Problem.** Several use cases need a single-shot LLM call with tenant-configurable model choice, a Pebble-templated prompt and optional JSON schema validation:
 
-- Discovery (`how_do_i` — Source-Catalog matching, siehe [how-do-i](how-do-i.md))
-- Title-Generation für Sessions
-- Intent-Classification für Routing
-- Inbox-Summary-Generation
-- Anti-Halluzinations-Cross-Check
-- Künftig: Pseudonymisierung, Keyword-Extraktion, Sentiment-Check
+- Discovery (`how_do_i` — source catalog matching, see [how-do-i](how-do-i.md))
+- Title generation for sessions
+- Intent classification for routing
+- Inbox summary generation
+- Anti-hallucination cross-check
+- In future: pseudonymization, keyword extraction, sentiment check
 
-Jeder dieser Calls als eigene Mini-`ThinkEngine` zu bauen ist teurer Overkill: Spawn-Lifecycle, Chat-History-Schreibe, Lane-Lock, Process-Event-Routing. Die meisten Use-Cases brauchen nichts davon — nur den LLM-Call selbst.
+Building each of these calls as a mini `ThinkEngine` of its own is expensive overkill: spawn lifecycle, chat history writing, lane lock, process event routing. Most use cases need none of it — only the LLM call itself.
 
-`JeltzEngine` macht intern genau das, was wir hier wollen — aber als gespawnte Engine, weil sie als User-Facing Worker gedacht war. Wir brauchen das gleiche Pattern als **nicht-spawn** Service-API.
+`JeltzEngine` internally does exactly what we want here — but as a spawned engine, because it was intended as a user-facing worker. We need the same pattern as a **non-spawn** service API.
 
-**Lösung.** Ein `@Service`-Bean, der das Pattern *"Recipe als Config-Profil → ChatModel.chat → Schema-Loop"* zentral kapselt. Erster Konsument: `DiscoveryService`. Weitere Use-Cases können später ergänzen, ohne dass das Pattern dupliziert wird.
+**Solution.** A `@Service` bean that centrally encapsulates the pattern *"recipe as config profile → ChatModel.chat → schema loop"*. First consumer: `DiscoveryService`. Further use cases can add later without duplicating the pattern.
 
-**Was es nicht ist:**
+**What it is not:**
 
-- Kein Ersatz für `ThinkEngine` — wo User-Facing Worker mit Lifecycle/Audit/Chat-History gebraucht werden, bleiben Engines.
-- Kein Streaming — `LightLlmService` ist synchron, gibt das Endresultat zurück. Streaming-Use-Cases (Chat-Replies) gehen über Engines.
-- Kein Tool-Use-Loop — der LLM darf in diesem Call keine Tools aufrufen. Ein-Eingabe-Eine-Ausgabe-Modell.
+- No replacement for `ThinkEngine` — where user-facing workers with lifecycle/audit/chat history are needed, engines remain.
+- No streaming — `LightLlmService` is synchronous, returns the final result. Streaming use cases (chat replies) go via engines.
+- No tool-use loop — the LLM may not call tools in this call. A one-input-one-output model.
 
 ---
 
@@ -54,9 +54,9 @@ public interface LightLlmService {
     LightLlmTextAnswer callWithUsage(LightLlmRequest req);
 
     /**
-     * Wie callForJson, zusätzlich mit der Identität des Modells, das
-     * geantwortet hat — als `<providerInstance>:<modelName>`, also in
-     * derselben Form wie `modelAlias` im Usage-Ledger.
+     * Like callForJson, additionally with the identity of the model that
+     * answered — as `<providerInstance>:<modelName>`, i.e. in
+     * the same form as `modelAlias` in the usage ledger.
      */
     LightLlmJsonAnswer callForJsonWithModel(LightLlmRequest req);
 }
@@ -87,56 +87,56 @@ public class SchemaValidationException extends LightLlmException {
 public class LightLlmException extends RuntimeException { … }
 ```
 
-**Convention:** `recipeName` MUSS ein Recipe sein, das als *internes Config-Profil* markiert ist (Frontmatter `internal: true` oder Tag). Der Standard-Recipe-Selector (für `DELEGATE`-Pfad) ignoriert diese Recipes; sie sind nur per Service-API zugreifbar.
+**Convention:** `recipeName` MUST be a recipe that is marked as an *internal config profile* (front matter `internal: true` or tag). The standard recipe selector (for the `DELEGATE` path) ignores these recipes; they are accessible only via the service API.
 
-### 2a. Skill-Komposition (`skills`)
+### 2a. Skill composition (`skills`)
 
-Ein Single-Shot-Call hat **keinen Tool-Loop** — `skill_activate`-Advertising und Auto-Trigger
-sind dort sinnlos, das Modell kann nichts aktivieren. Was ein Caller (z.B. Benjys Controller-Stages,
-[benjy-engine](benjy-engine.md) §4) stattdessen braucht, ist **Komposition**: die Bodies und INLINE-Reference-Docs
-konfigurierter Skills wandern direkt in den System-Prompt, hinter den gerenderten `promptPrefix`.
+A single-shot call has **no tool loop** — `skill_activate` advertising and auto-trigger
+are pointless there, the model can activate nothing. What a caller (e.g. Benjy's controller stages,
+[benjy-engine](benjy-engine.md) §4) needs instead is **composition**: the bodies and INLINE reference docs
+of configured skills move directly into the system prompt, behind the rendered `promptPrefix`.
 
-- `skills`: Skill-Namen, per `SkillResolver`-Cascade aufgelöst (`userId` öffnet die USER-Stufe;
-null wie überall bei System-Calls). Der **Aktivierungs-Modus** ([skills](skills.md) §4g) spielt keine Rolle — die
-Selektion ist eine bewusste Caller-Entscheidung wie `defaultActiveSkills`, kein Aktivierungspfad.
-- **Fail-fast, nie still:** ein Skill, der im Scope nicht auflöst, disabled ist, `ON_DEMAND`-Reference-Docs deklariert
-(es gibt kein `manual_read` im Single-Shot) oder nur `tools:`/`manualPaths:`/`activate:` trägt (wirken dort nicht),
-schlägt den Call mit klarer Meldung fehl (`LightLlmException`). Die Validierung lebt in
-`SingleShotSkillComposer` — dieselbe Prüfung führt Benjy beim Prozess-Start aus, damit ein kaputtes
-Recipe den Lauf BLOCKED parkt, bevor der erste Controller-Call Geld verbrennt.
-- `tools:`/`manualPaths:`/`activate:`/`deactivate:`/`run:` sind dokumentierte No-Ops — der Single-Shot hat weder
-Tool-Loop noch Lane.
-- `args`-Binding entfällt: kein Aktivierungspfad mit Argumenten; Compose-Zeit ist der Call.
+- `skills`: skill names, resolved via the `SkillResolver` cascade (`userId` opens the USER level;
+  null as everywhere for system calls). The **activation mode** ([skills](skills.md) §4g) plays no role — the
+  selection is a deliberate caller decision like `defaultActiveSkills`, no activation path.
+- **Fail fast, never silent:** a skill that does not resolve in the scope, is disabled, declares `ON_DEMAND` reference docs
+  (there is no `manual_read` in single-shot) or carries only `tools:`/`manualPaths:`/`activate:` (they have no effect there),
+  fails the call with a clear message (`LightLlmException`). The validation lives in
+  `SingleShotSkillComposer` — Benjy runs the same check at process start, so that a broken
+  recipe parks the run BLOCKED before the first controller call burns money.
+- `tools:`/`manualPaths:`/`activate:`/`deactivate:`/`run:` are documented no-ops — the single-shot has neither
+  tool loop nor lane.
+- `args` binding is dropped: no activation path with arguments; compose time is the call.
 
 ---
 
-## 3. Recipe als Config-Profil
+## 3. Recipe as config profile
 
-Der `LightLlmService` liest folgende Felder aus dem Recipe:
+The `LightLlmService` reads the following fields from the recipe:
 
-| Recipe-Feld | Bedeutung im Light-LLM-Pfad |
+| Recipe field | Meaning in the light-LLM path |
 |---|---|
-| `params.model` | Modell-Alias (z.B. `default:fast`, `default:analyze`) |
-| `params.fallbackModels` | Resilient-Layer-Fallback-Liste |
-| `params.maxAttempts` | Schema-Retry-Budget (Default 3) |
-| `params.temperature`, `topP`, `topK` | Standard-LLM-Parameter (durchgereicht an `ChatModel`) |
-| `promptPrefix` | Pebble-Template → wird mit `pebbleVars` und Standard-Render-Kontext gerendert; bildet die **System-Message** |
-| `engine` | **dokumentarisch** — wird nicht zum Spawn verwendet (sollte `jeltz` oder `light-llm` lauten als Konvention) |
-| `internal` *(neu)* | Frontmatter-Marker `true` — der Recipe-Selector überspringt diese Recipes |
-| `allowedTools`, `manualPaths` | **ignoriert** — Light-LLM-Calls haben kein Tool-Use, keine Manual-Loads |
+| `params.model` | Model alias (e.g. `default:fast`, `default:analyze`) |
+| `params.fallbackModels` | Resilient layer fallback list |
+| `params.maxAttempts` | Schema retry budget (default 3) |
+| `params.temperature`, `topP`, `topK` | Standard LLM parameters (passed through to `ChatModel`) |
+| `promptPrefix` | Pebble template → rendered with `pebbleVars` and the standard render context; forms the **system message** |
+| `engine` | **documentary** — not used for a spawn (should be `jeltz` or `light-llm` by convention) |
+| `internal` *(new)* | Front matter marker `true` — the recipe selector skips these recipes |
+| `allowedTools`, `manualPaths` | **ignored** — light-LLM calls have no tool use, no manual loads |
 
-**Was nicht gelesen wird:** alle Engine-Lifecycle-Felder (Validators, Action-Schemas, Plan-Mode-Hinweise) — Light-LLM ist Single-Shot ohne Engine-Verhalten.
+**What is not read:** all engine lifecycle fields (validators, action schemas, plan mode hints) — light LLM is single-shot without engine behavior.
 
 ---
 
-## 4. Pebble-Rendering
+## 4. Pebble rendering
 
-Der `promptPrefix` des Recipes ist ein Pebble-Template. Beim Render bekommt es:
+The `promptPrefix` of the recipe is a Pebble template. On render it gets:
 
-- Alle Standard-Variablen (`tier`, `model`, `provider`, `mode`, `lang`, `params` — siehe [recipes §5](recipes.md#5)).
-- Plus die `pebbleVars` aus dem `LightLlmRequest`.
+- All standard variables (`tier`, `model`, `provider`, `mode`, `lang`, `params` — see [recipes §5](recipes.md#5)).
+- Plus the `pebbleVars` from the `LightLlmRequest`.
 
-Beispiel (Discovery):
+Example (discovery):
 
 ```yaml
 promptPrefix: |
@@ -151,15 +151,15 @@ promptPrefix: |
   Respond with one of these JSON shapes: …
 ```
 
-Wenn der Caller `pebbleVars=Map.of("sources", catalogMarkdown, "intent", intentString)` mitgibt, sind beide Variablen verfügbar.
+If the caller passes `pebbleVars=Map.of("sources", catalogMarkdown, "intent", intentString)`, both variables are available.
 
-**Conflict-Verhalten:** Caller-Vars überschreiben Standard-Vars wenn gleicher Key. Defensive Konvention: Custom-Vars in einem Namespace (z.B. `vars.sources` statt `sources`) wenn Kollisionsrisiko besteht.
+**Conflict behavior:** caller vars override standard vars on the same key. Defensive convention: custom vars in a namespace (e.g. `vars.sources` instead of `sources`) if there is a collision risk.
 
 ---
 
-## 5. Schema-Validation-Loop
+## 5. Schema validation loop
 
-Für `callForJson(...)`:
+For `callForJson(...)`:
 
 ```
 attempt = 1
@@ -178,176 +178,176 @@ if attempt > maxAttempts:
   throw SchemaValidationException(attempts, lastInvalid, lastError)
 ```
 
-**Default `maxAttempts`:** 3. Aus `recipe.params.maxAttempts` oder `LightLlmRequest.maxAttempts` overridable.
+**Default `maxAttempts`:** 3. Overridable from `recipe.params.maxAttempts` or `LightLlmRequest.maxAttempts`.
 
-**JSON-Extraction:** der LLM schreibt manchmal Markdown-Code-Fences oder Prosa drum herum. Wir extrahieren den ersten validen JSON-Objekt-Block — gleicher `extractJson`-Heuristik wie in `JeltzEngine.extractJson`.
+**JSON extraction:** the LLM sometimes writes markdown code fences or prose around it. We extract the first valid JSON object block — the same `extractJson` heuristic as in `JeltzEngine.extractJson`.
 
-**Correction-Message-Append:** wird als zusätzliche `AiMessage` + `UserMessage("Schema validation failed: ...")` an die `messages`-Liste angehängt, sodass der LLM sieht was er beim ersten Mal falsch hatte. Identisches Pattern wie Jeltz.
+**Correction message append:** is appended as an additional `AiMessage` + `UserMessage("Schema validation failed: ...")` to the `messages` list, so that the LLM sees what it got wrong the first time. Identical pattern to Jeltz.
 
-**Schema-Format:** `Map<String,Object>` im JSON-Schema-light-Dialekt (siehe `JsonSchemaLight.java`). Unterstützt: `object`, `array`, `string`, `boolean`, `integer`, `number`, `enum`, `required`, `properties`, `items`. Kein full-JSON-Schema-Support (kein `oneOf`, `allOf`, …) — bewusst minimal.
-
----
-
-## 6. Resilient-Layer & Fallback-Models
-
-Ein Light-Call laeuft synchron (`AiChat.chatModel()`), und der Sync-Pfad
-hatte lange **weder Retry noch Kette** — `ResilientStreamingChatModel`
-haengt nur am Streaming-Zweig. Ein einzelner 429 kam damit ungefiltert
-bei Discovery, Follow-Up und jedem anderen Light-Konsumenten an, und die
-vom Tenant konfigurierten `fallbackModels` wurden nie erreicht.
-
-Seit `ResilientChatModel` gilt fuer synchrone Calls dasselbe wie fuer
-Engines: dieselbe `RetryPolicy`, dieselbe Empty-Response-Regel, dieselbe
-`finish=LENGTH`-Ausnahme, dieselbe Ketten-Semantik (innen die Versuche
-pro Modell, aussen der Vorrueck-Schritt zwischen Modellen). Ein Sync-Call
-ist dabei **atomar** — es gibt keinen halb ausgelieferten Output —, ein
-Retry ist hier also uneingeschraenkt sicher, anders als beim Streaming.
-
-**Deadline.** `AiChatOptions.syncCallDeadline` begrenzt, wie lange der
-Layer **weiterprobiert** (ein laufender Request gehoert dem HTTP-Timeout).
-Fuer Engine-Turns bleibt sie leer; `LightLlmService` setzt 90 Sekunden,
-weil Light-Konsumenten typisch hinter einer synchronen HTTP-Anfrage
-sitzen, deren Aufrufer laengst aufgegeben hat, bevor die Default-Leiter
-(5 Versuche, 5/10/20/40s) durch ist.
-
-**Welches Modell geantwortet hat**, weiss danach nur noch dieser Layer —
-nach einem Fallback ist es nicht das angefragte. Er meldet es ueber
-`AiChatOptions.syncAnsweredBy`; `callForJsonWithModel` reicht es als
-`LightLlmJsonAnswer.model` durch.
-
-Davon unberuehrt: Pro-Call-Client (kein shared session state), gleicher
-Anthropic-Prompt-Cache-Layer.
+**Schema format:** `Map<String,Object>` in the JSON-schema-light dialect (see `JsonSchemaLight.java`). Supports: `object`, `array`, `string`, `boolean`, `integer`, `number`, `enum`, `required`, `properties`, `items`. No full JSON schema support (no `oneOf`, `allOf`, …) — deliberately minimal.
 
 ---
 
-## 7. Metrics & Audit
+## 6. Resilient layer & fallback models
 
-**Metrics** (Micrometer, Tags low-cardinality):
+A light call runs synchronously (`AiChat.chatModel()`), and the sync path
+had for a long time **neither retry nor chain** — `ResilientStreamingChatModel`
+hangs only on the streaming branch. A single 429 thus arrived unfiltered
+at discovery, follow-up and every other light consumer, and the
+`fallbackModels` configured by the tenant were never reached.
 
-| Metric | Tags | Was |
+Since `ResilientChatModel` the same applies to synchronous calls as to
+engines: the same `RetryPolicy`, the same empty-response rule, the same
+`finish=LENGTH` exception, the same chain semantics (inside the attempts
+per model, outside the advance step between models). A sync call
+is **atomic** here — there is no half-delivered output —, so a
+retry is unrestrictedly safe here, unlike with streaming.
+
+**Deadline.** `AiChatOptions.syncCallDeadline` limits how long the layer
+**keeps trying** (a running request belongs to the HTTP timeout).
+For engine turns it stays empty; `LightLlmService` sets 90 seconds,
+because light consumers typically sit behind a synchronous HTTP request
+whose caller has long given up before the default ladder
+(5 attempts, 5/10/20/40s) is through.
+
+**Which model answered** is known afterwards only by this layer —
+after a fallback it is not the requested one. It reports it via
+`AiChatOptions.syncAnsweredBy`; `callForJsonWithModel` passes it through as
+`LightLlmJsonAnswer.model`.
+
+Unaffected by this: per-call client (no shared session state), the same
+Anthropic prompt cache layer.
+
+---
+
+## 7. Metrics & audit
+
+**Metrics** (Micrometer, tags low-cardinality):
+
+| Metric | Tags | What |
 |---|---|---|
-| `vance.lightllm.calls` | `recipe`, `outcome` (`success`, `schema_failed`, `llm_error`) | Counter aller Light-LLM-Aufrufe |
-| `vance.lightllm.attempts` | `recipe` | DistributionSummary über Anzahl Attempts pro Call |
+| `vance.lightllm.calls` | `recipe`, `outcome` (`success`, `schema_failed`, `llm_error`) | Counter of all light-LLM calls |
+| `vance.lightllm.attempts` | `recipe` | DistributionSummary over the number of attempts per call |
 | `vance.lightllm.duration` | `recipe`, `outcome` | Timer |
 
-**Audit:** standardmäßig kein eigener Chat-History-Eintrag (das ist der Punkt — kein Process-Spawn, kein eigener Lane). Bei Bedarf können einzelne Use-Cases (Discovery z.B.) das Result in ein eigenes Audit-Document schreiben — das ist Caller-Verantwortung, nicht des Service.
+**Audit:** by default no chat history entry of its own (that is the point — no process spawn, no lane of its own). If needed, individual use cases (discovery e.g.) can write the result into an audit document of their own — that is the caller's responsibility, not the service's.
 
 ---
 
 ## 8. Settings
 
-Alle unter `lightllm.*`, Cascade Project → Tenant → Default:
+All under `lightllm.*`, cascade project → tenant → default:
 
-| Key | Typ | Default | Status | Bedeutung |
+| Key | Type | Default | Status | Meaning |
 |---|---|---|---|---|
-| `lightllm.enabled` | bool | true | v1 | Master-Switch |
-| `lightllm.maxAttempts.default` | int | 3 | v1 | Schema-Retry-Default wenn weder Recipe noch Request override |
-| `lightllm.timeoutSeconds` | int | 30 | v2 | Per-Call-Timeout (vor Provider-Layer-Timeouts). Aktuell nicht implementiert — langchain4j hat keinen direkten Timeout-Hook; Provider-eigene Timeouts greifen. |
+| `lightllm.enabled` | bool | true | v1 | Master switch |
+| `lightllm.maxAttempts.default` | int | 3 | v1 | Schema retry default if neither recipe nor request overrides |
+| `lightllm.timeoutSeconds` | int | 30 | v2 | Per-call timeout (before provider-layer timeouts). Currently not implemented — langchain4j has no direct timeout hook; provider timeouts apply. |
 
-Per-Use-Case-Settings (z.B. `discovery.recipe`) leben in den jeweiligen Konsumenten-Specs.
+Per-use-case settings (e.g. `discovery.recipe`) live in the respective consumer specs.
 
 ---
 
-## 9. Failure-Modes
+## 9. Failure modes
 
-| Situation | Verhalten |
+| Situation | Behavior |
 |---|---|
-| `recipeName` unbekannt | `LightLlmException("recipe not found: …")` |
-| `recipeName` nicht als `internal: true` markiert | `LightLlmException("recipe is not an internal config profile")` — verhindert versehentlichen Aufruf eines Spawn-Recipes |
-| `userPrompt` leer | `LightLlmException("userPrompt required")` |
-| `ctx.tenantId` fehlt | `LightLlmException("tenant scope required")` |
-| Pebble-Render-Error (Syntax-Fehler im Template) | `LightLlmException` mit Template-Position |
-| `skills`-Eintrag löst nicht auf / disabled / ON_DEMAND-Docs / nichts Komponierbares | `LightLlmException` mit Skill-Name und Grund (§2a — fail-fast, nie still) |
-| Primary-Model error → Fallbacks erfolgreich | success, geloggt `vance.llm.calls{outcome=fallback}` |
-| Primary + alle Fallbacks fehlgeschlagen | `LightLlmException("LLM call failed: …")` |
-| Schema-Loop scheitert nach `maxAttempts` | `SchemaValidationException(attempts, lastInvalidValue, lastError)` |
+| `recipeName` unknown | `LightLlmException("recipe not found: …")` |
+| `recipeName` not marked as `internal: true` | `LightLlmException("recipe is not an internal config profile")` — prevents an accidental call of a spawn recipe |
+| `userPrompt` empty | `LightLlmException("userPrompt required")` |
+| `ctx.tenantId` missing | `LightLlmException("tenant scope required")` |
+| Pebble render error (syntax error in the template) | `LightLlmException` with template position |
+| `skills` entry does not resolve / disabled / ON_DEMAND docs / nothing composable | `LightLlmException` with skill name and reason (§2a — fail fast, never silent) |
+| Primary model error → fallbacks succeed | success, logged `vance.llm.calls{outcome=fallback}` |
+| Primary + all fallbacks failed | `LightLlmException("LLM call failed: …")` |
+| Schema loop fails after `maxAttempts` | `SchemaValidationException(attempts, lastInvalidValue, lastError)` |
 
 ---
 
-## 10. Beziehung zu ThinkEngines
+## 10. Relation to ThinkEngines
 
-`LightLlmService` und `ThinkEngine` sind **orthogonal**:
+`LightLlmService` and `ThinkEngine` are **orthogonal**:
 
-| Eigenschaft | LightLlmService | ThinkEngine |
+| Property | LightLlmService | ThinkEngine |
 |---|---|---|
-| Lifecycle | none — Service-Call | Spawn → Lane → Status-Übergänge → Termination |
-| Chat-History | keine | eigene Mongo-Doc-Spur |
-| Tool-Use | nein | ja |
-| Multi-Turn | nein | ja |
-| Audit-Trail | optional via Caller | obligatorisch via Process |
-| Use-Case | Klassifikation, Discovery, Title-Gen, … | User-Facing Chat, Worker, Plan-Execution |
+| Lifecycle | none — service call | spawn → lane → status transitions → termination |
+| Chat history | none | own Mongo doc trail |
+| Tool use | no | yes |
+| Multi-turn | no | yes |
+| Audit trail | optional via caller | mandatory via process |
+| Use case | classification, discovery, title gen, … | user-facing chat, worker, plan execution |
 
-**Langfristig (nicht v1):** Jeltz, Hactar-Framing/Drafting, Zaphod-Synthese könnten ihre internen Schema-Loops auf `LightLlmService` konsolidieren — der Spawn-Wrapper bleibt für Audit-Trail-Use-Cases. Migration **erst** wenn `LightLlmService` in Produktion stabil ist.
+**In the long run (not v1):** Jeltz, Hactar framing/drafting, Zaphod synthesis could consolidate their internal schema loops onto `LightLlmService` — the spawn wrapper stays for audit-trail use cases. Migration **only** once `LightLlmService` is stable in production.
 
 ---
 
-## 11. Phased Rollout
+## 11. Phased rollout
 
-| Phase | Ergebnis | Status |
+| Phase | Result | Status |
 |---|---|---|
-| **L1** | `LightLlmService` interface + impl + `LightLlmRequest` + Exceptions. Pebble-Render via existierendem `PromptTemplateRenderer`. Schema-Loop adaptiert aus `JeltzEngine.extractJson` + `JsonSchemaLight.validate`. Recipe-`internal: true`-Marker. | erledigt 2026-05-26 |
-| **L2** | Unit-Tests: Mock-ChatModel, Schema-Validation-Cases (valid/invalid/markdown-wrapped), Provider-Error-Pfad | erledigt — 18 Tests grün |
-| **L3** | Metrics (`vance.lightllm.calls`/`attempts`/`duration`) + Master-Switch-Setting + Spring-Configuration | erledigt |
-| **L4** | Erster Konsument: `DiscoveryService` (siehe [how-do-i](how-do-i.md)) | erledigt — Discovery läuft auf LightLlm |
-| **L5** *(v2)* | `lightllm.timeoutSeconds` durch HttpClient-Wrapper umsetzen | offen, niedrige Priorität |
+| **L1** | `LightLlmService` interface + impl + `LightLlmRequest` + exceptions. Pebble render via the existing `PromptTemplateRenderer`. Schema loop adapted from `JeltzEngine.extractJson` + `JsonSchemaLight.validate`. Recipe `internal: true` marker. | done 2026-05-26 |
+| **L2** | Unit tests: mock ChatModel, schema validation cases (valid/invalid/markdown-wrapped), provider error path | done — 18 tests green |
+| **L3** | Metrics (`vance.lightllm.calls`/`attempts`/`duration`) + master switch setting + Spring configuration | done |
+| **L4** | First consumer: `DiscoveryService` (see [how-do-i](how-do-i.md)) | done — discovery runs on LightLlm |
+| **L5** *(v2)* | Implement `lightllm.timeoutSeconds` via an HttpClient wrapper | open, low priority |
 
-Nach L1–L4 ist der Service produktiv und Discovery läuft darauf. Weitere Konsumenten (Title-Generation, Intent-Classification, …) folgen on-demand.
+After L1–L4 the service is productive and discovery runs on it. Further consumers (title generation, intent classification, …) follow on demand.
 
 ---
 
-## Generische REST-Route (`web: true`)
+## Generic REST route (`web: true`)
 
-`POST /brain/{tenant}/light-llm/{project}` mit `{ recipe, prompt, vars? }` →
-`{ recipe, text }`. Der Gegenpol zu zweckgebundenen Routen wie `/follow-up`:
-hier benennt **der Aufrufer** das Recipe.
+`POST /brain/{tenant}/light-llm/{project}` with `{ recipe, prompt, vars? }` →
+`{ recipe, text }`. The counterpole to purpose-bound routes such as `/follow-up`:
+here **the caller** names the recipe.
 
-**Zwei Gates, die verschiedene Fragen beantworten.** `internal: true` erzwingt
-der Service (Config-Profil, kein spawnbarer Worker) — ohne das könnte ein
-Aufrufer ein volles Worker-Recipe als One-Shot-Prompt fahren. `web: true`
-erzwingt die Route: ist dieses Recipe überhaupt dafür gedacht, aus einem Browser
-getriggert zu werden? Das weiß nur, wer das Recipe geschrieben hat, und der
-Default ist nein.
+**Two gates that answer different questions.** `internal: true` is enforced by
+the service (config profile, no spawnable worker) — without it a
+caller could run a full worker recipe as a one-shot prompt. `web: true` is
+enforced by the route: is this recipe meant at all to be
+triggered from a browser? Only whoever wrote the recipe knows that, and the
+default is no.
 
-**Warum das Flag am Recipe hängt und nicht am Aufrufer.** Der naheliegende
-Entwurf war eine per-App-Erlaubnis — aber eine Custom-App *ist* ein Web-Client,
-und jeder Web-Client erreicht dieselbe Route mit derselben Session. Ein
-per-App-Flag wäre eine Fiktion, die sich wie eine Grenze liest. Entscheidbar ist
-nur, welche Recipes exponiert sein sollen, und diese Entscheidung gehört in das
-Dokument, in dem Modell, Template und Retry-Budget schon stehen.
+**Why the flag hangs on the recipe and not on the caller.** The obvious
+design was a per-app permission — but a custom app *is* a web client,
+and every web client reaches the same route with the same session. A
+per-app flag would be a fiction that reads like a boundary. What is decidable
+is only which recipes should be exposed, and this decision belongs in the
+document in which model, template and retry budget already stand.
 
-Autorisierung ist `Project READ`, wie bei `/follow-up`. Was das kauft und was
-nicht: es hält Fremde draußen, es misst niemanden. Die Kostenkontrolle **ist**
-das Recipe — es fixiert Modell, Prompt-Template und Versuchsbudget. Ein
-per-Aufrufer-Ratenlimit gibt es hier bewusst noch nicht; das gehörte neben die
-übrige Quota-Maschinerie, nicht in diesen Controller.
+Authorization is `Project READ`, as with `/follow-up`. What that buys and what
+not: it keeps strangers out, it measures nobody. The cost control **is**
+the recipe — it fixes model, prompt template and attempt budget. A
+per-caller rate limit deliberately does not exist here yet; that would belong next to the
+rest of the quota machinery, not in this controller.
 
-Fehlerbilder, absichtlich unterschiedlich: unbekannter Name `404`, defektes
-Recipe-Dokument `422` (der Fix liegt im Dokument, nicht im Aufruf), fehlende
-Web-Freigabe `403` mit der fehlenden Zeile in der Meldung, Service-Ablehnung
-(inkl. `internal`) `422`.
+Error pictures, deliberately different: unknown name `404`, broken
+recipe document `422` (the fix lies in the document, not in the call), missing
+web approval `403` with the missing line in the message, service refusal
+(including `internal`) `422`.
 
-Erster Konsument: eine Bistromath-App über `vance.rest`, mit `light-llm` in
-ihrem `custom.rest`. Siehe `_vance/manuals/bistromath/rest.md`.
+First consumer: a Bistromath app via `vance.rest`, with `light-llm` in
+its `custom.rest`. See `_vance/manuals/bistromath/rest.md`.
 
-**Schwester-Route, gleiches Flag.** `POST /brain/{tenant}/processes/{project}`
-startet einen **Worker** aus dem Web und honoriert dasselbe `web: true`. Ein
-zweites Flag wäre nötig gewesen, wenn die Fälle kollidieren könnten — sie
-können es nicht: ein Config-Profil ist `internal: true` und hier abgelehnt (mit
-Verweis auf `/light-llm`), ein spawnbares Recipe ist `internal: false` und dort
-abgelehnt. Ein Flag, eine Bedeutung („ein Web-Client darf dieses Recipe
-triggern"), das *Wie* folgt aus `internal`. Autorisierung dort `Project WRITE`
-statt `READ` — es startet Arbeit. Der Spawn-Kern selbst
-(`ProcessSpawnService`: Recipe auflösen → Prozess anlegen → Engine **auf der
-Prozess-Lane** starten) ist aus dem WS-Handler herausgezogen und wird von beiden
-Aufrufern geteilt; eine zweite Kopie der Lane-Invariante wäre eine zweite
-Gelegenheit, sie zu verletzen.
+**Sister route, same flag.** `POST /brain/{tenant}/processes/{project}`
+starts a **worker** from the web and honors the same `web: true`. A
+second flag would have been necessary if the cases could collide — they
+cannot: a config profile is `internal: true` and rejected here (with
+a pointer to `/light-llm`), a spawnable recipe is `internal: false` and
+rejected there. One flag, one meaning ("a web client may trigger this recipe"), the
+*how* follows from `internal`. Authorization there `Project WRITE`
+instead of `READ` — it starts work. The spawn core itself
+(`ProcessSpawnService`: resolve recipe → create process → start engine **on the
+process lane**) has been pulled out of the WS handler and is shared by both
+callers; a second copy of the lane invariant would be a second
+opportunity to violate it.
 
 ## Status
 
-Spec ist Stand 2026-05-26 in Draft. Designentscheidungen:
+The spec is in draft as of 2026-05-26. Design decisions:
 
-- **Single-Shot, kein Tool-Use, kein Streaming** — bewusst minimaler Scope.
-- **Recipe als Config-Profil, nicht als Spawn-Vehikel** — neuer Frontmatter-Marker `internal: true` verhindert versehentlichen Spawn.
-- **Schema-Loop identisch zu `JeltzEngine`** — keine zweite Validations-Implementation.
-- **Resilient-Layer + Prompt-Caching kostenlos mitnutzen** — kein Sonderpfad.
-- **Engines bleiben getrennt** — Migration erst wenn LightLlmService stabil ist.
+- **Single-shot, no tool use, no streaming** — deliberately minimal scope.
+- **Recipe as config profile, not as a spawn vehicle** — a new front matter marker `internal: true` prevents an accidental spawn.
+- **Schema loop identical to `JeltzEngine`** — no second validation implementation.
+- **Use the resilient layer + prompt caching for free** — no special path.
+- **Engines stay separate** — migration only once LightLlmService is stable.

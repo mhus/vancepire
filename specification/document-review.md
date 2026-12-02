@@ -1,202 +1,202 @@
 # Vancetope — Document Review
 
-> Wer hat den Inhalt eines Dokuments zuletzt geschrieben, und hat ein Mensch ihn seither geprüft? Jedes Dokument trägt einen `reviewState`, den der `DocumentService` bei jedem inhaltlichen Write zentral setzt — unabhängig davon, ob irgendjemand einen Freigabeprozess eingeschaltet hat. Die Tatsache selbst wird immer festgehalten und angezeigt; nur die Herausgabe nicht freigegebener Dokumente hängt an einem Setting.
+> Who wrote the content of a document last, and has a human checked it since? Every document carries a `reviewState` that the `DocumentService` sets centrally on every content write — regardless of whether anybody has switched on an approval process. The fact itself is always recorded and displayed; only the release of unapproved documents hangs on a setting.
 >
-> Siehe auch: [document-lock](document-lock.md) | [document-versioning](document-versioning.md) | [documents-channel](documents-channel.md) | [web-ui](web-ui.md) | corporate-design
+> See also: [document-lock](document-lock.md) | [document-versioning](document-versioning.md) | [documents-channel](documents-channel.md) | [web-ui](web-ui.md) | corporate-design
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Dokumente werden von Menschen und von AI geschrieben. Bevor ein Dokument nach außen geht (an einen Kunden, in ein Fremdsystem), will man wissen, ob nach der letzten AI-Änderung ein Mensch daraufgeschaut hat. Dieses Konzept beantwortet genau diese Frage — und nur sie. Es ist **keine** Zugriffssperre (dafür: [document-lock](document-lock.md)) und **kein** Lifecycle (dafür: `DocumentStatus` `ACTIVE`/`ARCHIVED`).
+Documents are written by humans and by AI. Before a document goes outward (to a customer, into a foreign system), one wants to know whether a human has looked at it after the last AI change. This concept answers exactly this question — and only it. It is **not** an access lock (for that: [document-lock](document-lock.md)) and **no** lifecycle (for that: `DocumentStatus` `ACTIVE`/`ARCHIVED`).
 
-Der Zustand wird **immer** geschrieben. Damit lässt sich ein Freigabeprozess jederzeit einschalten, ohne dass die Historie fehlt.
+The state is **always** written. Thus an approval process can be switched on at any time without the history being missing.
 
-## 2. Datenmodell
+## 2. Data model
 
-`ReviewState` (Enum in `vance-api`, `@GenerateTypeScript("documents")`), am `DocumentDocument.reviewState`:
+`ReviewState` (enum in `vance-api`, `@GenerateTypeScript("documents")`), on `DocumentDocument.reviewState`:
 
-| Wert | Bedeutung |
+| Value | Meaning |
 |---|---|
-| `UNKNOWN` | Herkunft nicht bekannt: Altbestand, Fremdquellen (Mounts), Kit-Inhalt. Weder als menschlich noch als AI behauptet. |
-| `HUMAN` | Von einem Menschen geschrieben, seither nie von einer AI angefasst. |
-| `AI_EDITED` | Zuletzt von einer AI angefasst; kein Mensch hat seither freigegeben. |
-| `REVIEW_REQUESTED` | Freigabe angefordert. |
-| `APPROVED` | Ein Mensch hat genau diesen Inhalt freigegeben. |
-| `REJECTED` | Ein Mensch hat abgelehnt. |
+| `UNKNOWN` | Origin not known: legacy stock, foreign sources (mounts), kit content. Claimed neither as human nor as AI. |
+| `HUMAN` | Written by a human, never touched by an AI since. |
+| `AI_EDITED` | Last touched by an AI; no human has approved since. |
+| `REVIEW_REQUESTED` | Approval requested. |
+| `APPROVED` | A human has approved exactly this content. |
+| `REJECTED` | A human has rejected. |
 
-- Ein **Zustandsfeld**, orthogonal zu `status` und `lockedFor`.
-- **Altbestand:** kein gespeicherter Wert gilt als `UNKNOWN` (`DocumentDocument.effectiveReviewState()`); es gibt keine Migration. Die Anzeige behauptet damit nichts über Dokumente, deren Herkunft nicht festgehalten wurde.
-- `DocumentDto` und `DocumentSummary` tragen `reviewState` (nie `null`, Default `UNKNOWN`). Das Feld ist über `PUT /documents/{id}` nicht beschreibbar.
+- A **state field**, orthogonal to `status` and `lockedFor`.
+- **Legacy stock:** no stored value counts as `UNKNOWN` (`DocumentDocument.effectiveReviewState()`); there is no migration. The display thus claims nothing about documents whose origin was not recorded.
+- `DocumentDto` and `DocumentSummary` carry `reviewState` (never `null`, default `UNKNOWN`). The field is not writable via `PUT /documents/{id}`.
 
-## 3. Zustandsregel
+## 3. State rule
 
-Die Regel lebt an **einer** Stelle (`DocumentReviewPolicy`) und ist rein und zustandslos. `DocumentService` ruft sie aus den Schreibpfaden auf, die ändern, was ein Empfänger zu sehen bekäme. Die Rolle des Schreibers kommt aus `writerRoleOf(WriterIdentity)` — dieselbe Ableitung wie beim Soft-Lock (`AI`, `USER`, `KIT`).
+The rule lives in **one** place (`DocumentReviewPolicy`) and is pure and stateless. `DocumentService` calls it from the write paths that change what a recipient would get to see. The role of the writer comes from `writerRoleOf(WriterIdentity)` — the same derivation as with the soft lock (`AI`, `USER`, `KIT`).
 
-Neues Dokument:
+New document:
 
-| Schreiber | Start-Zustand |
+| Writer | Start state |
 |---|---|
 | `AI` | `AI_EDITED` |
 | `USER` | `HUMAN` |
-| `KIT` | `UNKNOWN` — der Inhalt wurde nicht hier von einer Person geschrieben |
+| `KIT` | `UNKNOWN` — the content was not written here by a person |
 
-Inhaltliche Änderung eines bestehenden Dokuments:
+Content change of an existing document:
 
-| Schreiber | von | nach |
+| Writer | from | to |
 |---|---|---|
-| `AI` | beliebig (auch `APPROVED`) | `AI_EDITED` |
+| `AI` | any (also `APPROVED`) | `AI_EDITED` |
 | `USER` | `HUMAN` | `HUMAN` |
-| `USER` | `UNKNOWN` | `UNKNOWN` — Bearbeiten klärt die Herkunft nicht; heraus führt nur eine Freigabe |
-| `USER` | `AI_EDITED` | `AI_EDITED` — Bearbeiten ist keine Freigabe |
-| `USER` | `APPROVED` | `HUMAN` — die Freigabe galt dem alten Inhalt |
-| `USER` | `REVIEW_REQUESTED`, `REJECTED` | `AI_EDITED` — die Herkunft des Inhalts ist hier nicht festgehalten, es gilt die vorsichtige Lesart |
-| `KIT` | beliebig | unverändert |
+| `USER` | `UNKNOWN` | `UNKNOWN` — editing does not clarify the origin; only an approval leads out |
+| `USER` | `AI_EDITED` | `AI_EDITED` — editing is no approval |
+| `USER` | `APPROVED` | `HUMAN` — the approval applied to the old content |
+| `USER` | `REVIEW_REQUESTED`, `REJECTED` | `AI_EDITED` — the origin of the content is not recorded here, the cautious reading applies |
+| `KIT` | any | unchanged |
 
-### 3.1 Welche Pfade zählen
+### 3.1 Which paths count
 
-Maßgeblich ist, ob sich der **Inhalt** (oder dessen Darstellung) ändert, nicht welche Methode aufgerufen wurde.
+What matters is whether the **content** (or its presentation) changes, not which method was called.
 
-| Pfad | Ändert den Zustand? |
+| Path | Changes the state? |
 |---|---|
-| `create` (alle Überladungen) | ja — Start-Zustand aus der Identität |
-| `replaceContent` | ja, nur wenn Inhalt oder Mime sich ändern (No-Op-Writes bewegen nichts) |
-| `replaceBinaryContent` | ja, nur wenn die Bytes oder der Mime sich ändern |
-| `update` | ja bei geändertem Inline-Text, Titel oder Mime-Type; nein bei Tags, Pfad und den Pflege-Flags |
-| `restoreArchive`, "als neues Dokument wiederherstellen" | ja — Zustand aus der archivierten Version (§3.4), nicht vom Wiederherstellenden |
-| `setKind` | ja, nur bei geändertem Kind — ändert, wie der Inhalt gelesen und gerendert wird; entschieden nach dem Schreiber (ohne Identität als AI) |
-| Farbe, Notizen, Lock, Summary, RAG-Flags, Claim/Release, Deep-Review-Cache | nein |
-| Papierkorb, Löschen | nein (Lifecycle) |
+| `create` (all overloads) | yes — start state from the identity |
+| `replaceContent` | yes, only if content or mime change (no-op writes move nothing) |
+| `replaceBinaryContent` | yes, only if the bytes or the mime change |
+| `update` | yes on a changed inline text, title or mime type; no on tags, path and the maintenance flags |
+| `restoreArchive`, "restore as a new document" | yes — state from the archived version (§3.4), not from the restoring person |
+| `setKind` | yes, only on a changed kind — changes how the content is read and rendered; decided by the writer (without identity as AI) |
+| Color, notes, lock, summary, RAG flags, claim/release, deep review cache | no |
+| Trash, delete | no (lifecycle) |
 
-Die Auto-Summary und die übrigen Hintergrund-Pflegepfade laufen am `DocumentService` vorbei über direkte Updates und berühren den Zustand nie.
+The auto summary and the other background maintenance paths run past the `DocumentService` via direct updates and never touch the state.
 
-### 3.2 Identität ohne Editor-Id
+### 3.2 Identity without an editor id
 
-Ein Write ohne Editor-Id zählt als `AI` (`writerRoleOf`). Der REST-Controller legt deshalb neue Dokumente mit einer eigenen Mensch-Identität an (`_rest`), damit ein über die Oberfläche oder die REST-API angelegtes Dokument als `HUMAN` startet. Tool-, Script- und Scheduler-Pfade nutzen `TOOL_IDENTITY` und gelten damit als AI.
+A write without an editor id counts as `AI` (`writerRoleOf`). The REST controller therefore creates new documents with a human identity of its own (`_rest`), so that a document created via the UI or the REST API starts as `HUMAN`. Tool, script and scheduler paths use `TOOL_IDENTITY` and thus count as AI.
 
-### 3.3 Abgeleitete Dokumente
+### 3.3 Derived documents
 
-Duplizieren, Kopieren in ein anderes Projekt und der PDF-Export erben die Herkunft der Quelle (`DocumentReviewPolicy.forDerivedCopy`, als ausdrücklicher Start-Zustand an `create`): `AI_EDITED`, `REVIEW_REQUESTED` und `REJECTED` → `AI_EDITED`; `UNKNOWN` → `UNKNOWN`; `HUMAN` und `APPROVED` → `HUMAN` (eine Freigabe gehört der Quelle und wird nicht mitkopiert). Sonst ließe sich ein AI- oder Fremd-Dokument durch „Duplizieren" zu einem scheinbar menschlichen machen.
+Duplicating, copying into another project and the PDF export inherit the origin of the source (`DocumentReviewPolicy.forDerivedCopy`, as an explicit start state to `create`): `AI_EDITED`, `REVIEW_REQUESTED` and `REJECTED` → `AI_EDITED`; `UNKNOWN` → `UNKNOWN`; `HUMAN` and `APPROVED` → `HUMAN` (an approval belongs to the source and is not copied along). Otherwise an AI or foreign document could be turned into a seemingly human one by "duplicate".
 
-### 3.4 Wiederhergestellte Versionen
+### 3.4 Restored versions
 
-Das Archiv (`document_archives`) schreibt den `reviewState` der Version **mit**, in beiden Archivier-Wegen (`archiveCurrent` beim Überschreiben, `archiveSnapshot` bei "Version jetzt anlegen"). Beim Wiederherstellen gilt dieselbe Regel wie bei Kopien (`DocumentReviewPolicy.forRestoredVersion` → `forDerivedCopy`): der Inhalt hat nicht die wiederherstellende Person geschrieben, er behält seine Herkunft.
+The archive (`document_archives`) writes the `reviewState` of the version **along**, in both archiving paths (`archiveCurrent` on overwrite, `archiveSnapshot` on "create version now"). On restoring the same rule applies as for copies (`DocumentReviewPolicy.forRestoredVersion` → `forDerivedCopy`): the content was not written by the restoring person, it keeps its origin.
 
-| Zustand der archivierten Version | nach dem Wiederherstellen |
+| State of the archived version | after restoring |
 |---|---|
 | `AI_EDITED`, `REVIEW_REQUESTED`, `REJECTED` | `AI_EDITED` |
-| `HUMAN`, `APPROVED` | `HUMAN` — eine Freigabe gehörte dem damaligen Stand und wird nicht zurückgeholt |
+| `HUMAN`, `APPROVED` | `HUMAN` — an approval belonged to the state at that time and is not brought back |
 | `UNKNOWN` | `UNKNOWN` |
-| kein Zustand gespeichert (Archive von vor dem Feature) | `UNKNOWN` |
+| no state stored (archives from before the feature) | `UNKNOWN` |
 
-Die laufende Version, die dabei überschrieben wird, wird zuerst mit **ihrem** Zustand archiviert — ein "Rückgängig" holt sie samt Zustand zurück. Ohne diese Regel bliebe ein freigegebenes Dokument `APPROVED`, obwohl sein Inhalt ein anderer geworden ist, und eine alte AI-Fassung könnte als Mensch-Text wiederkommen.
+The current version that is overwritten in the process is archived first with **its** state — an "undo" brings it back together with its state. Without this rule an approved document would stay `APPROVED` although its content has become a different one, and an old AI version could come back as human text.
 
-## 4. Anzeige
+## 4. Display
 
-Der Zustand erscheint als Icon (Lucide, Vokabular `review-*` in `@vance/components`):
+The state appears as an icon (Lucide, vocabulary `review-*` in `@vance/components`):
 
-| Zustand | Icon | Tooltip (`en.ts`) |
+| State | Icon | Tooltip (`en.ts`) |
 |---|---|---|
-| `UNKNOWN` | Fragezeichen | Origin unknown |
-| `HUMAN` | Gesicht | Written by a person |
-| `AI_EDITED` | Roboter | Last edited by AI, not yet reviewed |
-| `REVIEW_REQUESTED` | Uhr | Waiting for approval |
-| `APPROVED` | Haken | Approved by a person |
-| `REJECTED` | Kreuz | Rejected |
+| `UNKNOWN` | Question mark | Origin unknown |
+| `HUMAN` | Face | Written by a person |
+| `AI_EDITED` | Robot | Last edited by AI, not yet reviewed |
+| `REVIEW_REQUESTED` | Clock | Waiting for approval |
+| `APPROVED` | Check mark | Approved by a person |
+| `REJECTED` | Cross | Rejected |
 
-Orte:
+Places:
 
-- **Dokumentliste** der Documents-Seite: eigene Spalte „RS" (Review Status, Tooltip „Review status") zwischen Name und Kind.
-- **Cortex:** im Kopf des Dokument-Tabs, neben dem Lock-Badge.
+- **Document list** of the documents page: a column of its own "RS" (review status, tooltip "Review status") between name and kind.
+- **Cortex:** in the head of the document tab, next to the lock badge.
 
-Die Herkunft (`UNKNOWN`, `HUMAN`, `AI_EDITED`) wird **immer** angezeigt; ein Modus-Setting betrifft nur den Freigabeprozess und die Herausgabe nicht freigegebener Dokumente, nie die Anzeige. Die Form trägt die Bedeutung (nie Farbe allein); Tooltip und `aria-label` nennen den Zustand. Gemeinsame Komponente: `VReviewBadge` (`vance-face/src/components`). Der Tab im Cortex übernimmt den Zustand nach jedem Save aus der Server-Antwort.
+The origin (`UNKNOWN`, `HUMAN`, `AI_EDITED`) is **always** displayed; a mode setting concerns only the approval process and the release of unapproved documents, never the display. The shape carries the meaning (never color alone); tooltip and `aria-label` name the state. Shared component: `VReviewBadge` (`vance-face/src/components`). The tab in Cortex takes over the state after every save from the server response.
 
-## 5. Freigabe
+## 5. Approval
 
-Ein Mensch gibt den Inhalt eines Dokuments frei oder lehnt ihn ab. Beides läuft über **einen** Service-Pfad und **einen** Endpunkt, für ein einzelnes Dokument wie für eine Auswahl.
+A human approves or rejects the content of a document. Both run via **one** service path and **one** endpoint, for a single document as for a selection.
 
 ### 5.1 Service
 
-`DocumentService.decideReview(id, decision, comment, identity, actor)` mit `ReviewDecision` `APPROVE` / `REJECT`:
+`DocumentService.decideReview(id, decision, comment, identity, actor)` with `ReviewDecision` `APPROVE` / `REJECT`:
 
-- **Nur eine Person entscheidet.** Eine Identität, die auf `AI` oder `KIT` abbildet (kein Editor-Id, Tool, Script, Kit), wird mit `ReviewDeniedException` abgewiesen. Es gibt kein Agent-Tool zum Freigeben.
-- Sonst braucht der Aufrufer `WRITE` auf dem Dokument (`PermissionService`, wie bei jedem Write).
-- Zustand danach: `APPROVED` bzw. `REJECTED`, aus jedem Ausgangszustand.
-- **Beleg** (`DocumentReview`, `DocumentDto.review`): wer, wann, SHA-256 des Inhalts, Kommentar (getrimmt, leer = keiner). Er bleibt stehen, wenn spätere Writes den Zustand zurücksetzen, bis die nächste Entscheidung ihn ersetzt.
-- **An den Inhalt gebunden:** Der Hash wird vor dem Schreiben berechnet, und das Update ist an den aktuellen `storageId` geknüpft. Schreibt jemand dazwischen (jeder Content-Write ersetzt den Blob), trifft das Update nichts, und es bleibt bei `ReviewContentChangedException` — nichts wird für Inhalt festgehalten, den niemand angesehen hat.
-- Review ist Metadaten: es bewegt weder `updatedAt` noch zählt es als Content-Write.
+- **Only a person decides.** An identity that maps to `AI` or `KIT` (no editor id, tool, script, kit) is rejected with `ReviewDeniedException`. There is no agent tool for approving.
+- Otherwise the caller needs `WRITE` on the document (`PermissionService`, as with every write).
+- State afterwards: `APPROVED` or `REJECTED`, from any starting state.
+- **Evidence** (`DocumentReview`, `DocumentDto.review`): who, when, SHA-256 of the content, comment (trimmed, empty = none). It stays standing when later writes reset the state, until the next decision replaces it.
+- **Bound to the content:** the hash is computed before writing, and the update is tied to the current `storageId`. If someone writes in between (every content write replaces the blob), the update hits nothing, and it ends in `ReviewContentChangedException` — nothing is recorded for content that nobody has looked at.
+- Review is metadata: it moves neither `updatedAt` nor does it count as a content write.
 
-### 5.2 Endpunkt
+### 5.2 Endpoint
 
-`POST /brain/{tenant}/documents/review` mit `DocumentReviewRequest` (`ids`, höchstens 1000, `decision`, optional `comment`). Jede ID wird für sich entschieden und im `DocumentReviewResponse` gemeldet (`ReviewOutcome`: `DONE`, `DENIED`, `NOT_FOUND`, `CHANGED`, `FAILED`, dazu `done`/`failed`); eine Verweigerung stoppt die übrigen nicht. Doppelte IDs zählen einmal; ein Dokument eines anderen Tenants ist `NOT_FOUND`. Der Controller übergibt die Mensch-Identität aus §3.2.
+`POST /brain/{tenant}/documents/review` with `DocumentReviewRequest` (`ids`, at most 1000, `decision`, optional `comment`). Every ID is decided on its own and reported in the `DocumentReviewResponse` (`ReviewOutcome`: `DONE`, `DENIED`, `NOT_FOUND`, `CHANGED`, `FAILED`, plus `done`/`failed`); a refusal does not stop the others. Duplicate IDs count once; a document of another tenant is `NOT_FOUND`. The controller passes the human identity from §3.2.
 
-### 5.3 Oberfläche
+### 5.3 Surface
 
-- **Cortex:** Tab „Review" in den Dokument-Einstellungen — Zustand, letzte Entscheidung (wer, wann, Kommentar), Kommentarfeld, „Approve" / „Reject". Er wirkt sofort und wartet nicht auf „Save properties". Der Tab-Kopf übernimmt den neuen Zustand.
-- **Dokumentliste:** In der Auswahlleiste „Approve" und „Reject" mit Bestätigungsdialog (optionaler Kommentar). Nur Dokumente zählen, ausgewählte Ordner nicht. Danach lädt die Liste neu und meldet, wie viele Entscheidungen festgehalten wurden und warum andere nicht.
+- **Cortex:** tab "Review" in the document settings — state, last decision (who, when, comment), comment field, "Approve" / "Reject". It takes effect immediately and does not wait for "Save properties". The tab head takes over the new state.
+- **Document list:** in the selection bar "Approve" and "Reject" with a confirmation dialog (optional comment). Only documents count, selected folders do not. Afterwards the list reloads and reports how many decisions were recorded and why others were not.
 
-Die Aktionen stehen immer zur Verfügung; das Setting (§7.2) betrifft nur die Herausgabe.
+The actions are always available; the setting (§7.2) concerns only the release.
 
-## 6. Freigabe anfordern
+## 6. Requesting approval
 
-Ein Agent kann einen Menschen um Freigabe bitten, aber nie selbst freigeben.
+An agent can ask a human for approval, but never approve itself.
 
-- **Tool `doc_review_request`** (deferred, Label `worker`): `path` oder `id`, optional `note`. Es setzt das Dokument auf `REVIEW_REQUESTED` (`DocumentService.requestReview` — wer `WRITE` hat, darf bitten; auch ein Agent) und legt einen **Approval-Eintrag** in die Inbox der Person, für die die Session arbeitet. Ohne eine solche Person (headless) gibt das Tool einen Fehler. Ist schon eine Anfrage offen, legt es keine zweite an. Ist das Dokument bereits auf dem aktuellen Inhalt freigegeben, gibt es nichts anzufordern.
-- **Die Antwort ist die Entscheidung.** Der Eintrag trägt einen Inbox-Effekt (`DocumentReviewEffect`, `effectType` `document-review`, `effectRef` `<documentId>@<Inhalts-Hash>`). „Ja" ruft `decideReview(APPROVE)`, „Nein" `REJECT` — als die antwortende Person, mit deren Rechten, nicht als System. Nur eine Person entscheidet: eine Auto-Antwort oder Enthaltung löst keinen Effekt aus, ein fehlender Antwortender wird abgewiesen.
-- **An den Inhalt gebunden.** Hat sich der Inhalt seit der Anfrage geändert, wird die Antwort **nicht** angewendet; der Eintrag bleibt beantwortet und das Scheitern wird an ihm vermerkt. Der Agent muss nach dem Schreiben neu anfragen — eine Freigabe über eine alte Frage auf ungesehenen Inhalt wäre sinnlos.
-- **Anzeige der Fakten.** `describe` liefert dem Entscheidenden Dokument, aktuellen Zustand und ob der Inhalt seit der Anfrage unverändert ist — aus dem Dokument selbst, nicht aus dem Text des Eintrags, den der Agent geschrieben hat.
-- Die Person kann stattdessen jederzeit im Cortex-Tab „Review" oder in der Dokumentliste entscheiden (§5); beides führt über `decideReview`.
+- **Tool `doc_review_request`** (deferred, label `worker`): `path` or `id`, optional `note`. It sets the document to `REVIEW_REQUESTED` (`DocumentService.requestReview` — whoever has `WRITE` may ask; also an agent) and creates an **approval entry** in the inbox of the person for whom the session works. Without such a person (headless) the tool gives an error. If a request is already open, it does not create a second one. If the document is already approved on the current content, there is nothing to request.
+- **The answer is the decision.** The entry carries an inbox effect (`DocumentReviewEffect`, `effectType` `document-review`, `effectRef` `<documentId>@<content hash>`). "Yes" calls `decideReview(APPROVE)`, "No" `REJECT` — as the answering person, with their rights, not as the system. Only a person decides: an auto-answer or abstention triggers no effect, a missing answerer is rejected.
+- **Bound to the content.** If the content has changed since the request, the answer is **not** applied; the entry stays answered and the failure is noted on it. The agent has to ask again after writing — an approval via an old question on unseen content would be pointless.
+- **Display of the facts.** `describe` delivers to the decider the document, current state and whether the content is unchanged since the request — from the document itself, not from the text of the entry that the agent wrote.
+- The person can instead decide at any time in the Cortex tab "Review" or in the document list (§5); both lead via `decideReview`.
 
-## 7. Herausgabe
+## 7. Release
 
-Ziel des Konzepts: **von AI erzeugte, nicht freigegebene Inhalte werden nicht unbemerkt nach außen gegeben.**
+Goal of the concept: **content produced by AI and not approved is not released outward unnoticed.**
 
-### 7.1 `isReleasable` und das Urteil
+### 7.1 `isReleasable` and the verdict
 
-`DocumentReleaseService.isReleasable(doc)` ist die Tatsache über den Inhalt; `DocumentReviewPolicy.releaseVerdict` leitet sie aus dem Zustand ab:
+`DocumentReleaseService.isReleasable(doc)` is the fact about the content; `DocumentReviewPolicy.releaseVerdict` derives it from the state:
 
-| Zustand | Urteil |
+| State | Verdict |
 |---|---|
 | `HUMAN` | `RELEASABLE` |
-| `APPROVED`, Hash der Freigabe = aktueller Inhalt | `RELEASABLE` |
-| `APPROVED`, anderer Inhalt oder kein Beleg | `NOT_APPROVED` |
+| `APPROVED`, hash of the approval = current content | `RELEASABLE` |
+| `APPROVED`, different content or no evidence | `NOT_APPROVED` |
 | `AI_EDITED`, `REVIEW_REQUESTED`, `REJECTED` | `NOT_APPROVED` |
-| `UNKNOWN` | `UNVERIFIED` — wird **nie blockiert**, nur mit Hinweis versehen, damit ein blockierender Modus auf Altbestand und Mounts benutzbar bleibt |
+| `UNKNOWN` | `UNVERIFIED` — is **never blocked**, only provided with a note, so that a blocking mode stays usable on legacy stock and mounts |
 
-„Freigegeben“ ist damit nachprüfbar, kein Flag: der Hash wird nur berechnet, wenn eine Freigabe verglichen werden muss.
+"Approved" is thus verifiable, no flag: the hash is computed only if an approval has to be compared.
 
-### 7.2 Das Setting
+### 7.2 The setting
 
-`documents.review.releaseCheck` — `off` (Standard) · `warn` · `block`, auf Tenant und Projekt. Gelesen wird beides, **der strengere Wert gilt**: ein Projekt kann die Einstellung des Mandanten verschärfen, nie lockern. Ein unbekannter Wert wird als `warn` gelesen, nicht als `off`. Es betrifft nur die Herausgabe; die Anzeige des Zustands und die Freigabe-Aktionen sind davon unabhängig. Es gibt keine Einschränkung, wer freigeben darf: wer `WRITE` hat, darf es.
+`documents.review.releaseCheck` — `off` (default) · `warn` · `block`, on tenant and project. Both are read, **the stricter value applies**: a project can tighten the setting of the tenant, never loosen it. An unknown value is read as `warn`, not as `off`. It concerns only the release; the display of the state and the approval actions are independent of it. There is no restriction on who may approve: whoever has `WRITE` may.
 
-Das **Setting-Template** (`_vance/setting_forms/document-review.yaml`, Kategorie `documents`, verfügbar im Tenant und in normalen Projekten) bietet die drei Werte in der geführten Einstellungsfläche an.
+The **setting template** (`_vance/setting_forms/document-review.yaml`, category `documents`, available in the tenant and in normal projects) offers the three values in the guided settings surface.
 
-| Modus | Nicht freigegeben (`NOT_APPROVED`) | Unbekannte Herkunft (`UNVERIFIED`) |
+| Mode | Not approved (`NOT_APPROVED`) | Unknown origin (`UNVERIFIED`) |
 |---|---|---|
-| `off` | nichts | nichts |
-| `warn` | geht raus, mit Hinweis | geht raus, mit Hinweis |
-| `block` | **wird nicht verschickt** | geht raus, mit Hinweis |
+| `off` | nothing | nothing |
+| `warn` | goes out, with a note | goes out, with a note |
+| `block` | **is not sent** | goes out, with a note |
 
-### 7.3 Wo geprüft wird
+### 7.3 Where it is checked
 
-Geprüft wird im **Mail-Handler** (`smtp`), bevor etwas gelesen oder gesendet wird: `block` verweigert mit einer `ShareException` („… It was not sent.“), `warn` hängt der Erfolgsmeldung einen Hinweis an und trägt `releaseCheck` in die Audit-Details ein. Nur ein **angehängtes Dokument** wird geprüft; ein reiner Link oder Snippet nicht. Nach innen führende Wege (`inbox`, `app`) werden nicht geprüft — dort geht der Anforder-Eintrag hin.
+It is checked in the **mail handler** (`smtp`), before anything is read or sent: `block` refuses with a `ShareException` ("… It was not sent."), `warn` appends a note to the success message and enters `releaseCheck` into the audit details. Only an **attached document** is checked; a plain link or snippet is not. Paths leading inward (`inbox`, `app`) are not checked — the request entry goes there.
 
-Nicht erfasst: Download und Export durch die Person selbst, WebDAV, MCP-Lesezugriff. Das ist kein Versand durch Vancetope.
+Not covered: download and export by the person themselves, WebDAV, MCP read access. That is no dispatch by Vancetope.
 
-## 8. Randbedingungen
+## 8. Boundary conditions
 
-- Der Zustand ist eine **Tatsache über den Inhalt**, kein Schutz. Er verhindert keinen Write und keinen Versand.
-- Mount-Dokumente (`_ext/…`, von einer Fremdquelle gespiegelt) tragen ebenfalls einen Zustand, haben aber keinen Schreiber im Sinne dieses Konzepts; sie erscheinen als `UNKNOWN`.
-- Wer `WRITE` auf dem Dokument hat, darf freigeben oder ablehnen; es gibt bewusst keine eigene Freigeber-Rolle — das Ziel ist der Schutz vor Herausgabe, nicht eine Rollenhierarchie.
+- The state is a **fact about the content**, no protection. It prevents no write and no dispatch.
+- Mount documents (`_ext/…`, mirrored from a foreign source) also carry a state, but have no writer in the sense of this concept; they appear as `UNKNOWN`.
+- Whoever has `WRITE` on the document may approve or reject; there is deliberately no approver role of its own — the goal is protection against release, not a role hierarchy.
 
 ## 9. Tests
 
-- `DocumentReviewPolicyTest` — die Übergangstabelle aus §3, Zeile für Zeile.
-- `DocumentServiceReviewStateTest` — die Schreibpfade aus §3.1 (Create je Identität und mit ausdrücklichem Start-Zustand, Update mit Inhalt/Titel/Tags/Pfad, Altbestand).
-- `DocumentControllerDuplicateTest` — die Vererbung aus §3.3 (alle vier Quell-Zustände).
-- `DocumentServiceReviewStateTest` (Wiederherstellen, Kind) — Herkunft je Archiv-Zustand, Archiv ohne Zustand, die laufende Version wird zuerst archiviert, "als neues Dokument", `setKind` je Schreiber und bei gleichem Kind; `DocumentArchiveServiceTest` — beide Archivier-Wege schreiben den Zustand mit.
-- `DocumentServiceReviewStateTest` (Freigabe) — Entscheidung samt Hash und Kommentar, AI-/Kit-Identität abgewiesen, Inhalt zwischenzeitlich geändert, unbekannte ID.
-- `DocumentControllerReviewTest` — ein Ergebnis pro ID in Reihenfolge, Verweigerung stoppt die übrigen nicht, fremder Tenant, Mensch-Identität, doppelte IDs.
-- `DocumentReviewPolicyTest` (Urteil), `ReleaseCheckModeTest`, `ReleaseAssessmentTest`, `DocumentReleaseServiceTest` — Urteil je Zustand, Modus-Lesen und Verschärfung, `blocks`/`warns`/Meldung, Hash nur bei Vergleich.
-- `SmtpShareHandlerTest` — `block` verschickt und liest nichts, `warn` schickt mit Hinweis, ohne Dokument keine Prüfung.
-- `DocumentReviewEffectTest`, `DocReviewRequestToolTest` — Antwort entscheidet als die antwortende Person, geänderter Inhalt wird nicht angewendet, Tool legt Eintrag an und markiert das Dokument.
+- `DocumentReviewPolicyTest` — the transition table from §3, row by row.
+- `DocumentServiceReviewStateTest` — the write paths from §3.1 (create per identity and with an explicit start state, update with content/title/tags/path, legacy stock).
+- `DocumentControllerDuplicateTest` — the inheritance from §3.3 (all four source states).
+- `DocumentServiceReviewStateTest` (restore, kind) — origin per archive state, archive without state, the current version is archived first, "as a new document", `setKind` per writer and with the same kind; `DocumentArchiveServiceTest` — both archiving paths write the state along.
+- `DocumentServiceReviewStateTest` (approval) — decision including hash and comment, AI/kit identity rejected, content changed in the meantime, unknown ID.
+- `DocumentControllerReviewTest` — one result per ID in order, a refusal does not stop the others, foreign tenant, human identity, duplicate IDs.
+- `DocumentReviewPolicyTest` (verdict), `ReleaseCheckModeTest`, `ReleaseAssessmentTest`, `DocumentReleaseServiceTest` — verdict per state, mode reading and tightening, `blocks`/`warns`/message, hash only on comparison.
+- `SmtpShareHandlerTest` — `block` sends and reads nothing, `warn` sends with a note, no check without a document.
+- `DocumentReviewEffectTest`, `DocReviewRequestToolTest` — the answer decides as the answering person, changed content is not applied, the tool creates an entry and marks the document.
