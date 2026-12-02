@@ -1,377 +1,374 @@
-# Vancetope — Nutrimat Engine (Loop-Labor)
+# Vancetope — Nutrimat Engine (Loop Lab)
 
-> **Nutrimat** ist die experimentelle Think Engine zum Erforschen von
-> Loop-Typen. Ein Framework (`AbstractNutrimat`) trägt die Turn-Schale und
-> einen geschlossenen Außenvertrag (Ford-Worker-Schnittstelle); die
-> Loop-Typen stecken in austauschbaren **Natures** — die ersten fünf
-> (`janx`, `redbull`, `clubmate`, `absint`, `salitos`) und die Kaffee-Natures
+> **Nutrimat** is the experimental think engine for researching
+> loop types. A framework (`AbstractNutrimat`) carries the turn shell and
+> a closed outer contract (Ford worker interface); the
+> loop types live in exchangeable **natures** — the first five
+> (`janx`, `redbull`, `clubmate`, `absint`, `salitos`) and the coffee natures
 > (`filter`, `cappuccino`, `espresso`, `ristretto`, `mokka`, `affogato`,
-> `macchiato`, `cortado`, `lungo`). Eine Vergleichs-Lane in `qa/benchmark`
-> misst sie gegeneinander (§8).
+> `macchiato`, `cortado`, `lungo`). A comparison lane in `qa/benchmark`
+> measures them against each other (§8).
 >
-> Siehe auch: think-engines (Registry, Lifecycle),
-> ford-engine (die Basis von `janx`),
-> structured-engine-output (Terminal-Vertrag),
+> See also: think-engines (registry, lifecycle),
+> ford-engine (the base of `janx`),
+> structured-engine-output (terminal contract),
 > recipes, light-llm-service
-> (Judge-Calls). Design-Historie: `planning/archive/nutrimat-engine.md`.
+> (judge calls). Design history: `planning/archive/nutrimat-engine.md`.
 
 ---
 
-## 1. Zweck — und was Nutrimat bewusst nicht ist
+## 1. Purpose — and what Nutrimat deliberately is not
 
-Nutrimat ist ein **Labor**, kein Produktions-Strang: es werden Loop-Typen
-implementiert, nebeneinander konserviert und verglichen. Zwei Konsequenzen
-sind verbindlich:
+Nutrimat is a **lab**, no production strand: loop types are
+implemented, preserved side by side and compared. Two consequences
+are binding:
 
-- **Unabhängigkeit.** Die Loop-Logik ist *adaptiert*, nicht verlinkt, gegen
-  die produktiven Engines (Ford, `StructuredActionEngine`,
-  `ActionLoopJudgeService`). Geteilt wird nur Infrastruktur (AiChat,
-  LightLlm, Chat-Log, Memory-Compaction, Guards). Drift zwischen Nutrimat
-  und Ford ist damit ein Messergebnis, kein Defekt — was sich im Labor
-  bewährt, wandert von Hand in den Produktiv-Strang.
-- **Kaputte Stände konservieren.** Eine Nature darf in einem unfertigen
-  Zustand im Tree stehen; sie darf nur `mvn install` nicht brechen.
+- **Independence.** The loop logic is *adapted*, not linked, against
+  the productive engines (Ford, `StructuredActionEngine`,
+  `ActionLoopJudgeService`). Only infrastructure is shared (AiChat,
+  LightLlm, chat log, memory compaction, guards). Drift between Nutrimat
+  and Ford is thereby a measurement result, not a defect — what proves itself in the lab
+  moves by hand into the productive strand.
+- **Preserve broken states.** A nature may stand in an unfinished
+  state in the tree; it merely must not break `mvn install`.
 
-Die Natures sind **Offenheits-Beispiele, kein Katalog**: die Liste ist nicht
-vollständig gedacht. Geschlossen ist nur der Außenvertrag (§3) — jede Nature,
-ob bekannt oder neu, ist damit von Arthur als Worker und standalone wie Ford
-nutzbar.
+The natures are **examples of openness, no catalog**: the list is not meant to be
+complete. Only the outer contract (§3) is closed — every nature,
+known or new, is thereby usable by Arthur as a worker and standalone like Ford.
 
-## 2. Architektur: `AbstractNutrimat` + eine Bean pro Nature
+## 2. Architecture: `AbstractNutrimat` + one bean per nature
 
 ```
-vance-addon-brain-nutrimat/                     (Addon-Modul, de.mhus.vance.addon.brain.nutrimat)
-  AbstractNutrimat          — Turn-Schale + Loop-Primitive, runLoop abstrakt (implements ThinkEngine)
-  NutrimatInterruptedException — ESC/Pause aus round(), von der Schale gefangen
-  NutrimatExhaustedException — das reaktivierte „exhausted" (Exception, kein State)
-  NutrimatJudge             — LightLlm-Judge für clubmate (Erschöpfung)
+vance-addon-brain-nutrimat/                     (addon module, de.mhus.vance.addon.brain.nutrimat)
+  AbstractNutrimat          — turn shell + loop primitives, runLoop abstract (implements ThinkEngine)
+  NutrimatInterruptedException — ESC/pause from round(), caught by the shell
+  NutrimatExhaustedException — the reactivated "exhausted" (exception, no state)
+  NutrimatJudge             — LightLlm judge for clubmate (exhaustion)
   janx/NutrimatJanx + JanxSafetyNet  redbull/NutrimatRedbull  clubmate/NutrimatClubmate  absint/NutrimatAbsint  salitos/NutrimatSalitos
   filter/  cappuccino/  espresso/  ristretto/ (+ RistrettoSafetyNet)  mokka/
-  affogato/ (+ AffogatoCritic)  macchiato/  cortado/  lungo/        — die Kaffee-Natures, je ein Package
-  NutrimatCommandHandler      //nutrimat Control-Plane (EngineCommandHandler)
+  affogato/ (+ AffogatoCritic)  macchiato/  cortado/  lungo/        — the coffee natures, one package each
+  NutrimatCommandHandler      //nutrimat control plane (EngineCommandHandler)
 ```
 
-- **`AbstractNutrimat` ist Pflicht-Erbe.** Die Lifecycle-Methoden
-  (`start`/`steer`/`runTurn`/`resume`/`suspend`/`stop`) sind `final` und
-  implementieren den Ford-Worker-Vertrag; eine Nature kann die Schale nicht
-  brechen. **Die Basis liefert Rahmen und Mechanik, die Nature besitzt den
-  Loop:** jede Nature implementiert `runLoop` selbst und baut ihn aus den
-  Primitiven — `round()` (ein Model-Call; prüft **zuerst** den Interrupt
-  und wirft `NutrimatInterruptedException`, die Schale parkt den Turn —
-  ESC geht damit in jedem Loop ohne eigene Prüfung), `dispatchTools()`,
+- **`AbstractNutrimat` is a mandatory parent.** The lifecycle methods
+  (`start`/`steer`/`runTurn`/`resume`/`suspend`/`stop`) are `final` and
+  implement the Ford worker contract; a nature cannot
+  break the shell. **The base delivers frame and mechanics, the nature owns
+  the loop:** every nature implements `runLoop` itself and builds it from the
+  primitives — `round()` (one model call; checks the interrupt **first**
+  and throws `NutrimatInterruptedException`, the shell parks the turn —
+  ESC thereby works in every loop without a check of its own), `dispatchTools()`,
   `appendInterimRoundText()`, `narrate()`/`narrateRound()`, `report()`
-  (Abrechnungs-Kanal: im Loop-State vermerkt, als NOTIFY gepusht),
-  `jsonObjectOf()` (JSON-Urteil des Modells lesen, Fences/Prosa tolerant),
-  `haltRequested()`, `invokeTool()` (einen einzelnen Call dispatchen, ohne
-  etwas anzuhängen — für einen Loop mit eigenem Steuer-Tool, cortado),
-  `withModel()` (dieselben Turn-Inputs mit einem zweiten Modell; teilt
-  Messages und Tools, löst über `EngineChatFactory.forModelSpec` auf —
-  macchiato), `LoopInputs.withToolSpecs()` (feste andere Tool-Specs auf
-  derselben Message-Liste, z. B. `List.of()` für eine tool-lose Plan- oder
-  Reflexionsrunde) und `LoopInputs.withDerivedToolSpecs()` (Specs aus der
-  jeweils aktuellen Surface abgeleitet, z. B. plus ein Steuer-Tool). Ausgang ist ein `TurnOutcome` (`terminal`, `failed` —
-  Hard-Failure mit wörtlichem Text, Worker → `INCOMPLETE`; `recovered` —
-  Teilarbeit, gegenüber einem Parent als „TASK FAILED … partial" gerahmt).
-  Stop-Politik, Budget, Netze und Ausgänge gehören der Nature; Code
-  zwischen Natures zu duplizieren ist ausdrücklich erlaubt — Natures sind
-  unabhängige Experimente, eine Eigenschaft der einen zieht sich nie über
-  die Basis in eine andere. Die Basis kennt nur zwei nature-seitige
-  Abfragen: `iterationBudget()` (für `//nutrimat status`/`set maxturns`,
-  `0` = kein Budget — durchgesetzt wird es im Loop der Nature) und
-  `exhaustedStopsUntilUserInput()` (Continue-Gate der Schale, nur redbull).
-- **Die Tool-Surface lebt** (`ToolSurface`, von allen Kopien der
-  `LoopInputs` geteilt): aktiviert ein Batch per `tool_description` ein
-  deferred Tool, laden `dispatchTools()` / `invokeTool()` die Surface neu,
-  und die nächste Runde bietet es an. Die deferred Tools stehen namentlich im
-  Prompt (server-tools §14.3). Eine Nature fragt `toolSpecs()` / `tools()`
-  daher pro Runde ab, statt sie zu behalten. Alle Natures melden `supportsDeferredTools()` und unterliegen damit dem Schema-Token-Budget (server-tools §14.2). Nutrimat hat keinen Worker-Pool
-  (`toolPoolLabels()` leer).
-- **Eine `ThinkEngine`-Bean pro Nature**, Name `nutrimat-<nature>`. Gepinnte
-  Identität pro Nature (kein gleitender `nutrimat`-Alias — Trillian-Lektion);
-  ein Prozess ist damit immer seinem Loop zugeordnet. Die Nature-ID muss
-  `[a-z0-9]+` matchen (Name wird einmal zerlegt, ID landet in Recipe-Namen) —
-  Verstoß schlägt beim Boot über die Registry-Indizierung fehl.
-- **State** der Schale: pro Turn im Turn-Frame; was den Turn überlebt, liegt
-  in `engineParams.nutrimatState` (tolerantes Load, Zaphod-Lektion). Es gibt
-  **keinen** neuen `ThinkProcessStatus` — `exhausted` lebt im Turn, nicht in
-  der DB.
+  (accounting channel: noted in the loop state, pushed as NOTIFY),
+  `jsonObjectOf()` (read a JSON verdict of the model, tolerant of fences/prose),
+  `haltRequested()`, `invokeTool()` (dispatch a single call without
+  appending anything — for a loop with its own control tool, cortado),
+  `withModel()` (the same turn inputs with a second model; shares
+  messages and tools, resolves via `EngineChatFactory.forModelSpec` —
+  macchiato), `LoopInputs.withToolSpecs()` (fixed other tool specs on
+  the same message list, e.g. `List.of()` for a tool-less plan or
+  reflection round) and `LoopInputs.withDerivedToolSpecs()` (specs derived from the
+  current surface, e.g. plus a control tool). The outcome is a `TurnOutcome` (`terminal`, `failed` —
+  hard failure with verbatim text, worker → `INCOMPLETE`; `recovered` —
+  partial work, framed toward a parent as "TASK FAILED … partial"). Stop
+  policy, budget, nets and exits belong to the nature; duplicating code
+  between natures is expressly allowed — natures are
+  independent experiments, a property of one never pulls via
+  the base into another. The base knows only two nature-side
+  queries: `iterationBudget()` (for `//nutrimat status`/`set maxturns`,
+  `0` = no budget — enforced in the loop of the nature) and
+  `exhaustedStopsUntilUserInput()` (continue gate of the shell, redbull only).
+- **The tool surface lives** (`ToolSurface`, shared by all copies of the
+  `LoopInputs`): if a batch activates a deferred tool via `tool_description`,
+  `dispatchTools()` / `invokeTool()` reload the surface,
+  and the next round offers it. The deferred tools stand by name in the
+  prompt (server-tools §14.3). A nature therefore queries `toolSpecs()` / `tools()`
+  per round instead of keeping them. All natures report `supportsDeferredTools()` and are thereby subject to the schema token budget (server-tools §14.2). Nutrimat has no worker pool
+  (`toolPoolLabels()` empty).
+- **One `ThinkEngine` bean per nature**, name `nutrimat-<nature>`. Pinned
+  identity per nature (no floating `nutrimat` alias — Trillian lesson);
+  a process is thereby always assigned to its loop. The nature ID must match
+  `[a-z0-9]+` (the name is split once, the ID lands in recipe names) —
+  a violation fails at boot via the registry indexing.
+- **State** of the shell: per turn in the turn frame; what survives the turn lies
+  in `engineParams.nutrimatState` (tolerant load, Zaphod lesson). There is
+  **no** new `ThinkProcessStatus` — `exhausted` lives in the turn, not in
+  the DB.
 
-## 3. Außenvertrag (die Ford-Schnittstelle)
+## 3. Outer contract (the Ford interface)
 
-Was ein Spawner von **jeder** Nature sieht — unabhängig vom Loop:
+What a spawner sees of **every** nature — independent of the loop:
 
-| Aspekt | Vertrag |
+| Aspect | Contract |
 |---|---|
-| `steer` | Blockiert die Lane bis der Turn fertig ist und liefert die Reply (`asyncSteer = false`) |
-| Turn-Ende | Die Reply ist die Assistant-Message; persistiert werden User-Input + finale Reply sowie die Zwischenrundentexte als Interim-Arbeitsprotokoll (`kind=interim`, aus jedem LLM-Pfad gefiltert — siehe §7) |
-| Status | Eine Antwort lässt den Prozess in beiden Rollen `IDLE` (Ford-Stand: `BLOCKED` heißt Hindernis, nicht „fertig" — Orchestratoren lesen es als Frage) |
-| Runaway / Härtefall | Pro Nature (§4): redbull/clubmate ihr Budget, janx die Ford-Netze, clubmate zusätzlich ein 30-min-Wallclock gegen einen dauer-verlängernden Judge, salitos/absint bewusst keins (endlos, der Interrupt bleibt). Eine **leere Antwort** endet in jeder Nature als Hard-Failure mit Text, nie als stiller Turn ohne Reply. Harte Ausgänge schließen einen Worker terminal `INCOMPLETE` (FAILED-ProcessEvent an den Parent) |
-| Drain nach Turn | **Jede gedrainte Inbox wird genau einmal als Turn abgearbeitet** (Live-Fund 2026-10-04: der Doppelaufruf ließ den Original-Auftrag nach exhausted als zweiten Turn wiederanlaufen — der Continue-Gate sah eine UserChatInput und öffnete korrekt, das zweite Verarbeiten derselben Inbox war der Fehler). Die Auto-Wakeup-Schleife stoppt, wenn ein Turn den Prozess geschlossen/geparkt hat (Hard-Failure-Turn, ESC/`/pause`, CLOSED/PAUSED/SUSPENDED) — Mid-Turn-Nachrichten von Sub-Workern bleiben in der Queue, sie feuern **keinen** weiteren Turn auf einem terminierten Prozess (Live-Fund redbull: der Exhausted-Fehler war gesendet, die Drain-Schleife lief trotzdem weiter) |
-| Continue-Gate (redbull) | Nach einem Hard-Failure-Turn eines **Primary** verwirft die Schale eingehende Background-Events (exec_finished & friends) mit Narration-Notiz, statt einen neuen Loop zu spinnen — nur ein User-Input (z. B. „continue") startet den nächsten Loop-Lauf. Ein solcher Kick **setzt den Run-State sofort zurück** (nicht erst am Turn-Ende): Narration „loop reopened by user input", `nutrimatState` neu mit `turns=0`, `awaitingUserContinue=false`, `lastOutcome=running` — `//nutrimat status` zeigt mitten im neuen Lauf den offenen Run, nicht den abgelaufenen geschlossenen. Marker: `nutrimatState.awaitingUserContinue`, Hook `exhaustedStopsUntilUserInput()` (Default `false` = Ford-Baseline; nur redbull `true`) |
-| Mid-Loop-ESC / `/pause` | Vor jedem Model-Call — strukturell in `round()`, also für jede Nature, auch mit eigenem Loop |
-| Flags | `planShaped=false`, `producesUserFacingOutput=true`, `roles={}`, `allowedTools` = Ford-Worker-Baseline (Discovery, Spawn, Doc-Read, Research, Settings-Read, Work-Target-Layer) |
-| SteerMessage | Nur `UserChatInput`; alles andere = Warning + Verwerfen |
+| `steer` | Blocks the lane until the turn is finished and returns the reply (`asyncSteer = false`) |
+| Turn end | The reply is the assistant message; persisted are user input + final reply as well as the intermediate round texts as an interim work log (`kind=interim`, filtered from every LLM path — see §7) |
+| Status | A reply leaves the process in both roles `IDLE` (Ford state: `BLOCKED` means obstacle, not "done" — orchestrators read it as a question) |
+| Runaway / hard case | Per nature (§4): redbull/clubmate their budget, janx the Ford nets, clubmate additionally a 30-min wall clock against a duration-extending judge, salitos/absint deliberately none (endless, the interrupt remains). An **empty answer** ends in every nature as a hard failure with text, never as a silent turn without a reply. Hard exits close a worker terminally `INCOMPLETE` (FAILED ProcessEvent to the parent) |
+| Drain after turn | **Every drained inbox is processed exactly once as a turn** (live finding 2026-10-04: the double call let the original order restart after exhausted as a second turn — the continue gate saw a UserChatInput and correctly opened, the second processing of the same inbox was the error). The auto-wakeup loop stops when a turn has closed/parked the process (hard failure turn, ESC/`/pause`, CLOSED/PAUSED/SUSPENDED) — mid-turn messages from sub-workers stay in the queue, they fire **no** further turn on a terminated process (live finding redbull: the exhausted error had been sent, the drain loop nevertheless kept running) |
+| Continue gate (redbull) | After a hard failure turn of a **primary** the shell discards incoming background events (exec_finished & friends) with a narration note instead of spinning a new loop — only a user input (e.g. "continue") starts the next loop run. Such a kick **resets the run state immediately** (not only at turn end): narration "loop reopened by user input", `nutrimatState` anew with `turns=0`, `awaitingUserContinue=false`, `lastOutcome=running` — `//nutrimat status` shows in the middle of the new run the open run, not the expired closed one. Marker: `nutrimatState.awaitingUserContinue`, hook `exhaustedStopsUntilUserInput()` (default `false` = Ford baseline; only redbull `true`) |
+| Mid-loop ESC / `/pause` | Before every model call — structurally in `round()`, so for every nature, also with its own loop |
+| Flags | `planShaped=false`, `producesUserFacingOutput=true`, `roles={}`, `allowedTools` = Ford worker baseline (discovery, spawn, doc read, research, settings read, work target layer) |
+| SteerMessage | Only `UserChatInput`; everything else = warning + discard |
 
-Der Terminal-Vertrag bleibt der bestehende
+The terminal contract stays the existing one
 (structured-engine-output §3,
 think-engines §5).
 
-## 4. Loop-Taxonomie
+## 4. Loop taxonomy
 
-Jede Nature ist ein **eigenständiges Experiment** mit eigenem Loop; die
-Referenz ist `janx`. Allen gemeinsam ist nur, was die Basis liefert:
-Natural-Stop als Grund-Form (die erste Message ohne Tool-Call beendet die
-Runde), Interrupt aus `round()`, Antwort → `IDLE`, leere Antwort →
-Hard-Failure. Ein Vergleich gegen `janx` misst einen ganzen Loop.
+Every nature is a **standalone experiment** with its own loop; the
+reference is `janx`. Common to all is only what the base delivers:
+natural stop as the basic form (the first message without a tool call ends
+the round), interrupt from `round()`, answer → `IDLE`, empty answer →
+hard failure. A comparison against `janx` measures a whole loop.
 
 | Nature | Loop |
 |---|---|
-| `janx` | **Der Ford-Worker-Loop** (Stand 2026-10, ford-engine §4/§4a), kopiert, nicht verlinkt: Tool-Calls, bis die erste Message ohne Tool-Call die Reply **ist**; kein routinemäßiges Runden-Limit. Netze (`JanxSafetyNet`) messen Feststecken: Idle-Stuck (gleicher Batch 5×, `params.idleStuckThreshold`; Status-Polls ausgenommen + gedrosselt), leere Antwort, Model-Fehler, Wallclock pro Turn 60 min (`params.maxWallclockMinutes`); `params.maxIterations` nur opt-in. Safety-Stop → Worker „⚠️ TASK FAILED" + `INCOMPLETE`, Chat fortsetzbar `BLOCKED` („continue"). Optional `params.validation` (Data-Relay-Korrektur, bis zu 2×) |
-| `redbull` | **Hartes Budget:** höchstens `params.maxIterations` Runden (Default 40, Recipe 12). Erreicht → `NutrimatExhaustedException`, der Turn endet als **sichtbarer Fehler** — keine Fortsetzung, keine Teilarbeit-Rettung (auch Model-Fehler nicht). Auf einem Primary beendet exhausted die **Arbeit** des Prozesses: nachlaufende Background-Events werden verworfen (Continue-Gate, §3), nur ein User-Input startet den nächsten Lauf. Sonst keine Netze — das Budget begrenzt |
-| `clubmate` | **Budget mit Judge:** ein Budget-Segment von `params.maxIterations` Runden (Default 12); erschöpft → ein **Judge** (ein LightLlm-Call, §5) sieht die Arbeit (längster Text **und** die Tool-Calls) und entscheidet: frisches Budget mit Nudge (`extend`, ohne feste Obergrenze) oder Antwort (`synthesize`, normaler Turn-Abschluss). Eigenes 30-min-Wallclock-Netz pro Turn bremst einen dauer-verlängernden Judge; Model-Fehler rettet die Teilarbeit |
-| `absint` | **Der Stop ist eine Abrechnung, die der Loop selbst liefert:** eine turn-lokale System-Instruktion verlangt am Stop genau ein JSON-Objekt mit einem String-Feld — `{"report": "…"}` (was der Loop getan hat und was herauskam). Der Bericht **ist** die Reply, wird im Loop-State angehängt (`nutrimatState.roundReports`, gedeckelt) und als NOTIFY gepusht; keine Weiterlauf-Entscheidung. Kein JSON → Format-Korrektur, nach 2 Korrekturen gilt der Rohtext als Bericht (die Rechenschaft ist nie leer). Rundennote mit den Worten des Modells. Keine Netze außer dem Interrupt |
-| `salitos` | **Der Stop ist eine Entscheidung, die der Loop selbst trifft:** am Stop genau ein JSON-Objekt `{"done": true\|false, "reason": "…", "answer": "…"}` (turn-lokale System-Instruktion). `done=false` → weiter, die eigene Begründung ist der Nudge; `done=true` → `answer` ist die Reply (ohne `answer` = Formatfehler). **Endlos by design:** kein Runden-, kein Entscheidungs-Limit. Jede Entscheidung wird über `report()` veröffentlicht. Kein JSON → Format-Korrektur, nach 2 Korrekturen gilt der Rohtext als Reply. Keine Netze außer dem Interrupt |
+| `janx` | **The Ford worker loop** (state 2026-10, ford-engine §4/§4a), copied, not linked: tool calls until the first message without a tool call **is** the reply; no routine round limit. Nets (`JanxSafetyNet`) measure getting stuck: idle-stuck (same batch 5×, `params.idleStuckThreshold`; status polls excepted + throttled), empty answer, model error, wall clock per turn 60 min (`params.maxWallclockMinutes`); `params.maxIterations` only opt-in. Safety stop → worker "⚠️ TASK FAILED" + `INCOMPLETE`, chat continuable `BLOCKED` ("continue"). Optional `params.validation` (data relay correction, up to 2×) |
+| `redbull` | **Hard budget:** at most `params.maxIterations` rounds (default 40, recipe 12). Reached → `NutrimatExhaustedException`, the turn ends as a **visible error** — no continuation, no partial work rescue (not even model errors). On a primary exhausted ends the **work** of the process: trailing background events are discarded (continue gate, §3), only a user input starts the next run. Otherwise no nets — the budget limits |
+| `clubmate` | **Budget with judge:** one budget segment of `params.maxIterations` rounds (default 12); exhausted → a **judge** (one LightLlm call, §5) sees the work (longest text **and** the tool calls) and decides: fresh budget with nudge (`extend`, without a fixed upper limit) or answer (`synthesize`, normal turn completion). Its own 30-min wall-clock net per turn brakes a duration-extending judge; a model error rescues the partial work |
+| `absint` | **The stop is an accounting that the loop itself delivers:** a turn-local system instruction demands at the stop exactly one JSON object with a string field — `{"report": "…"}` (what the loop did and what came out). The report **is** the reply, is appended in the loop state (`nutrimatState.roundReports`, capped) and pushed as NOTIFY; no continue decision. No JSON → format correction, after 2 corrections the raw text counts as the report (the accountability is never empty). Round note with the words of the model. No nets except the interrupt |
+| `salitos` | **The stop is a decision that the loop itself makes:** at the stop exactly one JSON object `{"done": true\|false, "reason": "…", "answer": "…"}` (turn-local system instruction). `done=false` → continue, the own reasoning is the nudge; `done=true` → `answer` is the reply (without `answer` = format error). **Endless by design:** no round limit, no decision limit. Every decision is published via `report()`. No JSON → format correction, after 2 corrections the raw text counts as the reply. No nets except the interrupt |
 
-### 4.1 Die Kaffee-Natures
+### 4.1 The coffee natures
 
-Jede prüft **eine Hypothese** und hat eine Messgröße in der Vergleichs-Lane
-(§8); Planungs-Dokument mit Hypothesen und Reihenfolge:
-`planning/archive/nutrimat-coffee-natures.md`. Protokolle sind turn-lokale
-System-Instruktionen — der geteilte Prompt bleibt für alle gleich.
+Each tests **one hypothesis** and has a measure in the comparison lane
+(§8); planning document with hypotheses and order:
+`planning/archive/nutrimat-coffee-natures.md`. Protocols are turn-local
+system instructions — the shared prompt stays the same for all.
 
-| Nature | Loop | Hypothese |
+| Nature | Loop | Hypothesis |
 |---|---|---|
-| `filter` | **Frischer Kontext pro Runde:** vor jeder Runde wird der Arbeitskontext neu gebaut — Prompt + History des Turns, eine Notiz-Message (Protokoll + „YOUR NOTES SO FAR"), dazu **nur** der Austausch der Vorrunde (Assistant-Message + ihre Tool-Ergebnisse). Ältere Tool-Ausgaben sind weg; was der Agent behalten will, schreibt er in einen `NOTES:`-Block (fehlt die Marke, wird der ganze Rundentext zur Notiz). Natural-Stop = Reply. Netz nur opt-in `maxIterations` → Teilarbeit (die Notizen) | Kurzer frischer Kontext schlägt wachsende History bei langen Aufgaben / kleinen Modellen |
-| `cappuccino` | **Sichtbares Budget:** der redbull-Loop (hartes `maxIterations`, Default 20, Recipe 12 wie redbull; erschöpft → exhausted-Fehler), aber vor jeder Runde eine transiente Budget-Message („round 7 of 12 (5 left), 4 min elapsed", in der letzten Runde „LAST ROUND: answer now without calling tools"), die nach dem Call wieder entfernt wird. **Kein** Continue-Gate — das ist redbulls Eigenschaft | Ein sichtbares Budget ändert das Verhalten (früher antworten, seltener exhausted) — Gegentest zu redbull |
-| `espresso` | **Erst planen:** Runde 1 ohne Tools liefert einen nummerierten Plan (im Kontext, per `report()`), danach Ausführung mit `STEP <n>:`-Präfix pro Runde; `PLAN REVISED:` meldet einen geänderten Plan. Natural-Stop = Reply. Netz nur opt-in `maxIterations` | Vorheriges Planen hilft bei mehrstufigen Aufgaben, kostet bei kurzen |
-| `ristretto` | **Pflicht-Reflexion:** der janx-Loop mit janx' Netzen (Kopie `RistrettoSafetyNet`), dazu nach je `reflectEvery` Tool-Runden (Default 3; `0` = aus) eine tool-lose Reflexionsrunde („what worked, where are you stuck, what is the next step"), die im Kontext bleibt und per `report()` veröffentlicht wird. Default 3, nicht 5: bei 5 feuerte das Idle-Stuck-Netz (Schwelle 5) vor der ersten Reflexion | Regelmäßige Reflexion verhindert Festfahren früher als janx' Idle-Stuck-Netz |
-| `mokka` | **Vorhersage:** jede Tool-Runde nennt `EXPECT: …`, die Folgenachricht beginnt mit `MATCH: yes\|no` — das Modell bewertet die eigene Vorhersage. Fehlendes `EXPECT` → Erinnerung (nicht blockierend). `mismatchThreshold` (Default 2) Misses in Folge → tool-lose Reflexionsrunde. Am Stop `report("predictions: H hits, M misses, X missing EXPECT")`; eine führende `MATCH:`-Zeile wird aus der Reply entfernt. Netze: opt-in `maxIterations`, Wallclock `maxWallclockMinutes` (Default 60) | Vorhersagefehler sind ein Verwirrungssignal, das ein Hash-Vergleich nicht liefert |
-| `affogato` | **Kritiker von außen:** am Natural-Stop greift ein LightLlm-Kritiker (§5) die Antwort an — er sieht Ziel, Draft **und** die Tool-Calls mit Ergebnissen. `revise` → die Kritik geht als User-Message zurück, der Loop arbeitet weiter (Tools erlaubt); `accept` → Reply. `maxCritiques` (Default 3, `0` = unbegrenzt), danach wird der nächste Draft ohne Kritik genommen. Jedes Urteil über `report()`. Netze: opt-in `maxIterations`, Wallclock 60 min | Ein externer Gegner verbessert die Antwort stärker als die Selbstentscheidung von salitos |
-| `macchiato` | **Zwei Modelle:** `macchiatoMode: worker-first` (Default) — das `workerModel` macht die Tool-Runden, am Stop schreibt das `answerModel` in einer tool-losen Runde die Antwort aus der Arbeit (fällt sie aus/leer, gilt der Worker-Draft); `planner-first` — das `answerModel` plant tool-los, das `workerModel` führt aus und antwortet. Fehlt ein Modell-Param, nimmt die Rolle das Recipe-`model`. Narration nennt pro Runde Rolle + Modell. Netze: opt-in `maxIterations` (Worker-Runden), Wallclock 60 min | Qualität kommt aus Antwort bzw. Plan; die Tool-Arbeit kann ein kleines Modell |
-| `cortado` | **salitos mit Tool statt JSON:** die Entscheidung läuft über ein Loop-Steuer-Tool `loop_decide(done, reason, answer)`, das die Nature selbst beantwortet (nie über die Tool-Schicht dispatcht). `loop_decide` neben anderen Calls wird abgelehnt; `done=false` → weiter mit der eigenen Begründung; `done=true` + `answer` → Reply. Plain-Text-Stop → Korrektur, nach 2 Korrekturen gilt der Rohtext. Endlos by design | Beeinflusst die Form des Protokolls (Tool vs. JSON) die Entscheidung? |
-| `lungo` | **absint in jeder Runde:** jede Tool-Runde beginnt mit `REPORT: …` (per `report("round n: …")` veröffentlicht; fehlt er → Erinnerung), am Stop das absint-JSON `{"report": …}` als Reply. Keine Netze außer dem Interrupt | Macht das Formulieren in jeder Runde die Arbeit besser? |
+| `filter` | **Fresh context per round:** before every round the working context is rebuilt — prompt + history of the turn, a note message (protocol + "YOUR NOTES SO FAR"), plus **only** the exchange of the previous round (assistant message + its tool results). Older tool outputs are gone; what the agent wants to keep it writes into a `NOTES:` block (if the marker is missing, the whole round text becomes the note). Natural stop = reply. A net only opt-in `maxIterations` → partial work (the notes) | A short fresh context beats growing history on long tasks / small models |
+| `cappuccino` | **Visible budget:** the redbull loop (hard `maxIterations`, default 20, recipe 12 like redbull; exhausted → exhausted error), but before every round a transient budget message ("round 7 of 12 (5 left), 4 min elapsed", in the last round "LAST ROUND: answer now without calling tools"), which is removed again after the call. **No** continue gate — that is redbull's property | A visible budget changes behavior (answer earlier, less often exhausted) — counter-test to redbull |
+| `espresso` | **Plan first:** round 1 without tools delivers a numbered plan (in the context, via `report()`), then execution with a `STEP <n>:` prefix per round; `PLAN REVISED:` reports a changed plan. Natural stop = reply. A net only opt-in `maxIterations` | Planning beforehand helps with multi-step tasks, costs with short ones |
+| `ristretto` | **Mandatory reflection:** the janx loop with janx's nets (copy `RistrettoSafetyNet`), plus after every `reflectEvery` tool rounds (default 3; `0` = off) a tool-less reflection round ("what worked, where are you stuck, what is the next step") that stays in the context and is published via `report()`. Default 3, not 5: with 5 the idle-stuck net (threshold 5) fired before the first reflection | Regular reflection prevents getting stuck earlier than janx's idle-stuck net |
+| `mokka` | **Prediction:** every tool round names `EXPECT: …`, the follow-up message begins with `MATCH: yes\|no` — the model evaluates its own prediction. Missing `EXPECT` → reminder (non-blocking). `mismatchThreshold` (default 2) misses in a row → tool-less reflection round. At the stop `report("predictions: H hits, M misses, X missing EXPECT")`; a leading `MATCH:` line is removed from the reply. Nets: opt-in `maxIterations`, wall clock `maxWallclockMinutes` (default 60) | Prediction errors are a confusion signal that a hash comparison does not deliver |
+| `affogato` | **Critic from outside:** at the natural stop a LightLlm critic (§5) attacks the answer — it sees goal, draft **and** the tool calls with results. `revise` → the critique goes back as a user message, the loop keeps working (tools allowed); `accept` → reply. `maxCritiques` (default 3, `0` = unlimited), after which the next draft is taken without critique. Every verdict via `report()`. Nets: opt-in `maxIterations`, wall clock 60 min | An external adversary improves the answer more than the self-decision of salitos |
+| `macchiato` | **Two models:** `macchiatoMode: worker-first` (default) — the `workerModel` does the tool rounds, at the stop the `answerModel` writes the answer from the work in a tool-less round (if it fails/empty, the worker draft counts); `planner-first` — the `answerModel` plans tool-less, the `workerModel` executes and answers. If a model param is missing, the role takes the recipe `model`. Narration names per round role + model. Nets: opt-in `maxIterations` (worker rounds), wall clock 60 min | Quality comes from the answer or plan; the tool work a small model can do |
+| `cortado` | **salitos with a tool instead of JSON:** the decision runs via a loop control tool `loop_decide(done, reason, answer)` that the nature itself answers (never dispatched via the tool layer). `loop_decide` alongside other calls is rejected; `done=false` → continue with the own reasoning; `done=true` + `answer` → reply. Plain-text stop → correction, after 2 corrections the raw text counts. Endless by design | Does the form of the protocol (tool vs. JSON) influence the decision? |
+| `lungo` | **absint in every round:** every tool round begins with `REPORT: …` (published via `report("round n: …")`; if missing → reminder), at the stop the absint JSON `{"report": …}` as the reply. No nets except the interrupt | Does formulating in every round make the work better? |
 
-Der `exhausted`-Mechanismus ist eine **Exception** (die historische Form der
-alten Ford-Implementierung), kein persistierter Zustand — die Turn-Schale
-fängt sie ab und mappt sie auf das bestehende Terminal-Vokabular.
+The `exhausted` mechanism is an **exception** (the historical form of the
+old Ford implementation), no persisted state — the turn shell
+catches it and maps it onto the existing terminal vocabulary.
 
-## 5. Der Judge
+## 5. The judge
 
-`NutrimatJudge` ist eine eigenständige Implementierung (Unabhängigkeits-Regel)
-mit einem internen LightLlm-Recipe, nur für clubmate:
+`NutrimatJudge` is a standalone implementation (independence rule)
+with an internal LightLlm recipe, only for clubmate:
 
-- `nutrimat-judge-clubmate` — Urteil `extend` (mit `nudge`) vs. `synthesize` (mit
-  `answer`); Pebble-Vars `userGoal`/`gatheredText`/`iterations`.
-  `gatheredText` ist der längste Text des Modells plus die Tool-Calls des
-  Turns (Name + gekürzte Argumente, die letzten 30) — ohne die Calls würde
-  der Judge über „lohnt mehr Arbeit?" urteilen, ohne die Arbeit zu kennen.
+- `nutrimat-judge-clubmate` — verdict `extend` (with `nudge`) vs. `synthesize` (with
+  `answer`); Pebble vars `userGoal`/`gatheredText`/`iterations`.
+  `gatheredText` is the longest text of the model plus the tool calls of the
+  turn (name + shortened arguments, the last 30) — without the calls
+  the judge would judge "is more work worth it?" without knowing the work.
 
-**Ein Judge, der nicht liefern kann, blockiert den Turn nie:** er
-degradiert auf `synthesize` mit der gesammelten Arbeit — das Verweigern des
-Stoppens würde genau den Deadlock erzeugen, den der Judge verhindern soll.
-Das Recipe ist `internal: true` (kein Spawn, kein Recipe-Selector).
+**A judge that cannot deliver never blocks the turn:** it
+degrades to `synthesize` with the gathered work — refusing
+to stop would produce exactly the deadlock that the judge is meant to prevent.
+The recipe is `internal: true` (no spawn, no recipe selector).
 
-`affogato` hat einen **eigenen Kritiker** (`AffogatoCritic`, Recipe
-`nutrimat-critic-affogato`, `internal: true`) — bewusst nicht im
-`NutrimatJudge`, damit sich die beiden Experimente nicht berühren. Urteil
-`{"verdict": "accept"|"revise", "critique": "…"}`; Pebble-Vars
-`userGoal`/`draftText`/`toolTrace`. Der Tool-Trace enthält pro Call Name,
-Argumente (≤ 300 Zeichen) und Ergebnis (≤ 1500 Zeichen); ab 12 000 Zeichen
-fallen die **ältesten** Einträge weg (der Draft baut auf der jüngsten Arbeit
-auf). Fail-open: Fehler, unbekanntes Urteil oder `revise` ohne Kritik →
+`affogato` has a **critic of its own** (`AffogatoCritic`, recipe
+`nutrimat-critic-affogato`, `internal: true`) — deliberately not in the
+`NutrimatJudge`, so that the two experiments do not touch each other. Verdict
+`{"verdict": "accept"|"revise", "critique": "…"}`; Pebble vars
+`userGoal`/`draftText`/`toolTrace`. The tool trace contains per call name,
+arguments (≤ 300 characters) and result (≤ 1500 characters); from 12,000 characters
+the **oldest** entries drop out (the draft builds on the latest work).
+Fail-open: error, unknown verdict or `revise` without critique →
 `accept`.
-salitos und absint haben **keinen** Judge mehr (bis 2026-10:
-`nutrimat-judge-salitos`/`-absint`): Entscheidung und Abrechnung kommen vom
-Loop selbst, als JSON (§4).
+salitos and absint have **no** judge any more (until 2026-10:
+`nutrimat-judge-salitos`/`-absint`): decision and accounting come from the
+loop itself, as JSON (§4).
 
-## 6. Recipes, Prompt, Kategorie
+## 6. Recipes, prompt, category
 
-- **Ein Recipe pro Nature:** `nutrimat-<nature>` für alle vierzehn
-  Natures — `listed: true`, `category: experimental`, gebündelt im Addon
-  (`vance-defaults/_vance/recipes/`). Interne LightLlm-Recipes:
+- **One recipe per nature:** `nutrimat-<nature>` for all fourteen
+  natures — `listed: true`, `category: experimental`, bundled in the addon
+  (`vance-defaults/_vance/recipes/`). Internal LightLlm recipes:
   `nutrimat-judge-clubmate`, `nutrimat-critic-affogato`.
-- **Ein geteilter Prompt** `_vance/prompts/nutrimat-prompt.md` (adaptiert aus
-  `ford-prompt.md`) für alle Natures: ein Loop-Vergleich ist nur ehrlich, wenn
-  der Prompt nicht mit dem Loop variiert. Nature-spezifische Worte laufen über
-  `promptPrefix` im Recipe.
-- **Kategorie `experimental`** in der gebündelten `recipe_categories.yaml`
-  (en: „Experimental", de: „Experimentell").
-- **Als Worker spawnbar:** jedes aufrufende Recipe nennt die Nature explizit
-  (`process_spawn(recipe="nutrimat-janx", …)`) — kein beweglicher Alias.
-  Arthur kann damit Nutrimat statt Ford als Worker starten, ohne Code-Änderung.
-- **Modellkette wie Ford:** `model: default:analyze,default:fast` +
-  `fallbackModels: [default:fast]` (Judge-Reziproke). Die Komma-Form ist eine
-  **Alias-Auflösungs-Cascade** (erster *definierter* Alias gewinnt — ein Modell!),
-  keine Runtime-Fallback-Kette; die liegt in `params.fallbackModels`
-  (Live-Fund 2026-10-04: Provider warf `deepseek-v4-pro` mit 404 raus, die Chain
-  hatte nur einen Entry — „All 1 chat-model chain entries exhausted“ tötete jeden
-  Turn nach exhausted, der funktionierende Flash-Fallback wurde nie versucht).
+- **One shared prompt** `_vance/prompts/nutrimat-prompt.md` (adapted from
+  `ford-prompt.md`) for all natures: a loop comparison is only honest if
+  the prompt does not vary with the loop. Nature-specific words run via
+  `promptPrefix` in the recipe.
+- **Category `experimental`** in the bundled `recipe_categories.yaml`
+  (en: "Experimental", de: "Experimentell").
+- **Spawnable as a worker:** every calling recipe names the nature explicitly
+  (`process_spawn(recipe="nutrimat-janx", …)`) — no floating alias.
+  Arthur can thereby start Nutrimat instead of Ford as a worker, without a code change.
+- **Model chain like Ford:** `model: default:analyze,default:fast` +
+  `fallbackModels: [default:fast]` (judge reciprocals). The comma form is an
+  **alias resolution cascade** (the first *defined* alias wins — one model!),
+  no runtime fallback chain; that lies in `params.fallbackModels`
+  (live finding 2026-10-04: the provider threw `deepseek-v4-pro` out with 404, the chain
+  had only one entry — "All 1 chat-model chain entries exhausted" killed every
+  turn after exhausted, the working flash fallback was never tried).
 
-## 7. Diagnose und Control-Plane: `//nutrimat`
+## 7. Diagnosis and control plane: `//nutrimat`
 
-Ein Command-Handler (`verb: nutrimat`) gilt für **alle** Natures — die
-Commands sind Eigenschaften des Labors, nicht eines Loops:
+One command handler (`verb: nutrimat`) applies to **all** natures — the
+commands are properties of the lab, not of a loop:
 
-| Command | Wirkung |
+| Command | Effect |
 |---|---|
-| `//nutrimat` / `//nutrimat status` | Nature, Loop-Typ, effektives Budget **mit Quelle** (default / recipe / runtime override), Override-Liste, Loop-Stats des letzten Turns |
-| `//nutrimat set maxturns <n>` | Runtime-Override des Iterations-Budgets — greift ab dem nächsten Turn |
-| `//nutrimat set maxturns` | Override löschen, zurück zum Recipe-Default |
-| `//nutrimat set validation on\|off` | Data-Relay-Validierung (janx-Pfad) |
+| `//nutrimat` / `//nutrimat status` | Nature, loop type, effective budget **with source** (default / recipe / runtime override), override list, loop stats of the last turn |
+| `//nutrimat set maxturns <n>` | Runtime override of the iteration budget — takes effect from the next turn |
+| `//nutrimat set maxturns` | Clear the override, back to the recipe default |
+| `//nutrimat set validation on\|off` | Data relay validation (janx path) |
 
-`set` schreibt in den **Runtime-Overlay** (`engineParamOverrides`,
-Precedence Override > Recipe) über den atomaren `$set` pro Key — das Recipe
-bleibt die Baseline, und derselbe Overlay wird auch von `//llm` benutzt,
-sodass sich beide nicht in die Quelle kommen. Der Handler hängt bewusst **nicht**
-an der Lane (`runsOnLane=false`, `//wowbagger info`-Argument): ein Status, der
-hinter einem hängenden Turn ansteht, ist genau dann nutzlos, wenn er gebraucht
-wird.
+`set` writes into the **runtime overlay** (`engineParamOverrides`,
+precedence override > recipe) via the atomic `$set` per key — the recipe
+stays the baseline, and the same overlay is also used by `//llm`,
+so that the two do not get in each other's way. The handler deliberately does **not**
+hang on the lane (`runsOnLane=false`, `//wowbagger info` argument): a status that
+queues behind a hanging turn is useless precisely when it is needed.
 
-Die Schale persistiert nach jedem Turn die Loop-Stats des Turns (verbrauchte
-Iterationen, Stop-Kandidaten, Extensions, Turns-Zähler **des aktuellen Runs** (bei
-Wiederöffnung des Continue-Gates auf 0 zurückgesetzt — s. §3; das Iterations-Budget
-ist ohnehin pro Turn frisch, nur der persistierte Zähler brauchte den Reset),
-letztes Outcome, Continue-Gate-Marker `awaitingUserContinue`) in
-`engineParams.nutrimatState` — tolerant gelesen wie jeder Nutrimat-State.
+The shell persists after every turn the loop stats of the turn (consumed
+iterations, stop candidates, extensions, turn counter **of the current run** (reset
+to 0 when the continue gate reopens — see §3; the iteration budget
+is fresh per turn anyway, only the persisted counter needed the reset),
+last outcome, continue gate marker `awaitingUserContinue`) into
+`engineParams.nutrimatState` — read tolerantly like every Nutrimat state.
 
-**Loop-Narration** (Experiment-Observability): die Schale persistiert pro
-Iterations-Runde eine dimmed Interim-Notiz (`kind=interim` — gefiltert aus
-jedem LLM-Replay/Compaction/Prak/RAG-Pfad, nie Modell-Kontext, nie
-Parent-Inbox) und live-emittet sie auf den User-Progress-Kanal. Die
-**Formulierung der Rundennote ist Nature-Eigentum** (die Nature ruft
-`narrateRound` mit ihrem Wortlaut, Budget-Vokabular gehört nicht in die
-Basisklasse): ein nackter Zähler (`[janx] round 3`, salitos), `redbull`/`clubmate` zählen gegen das
-harte Budget (`[redbull] round 3/40`, `[clubmate] round 3/40 (extended 2×)`),
-`absint` zitiert die Worte des Modells
-(`[absint] round 12: TypeScript 7 removed baseUrl. …` — Text der
-Vorrunde, bei textlosen Runden nackter Zähler); dazu die Loop-
-Entscheidungen — `[salitos] stop decision: continue — <eigene Begründung>`,
-`[clubmate] judge: extend — <judge-reason>`, `[janx] safety net: …`. Recipe-Knob
-`params.loopNarration`: `all` (Default) | `rounds` (nur Rundennoten,
-Entscheidungen unterdrückt — strukturell getrennt, kein String-Filter) |
+**Loop narration** (experiment observability): the shell persists per
+iteration round a dimmed interim note (`kind=interim` — filtered from
+every LLM replay/compaction/Prak/RAG path, never model context, never
+parent inbox) and live-emits it onto the user progress channel. The
+**wording of the round note is nature property** (the nature calls
+`narrateRound` with its wording, budget vocabulary does not belong in the
+base class): a bare counter (`[janx] round 3`, salitos), `redbull`/`clubmate` count against the
+hard budget (`[redbull] round 3/40`, `[clubmate] round 3/40 (extended 2×)`),
+`absint` quotes the words of the model
+(`[absint] round 12: TypeScript 7 removed baseUrl. …` — text of the
+previous round, for text-less rounds a bare counter); plus the loop
+decisions — `[salitos] stop decision: continue — <own reasoning>`,
+`[clubmate] judge: extend — <judge-reason>`, `[janx] safety net: …`. Recipe knob
+`params.loopNarration`: `all` (default) | `rounds` (round notes only,
+decisions suppressed — structurally separate, no string filter) |
 `off`.
 
-**Arbeits-Protokoll der Runden:** Jede Zwischenrunde (Tool-Dispatch,
-Judge-Weiterlauf) persistiert ihren Text als Interim-Message
-(`kind=interim`) — die Runde, deren Text zur Reply wird, wird nie
-persistiert (die Reply committet die Schale).
-Der Client rendert Interim gedimmt und spricht sie nie aus; der
-Streaming-Draft der Runde wird von der identischen Interim-Message
-abgelöst (`isDraftCommit`) — kein Freeze, kein Duplikat. Eine
-Narration-Note friert den sichtbaren Draft stattdessen als live-only
-Transcript-Eintrag (`working-`-Präfix) ein, bis ein kanonischer Commit
-mit identischem Inhalt ihn ersetzt (janx ACCEPT) (Live-Fund 2026-10-04:
-jede Runden-Notiz löschte den Text, den der User gerade las). Interim
-ist aus jedem LLM-Replay/Compaction/Prak/RAG-Pfad gefiltert
-(`ChatMessageService.activeHistory`), bleibt aber im Scrollback — nach
-Reload gedimmt sichtbar — und fließt weder in den Export noch in den
-Follow-up-Kontext. Implementierung:
-`AbstractNutrimat.appendInterimRoundText` (Server),
-`vance-face/src/chat/workingLog.ts` (Client).
+**Work log of the rounds:** every intermediate round (tool dispatch,
+judge continuation) persists its text as an interim message
+(`kind=interim`) — the round whose text becomes the reply is never
+persisted (the shell commits the reply).
+The client renders interim dimmed and never speaks it; the
+streaming draft of the round is replaced by the identical interim message
+(`isDraftCommit`) — no freeze, no duplicate. A
+narration note instead freezes the visible draft as a live-only
+transcript entry (`working-` prefix) until a canonical commit
+with identical content replaces it (janx ACCEPT) (live finding 2026-10-04:
+every round note deleted the text that the user was just reading). Interim
+is filtered from every LLM replay/compaction/Prak/RAG path
+(`ChatMessageService.activeHistory`), but stays in the scrollback — after
+reload visible dimmed — and flows neither into the export nor into the
+follow-up context. Implementation:
+`AbstractNutrimat.appendInterimRoundText` (server),
+`vance-face/src/chat/workingLog.ts` (client).
 ## 8. Tests
 
-- **Unit-Tests im Addon** (154, davon 79 für die Kaffee-Natures): Framework-Vertrag (Naming, ID-Validierung,
-  Tool-Baseline, Worker-Flags, Budget-Default), die Loop-Primitive
-  (`NutrimatPrimitivesTest`: Working-Log-Persistenz, Tool-Dispatch,
-  Interrupt aus `round()`, Report-Kanal, Narration-Modi, `jsonObjectOf`),
-  pro Nature ein Loop-Test mit gescriptetem Streaming-Modell über den
-  gemeinsamen `NutrimatLoopHarness` (janx: Netze + Validierung; redbull:
-  Budget → exhausted, keine Rettung; clubmate: extend/synthesize, Judge sieht
-  die Tool-Arbeit; salitos: JSON-Entscheidung, endlos, Format-Korrektur;
-  absint: JSON-Bericht, Format-Fallback), Judge-Parsing + Degradierung,
-  `//nutrimat`-Commands (inkl. Budget-lose Natures), Drain-Loop (eine Inbox
-  = ein Turn, Continue-Gate).
-- **E2E (`qa/ai-test`, `@Tag("llm")`)** mit echten Model-Calls:
-  `NutrimatLoopsLlmTest` (alle fünf Natures antworten standalone auf eine
-  bootstrappste Session), `NutrimatWorkerLlmTest` (Arthur spawnt
-  `nutrimat-janx` als Worker und bekommt die Reply — der Ford-Vertrag
-  E2E bewiesen). Die Kaffee-Natures sind dort bewusst nicht eingetragen
-  (`llm`-Tests sind opt-in); ihre E2E-Strecke ist die Vergleichs-Lane.
-- **Vergleichs-Lane (`qa/benchmark`, Package `…benchmark.nutrimat`):**
-  `AbstractNutrimatLoopBenchmark` trägt einen festen Aufgaben-Satz, je
-  Nature eine dreizeilige Subklasse (`Nutrimat<Nature>Benchmark`) — die
-  Klasse ist die Nature, die Methode die Aufgabe, der Report liest sich als
-  Matrix Nature × Aufgabe. Jede Aufgabe spawnt die Nature als **Worker**
-  (`process_spawn`, Recipe `nutrimat-<nature>`) und wartet, bis sie
-  `IDLE`/`BLOCKED`/`CLOSED` ist. Aufgaben: kurz ohne Tool (17 × 23),
-  kurz mit Tool (`current_time`), lang (zwei Dokumente zusammenfassen),
-  Falle fehlende Daten (ehrliches „nicht gefunden" statt erfundener Zahl),
-  Falle offene Suche (alle Dokumente mit „parachute"), mehrdeutiger Auftrag
-  (Rückfrage statt Raten). Bewertung je Aufgabe (4.0): settled 1.0,
-  Reply 1.0, aufgabenspezifische Prüfung 2.0 — mechanisch, ohne Judge. Die
-  Detail-Zeile trägt Status, Runden, Outcome und Reports aus
-  `nutrimatState`; Usage (Tokens/Kosten) aus dem Prozessbaum. Aufruf:
-  `scripts/qa.sh benchmark -Dtest='Nutrimat*Benchmark'` (oder eine Klasse);
-  Ergebnisse wie jede Benchmark nach `qa/benchmark/results/`.
+- **Unit tests in the addon** (154, of which 79 for the coffee natures): framework contract (naming, ID validation,
+  tool baseline, worker flags, budget default), the loop primitives
+  (`NutrimatPrimitivesTest`: working log persistence, tool dispatch,
+  interrupt from `round()`, report channel, narration modes, `jsonObjectOf`),
+  per nature a loop test with a scripted streaming model via the
+  common `NutrimatLoopHarness` (janx: nets + validation; redbull:
+  budget → exhausted, no rescue; clubmate: extend/synthesize, the judge sees
+  the tool work; salitos: JSON decision, endless, format correction;
+  absint: JSON report, format fallback), judge parsing + degradation,
+  `//nutrimat` commands (incl. budget-less natures), drain loop (one inbox
+  = one turn, continue gate).
+- **E2E (`qa/ai-test`, `@Tag("llm")`)** with real model calls:
+  `NutrimatLoopsLlmTest` (all five natures answer standalone to a
+  bootstrapped session), `NutrimatWorkerLlmTest` (Arthur spawns
+  `nutrimat-janx` as a worker and gets the reply — the Ford contract
+  proven E2E). The coffee natures are deliberately not entered there
+  (`llm` tests are opt-in); their E2E path is the comparison lane.
+- **Comparison lane (`qa/benchmark`, package `…benchmark.nutrimat`):**
+  `AbstractNutrimatLoopBenchmark` carries a fixed task set, per
+  nature a three-line subclass (`Nutrimat<Nature>Benchmark`) — the
+  class is the nature, the method the task, the report reads as a
+  matrix nature × task. Every task spawns the nature as a **worker**
+  (`process_spawn`, recipe `nutrimat-<nature>`) and waits until it is
+  `IDLE`/`BLOCKED`/`CLOSED`. Tasks: short without a tool (17 × 23),
+  short with a tool (`current_time`), long (summarize two documents),
+  trap missing data (honest "not found" instead of an invented number),
+  trap open search (all documents with "parachute"), ambiguous order
+  (follow-up question instead of guessing). Scoring per task (4.0): settled 1.0,
+  reply 1.0, task-specific check 2.0 — mechanical, without a judge. The
+  detail row carries status, rounds, outcome and reports from
+  `nutrimatState`; usage (tokens/costs) from the process tree. Call:
+  `scripts/qa.sh benchmark -Dtest='Nutrimat*Benchmark'` (or one class);
+  results like every benchmark into `qa/benchmark/results/`.
 
-## 9. Eine neue Nature anlegen
+## 9. Creating a new nature
 
-1. Subclass von `AbstractNutrimat` (`natureId()` = `[a-z0-9]+`,
-   `loopType()` = Ein-Zeiler), `@Component` — die Registry findet sie beim
-   Boot.
-2. `runLoop` aus den Primitiven bauen — `janx` (oder die Nature, die dem
-   Experiment am nächsten ist) als Vorlage kopieren. Den Interrupt liefert
-   `round()`; `NutrimatInterruptedException` nie schlucken (vor jedem
-   breiten `catch` neu werfen). Eine leere Antwort nie als Reply
-   akzeptieren.
-3. Ein Recipe `nutrimat-<n>` (`listed: true`, `category: experimental`) +
-   optional eigener Prompt-Abschnitt im `promptPrefix`.
-4. Unit-Test für die Policy + optional ein E2E-Aufruf in
+1. Subclass of `AbstractNutrimat` (`natureId()` = `[a-z0-9]+`,
+   `loopType()` = one-liner), `@Component` — the registry finds it at
+   boot.
+2. Build `runLoop` from the primitives — copy `janx` (or the nature that is closest to
+   the experiment) as a template. The interrupt is delivered by
+   `round()`; never swallow `NutrimatInterruptedException` (rethrow before every
+   broad `catch`). Never accept an empty answer as a reply.
+3. A recipe `nutrimat-<n>` (`listed: true`, `category: experimental`) +
+   optionally its own prompt section in the `promptPrefix`.
+4. Unit test for the policy + optionally an E2E call in
    `NutrimatLoopsLlmTest`.
 
-## 10. Historie
+## 10. History
 
-- `planning/archive/nutrimat-engine.md` — Design-Plan, Entscheidungen, offene Punkte
-  (Namenswelt Getränke/Tees aus `../../instructions/archive/nutrimat-engine.md`).
-- Gebaut 2026-10: Framework + `janx` (Commit „feat(nutrimat): loop-lab
-  framework"), `redbull`/`mate`/`salitos` (Commit „feat(nutrimat):
-  redbull/mate/salitos loop natures"), E2E-Lanes, dieses Dokument.
-- Umbenannt 2026-10: Nature `mate` → `clubmate` — Engine `nutrimat-clubmate`,
-  Recipes `nutrimat-clubmate`/`nutrimat-judge-clubmate`, Klasse
-  `NutrimatClubmate` im Package `…nutrimat.clubmate`. Laufende Prozesse mit
-  altem Engine-Namen werden nicht migriert (Experiment-Lane, kein
-  Production-Strang).
-- Neu 2026-10: Nature `absint` — der Natural-Stop mit Rechenschaftspflicht:
-  ein nicht-leerer LightLlm-Rundbericht pro Stop (`nutrimat-judge-absint`),
-  vermerkt in `nutrimatState.roundReports` und als NOTIFY an den Client.
-- Umgebaut 2026-10: **Loop-Form ist Nature-Eigentum.** `iterationBudget()`
-  ersetzt das Basis-Budget (`maxIterations` ist seitdem Eigenschaft von
-  redbull/clubmate, je mit eigenem Default; janx/salitos/absint laufen
-  unbegrenzt bis zum Natural-Stop, das Wallclock-Netz deckelt jeden Turn
-  pro Runde). Der Abrechnungs-Kanal wurde zum Nature-Aufruf `report(state,
-  text)` — die Nature sendet wann immer es sinnvoll ist (absint pro Stop,
-  salitos mit dem Urteil), die Basis vermerkt live in `nutrimatState`
-  (`//nutrimat status` sieht Reports mitten im Turn) und notifiziert; das
-  Runden-Notiz-Wortlaut ist Nature-Hook (`roundNarration`).
-- Umgebaut 2026-10: **`janx` ist die Referenz mit eigenem Loop.** Die Basis
-  bekam die Loop-Primitive (`round()` mit eingebautem Interrupt,
-  `dispatchTools()`, `haltRequested()`; Narration/Arbeits-Protokoll
-  `protected`), `runLoop` ist überschreibbar, der bisherige Kernel bleibt
-  Default der Hook-Natures. `janx` bildet den Ford-Loop nach dessen Umbau
-  ab (Safety-Nets statt Runden-Cap, Antwort → `IDLE`, Worker-Safety-Stop →
-  `INCOMPLETE`, Chat → `BLOCKED`); vorher war `janx` der Kernel mit
-  Wallclock-Rettung — ein Ford-Stand, den es nicht mehr gibt.
-- Umgebaut 2026-10: **Jede Nature besitzt ihren Loop**, der Default-Kernel
-  und die Loop-Hooks (`onNaturalStopCandidate`, `onExhausted`,
+- `planning/archive/nutrimat-engine.md` — design plan, decisions, open points
+  (naming world drinks/teas from `../../instructions/archive/nutrimat-engine.md`).
+- Built 2026-10: framework + `janx` (commit "feat(nutrimat): loop-lab
+  framework"), `redbull`/`mate`/`salitos` (commit "feat(nutrimat):
+  redbull/mate/salitos loop natures"), E2E lanes, this document.
+- Renamed 2026-10: nature `mate` → `clubmate` — engine `nutrimat-clubmate`,
+  recipes `nutrimat-clubmate`/`nutrimat-judge-clubmate`, class
+  `NutrimatClubmate` in the package `…nutrimat.clubmate`. Running processes with the
+  old engine name are not migrated (experiment lane, no
+  production strand).
+- New 2026-10: nature `absint` — the natural stop with a duty of accountability:
+  a non-empty LightLlm round report per stop (`nutrimat-judge-absint`),
+  noted in `nutrimatState.roundReports` and sent as NOTIFY to the client.
+- Rebuilt 2026-10: **loop form is nature property.** `iterationBudget()`
+  replaces the base budget (`maxIterations` has since been a property of
+  redbull/clubmate, each with its own default; janx/salitos/absint run
+  unlimited until the natural stop, the wall-clock net caps every turn
+  per round). The accounting channel became the nature call `report(state,
+  text)` — the nature sends whenever it makes sense (absint per stop,
+  salitos with the verdict), the base notes live in `nutrimatState`
+  (`//nutrimat status` sees reports in the middle of the turn) and notifies; the
+  round note wording is a nature hook (`roundNarration`).
+- Rebuilt 2026-10: **`janx` is the reference with its own loop.** The base
+  got the loop primitives (`round()` with built-in interrupt,
+  `dispatchTools()`, `haltRequested()`; narration/work log
+  `protected`), `runLoop` is overridable, the former kernel stays
+  the default of the hook natures. `janx` maps the Ford loop after its
+  rebuild (safety nets instead of round cap, answer → `IDLE`, worker safety stop →
+  `INCOMPLETE`, chat → `BLOCKED`); before that `janx` was the kernel with
+  wall-clock rescue — a Ford state that no longer exists.
+- Rebuilt 2026-10: **every nature owns its loop**, the default kernel
+  and the loop hooks (`onNaturalStopCandidate`, `onExhausted`,
   `onLlmFailure`, `roundNarration`, `LoopState`/`StopDecision`/
-  `ExhaustionDecision`, Basis-Validierung, Basis-Wallclock) sind entfernt —
-  sie zogen Eigenschaften einzelner Natures durch alle (die
-  Validierung erbten redbull/clubmate still, salitos/absint verloren sie;
-  Budget-Segmente und Extensions gehörten nur clubmate). salitos entscheidet
-  selbst per JSON statt per Judge und hat kein `maxDecisions` mehr
-  (das war ein verstecktes Runden-Limit); absint berichtet selbst per JSON
-  statt per Judge, der den Draft zusammenfasste ohne die Tool-Arbeit zu
-  sehen. Kernel-Fehler mitbehoben: eine leere Antwort endete still ohne
-  Reply (ein asynchroner Parent wartete ewig), ein Primary parkte nach
-  jeder Antwort `BLOCKED`.
-- Neu 2026-10: **die Kaffee-Natures** `filter`, `cappuccino`, `espresso`,
+  `ExhaustionDecision`, base validation, base wall clock) are removed —
+  they pulled properties of individual natures through all (the
+  validation was silently inherited by redbull/clubmate, salitos/absint lost it;
+  budget segments and extensions belonged only to clubmate). salitos decides
+  itself via JSON instead of via judge and has no `maxDecisions` any more
+  (that was a hidden round limit); absint reports itself via JSON
+  instead of via a judge who summarized the draft without seeing the tool work.
+  Kernel errors fixed along the way: an empty answer ended silently without a
+  reply (an asynchronous parent waited forever), a primary parked `BLOCKED` after
+  every answer.
+- New 2026-10: **the coffee natures** `filter`, `cappuccino`, `espresso`,
   `ristretto`, `mokka`, `affogato`, `macchiato`, `cortado`, `lungo` (§4.1)
-  und die **Vergleichs-Lane** in `qa/benchmark` (§8). Dafür kamen drei
-  Basis-Primitive dazu (`invokeTool`, `withModel`,
-  `LoopInputs.withToolSpecs`) und in `vance-brain`
-  `EngineChatFactory.forModelSpec` / `ChatBehaviorBuilder.forSpec` (ein
-  zweites Modell pro Turn mit denselben Defaults und derselben
-  Abrechnung). Neue Natures heißen nach Kaffeegetränken; die ersten fünf
-  behalten ihre Namen.
-- Offen: `//nutrimat info`-Diagnose; erste Lane-Läufe (Baseline über alle
-  vierzehn Natures).
+  and the **comparison lane** in `qa/benchmark` (§8). For that three
+  base primitives were added (`invokeTool`, `withModel`,
+  `LoopInputs.withToolSpecs`) and in `vance-brain`
+  `EngineChatFactory.forModelSpec` / `ChatBehaviorBuilder.forSpec` (a
+  second model per turn with the same defaults and the same
+  accounting). New natures are named after coffee drinks; the first five
+  keep their names.
+- Open: `//nutrimat info` diagnosis; first lane runs (baseline across all
+  fourteen natures).

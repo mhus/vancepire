@@ -1,545 +1,543 @@
 # Vancetope — Settings Panel
 
-> Eine geführte Fläche für alles Konfigurierbare pro Scope: Setting Forms,
-> Settings-Dokument-Kinds, der freie Key/Value-Editor **und das komplette
-> Verwaltungs-Inventar** (Mandant, Projektgruppen, Projekte, Sprachen,
-> Session-Groups, Copy, Kits, Tool-Templates) an einem Ort. `settings.html` hat die alte
-> Scopes-Page im Strangler-Gang **ersetzt** — `scopes.html` und
-> `setting-forms.html` sind gelöscht (Design-Historie und Migrations-Regeln:
-> specification/settings-panel.md); genutzt
-> werden exakt dieselben Backends — kein eigener API-Stamm.
+> A guided surface for everything configurable per scope: setting forms,
+> settings document kinds, the free key/value editor **and the complete management inventory**
+> (tenant, project groups, projects, languages, session groups, copy, kits, tool templates)
+> in one place. `settings.html` has **replaced** the old
+> scopes page in a strangler pass — `scopes.html` and
+> `setting-forms.html` are deleted (design history and migration rules:
+> specification/settings-panel.md); exactly the same backends are
+> used — no API root of its own.
 >
-> Siehe auch: [setting-forms](setting-forms.md) (Form-Vertrag, `availableIn`)
-> | [settings-system](settings-system.md) (Scopes, Cascaden, Wire-Layer)
-> | wizards (Form-Engine) | [web-ui](web-ui.md)
+> See also: [setting-forms](setting-forms.md) (form contract, `availableIn`)
+> | [settings-system](settings-system.md) (scopes, cascades, wire layer)
+> | wizards (form engine) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Was die Fläche löst
+## 1. What the surface solves
 
-Vor dem Settings-Panel war unklar, **wo** etwas konfiguriert wird:
+Before the settings panel it was unclear **where** something is configured:
 
-- User-Settings: teils self-service in `profile.html`, teils als Docs/Settings
-  im `_user_<login>`-Projekt, das in keiner UI als Scope wählbar war.
-- Tenant-/Project-Settings: im Raw-Key/Value-Editor der Scopes-Page — nur wer
-  die Keys kennt, kommt ans Ziel.
-- Setting Forms: korrekt gelistet, aber an drei Stellen ohne gemeinsames
-  Inventar.
-- Settings-Doc-Kinds (`vance-research-source`, …): nur über
-  Dokument-Browsing auffindbar.
+- User settings: partly self-service in `profile.html`, partly as docs/settings
+  in the `_user_<login>` project, which was selectable as a scope in no UI.
+- Tenant/project settings: in the raw key/value editor of the scopes page — only whoever
+  knows the keys reaches the goal.
+- Setting forms: correctly listed, but in three places without a common
+  inventory.
+- Settings doc kinds (`vance-research-source`, …): findable only via
+  document browsing.
 
-Das Panel zeigt pro Scope, **was hier konfigurierbar ist** — in vier Tabs:
-**Bereiche** (Settings-Doc-Kinds als Bereiche mit Entry-Verwaltung und
-Inline-View), **Settings** (geführte Setting Forms), **Projekt/Mandant**
-(Verwaltung: Properties, Gruppen, Session-Groups, Copy, Sprachen, Kits,
-Tool-Templates —
-nur für Tenant- und Projekt-Scopes) und **Erweitert**
-(freier Key/Value-Editor).
+The panel shows per scope **what is configurable here** — in four tabs:
+**Areas** (settings doc kinds as areas with entry management and
+inline view), **Settings** (guided setting forms), **Project/Tenant**
+(management: properties, groups, session groups, copy, languages, kits,
+tool templates —
+only for tenant and project scopes) and **Advanced**
+(free key/value editor).
 
 ---
 
-## 2. Scope-Modell
+## 2. Scope model
 
-Drei Scope-Rows in der Sidebar, identisch zur Wire-Form aus
+Three scope rows in the sidebar, identical to the wire form from
 [settings-system.md §3](settings-system.md):
 
-| Sidebar-Row | Wire-`referenceType`/`referenceId` | `projectId` an Forms-/Doc-Endpoints |
+| Sidebar row | Wire `referenceType`/`referenceId` | `projectId` at forms/doc endpoints |
 |---|---|---|
-| **Meine Einstellungen** | `user` / `<login>` | `_user_<login>` |
-| **Mandant** | `tenant` / `<Tenant>` | `_tenant` |
-| **Projekt `<name>`** | `project` / `<name>` | `<name>` |
+| **My settings** | `user` / `<login>` | `_user_<login>` |
+| **Tenant** | `tenant` / `<tenant>` | `_tenant` |
+| **Project `<name>`** | `project` / `<name>` | `<name>` |
 
-Die User-Row ist neu: `_user_<me>` war vorher in keiner Oberfläche als Scope
-selektierbar. Sie ist für den eigenen Login immer erreichbar (implizites
-ADMIN auf dem eigenen Hub, siehe Permission-System R7); darunter liegen
-persönliche Forms (`availableIn: ["_user_*"]`).
+The user row is new: `_user_<me>` was previously selectable as a scope in no surface. It is
+always reachable for one's own login (implicit
+ADMIN on one's own hub, see permission system R7); under it lie
+personal forms (`availableIn: ["_user_*"]`).
 
-Default-Auswahl beim Boot: URL-Parameter → zuletzt genutztes Projekt
-(`lastProject`) → Tenant-Row.
+Default selection at boot: URL parameter → last used project
+(`lastProject`) → tenant row.
 
 ---
 
-## 3. Der Tab „Bereiche“ — Settings-Doc-Kinds (pluggable)
+## 3. The "Areas" tab — settings doc kinds (pluggable)
 
-Settings-Doc-Kinds bekommen ihren **eigenen Tab**, getrennt von den Setting
-Forms: der Tab listet die Bereiche (Research, …) als Punkte; ein Klick
-öffnet die Entry-Liste des Bereichs mit **Hinzufügen**- und **Löschen**-
-Buttons; ein Klick auf einen Entry öffnet dessen View **inline in der
-Settings-Page** — der einzige Cortex-Bezug ist der Absprung-Link des
-geöffneten Entrys.
+Settings doc kinds get their **own tab**, separate from the setting
+forms: the tab lists the areas (research, …) as items; a click
+opens the entry list of the area with **Add** and **Delete**
+buttons; a click on an entry opens its view **inline in the
+settings page** — the only Cortex reference is the jump link of the
+opened entry.
 
-Ein Kind deklariert, dass seine Dokumente Konfigurationsoberflächen sind —
-als optionales `settingsProvider`-Attribut am bestehenden `KindEntry`
-(`@vance/kind-registry`, dieselbe `globalThis`-Registry-Weiche; **keine**
-zweite Registry):
+A kind declares that its documents are configuration surfaces —
+as an optional `settingsProvider` attribute on the existing `KindEntry`
+(`@vance/kind-registry`, the same `globalThis` registry switch; **no**
+second registry):
 
 ```ts
 settingsProvider?: SettingsProvider;
 
 interface SettingsProvider {
-  /** i18n key für das Bereichs-Label (z.B. settings.areas.research.title). */
+  /** i18n key for the area label (e.g. settings.areas.research.title). */
   titleKey: string;
-  /** Entry-Inventar für einen Scope; Fehler → leere Liste. */
+  /** Entry inventory for a scope; error → empty list. */
   list: (scope: SettingsScope) => Promise<SettingsDocRow[]>;
-  /** Neuen Entry mit diesem Namen anlegen, Row zurück (öffnet sich direkt).
-   *  Ohne create zeigt der Bereich keinen Hinzufügen-Button. */
+  /** Create a new entry with this name, return the row (opens directly).
+   *  Without create the area shows no add button. */
   create?: (scope: SettingsScope, name: string) => Promise<SettingsDocRow>;
 }
 
 interface SettingsScope {
   kind: 'tenant' | 'user' | 'project';
-  projectId: string;   // _tenant | _user_<login> | <projekt>
+  projectId: string;   // _tenant | _user_<login> | <project>
   login?: string;
 }
 
 interface SettingsDocRow {
-  name: string;        // Instanz-Schlüssel (z.B. Datei-Stamm)
+  name: string;        // instance key (e.g. file stem)
   title: string;
   description?: string;
   kindId: string;
-  documentId: string;  // lädt und rendert die Settings-Page inline
+  documentId: string;  // the settings page loads and renders inline
   projectId: string;
   path?: string;
 }
 ```
 
-### 3.1 Area-Level
+### 3.1 Area level
 
-Der Tab hat drei Ebenen, jede mit eigener URL:
+The tab has three levels, each with its own URL:
 
 ```
-Bereiche (Area-Liste)
-  └─ area=<kindId>    Entry-Liste + Hinzufügen/Löschen
-       └─ entry=<documentId>   Inline-View des Entrys
+Areas (area list)
+  └─ area=<kindId>    entry list + add/delete
+       └─ entry=<documentId>   inline view of the entry
 ```
 
-**Der Host rendert, der Provider inventarisiert.** `AreaEntryView.vue` lädt
-das Dokument (`GET documents/{id}` — Storage-backed Docs lesen den Body
-über `GET documents/{id}/content`, denselben Pfad wie der Cortex-Tab),
-parst ihn mit dem Codec des Kinds und rendert die registrierte `view`-
-Komponente (`:doc` / `@update:doc`, der minimale Kind-Vertrag). **Zwei Save-
-Verben:** „Anwenden“ persistiert und bleibt auf dem Entry (Banner „Gespeichert.“,
-weiter editieren), „Speichern“ persistiert und springt zurück auf die Entry-
-Liste (`@close` → Host cleart den `entry`-Parameter). Daneben der **Cortex-
-Absprung** `↗`: ein Link auf `/cortex?project=<projectId>&path=<docPath>`,
-der dasselbe Dokument im vollen Editor öffnet — Settings konfiguriert,
-Cortex arbeitet; der Handoff ist ein Pfad-Link, kein zweiter Editor. Kinds
-ohne View/Codec oder Bodies, die der Codec zurückweist, fallen auf einen
-Rohtext-Editor mit denselben Save-Verben zurück — ein Entry ist nie eine
-Sackgasse. **Löschen** ist generisch (`DELETE documents/{documentId}`), der
-Provider braucht dafür keinen Hook.
+**The host renders, the provider inventories.** `AreaEntryView.vue` loads
+the document (`GET documents/{id}` — storage-backed docs read the body
+via `GET documents/{id}/content`, the same path as the Cortex tab),
+parses it with the codec of the kind and renders the registered `view`
+component (`:doc` / `@update:doc`, the minimal kind contract). **Two save
+verbs:** "Apply" persists and stays on the entry (banner "Saved.",
+keep editing), "Save" persists and jumps back to the entry
+list (`@close` → host clears the `entry` parameter). Next to it the **Cortex
+jump** `↗`: a link to `/cortex?project=<projectId>&path=<docPath>`
+that opens the same document in the full editor — settings configures,
+Cortex works; the handoff is a path link, not a second editor. Kinds
+without view/codec or bodies that the codec rejects fall back to a
+raw text editor with the same save verbs — an entry is never a
+dead end. **Deleting** is generic (`DELETE documents/{documentId}`), the
+provider needs no hook for that.
 
-**Erster Bereich: Research** (`vance-research-source`). Listet die
-Zarniwoop-Quellen unter `_vance/config/research/` im Scope-Projekt
+**First area: research** (`vance-research-source`). Lists the
+Zarniwoop sources under `_vance/config/research/` in the scope project
 (`documents/folder?projectId=…&path=_vance/config/research/`,
-client-gefiltert auf `kind === "vance-research-source"`); `create`
-legt eine inaktive Minimal-Quelle an. Bedient nur die Tenant- und
-Project-Layer — die Source-Config-Cascade (`project → _tenant →
-classpath`) hat keine User-Schicht, die User-Row bekommt deshalb keine
-Zeilen.
+client-filtered to `kind === "vance-research-source"`); `create`
+creates an inactive minimal source. Serves only the tenant and
+project layers — the source config cascade (`project → _tenant →
+classpath`) has no user layer, the user row therefore gets no
+rows.
 
-**Weitere Bereiche:** **Mounts** (`vance-mount-source`, Kern: Jaglan-Mounts unter
-`_vance/config/mounts/`, Form mit `rootDir`/`writable` für das `local`-Protokoll) und
-**Feed-Quellen** (`vance-feed-source`, `_vance/config/feeds/`). Letztere sind der
-Beleg für die Addon-Pluggbarkeit: das **Centauri-Addon** registriert Kind,
-`settingsProvider` und Form-View in seinem eigenen Client-Bundle über die
-Federation-Naht; die Settings-Page lädt die Addon-Register beim Boot
-(Manifest-deklarierte Kinds, einmalig, nur diese Seite) und die Bereiche
-erscheinen, ohne dass der Host den Centauri-Namen kennt. Beide haben
-serverseitige Kind-Handler (`MountSourceKindHandler`, `FeedSourceKindHandler`):
-`detectsPath` tippt untypische Writes in den Config-Ordner, die Validierung
-sagt am Editieren, was die Factory sonst still fallen lassen würde.
-**Vierter Bereich: KI-Modelle** (`vance-model` + `vance-model-provider`, Kern-Client; Einzeldatei `modelCatalogSettingsProvider.ts`). Inventar ist **pfad-basiert wie der Katalog selbst** (`documents/search` mit `pathPrefix=_vance/model/`): Der ModelCatalog scannt den Pfad-Präfix und deep-merget, was er findet — ein Kind-Filter wäre seinem Kontrakt fremd; die Zeile bekommt ihr View-Kind am Dateinamen (`_provider.yaml` ⇒ Sidecar-Form). Create kennt beide Formen: `provider` sät ein Sidecar, `provider/modell` ein Modell-Dokument — mit der Wire-Name-Encodierung des Katalogs (`:` → `wireName`-Feld + Datei-Slug, `/` → Unterverzeichnisse); der Hint darunter sagt das (`createHintKey`, eine Vertrags­erweiterung am `SettingsProvider`). Die Form ist Partial-Override-first: geleerte Felder sind gestrichene Keys, gestrichene Keys erben — numerische owned Felder werden als YAML-Zahlen geschrieben, nicht als Ziffern-Strings. Serverseite: `ModelDocKindHandler` (`detectsPath` auf den MANUAL-Baum, `model-auto` bleibt draußen; Typfehler-Validierung, `wireType` im Sidecar hart).
+**Further areas:** **Mounts** (`vance-mount-source`, core: Jaglan mounts under
+`_vance/config/mounts/`, form with `rootDir`/`writable` for the `local` protocol) and
+**feed sources** (`vance-feed-source`, `_vance/config/feeds/`). The latter are
+the proof of addon pluggability: the **Centauri addon** registers kind,
+`settingsProvider` and form view in its own client bundle via the
+federation seam; the settings page loads the addon registers at boot
+(manifest-declared kinds, once, only this page) and the areas
+appear without the host knowing the Centauri name. Both have
+server-side kind handlers (`MountSourceKindHandler`, `FeedSourceKindHandler`):
+`detectsPath` types untypical writes into the config folder, the validation
+says on editing what the factory would otherwise silently drop.
+**Fourth area: AI models** (`vance-model` + `vance-model-provider`, core client; single file `modelCatalogSettingsProvider.ts`). The inventory is **path-based like the catalog itself** (`documents/search` with `pathPrefix=_vance/model/`): the ModelCatalog scans the path prefix and deep-merges what it finds — a kind filter would be foreign to its contract; the row gets its view kind from the file name (`_provider.yaml` ⇒ sidecar form). Create knows both forms: `provider` seeds a sidecar, `provider/model` a model document — with the wire name encoding of the catalog (`:` → `wireName` field + file slug, `/` → subdirectories); the hint below says so (`createHintKey`, a contract extension on the `SettingsProvider`). The form is partial-override-first: emptied fields are struck keys, struck keys inherit — numeric owned fields are written as YAML numbers, not digit strings. Server side: `ModelDocKindHandler` (`detectsPath` on the MANUAL tree, `model-auto` stays outside; type error validation, `wireType` in the sidecar hard).
 
-**Fünfter Bereich: Recipes** (`vance-recipe`, Kern-Client; `recipeSettingsProvider.ts`) —
-die erste Verwaltungs-Fläche, die Recipes je hatten. **Rohtext, bewusst**: Das Kind registriert
-keine View und keinen Codec, der Settings-Host fällt auf seinen Rohtext-Editor mit Save zurück —
-Recipe-YAMLs sind die komplexesten Konfigurations-Dokumente des Systems (Engine, Params,
-Prompt-Templates, Tool-Adjustments, Profiles, Guards); eine Form würde entweder einen Bruchteil
-rendern oder den Loader-Parser duplizieren. Das Inventar ist **flach und pfad-basiert** wie der
-Loader selbst (`documents/folder`, eine Ebene): was namentlich aufgelöst wird — die
-Slart-Arbeitsbäume `_user/`/`_slart/` bleiben draußen. `create` sät den Minimal-Body, den der
-Loader verlangt (`description` + `engine`), der Kebab-Case-Name wird der Datei- und damit der
-Recipe-Name. Serverseite: `RecipeDocKindHandler` — Findings sind allesamt Fehler, denn der
-Loader loggt WARN und das Recipe ist dann **still weg**.
+**Fifth area: recipes** (`vance-recipe`, core client; `recipeSettingsProvider.ts`) —
+the first management surface that recipes ever had. **Raw text, deliberately**: the kind registers
+no view and no codec, the settings host falls back to its raw text editor with save —
+recipe YAMLs are the most complex configuration documents of the system (engine, params,
+prompt templates, tool adjustments, profiles, guards); a form would either
+render a fraction or duplicate the loader parser. The inventory is **flat and path-based** like the
+loader itself (`documents/folder`, one level): what is resolved by name — the
+Slart working trees `_user/`/`_slart/` stay outside. `create` seeds the minimal body that the
+loader demands (`description` + `engine`), the kebab-case name becomes the file and thereby the
+recipe name. Server side: `RecipeDocKindHandler` — findings are all errors, because the
+loader logs WARN and the recipe is then **silently gone**.
 
-**Sechste und siebte Fläche: Chat-Themes und Report-Themes** (`vance-chat-theme`,
-`vance-report-theme`, Kern-Client; eine Factory `themeSettingsProvider.ts` — die Mechanik ist in
-beiden Systemen identisch, nur das Vokabular differiert). Wie Recipes ohne View/Codec (Rohtext,
-hier mit CSS-Highlighting über den MIME-Typ), Inventar flach und pfad-basiert, Create mit dem
-Namens-Check der Resolver (`[a-z0-9-]+`) und je einem Vokabular-Kommentar als Seed. **Bewusst
-keine serverseitigen Kind-Handler:** beide Pipelines sind fail-open — ein invalides Theme fällt
-auf `default.css` zurück bzw. wird geskippt; es gibt kein Finding, das die Runtime nicht selbst
-absorbierte. Theme-Dateien tragen keinen Kind-Marker (CSS hat keinen Ort dafür) — die Identität
-liegt in den Zeilen des Bereichs, die Dokumente bleiben überall plain CSS.
+**Sixth and seventh surface: chat themes and report themes** (`vance-chat-theme`,
+`vance-report-theme`, core client; one factory `themeSettingsProvider.ts` — the mechanics are
+identical in both systems, only the vocabulary differs). Like recipes without view/codec (raw text,
+here with CSS highlighting via the MIME type), inventory flat and path-based, create with the
+name check of the resolvers (`[a-z0-9-]+`) and a vocabulary comment each as a seed. **Deliberately
+no server-side kind handlers:** both pipelines are fail-open — an invalid theme falls back to
+`default.css` or is skipped; there is no finding that the runtime would not absorb itself. Theme files carry no kind marker (CSS has no place for it) — the identity
+lies in the rows of the area, the documents stay plain CSS everywhere.
 
-**Achter Bereich: Prompts** (`vance-prompt`, Kern-Client; `promptSettingsProvider.ts`) —
-die Engine-Prompt-Overrides unter `_vance/prompts/` (`<engine>-prompt.md`, Plan-Mode-Varianten).
-**Create ist der Override-Workflow:** Der Name des gebündelten Prompts schattiert ihn by Name
-für jeden Spawn des Scopes — der Hint sagt es, der Seed trägt die Konvention als Kommentar.
-Rohtext-Editor wie bei Recipes/Themes (Markdown über den MIME-Typ); ein leeres Override ist
-bewusst erlaubt (der Resolver filtert leeren Inhalt, die gebündelte Version bleibt am Zug —
-der Server-Handler meldet es als Hinweis). **Anders als bei Themes gibt es einen Handler:**
-`PromptDocKindHandler` kompiliert den Body als Pebble — ein Syntaxfehler bricht den Turn, nicht
-einen Fallback; das Finding ist der Unterschied zwischen Edit-Zeit-Meldung und spawn-Ende.
+**Eighth area: prompts** (`vance-prompt`, core client; `promptSettingsProvider.ts`) —
+the engine prompt overrides under `_vance/prompts/` (`<engine>-prompt.md`, plan mode variants).
+**Create is the override workflow:** the name of the bundled prompt shadows it by name
+for every spawn of the scope — the hint says so, the seed carries the convention as a comment.
+Raw text editor as with recipes/themes (markdown via the MIME type); an empty override is
+deliberately allowed (the resolver filters empty content, the bundled version stays in play —
+the server handler reports it as a hint). **Unlike with themes there is a handler:**
+`PromptDocKindHandler` compiles the body as Pebble — a syntax error breaks the turn, not
+a fallback; the finding is the difference between an edit-time message and a spawn end.
 
 
-**Neunter bis elfter Bereich: Scheduler, Workflows, Hooks** — drei
-Betriebs-Konfigurationen mit bestehenden Server-Kind-Handlern bzw.
-neuem Handler, alle pfad-basiert inventarisiert (Loader scannen, nie Kind-Marker):
+**Ninth to eleventh area: scheduler, workflows, hooks** — three
+operational configurations with existing server kind handlers or
+a new handler, all inventoried path-based (scan loaders, never kind markers):
 
 - **Scheduler** (`vance-scheduler`, `schedulerSettingsProvider.ts`): `_vance/scheduler/`,
-  flach, **typed** — die registrierte SchedulerFormView + Codec öffnen inline,
-  der Cron-Abbau-Vertrag ist derselbe wie im Cortex-Document-Tab. Feuern und
-  Ereignis-Protokoll bleiben bewusst im Insights-Tab (beide lesen dieselben
-  Dokumente, keine Datenredundanz). Seed erfüllt die zwei Loader-Regeln: genau ein
-  Ziel (recipe/workflow/script), genau ein Trigger (cron oder at). Server-Handler
-  `UrsaSchedulerKindHandler` existiert bereits.
+  flat, **typed** — the registered SchedulerFormView + codec open inline,
+  the cron decomposition contract is the same as in the Cortex document tab.
+  Firing and the event log deliberately stay in the insights tab (both read the same
+  documents, no data redundancy). The seed fulfills the two loader rules: exactly one
+  target (recipe/workflow/script), exactly one trigger (cron or at). The server handler
+  `UrsaSchedulerKindHandler` already exists.
 - **Workflows** (`vance-workflow`, `workflowSettingsProvider.ts`): `_vance/workflows/`,
-  flach, **typed-viewer** — die registrierte WorkflowFlowView rendert den
-  State-Graph inline (parse/serialize sind Identität, die View emittiert nie
-  `update:doc`): der Graph ist die Karte, nicht die Straße; Workflow-YAML wird als
-  Text editiert. Erste Verwaltungsfläche für Definitionen — das Magrathea-Admin
-  inspiziert Runs, nicht Workflows. Seed ist ein gültiger Ein-State-Workflow
-  (`start: work`, ein `agent_task`, terminal ohne `transitions:`).
-- **Hooks** (`vance-hook`, neu, `hookSettingsProvider.ts`): `_vance/hooks/`,
-  **rekursiv** (Event ist Pfadsegment: `_vance/hooks/<event>/<name>.yaml`),
-  Rohtext — ein Hook-Body ist genau eine TriggerAction (recipe/script/workflow)
-  plus Lifecycle-Keys, keine Form wert. **Strukturierter Create-Name** wie bei
-  Modellen: `event/hook-name`, Event gegen die sieben Wire-Namen validiert,
-  Hook-Name gegen die Loader-Grammatik. Server-Handler `HookDocKindHandler`
-  **delegiert an den kanonischen `UrsaHookYamlParser`** — ein Finding bedeutet
-  exakt, was der Loader tut (skip, geloggt, nie fatal); das Event-Segment wird
-  zuerst geprüft (Registry listet per Event — unbekanntes Event = unsichtbar).
-  Hooks registrieren sich erst mit Projekt-Aktivierung — der Bereich schreibt
-  das Dokument, der Loader lädt es beim Bootstrap/Refresh.
-  Der Schreib-Pfad über die Document-REST akzeptiert User-Actor (verifiziert) —
-  der Bereich nutzt denselben Pfad wie jedes Operator-Edit; die Hook-Tools
-  bleiben zusätzlich der Agenten-Weg mit Admin-Gate und SYSTEM-Actor fürs Audit.
+  flat, **typed viewer** — the registered WorkflowFlowView renders the
+  state graph inline (parse/serialize are identity, the view never emits
+  `update:doc`): the graph is the map, not the road; workflow YAML is edited as
+  text. The first management surface for definitions — the Magrathea admin
+  inspects runs, not workflows. The seed is a valid one-state workflow
+  (`start: work`, one `agent_task`, terminal without `transitions:`).
+- **Hooks** (`vance-hook`, new, `hookSettingsProvider.ts`): `_vance/hooks/`,
+  **recursive** (the event is a path segment: `_vance/hooks/<event>/<name>.yaml`),
+  raw text — a hook body is exactly one TriggerAction (recipe/script/workflow)
+  plus lifecycle keys, not worth a form. **Structured create name** as with
+  models: `event/hook-name`, event validated against the seven wire names,
+  hook name against the loader grammar. The server handler `HookDocKindHandler`
+  **delegates to the canonical `UrsaHookYamlParser`** — a finding means
+  exactly what the loader does (skip, logged, never fatal); the event segment is
+  checked first (the registry lists per event — unknown event = invisible).
+  Hooks register only with project activation — the area writes
+  the document, the loader loads it at bootstrap/refresh.
+  The write path via the document REST accepts a user actor (verified) —
+  the area uses the same path as every operator edit; the hook tools
+  additionally stay the agent path with admin gate and SYSTEM actor for the audit.
 
-**Zwölfter und dreizehnter Bereich: Guards, Wizards** — die letzten beiden
-Bereichs-Kandidaten aus dem `_vance/`-Inventar, beide pfad-basiert, beide
-Rohtext (keine View/Codec):
+**Twelfth and thirteenth area: guards, wizards** — the last two
+area candidates from the `_vance/` inventory, both path-based, both
+raw text (no view/codec):
 
-- **Guards** (`vance-guard`, neu, `guardSettingsProvider.ts`): `_vance/guards/`,
-  flach, `.js` — die **Skript-Bibliothek**, nicht das Wiring: welches Recipe
-  welchen Guard an welchem Punkt feuert, bleibt im Recipe-`guard:`-Block, der
-  den Pfad zitiert. Server-Handler `GuardDocKindHandler` **delegiert an den
-  parse-only GraalJS-Validator** (`JsValidationService`) — dasselbe
-  `Source.newBuilder + Context.parse` wie im Executor. Begründung: die Punkte
-  sind nicht einheitlich — STOP/TERMINATE und START fail-open (Skriptfehler
-  wird absorbiert, der Guard läuft still nie), COMMAND fail-closed (Skript-
-  fehler bricht den Command). Ein Syntax-Finding ist beides wert. Der Fix am
-  Der Fix am Validator (`js.top-level-await` + experimental gate wie im Executor)
-  verhindert False-Positives: die gebündelte `llm-judge.js` versandte mit
-  Top-Level-`return` — ein GraalJS-SyntaxError, den fail-open schluckt, der
-  Guard lief still nie; das Skript ist repariert (if/else statt Early-Return).
-- **Wizards** (`vance-wizard`, neu, `wizardSettingsProvider.ts`):
-  `_vance/wizards/`, flach — **der erste Bereich mit User-Layer**: die
-  Wizard-Cascade ist `project → _user_<login> → _vance → classpath`, und der
-  User-Scope des Panels ist exakt die `_user_`-Ebene; derselbe Provider bedient
-  alle drei Scopes unverändert. Server-Handler `WizardDocKindHandler` läuft
-  über eine `validateBody`-Naht am kanonischen `WizardLoader.parse` — ein
-  Finding ist das, was der Loader mit WARN überspringt (lokalisiertes
-  title/description, mind. ein Field, Pebble-kompilierendes `promptTemplate`).
-**Vererbte Einträge (Vertrags-Erweiterung).** Bisher listete jeder Bereich
-nur die Dokumente des gewählten Scopes. Für Kinds mit Kaskade ist das zu
-wenig: wer ein Projekt wählt, will auch sehen, was es vom Mandanten oder aus
-den mitgelieferten Defaults erbt. Ein Provider darf deshalb neben seinen
-`SettingsDocRow`s (`documentId`, der Scope besitzt das Dokument) auch
-`SettingsInheritedRow`s liefern — `inherited: 'tenant' | 'bundled'`, **ohne**
-`documentId`; `list` liefert `SettingsAreaRow[]` (die Union). Der Host zeigt
-geerbte Zeilen unter den eigenen, mit Herkunfts-Badge, ohne Löschen und ohne
-Öffnen; die einzige Aktion ist **„Hier überschreiben“** → der optionale
-Provider-Hook `override(scope, row)` legt eine lokale Kopie mit dem
-aufgelösten Inhalt an und liefert ihre `SettingsDocRow`, der Host öffnet sie
-sofort. Die Kopie schattiert das Original nur in diesem Scope; wer sie löscht,
-bekommt das geerbte zurück. Geerbte Zeilen ohne `override` wären eine
-Sackgasse — der Vertrag koppelt beides. Bestehende Provider bleiben
-unverändert (`SettingsDocRow` ist derselbe Typ wie vorher, nur mit
-`inherited?: undefined` als Diskriminator). Kandidaten für denselben Weg:
-Prompts, Recipes, Themes — dort steht er noch aus.
+- **Guards** (`vance-guard`, new, `guardSettingsProvider.ts`): `_vance/guards/`,
+  flat, `.js` — the **script library**, not the wiring: which recipe
+  fires which guard at which point stays in the recipe `guard:` block that
+  quotes the path. The server handler `GuardDocKindHandler` **delegates to the
+  parse-only GraalJS validator** (`JsValidationService`) — the same
+  `Source.newBuilder + Context.parse` as in the executor. Rationale: the points
+  are not uniform — STOP/TERMINATE and START fail-open (a script error
+  is absorbed, the guard silently never runs), COMMAND fail-closed (a script
+  error breaks the command). A syntax finding is worth both. The fix on the validator
+  (`js.top-level-await` + experimental gate as in the executor)
+  prevents false positives: the bundled `llm-judge.js` shipped with a
+  top-level `return` — a GraalJS syntax error that fail-open swallows, the
+  guard silently never ran; the script is repaired (if/else instead of early return).
+- **Wizards** (`vance-wizard`, new, `wizardSettingsProvider.ts`):
+  `_vance/wizards/`, flat — **the first area with a user layer**: the
+  wizard cascade is `project → _user_<login> → _vance → classpath`, and the
+  user scope of the panel is exactly the `_user_` level; the same provider serves
+  all three scopes unchanged. The server handler `WizardDocKindHandler` runs
+  via a `validateBody` seam on the canonical `WizardLoader.parse` — a
+  finding is what the loader skips with WARN (localized
+  title/description, at least one field, Pebble-compiling `promptTemplate`).
+**Inherited entries (contract extension).** Until now every area listed
+only the documents of the selected scope. For kinds with a cascade that is too
+little: whoever selects a project also wants to see what it inherits from the
+tenant or from the shipped defaults. A provider may therefore deliver, next to its
+`SettingsDocRow`s (`documentId`, the scope owns the document), also
+`SettingsInheritedRow`s — `inherited: 'tenant' | 'bundled'`, **without**
+`documentId`; `list` returns `SettingsAreaRow[]` (the union). The host shows
+inherited rows under its own, with an origin badge, without delete and without
+open; the only action is **"Override here"** → the optional
+provider hook `override(scope, row)` creates a local copy with the
+resolved content and returns its `SettingsDocRow`, the host opens it
+immediately. The copy shadows the original only in this scope; whoever deletes it
+gets the inherited one back. Inherited rows without `override` would be a
+dead end — the contract couples both. Existing providers stay
+unchanged (`SettingsDocRow` is the same type as before, only with
+`inherited?: undefined` as the discriminator). Candidates for the same path:
+prompts, recipes, themes — there it is still outstanding.
 
-**Vierzehnter Bereich: Server-Tools** (`vance-server-tool`, neu, Kern-Client;
+**Fourteenth area: server tools** (`vance-server-tool`, new, core client;
 `serverToolSettingsProvider.ts`, `ServerToolFormView.vue`, `serverToolCodec.ts`)
-— hat die eigene Seite `tools.html` **ersetzt**. `_vance/server-tools/`, flach,
-**typed**: das Formular der alten Seite als Kind-View (Typ, Beschreibung,
-Aktiv/Primary, Pack-Vorgaben, Labels, jetzt auch `promptHint`), für
-`mcp_server` das strukturierte Server-Formular mit JSON-Umschalter, Login-Block
-und Verbindungstest (mcp-client-oauth.md §6), für alle
-anderen Typen JSON-Parameter mit dem Parameter-Schema des Typs. Modell ist die
-ganze YAML-Map; der Codec schreibt in der Reihenfolge des Server-Writers
-(`ServerToolConfigYamlWriter`), damit Diffs gleich aussehen. Der **erste
-Bereich mit vererbten Zeilen**: eigene Dokumente kommen aus
-`documents/folder`, die Kaskade samt Tier aus der unveränderten Admin-Liste
+— has **replaced** the page of its own `tools.html`. `_vance/server-tools/`, flat,
+**typed**: the form of the old page as the kind view (type, description,
+active/primary, pack presets, labels, now also `promptHint`), for
+`mcp_server` the structured server form with JSON toggle, login block
+and connection test (mcp-client-oauth.md §6), for all
+other types JSON parameters with the parameter schema of the type. The model is the
+whole YAML map; the codec writes in the order of the server writer
+(`ServerToolConfigYamlWriter`) so that diffs look the same. The **first
+area with inherited rows**: own documents come from
+`documents/folder`, the cascade including the tier from the unchanged admin list
 (`GET admin/projects/{p}/server-tools`, `source` `TENANT`/`BUNDLED`);
-`override` liest das aufgelöste Tool (`GET …/server-tools/{name}`) und schreibt
-es als Dokument in den Scope. `create` sät einen **abgeschalteten** MCP-Server
-(ein Server ohne URL würde beim ersten Lookup scheitern). Nur Tenant- und
-Projekt-Layer — die Kaskade hat keine User-Schicht.
-Gespeichert wird über die Dokument-Pipeline; die Registry folgt über den
-bestehenden `ServerToolDocumentListener`. Weil die Admin-REST bisher der
-einzige prüfende Schreibweg war, prüft jetzt `ServerToolDocKindHandler`
-dasselbe am Dokument: `ServerToolLoader.validateYaml` (was der Loader still
-überspringen würde) und den Typ gegen die `ToolFactoryRegistry` (was
-`ServerToolService` ablehnt). Login und Test wirken auf den **gespeicherten**
-Stand (der Server löst das Tool per Name auf) — die View sagt das. Der
-MCP-Login kehrt über `returnTo` mit `mcpLogin=1` auf genau die offene Ansicht
-zurück (Settings-Eintrag oder Cortex-Tab). Die Admin-REST
-(`/admin/projects/{p}/server-tools…`) bleibt unverändert bestehen.
+`override` reads the resolved tool (`GET …/server-tools/{name}`) and writes
+it as a document into the scope. `create` seeds a **switched-off** MCP server
+(a server without a URL would fail on the first lookup). Only tenant and
+project layers — the cascade has no user layer.
+Saved via the document pipeline; the registry follows via the
+existing `ServerToolDocumentListener`. Because the admin REST was so far the
+only checking write path, the `ServerToolDocKindHandler` now checks
+the same on the document: `ServerToolLoader.validateYaml` (what the loader would silently
+skip) and the type against the `ToolFactoryRegistry` (what
+`ServerToolService` rejects). Login and test act on the **saved**
+state (the server resolves the tool by name) — the view says so. The
+MCP login returns via `returnTo` with `mcpLogin=1` to exactly the open view
+(settings entry or Cortex tab). The admin REST
+(`/admin/projects/{p}/server-tools…`) continues to exist unchanged.
 
-**MCP-Packs und Skills sind keine Bereiche** (Entscheidung): MCP-/REST-Packs
-sind Client-Dateien des Foot (`.vancetope/foot-tools/`), kein Dokument im
-Scope; Skills sind kit-gebundelte Manuals, kein Konfigurations-Dokument.
-Beide haben nichts, was ein Bereich inventarisieren könnte.
+**MCP packs and skills are no areas** (decision): MCP/REST packs
+are client files of the foot (`.vancetope/foot-tools/`), no document in
+the scope; skills are kit-bundled manuals, no configuration document.
+Neither has anything that an area could inventory.
 
-**Perspektivisch (bewusst noch nicht):** die Bereichs-Deklaration serverseitig
-mittragen und fail-fast beim Boot validieren (wie der Setting-Form-Loader).
-Bis dahin ist der Client-Registry-Eintrag die Wahrheit.
+**Prospectively (deliberately not yet):** carry the area declaration server-side
+and validate it fail-fast at boot (like the setting form loader).
+Until then the client registry entry is the truth.
 
-**Standard-Shell-Verhalten (Fokus-Modell):** Die Settings-Page fährt die
-EditorShell im Standard-Modus wie jeder andere Editor (Cortex, Chat,
-Insights, Tools, Runs, …): `focus-model="auto"` + `v-model:focus-zone` +
-`full-height` (Spec `web-ui.md` §7.2.1). Damit kollabieren auf kleinen
-Viewports (≤900px) die Seitenleisten auf 0, die Reclaim-Handles an den
-Zonenrändern holen sie zurück, die fokussierte Zone hebt sich ab — und die
-Projekt-Auswahl links meldet `@focus-main`, sodass das Wählen eines Projekts
-zurück in den Content springt. Die linke Seitenleiste ist die überall
-genutzte `ProjectListSidebar`.
+**Standard shell behavior (focus model):** the settings page runs
+the EditorShell in standard mode like every other editor (Cortex, chat,
+insights, tools, runs, …): `focus-model="auto"` + `v-model:focus-zone` +
+`full-height` (spec `web-ui.md` §7.2.1). Thereby on small
+viewports (≤900px) the sidebars collapse to 0, the reclaim handles at the
+zone edges bring them back, the focused zone stands out — and the
+project selection on the left reports `@focus-main`, so that selecting a project jumps
+back into the content. The left sidebar is the `ProjectListSidebar` used everywhere.
 
-**Kontext-Hilfe über das Standard-Drawer** (Resolution in `settingsHelp.ts`):
-Die Settings-Page nutzt den **helpPath-Prop der EditorShell** — dasselbe
-„?“-Toggle in der Topbar, derselbe Drawer, derselbe `useHelp`-Load wie im
-Cortex. Der Settings-Beitrag ist nur die **Auflösung**, welche Datei der
-Kontext will (drei Ebenen):
+**Context help via the standard drawer** (resolution in `settingsHelp.ts`):
+the settings page uses the **helpPath prop of the EditorShell** — the same
+"?" toggle in the topbar, the same drawer, the same `useHelp` load as in
+Cortex. The settings contribution is only the **resolution** of which file
+the context wants (three levels):
 
-1. **Entry offen** → `doc-kind-<kindId>.md` — die **Cortex-Konvention**:
-  exakt dieselbe Datei, die der Cortex-Help-Tab für dieses Dokument zeigt.
-  Eine Datei pro Dokumentart, ein Ort zum Pflegen.
-2. **Bereich offen** (Entry-Liste) → `settings-area-<areaId>.md` — was dieser
-  Bereich konfiguriert, Namens-Konventionen, Kaskade, Fallstricke. Ohne
-  Cortex-Pendant.
-3. **Sonst** (Bereichsliste, Forms/Properties/Erweitert) → `settings.md` —
-  die Seite selbst.
+1. **Entry open** → `doc-kind-<kindId>.md` — the **Cortex convention**:
+  exactly the same file that the Cortex help tab shows for this document.
+  One file per document kind, one place to maintain.
+2. **Area open** (entry list) → `settings-area-<areaId>.md` — what this
+  area configures, naming conventions, cascade, pitfalls. Without a
+  Cortex counterpart.
+3. **Otherwise** (area list, forms/properties/advanced) → `settings.md` —
+  the page itself.
 
-Ein Pfad-Wechsel lässt den Drawer, wie der User ihn gesetzt hat, offen und
-tauscht den Text (EditorShell-Vertrag). Fehlende Dateien sind ein „noch keine
-Hilfe“-Hinweis, kein Fehler — die Hilfe wächst inkrementell. Alle Bereiche und
-ihre Editor-Dokumentarten sind abgedeckt; die Feed-Quellen-Hilfen liegen im
-**Centauri-Addon** (Classpath-Ressourcen wandern mit dem Addon,
-`ClassPathResource` findet sie).
+A path change leaves the drawer open as the user has set it and
+swaps the text (EditorShell contract). Missing files are a "no
+help yet" hint, no error — help grows incrementally. All areas and
+their editor document kinds are covered; the feed source helps lie in the
+**Centauri addon** (classpath resources move with the addon,
+`ClassPathResource` finds them).
 
-### 3.2 Der Tab „Settings“ — Setting Forms
+### 3.2 The "Settings" tab — setting forms
 
-`GET /brain/{tenant}/setting-forms?projectId=<projectId>` — unverändert.
-Ohne Parameter (= Tenant-Row) gilt der Tenant-Kontext; für die User-Row
-wird `_user_<login>` als `projectId` übergeben, wodurch `availableIn`-Globs
-(`_user_*`) und die Live-Cascade-Werte korrekt filtern. Klick auf eine Card
-öffnet das Form **inline** (`SettingFormView.vue`, unverändert wiederverwendet)
-mit Zurück-Button; Apply/Validate/Reset laufen über die bestehenden
-Setting-Forms-Endpoints.
+`GET /brain/{tenant}/setting-forms?projectId=<projectId>` — unchanged.
+Without a parameter (= tenant row) the tenant context applies; for the user row
+`_user_<login>` is passed as `projectId`, whereby `availableIn` globs
+(`_user_*`) and the live cascade values filter correctly. A click on a card
+opens the form **inline** (`SettingFormView.vue`, reused unchanged)
+with a back button; apply/validate/reset run via the existing
+setting forms endpoints.
 
-### 3.3 Der Tab „Projekt/Mandant“ — Verwaltung (nur Tenant- und Projekt-Scopes)
+### 3.3 The "Project/Tenant" tab — management (tenant and project scopes only)
 
-Der komplette Verwaltungs-Port der Scopes-Page, mit denselben Backends und
-i18n-Keys (`scopes.project.*`, `scopes.group.*`, `scopes.tenant.*`,
-`scopes.kit.*`, `scopes.sessionGroups.*` — das Vokabular der Scopes-Page
-lebt hier weiter):
+The complete management port of the scopes page, with the same backends and
+i18n keys (`scopes.project.*`, `scopes.group.*`, `scopes.tenant.*`,
+`scopes.kit.*`, `scopes.sessionGroups.*` — the vocabulary of the scopes page
+lives on here):
 
-- **Tenant-Card** (`TenantCard.vue`, Tenant-Scope): Name read-only, Titel,
-  Enabled, Speichern über `admin/tenant` (`useAdminTenant`).
-- **Group-Card** (`GroupCard.vue`, bei gewählter Gruppen-Row): Name
-  read-only, Titel, Enabled, Löschen (reserved Group `archived` ist
-  read-only) über `admin/project-groups` (`useAdminProjectGroups`).
-- **`ProjectTab.vue`** (Projekt-Scope):
-  - Properties-Card: Titel, Enabled, Gruppe (Move), die read-only Fakten
-    (Status, Pod, beansprucht, Lifecycle-Typ + Erklärung, Placement-
-    pending, erstellt) über `admin/projects` (`useAdminProjects`);
-    Speichern via `PUT`, Archivieren via `archive` (confirm-guarded),
-    **Kopieren** (Dialog mit Report — bleibt offen, weil der Report der
-    Punkt der Operation ist; der Öffnen-Button springt zum Kopie-Projekt).
-  - Sprachen-Card: `chat.language` / `content.language` als Dropdowns über
-    die Settings-REST (`useScopeSettings`, Projekt-Wire-Scope) — „nicht
-    gesetzt“ löscht den Override, die Cascade fällt nach außen. Sprachnamen
-    aus `Intl.DisplayNames`, keine zweite Label-Tabelle.
-  - Session-Groups-Card: Liste (mit Session-Zähler), Umbenennen inline,
-    Löschen (confirm), Anlegen mit Slugify — `admin/session-groups`
+- **Tenant card** (`TenantCard.vue`, tenant scope): name read-only, title,
+  enabled, save via `admin/tenant` (`useAdminTenant`).
+- **Group card** (`GroupCard.vue`, when a group row is selected): name
+  read-only, title, enabled, delete (the reserved group `archived` is
+  read-only) via `admin/project-groups` (`useAdminProjectGroups`).
+- **`ProjectTab.vue`** (project scope):
+  - Properties card: title, enabled, group (move), the read-only facts
+    (status, pod, claimed, lifecycle type + explanation, placement
+    pending, created) via `admin/projects` (`useAdminProjects`);
+    save via `PUT`, archive via `archive` (confirm-guarded),
+    **copy** (dialog with report — stays open, because the report is
+    the point of the operation; the open button jumps to the copy project).
+  - Languages card: `chat.language` / `content.language` as dropdowns via
+    the settings REST (`useScopeSettings`, project wire scope) — "not
+    set" deletes the override, the cascade falls outward. Language names
+    from `Intl.DisplayNames`, no second label table.
+  - Session groups card: list (with session counter), rename inline,
+    delete (confirm), create with slugify — `admin/session-groups`
     (`useSessionGroups`).
-  - `KitAdminSection.vue`: installierte Kits (Signatur-Status, Lizenz-Ablauf,
-    Origin-Artefakte), Installieren (Projekt-Picker für `project:`-Quellen +
-    Library-Picker + Git-Form), Update/Einzeln/Alle, Apply (trackInstall
-    aus), Export (Quellen-Rolle), Uninstall (prune-Frage), Per-Kit-Config
-    (Update-Policy-Regeln, sortIndex) — über `useKitAdmin` /
-    `useKitSourceProjects`, unverändert wiederverwendet.
-  - `ToolTemplatesSection.vue`: der Tool-Template-Katalog
-    (`_tenant/config/tool-templates.yaml`) mit Suche, Eingabe-Dialog,
-    Vorbelegung aus dem letzten Apply und Ergebnis-Report — **ersetzt die
-    eigene Seite `tool-templates.html`**. Steht neben den Kits, weil ein
-    Template ein Kit mit Formular ist: es installiert Dokumente, Settings und
-    Server-Tools in den Scope — eine Aktion am Scope, kein Bereich. Ziel ist
-    der Scope selbst (das freie Projekt-Feld der alten Seite entfällt); im
-    Mandanten-Scope steht die Sektion unter der Tenant-Card und schreibt nach
-    `_tenant`. Der Katalog ist Tenant-Admin-only — bei `403` bleibt die
-    Sektion verborgen. Backend (`admin/tool-templates/*`) unverändert.
+  - `KitAdminSection.vue`: installed kits (signature status, license expiry,
+    origin artifacts), install (project picker for `project:` sources +
+    library picker + git form), update/single/all, apply (trackInstall
+    off), export (source role), uninstall (prune question), per-kit config
+    (update policy rules, sortIndex) — via `useKitAdmin` /
+    `useKitSourceProjects`, reused unchanged.
+  - `ToolTemplatesSection.vue`: the tool template catalog
+    (`_tenant/config/tool-templates.yaml`) with search, input dialog,
+    prefill from the last apply and result report — **replaces the
+    page of its own `tool-templates.html`**. Stands next to the kits, because a
+    template is a kit with a form: it installs documents, settings and
+    server tools into the scope — an action on the scope, not an area. The target is
+    the scope itself (the free project field of the old page lapses); in the
+    tenant scope the section stands under the tenant card and writes to
+    `_tenant`. The catalog is tenant-admin-only — on `403` the
+    section stays hidden. Backend (`admin/tool-templates/*`) unchanged.
 
-Der Tab ist **scope-gegart**: er erscheint nur für Tenant- und Projekt-
-Scopes (Label „Mandant“ bzw. „Projekt“ — der Scope, nicht ein generisches
-Wort); eine URL mit `tab=properties` auf der User-Row fällt auf den
-Settings-Tab zurück (`effectiveTab`), und ein Scope-Wechsel mit offenem
-Tab landet auf dem Settings-Tab.
+The tab is **scope-geared**: it appears only for tenant and project
+scopes (label "Tenant" or "Project" — the scope, not a generic
+word); a URL with `tab=properties` on the user row falls back to the
+settings tab (`effectiveTab`), and a scope switch with an open
+tab lands on the settings tab.
 
-**Sidebar im Edit-Modus:** die wiederverwendete `ProjectListSidebar`
-(`edit-enabled`, `show-group-rows`) bringt Projekt-/Gruppen-Anlegen (mit
-Kit-Katalog-Dropdown), Drag&Drop-Move und die Status-Badges (deaktiviert,
-archiviert, ⏳ wartet auf Pod) mit; die Settings-Page reagiert auf
-`@data-changed` wie früher die Scopes-Page (Reload, Auswahl, Banner — inkl.
-„angelegt, wartet auf Platzierung“).
+**Sidebar in edit mode:** the reused `ProjectListSidebar`
+(`edit-enabled`, `show-group-rows`) brings project/group creation (with
+kit catalog dropdown), drag & drop move and the status badges (disabled,
+archived, ⏳ waiting for pod); the settings page reacts to
+`@data-changed` as the scopes page did before (reload, selection, banner — incl.
+"created, waiting for placement").
 
-### 3.4 Der Tab „Aktionen“ — Operator-Aktionen (nur Tenant- und Projekt-Scopes)
+### 3.4 The "Actions" tab — operator actions (tenant and project scopes only)
 
-Operator-Befehle hinter einem **Backend-SPI**: jede Aktion ist ein
-`AdminAction`-Spring-Bean im Brain (id, mehrsprachige title/description-
-Maps mit `en`-Fallback, Scope-Typ, run) — die Registry sammelt alle Beans,
-Addons können welche beisteuern, ohne Host-Code. REST:
-`GET admin/actions` (Deskriptoren) und `POST admin/actions/{id}?projectId=…`.
-Der Controller enforced ADMIN auf Tenant (und bei Projekt-Läufen auf das
-Projekt); eine `TENANT_ONLY`-Aktion mit projectId ist ein 400, bevor sie läuft.
+Operator commands behind a **backend SPI**: every action is an
+`AdminAction` Spring bean in the brain (id, multilingual title/description
+maps with `en` fallback, scope type, run) — the registry collects all beans,
+addons can contribute some without host code. REST:
+`GET admin/actions` (descriptors) and `POST admin/actions/{id}?projectId=…`.
+The controller enforces ADMIN on the tenant (and for project runs on the
+project); a `TENANT_ONLY` action with projectId is a 400 before it runs.
 
-Das Ergebnis ist **eine generische Form für alle Aktionen**
-(`AdminActionRunResultDto`: ok, summary, Items mit key/ok/detail/durationMs)
-— der Tab rendert jede Aktion, ohne sie zu kennen. Ein Befund (fehlgeschlagener
-Modell-Ping) ist ok=false mit HTTP 200; nur Ausführungsabbrüche werden Errors.
+The result is **one generic form for all actions**
+(`AdminActionRunResultDto`: ok, summary, items with key/ok/detail/durationMs)
+— the tab renders every action without knowing it. A finding (failed
+model ping) is ok=false with HTTP 200; only execution aborts become errors.
 
-Aktionen (v1):
-- **`model-catalog-refresh`** (TENANT_ONLY) — sofortiger Katalog-Reload statt
-  30-Minuten-Timer. Aus dem Profile hierher migriert.
-- **`model-discovery`** (TENANT_ONLY) — ein Discovery-Lauf über den Tenant
-  (walkt alle Projekte, schreibt `_vance/model-auto/`). Aus dem Profile migriert.
-- **`model-check`** (TENANT_AND_PROJECT) — prüft **nur die konfigurierten
-  Aliase** (`ai.alias.*`, z.B. default:code), nicht den ganzen Katalog:
-  jeder Alias wird aufgelöst wie ein Spawn ihn auflösen würde, jedes
-  **verschiedene** Zielmodell bekommt genau einen minimalen Call („Hallo“).
-  Bounded parallel (5, je 20 s Deadline).
-- **`research-check`** (TENANT_AND_PROJECT) — eine minimale Untersuchung über
-  denselben Dispatcher wie die Research-Tools; Mandant prüft `_tenant`.
+Actions (v1):
+- **`model-catalog-refresh`** (TENANT_ONLY) — immediate catalog reload instead of the
+  30-minute timer. Migrated here from the profile.
+- **`model-discovery`** (TENANT_ONLY) — a discovery run over the tenant
+  (walks all projects, writes `_vance/model-auto/`). Migrated from the profile.
+- **`model-check`** (TENANT_AND_PROJECT) — checks **only the configured
+  aliases** (`ai.alias.*`, e.g. default:code), not the whole catalog:
+  every alias is resolved as a spawn would resolve it, every
+  **distinct** target model gets exactly one minimal call ("Hello").
+  Bounded parallel (5, 20 s deadline each).
+- **`research-check`** (TENANT_AND_PROJECT) — a minimal investigation via
+  the same dispatcher as the research tools; the tenant checks `_tenant`.
 
-Der Tab ist scope-gefiltert: auf Projekt-Zeilen verschwinden TENANT_ONLY-Aktionen,
-User-Scope zeigt den Tab nicht. Die URL `tab=actions` ist Zustand wie überall.
+The tab is scope-filtered: on project rows TENANT_ONLY actions disappear,
+the user scope does not show the tab. The URL `tab=actions` is state as everywhere.
 
-### 3.5 Der Tab „Erweitert“ — Raw-Editor
+### 3.5 The "Advanced" tab — raw editor
 
 
-Freies Key/Value-Editieren pro Scope über die bestehende
-`AdminSettingsController`-Oberfläche (`useScopeSettings`-Composable, ohne
-Änderung wiederverwendet): Liste, Inline-Edit, Löschen, Anlegen mit Typwahl.
-Derselbe Editor wie der Raw-Tab der alten Scopes-Page — als **neue,
-eigenständige Komponente** gebaut (`RawSettingsPanel.vue`), nicht aus
-`ScopesApp.vue` extrahiert.
+Free key/value editing per scope via the existing
+`AdminSettingsController` surface (`useScopeSettings` composable, reused
+without change): list, inline edit, delete, create with type choice.
+The same editor as the raw tab of the old scopes page — built as a **new,
+standalone component** (`RawSettingsPanel.vue`), not extracted from
+`ScopesApp.vue`.
 
-Semantiken wie in der Scopes-Page: leer bei verschlüsselten Typen heißt
-„nicht ändern"; `""` bei Klartext-Typen ist das explizite
-Cascade-Breaker; `null`-Werte kaskadieren weiter (Anzeige unterscheidet
-„leer — erbt" von „leer — erbt nicht").
+Semantics as in the scopes page: empty for encrypted types means
+"do not change"; `""` for plaintext types is the explicit
+cascade breaker; `null` values continue to cascade (the display distinguishes
+"empty — inherits" from "empty — does not inherit").
 
-**Permission-Hinweis:** das Listen des Admin-Settings-REST erfordert
-Tenant-ADMIN (bestehendes Verhalten, gleiche Backend-Regel wie die
-Scopes-Page). Nutzer ohne diese Rolle sehen im Raw-Tab die Fehlermeldung
-des Endpoints — die geführten Forms bleiben nutzbar, sie autorisieren pro
-Scope beim Apply.
+**Permission hint:** listing the admin settings REST requires
+tenant ADMIN (existing behavior, the same backend rule as the
+scopes page). Users without this role see in the raw tab the error message
+of the endpoint — the guided forms stay usable, they authorize per
+scope on apply.
 
 ---
 
-## 4. Navigation — die URL ist der Zustand
+## 4. Navigation — the URL is the state
 
-Die Seite folgt dem Cortex-Vertrag (`cortexUrl.ts`): **die URL ist der
-State**, kein versteckter Session-Speicher. Besitzer des Query-Vertrags ist
-`settingsUrl.ts` (Parse/Serialize/Push/Replace an einem Ort):
+The page follows the Cortex contract (`cortexUrl.ts`): **the URL is the
+state**, no hidden session storage. The owner of the query contract is
+`settingsUrl.ts` (parse/serialize/push/replace in one place):
 
-| Parameter | Bedeutung |
+| Parameter | Meaning |
 |---|---|
-| `scope` | `tenant` \| `user` \| Projektname (jeder Nicht-Keyword-Wert) |
-| `tab` | `areas` (Bereiche) \| `properties` (Verwaltung, nur Tenant/Projekt) \| `actions` (Aktionen, nur Tenant/Projekt) \| `raw` (Erweitert); fehlt = Settings (Forms, Default, wird nicht serialisiert) |
-| `form` | Name des geöffneten Setting Forms; fehlt = Form-Listing |
-| `area` | Kind-Id des geöffneten Bereichs; fehlt = Bereichs-Liste |
-| `entry` | Document-Id des geöffneten Entrys; fehlt = Entry-Liste |
-| `group` | Gewählte Projektgruppen-Row (nur sinnvoll mit `scope=tenant&tab=properties`); fehlt = keine Gruppe. Wird bei jedem Scope-Wechsel gestrichen. |
+| `scope` | `tenant` \| `user` \| project name (every non-keyword value) |
+| `tab` | `areas` (areas) \| `properties` (management, tenant/project only) \| `actions` (actions, tenant/project only) \| `raw` (advanced); missing = settings (forms, default, not serialized) |
+| `form` | Name of the opened setting form; missing = form listing |
+| `area` | Kind ID of the opened area; missing = area list |
+| `entry` | Document ID of the opened entry; missing = entry list |
+| `group` | Selected project group row (only sensible with `scope=tenant&tab=properties`); missing = no group. Struck on every scope switch. |
 
-Folge-Verhalten: Browser Back/Forward navigiert zwischen besuchten
-Scopes/Formularen, F5 hält den Zustand, geteilte Links reproduzieren die
-Sicht. Ein Stale-Form (Scope-Wechsel, Listing hat das Form nicht mehr)
-wird aus dem View gestrichen statt tot gerendert.
+Consequent behavior: browser back/forward navigates between visited
+scopes/forms, F5 keeps the state, shared links reproduce the
+view. A stale form (scope switch, the listing no longer has the form)
+is struck from the view instead of being rendered dead.
 
-**Deep-Link aus dem User-Menu:** der Topbar-Menüeintrag „Einstellungen"
-baut `editorHref('settings', { scope: 'user' })` — damit ist er kein
-Sonderfall, sondern eine der gewöhnlichen Adressen dieser Seite.
-`editorHref` (`platform/editorHref.ts`) ist der eine Ort für Surface-URLs;
-`settings` ist eine `StandaloneSurface` mit eigenem Vite-Entry
+**Deep link from the user menu:** the topbar menu entry "Settings"
+builds `editorHref('settings', { scope: 'user' })` — thus it is no
+special case, but one of the ordinary addresses of this page.
+`editorHref` (`platform/editorHref.ts`) is the one place for surface URLs;
+`settings` is a `StandaloneSurface` with its own Vite entry
 (`settings.html`).
 
 ---
 
-## 5. UI-Struktur
+## 5. UI structure
 
 ```
-settings.html (Standalone-Surface)
-└── EditorShell (Pflicht-Shell)
+settings.html (standalone surface)
+└── EditorShell (mandatory shell)
     ├── Sidebar
-    │   └── ProjectListSidebar (Komponente wiederverwendet: Gruppen-Rows,
-    │       Filter, Edit-Modus: Anlegen + Drag&Drop-Move, Kit-Katalog,
-    │       Status-Badges)
+    │   └── ProjectListSidebar (component reused: group rows,
+    │       filter, edit mode: create + drag & drop move, kit catalog,
+    │       status badges)
     └── Main
-        ├── Scope-Header (Label + Wire-Id) + Banner
-        ├── Tab-Leiste: Bereiche | Settings | Projekt/Mandant* | Erweitert
-        │             (* nur Tenant-/Projekt-Scopes, Label = der Scope)
-        ├── Bereiche: Bereichs-Liste → Entry-Liste (+Hinzufügen/Löschen)
-        │   └── Entry geöffnet: Zurück + AreaEntryView (Inline-Kind-View)
-        ├── Settings: Form-Listing nach Kategorie
-        │   └── Form geöffnet: Zurück + SettingFormView
-        ├── Projekt/Mandant:
-        │   ├── Gruppe gewählt (group=…): GroupCard
+        ├── Scope header (label + wire ID) + banner
+        ├── Tab bar: Areas | Settings | Project/Tenant* | Advanced
+        │             (* only tenant/project scopes, label = the scope)
+        ├── Areas: area list → entry list (+add/delete)
+        │   └── Entry opened: back + AreaEntryView (inline kind view)
+        ├── Settings: form listing by category
+        │   └── Form opened: back + SettingFormView
+        ├── Project/Tenant:
+        │   ├── Group selected (group=…): GroupCard
         │   ├── Tenant: TenantCard, ToolTemplatesSection
-        │   └── Projekt: ProjectTab — Properties-Card (Titel, Enabled,
-        │       Gruppe, Fakten, Archivieren, Kopieren), Sprachen-Card
-        │       (chat/content.language), Session-Groups-Card,
-        │       KitAdminSection (installierte Kits, Install/Update/Export,
-        │       Per-Kit-Config), ToolTemplatesSection
-        └── Erweitert: RawSettingsPanel
+        │   └── Project: ProjectTab — properties card (title, enabled,
+        │       group, facts, archive, copy), languages card
+        │       (chat/content.language), session groups card,
+        │       KitAdminSection (installed kits, install/update/export,
+        │       per-kit config), ToolTemplatesSection
+        └── Advanced: RawSettingsPanel
 ```
 
-Komponenten-Regeln nach `agent/face.md`: Primitives aus `@vance/components`,
-DaisyUI nur in den erlaubten Verzeichnissen, i18n im eigenen
-`settings.*`-Namespace (en + de), alles user-facing übersetzt.
+Component rules per `agent/face.md`: primitives from `@vance/components`,
+DaisyUI only in the allowed directories, i18n in the own
+`settings.*` namespace (en + de), everything user-facing translated.
 
 ---
 
-## 6. Cutover-Stand und Offenes
+## 6. Cutover state and open items
 
-- **Scopes-Page ist weg:** die Parität ist vollständig (Tenant-, Group-,
-  Projekt-Card inkl. Sprachen, Session-Groups, Copy, Kits, Raw-Editor,
-  Setting-Forms-Listing, Create/Move/Badges) und die Link-Prüfung ist
-  gelaufen — `scopes.html`, `setting-forms.html` samt Apps und
-  Vite-Entries sind gelöscht; `editorHref` kennt die Surfaces nicht mehr.
-  Alle Einstiege (Landing-Tile, Megadodo-Kit-Link, User-Menu) zeigen auf
-  `settings.html`. Die `scopes.*`-i18n-Keys, die die portierten Komponenten
-  nutzen, leben weiter; toter Seiten-Ballast (`scopes.settingsPanel.*`,
-  `scopes.sidebar.*`, …) ist entfernt.
-- **Tools- und Tool-Templates-Seite sind weg:** `tools.html` und
-  `tool-templates.html` samt Apps, Vite-Entries, `editorHref`-Surfaces und
-  Landing-Kacheln sind gelöscht. Server-Tools sind ein Bereich (§3.1), die
-  Templates eine Sektion im Projekt/Mandant-Tab (§3.3). Die Hilfe der alten
-  Seite lebt als `doc-kind-vance-server-tool.md` weiter, dazu
+- **The scopes page is gone:** parity is complete (tenant, group,
+  project card incl. languages, session groups, copy, kits, raw editor,
+  setting forms listing, create/move/badges) and the link check
+  has run — `scopes.html`, `setting-forms.html` including apps and
+  Vite entries are deleted; `editorHref` no longer knows the surfaces.
+  All entries (landing tile, Megadodo kit link, user menu) point to
+  `settings.html`. The `scopes.*` i18n keys that the ported components
+  use live on; dead page ballast (`scopes.settingsPanel.*`,
+  `scopes.sidebar.*`, …) is removed.
+- **Tools and tool templates pages are gone:** `tools.html` and
+  `tool-templates.html` including apps, Vite entries, `editorHref` surfaces and
+  landing tiles are deleted. Server tools are an area (§3.1), the
+  templates a section in the project/tenant tab (§3.3). The help of the old
+  page lives on as `doc-kind-vance-server-tool.md`, plus
   `settings-area-vance-server-tool.md`.
-- **Keine serverseitige Kind-Deklaration** (siehe §3.2) — client-Registry
-  bleibt die Wahrheit bis zum Nachziehen.
-- **Bereiche erweitert (erledigt):** KI-Modelle, Recipes, Chat-Themes,
-  Report-Themes und Prompts (Kern-Client, pfad-basierte Inventare) sind als
-  `settingsProvider`-Beiträge da; MCP-Packs und Skills sind bewusst keine
-  Bereiche (keine Konfigurations-Dokumente, §3.1).
-- **Offen:** Kategorie-Vokabular der Bereiche (grobe Gruppen im
-  Bereichs-Listing) und die serverseitige Bereichs-Deklaration (§3.1).
+- **No server-side kind declaration** (see §3.2) — the client registry
+  stays the truth until caught up.
+- **Areas extended (done):** AI models, recipes, chat themes,
+  report themes and prompts (core client, path-based inventories) are there as
+  `settingsProvider` contributions; MCP packs and skills are deliberately no
+  areas (no configuration documents, §3.1).
+- **Open:** category vocabulary of the areas (coarse groups in the
+  area listing) and the server-side area declaration (§3.1).
 
 ---
 
-*Siehe auch: specification/settings-panel.md
-(Design-Historie, Strangler-Phasen, Parity-Checkliste) |
-specification/settings-panel.md (Implementations-Doku)*
+*See also: specification/settings-panel.md
+(design history, strangler phases, parity checklist) |
+specification/settings-panel.md (implementation docs)*
