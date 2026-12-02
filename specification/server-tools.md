@@ -1,102 +1,102 @@
 # Vancetope — Server Tools
 
-> Ein **Server-Tool** ist eine konfigurierbare Instanz eines Tool-Typs, die von Engines/Recipes über ihren `name` adressiert wird. Server-Tool-Configs leben als YAML-Documents unter `server-tools/<name>.yaml` im DocumentService und werden über die Standard-Cascade (`project` → `_tenant` → `classpath:vance-defaults/server-tools/`) aufgelöst — Built-in Beans liegen darunter als zusätzlicher Fallback-Layer. Recipes referenzieren Tools per `name` oder per Label-Selektor (`@<label>`).
+> A **server tool** is a configurable instance of a tool type that is addressed by engines/recipes via its `name`. Server tool configs live as YAML documents under `server-tools/<name>.yaml` in the DocumentService and are resolved via the standard cascade (`project` → `_tenant` → `classpath:vance-defaults/server-tools/`) — built-in beans lie beneath as an additional fallback layer. Recipes reference tools by `name` or by label selector (`@<label>`).
 >
-> **Storage-Refactor (Mai 2026):** Der frühere Mongo-Collection-Pfad (`server_tools` + `ServerToolDocument` als persistierte Entity + `ServerToolBootstrapService`) ist abgelöst. Implementierungs-Stand in [`readme/server-tools-config.md`](../readme/server-tools-config.md), Migrationsplan in [`planning/archive/server-tools-to-documents.md`](../planning/archive/server-tools-to-documents.md). Wo unten noch "Mongo" / "ServerToolDocument" steht, ist das historisch — die aktive Architektur ist Document-basiert.
+> **Storage refactor (May 2026):** The former Mongo collection path (`server_tools` + `ServerToolDocument` as a persisted entity + `ServerToolBootstrapService`) has been replaced. Implementation state in [`readme/server-tools-config.md`](../readme/server-tools-config.md), migration plan in [`planning/archive/server-tools-to-documents.md`](../planning/archive/server-tools-to-documents.md). Where "Mongo" / "ServerToolDocument" still stands below, that is historical — the active architecture is document-based.
 >
-> Siehe auch: [recipes](recipes.md) | [think-engines](think-engines.md) | [mcp-tool-routing](mcp-tool-routing.md) | [kits](kits.md)
+> See also: [recipes](recipes.md) | [think-engines](think-engines.md) | [mcp-tool-routing](mcp-tool-routing.md) | [kits](kits.md)
 
 ---
 
-## 1. Begriffe und Abgrenzung
+## 1. Terms and delimitation
 
-| Begriff | Was es ist | Cardinality | Ort |
+| Term | What it is | Cardinality | Location |
 |---|---|---|---|
-| **Tool-Typ** | Implementierungs-Klasse mit Logik (Java-Code, Spring-Bean `ToolFactory<T>`). Stateless, kennt nur das Schema seiner `parameters`. | wenige (5-15) | `vance-brain/.../tools/types/` |
-| **Built-in Tool** | Spring-Bean, das `Tool` direkt implementiert. Code-only, keine Mongo-Persistenz, keine Konfiguration. (`whoami`, `web_search`, `process_spawn`, …) | viele | `vance-brain/.../tools/` |
-| **Server-Tool** | YAML-Document unter `server-tools/<name>.yaml`. Instanziert einen Tool-Typ mit fixierter `parameters`-Konfiguration. Wird zur Laufzeit lazy zu einem `Tool`-Objekt expandiert. | viele (10-200) | `DocumentService` cascade (project / `_tenant` / classpath) |
-| **Client-Tool** | `ClientTool` im `vance-foot`. Lokal ausgeführt, an Brain via WebSocket registriert. **Kein Thema dieser Spec** — siehe [mcp-tool-routing](mcp-tool-routing.md). | n pro Foot | `vance-foot/.../tools/` |
+| **Tool type** | Implementation class with logic (Java code, Spring bean `ToolFactory<T>`). Stateless, knows only the schema of its `parameters`. | few (5-15) | `vance-brain/.../tools/types/` |
+| **Built-in tool** | Spring bean that implements `Tool` directly. Code-only, no Mongo persistence, no configuration. (`whoami`, `web_search`, `process_spawn`, …) | many | `vance-brain/.../tools/` |
+| **Server tool** | YAML document under `server-tools/<name>.yaml`. Instantiates a tool type with fixed `parameters` configuration. Lazily expanded into a `Tool` object at runtime. | many (10-200) | `DocumentService` cascade (project / `_tenant` / classpath) |
+| **Client tool** | `ClientTool` in `vance-foot`. Executed locally, registered with the brain via WebSocket. **Not a topic of this spec** — see [mcp-tool-routing](mcp-tool-routing.md). | n per Foot | `vance-foot/.../tools/` |
 
-**Tool-Typen** sind selten und strukturell — ein neuer Typ ist Code-Arbeit (`McpToolFactory`, `RestToolFactory`, `DocLookupToolFactory`, …). **Server-Tools** sind viele und feature-getrieben — eine neue Server-Tool-Instanz ist Konfiguration, kein Code.
+**Tool types** are rare and structural — a new type is code work (`McpToolFactory`, `RestToolFactory`, `DocLookupToolFactory`, …). **Server tools** are many and feature-driven — a new server tool instance is configuration, not code.
 
-**Abgrenzung zu Built-in Tools:** Built-in Tools wie `whoami` oder `process_spawn` sind nicht parametrisch — sie haben keine Konfiguration und keinen Document-Eintrag. Sie bleiben Spring-Beans und erscheinen in der Cascade unterhalb des classpath-Resource-Layers als allerletzter Fallback.
+**Delimitation from built-in tools:** built-in tools like `whoami` or `process_spawn` are not parametric — they have no configuration and no document entry. They stay Spring beans and appear in the cascade below the classpath resource layer as the very last fallback.
 
 ---
 
-## 2. Server-Tool-Config-Schema
+## 2. Server tool config schema
 
-Server-Tool-Configs sind YAML-Documents im Document-Store, gelesen vom `ServerToolLoader` und parsed in den Record `ServerToolConfig`.
+Server tool configs are YAML documents in the document store, read by the `ServerToolLoader` and parsed into the record `ServerToolConfig`.
 
 ```yaml
 # documents/server-tools/<name>.yaml
-name: my_tool             # optional, muss zum Dateinamen passen wenn gesetzt
+name: my_tool             # optional, must match the file name if set
 type: mcp_server          # required, ToolFactory.typeId()
 description: "…"          # required
-enabled: true             # default true; false stoppt die Cascade
+enabled: true             # default true; false stops the cascade
 primary: false            # default false
 labels: ["external"]      # optional
-disabledSubTools: []      # optional (Multi-Tool-Packs)
-defaultDeferred: false    # default false (Multi-Tool-Packs)
-parameters:               # type-spezifisch (siehe §3); lazy validiert beim Lookup
+disabledSubTools: []      # optional (multi-tool packs)
+defaultDeferred: false    # default false (multi-tool packs)
+parameters:               # type-specific (see §3); lazily validated on lookup
   …
 ```
 
-**Pflichtfelder**: `type`, `description`. `name` ergibt sich aus dem Dateinamen — wenn auch im YAML angegeben, muss er übereinstimmen (Sanity-Check beim Write). `parameters` darf leer sein, wenn der Type keine Config braucht.
+**Mandatory fields**: `type`, `description`. `name` results from the file name — if also given in the YAML, it must match (sanity check on write). `parameters` may be empty if the type needs no config.
 
-**Storage**: ein `DocumentDocument` pro Tool, Path = `server-tools/<name>.yaml`. Cascade-Auflösung läuft über `DocumentService.lookupCascade(tenantId, projectId, path)` mit der bewährten Project → `_tenant` → classpath-Reihenfolge. Audit-Felder (`createdAt`/`updatedAt`/`createdBy`) leben auf dem darunterliegenden Document — die Tool-Config trägt sie nicht doppelt.
+**Storage**: one `DocumentDocument` per tool, path = `server-tools/<name>.yaml`. Cascade resolution runs via `DocumentService.lookupCascade(tenantId, projectId, path)` with the proven project → `_tenant` → classpath order. Audit fields (`createdAt`/`updatedAt`/`createdBy`) live on the underlying document — the tool config does not carry them twice.
 
-**`name`-Konvention**: lowercase-snake_case, wie bei Built-in Tools (`web_search`, `doc_how_to_arthur`). Der Recipe-Resolver matched case-sensitive.
+**`name` convention**: lowercase snake_case, as with built-in tools (`web_search`, `doc_how_to_arthur`). The recipe resolver matches case-sensitively.
 
-**Carrier-Klasse `ServerToolDocument`**: existiert weiterhin als Parameter-Typ für `ToolFactory.create(...)` — ein reines POJO ohne Persistenz, mit der die Loader-Schicht ihre Config in das von Factories erwartete Format umkapselt. Nichts daran ist mehr Mongo-relevant.
+**Carrier class `ServerToolDocument`**: continues to exist as a parameter type for `ToolFactory.create(...)` — a pure POJO without persistence, with which the loader layer wraps its config into the format expected by factories. Nothing about it is Mongo-relevant any more.
 
 ---
 
-## 3. Tool-Typen
+## 3. Tool types
 
-Ein Tool-Typ ist ein Spring-Bean, der `ToolFactory` implementiert:
+A tool type is a Spring bean that implements `ToolFactory`:
 
 ```java
 public interface ToolFactory {
-    /** Stabiler Type-Identifier — Wert von ServerToolDocument#type. */
+    /** Stable type identifier — value of ServerToolDocument#type. */
     String typeId();
 
-    /** JSON-Schema für ServerToolDocument#parameters (zur UI-/CLI-Validierung). */
+    /** JSON schema for ServerToolDocument#parameters (for UI/CLI validation). */
     Map<String, Object> parametersSchema();
 
-    /** Erzeugt ein konfiguriertes Tool aus dem Document. */
+    /** Creates a configured tool from the document. */
     Tool create(ServerToolDocument doc);
 }
 ```
 
-Built-in Types in v1 (Vorschlag, finaler Katalog wird über die Implementierungs-Aufträge gepflegt):
+Built-in types in v1 (proposal, the final catalog is maintained via the implementation orders):
 
-| Type | Zweck | `parameters` |
+| Type | Purpose | `parameters` |
 |---|---|---|
-| `doc_lookup` | Dokument aus dem Document-Cascade-Layer als Tool exposen — LLM kann es lesen ohne `tool_list` | `{ path: "documents/how_to_arthur.md" }` |
-| `mcp` | Tool-Aufruf an einen MCP-Server (server-seitig konfiguriert, nicht client-seitig) | `{ server: "jira", toolName: "search_issues" }` |
-| `rest` | Generischer REST-Aufruf mit Parameter-Mapping | `{ url, method, headers, bodyTemplate, responseSchema }` |
-| `prompt_template` | LLM-Aufruf mit fixiertem Prompt-Prefix; einfach zu erstellender "Mini-Agent" | `{ promptPrefix, model, modelSize }` |
-| `scripted` | JavaScript-Snippet, der über den sandboxed `GraaljsScriptExecutor` läuft. Inputs werden als Top-Level-Variablen gebunden, das `vance.*`-Host-Object für Sibling-Tool-Calls ist verfügbar. Siehe §3.1. | `{ engine, inputs[], source \| scriptPath, timeoutMs }` |
+| `doc_lookup` | Expose a document from the document cascade layer as a tool — the LLM can read it without `tool_list` | `{ path: "documents/how_to_arthur.md" }` |
+| `mcp` | Tool call to an MCP server (configured server-side, not client-side) | `{ server: "jira", toolName: "search_issues" }` |
+| `rest` | Generic REST call with parameter mapping | `{ url, method, headers, bodyTemplate, responseSchema }` |
+| `prompt_template` | LLM call with a fixed prompt prefix; an easy-to-create "mini agent" | `{ promptPrefix, model, modelSize }` |
+| `scripted` | JavaScript snippet that runs via the sandboxed `GraaljsScriptExecutor`. Inputs are bound as top-level variables, the `vance.*` host object for sibling tool calls is available. See §3.1. | `{ engine, inputs[], source \| scriptPath, timeoutMs }` |
 
-### 3.1 `scripted` — Tool mit Inline-JavaScript
+### 3.1 `scripted` — tool with inline JavaScript
 
-Ein `scripted`-Tool bündelt einen kleinen JavaScript-Body mit deklarierten Inputs. Beim Aufruf werden die Input-Werte als Top-Level-Variablen ins Script-Scope gebunden, das Script läuft im selben Sandbox-Profil wie das Built-in `execute_javascript`-Tool (kein IO, kein Threading, kein Native, statement-Limit + Wall-Clock-Timeout). Die `vance.*`-Host-API ist verfügbar — Scripts können `vance.tools.call(name, params)` für Sibling-Tool-Aufrufe nutzen.
+A `scripted` tool bundles a small JavaScript body with declared inputs. On call the input values are bound as top-level variables into the script scope, the script runs in the same sandbox profile as the built-in `execute_javascript` tool (no IO, no threading, no native, statement limit + wall-clock timeout). The `vance.*` host API is available — scripts can use `vance.tools.call(name, params)` for sibling tool calls.
 
-**Konfiguration in `ServerToolDocument#parameters`:**
+**Configuration in `ServerToolDocument#parameters`:**
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `engine` | `string` (default `javascript`) | Reserviert für spätere Engines (Python via GraalPy). Aktuell nur `javascript` erlaubt. |
-| `timeoutMs` | `integer` (default `5000`, max `30000`) | Wall-Clock-Timeout pro Aufruf. |
-| `inputs` | `array` (Pflicht, kann leer sein) | Liste deklarierter Tool-Inputs. Jeder Eintrag: `{ name, type, description?, required? }`. Aus `inputs` wird das LLM-sichtbare JSON-Schema des Tools generiert. |
-| `source` | `string` | Inline-JavaScript-Source. Genau eines von `source` / `scriptPath` ist Pflicht. |
-| `scriptPath` | `string` | Pfad eines Documents (Cascade `Project → _tenant → classpath`), das den Script-Source enthält. Wird pro Aufruf neu gelesen — Edits am Document werden ohne Tool-Reload aktiv. |
+| `engine` | `string` (default `javascript`) | Reserved for later engines (Python via GraalPy). Currently only `javascript` allowed. |
+| `timeoutMs` | `integer` (default `5000`, max `30000`) | Wall-clock timeout per call. |
+| `inputs` | `array` (mandatory, may be empty) | List of declared tool inputs. Each entry: `{ name, type, description?, required? }`. The LLM-visible JSON schema of the tool is generated from `inputs`. |
+| `source` | `string` | Inline JavaScript source. Exactly one of `source` / `scriptPath` is mandatory. |
+| `scriptPath` | `string` | Path of a document (cascade `project → _tenant → classpath`) that contains the script source. Re-read on every call — edits to the document become active without a tool reload. |
 
-**Erlaubte `inputs[].type`-Werte:** `string`, `number`, `integer`, `boolean`, `object`, `array`. Default `required` ist `true` — wer einen optionalen Input deklariert, setzt ihn explizit. Der Input-Name `vance` ist reserviert (Host-Object).
+**Allowed `inputs[].type` values:** `string`, `number`, `integer`, `boolean`, `object`, `array`. Default `required` is `true` — whoever declares an optional input sets it explicitly. The input name `vance` is reserved (host object).
 
-**Return-Konvention:** Der Wert des letzten Ausdrucks im Script ist das Tool-Ergebnis. Das Tool gibt `{ value, durationMs }` an die LLM zurück; bei Script-Fehler `{ error: <ErrorClass>, message }` (analog zu `execute_javascript`).
+**Return convention:** the value of the last expression in the script is the tool result. The tool returns `{ value, durationMs }` to the LLM; on a script error `{ error: <ErrorClass>, message }` (analogous to `execute_javascript`).
 
-**Beispiel `tools/add.tool.yaml`:**
+**Example `tools/add.tool.yaml`:**
 
 ```yaml
 name: add_numbers
@@ -117,7 +117,7 @@ parameters:
     a + b
 ```
 
-**Beispiel mit `scriptPath` (separater Document-Editor, Syntax-Highlighting):**
+**Example with `scriptPath` (separate document editor, syntax highlighting):**
 
 ```yaml
 # tools/jira_summary.tool.yaml
@@ -138,81 +138,81 @@ const issue = vance.tools.call("jira_get_issue", { id: ticket });
 ({ summary: issue.summary, status: issue.status })
 ```
 
-**Sicherheits-Hinweis:** `scripted`-Tools haben Zugriff auf alle Sibling-Tools, die der spawnende Process via Allow-Filter sehen würde — also dasselbe Sandbox-Profil wie `execute_javascript`. Ein bösartiges Kit kann via Script-Tool also potentiell viel anrichten. **Kit-Installation ist ein Vertrauensakt** — review den `source` / `scriptPath`-Inhalt vor dem Import wie sonst auch Configuration aus fremder Quelle.
+**Security note:** `scripted` tools have access to all sibling tools that the spawning process would see via the allow filter — i.e. the same sandbox profile as `execute_javascript`. A malicious kit can thus potentially do a lot via a script tool. **Kit installation is an act of trust** — review the `source` / `scriptPath` content before import as with any configuration from a foreign source.
 
-Tool-Typen sind **immer Code** und nicht selbst über `ServerToolDocument` konfigurierbar — sonst kreiseln wir.
+Tool types are **always code** and not themselves configurable via `ServerToolDocument` — otherwise we go in circles.
 
 ---
 
-## 4. Cascade — wie ein Tool-Name aufgelöst wird
+## 4. Cascade — how a tool name is resolved
 
-`ServerToolService.lookup(tenantId, projectId, name)` läuft analog zu `DocumentService.lookupCascade`:
+`ServerToolService.lookup(tenantId, projectId, name)` runs analogously to `DocumentService.lookupCascade`:
 
 ```
-1. Projekt-Layer:   ServerToolRepository.find(tenantId, projectId, name) — wenn projectId != "_tenant"
-2. _tenant-Layer:    ServerToolRepository.find(tenantId, "_tenant",   name)
-3. Built-in-Layer:  BuiltInToolRegistry.find(name)   — Spring-Bean Tool
+1. Project layer:   ServerToolRepository.find(tenantId, projectId, name) — if projectId != "_tenant"
+2. _tenant layer:   ServerToolRepository.find(tenantId, "_tenant",   name)
+3. Built-in layer:  BuiltInToolRegistry.find(name)   — Spring bean tool
 4. Optional.empty()
 ```
 
-**Erstes-Treffer-gewinnt.** Project-Override schlägt `_tenant` schlägt Built-in. Ein deaktiviertes Document (`enabled=false`) gilt als Treffer und **bricht die Cascade ab** — d.h. ein Projekt kann ein System-Tool gezielt ausknipsen, indem es ein gleichnamiges Document mit `enabled=false` anlegt. Soll das System-Tool durchschlagen, wird das Project-Document gelöscht statt deaktiviert.
+**First hit wins.** Project override beats `_tenant` beats built-in. A disabled document (`enabled=false`) counts as a hit and **breaks the cascade** — i.e. a project can deliberately switch off a system tool by creating a document of the same name with `enabled=false`. If the system tool is to shine through, the project document is deleted instead of disabled.
 
-**`projectId == "_tenant"`**: kollabiert die ersten beiden Schritte zu einem einzigen Read (Konsistenz mit `DocumentService.lookupCascade`).
+**`projectId == "_tenant"`**: collapses the first two steps into a single read (consistency with `DocumentService.lookupCascade`).
 
-Für Listing-Endpoints (`ServerToolService.listAll(tenantId, projectId)`) wird die Cascade outer-to-inner gemerged: Built-in → `_tenant` → Projekt. Innere Schicht überschreibt äußere **per `name`**, deaktivierte Documents werden aus dem Result entfernt.
-
----
-
-## 5. Override-Semantik
-
-Wenn ein Project-Doc ein `_tenant`-Doc oder ein Built-in mit gleichem `name` überschreibt:
-
-- **Vollständiger Replace, kein Field-Merge.** Override-Document beschreibt das Tool komplett — sonst wird unklar, welche Felder gerade aktiv sind. Konsistent mit Recipe-Cascade (§3 in [recipes.md](recipes.md)).
-- **`primary` ist explizit.** Wird im Override nicht aus der überschriebenen Quelle vererbt — `primary` muss im Project-Doc gesetzt sein. Default ist `false` (Tool ist nur via `tool_list` erreichbar). Wer ein System-Primary-Tool im Projekt zum sekundären Tool machen will, schreibt `primary=false`.
-- **Labels werden ersetzt, nicht gemerged.** Override-Doc trägt die vollständige Label-Liste. Wer System-Labels behalten will, kopiert sie in das Project-Doc.
-- **`type` darf wechseln.** Ein Project-Doc darf einen anderen `type` als das überschriebene `_tenant`-Doc verwenden — der Override ist konzeptuell ein neues Tool mit demselben Namen.
+For listing endpoints (`ServerToolService.listAll(tenantId, projectId)`) the cascade is merged outer-to-inner: built-in → `_tenant` → project. The inner layer overrides the outer **per `name`**, disabled documents are removed from the result.
 
 ---
 
-## 6. Labels und Recipe-Zuordnung
+## 5. Override semantics
 
-Recipes referenzieren Tools heute per Name (`allowedToolsAdd: ["web_search"]`). Mit Server-Tools kommt eine zweite Selektor-Form hinzu:
+If a project doc overrides a `_tenant` doc or a built-in of the same `name`:
+
+- **Complete replace, no field merge.** The override document describes the tool completely — otherwise it becomes unclear which fields are currently active. Consistent with the recipe cascade (§3 in [recipes.md](recipes.md)).
+- **`primary` is explicit.** It is not inherited from the overridden source in the override — `primary` must be set in the project doc. Default is `false` (tool reachable only via `tool_list`). Whoever wants to make a system primary tool a secondary tool in the project writes `primary=false`.
+- **Labels are replaced, not merged.** The override doc carries the complete label list. Whoever wants to keep system labels copies them into the project doc.
+- **`type` may change.** A project doc may use a different `type` than the overridden `_tenant` doc — the override is conceptually a new tool with the same name.
+
+---
+
+## 6. Labels and recipe assignment
+
+Recipes reference tools today by name (`allowedToolsAdd: ["web_search"]`). With server tools a second selector form is added:
 
 ```yaml
 allowedToolsAdd:
-  - web_search          # by name (wie bisher)
-  - "@web"              # by label — alle Tools mit Label `web` aus dem Project-Lookup
+  - web_search          # by name (as before)
+  - "@web"              # by label — all tools with label `web` from the project lookup
   - "@docs"
 allowedToolsRemove:
   - "@destructive"
 ```
 
-**Konvention**: `@`-Prefix kennzeichnet einen Label-Selektor. `@` ist in Tool-`name` nicht erlaubt, deshalb keine Kollision.
+**Convention**: the `@` prefix marks a label selector. `@` is not allowed in tool `name`, so there is no collision.
 
-**Resolver-Zeitpunkt**: Beim Spawn eines `ThinkProcessDocument` löst `RecipeResolver.applyDefaulting` Label-Selektoren über `ServerToolService.findByLabel(tenantId, projectId, label)` zu konkreten Tool-Namen auf. Das Ergebnis wird in `ThinkProcessDocument.allowedToolsOverride` als flache Name-Liste persistiert — eingefrorener Snapshot, keine späten Re-Evaluierungen.
+**Resolver time**: on spawn of a `ThinkProcessDocument`, `RecipeResolver.applyDefaulting` resolves label selectors via `ServerToolService.findByLabel(tenantId, projectId, label)` into concrete tool names. The result is persisted in `ThinkProcessDocument.allowedToolsOverride` as a flat name list — a frozen snapshot, no late re-evaluations.
 
-**Konsequenz**: Wird nach dem Spawn ein neues Tool mit demselben Label angelegt, bekommt der laufende Process es nicht. Das ist gewollt — Reproduzierbarkeit eines Spawn-Ergebnisses ist wichtiger als Live-Updates. Ausnahme ist der Worker-Pool (§15.2): Er ist keine Recipe-Forderung, sondern die Freigabe-Menge, und wird pro Turn aufgelöst.
+**Consequence**: if a new tool with the same label is created after the spawn, the running process does not get it. That is intended — reproducibility of a spawn result is more important than live updates. The exception is the worker pool (§15.2): it is no recipe demand, but the release set, and is resolved per turn.
 
-**Built-in Tools können Labels tragen.** Der Built-in-Layer der Cascade wird beim Boot eingelesen; ein Bean kann `Set<String> labels()` auf `Tool` (Default-Methode, leeres Set) implementieren. Damit funktioniert `@web` auch ohne dass `web_search` als `ServerToolDocument` existiert.
+**Built-in tools can carry labels.** The built-in layer of the cascade is read in at boot; a bean can implement `Set<String> labels()` on `Tool` (default method, empty set). Thereby `@web` works even without `web_search` existing as a `ServerToolDocument`.
 
 ---
 
-## 7. Integration in den ToolDispatcher
+## 7. Integration into the ToolDispatcher
 
-Der bestehende `ToolDispatcher` aggregiert heute `ServerToolSource` (Built-in Beans) + `ClientToolSource`. Mit Server-Tools kommt eine dritte Quelle dazu:
+The existing `ToolDispatcher` today aggregates `ServerToolSource` (built-in beans) + `ClientToolSource`. With server tools a third source is added:
 
 ```
 ToolDispatcher
-  ├── ConfiguredToolSource   ← ServerToolDocument (Project + _tenant)
-  ├── BuiltInToolSource      ← Spring-Bean Tools  (heute "ServerToolSource")
-  └── ClientToolSource       ← Foot-Tools via WebSocket
+  ├── ConfiguredToolSource   ← ServerToolDocument (project + _tenant)
+  ├── BuiltInToolSource      ← Spring bean tools  (today "ServerToolSource")
+  └── ClientToolSource       ← Foot tools via WebSocket
 ```
 
-**Reihenfolge der Quellen** entspricht der Cascade: `ConfiguredToolSource` first-wins gegenüber `BuiltInToolSource`. Der Dispatcher fragt sie sequenziell an.
+**Order of the sources** corresponds to the cascade: `ConfiguredToolSource` first-wins over `BuiltInToolSource`. The dispatcher queries them sequentially.
 
-**Der heutige Spring-Bean-Sammler** wird umbenannt von `ServerToolSource` → `BuiltInToolSource`, damit der neue `ConfiguredToolSource` den frei werdenden Namen nicht erbt und semantisch klar bleibt: "configured" = aus Document, "built-in" = aus Code.
+**The current Spring bean collector** is renamed from `ServerToolSource` → `BuiltInToolSource`, so that the new `ConfiguredToolSource` does not inherit the freed name and stays semantically clear: "configured" = from document, "built-in" = from code.
 
-`ContextToolsApi` (Engine-Whitelist-Filter) bleibt unverändert — sie sieht nach wie vor flache Tool-Namen aus dem aufgelösten Recipe.
+`ContextToolsApi` (engine whitelist filter) stays unchanged — it continues to see flat tool names from the resolved recipe.
 
 ---
 
@@ -221,31 +221,31 @@ ToolDispatcher
 ```java
 public interface ServerToolService {
 
-    // ────────── Cascade Lookup ──────────
+    // ────────── Cascade lookup ──────────
     Optional<Tool> lookup(String tenantId, String projectId, String name);
     List<Tool> listAll(String tenantId, String projectId);
     List<Tool> findByLabel(String tenantId, String projectId, String label);
 
-    // ────────── CRUD im Project-Layer ──────────
+    // ────────── CRUD in the project layer ──────────
     ServerToolDocument create(String tenantId, String projectId, ServerToolDocument doc);
     ServerToolDocument update(String tenantId, String projectId, String name, ServerToolDocument doc);
     void delete(String tenantId, String projectId, String name);
 
-    // ────────── Type-Registry (read-only) ──────────
+    // ────────── Type registry (read-only) ──────────
     List<ToolFactory> listTypes();
     Optional<ToolFactory> findType(String typeId);
 }
 ```
 
-**Datenhoheit**: `ServerToolService` ist die einzige Stelle, die `ServerToolRepository` direkt anspricht — andere Services rufen `ServerToolService` auf (siehe CLAUDE.md "Datenhoheit"). Insbesondere greift weder `RecipeResolver` noch der `ToolDispatcher` selbst auf das Repository zu.
+**Data sovereignty**: `ServerToolService` is the only place that addresses `ServerToolRepository` directly — other services call `ServerToolService` (see CLAUDE.md "data sovereignty"). In particular neither `RecipeResolver` nor the `ToolDispatcher` itself accesses the repository.
 
-**Caching**: v1 keine. Lookups sind Mongo-Reads pro Spawn — der Spawn-Pfad ist nicht hot genug, um einen Cache zu rechtfertigen. Wenn das Tool-Listing beim WebSocket-Connect zum Engpass wird, wird ein einfacher per-Project-LRU nachgezogen.
+**Caching**: none in v1. Lookups are Mongo reads per spawn — the spawn path is not hot enough to justify a cache. If the tool listing on WebSocket connect becomes a bottleneck, a simple per-project LRU will be added.
 
 ---
 
-## 9. Bundled Defaults
+## 9. Bundled defaults
 
-Bundled System-Tools werden nicht mehr beim Tenant-Boot in Mongo gespiegelt. Stattdessen liegt **ein YAML pro Default-Tool** als Classpath-Resource im Brain-JAR:
+Bundled system tools are no longer mirrored into Mongo at tenant boot. Instead **one YAML per default tool** lies as a classpath resource in the brain JAR:
 
 ```
 vance-brain/src/main/resources/vance-defaults/server-tools/
@@ -255,294 +255,294 @@ vance-brain/src/main/resources/vance-defaults/server-tools/
    …
 ```
 
-`DocumentService.lookupCascade` zieht die Resource-Layer-Einträge automatisch ein, wenn weder `_tenant` noch das User-Project etwas zum gleichen Namen sagen. Tenant-Overrides entstehen, sobald ein Tenant explizit ein `_vance/server-tools/<name>.yaml` schreibt — danach gewinnt das Tenant-YAML. Default zurückspielen = Tenant-Document löschen.
+`DocumentService.lookupCascade` pulls in the resource layer entries automatically if neither `_tenant` nor the user project says anything about the same name. Tenant overrides arise as soon as a tenant explicitly writes a `_vance/server-tools/<name>.yaml` — afterwards the tenant YAML wins. Restoring the default = deleting the tenant document.
 
-Das frühere `ServerToolBootstrapService` ist entfallen; es gibt keinen Tenant-Seed-Schritt mehr.
+The former `ServerToolBootstrapService` is gone; there is no tenant seed step any more.
 
-**Hot-Reload**: nicht v1. Classpath-Resources sind beim Brain-Start fix. Tenant- und Project-YAMLs werden über `ServerToolRegistry.refreshOne` direkt aktualisiert — Restart ist dafür nicht nötig.
+**Hot reload**: not v1. Classpath resources are fixed at brain start. Tenant and project YAMLs are updated directly via `ServerToolRegistry.refreshOne` — no restart needed for that.
 
 ---
 
-## 10. Verhältnis zu MCP-Tool-Routing
+## 10. Relation to MCP tool routing
 
-[mcp-tool-routing.md](mcp-tool-routing.md) beschreibt, wann ein Tool **server-seitig** vs. **client-seitig** ausgeführt wird. Server-Tools fallen klar in den Server-Bucket: ihr Code läuft im Brain. Ein MCP-Server, der nur lokal vom Foot erreichbar ist (z.B. `chrome-devtools`-MCP), bleibt ein **Client-Tool** und gehört nicht in `ServerToolDocument`.
+[mcp-tool-routing.md](mcp-tool-routing.md) describes when a tool is executed **server-side** vs. **client-side**. Server tools clearly fall into the server bucket: their code runs in the brain. An MCP server that is reachable only locally from the Foot (e.g. the `chrome-devtools` MCP) stays a **client tool** and does not belong in `ServerToolDocument`.
 
-Ein Brain-erreichbarer MCP-Server mit OAuth-Login (`type: mcp_server`, `auth.type: oauth`) — Discovery, Selbstregistrierung, Login-Scope `user|project|tenant`, Anmelden aus dem Settings-Bereich Server-Tools — steht in mcp-client-oauth.md.
+A brain-reachable MCP server with OAuth login (`type: mcp_server`, `auth.type: oauth`) — discovery, self-registration, login scope `user|project|tenant`, logging in from the settings area server tools — stands in mcp-client-oauth.md.
 
-Die saubere Trennung:
+The clean separation:
 
-| Wo läuft die Logik | Wo wird konfiguriert |
+| Where the logic runs | Where it is configured |
 |---|---|
-| Brain-Prozess (incl. Brain-erreichbare MCP-Server) | `ServerToolDocument` (diese Spec) |
-| Foot-Prozess (lokale Files, lokale MCP-Server, Browser, IDE) | `ClientToolService` im Foot, registriert per WebSocket |
+| Brain process (incl. brain-reachable MCP servers) | `ServerToolDocument` (this spec) |
+| Foot process (local files, local MCP servers, browser, IDE) | `ClientToolService` in the Foot, registered via WebSocket |
 
 ---
 
-## 11. Out of Scope (v1)
+## 11. Out of scope (v1)
 
-- **Per-User-Tools.** Tools sind project-scoped, nicht user-scoped. Das deckt die heutigen Use-Cases ab und vermeidet einen vierten Cascade-Layer.
-- **Tool-Versionierung.** Es gibt kein History-Doc; Updates überschreiben in-place (`@Version` schützt nur vor Concurrent-Writes). Auditing kommt mit dem allgemeinen Audit-System, nicht hier.
-- **Per-Tool Quota / Rate-Limit.** Cross-Tool Quotas laufen weiter über `LlmResourceService` und `CredentialService` — nicht hier.
-- ~~**UI für Tool-Konfiguration.**~~ Überholt: der Settings-Bereich **Server-Tools** (Kind `vance-server-tool`, [settings-panel.md](settings-panel.md) §3.1) editiert alle Typen (JSON-Parameter), MCP-Server mit eigenem Formular und Login (mcp-client-oauth.md §6), zeigt geerbte Tools (Mandant, mitgeliefert) und überschreibt sie per Kopie. `ServerToolDocKindHandler` prüft das Dokument wie die Admin-REST (Loader-Parse, bekannter Typ). Tool-Templates liegen im Projekt/Mandant-Tab neben den Kits.
-- **Live-Re-Evaluierung von Label-Selektoren** in laufenden Processes (siehe §6).
-- **Per-Process Tool-Override.** Es gibt heute `ThinkProcessDocument.allowedToolsOverride` — diese Spec ändert daran nichts. Wer eine fest definierte Tool-Liste pro Process will, nutzt diesen Mechanismus weiter.
-
----
-
-## 12. Migration der bestehenden Code-Tools
-
-Für den Übergang gilt:
-
-1. **Alle bestehenden Spring-Bean-Tools bleiben Built-in** und werden über den Built-in-Layer aufgelöst. Kein Forced Migration zu `ServerToolDocument`.
-2. **`ServerToolSource` wird in `BuiltInToolSource` umbenannt** (siehe §7).
-3. **Der neue `ConfiguredToolSource` + `ServerToolService` + `ServerToolRepository` + `ServerToolDocument` wird in `vance-shared` (Document/Repository) und `vance-brain` (Service, Source, Factories) angelegt** — analog zur DocumentService-Aufteilung.
-4. **`server-tools.yaml`-Bootstrap** legt die Default-`_tenant`-Tools an (Doc-Lookups für die `documents/how_to_*.md`-Resources, eventuell pre-konfigurierte MCP-Stubs).
-5. **Recipes-YAML wird nicht angefasst** — bestehende `allowedToolsAdd / allowedToolsRemove`-Listen funktionieren unverändert. Label-Selektoren (`@<label>`) werden additiv ergänzt, wo sinnvoll.
-
-Zeitpunkt der Migration einzelner Built-in Tools nach `ServerToolDocument`: nur, wenn sie tatsächlich konfigurierbar werden müssen. Keine Massen-Migration „weil's geht".
+- **Per-user tools.** Tools are project-scoped, not user-scoped. That covers today's use cases and avoids a fourth cascade layer.
+- **Tool versioning.** There is no history doc; updates overwrite in place (`@Version` protects only against concurrent writes). Auditing comes with the general audit system, not here.
+- **Per-tool quota / rate limit.** Cross-tool quotas continue to run via `LlmResourceService` and `CredentialService` — not here.
+- ~~**UI for tool configuration.**~~ Superseded: the settings area **Server tools** (kind `vance-server-tool`, [settings-panel.md](settings-panel.md) §3.1) edits all types (JSON parameters), MCP servers with a form of their own and login (mcp-client-oauth.md §6), shows inherited tools (tenant, bundled) and overrides them by copy. `ServerToolDocKindHandler` checks the document like the admin REST (loader parse, known type). Tool templates lie in the project/tenant tab next to the kits.
+- **Live re-evaluation of label selectors** in running processes (see §6).
+- **Per-process tool override.** Today there is `ThinkProcessDocument.allowedToolsOverride` — this spec changes nothing about that. Whoever wants a fixed tool list per process continues to use this mechanism.
 
 ---
 
-## 13. Discovery-Surface — wie die LLM sekundäre Tools findet
+## 12. Migration of the existing code tools
 
-Primary-Tools stehen mit vollem Schema in jedem Turn im Manifest; deferred/sekundäre Tools nicht. Der Weg dorthin sind drei Meta-Tools (`vance-brain/.../tools/builtins/`, alle `primary=true`, `read-only`, `contributesPrak=false`) plus ein passiver Prompt-Block:
+For the transition the following applies:
 
-| Surface | Was es liefert |
+1. **All existing Spring bean tools stay built-in** and are resolved via the built-in layer. No forced migration to `ServerToolDocument`.
+2. **`ServerToolSource` is renamed to `BuiltInToolSource`** (see §7).
+3. **The new `ConfiguredToolSource` + `ServerToolService` + `ServerToolRepository` + `ServerToolDocument` are created in `vance-shared` (document/repository) and `vance-brain` (service, source, factories)** — analogous to the DocumentService split.
+4. **`server-tools.yaml` bootstrap** creates the default `_tenant` tools (doc lookups for the `documents/how_to_*.md` resources, possibly preconfigured MCP stubs).
+5. **Recipes YAML is not touched** — existing `allowedToolsAdd / allowedToolsRemove` lists work unchanged. Label selectors (`@<label>`) are added additively where sensible.
+
+Time of migration of individual built-in tools to `ServerToolDocument`: only if they actually need to become configurable. No mass migration "because we can".
+
+---
+
+## 13. Discovery surface — how the LLM finds secondary tools
+
+Primary tools stand with their full schema in the manifest every turn; deferred/secondary tools do not. The way to them is three meta tools (`vance-brain/.../tools/builtins/`, all `primary=true`, `read-only`, `contributesPrak=false`) plus a passive prompt block:
+
+| Surface | What it delivers |
 |---|---|
-| **Discovery-Block** (passiv, kein Tool) | `ContextToolsApi.discoveryBlockMarkdown()` rendert die deferred Tools des Allow-Sets **namentlich, eine Zeile pro Familie** (`ToolFamily`), gruppiert nach Pack-Prefix mit einem `promptHint` pro Pack; nur eine Familie mit einem einzigen Tool trägt zusätzlich ihren `searchHint`. Bei mehreren hundert Tools kostete eine Zeile mit Hint je Tool mehr als die gesparten Schemas. Namen sind also **im Context**, nur die Schemas nicht. |
-| **`tool_list(prefix?)`** | Namen **aller** aufrufbaren Tools, ohne Descriptions: `inContext` (Schema liegt schon im Manifest) und `available` (aufrufbar, Schema auf Anfrage), plus `packHints` — eine Nutzungszeile pro Multi-Tool-Pack (`<prefix>__*`). `prefix` filtert case-insensitive auf Namens-Prefix. |
-| **`tool_description(names)`** | Description + `paramsSchema` für eine **Liste** von Namen (max. 25 pro Call; Überhang landet in `skipped`). Aktiviert deferred Tools per `ThinkProcessService.activateDeferredTool` — ab dem nächsten Turn stehen sie im Primary-Manifest (bis der Decay-TTL ohne Nutzung abläuft). Unbekannte Namen kommen in `unknown`; löst **kein** Name auf, ist es ein Fehler. |
-| **`invoke_tool(name, params)`** | Named-Call-Indirection über die gebundene `ContextToolsApi` — dieselbe Allow-Set-/Rollen-/Profile-Prüfung wie ein direkter Tool-Call. Für den Regelfall unnötig: Aktivierung läuft über `tool_description`. **Kein Direkt-Call auf nicht im Manifest stehende Namen (2026-09-12):** Endpoints mit eingeschränkter Tool-Call-Dekodierung (beobachtet: GLM-5.3-verda via vLLM) verwerfen Calls auf Namen außerhalb des `tools`-Arrays im Streaming **still** — die Engine sieht eine leere Antwort und der Turn stirbt. Der Prompt-Block (Discovery + Demoted) schreibt deshalb Activate-First: `tool_description(names=[…])`, Call sobald das Tool im Manifest steht. Auf durchlässigen Endpoints (Ollama, Anthropic) kostet das einen Extra-Roundtrip beim Erstmgebrauch — bewusst eingetauscht gegen Turns, die nirgends sterben. |
+| **Discovery block** (passive, no tool) | `ContextToolsApi.discoveryBlockMarkdown()` renders the deferred tools of the allow set **by name, one line per family** (`ToolFamily`), grouped by pack prefix with a `promptHint` per pack; only a family with a single tool additionally carries its `searchHint`. With several hundred tools, a line with a hint per tool cost more than the saved schemas. Names are thus **in the context**, only the schemas are not. |
+| **`tool_list(prefix?)`** | Names of **all** callable tools, without descriptions: `inContext` (schema already in the manifest) and `available` (callable, schema on request), plus `packHints` — one usage line per multi-tool pack (`<prefix>__*`). `prefix` filters case-insensitively on name prefix. |
+| **`tool_description(names)`** | Description + `paramsSchema` for a **list** of names (max. 25 per call; the overhang lands in `skipped`). Activates deferred tools via `ThinkProcessService.activateDeferredTool` — from the next turn on they stand in the primary manifest (until the decay TTL expires without use). Unknown names come in `unknown`; if no name resolves, it is an error. |
+| **`invoke_tool(name, params)`** | Named-call indirection via the bound `ContextToolsApi` — the same allow set / role / profile check as a direct tool call. Unnecessary for the normal case: activation runs via `tool_description`. **No direct call on names not in the manifest (2026-09-12):** endpoints with restricted tool call decoding (observed: GLM-5.3-verda via vLLM) **silently** discard calls on names outside the `tools` array in streaming — the engine sees an empty answer and the turn dies. The prompt block (discovery + demoted) therefore prescribes activate-first: `tool_description(names=[…])`, call as soon as the tool stands in the manifest. On permissive endpoints (Ollama, Anthropic) that costs an extra round trip on first use — deliberately traded against turns that die nowhere. |
 
-### 13.1 Capability-Floor — `tool_list` + `tool_description` sind nicht wegkonfigurierbar
+### 13.1 Capability floor — `tool_list` + `tool_description` cannot be configured away
 
-`ContextToolsApi.MANDATORY_TOOLS` = `{tool_list, tool_description}`. `classify` zwingt diese beiden **nach** Role-Gate, Profile-Gate, `allowedToolsRemove` und `allowedToolsDefer` in den Primary-Bucket — und fügt sie einem Engine-`allowedTools()` hinzu, das sie nicht listet.
+`ContextToolsApi.MANDATORY_TOOLS` = `{tool_list, tool_description}`. `classify` forces these two into the primary bucket **after** role gate, profile gate, `allowedToolsRemove` and `allowedToolsDefer` — and adds them to an engine `allowedTools()` that does not list them.
 
-**Warum hart:** Die beiden sind der Ausgang aus einem schlanken Manifest. Ein Recipe (oder der Allow-Set einer neuen Engine), das sie wegnimmt, produziert keinen Fehler, sondern ein Modell, das „das kann ich nicht" antwortet, während das Tool im Dispatcher steht. Dieser Failure-Mode ist in Logs unsichtbar und in Vertrauen teuer; der Floor kostet zwei kleine Schemas (~150 Tokens).
+**Why hard:** the two are the way out of a lean manifest. A recipe (or the allow set of a new engine) that takes them away produces no error, but a model that answers "I cannot do that" while the tool stands in the dispatcher. This failure mode is invisible in logs and expensive in trust; the floor costs two small schemas (~150 tokens).
 
-**Der Floor gibt Discovery, nicht Zugriff.** Beide Tools sind auf `invocableToolNames()` gescoped — eine eng gekäfigte Vogon-Phase mit Allow-Set `{doc_write}` sieht durch `tool_list` genau `doc_write`, und `tool_description` beschreibt nichts außerhalb dieses Käfigs (nicht-invokierbare Namen kommen als `unknown` zurück; die Discovery-Pair selbst bleibt immer beschreibbar). Der Allow-Set bleibt die Autorität darüber, was aufrufbar ist.
+**The floor gives discovery, not access.** Both tools are scoped to `invocableToolNames()` — a narrowly caged Vogon phase with allow set `{doc_write}` sees via `tool_list` exactly `doc_write`, and `tool_description` describes nothing outside this cage (non-invocable names come back as `unknown`; the discovery pair itself stays always describable). The allow set remains the authority on what is callable.
 
-**Bewusst nicht im Floor:** `invoke_tool` (deferred Tools sind direkt aufrufbar → Convenience, und seine Präsenz verleitet Modelle dazu, jeden Call zu wrappen), `how_do_i` (braucht Recipe + LLM-Creds, darf legitim fehlen), `manual_read` (hängt an existierenden Manuals). Erweitern ist eine Policy-Entscheidung — `ContextToolsApiClassifyTest` nagelt die Mitgliedschaft fest, damit sie nicht still driftet.
+**Deliberately not in the floor:** `invoke_tool` (deferred tools are directly callable → convenience, and its presence tempts models to wrap every call), `how_do_i` (needs recipe + LLM creds, may legitimately be absent), `manual_read` (depends on existing manuals). Extending is a policy decision — `ContextToolsApiClassifyTest` pins the membership, so that it does not silently drift.
 
-Engines dürfen die Namen weiter selbst deklarieren (Ford, Frankie, Trillian tun das): `allowedTools()` wird auch als reine Deklaration gelesen — `RecipeResolver` bildet daraus `(engineDefault ∪ add) ∖ remove`, der Magrathea-Controller zeigt es an. Der Floor macht die Deklaration optional, nicht falsch.
+Engines may continue to declare the names themselves (Ford, Frankie, Trillian do): `allowedTools()` is also read as a pure declaration — `RecipeResolver` forms `(engineDefault ∪ add) ∖ remove` from it, the Magrathea controller displays it. The floor makes the declaration optional, not wrong.
 
-Ergänzend, aber **kein** Ersatz: `how_do_i` ([how-do-i](how-do-i.md)) beantwortet Intent-Fragen semantisch (LLM-Call über Manuals + Skills + Non-Primary-Tool-Karten). `tool_list` beantwortet die deterministische Frage „was existiert".
+Complementary, but **no** substitute: `how_do_i` ([how-do-i](how-do-i.md)) answers intent questions semantically (LLM call over manuals + skills + non-primary tool cards). `tool_list` answers the deterministic question "what exists".
 
-**Designentscheidung (2026-08-05).** `tool_list`/`tool_description` haben `find_tools`/`describe_tool` **ersetzt** (keine Aliase). Begründung:
+**Design decision (2026-08-05).** `tool_list`/`tool_description` have **replaced** `find_tools`/`describe_tool` (no aliases). Rationale:
 
-- **Namen statt Substring-Suche.** ~272 statisch registrierte Tool-Namen kosten ~1,3k Tokens — billiger als der alte Discovery-Block mit searchHints und vollständig. Der alte Matcher suchte per Substring über `name` + `description` und ignorierte `searchHint` komplett; ein Tool mit knapper Description war faktisch unfindbar. Sichtbare Namen filtert das Modell besser als ein Server-Matcher.
-- **Batch statt N Roundtrips.** Ein REST-Pack hat 15–20 Sub-Tools; einzeln beschrieben sind das 20 Roundtrips, bevor die LLM handeln kann — in der Praxis endet das in „ich kann das nicht" statt in einem Tool-Call.
-- **Pack-Hints statt Pack-Descriptions.** Maschinengenerierte Namen (`gmail_users_messages_modify` = „Mail als gelesen markieren") sind der eine Fall, in dem der Name die Absicht nicht trägt. Eine Hint-Zeile pro Pack kostet eine Zeile statt einer Description pro Sub-Tool.
+- **Names instead of substring search.** ~272 statically registered tool names cost ~1.3k tokens — cheaper than the old discovery block with searchHints and complete. The old matcher searched by substring over `name` + `description` and ignored `searchHint` entirely; a tool with a terse description was effectively unfindable. Visible names are filtered better by the model than by a server matcher.
+- **Batch instead of N round trips.** A REST pack has 15–20 sub-tools; described individually that is 20 round trips before the LLM can act — in practice that ends in "I cannot do that" instead of in a tool call.
+- **Pack hints instead of pack descriptions.** Machine-generated names (`gmail_users_messages_modify` = "mark mail as read") are the one case where the name does not carry the intent. One hint line per pack costs one line instead of one description per sub-tool.
 
-### 13.2 Empty-Response-Detection — der Proof für den stillen Phantom-Drop
+### 13.2 Empty-response detection — the proof for the silent phantom drop
 
-Activate-First (§13) verhindert den bekanntesten Fall. Die Detection fängt ein, was trotzdem durchgeht: Ein Modell nennt einen Tool-Namen **außerhalb** des `tools`-Arrays — der Call wird nie dekodiert, und auf Drop-Endpoints stirbt der Turn still (§13, `invoke_tool`). Ein falscher Tool-Call ist immer ein Fehler, der zu fixen ist; der Name selbst kommt aber **nie als Daten** beim Server an. Die Evidenz-Rekonstruktion läuft deshalb im Resilient-Layer, wo der vollständige `ChatRequest` noch existiert:
+Activate-first (§13) prevents the best-known case. The detection catches what gets through anyway: a model names a tool name **outside** the `tools` array — the call is never decoded, and on drop endpoints the turn dies silently (§13, `invoke_tool`). A wrong tool call is always an error to be fixed; the name itself however **never arrives as data** at the server. The evidence reconstruction therefore runs in the resilient layer, where the complete `ChatRequest` still exists:
 
-1. **Feuer-Punkt:** Beide Resilient-Modelle (sync + streaming) feuern nach Erschöpfung der Empty-Retries den Request an den `EmptyResponseDiagnosticSink` — **nie** bei `finish=LENGTH` (deterministische Wand, kein Evidence), **genau einmal** pro logischem Call (Fire-Once-Guard in `AiModelService.createChat`, weil Chained-Setups die Layer schachteln).
-2. **Kandidaten-Diff:** Die Diagnose (`EmptyResponseDiagnosticService`) tokenisiert den Konversationstext und schneidet ihn gegen die Built-in-Inventar-Namen und das tatsächlich angebotene `tools`-Array — ein Name, der im Text steht, aber nicht angeboten wurde, ist der Phantom-Kandidat. `origin` klassifiziert die Herkunft: `prompt` (Recipe/Prompt lehrt ein Tool ohne `allowedToolsAdd`), `user` (User-Wunsch außerhalb der Surface), `context` (Historie).
-3. **Reporting:** Megadodo bekommt **immer** eine WARN-Zeile (`llm.diagnostic`, siehe [megadodo-system](megadodo-system.md) §3.2) — Phantom wie Blank; Fook nur fürs Phantom und durch ein Dedup-Gate (fook-service §8.1).
+1. **Fire point:** both resilient models (sync + streaming) fire after exhaustion of the empty retries the request to the `EmptyResponseDiagnosticSink` — **never** on `finish=LENGTH` (deterministic wall, no evidence), **exactly once** per logical call (fire-once guard in `AiModelService.createChat`, because chained setups nest the layers).
+2. **Candidate diff:** the diagnosis (`EmptyResponseDiagnosticService`) tokenizes the conversation text and intersects it with the built-in inventory names and the actually offered `tools` array — a name that stands in the text but was not offered is the phantom candidate. `origin` classifies the origin: `prompt` (recipe/prompt teaches a tool without `allowedToolsAdd`), `user` (user wish outside the surface), `context` (history).
+3. **Reporting:** Megadodo **always** gets a WARN line (`llm.diagnostic`, see [megadodo-system](megadodo-system.md) §3.2) — phantom like blank; Fook only for the phantom and through a dedup gate (fook-service §8.1).
 
-Warum die Diagnose nicht im Engine-Code sitzt: Die Engines sehen nur die leere Antwort — der Request ist ihr Interface hinaus. Die Detection gehört dorthin, wo der Fehler sichtbar wird, nicht dorthin, wo er vermutet wird.
+Why the diagnosis does not sit in the engine code: the engines see only the empty answer — the request is beyond their interface. The detection belongs where the error becomes visible, not where it is suspected.
 
-## 14. Tool-Surface-Budget — Endpoint-Grenze und Schema-Tokens
+## 14. Tool surface budget — endpoint limit and schema tokens
 
-OpenAI-Wire-Endpoints validieren die Länge des `tools`-Arrays, **bevor** das Modell etwas sieht. Ein zu großes Manifest kommt als HTTP 400 zurück:
+OpenAI-wire endpoints validate the length of the `tools` array **before** the model sees anything. A manifest that is too large comes back as HTTP 400:
 
 ```
 Invalid 'tools': array too long. Expected an array with maximum length 128,
 but got an array with length 163 instead.   (code=array_above_max_length)
 ```
 
-Keine Tokens verbraucht, keine Inferenz — und jeder weitere Chain-Eintrag hinter demselben Endpoint antwortet identisch. Die Grenze ist damit eine Eigenschaft des **Endpoints**, nicht des Modells: ein Gateway (Cortecs, OpenRouter, vLLM) erzwingt sie für alle Modelle, die es bedient.
+No tokens consumed, no inference — and every further chain entry behind the same endpoint answers identically. The limit is thereby a property of the **endpoint**, not of the model: a gateway (Cortecs, OpenRouter, vLLM) enforces it for all models it serves.
 
-Daraus folgt eine Anforderung, die es vorher nicht gab: `primary` war eine *Menge* (alles, was primary war, passte), jetzt braucht es eine *Reihenfolge*. Und weil Wichtigkeit aufgabenabhängig ist (im Workspace zählen `file_*`/`exec_*`, bei Dokumentarbeit `doc_*`), lässt sie sich nicht statisch festschreiben.
-**Desktop-Session-Surface:** Eine Desktop-Session (`?profile=desktop`, Facelift-App) registriert neben den UI-State-Tools bis zu **14 zusätzliche Agent-Tools** (`client_file_*` ×9, `client_exec_*` ×5, [desktop-agent-tools](desktop-agent-tools.md) §4.1). Die Familien-Demotion rechnet damit: Demotions-Einheit ist das erste `_`-Segment, also **eine** `client`-Familie — UI-State- und Agent-Tools werden gemeinsam demotiert, nie einzeln. Das Budget einer Desktop-Session entspricht damit einer Foot-Session (derselbe `client`-Familienblock), die Grenze wird nicht durch die Desktop-App gesprengt.
+From that follows a requirement that did not exist before: `primary` was a *set* (everything that was primary fit), now it needs an *order*. And because importance is task-dependent (in the workspace `file_*`/`exec_*` count, in document work `doc_*`), it cannot be fixed statically.
+**Desktop session surface:** a desktop session (`?profile=desktop`, Facelift app) registers next to the UI state tools up to **14 additional agent tools** (`client_file_*` ×9, `client_exec_*` ×5, [desktop-agent-tools](desktop-agent-tools.md) §4.1). The family demotion accounts for that: the demotion unit is the first `_` segment, so **one** `client` family — UI state and agent tools are demoted together, never individually. The budget of a desktop session thereby corresponds to a Foot session (the same `client` family block), the limit is not blown by the desktop app.
 
 
-### 14.1 Wo die Grenze steht
+### 14.1 Where the limit stands
 
-`maxTools` im Modell-Katalog — Provider-Default in `_provider.yaml`, per-Modell-Override im Modell-Document:
+`maxTools` in the model catalog — provider default in `_provider.yaml`, per-model override in the model document:
 
-| Ort | Bedeutung |
+| Location | Meaning |
 |---|---|
-| `_vance/model/<instance>/_provider.yaml` → `maxTools: 128` | Default für jedes Modell dieser Instanz. Bundled für `openai` gesetzt. |
-| `_vance/model/<instance>/<slug>.yaml` → `maxTools: 64` | Override für ein Modell. |
-| `maxTools: 0` im Modell-Document | Explizit „dieses Modell hat keine Grenze" — unterdrückt den Provider-Default (gleiche Konvention wie eine leere `unsupportedParams`-Liste). |
-| Feld fehlt überall | Keine bekannte Anzahl-Grenze (Anthropic heute); es wirkt nur das Token-Budget (unten). |
+| `_vance/model/<instance>/_provider.yaml` → `maxTools: 128` | Default for every model of this instance. Bundled set for `openai`. |
+| `_vance/model/<instance>/<slug>.yaml` → `maxTools: 64` | Override for a model. |
+| `maxTools: 0` in the model document | Explicitly "this model has no limit" — suppresses the provider default (the same convention as an empty `unsupportedParams` list). |
+| Field missing everywhere | No known count limit (Anthropic today); only the token budget (below) applies. |
 
-**Der Sidecar hängt am Instanz-Namen, nicht am `wireType`.** `ModelCatalog.providerSpec` schlägt `_provider.yaml` unter dem Verzeichnis `<instance>` nach. Eine Gateway-Instanz `cortecs` erbt den gebundelten `openai`-Default deshalb **nicht** — die Grenze steht in ihrem eigenen `_vance/model/cortecs/_provider.yaml`. Das ist gewollt: die Zahl ist eine Eigenschaft des Endpoints, und ein Gateway ist ein anderer Endpoint als OpenAI, auch wenn es dasselbe Wire-Format spricht.
+**The sidecar hangs on the instance name, not on the `wireType`.** `ModelCatalog.providerSpec` looks up `_provider.yaml` under the directory `<instance>`. A gateway instance `cortecs` therefore does **not** inherit the bundled `openai` default — the limit stands in its own `_vance/model/cortecs/_provider.yaml`. That is intended: the number is a property of the endpoint, and a gateway is a different endpoint than OpenAI, even if it speaks the same wire format.
 
-Das gebundelte `cortecs`-Sidecar setzt aus demselben Grund **kein** `maxTools`: welche Grenze dieses Gateway durchsetzt, ist ungemessen. Eine erfundene Zahl verkleinerte die Tool-Surface still, eine fehlende lässt `ObservedToolLimitRegistry` das echte Limit aus der ersten Ablehnung lernen. Das Sidecar trägt dort nur den `wireType` (siehe [llm-resource-management](llm-resource-management.md) §3).
+The bundled `cortecs` sidecar sets **no** `maxTools` for the same reason: which limit this gateway enforces is unmeasured. An invented number would silently shrink the tool surface, a missing one lets `ObservedToolLimitRegistry` learn the real limit from the first rejection. The sidecar carries only the `wireType` there (see [llm-resource-management](llm-resource-management.md) §3).
 
-**Nie aus Auto-Discovery.** Kein Listing-Endpoint nennt die Zahl — sie ist eine API-Grenze, keine Beobachtung, also Manual-Layer wie Pricing.
+**Never from auto-discovery.** No listing endpoint names the number — it is an API limit, no observation, hence manual layer like pricing.
 
-**Minimum über die Chain.** Das Manifest wird einmal pro Turn gebaut, der Resilient-Layer wandert danach ggf. zum Fallback. `ToolBudgetService` nimmt deshalb `min` über Primary + alle `fallbackModels`; ein Budget, das nur den ersten Eintrag kennt, produziert ein Manifest, das der Fallback ablehnen muss.
+**Minimum over the chain.** The manifest is built once per turn, the resilient layer afterwards may move to the fallback. `ToolBudgetService` therefore takes `min` over primary + all `fallbackModels`; a budget that knows only the first entry produces a manifest that the fallback has to reject.
 
-**Selbstkorrektur bei Drift.** Lehnt ein Endpoint trotzdem ab, lernt `ObservedToolLimitRegistry` die Zahl aus der Fehlermeldung (per Pod, in-memory) und der nächste Turn schneidet passend. Der Resilient-Layer schaltet in diesem Fall **nicht** die Chain weiter — dieselbe Request-Form scheitert überall gleich — sondern bricht mit klarer Meldung ab. Die dauerhafte Korrektur ist `maxTools:` im Katalog; die WARN-Zeile sagt das.
+**Self-correction on drift.** If an endpoint rejects anyway, `ObservedToolLimitRegistry` learns the number from the error message (per pod, in-memory) and the next turn cuts accordingly. The resilient layer in this case does **not** move the chain on — the same request shape fails identically everywhere — but aborts with a clear message. The permanent correction is `maxTools:` in the catalog; the WARN line says so.
 
-### 14.2 Was beschnitten wird
+### 14.2 What is trimmed
 
-`ContextToolsApi.classify` beendet die Bucket-Entscheidung mit einer Budget-Stufe (`ToolTriage`): passt `primary ∪ activated` nicht ins Budget, wandern **ganze Tool-Familien** nach deferred.
+`ContextToolsApi.classify` ends the bucket decision with a budget stage (`ToolTriage`): if `primary ∪ activated` does not fit into the budget, **whole tool families** move to deferred.
 
-Es gibt zwei Budgets, eine Familie muss in beide passen:
+There are two budgets, a family must fit into both:
 
-| Budget | Quelle | Zählt |
+| Budget | Source | Counts |
 |---|---|---|
-| Anzahl | `maxTools` des Endpoints (§14.1) minus Reserve | Tools im Array |
-| Schema-Tokens | `vance.tools.budget.max-schema-tokens` (Default `20000`, `0` = aus) | geschätzte Tokens aus Name, Description und Parameter-Schema (4 Zeichen je Token) |
+| Count | `maxTools` of the endpoint (§14.1) minus reserve | Tools in the array |
+| Schema tokens | `vance.tools.budget.max-schema-tokens` (default `20000`, `0` = off) | estimated tokens from name, description and parameter schema (4 characters per token) |
 
-Das Token-Budget ist weich und unabhängig davon, was der Endpoint annimmt: bei einigen hundert Tools kosten allein die Schemas zehntausende Tokens je Call. Es greift auch ohne bekanntes `maxTools`, aber nur für Engines, die mit deferred Tools umgehen können (`ThinkEngine.supportsDeferredTools()`: sie nennen die deferred Tools im Prompt und laden die Fläche nach einer Aktivierung neu — Arthur, Eddie, Ford, Frankie, Hactar, Marvin, Vogon, Nutrimat). Für alle anderen gilt nur die Anzahl-Grenze des Endpoints.
+The token budget is soft and independent of what the endpoint accepts: with a few hundred tools the schemas alone cost tens of thousands of tokens per call. It also applies without a known `maxTools`, but only for engines that can deal with deferred tools (`ThinkEngine.supportsDeferredTools()`: they name the deferred tools in the prompt and reload the surface after an activation — Arthur, Eddie, Ford, Frankie, Hactar, Marvin, Vogon, Nutrimat). For all others only the count limit of the endpoint applies.
 
-Was das Token-Budget nicht herausnimmt: der Floor (§13.1), Tools, die die Engine-Prompts voraussetzen (`ToolTriage.ESSENTIAL`: Dokument lesen/schreiben/editieren, `how_do_i`, `manual_read`, `invoke_tool`, Prozess-Spawn/-Status, `skill_activate`, `tool_result_read`), und was das Recipe per `allowedToolsKeep`/`allowedToolsAdd` nennt. **Aktivierungen** haben ein eigenes Kontingent in Höhe des Budgets, damit sie nicht verdrängen, was das Recipe hält; die jüngste Aktivierung bleibt unabhängig von ihrer Größe (sonst aktiviert das Modell sie immer wieder). Ein Tool, das zwar ohnehin primary ist, aber vom Modell angefragt wurde (`tool_description`), zählt ebenfalls als Aktivierung und kann ein demotiertes Tool zurückholen. Die Anzahl-Grenze gilt für alle.
+What the token budget does not take out: the floor (§13.1), tools that the engine prompts presuppose (`ToolTriage.ESSENTIAL`: read/write/edit document, `how_do_i`, `manual_read`, `invoke_tool`, process spawn/status, `skill_activate`, `tool_result_read`), and what the recipe names via `allowedToolsKeep`/`allowedToolsAdd`. **Activations** have a quota of their own in the amount of the budget, so that they do not displace what the recipe holds; the most recent activation stays regardless of its size (otherwise the model activates it again and again). A tool that is primary anyway but was requested by the model (`tool_description`) also counts as an activation and can bring back a demoted tool. The count limit applies to all.
 
-**Engine-Rollen greifen auf jedem Klassifizierungspfad (Fix 2026-10).** Unbeschränkte Engines (`allowedTools()` leer, der Ford-Default) materialisieren ihre Basis seit dem Fix **vor** allen Sonderwegen aus dem vollen Dispatcher-Universum — **role-gefiltert**. Vorher sprang `classify` bei leerer Basis + leerem Filter auf einen „unrestricted"-Marker-Frühpfad, dessen per-Tool-`primary()`-Fallback (`visibleResolved`, `budgetUnrestricted`) die `requiresEngineRoles`-Prüfung übersprang: jede unbeschränkte Engine sah sämtliche role-gefährteten Familien (`hactar_*`, `wowbagger_*`, `trillian_*`, `cross_process_create`, Agrajag-Health-Writer …). Live beobachtet als ein Hactar-Operator `cross_process_create` (role-gefährt auf `trillian-user`) rief und der Spawn mangels Params kollabierte. Der Marker-Frühpfad ist entfernt — Materialisierung kostet heute ein `resolveAll` pro Turn (Map-Lookups), dafür gilt §7b wörtlich: Rollen-zugehörigkeit ist eine Eigenschaft der Engine-Identität, nicht des Klassifizierungsmodus. Reihenfolge — grobe Klasse zuerst, gemessene Nachfrage nur innerhalb einer Klasse:
+**Engine roles take effect on every classification path (fix 2026-10).** Unrestricted engines (`allowedTools()` empty, the Ford default) materialize their base since the fix **before** all special paths from the full dispatcher universe — **role-filtered**. Before, `classify` with empty base + empty filter jumped to an "unrestricted" marker early path, whose per-tool `primary()` fallback (`visibleResolved`, `budgetUnrestricted`) skipped the `requiresEngineRoles` check: every unrestricted engine saw all role-fenced families (`hactar_*`, `wowbagger_*`, `trillian_*`, `cross_process_create`, Agrajag health writers …). Observed live when a Hactar operator called `cross_process_create` (role-fenced on `trillian-user`) and the spawn collapsed for lack of params. The marker early path is removed — materialization today costs one `resolveAll` per turn (map lookups), but in return §7b applies literally: role membership is a property of the engine identity, not of the classification mode. Order — coarse class first, measured demand only within a class:
 
-| Klasse | Quelle |
+| Class | Source |
 |---|---|
-| mandatory | `MANDATORY_TOOLS` (§13.1); nie demotierbar |
-| aktiviert | `activatedDeferredTools` des Process — beobachtete Aufgabenform statt Vorhersage |
-| `allowedToolsKeep` | Recipe: „wichtig" |
-| `allowedToolsAdd` | Recipe: namentliche Promotion |
-| Built-in | handgeschriebene Server-Tools |
-| Pack | `<pack>__<op>` (REST/MCP/IMAP) — kommen in Bulk pro verbundenem Konto |
-| `allowedToolsDropFirst` | Recipe: „weniger wichtig" |
+| mandatory | `MANDATORY_TOOLS` (§13.1); never demotable |
+| activated | `activatedDeferredTools` of the process — observed task shape instead of prediction |
+| `allowedToolsKeep` | Recipe: "important" |
+| `allowedToolsAdd` | Recipe: named promotion |
+| Built-in | hand-written server tools |
+| Pack | `<pack>__<op>` (REST/MCP/IMAP) — come in bulk per connected account |
+| `allowedToolsDropFirst` | Recipe: "less important" |
 
-- **Familie = Demotions-Einheit** (`ToolFamily`): Pack-Prefix vor `__`, sonst das erste `_`-Segment. Ein halb sichtbares Pack ist der schlechteste Zustand — das Modell fängt an und läuft in die Wand.
-- **Ein namentlicher Hinweis schneidet ein Tool aus seiner Familie heraus.** `doc_note_add` in `allowedToolsDropFirst` trennt es von `doc_*`, statt die ganze Familie mitzunehmen. Ein Eintrag darf auch ein Prefix-Muster sein (`doc_*`), um eine Gruppe ohne 40 Namen zu ranken.
-- **Reihenfolge entscheidet Mitgliedschaft, nicht Sortierung.** Das gesendete Array bleibt alphabetisch (`visibleResolved`) — das ist die Cache-Prefix-Stabilität.
-- **Reserve.** `vance.tools.budget.external-reserve` (Default 1) hält den Slot für das Engine-Action-Tool frei, das **außerhalb** der Klassifikation an die Spec-Liste gehängt wird (`StructuredActionEngine`) — bei 128 klassifizierten Tools wären es sonst 129 auf der Leitung. `activation-headroom` ist **0**: jeder Pfad, der das Manifest nach der Klassifikation vergrößert, läuft erneut durch die Triage — eine `tool_description`-Aktivierung, weil `tools()` neu klassifiziert, und `withAdditional` (Skill-Tools), weil es explizit nachjustiert. Ein stehendes Polster würde nur Fähigkeit ohne Gegenwert im Discovery-Block parken. `max-activated-tools` (Default 40) verhindert, dass ein langer Process das Manifest mit Aktivierungen füllt.
-- **Nachträgliche Erweiterung wird nachjustiert.** `ContextToolsApi.withAdditional` (Skill-Tools) ist die einzige Stelle, die primary *nach* dem Schnitt vergrößert. Sie führt die Triage auf der vereinigten Menge erneut aus und rankt die neuen Tools als „keep" — ein Skill ist explizit aktiv, also schlagen seine Tools das, was das Recipe ohnehin nur als Default im Manifest hatte. Dafür trägt die Surface den Budget-Kontext (`withBudget`) mit sich.
-- **Floor > Budget** ist ein Konfigurationsfehler und wirft `ToolBudgetException`, statt still den Ausgang wegzuschneiden.
+- **Family = demotion unit** (`ToolFamily`): pack prefix before `__`, otherwise the first `_` segment. A half-visible pack is the worst state — the model starts and runs into the wall.
+- **A named hint cuts a tool out of its family.** `doc_note_add` in `allowedToolsDropFirst` separates it from `doc_*`, instead of taking the whole family along. An entry may also be a prefix pattern (`doc_*`), to rank a group without 40 names.
+- **Order decides membership, not sorting.** The sent array stays alphabetical (`visibleResolved`) — that is the cache prefix stability.
+- **Reserve.** `vance.tools.budget.external-reserve` (default 1) keeps the slot free for the engine action tool that is attached to the spec list **outside** the classification (`StructuredActionEngine`) — with 128 classified tools it would otherwise be 129 on the wire. `activation-headroom` is **0**: every path that enlarges the manifest after the classification runs again through the triage — a `tool_description` activation, because `tools()` reclassifies, and `withAdditional` (skill tools), because it readjusts explicitly. A standing cushion would only park capability without a counter-value in the discovery block. `max-activated-tools` (default 40) prevents a long process from filling the manifest with activations.
+- **Subsequent extension is readjusted.** `ContextToolsApi.withAdditional` (skill tools) is the only place that enlarges primary *after* the cut. It runs the triage again on the united set and ranks the new tools as "keep" — a skill is explicitly active, so its tools beat what the recipe held in the manifest only as a default. For that the surface carries the budget context (`withBudget`) along.
+- **Floor > budget** is a configuration error and throws `ToolBudgetException`, instead of silently cutting off the way out.
 
-### 14.3 Nichts verschwindet
+### 14.3 Nothing disappears
 
-Demotierte Tools bleiben im Allow-Set, behalten ihre Discovery-Zeile und sind direkt aufrufbar (Auto-Aktivierung beim ersten Call). Der Preis einer falschen Triage-Entscheidung ist **ein Roundtrip, keine Fähigkeit** — deshalb darf die Regel grob und erklärbar sein. Jede Demotion wird geloggt (INFO mit Familien + Zahlen, TRACE mit jedem Tool-Namen in Demotions-Reihenfolge); ein still abgeschnittenes Manifest liest sich für das Modell wie „existiert nicht".
+Demoted tools stay in the allow set, keep their discovery line and are directly callable (auto-activation on the first call). The price of a wrong triage decision is **one round trip, no capability** — which is why the rule may be coarse and explainable. Every demotion is logged (INFO with families + numbers, TRACE with every tool name in demotion order); a silently truncated manifest reads to the model like "does not exist".
 
-**Der Discovery-Block ist deshalb zweigeteilt** — und das ist keine Kosmetik, sondern die Bedingung dafür, dass §14.2's alphabetisches Array überhaupt etwas nützt:
+**The discovery block is therefore split in two** — and that is no cosmetics, but the condition for §14.2's alphabetical array to be of any use at all:
 
-| Hälfte | Inhalt | Wo sie gerendert wird |
+| Half | Content | Where it is rendered |
 |---|---|---|
-| `discoveryBlockMarkdown()` | deferred **minus** die diese Runde Demotierten | im **statischen** System-Prefix, hinter dem Prompt-Cache-Marker |
-| `demotedDiscoveryBlockMarkdown()` | genau die diese Runde Demotierten | in einer **eigenen dynamischen** System-Message hinter dem Marker |
+| `discoveryBlockMarkdown()` | deferred **minus** those demoted this round | in the **static** system prefix, behind the prompt cache marker |
+| `demotedDiscoveryBlockMarkdown()` | exactly those demoted this round | in a **dynamic** system message of its own behind the marker |
 
-Die Mitgliedschaft in der zweiten Hälfte folgt Aktivierungs-Recency und gemessener Nachfrage (§14.4), ändert sich also **zwischen Turns**. Stünde sie im cache-verankerten Prefix, kostete jede Verschiebung des Rankings ein vollständiges Neulesen von Engine-Prompt + Recipe-Prefix + Manual-Hooks — also genau die Eigenschaft, für die das Tool-Array alphabetisch sortiert wird. Das war real: die demotierten Namen lagen im statischen Prefix und brachen den Cache bei jeder Turn-Änderung.
+The membership in the second half follows activation recency and measured demand (§14.4), so it changes **between turns**. If it stood in the cache-anchored prefix, every shift of the ranking would cost a complete re-read of engine prompt + recipe prefix + manual hooks — exactly the property for which the tool array is sorted alphabetically. That was real: the demoted names lay in the static prefix and broke the cache at every turn change.
 
-Die zweite Hälfte ist **leer im Normalfall** (das Budget schneidet nichts), und ihr Header sagt dem Modell ausdrücklich, dass ein Aufruf beim Namen trotzdem funktioniert — die Engine aktiviert das Tool beim ersten Gebrauch.
+The second half is **empty in the normal case** (the budget cuts nothing), and its header tells the model explicitly that a call by name works nevertheless — the engine activates the tool on first use.
 
-### 14.4 Messdaten
+### 14.4 Measurement data
 
-Zwei Uhren, strikt getrennt:
+Two clocks, strictly separated:
 
-- **Aktivierungs-Recency** pro Process (`activatedDeferredTools`, Zeitstempel) — das starke Signal, kostenlos, kein Leaken zwischen Nutzern.
-- **Cross-Session-Nachfrage** pro Projekt **und Rolle** (`tool_usage_stats`, `ToolUsageService`): Schlüssel ist `(tenantId, projectId, recipeName, toolName)`, wobei `recipeName` auf den Engine-Namen zurückfällt, wenn ein Process kein Recipe trägt. Rollen-scoped, weil Nachfrage rollenspezifisch ist — ein Coding-Worker mit 153 `file_read` sagt nichts darüber, was der Chat-Orchestrator im selben Projekt braucht; ein gemeinsamer Pool ließe den fleißigsten Worker das Ranking aller anderen erziehen. Gezählt werden `calls` (erfolgreiche Aufrufe) **und** `discoveryHits` (`tool_description`-Lookups). Nur Aufrufe zu zählen wäre selbstverstärkend — was demotiert ist, wird seltener gerufen und bliebe demotiert; die Discovery-Nachfrage steht vor der Hürde und ist das ehrlichere Signal. **Nicht** gezählt wird die delegierte Hälfte eines Wrapper-Calls (`file_read` → `client_file_read`): das ist eine mechanische Folge, keine zweite Nachfrage — dafür trägt `ToolInvocationListener` eigene `beforeDelegate`/`afterDelegate`-Hooks, die per Default wie die normalen wirken (Progress-Pings bleiben) und nur vom Zähler stillgelegt werden. Eigene Collection, nicht Micrometer: Tool-Name als Metrik-Tag ist über ~340 Tools grenzwertig, und Prometheus-Daten sind aus dem Brain nicht abfragbar. **Sichtbar** im Insights-Tab „Tool Usage" (`GET /brain/{tenant}/admin/projects/{project}/insights/tool-usage`) — pro Rolle eine Tabelle mit Calls, Discovery-Lookups und letzter Nutzung; read-only, weil die Zahlen Folge des Agenten-Verhaltens sind und nichts zu konfigurieren ist.
+- **Activation recency** per process (`activatedDeferredTools`, timestamp) — the strong signal, free, no leaking between users.
+- **Cross-session demand** per project **and role** (`tool_usage_stats`, `ToolUsageService`): the key is `(tenantId, projectId, recipeName, toolName)`, where `recipeName` falls back to the engine name if a process carries no recipe. Role-scoped, because demand is role-specific — a coding worker with 153 `file_read` says nothing about what the chat orchestrator in the same project needs; a common pool would let the most diligent worker educate the ranking of all others. Counted are `calls` (successful calls) **and** `discoveryHits` (`tool_description` lookups). Counting only calls would be self-reinforcing — what is demoted is called less often and would stay demoted; the discovery demand stands before the hurdle and is the more honest signal. **Not** counted is the delegated half of a wrapper call (`file_read` → `client_file_read`): that is a mechanical consequence, no second demand — for that `ToolInvocationListener` carries its own `beforeDelegate`/`afterDelegate` hooks, which by default act like the normal ones (progress pings stay) and are silenced only by the counter. A collection of its own, not Micrometer: tool name as a metric tag is borderline over ~340 tools, and Prometheus data cannot be queried from the brain. **Visible** in the insights tab "Tool Usage" (`GET /brain/{tenant}/admin/projects/{project}/insights/tool-usage`) — per role a table with calls, discovery lookups and last use; read-only, because the numbers are a consequence of agent behavior and there is nothing to configure.
 
-  **Keine Retention, und das ist ein Verzicht, kein Versäumnis.** Nichts löscht eine Zeile — auch nicht für ein `_user_<login>`-Projekt, dessen Nutzer weg ist. Die Kardinalität ist `(tenant × projekt × recipe × tool)`, beide Repository-Queries laufen über den Unique-Index, eine alte Zeile kostet also Speicher, nicht Query-Zeit; und eine Zeile, die nie wieder geschrieben wird, hört von selbst auf, das Ranking zu beeinflussen, weil die Ordnung vergleichend ist. Vor allem: es gibt im Baum **keinen Projekt-Lösch-Pfad**, ein TTL hier wäre also die einzige Aufräum-Regel in einem System, das sonst keine hat. Kommt eine, gehört das Beschneiden dieser Collection dort hinein.
+  **No retention, and that is a waiver, no omission.** Nothing deletes a row — not even for a `_user_<login>` project whose user is gone. The cardinality is `(tenant × project × recipe × tool)`, both repository queries run over the unique index, so an old row costs storage, not query time; and a row that is never written again stops influencing the ranking by itself, because the ordering is comparative. Above all: there is in the tree **no project delete path**, a TTL here would therefore be the only cleanup rule in a system that otherwise has none. If one comes, trimming this collection belongs in it.
 
-### 14.5 Turn-Stabilität der Fläche
+### 14.5 Turn stability of the surface
 
-§14.2 sortiert das Array alphabetisch und §14.3 teilt den Discovery-Block — aber Sortierung und Block-Layout allein stabilisieren den Token-Strom nicht: **Mitgliedschafts-Änderungen busten den Präfix**. Der OpenAI-Wire cacht implizit, blockweise über den Token-Strom ab Position 0 — `tools`-Array zuerst, dann Messages. Weicht der Anfang ab, ist der ganze Cache weg, egal wie identisch der Rest ist (live gegen Cortecs gemessen: identischer Prompt → 2048 von 2176 Tokens gecacht; gleicher Prompt mit ~14 abweichenden Anfangs-Tokens → 0). Drei Regeln machen die Fläche deshalb turn-stabil:
+§14.2 sorts the array alphabetically and §14.3 splits the discovery block — but sorting and block layout alone do not stabilize the token stream: **membership changes bust the prefix**. The OpenAI wire caches implicitly, blockwise over the token stream from position 0 — `tools` array first, then messages. If the beginning deviates, the whole cache is gone, no matter how identical the rest is (measured live against Cortecs: identical prompt → 2048 of 2176 tokens cached; same prompt with ~14 deviating initial tokens → 0). Three rules therefore make the surface turn-stable:
 
-- **Demand-Ranking friert pro Process** (`ToolBudgetService.frozenDemand`): Der Demand-Snapshot wird pro `(tenant, processId, role)` bei der ersten Fläche des Processes gepinnt. Demand-Zähler mutieren nach jedem Tool-Call und brechen nur Ties *innerhalb* einer Klasse — aber genau die Tie-Breaks entscheiden, welche Familien der Schnitt demotet. Pro Turn neu zu ranken flippt das demotierte Set daher Turn für Turn, und jeder Flip verschiebt alphabetische Positionen im Array. Live bleiben: Limit (Limit-Learn ist ein Neu-Frier-Grund), Aktivierungs-Recency (Wachstum), der Mode-Filter (Plan-Mode-Übergänge ändern die Fläche legitim). Ein neuer Process sampelt frisch — langlebige Nachfrage formt neue Spawns weiterhin.
-- **Pack-Materialisierung ist deklariert, nicht getaktet** (`ServerToolRegistry.ResolvedTool`): Das materialisierte Pack-Listing wird pro `(Config, User-Scope)` 60 s gecacht; ein Materialisierungs-Fehler liefert die letzte gute Liste statt die Fläche still zu verkleinern — die Fläche ist eine Deklaration, kein Liveness-Probe. Ein Pack, das nie materialisierte, fällt wie bisher per Fail-Open raus.
-- **Drift ist messbar** (`llm_traces`): Jeder Round-Trip trägt `toolsCount` + `toolsBytes` auf der ersten Zeile des Turns — gleichbleibende Fläche ⇒ gleichbleibende Zahlen, Drift liest sich als Änderung. Die Verifikationsmetrik ist `cacheReadTokens` im Usage-Ledger: zwei konsekutive Turns desselben Processes mit stabiler Fläche müssen cachen.
+- **Demand ranking freezes per process** (`ToolBudgetService.frozenDemand`): the demand snapshot is pinned per `(tenant, processId, role)` at the process's first surface. Demand counters mutate after every tool call and break only ties *within* a class — but exactly the tie-breaks decide which families the cut demotes. Re-ranking per turn therefore flips the demoted set turn by turn, and every flip shifts alphabetical positions in the array. Live remain: limit (limit learn is a reason to re-freeze), activation recency (growth), the mode filter (plan mode transitions legitimately change the surface). A new process samples fresh — long-lived demand continues to shape new spawns.
+- **Pack materialization is declared, not clocked** (`ServerToolRegistry.ResolvedTool`): the materialized pack listing is cached per `(config, user scope)` for 60 s; a materialization error delivers the last good list instead of silently shrinking the surface — the surface is a declaration, no liveness probe. A pack that never materialized drops out as before by fail-open.
+- **Drift is measurable** (`llm_traces`): every round trip carries `toolsCount` + `toolsBytes` on the first row of the turn — a constant surface ⇒ constant numbers, drift reads as a change. The verification metric is `cacheReadTokens` in the usage ledger: two consecutive turns of the same process with a stable surface must cache.
 
-Verblieben offen: Health-Suffixe an Tool-Beschreibungen (`primaryAsLc4j` + `ToolHealthService`) ändern Schemas mid-process — sie in den dynamischen Discovery-Block zu verschieben ist der verbleibende Schritt zur vollständigen Turn-Stabilität (Track in `planning/archive/tool-surface-stability.md`, B4).
+Remaining open: health suffixes on tool descriptions (`primaryAsLc4j` + `ToolHealthService`) change schemas mid-process — moving them into the dynamic discovery block is the remaining step to full turn stability (track in `planning/archive/tool-surface-stability.md`, B4).
 
-## 15. Freigabe per Label — der Worker-Pool
+## 15. Release by label — the worker pool
 
-Die Worker-Engines (Ford, Frankie, und was von Frankie erbt) sind Arbeitstiere: Sie sollen jedes Tool erreichen, das für Task-Arbeit taugt. Bis 2026-10 trug jede Engine dafür eine Namensliste, und ein Tool außerhalb dieser Liste existierte für den Worker nicht — weder im Manifest noch deferred, auch `tool_list` und `tool_description` reichten nicht hinüber. Jedes neue Tool musste in jeder Engine und jedem Recipe nachgetragen werden. Der Fehlschlag war still: `setting_get` stand in Fords Liste, fehlte in Frankies, und ein Coding-Worker entschlüsselte das HIDDEN-Setting deshalb selbst aus Mongo, statt das Tool zu rufen; `execute_javascript` fehlte beiden.
+The worker engines (Ford, Frankie, and whatever inherits from Frankie) are workhorses: they should reach every tool that is suitable for task work. Until 2026-10 every engine carried a name list for that, and a tool outside this list did not exist for the worker — neither in the manifest nor deferred, not even `tool_list` and `tool_description` reached across. Every new tool had to be added in every engine and every recipe. The failure was silent: `setting_get` stood in Ford's list, was missing in Frankie's, and a coding worker therefore decrypted the HIDDEN setting itself from Mongo instead of calling the tool; `execute_javascript` was missing in both.
 
-### 15.1 Die Entscheidung liegt beim Tool
+### 15.1 The decision lies with the tool
 
-Jedes eingebaute Tool trägt **genau eine** Freigabe-Entscheidung als Label (`ToolLabels` im `vance-toolpack`):
+Every built-in tool carries **exactly one** release decision as a label (`ToolLabels` in `vance-toolpack`):
 
-| Label | Bedeutung |
+| Label | Meaning |
 |---|---|
-| `worker` | für Worker freigegeben — der Default für Task-Arbeit (Dokumente, Kinds, Apps, Dateien, Exec, Scripting, Recherche, Medien, Prozess-Spawn) |
-| `operator` | bewusst **nicht** für Worker: Setup-, Admin- und Authoring-Flächen — `setting_set`, `vault_secret_*`, `ai_models_discover`, Kit-Lifecycle (`kit_install`/`apply`/`update`/…, lesend bleiben `kit_list`/`kit_status`), Hooks, Scheduler, Events, `tool_template_*`, UI-Branding, Permission-Tools, `doc_lock_*` (eine Sperre gegen die KI darf die KI nicht lösen), `doc_purge`, `project_create` |
-| `internal` | gehört einer Engine und ist außerhalb bedeutungslos — Trillians Session-/Task-/User-Tools, Agrajags Health-/Probe-Tools, `hactar_*`/`marvin_*`/`wowbagger_*` (Steuerung *dieses* Prozesses), Frankies `todo_*`, Arthurs `respond`, Eddies Hub-Navigation. Die eigene Engine erreicht sie per Name in ihrer Allow-Set oder per Rollen-Gate |
+| `worker` | released for workers — the default for task work (documents, kinds, apps, files, exec, scripting, research, media, process spawn) |
+| `operator` | deliberately **not** for workers: setup, admin and authoring surfaces — `setting_set`, `vault_secret_*`, `ai_models_discover`, kit lifecycle (`kit_install`/`apply`/`update`/…, reading `kit_list`/`kit_status` stay), hooks, scheduler, events, `tool_template_*`, UI branding, permission tools, `doc_lock_*` (a lock against the AI must not be released by the AI), `doc_purge`, `project_create` |
+| `internal` | belongs to an engine and is meaningless outside — Trillian's session/task/user tools, Agrajag's health/probe tools, `hactar_*`/`marvin_*`/`wowbagger_*` (control of *this* process), Frankie's `todo_*`, Arthur's `respond`, Eddie's hub navigation. The own engine reaches them by name in its allow set or via role gate |
 
-**Warum am Tool und nicht an der Engine:** Wer ein Tool schreibt, weiß, ob es für Worker taugt — die Engine weiß es nicht. Mit dem Label wird einmal entschieden, dort wo das Wissen liegt; Engines und Recipes konsumieren die Menge, statt jedes Tool zu bewerten. Das passt zur Addon-Regel: ein Addon-Tool kommt zu den Workern, ohne dass der Kern es kennt.
+**Why on the tool and not on the engine:** whoever writes a tool knows whether it is suitable for workers — the engine does not. With the label it is decided once, where the knowledge lies; engines and recipes consume the set instead of evaluating every tool. That fits the add-on rule: an add-on tool comes to the workers without the core knowing it.
 
-**Warum Opt-in statt offener Pool:** Ein offener Default („alles außer…“) gäbe jedes neue Admin-/Creator-Tool still an jeden Worker weiter. Die Freigabe ist eine bewusste Aussage des Autors.
+**Why opt-in instead of an open pool:** an open default ("everything except…") would silently pass every new admin/creator tool on to every worker. The release is a deliberate statement by the author.
 
-**Die Entscheidung ist Pflicht.** `ToolReleaseDecisionTest` (im Dev-Bundle `vance-brain-community`, dem einzigen Modul mit Brain und allen Addons auf einem Classpath) scannt alle `@Component`-Tools und verlangt genau eines der drei Labels. Ein neues Tool ohne Entscheidung bricht den Build — es kann weder still unsichtbar bleiben noch still durchrutschen. Factory-Tools aus Operator-Konfiguration (MCP-/REST-Packs, SMTP/IMAP, scripted, doc-lookup) tragen die konfigurierten Labels und sind nicht im Scope; ein Operator gibt ein Pack-Tool für Worker frei, indem er ihm das Label `worker` gibt.
+**The decision is mandatory.** `ToolReleaseDecisionTest` (in the dev bundle `vance-brain-community`, the only module with brain and all add-ons on one classpath) scans all `@Component` tools and demands exactly one of the three labels. A new tool without a decision breaks the build — it can neither silently stay invisible nor silently slip through. Factory tools from operator configuration (MCP/REST packs, SMTP/IMAP, scripted, doc-lookup) carry the configured labels and are not in scope; an operator releases a pack tool for workers by giving it the label `worker`.
 
-Das Label ist **keine Berechtigung**: Jeder Call wird weiterhin gegen die Grants des Aufrufers geprüft. Es sagt nur, ob das Tool auf der Fläche eines Workers erscheint.
+The label is **no permission**: every call is still checked against the grants of the caller. It only says whether the tool appears on a worker's surface.
 
-**Label-Vokabular.** Neben der Freigabe-Entscheidung tragen Tools **Wirkungs-Labels** (`read-only`, `write`, `executive`, `side-effect` — `read-only` bestimmt zusätzlich `Tool.safety()`) und **Familien-/Domänen-Labels** (`document`, `calendar`, `gtd`, `settings`, …). Die Labels, auf die Laufzeit-Code selektiert, stehen als Konstanten in `ToolLabels`. Beim Aufräumen 2026-10 vereinheitlicht: `read` → `read-only` (Tools, die eine Datei anlegen — `scribble_ocr`, Scribble-PDF-Export — wurden `write`), `documents` → `document`; das Zielgruppen-Label `eddie` (172 Tools, von niemandem ausgewertet) ist entfernt — es gibt genau ein Zielgruppen-Konzept, die Freigabe-Entscheidung. `prakLabels()` ist ein eigenes Vokabular (Domänen für Prak-Insights) und davon unberührt.
+**Label vocabulary.** Next to the release decision tools carry **effect labels** (`read-only`, `write`, `executive`, `side-effect` — `read-only` additionally determines `Tool.safety()`) and **family/domain labels** (`document`, `calendar`, `gtd`, `settings`, …). The labels that runtime code selects on stand as constants in `ToolLabels`. Unified in the cleanup of 2026-10: `read` → `read-only` (tools that create a file — `scribble_ocr`, Scribble PDF export — became `write`), `documents` → `document`; the audience label `eddie` (172 tools, evaluated by nobody) is removed — there is exactly one audience concept, the release decision. `prakLabels()` is a vocabulary of its own (domains for Prak insights) and unaffected by this.
 
-**Selektoren müssen treffen.** `RecipeLabelSelectorTest` (ebenfalls `vance-brain-community`) prüft, dass jeder `"@label"`-Selektor in einem gebündelten Recipe mindestens ein eingebautes Tool trifft — ein unbekannter Selektor expandiert sonst still zu nichts, und ein Tippfehler oder ein umbenanntes Label hebelte ein `allowedToolsRemove` unbemerkt aus. Ausgenommen sind Labels, die erst zur Laufzeit existieren: `browser` (Foot-Packs) und `mail` (SMTP/IMAP aus Operator-Konfiguration).
+**Selectors must hit.** `RecipeLabelSelectorTest` (also `vance-brain-community`) checks that every `"@label"` selector in a bundled recipe hits at least one built-in tool — otherwise an unknown selector silently expands to nothing, and a typo or a renamed label would unnoticedly disable an `allowedToolsRemove`. Excepted are labels that exist only at runtime: `browser` (Foot packs) and `mail` (SMTP/IMAP from operator configuration).
 
-### 15.2 Kern und Pool
+### 15.2 Core and pool
 
-Eine Engine deklariert zwei Dinge:
+An engine declares two things:
 
-- **`allowedTools()` — der Kern.** Das Manifest: die Tools, die ein Worker bei den meisten Aufgaben braucht (`WorkerEngineTools.CORE`, Ford und Frankie teilen ihn; Frankie ergänzt `todo_*`). Klein mit Absicht — bis 2026-06-21 lief Ford uneingeschränkt, und der volle Katalog im Manifest ließ Modelle der Gemini-Flash-Klasse den Fokus verlieren.
-- **`toolPoolLabels()` — der Pool.** Für die Worker `{worker}`. Jedes Tool mit einem dieser Labels kommt **pro Turn** in die Fläche, als **deferred** (Name im Discovery-Block, Schema auf Abruf über `tool_description`). Rollen-Gate, Profil-Gate und `allowedToolsRemove` (auch per Label, z. B. `"@side-effect"`) greifen auf Pool-Tools genauso; ein `allowedToolsAdd`-Eintrag, der ein Pool-Tool nennt, zieht es ins Manifest.
+- **`allowedTools()` — the core.** The manifest: the tools that a worker needs in most tasks (`WorkerEngineTools.CORE`, Ford and Frankie share it; Frankie adds `todo_*`). Small on purpose — until 2026-06-21 Ford ran unrestricted, and the full catalog in the manifest made models of the Gemini Flash class lose focus.
+- **`toolPoolLabels()` — the pool.** For the workers `{worker}`. Every tool with one of these labels enters the surface **per turn**, as **deferred** (name in the discovery block, schema on demand via `tool_description`). Role gate, profile gate and `allowedToolsRemove` (also by label, e.g. `"@side-effect"`) apply to pool tools just the same; an `allowedToolsAdd` entry that names a pool tool pulls it into the manifest.
 
-**Aktivierung wirkt im laufenden Turn.** Nach einem Tool-Batch mit `tool_description` (`ContextToolsApi.activatesTools`) liest die Engine ihre Fläche neu, das aktivierte Tool steht also in der nächsten Runde im Manifest. Das gilt für Ford, Frankie, Wowbagger, `AbstractEngineSessionLoop` und die Nutrimat-Natures. Ford, Frankie und Nutrimat nennen die deferred Tools zudem im Prompt (§14.3).
+**Activation takes effect in the running turn.** After a tool batch with `tool_description` (`ContextToolsApi.activatesTools`) the engine re-reads its surface, so the activated tool stands in the manifest in the next round. This applies to Ford, Frankie, Wowbagger, `AbstractEngineSessionLoop` and the Nutrimat natures. Ford, Frankie and Nutrimat also name the deferred tools in the prompt (§14.3).
 
-Mechanik: `ContextToolsApi.classify` nimmt nach der Basis die gelabelten Tools des Dispatchers auf (vor der `add`-Aufnahme, damit `add` auf ein Pool-Tool „hochziehen“ heißt) und ordnet sie deferred ein. Leere Labels oder eine uneingeschränkte (leere) Basis machen den Pool zum No-op.
+Mechanics: after the base, `ContextToolsApi.classify` takes up the labeled tools of the dispatcher (before the `add` intake, so that `add` on a pool tool means "pull up") and classifies them deferred. Empty labels or an unrestricted (empty) base make the pool a no-op.
 
-**Pro Turn, nicht beim Spawn.** Anders als die Label-Selektoren eines Recipes (§6, eingefrorener Snapshot) wird der Pool bei jedem Turn aufgelöst. Der Snapshot dient der Reproduzierbarkeit dessen, was ein Recipe *verlangt*; der Pool dagegen beschreibt, was *freigegeben* ist — ein später freigegebenes Tool erreicht auch laufende Prozesse, und Prozesse mit einer alten eingefrorenen Allow-Set bekommen es ebenfalls. Für die Turn-Stabilität (§14.5) ändert sich die Pool-Mitgliedschaft nur, wenn sich Tools oder Labels ändern, also mit einem Deploy oder einer Pack-Konfiguration.
+**Per turn, not at spawn.** Unlike the label selectors of a recipe (§6, frozen snapshot) the pool is resolved on every turn. The snapshot serves the reproducibility of what a recipe *demands*; the pool on the other hand describes what is *released* — a tool released later also reaches running processes, and processes with an old frozen allow set get it too. For turn stability (§14.5) the pool membership changes only when tools or labels change, i.e. with a deploy or a pack configuration.
 
-### 15.3 Pool abschalten oder öffnen
+### 15.3 Switching the pool off or opening it
 
-Engine-Param `toolPool: false` schaltet den Pool für einen Prozess ab. Zwei Spawn-Pfade setzen ihn, weil sie den Worker bewusst verengen und der Pool das Entfernte sonst pro Turn zurückgäbe:
+Engine param `toolPool: false` switches the pool off for a process. Two spawn paths set it, because they deliberately narrow the worker and the pool would otherwise give back what was removed per turn:
 
-- **Zaphod-Heads** (`ZaphodEngine.withoutToolPool`) — ohne Orchestrierungs-Familie (`process_spawn`, `process_steer`, `process_stop`, …).
-- **Magrathea-`agent_task`** (`AgentTaskExecutor`) — ohne `process_spawn`, damit der Schritt der ganze Schritt bleibt.
+- **Zaphod heads** (`ZaphodEngine.withoutToolPool`) — without the orchestration family (`process_spawn`, `process_steer`, `process_stop`, …).
+- **Magrathea `agent_task`** (`AgentTaskExecutor`) — without `process_spawn`, so that the step stays the whole step.
 
-Ein Recipe setzt ihn, wenn ein Worker bewusst schlank bleiben soll (kleines Modell, eng geschnittene Aufgabe). Nur ein explizites `false` schaltet ab.
+A recipe sets it if a worker should deliberately stay lean (small model, narrowly cut task). Only an explicit `false` switches off.
 
-**`toolPool: all`** öffnet den Pool für Generalisten-Worker auf nahezu jedes dispatchbare Tool, verbundene Dienste (Connector-Packs) eingeschlossen. Gebündelt gesetzt in den Recipes `ford`, `default` und `frankie`. **Nur ein Recipe kann es setzen:** ein Spawner-Parameter `toolPool=all`, den das Recipe nicht selbst deklariert, wird vom `RecipeResolver` verworfen (WARN). Alle Pool-Tools sind deferred; Rollen-Gate, Profil-Gate und `allowedToolsRemove` greifen weiter, und die Berechtigungsprüfung je Call bleibt. Der Wert wirkt nur bei Engines mit nicht-leeren `toolPoolLabels()`.
+**`toolPool: all`** opens the pool for generalist workers to almost every dispatchable tool, connected services (connector packs) included. Set bundled in the recipes `ford`, `default` and `frankie`. **Only a recipe can set it:** a spawner parameter `toolPool=all` that the recipe does not declare itself is discarded by the `RecipeResolver` (WARN). All pool tools are deferred; role gate, profile gate and `allowedToolsRemove` continue to apply, and the permission check per call remains. The value only takes effect for engines with non-empty `toolPoolLabels()`.
 
-Ausgenommen sind (`WorkerEngineTools.excludedFromFullPool`), sofern ein Tool nicht ausdrücklich das Label `worker` trägt:
+Excepted (`WorkerEngineTools.excludedFromFullPool`), unless a tool explicitly carries the label `worker`, are:
 
-- die destruktiven und Lifecycle-Operationen in `NEVER_FROM_FULL_POOL` (u. a. `doc_delete`, `doc_purge`, `doc_restore`, `kit_install`, `rag_delete`) und jedes Tool mit dem Label `destructive`;
-- die Verwaltung der Installation: Familien `account_`, `team_`, `role_`, `setting_`, `vault_`, `scheduler_`, `hook_`, `event_`, `project_`, `kit_`, `tool_template_`, `doc_lock_` und `git_log` — ein unbeaufsichtigter Worker, der fremde Inhalte liest, soll nicht eine eingeschleuste Anweisung davon entfernt sein, Rechte, Geheimnisse oder Sperren zu ändern. Ihre **lesenden** Tools (Label `read-only`) bleiben erreichbar.
+- the destructive and lifecycle operations in `NEVER_FROM_FULL_POOL` (among others `doc_delete`, `doc_purge`, `doc_restore`, `kit_install`, `rag_delete`) and every tool with the label `destructive`;
+- the administration of the installation: families `account_`, `team_`, `role_`, `setting_`, `vault_`, `scheduler_`, `hook_`, `event_`, `project_`, `kit_`, `tool_template_`, `doc_lock_` and `git_log` — an unattended worker reading foreign content should not be one injected instruction away from changing rights, secrets or locks. Their **reading** tools (label `read-only`) stay reachable.
 
-## 16. Egress-Guard — Ziele aus Tenant-Config
+## 16. Egress guard — targets from tenant config
 
-Jede Verbindung, deren Ziel ein Tenant bestimmt (Pack-URL, Quellen-Dokument, Mount, Vault-Binding, Provider-Basis-URL, Kit-Quelle), läuft über den `SsrfGuard` (`vance-shared`, `de.mhus.vance.shared.net`). Ein Script hat kein eigenes Netz — es erreicht das Netz nur über Tools —, deshalb sitzt die Prüfung an den Tools und gilt für LLM- und Script-Aufrufe gleich.
+Every connection whose target a tenant determines (pack URL, source document, mount, vault binding, provider base URL, kit source) runs via the `SsrfGuard` (`vance-shared`, `de.mhus.vance.shared.net`). A script has no network of its own — it reaches the network only via tools —, therefore the check sits at the tools and applies to LLM and script calls alike.
 
-### 16.1 Eine Adressregel
+### 16.1 One address rule
 
-`PublicAddresses.isPublic(InetAddress)` ist die einzige Definition von „global erreichbare Unicast-Adresse": IPv4 als Deny-Liste der Sonderbereiche (RFC 6890 ff. — privat, Loopback, Link-Local inkl. `169.254.169.254`, CGNAT `100.64/10`, `0/8`, Benchmark `198.18/15`, Doku-Netze, Multicast, reserviert), IPv6 als Allow-Liste `2000::/3` minus 6to4, Teredo/`2001::/23` und Doku-Präfixe — NAT64, IPv4-mapped/-compatible, ULA, Link-Local fallen damit heraus. Die Regel ist rein (keine Konfiguration); `ClientAddresses` klassifiziert damit auch Client-IPs.
+`PublicAddresses.isPublic(InetAddress)` is the only definition of "globally reachable unicast address": IPv4 as a deny list of the special ranges (RFC 6890 ff. — private, loopback, link-local incl. `169.254.169.254`, CGNAT `100.64/10`, `0/8`, benchmark `198.18/15`, documentation nets, multicast, reserved), IPv6 as an allow list `2000::/3` minus 6to4, Teredo/`2001::/23` and documentation prefixes — NAT64, IPv4-mapped/-compatible, ULA, link-local thereby fall out. The rule is pure (no configuration); `ClientAddresses` also classifies client IPs with it.
 
-`SsrfGuard.assertAllowed(URI)` lässt nur `http(s)` zu und prüft **jede** aufgelöste Adresse des Hosts gegen drei Schichten.
+`SsrfGuard.assertAllowed(URI)` allows only `http(s)` and checks **every** resolved address of the host against three layers.
 
-### 16.2 Drei Schichten
+### 16.2 Three layers
 
-Der Betreiber weiß nicht, was ein Kunde erreichen will — er weiß, was er **nicht** erreichen darf. Deshalb eine Sperrliste, keine Freigabeliste.
+The operator does not know what a customer wants to reach — they know what they must **not** let be reached. Therefore a deny list, no allow list.
 
-1. **Immer gesperrt**, nicht konfigurierbar: Loopback (das Brain selbst samt Management-Port), Link-Local inkl. `169.254.169.254` (Cloud-Metadata), unspezifizierte Adresse, Multicast, Broadcast.
-2. **Sperrliste des Betreibers** `vance.net.ssrf.denied`: kommagetrennte CIDR-Bereiche (`10.42.0.0/16`, `fd00::/8`; eine nackte IP = eine Adresse) oder Hostnamen (exakt, ohne Groß/Klein). Hier stehen Cluster-Netze, Datenbank-Hosts, Nodes. Gilt in beiden Modi. Nur Bereiche schützen wirklich — ein Hostname ist umgangen, sobald jemand die IP schreibt.
-3. **Private Netze** `vance.net.ssrf.private-networks`: `deny` (Default) — nur global erreichbare Adressen (§16.1); `allow` — auch RFC 1918, CGNAT, ULA. `allow` ist für Installationen, in denen das Netz des Kunden ein legitimes Ziel ist (LAN-Ollama, Infisical on-prem, interne MCP-Server); dann gehört die Sperrliste dazu. `allow` mit leerer Sperrliste loggt beim Start eine Warnung.
+1. **Always blocked**, not configurable: loopback (the brain itself including management port), link-local incl. `169.254.169.254` (cloud metadata), unspecified address, multicast, broadcast.
+2. **Operator deny list** `vance.net.ssrf.denied`: comma-separated CIDR ranges (`10.42.0.0/16`, `fd00::/8`; a bare IP = one address) or host names (exact, case-insensitive). Here stand cluster nets, database hosts, nodes. Applies in both modes. Only ranges really protect — a host name is bypassed as soon as someone writes the IP.
+3. **Private networks** `vance.net.ssrf.private-networks`: `deny` (default) — only globally reachable addresses (§16.1); `allow` — also RFC 1918, CGNAT, ULA. `allow` is for installations in which the customer's network is a legitimate target (LAN Ollama, Infisical on-prem, internal MCP servers); then the deny list belongs with it. `allow` with an empty deny list logs a warning at start.
 
-IPv6-Formen mit eingebetteter IPv4-Adresse (IPv4-mapped, IPv4-compatible, NAT64, 6to4) werden auch mit der eingebetteten Adresse gegen Schicht 1 und 2 geprüft — `::ffff:169.254.169.254` führt nicht daran vorbei.
+IPv6 forms with an embedded IPv4 address (IPv4-mapped, IPv4-compatible, NAT64, 6to4) are also checked with the embedded address against layers 1 and 2 — `::ffff:169.254.169.254` does not get past that.
 
-`vance.net.ssrf.allow-private` bleibt eine reine Dev-/Test-Notluke: Sie hebt **alle** Schichten auf (für `localhost` in der Entwicklung). Nie in Produktion.
+`vance.net.ssrf.allow-private` remains a pure dev/test emergency hatch: it lifts **all** layers (for `localhost` in development). Never in production.
 
-Alles Betreiber-Config, nie ein Tenant-Setting.
+Everything operator config, never a tenant setting.
 
-### 16.3 Wo der Guard sitzt
+### 16.3 Where the guard sits
 
-- **`SsrfGuard.guard(HttpClient, followRedirects)`** — ein `HttpClient`, der jeden Request **und jeden Redirect-Hop** prüft. Der Delegate muss `Redirect.NEVER` haben; mit `followRedirects` folgt der Wrapper `GET`/`HEAD`-Redirects selbst. Bei einem Hop auf einen **anderen Origin** (Schema/Host/Port) gehen keine Zugangsdaten mit — übernommen werden nur unkritische Header (siehe `GuardedHttpClient`). Genutzt von: Jaglan-, Centauri- und Zarniwoop-Protokollen (alle `baseUrl` sind pro Quelle überschreibbar), Kit-Bibliothek/-ode-Loadern, `InfisicalClient`, REST- und MCP-HTTP-Packs und den OAuth-Providern (über den Decorator von `PackHttpClient` — `vance-toolpack` selbst kennt den Guard nicht, der Foot reicht keinen Decorator).
-- **AI-Provider:** Die Tenant-Basis-URL (`ai.provider.<instance>.baseUrl`, `ai.embedding.baseUrl`) wird beim Lesen geprüft (`ChatBehaviorBuilder.resolveBaseUrl`, `ModelDiscoveryService`, `RagService`). Die Boot-Default-URL (`vance.ai.<provider>.base-url`) ist Betreiber-Config und darf lokal sein. Der JDK-Client von langchain4j folgt keinen Redirects; der Listing-Client ebenfalls nicht.
-- **Kit-URLs** (`KitSourceUrlPolicy`): Remotes nur `http(s)` und durch den Guard; lokale Ordner (`file:`, absoluter Pfad — Lesen beim Laden, **Schreiben** beim Export) nur mit `vance.kit.allow-local-sources` (Default `true` für Single-Tenant/Dev; ein geteilter Pod schaltet es ab). `ssh://`, `git@`, `git://` und relative Pfade sind abgelehnt.
+- **`SsrfGuard.guard(HttpClient, followRedirects)`** — an `HttpClient` that checks every request **and every redirect hop**. The delegate must have `Redirect.NEVER`; with `followRedirects` the wrapper follows `GET`/`HEAD` redirects itself. On a hop to a **different origin** (scheme/host/port) no credentials go along — only uncritical headers are taken over (see `GuardedHttpClient`). Used by: Jaglan, Centauri and Zarniwoop protocols (all `baseUrl`s are overridable per source), kit library/ode loaders, `InfisicalClient`, REST and MCP HTTP packs and the OAuth providers (via the decorator of `PackHttpClient` — `vance-toolpack` itself does not know the guard, the Foot passes no decorator).
+- **AI providers:** the tenant base URL (`ai.provider.<instance>.baseUrl`, `ai.embedding.baseUrl`) is checked on reading (`ChatBehaviorBuilder.resolveBaseUrl`, `ModelDiscoveryService`, `RagService`). The boot default URL (`vance.ai.<provider>.base-url`) is operator config and may be local. The JDK client of langchain4j follows no redirects; the listing client neither.
+- **Kit URLs** (`KitSourceUrlPolicy`): remotes only `http(s)` and through the guard; local folders (`file:`, absolute path — reading on loading, **writing** on export) only with `vance.kit.allow-local-sources` (default `true` for single-tenant/dev; a shared pod switches it off). `ssh://`, `git@`, `git://` and relative paths are rejected.
 
-### 16.4 Bekannte Reste
+### 16.4 Known remainders
 
-- **DNS-Rebinding** zwischen Prüfung und Connect ist nicht geschlossen (der JDK-Client löst beim Connect neu auf). Die harte Antwort ist Netz-Ebene (NetworkPolicy/Egress-Proxy).
-- **JGit folgt HTTP-Redirects selbst** — bei Kit-Remotes wird nur die Start-URL geprüft.
-- Clients mit **festem** Fremd-Host (Gravatar, Geocoding, OpenRouter-Audio/-Bild, Store, TeX-Dienst, YouTube-oEmbed) und **cluster-interne** Clients laufen bewusst ohne Guard.
+- **DNS rebinding** between check and connect is not closed (the JDK client resolves anew on connect). The hard answer is network level (NetworkPolicy/egress proxy).
+- **JGit follows HTTP redirects itself** — for kit remotes only the start URL is checked.
+- Clients with a **fixed** foreign host (Gravatar, geocoding, OpenRouter audio/image, store, TeX service, YouTube oEmbed) and **cluster-internal** clients deliberately run without a guard.
 
-## 17. Git-Credentials-Tools
+## 17. Git credentials tools
 
-`git_login` und `git_logout` (`deferred`, non-primary, Label `operator`) verwalten die Git-Anmeldung eines Hosts, ohne
-dass ein Token durch einen Tool-Parameter oder eine Tool-Antwort läuft: Parameter sind nur `host` und `user`, der
-Setting-Schlüssel `credential.git.<user>@<host>` ist daraus fest abgeleitet. Verhalten, Gates und der gesperrte
-Namensraum `credential.*`: [vault-access §7.1](vault-access.md). Checkout-Tools (`runner_root_create`,
-`python_create`, `node_create`, Damogran `git:`) kennen kein Credential-Argument mehr, nur `public`.
+`git_login` and `git_logout` (`deferred`, non-primary, label `operator`) manage the git login of a host, without
+a token passing through a tool parameter or a tool answer: the parameters are only `host` and `user`, the
+setting key `credential.git.<user>@<host>` is firmly derived from them. Behavior, gates and the blocked
+namespace `credential.*`: [vault-access §7.1](vault-access.md). Checkout tools (`runner_root_create`,
+`python_create`, `node_create`, Damogran `git:`) know no credential argument any more, only `public`.

@@ -1,42 +1,42 @@
 # Vancetope — Inline & Embedded Content
 
-> Definiert, wie strukturierte Inhalte (Tabellen, Mindmaps, Graphen, Code, Bilder, PDFs, …) in Chat-Messages und Document-Bodies dargestellt werden. Zwei Liefer-Channels, ein gemeinsamer Render-Pfad im Frontend.
-> Siehe auch: [web-ui](web-ui.md) · [recipes](recipes.md) · [doc-kind-mindmap](doc-kind-mindmap.md) · [doc-kind-sheet](doc-kind-sheet.md) · [doc-kind-graph](doc-kind-graph.md) · [doc-kind-slides](doc-kind-slides.md)
+> Defines how structured content (tables, mindmaps, graphs, code, images, PDFs, …) is presented in chat messages and document bodies. Two delivery channels, one common render path in the frontend.
+> See also: [web-ui](web-ui.md) · [recipes](recipes.md) · [doc-kind-mindmap](doc-kind-mindmap.md) · [doc-kind-sheet](doc-kind-sheet.md) · [doc-kind-graph](doc-kind-graph.md) · [doc-kind-slides](doc-kind-slides.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-LLMs erzeugen — und User uploaden — Inhalte, die in einer Chat-Konversation auftauchen: Code-Snippets, Tabellen, Mindmaps, Diagramme, Bilder, PDFs. Diese sollen im Web-UI **embedded** dargestellt werden (sortierbare Tabelle, gerenderte Mindmap, PDF-Viewer), in Plain-Text-Clients (Foot-CLI, externe Tools) sauber als Markdown durchlaufen und/oder einen klaren Hinweis hinterlassen, wo der binäre Inhalt liegt.
+LLMs produce — and users upload — content that appears in a chat conversation: code snippets, tables, mindmaps, diagrams, images, PDFs. These are to be displayed **embedded** in the web UI (sortable table, rendered mindmap, PDF viewer), pass through cleanly as markdown in plain-text clients (Foot CLI, external tools) and/or leave a clear hint where the binary content lies.
 
-Wir definieren zwei orthogonale Lieferwege für solche Artefakte:
+We define two orthogonal delivery paths for such artifacts:
 
-| Channel | Wo lebt der Inhalt | Lieferform | Wann |
+| Channel | Where the content lives | Delivery form | When |
 |---------|--------------------|------------|------|
-| **Inline** | Im Message-Text selbst (Fenced Code Block) | ` ```<kind>\n<content>\n``` ` | Streambare Text-Artefakte, ephemer, im Chat-Fluss |
-| **Embedded** | Im Document-Store, referenziert | Markdown-Link / Image-Link mit `vance:`-URI: `[text](vance:/...)` bzw. `![alt](vance:/...)` | Binär-Inhalte (Bild, PDF, Audio, Video), Uploads, persistierte Deliverables |
+| **Inline** | In the message text itself (fenced code block) | ` ```<kind>\n<content>\n``` ` | Streamable text artifacts, ephemeral, in the chat flow |
+| **Embedded** | In the document store, referenced | Markdown link / image link with `vance:` URI: `[text](vance:/...)` or `![alt](vance:/...)` | Binary content (image, PDF, audio, video), uploads, persisted deliverables |
 
-Beide Channels landen in der Web-UI bei **demselben Renderer pro Kind**. Der Renderer entscheidet anhand des Liefer-Channels nur, ob er Content direkt rendert (inline) oder das referenzierte Document lädt und dann rendert (embedded). UX-mäßig sieht der User in beiden Fällen ein gleiches Mindmap- bzw. Tabellen-Element — beim embedded-Pfad zusätzlich mit „Open / Download"-Aktionen, die zum Document-Editor führen.
+Both channels land in the web UI at **the same renderer per kind**. The renderer decides based on the delivery channel only whether it renders content directly (inline) or loads the referenced document and then renders (embedded). UX-wise the user sees the same mindmap or table element in both cases — with the embedded path additionally with "Open / Download" actions that lead to the document editor.
 
-**Was diese Spec festlegt:**
-- Fence-Syntax für Inline-Artefakte (`kind` als Language-Tag).
-- URI-Schema `vance:` für Embedded-Referenzen (Markdown-Link und Image-Link).
-- Frontend-Registry pro `kind` mit Inline- und Embedded-Adapter.
-- Fallback-Verhalten für unbekannte Kinds und nicht-renderbare Kombinationen.
-- Promote-Pfad (Inline → Embedded, User-Aktion).
-- Recipe-/Engine-Instruktion: wie das LLM angewiesen wird, welcher Channel sich für welches Artefakt eignet.
+**What this spec defines:**
+- Fence syntax for inline artifacts (`kind` as language tag).
+- URI scheme `vance:` for embedded references (markdown link and image link).
+- Frontend registry per `kind` with inline and embedded adapter.
+- Fallback behavior for unknown kinds and non-renderable combinations.
+- Promote path (inline → embedded, user action).
+- Recipe/engine instruction: how the LLM is instructed which channel suits which artifact.
 
-**Was sie nicht festlegt:**
-- Inhaltliche Schemata pro `kind` — die liegen in den jeweiligen `doc-kind-*`-Specs (`doc-kind-mindmap`, `doc-kind-sheet`, …).
-- Speicherung von Documents im Store — siehe die doc-kind-Specs.
-- Multimodal-Upstream zur LLM (wie ein Bild als Pixel an Vision-Modelle geht) — siehe `llm-resource-management.md` Erweiterung Multimodal (separater Spec-Punkt).
-- WebSocket-Wire-Format der Chat-Message — siehe `client-protocol-extensibility.md`. Inline-/Embedded-Content lebt **innerhalb** des Message-Body-Markdowns; das Protokoll braucht keine Anpassung.
+**What it does not define:**
+- Content schemas per `kind` — those lie in the respective `doc-kind-*` specs (`doc-kind-mindmap`, `doc-kind-sheet`, …).
+- Storage of documents in the store — see the doc-kind specs.
+- Multimodal upstream to the LLM (how an image goes as pixels to vision models) — see `llm-resource-management.md` extension multimodal (separate spec point).
+- WebSocket wire format of the chat message — see `client-protocol-extensibility.md`. Inline/embedded content lives **inside** the message body markdown; the protocol needs no adjustment.
 
 ---
 
-## 2. Inline-Channel — Fenced Code Block mit `kind`-Tag
+## 2. Inline channel — fenced code block with `kind` tag
 
-**Syntax:** Standard-Markdown-Fenced-Code-Block. Der Language-Tag **ist** der `kind`:
+**Syntax:** standard markdown fenced code block. The language tag **is** the `kind`:
 
 ````markdown
 ```mindmap
@@ -62,144 +62,144 @@ public record User(String name, int age) {}
 ```
 ````
 
-**Regeln:**
-- Der erste Token nach den Backticks ist der `kind`. Lowercase, ASCII, kein Whitespace.
-- Body ist Plain-Text. Inhaltliches Schema bestimmt das jeweilige Kind (z.B. `mindmap`-Body ist Bullet-Liste laut [doc-kind-mindmap §3.1](doc-kind-mindmap.md#31-markdown), `table`-Body ist Markdown-Tabelle oder CSV laut [doc-kind-sheet](doc-kind-sheet.md), `java`-Body ist Java-Source).
-- Optionale Fence-Meta nach dem Kind, kommasepariert, `key=value`-Form: ` ```mindmap theme=dark,direction=right `. Reserviert für renderer-spezifische Hints. Unbekannte Meta-Keys werden ignoriert.
-- Standard-Programmiersprachen (`java`, `python`, `sql`, `bash`, …) sind **gültige Kinds**. Der `code`-Renderer (Default für sprach-Tags) liefert syntax-highlighted `<pre>` (CodeMirror Read-Mode). Spezielle Vancetope-Kinds (`mindmap`, `table`, `graph`, `tree`, `sheet`, `records`, …) haben dedizierte Renderer.
-- Die Liste der Kinds ist **offen**. Der Server kennt die Liste nicht; das Frontend hat eine Registry und fällt für Unbekannte auf den Plain-Renderer (`<pre>`-Box mit Copy-Button) zurück.
+**Rules:**
+- The first token after the backticks is the `kind`. Lowercase, ASCII, no whitespace.
+- The body is plain text. The content schema is determined by the respective kind (e.g. the `mindmap` body is a bullet list per [doc-kind-mindmap §3.1](doc-kind-mindmap.md#31-markdown), the `table` body is a markdown table or CSV per [doc-kind-sheet](doc-kind-sheet.md), the `java` body is Java source).
+- Optional fence meta after the kind, comma-separated, `key=value` form: ` ```mindmap theme=dark,direction=right `. Reserved for renderer-specific hints. Unknown meta keys are ignored.
+- Standard programming languages (`java`, `python`, `sql`, `bash`, …) are **valid kinds**. The `code` renderer (default for language tags) delivers syntax-highlighted `<pre>` (CodeMirror read mode). Special Vancetope kinds (`mindmap`, `table`, `graph`, `tree`, `sheet`, `records`, …) have dedicated renderers.
+- The list of kinds is **open**. The server does not know the list; the frontend has a registry and falls back to the plain renderer (`<pre>` box with copy button) for unknown ones.
 
-**Streaming:** Inline-Fences werden tokenweise vom LLM gestreamt und während des Eintreffens schon (mindestens als `<pre>`) im UI angezeigt. Sobald der schließende ` ``` ` ankommt, kann der Renderer auf den Spezial-Canvas wechseln, wenn die Registry den `kind` kennt.
+**Streaming:** inline fences are streamed token by token by the LLM and already displayed (at least as `<pre>`) in the UI while arriving. As soon as the closing ` ``` ` arrives, the renderer can switch to the special canvas if the registry knows the `kind`.
 
 ---
 
-## 3. Embedded-Channel — Markdown-Link mit `vance:`-URI
+## 3. Embedded channel — markdown link with `vance:` URI
 
-**Syntax:** Standard-Markdown-Link- bzw. Image-Link-Syntax. Das Link-Target ist ein `vance:`-URI:
+**Syntax:** standard markdown link or image link syntax. The link target is a `vance:` URI:
 
 ```markdown
-Siehe [Q1-Summary](vance:/documents/immobilien/summary.pdf?kind=pdf) für die Details.
+See [Q1-Summary](vance:/documents/real-estate/summary.pdf?kind=pdf) for the details.
 
-![Architektur-Diagramm](vance:/diagrams/architecture.png?kind=image)
+![Architecture diagram](vance:/diagrams/architecture.png?kind=image)
 
-Cross-Project-Referenz: [Template](vance://templates-shared/documents/reports/q-template.md?kind=markdown)
+Cross-project reference: [Template](vance://templates-shared/documents/reports/q-template.md?kind=markdown)
 ```
 
-Zwei Link-Syntaxen, zwei Default-Render-Modi:
+Two link syntaxes, two default render modes:
 
-| Markdown-Form | Default-Render-Mode | Typische Verwendung |
+| Markdown form | Default render mode | Typical use |
 |---------------|---------------------|---------------------|
-| `[text](vance:/...)` | **reference** — kompakte Card / Badge mit Open/Download-Aktionen | Links im Prosa-Fluss, Verweise, Listen |
-| `![alt](vance:/...)` | **preview** — Inline-Render des Inhalts (Bild, Mindmap-Render, kleine PDF-Vorschau) | Visuelle Einbettung, Bilder, Diagramme |
+| `[text](vance:/...)` | **reference** — compact card / badge with open/download actions | Links in the prose flow, references, lists |
+| `![alt](vance:/...)` | **preview** — inline render of the content (image, mindmap render, small PDF preview) | Visual embedding, images, diagrams |
 
-Der Default-Mode ist über `?mode=preview` bzw. `?mode=reference` im Query-String überschreibbar.
+The default mode can be overridden via `?mode=preview` or `?mode=reference` in the query string.
 
-### 3.1 URI-Schema
+### 3.1 URI scheme
 
 ```
-vance:/<path>                              → aktuelles Project (leere Authority)
-vance://<projectId>/<path>                 → Cross-Project, gleicher Tenant (projectId als Authority)
+vance:/<path>                              → current project (empty authority)
+vance://<projectId>/<path>                 → cross-project, same tenant (projectId as authority)
 ```
 
-Das ist exakt das `file:`-URI-Muster (`file:///local/path` vs. `file://server/path`). Standard-URI-Parser in allen Sprachen verarbeiten es ohne Custom-Code:
+That is exactly the `file:` URI pattern (`file:///local/path` vs. `file://server/path`). Standard URI parsers in all languages process it without custom code:
 
 - JS: `new URL("vance:/documents/foo.pdf?kind=pdf")` → `protocol="vance:", hostname="", pathname="/documents/foo.pdf", searchParams.get("kind")="pdf"`
 - Java: `new URI("vance://immobilien/documents/q1.pdf")` → `getAuthority()="immobilien", getPath()="/documents/q1.pdf"`
 - Python: `urlparse("vance:/foo")` → `netloc="", path="/foo"`
 
-**Pfad-Komponente** (`<path>`) ist der `name` des Documents (1:1, inklusive aller Slashes). Beispiele für reale Document-Namen:
+**Path component** (`<path>`) is the `name` of the document (1:1, including all slashes). Examples of real document names:
 - `documents/immobilien/summary.pdf`
 - `roadmap/progress.json`
 - `diagrams/architecture.png`
 
-Es gibt keinen Magic-Prefix (`documents/` ist nicht implicit) — was im Document als `name` steht, steht im URI-Path. Pfad-Komponenten mit Sonderzeichen werden URI-encoded (Spaces → `%20`).
+There is no magic prefix (`documents/` is not implicit) — what stands in the document as `name` stands in the URI path. Path components with special characters are URI-encoded (spaces → `%20`).
 
-**Cross-Tenant ist explizit nicht definiert.** Es gibt kein `vance://<tenant>/<project>/...`-Schema. Wer Daten zwischen Tenants schieben will, exportiert und importiert — das ist Workflow, nicht Reference. Resolver akzeptiert keine URIs mit Tenant-Segment.
+**Cross-tenant is explicitly not defined.** There is no `vance://<tenant>/<project>/...` scheme. Whoever wants to move data between tenants exports and imports — that is workflow, not reference. The resolver accepts no URIs with a tenant segment.
 
-#### Führender Slash und die slash-lose Form
+#### Leading slash and the slash-less form
 
-Der führende Slash in `vance:/<path>` ist **root-absolut** (Pfad ab Projekt-Wurzel). Es gibt zusätzlich eine **slash-lose Form** `vance:<path>` (ohne führenden `/`), deren Bedeutung **domänenabhängig** ist — hier liegt eine leicht zu übersehende Falle:
+The leading slash in `vance:/<path>` is **root-absolute** (path from the project root). There is additionally a **slash-less form** `vance:<path>` (without a leading `/`), whose meaning is **domain-dependent** — here lies an easily overlooked trap:
 
-- **Embedded-Referenz (dieses Dokument — Link-/Image-/Embed-Resolver):** Es gibt **keine** folder-relative Auflösung. Der Resolver strippt einen etwaigen führenden Slash und behandelt den Rest als Projekt-Root-Pfad, d.h. `vance:foo` und `vance:/foo` lösen **identisch** auf. Kanonisch ist die Slash-Form (`vance:/…`) — alle Beispiele oben nutzen sie.
-- **Damogran-Compose (`import`/`export`-`from`/`to`, `DamogranUri.resolveVance`):** Hier ist die slash-lose Form **folder-relativ zum Verzeichnis des compose-Dokuments**, und **nur** der führende Slash macht den Pfad root-absolut:
-  - `vance:hello.tex` → relativ zum Ordner des compose-Dokuments (in `playground/` also `playground/hello.tex`),
-  - `vance:/hello.tex` → root-absolut (`hello.tex` an der Projekt-Wurzel),
+- **Embedded reference (this document — link/image/embed resolver):** there is **no** folder-relative resolution. The resolver strips a possible leading slash and treats the rest as a project root path, i.e. `vance:foo` and `vance:/foo` resolve **identically**. The slash form (`vance:/…`) is canonical — all examples above use it.
+- **Damogran compose (`import`/`export` `from`/`to`, `DamogranUri.resolveVance`):** here the slash-less form is **folder-relative to the directory of the compose document**, and **only** the leading slash makes the path root-absolute:
+  - `vance:hello.tex` → relative to the folder of the compose document (in `playground/` thus `playground/hello.tex`),
+  - `vance:/hello.tex` → root-absolute (`hello.tex` at the project root),
   - `vance://other-project/lib/x` → cross-project.
 
-  (Bei leerem `baseDir` — z.B. Inline-`compose_run` ohne Dokument-Ordner — wird die relative Form root-relativ.) Details: `damogran-system.md` §„`vance:`-Pfadauflösung".
+  (With an empty `baseDir` — e.g. inline `compose_run` without a document folder — the relative form becomes root-relative.) Details: `damogran-system.md` §"`vance:` path resolution".
 
-**Faustregel:** Wer projekt-absolut adressieren will, schreibt **immer** den führenden Slash (`vance:/<path>`). Das ist in beiden Domänen korrekt; nur die slash-lose Form verhält sich im Compose-Kontext anders.
+**Rule of thumb:** whoever wants to address project-absolute **always** writes the leading slash (`vance:/<path>`). That is correct in both domains; only the slash-less form behaves differently in the compose context.
 
-### 3.2 Query-Parameter
+### 3.2 Query parameters
 
-| Parameter | Pflicht | Bedeutung |
+| Parameter | Required | Meaning |
 |-----------|---------|-----------|
-| `kind` | empfohlen | Render-Hint: bestimmt, welchen Canvas das Frontend ohne Metadata-Roundtrip baut. Optional — wenn weggelassen, lädt der Resolver die Document-Metadata und nutzt `document.kind`. |
-| `mode` | optional | `preview` oder `reference` — überschreibt den Default aus der Link-Syntax. |
-| `caption` | optional | Caption-Text unter dem Artefakt (für Image-Links sinnvoll, da der `alt`-Text bereits in `![alt](...)` steckt). |
+| `kind` | recommended | Render hint: determines which canvas the frontend builds without a metadata round trip. Optional — if omitted, the resolver loads the document metadata and uses `document.kind`. |
+| `mode` | optional | `preview` or `reference` — overrides the default from the link syntax. |
+| `caption` | optional | Caption text under the artifact (sensible for image links, since the `alt` text is already in `![alt](...)`). |
 
-Beispiel mit allen Parametern:
+Example with all parameters:
 ```markdown
-![Quartals-Cover](vance:/diagrams/q1-cover.png?kind=image&mode=preview&caption=Cover%20Q1%202026)
+![Quarter cover](vance:/diagrams/q1-cover.png?kind=image&mode=preview&caption=Cover%20Q1%202026)
 ```
 
-Reserviert für später, **nicht** v1:
-- `version=<n>` — spezifische Document-Version (siehe Versionierung-Spec, wenn die kommt)
-- Fragment `#anchor` — Scroll-Target innerhalb des gerenderten Documents (z.B. `#item-3` in einem Items-Document)
+Reserved for later, **not** v1:
+- `version=<n>` — specific document version (see versioning spec, when it comes)
+- Fragment `#anchor` — scroll target within the rendered document (e.g. `#item-3` in an items document)
 
-### 3.3 Kind-Hint — Verhalten
+### 3.3 Kind hint — behavior
 
-Der `kind`-Hint ist die einzige Möglichkeit, ohne Metadata-Roundtrip zu wissen, welcher Renderer initialisiert wird. Konflikt-Verhalten:
+The `kind` hint is the only way to know without a metadata round trip which renderer is initialized. Conflict behavior:
 
-1. **Hint vorhanden, Document-Kind matcht:** First-Paint mit Hint, danach Metadata-Verify silent.
-2. **Hint vorhanden, Document-Kind weicht ab:** First-Paint mit Hint, beim Metadata-Load wechselt der Renderer auf den tatsächlichen Kind. Dev-Mode: kleine Warn-Toast („Kind-Hint stimmte nicht — Engine-Drift?"). Prod-Mode: silent fix. **Tatsächlicher Document-Kind gewinnt immer.**
-3. **Hint fehlt:** Frontend zeigt kurz einen Skeleton-Loader, lädt Metadata, rendert mit `document.kind`.
-4. **Document nicht auflösbar (Pfad stale / Cross-Project ohne Access):** Disabled-Card mit klarer Begründung. Kein Fallback auf Hint-Renderer mit Phantom-Content.
+1. **Hint present, document kind matches:** first paint with hint, afterwards metadata verify silent.
+2. **Hint present, document kind deviates:** first paint with hint, on the metadata load the renderer switches to the actual kind. Dev mode: small warning toast ("kind hint did not match — engine drift?"). Prod mode: silent fix. **The actual document kind always wins.**
+3. **Hint missing:** the frontend briefly shows a skeleton loader, loads metadata, renders with `document.kind`.
+4. **Document not resolvable (path stale / cross-project without access):** disabled card with a clear reason. No fallback to the hint renderer with phantom content.
 
-### 3.4 Auflösung
+### 3.4 Resolution
 
-Frontend-Renderer-Pipeline beim Markdown-Render:
+Frontend renderer pipeline during markdown render:
 
-1. `marked`-Parser sieht Link/Image-Token mit `href`.
-2. Link-/Image-Renderer-Override prüft `href` auf `vance:`-Scheme.
-3. **Nicht-`vance:`-Scheme** (`https:`, `http:`, `mailto:`, …) → unverändert weiterreichen, normaler Markdown-Link.
-4. **`vance:`-Scheme** → URI parsen, `EmbedRef`-Objekt bauen (siehe §4), an Dispatch-Komponente `<VanceEmbed>` übergeben.
-5. `<VanceEmbed>` schaut in die Renderer-Registry (siehe §4) und delegiert an den `embedded`-Adapter des passenden Kinds.
+1. The `marked` parser sees a link/image token with `href`.
+2. The link/image renderer override checks `href` for the `vance:` scheme.
+3. **Non-`vance:` scheme** (`https:`, `http:`, `mailto:`, …) → pass on unchanged, normal markdown link.
+4. **`vance:` scheme** → parse URI, build an `EmbedRef` object (see §4), pass to the dispatch component `<VanceEmbed>`.
+5. `<VanceEmbed>` looks into the renderer registry (see §4) and delegates to the `embedded` adapter of the matching kind.
 
 ---
 
-## 4. Frontend-Renderer-Registry
+## 4. Frontend renderer registry
 
-Die Web-UI hält eine zentrale Registry, die jedem `kind` zwei optionale Adapter zuordnet:
+The web UI holds a central registry that assigns every `kind` two optional adapters:
 
 ```ts
 type FenceMeta = Record<string, string>
 
 type EmbedRef = {
-  path: string                       // URI-Path (= document name), URI-decoded
-  project?: string                   // undefined = aktuelles Project
-  kindHint?: string                  // aus ?kind=
-  mode: 'preview' | 'reference'      // aus ?mode= oder aus Link-Syntax abgeleitet (! → preview)
-  caption?: string                   // aus ?caption=
-  text: string                       // Link-Text oder Image-alt
-  raw: string                        // originaler URI-String
+  path: string                       // URI path (= document name), URI-decoded
+  project?: string                   // undefined = current project
+  kindHint?: string                  // from ?kind=
+  mode: 'preview' | 'reference'      // from ?mode= or derived from link syntax (! → preview)
+  caption?: string                   // from ?caption=
+  text: string                       // link text or image alt
+  raw: string                        // original URI string
 }
 
 type Renderer = {
   inline?: (content: string, meta: FenceMeta) => Component
   embedded?: (ref: EmbedRef) => Component
-  // Display-Name für Empty-/Reference-States. Kann fehlen, dann "<kind>".
+  // Display name for empty/reference states. May be missing, then "<kind>".
   label?: string
 }
 
 const registry: Record<string, Renderer> = {
-  // Vancetope-Kinds (text-basiert, beide Pfade)
+  // Vancetope kinds (text-based, both paths)
   mindmap:  { inline: InlineMindmap,  embedded: EmbeddedMindmap },
   tree:     { inline: InlineTree,     embedded: EmbeddedTree    },
   list:     { inline: InlineList,     embedded: EmbeddedList    },
   items:    { inline: InlineItems,    embedded: EmbeddedItems   },
   records:  { inline: InlineRecords,  embedded: EmbeddedRecords },
-  // Binär-only — kein Inline-Adapter
+  // Binary only — no inline adapter
   pdf:      {                          embedded: PdfViewer       },
   image:    {                          embedded: ImageViewer     },
   audio:    {                          embedded: AudioPlayer     },
@@ -207,85 +207,85 @@ const registry: Record<string, Renderer> = {
 }
 ```
 
-Standard-Sprachen-Fences (` ```java`, ` ```json`, ` ```yaml`, …) sind **bewusst nicht** in der Registry — sie fallen auf das normale Markdown-`<pre><code class="language-…">`-Rendering. Begründung: Inline-Code-Snippets im Chat als voller Editor-Canvas überreizen die Optik, und kaputte LLM-Outputs (Action-JSON in ` ```json` gewickelt) würden so unverhältnismäßig prominent aussehen. Konkrete Registry-Belegung siehe §11.4.
+Standard language fences (` ```java`, ` ```json`, ` ```yaml`, …) are **deliberately not** in the registry — they fall back to the normal markdown `<pre><code class="language-…">` rendering. Rationale: inline code snippets in the chat as a full editor canvas overshoot visually, and broken LLM outputs (action JSON wrapped in ` ```json`) would thereby look disproportionately prominent. Concrete registry assignment see §11.4.
 
-**Lookup-Logik beim Rendern:**
+**Lookup logic on rendering:**
 
-1. **Inline-Fence** mit `kind`:
-   - Registry hat `kind` + `inline`-Adapter → Adapter rendert.
-   - Registry hat `kind` aber **kein** `inline`-Adapter (z.B. `pdf` inline) → Fallback `<pre>` mit dezenter Warnung („`pdf` kann nur als Document angezeigt werden — siehe rechts den Speicher-Button").
-   - Kind unbekannt → Fallback `<pre>` mit Copy-Button, Plain-Text-Anzeige.
+1. **Inline fence** with `kind`:
+   - Registry has `kind` + `inline` adapter → adapter renders.
+   - Registry has `kind` but **no** `inline` adapter (e.g. `pdf` inline) → fallback `<pre>` with a subtle warning ("`pdf` can be displayed only as a document — see the save button on the right").
+   - Kind unknown → fallback `<pre>` with copy button, plain-text display.
 
-2. **Embedded-Link** (` [text](vance:/...) ` oder ` ![alt](vance:/...) `):
-   - URI parsen, `EmbedRef` bauen.
-   - Effective-Kind bestimmen: erst `ref.kindHint`, danach (nach Metadata-Load) `document.kind`.
-   - Registry hat Kind + `embedded`-Adapter → Adapter rendert mit dem (Hint-/geladenen) Document.
-   - Registry hat Kind aber **kein** `embedded`-Adapter → generische Reference-Card (Name, Icon, Size, „Open / Download").
-   - Kind unbekannt → generische Reference-Card.
-   - URI nicht auflösbar (Pfad stale / Cross-Project ohne Access) → Disabled-Card mit Grund.
+2. **Embedded link** (` [text](vance:/...) ` or ` ![alt](vance:/...) `):
+   - Parse URI, build `EmbedRef`.
+   - Determine effective kind: first `ref.kindHint`, afterwards (after metadata load) `document.kind`.
+   - Registry has kind + `embedded` adapter → adapter renders with the (hint/loaded) document.
+   - Registry has kind but **no** `embedded` adapter → generic reference card (name, icon, size, "Open / Download").
+   - Kind unknown → generic reference card.
+   - URI not resolvable (path stale / cross-project without access) → disabled card with reason.
 
-**Preview vs. Reference-Mode bei Embedded:**
+**Preview vs. reference mode for embedded:**
 
-- `mode: preview` (Default bei `![]()`-Syntax, oder explizit per `?mode=preview`): Renderer zeigt den Inhalt direkt eingebettet (Bild, kleine PDF-Vorschau erste Seite, gerenderte Mindmap, …). Klick auf das Element öffnet den Document-Editor in neuem Tab.
-- `mode: reference` (Default bei `[]()`-Syntax, oder explizit per `?mode=reference`): kompakte Card oder Badge mit Icon, Filename, Größe — klickbar wie ein Link. Kein Inline-Preview.
-- User-Toggle: jeder embedded-Block hat im Web-UI eine kleine Mode-Switch-Action („als Karte / als Vorschau"). User-Wahl ist eine View-Preference, ändert das Source-Markdown nicht.
+- `mode: preview` (default with `![]()` syntax, or explicitly via `?mode=preview`): the renderer shows the content directly embedded (image, small PDF preview of the first page, rendered mindmap, …). A click on the element opens the document editor in a new tab.
+- `mode: reference` (default with `[]()` syntax, or explicitly via `?mode=reference`): compact card or badge with icon, filename, size — clickable like a link. No inline preview.
+- User toggle: every embedded block has in the web UI a small mode switch action ("as card / as preview"). The user choice is a view preference, does not change the source markdown.
 
-**Channel-spezifische Default-Actions** (UI-Implementierungs-Details in §11.6):
+**Channel-specific default actions** (UI implementation details in §11.6):
 
-- **Inline-Block:** Primär *Download* (Body als Datei, Filename = `<kind>-<timestamp>.<ext>`) + *Raw* (Toggle render ↔ source, zeigt den Fence-Body im Read-Only-Code-Editor). Sekundär *Copy* (Fence-Body in Zwischenablage) und *Save as Document* (Promote-Pfad §9).
-- **Embedded-Block:** Primär *Copy* (Document-Content in Zwischenablage) + *Open* (Tab-Open des Document-Editors). Sekundär *Download* (Original-Datei aus Document-Store).
+- **Inline block:** primary *Download* (body as a file, filename = `<kind>-<timestamp>.<ext>`) + *Raw* (toggle render ↔ source, shows the fence body in the read-only code editor). Secondary *Copy* (fence body to clipboard) and *Save as Document* (promote path §9).
+- **Embedded block:** primary *Copy* (document content to clipboard) + *Open* (tab open of the document editor). Secondary *Download* (original file from the document store).
 
-Raw ist bewusst Inline-only: Inline trägt den Source direkt im Fence-Body und der User möchte oft den raw Source einsehen oder kopieren, gerade bei Mindmap-/Graph-/Table-Kinds, wo der Canvas das Format kaschiert. Embedded zeigt das Document — wer dort die Source-Form will, klickt *Open* und sieht im Document-Editor die Raw-View-Tab.
+Raw is deliberately inline-only: inline carries the source directly in the fence body and the user often wants to inspect or copy the raw source, especially with mindmap/graph/table kinds, where the canvas conceals the format. Embedded shows the document — whoever wants the source form there clicks *Open* and sees in the document editor the raw view tab.
 
-Alle Actions sind via Hover-Toolbar am Block-Header sichtbar (gleiche Pattern wie ChatGPT/Claude.ai Artifacts).
+All actions are visible via a hover toolbar on the block header (same pattern as ChatGPT/Claude.ai artifacts).
 
 ---
 
-## 5. Fallback-Kette
+## 5. Fallback chain
 
 | Situation | Inline | Embedded |
 |-----------|--------|----------|
-| Kind bekannt, Renderer vorhanden | Spezial-Canvas | Spezial-Canvas (mit Doc-Load) |
-| Kind bekannt, kein passender Adapter (z.B. `pdf` inline) | `<pre>`-Plain + Hinweis | Generische Reference-Card |
-| Kind unbekannt | `<pre>`-Plain + Copy-Button | Generische Reference-Card mit Mime/Name |
-| Kind-Hint vs. tatsächlicher Document-Kind weicht ab | — | Renderer wechselt auf tatsächlichen Kind nach Metadata-Load (Dev-Toast, sonst silent) |
-| URI mit unbekanntem Scheme (`foo:`) | — | Standard-Markdown-Link (nicht von Vancetope angefasst) |
-| `vance:`-URI mit stale Pfad (Document existiert nicht) | — | Disabled-Card „Document nicht gefunden: `<path>`" |
-| `vance://<project>/`-URI, Project existiert nicht oder kein Read-Access | — | Disabled-Card „Kein Zugriff auf Project `<project>`" oder „Project nicht im Tenant" |
-| `vance:`-URI mit Tenant-Segment (z.B. `vance:///<tenant>/<project>/...`) | — | Disabled-Card „Cross-Tenant-Referenzen nicht unterstützt" |
-| Inline mit defekter Fence-Syntax (kein Lang-Tag) | `<pre>` ohne Kind, plain | — |
+| Kind known, renderer present | Special canvas | Special canvas (with doc load) |
+| Kind known, no matching adapter (e.g. `pdf` inline) | `<pre>` plain + hint | Generic reference card |
+| Kind unknown | `<pre>` plain + copy button | Generic reference card with mime/name |
+| Kind hint vs. actual document kind deviates | — | Renderer switches to the actual kind after metadata load (dev toast, otherwise silent) |
+| URI with unknown scheme (`foo:`) | — | Standard markdown link (not touched by Vancetope) |
+| `vance:` URI with stale path (document does not exist) | — | Disabled card "Document not found: `<path>`" |
+| `vance://<project>/` URI, project does not exist or no read access | — | Disabled card "No access to project `<project>`" or "Project not in tenant" |
+| `vance:` URI with tenant segment (e.g. `vance:///<tenant>/<project>/...`) | — | Disabled card "Cross-tenant references not supported" |
+| Inline with broken fence syntax (no language tag) | `<pre>` without kind, plain | — |
 
-**Wichtig:** Ein Fallback ist nie ein Fehler. Der User sieht im schlechtesten Fall einen kompakten Hinweis-Block — niemals eine leere Fläche oder eine kryptische Stack-Trace-Meldung. Inline-Markdown-Konsumenten (externe Tools, Logs) sehen weiterhin valides Markdown.
+**Important:** a fallback is never an error. In the worst case the user sees a compact hint block — never an empty area or a cryptic stack trace message. Inline markdown consumers (external tools, logs) continue to see valid markdown.
 
 ---
 
-## 6. Foot-CLI / Plain-Text-Clients
+## 6. Foot CLI / plain-text clients
 
-Foot rendert Markdown grundsätzlich textuell (siehe `instructions/foot-ui.md`). Für Inline- und Embedded-Blöcke gilt:
+Foot renders markdown fundamentally textually (see `instructions/foot-ui.md`). For inline and embedded blocks the following applies:
 
-- **Inline-Fences** werden wie normale Markdown-Code-Blöcke angezeigt: Backticks bleiben sichtbar oder werden in einen Box-Frame umgewandelt (Lanterna-Excursion zeigt Box, Default-REPL zeigt raw Backticks). Body ist Plain-Text. Programmiersprachen kriegen ein dezentes Syntax-Highlight wenn JLine/Lanterna das hergibt; sonst monospace.
+- **Inline fences** are displayed like normal markdown code blocks: backticks stay visible or are converted into a box frame (Lanterna excursion shows box, default REPL shows raw backticks). The body is plain text. Programming languages get subtle syntax highlighting if JLine/Lanterna provides it; otherwise monospace.
 
-- **Embedded-Links** (`vance:`-URI) werden als kompakte Reference-Card-Äquivalente gerendert:
+- **Embedded links** (`vance:` URI) are rendered as compact reference card equivalents:
   ```
   ┌─ pdf  documents/immobilien/summary.pdf ───┐
-  │  Quartalsbericht Q1                       │
+  │  Quarterly report Q1                      │
   │  → /doc open documents/immobilien/...     │
   │  → /doc download documents/immobilien/... │
   └───────────────────────────────────────────┘
   ```
-  Foot nutzt den `?kind=`-Hint aus dem URI direkt für das Icon/Label. Fehlt der Hint, zeigt Foot generisch „document" und fragt erst beim User-Open per WS die Metadata.
+  Foot uses the `?kind=` hint from the URI directly for the icon/label. If the hint is missing, Foot shows generically "document" and asks for the metadata via WS only when the user opens it.
 
-- **Externe Links** (`https:`-URI etc.) bleiben als anklickbarer Markdown-Link mit Underline-Format — Klick öffnet System-Default-Browser via OS-Open-Command.
+- **External links** (`https:` URI etc.) stay as a clickable markdown link with underline format — a click opens the system default browser via the OS open command.
 
-- Foot bietet Slash-Commands `/doc open <path>` und `/doc download <path> [target]`, die mit `vance:`-Pfaden arbeiten (Cross-Project: `/doc open <projectId>/<path>` mit explizitem Project-Token). Damit hat der CLI-User Zugriff auf das Document, ohne dass Foot eigene PDF-/Bild-Renderer braucht.
+- Foot offers slash commands `/doc open <path>` and `/doc download <path> [target]` that work with `vance:` paths (cross-project: `/doc open <projectId>/<path>` with an explicit project token). Thereby the CLI user has access to the document without Foot needing own PDF/image renderers.
 
-Externe Plain-Text-Konsumenten (Exporte, Logs) sehen genau dasselbe: der Markdown-Text mit Fenced Blocks und Markdown-Links bleibt korrektes Markdown. `vance:`-URIs sind valide URIs nach RFC 3986 und brechen kein Tool — Worst Case ist ein nicht klickbarer Link-Text.
+External plain-text consumers (exports, logs) see exactly the same: the markdown text with fenced blocks and markdown links stays correct markdown. `vance:` URIs are valid URIs per RFC 3986 and break no tool — worst case is a non-clickable link text.
 
 ---
 
-## 7. Recipe-/Engine-Instruktion
+## 7. Recipe/engine instruction
 
-Der LLM-Prompt-Prefix (Recipe `promptPrefix` bzw. Engine-Default-Prompt, siehe [recipes §5](recipes.md#5)) instruiert das LLM, wann welcher Channel zu wählen ist. Konvention:
+The LLM prompt prefix (recipe `promptPrefix` or engine default prompt, see [recipes §5](recipes.md#5)) instructs the LLM when to choose which channel. Convention:
 
 ````markdown
 ## Rich Content Output
@@ -325,84 +325,82 @@ Link syntax:
 - Preview (inline render, e.g. image): `![alt](vance:/<path>?kind=<kind>)`
 
 Examples:
-- Reference a PDF: `Siehe [Q1-Bericht](vance:/documents/q1.pdf?kind=pdf) für Details.`
-- Embed a generated image: `![Architektur](vance:/diagrams/arch.png?kind=image)`
-- Cross-project: `[Vorlage](vance://templates-shared/reports/q-template.md?kind=markdown)`
+- Reference a PDF: `See [Q1 report](vance:/documents/q1.pdf?kind=pdf) for details.`
+- Embed a generated image: `![Architecture](vance:/diagrams/arch.png?kind=image)`
+- Cross-project: `[Template](vance://templates-shared/reports/q-template.md?kind=markdown)`
 
 Never invent paths. Embedded links must point to documents that exist
 (either uploaded, generated via a tool, or referenced from context).
 ````
 
-**Hard Rules:**
+**Hard rules:**
 
-- LLM darf `vance:`-Links **nur** schreiben, wenn es einen **echten** Document-Pfad hat (entweder aus einem Tool-Aufruf, aus Project-Context oder aus User-Upload). Fake-Pfade sind ein Validierungs-Fehler.
-- Der Recipe-Validator (Slartibartfast `ValidatingPhase`) prüft `vance:`-Links gegen das Schema; ein Link mit nicht-auflösbarem Pfad führt zu einem Re-Generate-Loop.
-- LLM darf kein Tenant-Segment im URI verwenden — Cross-Tenant existiert im Schema nicht.
-- `?kind=` ist strongly recommended für jeden `vance:`-Link. Fehlt der Hint, ist das kein Error (Renderer fällt auf Metadata-Load zurück), aber Engine-Recipes flaggen es als Drift.
+- The LLM may write `vance:` links **only** if it has a **real** document path (either from a tool call, from project context or from a user upload). Fake paths are a validation error.
+- The recipe validator (Slartibartfast `ValidatingPhase`) checks `vance:` links against the schema; a link with a non-resolvable path leads to a re-generate loop.
+- The LLM must not use a tenant segment in the URI — cross-tenant does not exist in the schema.
+- `?kind=` is strongly recommended for every `vance:` link. If the hint is missing, that is no error (the renderer falls back to the metadata load), but engine recipes flag it as drift.
 
-**Tool-Surface für Document-Erzeugung:**
-- `image_generate(prompt, …) -> { path, name, mime }` — erzeugt Bild, persistiert, gibt Document-Path zurück. LLM baut daraus `![alt](vance:/<path>?kind=image)`.
-- `document_save(kind, content, name) -> { path }` — persistiert inline-Content als Document (Promote-Trigger; kann auch vom LLM autonom genutzt werden, wenn ein generierter Inhalt explizit als Document gewünscht ist).
-- Standard-Document-Tools (`document_create`, `document_update`) existieren ohnehin (siehe `server-tools.md`) und liefern `path` zurück.
+**Tool surface for document creation:**
+- `image_generate(prompt, …) -> { path, name, mime }` — creates an image, persists it, returns the document path. The LLM builds `![alt](vance:/<path>?kind=image)` from it.
+- `document_save(kind, content, name) -> { path }` — persists inline content as a document (promote trigger; can also be used autonomously by the LLM if a generated content is explicitly desired as a document).
+- Standard document tools (`document_create`, `document_update`) exist anyway (see `server-tools.md`) and return `path`.
 
 ---
 
-## 8. Format-Matrix (Default-Liste, offen erweiterbar)
+## 8. Format matrix (default list, openly extensible)
 
-| Kind | Inline-Fence | Embedded-Link-Syntax | Renderer-Notiz |
-|------|:------------:|:---------------------|----------------|
-**Aktuell registrierte Vancetope-Kinds** (siehe §11.4 für die Implementierung):
+**Currently registered Vancetope kinds** (see §11.4 for the implementation):
 
-| Kind | Inline-Fence | Embedded-Link-Syntax | Renderer |
+| Kind | Inline fence | Embedded link syntax | Renderer |
 |------|:------------:|:---------------------|----------|
-| `mindmap` | ✓ | `[name](vance:/…?kind=mindmap)` | markmap-Render. |
-| `tree` | ✓ | `[name](vance:/…?kind=tree)` | Nested-Bullet-Outline. |
-| `list`, `items` | ✓ | `[name](vance:/…?kind=list)` | Flache Bullet-List. |
-| `records` | ✓ | `[name](vance:/…?kind=records)` | HTML-Tabelle mit Schema-Header. |
-| `image`, `svg` | ✗ | `![alt](vance:/…?kind=image)` | `<img>`-Tag mit Click-to-Zoom-Lightbox. |
-| `pdf` | ✗ | `![cover](vance:/…?kind=pdf)` (Preview) bzw. `name` (Reference) | pdfjs-dist Viewer mit Page-Navigation. |
-| `audio` | ✗ | `[name](vance:/…?kind=audio)` | HTML5-`<audio>`-Player. |
-| `video` | ✗ | `[name](vance:/…?kind=video)` | HTML5-`<video>`-Player. |
-| `youtube` | ✓ (URL/ID im Body) | — | YouTube-Iframe via `youtube-nocookie.com` (Privacy-Mode). Fence-Body = `https://youtu.be/<id>`, `https://www.youtube.com/watch?v=<id>` oder bare 11-Char-ID. Meta-Keys: `start=N` (Sekunden-Offset), `title=...` (Caption). Kein Autoplay. Externe Source — kein Document-Store-Pfad. |
-| `questions` | ✓ | `[name](vance:/…?kind=questions)` | Wizard im Chat (eine Seite pro Frage, Übersicht, Senden mit strukturierten Antworten); eingebettet/Editor read-only. Siehe [doc-kind-questions](doc-kind-questions.md). |
-| `slides` | ✗ | `[name](vance:/…?kind=slides)` | Marpit-Render im Editor-Tab (siehe [doc-kind-slides](doc-kind-slides.md) §5). Embedded-Link öffnet Document. **Bewusst kein Inline-Fence**: Slides sind Präsentations-Artefakte, nicht Chat-Stream-Inhalt; `---` als Slide-Separator innerhalb eines Fenced-Blocks wäre semantisch eine zweite Markdown-Ebene ohne Mehrwert. |
+| `mindmap` | ✓ | `[name](vance:/…?kind=mindmap)` | markmap render. |
+| `tree` | ✓ | `[name](vance:/…?kind=tree)` | Nested bullet outline. |
+| `list`, `items` | ✓ | `[name](vance:/…?kind=list)` | Flat bullet list. |
+| `records` | ✓ | `[name](vance:/…?kind=records)` | HTML table with schema header. |
+| `image`, `svg` | ✗ | `![alt](vance:/…?kind=image)` | `<img>` tag with click-to-zoom lightbox. |
+| `pdf` | ✗ | `![cover](vance:/…?kind=pdf)` (preview) or `name` (reference) | pdfjs-dist viewer with page navigation. |
+| `audio` | ✗ | `[name](vance:/…?kind=audio)` | HTML5 `<audio>` player. |
+| `video` | ✗ | `[name](vance:/…?kind=video)` | HTML5 `<video>` player. |
+| `youtube` | ✓ (URL/ID in body) | — | YouTube iframe via `youtube-nocookie.com` (privacy mode). Fence body = `https://youtu.be/<id>`, `https://www.youtube.com/watch?v=<id>` or bare 11-char ID. Meta keys: `start=N` (second offset), `title=...` (caption). No autoplay. External source — no document store path. |
+| `questions` | ✓ | `[name](vance:/…?kind=questions)` | Wizard in the chat (one page per question, overview, send with structured answers); embedded/editor read-only. See [doc-kind-questions](doc-kind-questions.md). |
+| `slides` | ✗ | `[name](vance:/…?kind=slides)` | Marpit render in the editor tab (see [doc-kind-slides](doc-kind-slides.md) §5). Embedded link opens the document. **Deliberately no inline fence**: slides are presentation artifacts, not chat stream content; `---` as slide separator within a fenced block would semantically be a second markdown level without added value. |
 
-**Deferred / nicht registriert** — fallen auf Standard-Markdown-Rendering:
+**Deferred / not registered** — fall back to standard markdown rendering:
 
-| Kind | Status | Begründung |
+| Kind | Status | Rationale |
 |------|--------|------------|
-| `graph` | Editor-only | Drag-Drop-Edges + VueFlow-Render zu verwoben mit Edit-Handlern für eine günstige Read-Only-Adaption. |
-| `sheet` | Editor-only | Cell-Formula-Evaluation + Schema-Edit ist nicht-trivial read-only abzubilden. |
-| `java`, `python`, `sql`, `json`, `yaml`, `xml`, `bash`, `markdown`, … | Standard-Markdown-`<pre>` | Bewusste Entscheidung: inline-Code-Snippets als voller Editor-Canvas ist visuelles Overshoot. Fallback ist `<pre><code class="language-…">` (marked + DOMPurify). Schützt zusätzlich gegen kaputte LLM-Outputs, die Action-JSON in ` ```json` wickeln. |
-| **(unbekannt)** | Fallback `<pre>` | — |
+| `graph` | Editor-only | Drag-drop edges + VueFlow render too intertwined with edit handlers for a cheap read-only adaptation. |
+| `sheet` | Editor-only | Cell formula evaluation + schema edit is non-trivial to map read-only. |
+| `java`, `python`, `sql`, `json`, `yaml`, `xml`, `bash`, `markdown`, … | Standard markdown `<pre>` | Deliberate decision: inline code snippets as a full editor canvas is visual overshoot. Fallback is `<pre><code class="language-…">` (marked + DOMPurify). Additionally protects against broken LLM outputs that wrap action JSON in ` ```json`. |
+| **(unknown)** | Fallback `<pre>` | — |
 
-Die Registry ist **offen** — neue Kinds werden im Frontend registriert, kein Server-Eingriff nötig. Recipes/Engine-Prompts dokumentieren den empfohlenen Subset (§10.2); das LLM darf andere Kinds vorschlagen, fällt dann auf den Plain-Renderer.
-
----
-
-## 9. Promote-Pfad: Inline → Embedded
-
-User-Aktion „Save as Document" auf einem Inline-Block:
-
-1. Frontend liest Fence-Body + Kind.
-2. Ruft `POST /brain/{tenant}/documents` mit Body `{ kind, content, name: <user-prompted> }`. Server persistiert als Document.
-3. Server antwortet mit `{ path, name }` (Document-Path = `name`-Field).
-4. Frontend ersetzt im Chat **lokal** den Inline-Block durch einen Embedded-Link `[<name>](vance:/<path>?kind=<kind>)` bzw. `![<name>](vance:/<path>?kind=<kind>)` (Image-Style für `image`/`svg`-Kinds, Link-Style sonst). Toast bestätigt: „Als Document gespeichert: <name>".
-5. Künftige Chat-Antworten der Engine kennen das Document über die Project-Memory-Pipeline und können es per `vance:`-Link referenzieren.
-
-**Original-Message-Inhalt bleibt unverändert** — der Inline-Fence ist Teil des Audit-Trails. Der Embedded-Link ist ein Frontend-State, der durch die Document-Existenz materialisiert wird. Bei einem Reload sehen wir den ursprünglichen Fence wieder — bis der User die Promote-Aktion erneut auslöst oder ein expliziter Edit-Pfad eingebaut wird (nicht v1).
-
-Umgekehrt gibt es **keinen** automatischen Inline→Embedded-Promote durch die Engine. Die Engine entscheidet bei Erzeugung, welcher Channel passt; nachträgliches Verschieben ist User-Sache.
+The registry is **open** — new kinds are registered in the frontend, no server intervention needed. Recipes/engine prompts document the recommended subset (§10.2); the LLM may suggest other kinds, then falls back to the plain renderer.
 
 ---
 
-## 10. Engine-Integration
+## 9. Promote path: inline → embedded
 
-Drei Mechanismen sorgen dafür, dass Engines (und damit das LLM) Inline- und Embedded-Content **zuverlässig** nutzen — nicht als „kann der LLM machen, wenn er Lust hat", sondern als zentrales Output-Feature.
+User action "Save as Document" on an inline block:
 
-### 10.1 Tool `doc_link` — kanonischer Link-Builder
+1. The frontend reads fence body + kind.
+2. Calls `POST /brain/{tenant}/documents` with body `{ kind, content, name: <user-prompted> }`. The server persists as a document.
+3. The server answers with `{ path, name }` (document path = `name` field).
+4. The frontend replaces in the chat **locally** the inline block with an embedded link `[<name>](vance:/<path>?kind=<kind>)` or `![<name>](vance:/<path>?kind=<kind>)` (image style for `image`/`svg` kinds, link style otherwise). A toast confirms: "Saved as document: <name>".
+5. Future chat answers of the engine know the document via the project memory pipeline and can reference it via `vance:` link.
 
-Der Kind eines Documents lebt in der MongoDB-Metadata, nicht im LLM-Kontext. Das LLM kennt zwar (oft) den Pfad oder den Namen eines Documents, aber den verlässlichen Kind muss es server-seitig erfragen. Statt zwei Schritte (`document_find` → manuelle URI-Konstruktion) gibt es **einen** Tool-Call, der das fertige Markdown-Link-String zurückgibt:
+**The original message content stays unchanged** — the inline fence is part of the audit trail. The embedded link is a frontend state that is materialized by the existence of the document. On a reload we see the original fence again — until the user triggers the promote action again or an explicit edit path is built in (not v1).
+
+Conversely there is **no** automatic inline→embedded promote by the engine. The engine decides at creation which channel fits; moving afterwards is the user's business.
+
+---
+
+## 10. Engine integration
+
+Three mechanisms ensure that engines (and thereby the LLM) use inline and embedded content **reliably** — not as "the LLM can do it if it feels like it", but as a central output feature.
+
+### 10.1 Tool `doc_link` — canonical link builder
+
+The kind of a document lives in the MongoDB metadata, not in the LLM context. The LLM (often) knows the path or the name of a document, but the reliable kind it has to ask server-side. Instead of two steps (`document_find` → manual URI construction) there is **one** tool call that returns the finished markdown link string:
 
 ```
 Tool: doc_link
@@ -410,49 +408,49 @@ Purpose: Build a Markdown link to a Document. Resolves path, kind, project,
          applies link-vs-image syntax automatically.
 
 Parameters:
-  query       string,    required.  Document-Pfad (z.B. "documents/q1/summary.pdf")
-                                    oder Suchquery (z.B. "Q1 Quartalsbericht").
-                                    Exakter Pfad-Match hat Vorrang.
-  text        string,    optional.  Link-/Alt-Text. Default: document.title,
-                                    Fallback: Pfad-Leaf-Segment.
-  mode        enum,      optional.  "preview" | "reference". Default abgeleitet
-                                    aus kind (siehe unten).
-  imageStyle  boolean,   optional.  Force "![...](...)"-Syntax. Default: true für
-                                    kind=image, false sonst.
-  project     string,    optional.  Cross-Project-Name (gleicher Tenant). Default
-                                    = aktuelles Project.
+  query       string,    required.  Document path (e.g. "documents/q1/summary.pdf")
+                                    or search query (e.g. "Q1 quarterly report").
+                                    Exact path match takes precedence.
+  text        string,    optional.  Link/alt text. Default: document.title,
+                                    fallback: path leaf segment.
+  mode        enum,      optional.  "preview" | "reference". Default derived
+                                    from kind (see below).
+  imageStyle  boolean,   optional.  Force "![...](...)" syntax. Default: true for
+                                    kind=image, false otherwise.
+  project     string,    optional.  Cross-project name (same tenant). Default
+                                    = current project.
 
 Returns:
   {
-    markdownLink: "[Q1-Bericht](vance:/documents/q1/summary.pdf?kind=pdf)",
+    markdownLink: "[Q1 report](vance:/documents/q1/summary.pdf?kind=pdf)",
     path: "documents/q1/summary.pdf",
     kind: "pdf",
-    project: null,            // null = aktuelles Project
-    title: "Quartalsbericht Q1 2026"
+    project: null,            // null = current project
+    title: "Quarterly report Q1 2026"
   }
 
 Errors:
-  DOCUMENT_NOT_FOUND          query matched keinem Document
-  DOCUMENT_AMBIGUOUS          mehrere Treffer; Top-3-Kandidaten im Error-Body
-  CROSS_PROJECT_DENIED        project existiert, aber User hat keinen Read-Access
-  CROSS_PROJECT_NOT_IN_TENANT project liegt in fremdem Tenant
+  DOCUMENT_NOT_FOUND          query matched no document
+  DOCUMENT_AMBIGUOUS          several hits; top-3 candidates in the error body
+  CROSS_PROJECT_DENIED        project exists, but user has no read access
+  CROSS_PROJECT_NOT_IN_TENANT project lies in a foreign tenant
 ```
 
-**Default-Mode-Heuristik** im Tool:
+**Default mode heuristic** in the tool:
 - `kind in {image, svg}` → `mode=preview`, `imageStyle=true` → `![alt](...)`
-- `kind in {pdf, video}` → `mode=preview`, `imageStyle=false` → `text` aber Renderer zeigt Inline-Preview
-- `kind in {audio}` → `mode=reference`, `imageStyle=false` → kompakter Player-Card
-- alle anderen → `mode=reference`, `imageStyle=false` → Reference-Card
+- `kind in {pdf, video}` → `mode=preview`, `imageStyle=false` → `text` but the renderer shows inline preview
+- `kind in {audio}` → `mode=reference`, `imageStyle=false` → compact player card
+- all others → `mode=reference`, `imageStyle=false` → reference card
 
-User-Overrides via `mode`/`imageStyle`-Parameter haben Vorrang.
+User overrides via the `mode`/`imageStyle` parameters take precedence.
 
-**Implementierung:** `vance-brain/.../tools/document/DocLinkTool.java`. Resolver nutzt den `DocumentService` (Datenhoheit-Konvention, kein Direct-Repository-Zugriff). Cross-Project-Lookup über `ProjectService.findInTenant(currentTenant, project)` mit Access-Check via `AccessService`. **Niemals** baut die Engine den `vance:`-URI selbst zusammen — der Tool ist die Single-Source-of-Truth für die URI-Form. Bei Schema-Änderung (z.B. neue Query-Parameter) wird genau diese Klasse angepasst.
+**Implementation:** `vance-brain/.../tools/document/DocLinkTool.java`. The resolver uses the `DocumentService` (data sovereignty convention, no direct repository access). Cross-project lookup via `ProjectService.findInTenant(currentTenant, project)` with access check via `AccessService`. The engine **never** assembles the `vance:` URI itself — the tool is the single source of truth for the URI form. On a schema change (e.g. new query parameters) exactly this class is adapted.
 
-**Hinweis:** Documents, die von anderen Tools erzeugt werden (`document_create`, `document_save`, `image_generate`, …), geben in ihrer Tool-Response neben dem `path` auch direkt das fertige `markdownLink`-Feld zurück — gleiche Logik wie `doc_link`, nur dass kein zweiter Tool-Call nötig ist. Das LLM kopiert den Link-String aus dem Tool-Result direkt in seine Antwort.
+**Note:** documents created by other tools (`document_create`, `document_save`, `image_generate`, …) return in their tool response next to the `path` also directly the finished `markdownLink` field — the same logic as `doc_link`, only that no second tool call is needed. The LLM copies the link string from the tool result directly into its answer.
 
-### 10.2 Recipe-Prompt-Snippet — immer im `promptPrefix`
+### 10.2 Recipe prompt snippet — always in the `promptPrefix`
 
-Jedes Engine-Recipe (`eddie.yaml`, `arthur.yaml`, `ford.yaml`, `marvin.yaml`, `vogon.yaml`, `slartibartfast.yaml`) trägt die folgende Sektion fest im `promptPrefix`. Sie ist Engine-übergreifend identisch — Single-Source-of-Truth via YAML-Anchor:
+Every engine recipe (`eddie.yaml`, `arthur.yaml`, `ford.yaml`, `marvin.yaml`, `vogon.yaml`, `slartibartfast.yaml`) carries the following section firmly in the `promptPrefix`. It is identical across engines — single source of truth via YAML anchor:
 
 ```markdown
 ## Rich Content & Document Links
@@ -478,39 +476,39 @@ Channel choice:
 - Long content (>500 lines), binary outputs (image/pdf), or content the user asks to save → save as Document, then embed the returned link.
 ```
 
-Token-Kosten: ~220 Tokens pro Turn — vertretbar für ein zentrales Feature. Mit Prompt-Caching (siehe `prompt-caching.md`) ist die Sektion praktisch gratis nach dem ersten Turn pro Session.
+Token cost: ~220 tokens per turn — acceptable for a central feature. With prompt caching (see `prompt-caching.md`) the section is practically free after the first turn per session.
 
-**Detail-Manual** unter `_vance/manuals/inline-and-embedded.md` (bundled per Default-Project-Kit, siehe `project-kits-catalog.md`): enthält die volle Format-Matrix, alle Edge-Cases (Cross-Project-URI, Fragment-Anker, Versionierung), Beispiele pro Kind. Wenn das LLM eine Sonderform braucht (selten), kann es das Manual via `document_read` aufrufen — einmaliger Round-trip, danach im Conversation-Memory.
+**Detail manual** under `_vance/manuals/inline-and-embedded.md` (bundled per default project kit, see `project-kits-catalog.md`): contains the full format matrix, all edge cases (cross-project URI, fragment anchor, versioning), examples per kind. If the LLM needs a special form (rare), it can call the manual via `document_read` — a one-time round trip, afterwards in the conversation memory.
 
-**Skill-Mechanismus ist hier explizit falsch.** Skills sind für Capability-Activation („mach X, wenn der User Y verlangt"). Rich-Content-Output ist eine Always-On-Output-Konvention — Persona-Layer, nicht Skill-Layer. Skill-Description-Matching ist heuristisch; ein Always-On-Feature darf nicht durchrutschen.
+**The skill mechanism is explicitly wrong here.** Skills are for capability activation ("do X when the user demands Y"). Rich content output is an always-on output convention — persona layer, not skill layer. Skill description matching is heuristic; an always-on feature must not slip through.
 
-### 10.3 Voice-Output — `MarkdownToSpeech`-Strip
+### 10.3 Voice output — `MarkdownToSpeech` strip
 
-Engines erzeugen Markdown einheitlich. Voice-Clients (Mobile-Voice, Foot-mit-TTS, später Web-Voice-Mode) strippen Markdown **client-seitig** vor dem TTS-Synth via `vance-shared/voice/MarkdownToSpeech.java`. Damit bleibt der Engine-Output uniform; nur die Client-Render-Pipeline unterscheidet sich.
+Engines produce markdown uniformly. Voice clients (mobile voice, Foot with TTS, later web voice mode) strip markdown **client-side** before the TTS synth via `vance-shared/voice/MarkdownToSpeech.java`. Thereby the engine output stays uniform; only the client render pipeline differs.
 
-**Strip-Regeln v1:**
+**Strip rules v1:**
 
-| Markdown-Konstrukt | Voice-Repräsentation |
+| Markdown construct | Voice representation |
 |--------------------|---------------------|
-| `text` | `text` (URL fällt weg, Link-Text wird gesprochen) |
-| `![alt](url)` | `alt` (Alt-Text als Beschreibung) |
-| `text` mit leerem `text` | „Link zu `<host>`" (host aus URL extrahiert) |
-| ` ```<kind>\n…\n``` ` | „(Code-Block mit N Zeilen)" — Body wird **nicht** vorgelesen |
-| Headers (`#`/`##`/…) | Plain-Text + Punkt am Satzende (TTS-Pause-Hint) |
-| Bullet-List (`- ` / `* `) | „Erstens: …; Zweitens: …; …" |
-| Numbered-List (`1. ` etc.) | „Eins: …; Zwei: …; …" |
-| Bold/Italic (`**…**`, `_…_`, `__…__`) | Marker entfernt, Text bleibt |
-| Inline-Code (`` `…` ``) | Text ohne Markierung |
-| Horizontal-Rule (`---`, `***`) | Pause-Token (zwei Punkte für TTS) |
-| Tabellen (Pipe-Syntax) | „(Tabelle mit X Zeilen, Y Spalten)" — Inhalt wird nicht vorgelesen |
-| Inline-Math (`$...$`, `\(...\)`) | LaTeX-Quelltext wird als Plain-Text vorgelesen (z.B. „backslash frac k over 2 hoch 2n") |
-| Block-Math (`$$...$$`, `\[...\]`) | LaTeX-Quelltext wird als Plain-Text vorgelesen, mit Pause-Token (zwei Punkte) davor und danach |
-| HTML-Tags (`<br>`, `<span>`, …) | gestrippt |
-| Footnote-Refs (`[^1]`) | gestrippt |
+| `text` | `text` (URL drops out, link text is spoken) |
+| `![alt](url)` | `alt` (alt text as description) |
+| `text` with empty `text` | "Link to `<host>`" (host extracted from URL) |
+| ` ```<kind>\n…\n``` ` | "(code block with N lines)" — the body is **not** read aloud |
+| Headers (`#`/`##`/…) | Plain text + period at the end of the sentence (TTS pause hint) |
+| Bullet list (`- ` / `* `) | "First: …; second: …; …" |
+| Numbered list (`1. ` etc.) | "One: …; two: …; …" |
+| Bold/italic (`**…**`, `_…_`, `__…__`) | Marker removed, text stays |
+| Inline code (`` `…` ``) | Text without marking |
+| Horizontal rule (`---`, `***`) | Pause token (two periods for TTS) |
+| Tables (pipe syntax) | "(table with X rows, Y columns)" — content is not read aloud |
+| Inline math (`$...$`, `\(...\)`) | LaTeX source is read aloud as plain text (e.g. "backslash frac k over 2 to the power 2n") |
+| Block math (`$$...$$`, `\[...\]`) | LaTeX source is read aloud as plain text, with pause token (two periods) before and after |
+| HTML tags (`<br>`, `<span>`, …) | stripped |
+| Footnote refs (`[^1]`) | stripped |
 
-**Wo der Strip sitzt:** Client-seitig in der TTS-Pipeline. Server sendet rohes Markdown über WebSocket. Voice-Client (Mobile-Voice-Layer, Foot-TTS-Subscriber) ruft `MarkdownToSpeech.strip(message)` und gibt das Ergebnis an den System-TTS (iOS/Android Speech-Synthesis, oder Cloud-TTS wenn konfiguriert).
+**Where the strip sits:** client-side in the TTS pipeline. The server sends raw markdown via WebSocket. The voice client (mobile voice layer, Foot TTS subscriber) calls `MarkdownToSpeech.strip(message)` and passes the result to the system TTS (iOS/Android speech synthesis, or cloud TTS if configured).
 
-**Java-Spec-Stub:**
+**Java spec stub:**
 ```java
 package de.mhus.vance.shared.voice;
 
@@ -520,114 +518,114 @@ public final class MarkdownToSpeech {
 }
 ```
 
-Liegt in `vance-shared`, weil sowohl Java-Foot (TTS-Subscriber-Mode) als auch perspektivisch ein Brain-Side-Push (z.B. Notification-TTS) es nutzen. Mobile (TypeScript) bekommt eine port-gleiche `markdownToSpeech.ts` in `@vance/shared/voice/` — Test-Suite mit gleichen Golden-Inputs (siehe `web-ui.md`).
+Lies in `vance-shared`, because both Java Foot (TTS subscriber mode) and prospectively a brain-side push (e.g. notification TTS) use it. Mobile (TypeScript) gets a port-identical `markdownToSpeech.ts` in `@vance/shared/voice/` — test suite with the same golden inputs (see `web-ui.md`).
 
-**Eddie-Recipe-Note:** Eddie nutzt **dieselbe** Rich-Content-Section wie alle anderen Engines (§10.2). Es gibt **keinen** Voice-Spezial-Recipe. Eddie darf Markdown-Links und Inline-Fences ausgeben; die Strip-Pipeline normalisiert das pro Client. Das hält das Engine-Output uniform und vermeidet Recipe-Bifurkation („Voice-Eddie" vs. „Text-Eddie") — Output-Channel wird vom Client gewählt, nicht vom LLM.
+**Eddie recipe note:** Eddie uses the **same** rich content section as all other engines (§10.2). There is **no** special voice recipe. Eddie may emit markdown links and inline fences; the strip pipeline normalizes that per client. That keeps the engine output uniform and avoids recipe bifurcation ("voice Eddie" vs. "text Eddie") — the output channel is chosen by the client, not by the LLM.
 
-**Test-Surface:** `MarkdownToSpeechTest` in `vance-shared/src/test/...` mit Golden-Files pro Regel — typische Engine-Output-Samples (mit Embed-Link, mit Mindmap-Fence, mit gemischter Bullet-/Header-Struktur) plus die erwartete Voice-Form. Sprach-Locale ist in v1 hardcoded `de` für Connector-Worte („Erstens", „Eins", „Tabelle mit") — späterer i18n-Pass macht das pro Tenant-Locale konfigurierbar.
+**Test surface:** `MarkdownToSpeechTest` in `vance-shared/src/test/...` with golden files per rule — typical engine output samples (with embed link, with mindmap fence, with mixed bullet/header structure) plus the expected voice form. The language locale is in v1 hard-coded `de` for the connector words ("Erstens", "Eins", "Tabelle mit") — a later i18n pass makes that configurable per tenant locale.
 
-**Was v1 nicht macht:**
-- Sentence-Boundary-Smoothing (SSML-Pause-Markup) — überlassen wir der jeweiligen TTS-Engine.
-- Inline-Code-Vorlesen mit phonetischer Aussprache (z.B. „underscore" statt `_`) — Symbolik klingt in TTS uneinheitlich, lieber strippen.
-- Sprach-Wechsel innerhalb eines Outputs (Code-Auf-Englisch, Prosa-Auf-Deutsch) — der Strip nimmt alles als eine Locale.
+**What v1 does not do:**
+- Sentence boundary smoothing (SSML pause markup) — we leave that to the respective TTS engine.
+- Reading inline code with phonetic pronunciation (e.g. "underscore" instead of `_`) — symbolism sounds inconsistent in TTS, better to strip.
+- Language switch within an output (code in English, prose in German) — the strip takes everything as one locale.
 
-### 10.4 External Link Previews — OpenGraph-Karten für https-Links
+### 10.4 External link previews — OpenGraph cards for https links
 
-Jeder externe `https://`-Link, den der LLM in einer Chat-Reply hinterlässt (web_search-Treffer, User-genannte Quellen, image_search-Source-Pages), bekommt im Web-UI eine Slack-/Telegram-Stil-Vorschaukarte mit `og:title`, `og:description`, `og:image`, `og:site_name`. Der Inline-Link bleibt anklickbarer Text — die Karte erscheint **unter** dem Paragraph als zusätzlicher Kontext.
+Every external `https://` link that the LLM leaves in a chat reply (web_search hit, user-named sources, image_search source pages) gets in the web UI a Slack/Telegram-style preview card with `og:title`, `og:description`, `og:image`, `og:site_name`. The inline link stays clickable text — the card appears **below** the paragraph as additional context.
 
-**Warum nicht pure-Frontend?** Browser-Fetch auf fremde Domains scheitert an CORS — die meisten Sites setzen `Access-Control-Allow-Origin: *` nicht. Slack/Discord/Telegram haben deshalb alle einen Server-Proxy. Vancetope auch: ein dünner `LinkPreviewService` im Brain holt OG-Tags einmal, cached sie tenant-agnostisch in `link_preview_cache` (Mongo, TTL-Index), und antwortet allen Clients via REST-Endpoint.
+**Why not pure frontend?** Browser fetch to foreign domains fails because of CORS — most sites do not set `Access-Control-Allow-Origin: *`. Slack/Discord/Telegram therefore all have a server proxy. Vancetope too: a thin `LinkPreviewService` in the brain fetches OG tags once, caches them tenant-agnostically in `link_preview_cache` (Mongo, TTL index), and answers all clients via a REST endpoint.
 
-**Architektur:**
+**Architecture:**
 
-| Schicht | Komponente | Aufgabe |
+| Layer | Component | Task |
 |---|---|---|
-| Brain | `LinkPreviewController` → `GET /brain/{tenant}/link-preview?url=<...>` | JWT-gated CORS-Bypass. Antwortet immer 200 — `ok=false` für tote/unzugängliche Links |
-| Brain | `LinkPreviewService` | Fetch (Browser-UA, follow redirects, max 256 KiB body), Jsoup-Parse, OG/Twitter/HTML-Fallbacks, Cache |
-| Brain | `LinkPreviewCacheDocument` | Mongo TTL-Index. OK 7 Tage, Failures 60 Min. Tenant-agnostisch |
-| Frontend | `@vance/shared/rest/linkPreview.ts` | Wrapping um den REST-Endpoint, in-flight-Dedup, Tab-scoped LRU (50 Einträge) |
-| Frontend | `LinkCard.vue` | Karte mit Bild + Titel + Site-Name. IntersectionObserver: fetcht erst beim Scroll-in-View |
-| Frontend | `MarkdownView.vue` | Findet pro Paragraph bis zu **drei** externe https-Links, hängt jeweils `LinkCard` als VNode unter den Paragraph |
+| Brain | `LinkPreviewController` → `GET /brain/{tenant}/link-preview?url=<...>` | JWT-gated CORS bypass. Always answers 200 — `ok=false` for dead/inaccessible links |
+| Brain | `LinkPreviewService` | Fetch (browser UA, follow redirects, max 256 KiB body), Jsoup parse, OG/Twitter/HTML fallbacks, cache |
+| Brain | `LinkPreviewCacheDocument` | Mongo TTL index. OK 7 days, failures 60 min. Tenant-agnostic |
+| Frontend | `@vance/shared/rest/linkPreview.ts` | Wrapper around the REST endpoint, in-flight dedup, tab-scoped LRU (50 entries) |
+| Frontend | `LinkCard.vue` | Card with image + title + site name. IntersectionObserver: fetches only on scroll-into-view |
+| Frontend | `MarkdownView.vue` | Finds up to **three** external https links per paragraph, hangs a `LinkCard` as a VNode under the paragraph for each |
 
-**OG-Tag-Resolution-Cascade** (jeder Wert nimmt erstes non-blank):
+**OG tag resolution cascade** (each value takes the first non-blank):
 - `title`: `og:title` → `twitter:title` → `<title>`
 - `description`: `og:description` → `twitter:description` → `meta[name=description]`
-- `image`: `og:image` → `twitter:image` (relative URLs werden gegen die finale Page-URL aufgelöst)
-- `siteName`: `og:site_name` → Hostname-Fallback
+- `image`: `og:image` → `twitter:image` (relative URLs are resolved against the final page URL)
+- `siteName`: `og:site_name` → hostname fallback
 - `type`: `og:type` (lowercased)
 
-**Non-HTML-Responses:** PDFs, Bilder, Videos etc. haben keine OG-Tags, sind aber legitime Links. Der Service liefert dann eine Minimalkarte mit Filename-aus-Pfad + Hostname + Content-Type-abgeleitetem `type` (`pdf`, `image`, `video`, `audio`, `binary`). UX-Output: „Q1-Report.pdf • example.com".
+**Non-HTML responses:** PDFs, images, videos etc. have no OG tags, but are legitimate links. The service then delivers a minimal card with filename from path + hostname + content-type-derived `type` (`pdf`, `image`, `video`, `audio`, `binary`). UX output: "Q1-Report.pdf • example.com".
 
-**Failure-UX:** Wenn der Proxy die URL nicht erreichen kann (4xx/5xx/Timeout/`no_metadata`-Verdict): die Karte zeigt eine gedämpfte „Preview unavailable" mit Hostname. So **sieht der User**, dass der Link tot ist — Phase B's Output-Validator fällt damit als Nebeneffekt mit ab.
+**Failure UX:** if the proxy cannot reach the URL (4xx/5xx/timeout/`no_metadata` verdict): the card shows a muted "Preview unavailable" with hostname. This way **the user sees** that the link is dead — phase B's output validator drops out as a side effect.
 
-**Was wird ausgenommen** (keine Karte):
-- `vance:`-URIs → eigenes Embedded-Rendering (§3)
-- `mailto:`, `tel:`, `#anchor`, andere Nicht-http-Schemes
-- Bildlinks (`![alt](url)`) — Bild rendert selbst, Karte wäre redundant
-- Same-origin-Links (ggf. später, v1: alle externen)
+**What is excluded** (no card):
+- `vance:` URIs → own embedded rendering (§3)
+- `mailto:`, `tel:`, `#anchor`, other non-http schemes
+- Image links (`![alt](url)`) — the image renders itself, a card would be redundant
+- Same-origin links (possibly later, v1: all external)
 
-**Tuning** (alle via `_vance` / Project / Process Cascade):
-- `web.linkPreview.timeoutMs` — Default 4000
-- `web.linkPreview.cacheTtlOkHours` — Default 168 (7 Tage)
-- `web.linkPreview.cacheTtlFailMinutes` — Default 60
-- `web.linkPreview.maxBodyBytes` — Default 262144 (256 KiB)
+**Tuning** (all via `_vance` / project / process cascade):
+- `web.linkPreview.timeoutMs` — default 4000
+- `web.linkPreview.cacheTtlOkHours` — default 168 (7 days)
+- `web.linkPreview.cacheTtlFailMinutes` — default 60
+- `web.linkPreview.maxBodyBytes` — default 262144 (256 KiB)
 
-**Was v1 nicht macht:**
-- Pro-User-Setting zum Abschalten der Cards — kommt später als `webui.chat.linkPreview.enabled`
-- Foot-CLI rendert keine Cards (plain Markdown bleibt foot's Konvention)
-- Mobile-Client: noch keine RN-Card-Komponente (`@vance/shared/rest/linkPreview.ts` ist plattform-neutral, also auch dort nutzbar wenn die Komponente kommt)
-- Cross-Origin-Avatare des `og:image`: keine Proxy-Resolution — wird direkt vom Client gefetcht (Bilder haben in der Regel `Access-Control-Allow-Origin: *`)
+**What v1 does not do:**
+- Per-user setting to switch off the cards — comes later as `webui.chat.linkPreview.enabled`
+- Foot CLI renders no cards (plain markdown remains Foot's convention)
+- Mobile client: no RN card component yet (`@vance/shared/rest/linkPreview.ts` is platform-neutral, so usable there too when the component comes)
+- Cross-origin avatars of the `og:image`: no proxy resolution — fetched directly by the client (images usually have `Access-Control-Allow-Origin: *`)
 
 ---
 
-## 11. Web-UI Implementation
+## 11. Web UI implementation
 
-Konkrete Umsetzung in `packages/vance-face/`. Die abstrakten Adapter aus §4 hängen an Vue-Komponenten und einer Compile-Time-Registry. Keine Plugin-Mechanik, kein dynamisches Discovery: ein neuer Kind = neue View + Registry-Entry + `mvn install`.
+Concrete implementation in `packages/vance-face/`. The abstract adapters from §4 hang on Vue components and a compile-time registry. No plugin mechanics, no dynamic discovery: a new kind = new view + registry entry + `mvn install`.
 
-### 11.1 Bestand
+### 11.1 Existing inventory
 
-Existierende Document-Views in `packages/vance-face/src/document/`:
+Existing document views in `packages/vance-face/src/document/`:
 
-| Datei | Kind | Codec |
+| File | Kind | Codec |
 |-------|------|-------|
 | `ListView.vue` | `list` | `listItemsCodec.ts` |
 | `TreeView.vue` | `tree` | `treeItemsCodec.ts` |
-| `MindmapView.vue` | `mindmap` | `mindmapAdapter.ts` (nutzt `treeItemsCodec` als Datenbasis) |
+| `MindmapView.vue` | `mindmap` | `mindmapAdapter.ts` (uses `treeItemsCodec` as data base) |
 | `RecordsView.vue` | `records` | `recordsCodec.ts` |
 | `GraphView.vue` | `graph` | `graphCodec.ts` |
 | `SheetView.vue` | `sheet` | `sheetCodec.ts` |
 
-`DocumentApp.vue` kennt heute Kind-Dispatch über expliziten Switch (`sel.kind === 'list'` etc.). Chat-`MessageBubble.vue` rendert aktuell nur `<MarkdownView>` — Fenced-Blocks erscheinen als generisches `<pre><code>`, `vance:`-Links als blanker Markdown-Link. Beides wird im Zuge dieser Spec angehoben.
+`DocumentApp.vue` today knows kind dispatch via an explicit switch (`sel.kind === 'list'` etc.). Chat `MessageBubble.vue` currently renders only `<MarkdownView>` — fenced blocks appear as a generic `<pre><code>`, `vance:` links as a bare markdown link. Both are lifted in the course of this spec.
 
-### 11.2 Mode-Prop auf bestehenden Views
+### 11.2 Mode prop on existing views
 
-Jede der sechs Views bekommt einen Prop:
+Each of the six views gets a prop:
 
 ```ts
 mode: 'editor' | 'inline' | 'embedded'
 ```
 
-- `'editor'` (heutiges Verhalten): Full-Page, Edit-Controls, Tab-Bar, Edit-State-Management.
-- `'inline'`: kompakter Read-Only-Render. Content kommt als `content: string` (Fence-Body), wird durch den existierenden Codec geparst.
-- `'embedded'`: kompakter Read-Only-Render. Content kommt als `document: DocumentDto` (aus REST-Load).
+- `'editor'` (today's behavior): full page, edit controls, tab bar, edit state management.
+- `'inline'`: compact read-only render. Content comes as `content: string` (fence body), parsed by the existing codec.
+- `'embedded'`: compact read-only render. Content comes as `document: DocumentDto` (from REST load).
 
-Eine Codec-Logik, eine View-Komponente, drei Verwendungs-Modi. **Kein** parallel-Stack `InlineMindmap` vs `EmbeddedMindmap` vs `MindmapView` — der `mode`-Prop schaltet Layout und Toolbar. Edit-Pfade bleiben aktiv nur in `'editor'`.
+One codec logic, one view component, three usage modes. **No** parallel stack `InlineMindmap` vs `EmbeddedMindmap` vs `MindmapView` — the `mode` prop switches layout and toolbar. Edit paths stay active only in `'editor'`.
 
-### 11.3 Neue Views für Binär-Kinds
+### 11.3 New views for binary kinds
 
-Neu in `packages/vance-face/src/document/`:
+New in `packages/vance-face/src/document/`:
 
-| Datei | Kind | Library |
+| File | Kind | Library |
 |-------|------|---------|
-| `PdfView.vue` | `pdf` | `pdfjs-dist` (in `web-ui.md` Tech-Stack erwähnt) |
-| `ImageView.vue` | `image` | nativ `<img>` + Lightbox-Toggle |
+| `PdfView.vue` | `pdf` | `pdfjs-dist` (mentioned in `web-ui.md` tech stack) |
+| `ImageView.vue` | `image` | native `<img>` + lightbox toggle |
 | `AudioView.vue` | `audio` | HTML5 `<audio>` |
 | `VideoView.vue` | `video` | HTML5 `<video>` |
 
-Binär-Kinds haben **kein** `'inline'`-Mode (siehe §8). Mit `mode='editor'` rendern sie im Document-Editor als Full-Player; mit `mode='embedded'` als kompakter Inline-Player im Chat.
+Binary kinds have **no** `'inline'` mode (see §8). With `mode='editor'` they render in the document editor as a full player; with `mode='embedded'` as a compact inline player in the chat.
 
 ### 11.4 Registry
 
-Neue Datei `packages/vance-face/src/kindRenderers/registry.ts`. Sie enthält **nur Vancetope-spezifische Kinds** — gewöhnliche Code-/Daten-Sprachen (` ```java`, ` ```json`, ` ```yaml`, …) fallen bewusst auf das Standard-Markdown-`<pre><code class="language-…">`-Rendering, damit eine kaputte LLM-Antwort die ihre Action-JSON in ` ```json` wickelt nicht zu einem fetten Canvas wird.
+New file `packages/vance-face/src/kindRenderers/registry.ts`. It contains **only Vancetope-specific kinds** — ordinary code/data languages (` ```java`, ` ```json`, ` ```yaml`, …) deliberately fall back to the standard markdown `<pre><code class="language-…">` rendering, so that a broken LLM answer that wraps its action JSON in ` ```json` does not become a fat canvas.
 
 ```ts
 import { defineAsyncComponent, type Component } from 'vue'
@@ -685,19 +683,19 @@ export function resolveRenderer(
 }
 ```
 
-`defineAsyncComponent` für jeden Eintrag → Initial-Bundle bleibt schlank. Pdfjs (~1.5 MB) lädt erst, wenn ein PDF im Chat oder Document-Editor zum ersten Mal auftaucht.
+`defineAsyncComponent` for every entry → the initial bundle stays lean. Pdfjs (~1.5 MB) loads only when a PDF appears in the chat or document editor for the first time.
 
-**`CodeView` existiert als Komponente** in `document/CodeView.vue`, ist aber **nicht in der Registry** registriert. Sie steht für später bereit, falls Syntax-highlighting-im-Chat doch Wert hat; bis dahin reicht das Standard-Markdown-Code-Rendering.
+**`CodeView` exists as a component** in `document/CodeView.vue`, but is **not registered in the registry**. It stands ready for later, in case syntax highlighting in the chat is worth it after all; until then the standard markdown code rendering suffices.
 
-### 11.5 `<CodeView>` — verfügbar, aktuell nicht registriert
+### 11.5 `<CodeView>` — available, currently not registered
 
-`<CodeView>` existiert als dünner Wrapper um `<CodeEditor :read-only="true">` mit Kind→Mime-Mapping (`java → text/x-java`, `python → text/x-python`, `json → application/json`, `yaml → application/yaml` etc.). `<CodeEditor>` hat einen `readOnly`-Prop (unabhängig vom `disabled`-Prop, ohne Dimming).
+`<CodeView>` exists as a thin wrapper around `<CodeEditor :read-only="true">` with kind→mime mapping (`java → text/x-java`, `python → text/x-python`, `json → application/json`, `yaml → application/yaml` etc.). `<CodeEditor>` has a `readOnly` prop (independent of the `disabled` prop, without dimming).
 
-**In der Registry ist sie aktuell nicht eingetragen**, weil das Fenced-Code-Block-Rendering (`<pre><code class="language-…">`) für Chat-Inline-Snippets visuell passender ist als ein voller CodeMirror-Canvas. Wer's umschwenken will, fügt einen Eintrag in `kindRegistry` mit `CodeView` als `inline`/`embedded`-Adapter pro Sprache hinzu — kein weiterer Code-Change nötig.
+**It is currently not entered in the registry**, because the fenced code block rendering (`<pre><code class="language-…">`) is visually more fitting for chat inline snippets than a full CodeMirror canvas. Whoever wants to switch adds an entry in `kindRegistry` with `CodeView` as `inline`/`embedded` adapter per language — no further code change needed.
 
-### 11.6 `<KindBox>` und Channel-Wrapper
+### 11.6 `<KindBox>` and channel wrappers
 
-Neue Komponente `packages/vance-face/src/components/KindBox.vue` als gemeinsames Frame:
+New component `packages/vance-face/src/components/KindBox.vue` as a common frame:
 
 ```vue
 <template>
@@ -717,27 +715,27 @@ Neue Komponente `packages/vance-face/src/components/KindBox.vue` als gemeinsames
 </template>
 ```
 
-Dazu zwei Wrapper, die die Channel-Defaults setzen und das Rendering aus der Registry holen:
+Plus two wrappers that set the channel defaults and fetch the rendering from the registry:
 
-- `<InlineKindBox kind="..." :content="..." :meta="...">` — Header-Actions: **Download**, **Raw** (toggle), Sekundär-Menü: Copy, Save as Document.
-- `<EmbeddedKindBox kind="..." :ref="...">` — Header-Actions: **Copy**, **Open**, Sekundär-Menü: Download.
+- `<InlineKindBox kind="..." :content="..." :meta="...">` — header actions: **Download**, **Raw** (toggle), secondary menu: Copy, Save as Document.
+- `<EmbeddedKindBox kind="..." :ref="...">` — header actions: **Copy**, **Open**, secondary menu: Download.
 
-`<InlineKindBox>` rendert intern den Registry-`inline`-Renderer in `mode='inline'`. Bei Raw-Toggle ersetzt es den Body-Slot durch `<CodeEditor :read-only :mime-type>` mit dem Fence-Body als Source. Toggle-State persistiert pro Block-Position in `useChatViewState()` (oder einem leichtgewichtigen `ref` im umschließenden MessageBubble).
+`<InlineKindBox>` internally renders the registry `inline` renderer in `mode='inline'`. On the raw toggle it replaces the body slot with `<CodeEditor :read-only :mime-type>` with the fence body as source. Toggle state persists per block position in `useChatViewState()` (or a lightweight `ref` in the enclosing MessageBubble).
 
-`<EmbeddedKindBox>` löst die `EmbedRef` über den Document-Cache (§11.8) auf, rendert dann den Registry-`embedded`-Renderer in `mode='embedded'`. Während des Loads zeigt es einen Skeleton-Frame in passender Höhe.
+`<EmbeddedKindBox>` resolves the `EmbedRef` via the document cache (§11.8), then renders the registry `embedded` renderer in `mode='embedded'`. During the load it shows a skeleton frame of fitting height.
 
-Action-Implementierungen:
+Action implementations:
 
-- **Download (Inline):** `Blob`-Erzeugung aus `content`, `URL.createObjectURL`, programmatischer Klick. Filename `<kind>-<yyyymmddhhmm>.<ext>` mit Extension-Map (`mindmap → md`, `table → md`, `json → json`, `yaml → yaml`, Fallback `txt`).
-- **Raw (Inline):** Body-Slot-Switch zwischen Renderer und `<CodeEditor :read-only :mime-type>`.
-- **Copy (Embedded):** Bei Text-Kinds Document-Source-String (YAML/JSON/Markdown-Form) in die Zwischenablage. Bei Binär-Kinds: Filename + `vance:`-URI in Clipboard (echtes Binär-Copy via Browser-API unzuverlässig).
-- **Open (Embedded):** `window.open('/document/' + projectId + '/' + path, '_blank')` (bzw. Router-Navigate, je nach MPA-Strategie).
-- **Download (Embedded, sekundär):** Document-REST-API `GET /brain/{tenant}/documents/<path>/raw` als Blob, gleicher Trigger-Klick wie Inline.
-- **Save as Document (Inline, sekundär):** Promote-Pfad §9 — Modal mit Name-Input, dann `POST /brain/{tenant}/documents`, dann lokal Block ersetzen.
+- **Download (inline):** `Blob` creation from `content`, `URL.createObjectURL`, programmatic click. Filename `<kind>-<yyyymmddhhmm>.<ext>` with extension map (`mindmap → md`, `table → md`, `json → json`, `yaml → yaml`, fallback `txt`).
+- **Raw (inline):** body slot switch between renderer and `<CodeEditor :read-only :mime-type>`.
+- **Copy (embedded):** for text kinds the document source string (YAML/JSON/markdown form) to the clipboard. For binary kinds: filename + `vance:` URI into the clipboard (real binary copy via browser API unreliable).
+- **Open (embedded):** `window.open('/document/' + projectId + '/' + path, '_blank')` (or router navigate, depending on MPA strategy).
+- **Download (embedded, secondary):** document REST API `GET /brain/{tenant}/documents/<path>/raw` as blob, the same trigger click as inline.
+- **Save as Document (inline, secondary):** promote path §9 — modal with name input, then `POST /brain/{tenant}/documents`, then replace the block locally.
 
 ### 11.7 Hook in `<MarkdownView>`
 
-`<MarkdownView>` wird von rein-`v-html` (marked + DOMPurify) auf einen **Token-Walker** umgestellt:
+`<MarkdownView>` is switched from pure `v-html` (marked + DOMPurify) to a **token walker**:
 
 ```ts
 const tokens = marked.lexer(source)
@@ -748,7 +746,7 @@ return tokens.map(token => {
     if (r?.inline) {
       return h(InlineKindBox, { kind, content: token.text, meta })
     }
-    // Unbekannter Kind / kein Inline-Adapter → Standard-<pre><code>
+    // Unknown kind / no inline adapter → standard <pre><code>
   }
   if (token.type === 'link' && token.href.startsWith('vance:')) {
     const ref = parseVanceUri(token.href, { text: token.text, imageStyle: false })
@@ -758,12 +756,12 @@ return tokens.map(token => {
     const ref = parseVanceUri(token.href, { text: token.text, imageStyle: true })
     return h(EmbeddedKindBox, { kind: ref.kindHint ?? 'image', ref })
   }
-  // Alle anderen Tokens: einzeln durch marked.parser([token]) + DOMPurify → v-html
+  // All other tokens: individually through marked.parser([token]) + DOMPurify → v-html
   return h('div', { innerHTML: DOMPurify.sanitize(marked.parser([token])) })
 })
 ```
 
-`parseFenceLang(lang)` zerlegt `mindmap theme=dark,direction=right` in `{ kind: 'mindmap', meta: { theme: 'dark', direction: 'right' } }`. Format v1: erstes Token = Kind, danach optional Whitespace und kommasepariertes `key=value`. Unbekannte Meta-Keys werden vom Renderer ignoriert.
+`parseFenceLang(lang)` splits `mindmap theme=dark,direction=right` into `{ kind: 'mindmap', meta: { theme: 'dark', direction: 'right' } }`. Format v1: first token = kind, afterwards optional whitespace and comma-separated `key=value`. Unknown meta keys are ignored by the renderer.
 
 ```ts
 function parseFenceLang(lang: string): { kind: string; meta: FenceMeta } {
@@ -779,7 +777,7 @@ function parseFenceLang(lang: string): { kind: string; meta: FenceMeta } {
 }
 ```
 
-`parseVanceUri(href, opts)` baut die `EmbedRef` (§4) aus dem URI:
+`parseVanceUri(href, opts)` builds the `EmbedRef` (§4) from the URI:
 
 ```ts
 function parseVanceUri(href: string, opts: { text: string; imageStyle: boolean }): EmbedRef {
@@ -794,19 +792,19 @@ function parseVanceUri(href: string, opts: { text: string; imageStyle: boolean }
 }
 ```
 
-### 11.7.1 Math-Rendering (KaTeX)
+### 11.7.1 Math rendering (KaTeX)
 
-LLM-Antworten enthalten regelmäßig mathematische Formeln in LaTeX-Notation. Diese werden im Web-UI via **KaTeX** gerendert — nicht als Fenced-Block-Kind, sondern als **marked-Extension** direkt im Markdown-Parser. Math ist kein `kind` im Sinne der Registry (§11.4), sondern eine Markdown-Erweiterung, die im normalen Prosa-Fluss erkannt wird.
+LLM answers regularly contain mathematical formulas in LaTeX notation. These are rendered in the web UI via **KaTeX** — not as a fenced block kind, but as a **marked extension** directly in the markdown parser. Math is no `kind` in the sense of the registry (§11.4), but a markdown extension that is recognized in the normal prose flow.
 
-**Warum als marked-Extension und nicht als Kind?** Formeln sind inline-Fluss-Content, keine eigenständigen Artefakte. Sie haben keinen Fence-Body, keinen Document-Store-Pfad, keine Action-Buttons. Eine marked-Extension erzeugt einen eigenen Token-Typ, der vom Token-Walker (§11.7) transparent durchgereicht wird — der Walker braucht keinen speziellen Math-Branch.
+**Why as a marked extension and not as a kind?** Formulas are inline-flow content, no standalone artifacts. They have no fence body, no document store path, no action buttons. A marked extension creates a token type of its own, which the token walker (§11.7) passes through transparently — the walker needs no special math branch.
 
-**Implementierung in `MarkdownView.vue`:**
+**Implementation in `MarkdownView.vue`:**
 
 ```ts
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 
-// marked-Extension: zwei Tokenizer/Renderer-Paare
+// marked extension: two tokenizer/renderer pairs
 marked.use({ extensions: 
   {
     name: 'mathBlock',     // display math (block-level)
@@ -823,12 +821,12 @@ marked.use({ extensions:
   {
     name: 'mathInline',    // inline math
     level: 'inline',
-    start(src) { return src.search(/\$|\\\(/) },  // für Inline-Backtracking
+    start(src) { return src.search(/\$|\\\(/) },  // for inline backtracking
     tokenizer(src) {
       const m = /^\$([^\n$][^\n$]*?)\$|^\\\(([\s\S]+?)\\\)/.exec(src)
       if (!m) return
       const math = (m[1] ?? m[2] ?? '').trim()
-      // Schutz gegen Währungsangaben: $ 5, $ , etc.
+      // Protection against currency amounts: $ 5, $ , etc.
       if (/^\s|\s$/.test(m[1] ?? '')) return
       return { type: 'mathInline', raw: m[0], math, displayMode: false }
     },
@@ -838,34 +836,34 @@ marked.use({ extensions:
 ]})
 ```
 
-**Erkannte Delimiter:**
+**Recognized delimiters:**
 
-| Token-Typ | Level | Delimiter | displayMode |
+| Token type | Level | Delimiter | displayMode |
 |---|---|---|---|
-| `mathBlock` | block | `$$...$$`, `\[...\]` | `true` (zentriert, Block) |
+| `mathBlock` | block | `$$...$$`, `\[...\]` | `true` (centered, block) |
 | `mathInline` | inline | `$...$`, `\(...\)` | `false` (inline) |
 
-**DOMPurify:** Die Sanitizer-Config muss `mathMl: true` zusätzlich zu `html: true` setzen, da KaTeX neben HTML-Spans auch MathML-Output (für Screen-Reader) erzeugt:
+**DOMPurify:** the sanitizer config must additionally set `mathMl: true` besides `html: true`, since KaTeX produces next to HTML spans also MathML output (for screen readers):
 
 ```ts
 DOMPurify.sanitize(html, { USE_PROFILES: { html: true, mathMl: true } })
 ```
 
-**KaTeX-Optionen:**
+**KaTeX options:**
 
-| Option | Wert | Begründung |
+| Option | Value | Rationale |
 |---|---|---|
-| `throwOnError` | `false` | Kaputte Formeln → roter Fehler-Span statt Render-Abbruch der gesamten Message |
-| `strict` | `'ignore'` | Toleranter Parser-Modus (wie in `TexPreview.vue`); akzeptiert nicht-strict-konforme LaTeX-Befehle |
-| `displayMode` | vom Token-Typ | `true` für Block-Formeln (zentriert), `false` für Inline |
+| `throwOnError` | `false` | Broken formulas → red error span instead of render abort of the whole message |
+| `strict` | `'ignore'` | Tolerant parser mode (as in `TexPreview.vue`); accepts non-strict-conforming LaTeX commands |
+| `displayMode` | from the token type | `true` for block formulas (centered), `false` for inline |
 
-**Foot-CLI / Plain-Text:** Math-Delimiter bleiben als Literaltext stehen. `\(...\)` und `\[...\]` sind auch ohne Renderer lesbar — der Foot zeigt die LaTeX-Quelle. Kein Strip-Schritt nötig (siehe §10.3 für Voice).
+**Foot CLI / plain text:** math delimiters stay as literal text. `\(...\)` and `\[...\]` are readable even without a renderer — Foot shows the LaTeX source. No strip step needed (see §10.3 for voice).
 
-**Abgrenzung zum TeX-Addon:** Das serverseitige `vance-addon-brain-tex` kompiliert echte `.tex`-Dateien zu PDF (via `latexmk` / tex2pdf-Webservice). Die Cortex-Komponente `TexPreview.vue` nutzt KaTeX für die Live-Vorschau beim Bearbeiten von `.tex`-Dateien. Die hier beschriebene marked-Extension ist eine **unabhängige** Integration in den allgemeinen Markdown-Renderer — sie nutzt dieselbe KaTeX-Dependency, hat aber keinen Bezug zum TeX-Addon.
+**Delimitation from the TeX add-on:** the server-side `vance-addon-brain-tex` compiles real `.tex` files to PDF (via `latexmk` / tex2pdf web service). The Cortex component `TexPreview.vue` uses KaTeX for the live preview when editing `.tex` files. The marked extension described here is an **independent** integration into the general markdown renderer — it uses the same KaTeX dependency, but has no relation to the TeX add-on.
 
-### 11.8 Document-Cache
+### 11.8 Document cache
 
-Embedded-Document-Loads gehen durch einen Pinia-Store `packages/vance-face/src/document/documentRefStore.ts`:
+Embedded document loads go through a Pinia store `packages/vance-face/src/document/documentRefStore.ts`:
 
 ```ts
 type CacheKey = `${string}::${string}` // `${projectId ?? ""}::${path}`
@@ -894,31 +892,31 @@ export const useDocumentRefStore = defineStore('documentRef', {
 })
 ```
 
-- Cache-Lebenszeit: **Session** (page-reload löscht). Kein TTL-Ablauf in v1.
-- Pending-Map verhindert N-fache parallele Loads desselben Refs (z.B. eine Mindmap, die im Chat fünfmal eingebettet ist).
-- WebSocket-Invalidation (`Document_UPDATE` → Cache-Entry droppen) bleibt v2 offen — wer Stale-Sorge hat, reloaded den Tab.
+- Cache lifetime: **session** (page reload clears). No TTL expiry in v1.
+- The pending map prevents N-fold parallel loads of the same ref (e.g. a mindmap that is embedded five times in the chat).
+- WebSocket invalidation (`Document_UPDATE` → drop the cache entry) stays open for v2 — whoever worries about staleness reloads the tab.
 
-### 11.9 Erweiterung um neuen Kind
+### 11.9 Extension by a new kind
 
-Schritte für einen neuen Kind (z.B. `kind: timeline`):
+Steps for a new kind (e.g. `kind: timeline`):
 
-1. View-Komponente `packages/vance-face/src/document/TimelineView.vue` mit `mode`-Prop schreiben.
-2. Codec `timelineCodec.ts` (wenn Parse/Serialize nötig).
-3. Registry-Eintrag in `kindRenderers/registry.ts` hinzufügen.
-4. Engine-Recipe-Snippet (§10.2) erweitern, neuen Kind in die bekannten Kinds aufnehmen.
-5. `mvn install` — fertig.
+1. Write view component `packages/vance-face/src/document/TimelineView.vue` with a `mode` prop.
+2. Codec `timelineCodec.ts` (if parse/serialize is needed).
+3. Add a registry entry in `kindRenderers/registry.ts`.
+4. Extend the engine recipe snippet (§10.2), take the new kind into the known kinds.
+5. `mvn install` — done.
 
-Keine Plugin-Registrierung, kein Hot-Reload-Discovery. Compile-Time-Map mit Type-Check und IDE-Autocomplete. Wenn das Frontend einen unbekannten Kind sieht (z.B. weil ein Engine in einem neueren Build kommt, das Frontend aber alt ist), greift §5 Fallback-Kette automatisch.
+No plugin registration, no hot reload discovery. Compile-time map with type check and IDE autocomplete. If the frontend sees an unknown kind (e.g. because an engine comes in a newer build, but the frontend is old), the §5 fallback chain applies automatically.
 
 ---
 
-## 12. Offene Punkte
+## 12. Open points
 
-- **Stale-Pfad-Robustness:** Wenn ein referenziertes Document umbenannt/verschoben wird, bricht der `vance:`-Link. Optionen: (a) optionales `?id=<documentId>`-Fallback als Move-Robust-Reference; (b) Document-Rename-Hook, der alle aktiven Links in Open Chats nachzieht (kompliziert); (c) Akzeptanz der Stale-Card mit „Document umbenannt — neuer Pfad: …" via Server-Lookup. Vorschlag v1: Option (c), additional `?id=` als Tie-Breaker erst v2.
-- **Embedded-Block mit Live-Vorschau bei großen Documents:** Soll eine 100-Seiten-PDF als embedded `mode: preview` direkt im Chat alle Seiten laden? V1: nur erste Seite (pdfjs unterstützt Page-Range). User klickt zum Vollbild.
-- **Inline-Fence-Limit:** Wir setzen kein Hard-Limit für Inline-Body-Größe, aber praktisch sollten Mindmaps > 200 Items, Tabellen > 500 Zeilen, Code > 1000 Zeilen embedded werden. Recipe-Prompt enthält eine Heuristik („wenn der Inhalt länger als ~500 Zeilen ist, save als Document und schreibe einen `vance:`-Link"). Hard-Enforce nicht v1.
-- **Fragment-Anker:** `vance:/<path>?kind=items#item-3` — Scroll-Target innerhalb eines gerenderten Documents. Reserviert für v2; Frontend ignoriert Fragments in v1.
-- **Versionsspezifische Refs:** `?version=<n>` für deterministische Verlinkung auf eine konkrete Document-Version. Erfordert Versionierung im Document-Store — eigener Spec-Punkt.
-- **Externe URLs als Embedded:** ` ```embed\nkind: pdf\nurl: https://… ` o.ä. — explizit nicht v1, externe Inhalte müssen erst via `document_import_url`-Tool in den Store importiert werden. Dann ist es ein normales Document mit `vance:`-Link.
-- **Inline-Fence mit Embedded-Mix:** Darf ein Mindmap-Inline-Body einen `vance:`-Link referenzieren (Knoten verlinkt auf Document)? Indirekt ja, über das `link:`-Feld im Knoten (siehe doc-kind-mindmap §2) — die Verlinkungs-Semantik ist Sache des jeweiligen Kinds, nicht dieser Spec.
-- **Same-URI im Mehrfach-Vorkommen:** Wenn die selbe Resource in derselben Message zweimal embedded ist (z.B. einmal Reference, einmal Preview), lädt der Resolver einmal und cached pro `<project,path>`-Schlüssel. Cache-Lebenszeit = Session.
+- **Stale path robustness:** if a referenced document is renamed/moved, the `vance:` link breaks. Options: (a) optional `?id=<documentId>` fallback as a move-robust reference; (b) document rename hook that updates all active links in open chats (complicated); (c) acceptance of the stale card with "Document renamed — new path: …" via server lookup. Proposal v1: option (c), additional `?id=` as tie-breaker only v2.
+- **Embedded block with live preview for large documents:** should a 100-page PDF as embedded `mode: preview` load all pages directly in the chat? V1: only the first page (pdfjs supports page range). The user clicks for full screen.
+- **Inline fence limit:** we set no hard limit for inline body size, but practically mindmaps > 200 items, tables > 500 rows, code > 1000 lines should be embedded. The recipe prompt contains a heuristic ("if the content is longer than ~500 lines, save as a document and write a `vance:` link"). Hard enforcement not v1.
+- **Fragment anchor:** `vance:/<path>?kind=items#item-3` — scroll target within a rendered document. Reserved for v2; the frontend ignores fragments in v1.
+- **Version-specific refs:** `?version=<n>` for deterministic linking to a concrete document version. Requires versioning in the document store — a spec point of its own.
+- **External URLs as embedded:** ` ```embed\nkind: pdf\nurl: https://… ` or similar — explicitly not v1, external content must first be imported into the store via the `document_import_url` tool. Then it is a normal document with a `vance:` link.
+- **Inline fence with embedded mix:** may a mindmap inline body reference a `vance:` link (node links to a document)? Indirectly yes, via the `link:` field in the node (see doc-kind-mindmap §2) — the linking semantics are a matter of the respective kind, not of this spec.
+- **Same URI occurring multiple times:** if the same resource is embedded twice in the same message (e.g. once reference, once preview), the resolver loads once and caches per `<project,path>` key. Cache lifetime = session.
