@@ -1,50 +1,50 @@
-# Vancetope — Shooty (Guard-System)
+# Vancetope — Shooty (Guard System)
 
-> **Shooty** ist das engine-übergreifende Guard-System (Hervorgegangen aus dem
-> Completion Guard; Codename nach H2G2 — Shooty & Bang Bang, die
-> Weltraum-Polizisten). Ein Guard ist ein **JS-Skript**, das an einem
-> **Point** (Hook-Punkt) läuft und imperativ entscheidet — Judge per
-> LightLlm, Doc-Reads, echte Checks — und imperativ handelt. Der **Mechanismus**
-> ist generisch: Skript-Lauf über den geteilten `ScriptExecutor`, Scratch-Stores,
-> Round-Cap, opt-in No-op; nur der Point und die Fail-Strategie unterscheiden sich:
+> **Shooty** is the engine-spanning guard system (it evolved from the
+> completion guard; codename after H2G2 — Shooty & Bang Bang, the
+> space police). A guard is a **JS script** that runs at a
+> **point** (hook point) and decides imperatively — judge via
+> LightLlm, doc reads, real checks — and acts imperatively. The **mechanism**
+> is generic: script run via the shared `ScriptExecutor`, scratch stores,
+> round cap, opt-in no-op; only the point and the fail strategy differ:
 >
-> | Point | feuert wann | typische Aktion | Fail-Strategie |
+> | Point | fires when | typical action | Fail strategy |
 > |---|---|---|---|
-> | `STOP` / `TERMINATE` | Yield-Punkt einer Engine | `continueWith(prompt)` — Follow-up in die eigene Queue, Engine arbeitet weiter | **fail-open** |
-> | `START` | einmal pro echtem User-Turn | `activateSkill(...)` — z.B. Skills automatisch aktivieren | **fail-open** |
-> | `COMMAND` | vor jedem Engine-Command-Dispatch | `deny(reason)` — z.B. per LightLlm urteilen, ob ein Command safe ist | **fail-closed, hart** |
-> | `TOOL` | vor jeder exec-run-Ausführung (`exec_run` + `work_`/`client_`-Backends) | `deny(reason)` — z.B. deterministisch prüfen, ob das Command gefährlich ist | **fail-closed, hart** |
+> | `STOP` / `TERMINATE` | yield point of an engine | `continueWith(prompt)` — follow-up into the own queue, the engine keeps working | **fail-open** |
+> | `START` | once per real user turn | `activateSkill(...)` — e.g. activate skills automatically | **fail-open** |
+> | `COMMAND` | before every engine command dispatch | `deny(reason)` — e.g. judge via LightLlm whether a command is safe | **fail-closed, hard** |
+> | `TOOL` | before every exec-run execution (`exec_run` + `work_`/`client_` backends) | `deny(reason)` — e.g. check deterministically whether the command is dangerous | **fail-closed, hard** |
 >
-> Der Codename benennt das **Subsystem** (`ShootyGuardService`, diese Spec);
-> die **Oberflächen bleiben `guard`**: `vance.guard.*` im Skript-API, das
-> `//guard`-Verb, der `guard:`-Recipe-Block (public contract, wie „Inbox" der
-> Sicht-Name neben Maximegalon bleibt).
+> The codename names the **subsystem** (`ShootyGuardService`, this spec);
+> the **surfaces stay `guard`**: `vance.guard.*` in the script API, the
+> `//guard` verb, the `guard:` recipe block (public contract, like "inbox" stays
+> the view name next to Maximegalon).
 >
-> Siehe auch: [recipes](recipes.md) (`guard:`-Block) | [engine-commands](engine-commands.md) (Runtime-Verb `guard`, COMMAND-Gate im Dispatcher) | [script-document-api](script-document-api.md) §7a (`vance.guard.*`) | [light-llm-service](light-llm-service.md) (Judge-Backend für Guard-Skripte) | [frankie-engine](frankie-engine.md) / [arthur-engine](arthur-engine.md) (Yield- und Turn-Start-Punkte)
+> See also: [recipes](recipes.md) (`guard:` block) | [engine-commands](engine-commands.md) (runtime verb `guard`, COMMAND gate in the dispatcher) | [script-document-api](script-document-api.md) §7a (`vance.guard.*`) | [light-llm-service](light-llm-service.md) (judge backend for guard scripts) | [frankie-engine](frankie-engine.md) / [arthur-engine](arthur-engine.md) (yield and turn-start points)
 
-Beispiel (deterministisches Stop-Guard-Skript):
+Example (deterministic stop guard script):
 
 ```js
-// _vance/guards/dev-done.js — kein LLM, rein imperativ
-if (!vance.guard.loopValues.get('askedBuild')) {          // nur einmal pro Loop fragen
+// _vance/guards/dev-done.js — no LLM, purely imperative
+if (!vance.guard.loopValues.get('askedBuild')) {          // ask only once per loop
   vance.guard.loopValues.set('askedBuild', true);
   if (!/BUILD OK/.test(vance.guard.output)) {
-    vance.guard.continueWith("Bitte build laufen lassen und das Ergebnis melden.");
+    vance.guard.continueWith("Please run the build and report the result.");
   }
 }
 ```
 
-Beispiele für die neuen Points:
+Examples for the new points:
 
 ```js
-// trigger: start — Skill passend zur Anfrage aktivieren; das Skript
-// läuft pro echtem User-Turn, das Skript entscheidet (hier: nur beim ersten Mal).
+// trigger: start — activate a skill matching the request; the script
+// runs per real user turn, the script decides (here: only the first time).
 if (/release|deploy/i.test(vance.guard.task) && !vance.guard.sessionValues.get('releaseSkl')) {
   vance.guard.sessionValues.set('releaseSkl', true);
   vance.guard.activateSkill('release-checklist');
 }
 
-// trigger: command — Command mit LightLlm auf Safety prüfen (Fail-closed!)
+// trigger: command — check a command for safety with LightLlm (fail-closed!)
 const v = vance.llm.callForJson("command-guard", "Is this command safe?", {
   command: vance.guard.command.name, args: vance.guard.command.args });
 if (!v || !v.safe) vance.guard.deny(v.reason || "judged unsafe by the command guard");
@@ -52,395 +52,395 @@ if (!v || !v.safe) vance.guard.deny(v.reason || "judged unsafe by the command gu
 
 ---
 
-## 1. Begriffe und Abgrenzung
+## 1. Terms and delineation
 
-- **Guard = Skript oder Java-Handler.** Judge und Aktion sind **kein
-  Config-Feld** — sie sind Kontrollfluss. Ein Guard-**Skript** ist ein
-  JS-Dokument (Document-Cascade) oder inline; ein Guard-**Handler** ist
-  eine Java-Bean (`GuardHandler`-SPI), im Recipe per Namen referenziert.
-  Beide Formen laufen durch denselben `ShootyGuardService` — gleiche
-  Points, Fail-Strategien, Scratch-Stores, Round-Caps, Re-Entranz.
-- **Generisch, nicht engine-spezifisch.** Ein gemeinsamer
-  `ShootyGuardService` (Skript- und Handler-Lauf + Cap + Scratch) und eine generische
-  Verb-Familie `guard` — kein `//frankie.guard`. Jeder Process kann Guards
-  tragen, an jedem Point.
-- **Point statt „nur Yield".** Der STOP/TERMINATE-Guard feuert nur dort, wo
-  eine Engine „fertig" signalisiert und ausliefern würde — nicht pro Turn.
-  Der START-Guard feuert pro echtem User-Turn, der COMMAND-Guard pro
-  Command-Dispatch.
-- **Recipe-only, opt-in.** Ohne `guard:`-Block (bzw. Runtime-Override) ist
-  jeder Point ein reines No-op, null Kosten. Die v2-Completion-Guard-Semantik
-  bleibt unverändert.
-- **Der Guard bewacht sich nicht selbst.** Alles, was aus einem Guard-Lauf
-  heraus entsteht (LightLm-Calls des Skripts, Commands einer
-  Skill-Aktivierung, künftige Hooks), liegt außerhalb von Shootys Urteil —
-  umgesetzt als Re-Entranz-Marker (s. §6).
+- **Guard = script or Java handler.** Judge and action are **not a
+  config field** — they are control flow. A guard **script** is a
+  JS document (document cascade) or inline; a guard **handler** is
+  a Java bean (`GuardHandler` SPI), referenced by name in the recipe.
+  Both forms run through the same `ShootyGuardService` — same
+  points, fail strategies, scratch stores, round caps, re-entrancy.
+- **Generic, not engine-specific.** One shared
+  `ShootyGuardService` (script and handler run + cap + scratch) and a generic
+  verb family `guard` — no `//frankie.guard`. Every process can
+  carry guards, at every point.
+- **Point instead of "yield only".** The STOP/TERMINATE guard fires only where
+  an engine signals "done" and would deliver — not per turn.
+  The START guard fires per real user turn, the COMMAND guard per
+  command dispatch.
+- **Recipe-only, opt-in.** Without a `guard:` block (or runtime override)
+  every point is a pure no-op, zero cost. The v2 completion guard semantics
+  stay unchanged.
+- **The guard does not guard itself.** Everything that arises out of a guard run
+  (LightLlm calls of the script, commands of a
+  skill activation, future hooks) lies outside Shooty's judgment —
+  implemented as a re-entrancy marker (see §6).
 
-## 2. Points und ihre Anker
+## 2. Points and their anchors
 
-### 2.1 STOP / TERMINATE — Yield-Punkt (unverändert aus v2)
+### 2.1 STOP / TERMINATE — yield point (unchanged from v2)
 
-Jede Engine ruft an ihrem Yield-Punkt
+Every engine calls at its yield point
 `ShootyGuardService.evaluate(process, finalOutput, naturalStop)`.
 
-| Engine | Yield-Punkt |
+| Engine | Yield point |
 |---|---|
-| **Frankie** | die zwei Stop-Pfade (Natural-Stop / Tool-Terminate) |
-| **Arthur** | ein Turn mit Chat-Ausgabe, der **nicht** auf den User wartet (DELEGATE/WAIT-Auslieferung, bevor der Process nach IDLE geht) |
-| **Eddie** | analog Arthur |
+| **Frankie** | the two stop paths (natural stop / tool terminate) |
+| **Arthur** | a turn with chat output that does **not** wait for the user (DELEGATE/WAIT delivery, before the process goes to IDLE) |
+| **Eddie** | analogous to Arthur |
 
-Arthur und Eddie teilen sich die Basisklasse `StructuredActionEngine`; der
-Aufruf lebt dort **einmal** (`runCompletionGuard`). **Gate (bewusste v2-
-Entscheidung):** der Guard feuert nur bei `appendedChat &&
-!awaitingUserInput` — ein konversationeller Reply parked den Process als
-await-user (BLOCKED) — jeden „hi!“ mit „wirklich fertig?“
-herauszufordern wäre genau das, was das Gate verhindert. Die
-DELEGATE/WAIT-Yields dagegen gingen sonst leer nach IDLE — genau dort gibt
-`continueWith` dem Process mehr Arbeit. Frankie hat kein Gate: sein Natural
-Stop liefert immer aus.
+Arthur and Eddie share the base class `StructuredActionEngine`; the
+call lives there **once** (`runCompletionGuard`). **Gate (deliberate v2
+decision):** the guard fires only with `appendedChat &&
+!awaitingUserInput` — a conversational reply parks the process as
+await-user (BLOCKED) — challenging every "hi!" with "really done?"
+would be exactly what the gate prevents. The
+DELEGATE/WAIT yields on the other hand would otherwise go empty to IDLE — precisely there
+`continueWith` gives the process more work. Frankie has no gate: its natural
+stop always delivers.
 
-### 2.2 START — pro echter User-Turn
+### 2.2 START — per real user turn
 
-`ShootyGuardService.guardsOnTurnStart(process, inbox)` — der gemeinsame Anker
-aller Engines: **erst** `resetIfUserTurn` (Budget-Reset + Loop-Scratch-Wipe),
-**dann** `runStartGuards` (Reihenfolge verbindlich — das Skript startet auf
-sauberer Tafel; die Reihenfolge liegt in dieser einen Methode, damit sie nicht
-pro Engine driften kann):
+`ShootyGuardService.guardsOnTurnStart(process, inbox)` — the common anchor
+of all engines: **first** `resetIfUserTurn` (budget reset + loop scratch wipe),
+**then** `runStartGuards` (order binding — the script starts on a
+clean slate; the order lies in this one method so that it cannot
+drift per engine):
 
-| Engine | Anker |
+| Engine | Anchor |
 |---|---|
-| **Arthur / Eddie** | `StructuredActionEngine.guardsOnTurnStart` (delegiert an den Service-Anker) |
-| **Ford** | `runTurnFor`, Turn-Kopf — der `steer()`-Eingang läuft über dieselbe Methode |
-| **Frankie** | `runTurn`, direkt nach `drainPending` und vor dem Prompt-Bau — ein Start-Guard, der einen Skill aktiviert, bringt ihn in **denselben** Turn |
-| **Trillian** | erbt `FrankieEngine.runTurn` — START läuft über Frankies Anker mit |
+| **Arthur / Eddie** | `StructuredActionEngine.guardsOnTurnStart` (delegates to the service anchor) |
+| **Ford** | `runTurnFor`, turn head — the `steer()` entry runs via the same method |
+| **Frankie** | `runTurn`, directly after `drainPending` and before the prompt build — a start guard that activates a skill brings it into the **same** turn |
+| **Trillian** | inherits `FrankieEngine.runTurn` — START runs along via Frankie's anchor |
 
-Semantik (bewusst so): kein Config-Feld „Spawn oder Turn" — der START-Point
-feuert **einmal pro echtem User-Turn** (Erkennung wie `resetIfUserTurn`:
-`fromUser ≠ _guard`), und das **Skript entscheidet**, was es tut
-(„jeder Turn" vs. „nur beim ersten Mal" via Scratch). Konsequenz:
+Semantics (deliberately so): no config field "spawn or turn" — the START point
+fires **once per real user turn** (detection like `resetIfUserTurn`:
+`fromUser ≠ _guard`), and the **script decides** what it does
+("every turn" vs. "only the first time" via scratch). Consequence:
 
-- „Einmal pro Process"-Flags gehören in `sessionValues` (überlebt den Reset).
-- Guard-injizierte Turns feuern **nichts** — sonst würde jede
-  Completion-Guard-Runde die Start-Guards multiplizieren.
+- "Once per process" flags belong in `sessionValues` (survives the reset).
+- Guard-injected turns fire **nothing** — otherwise every
+  completion guard round would multiply the start guards.
 
-### 2.3 COMMAND — Gate vor dem Dispatch
+### 2.3 COMMAND — gate before the dispatch
 
-`ShootyGuardService.gateCommand(process, command)` — aufgerufen im
-`EngineCommandDispatcher` **nach** Handler-Lookup, **vor** `handler.handle`
-(unknown Verbs werden nicht geprüft — sie führen nichts aus). Läuft damit auf
-der Lane mit frischem Process.
+`ShootyGuardService.gateCommand(process, command)` — called in the
+`EngineCommandDispatcher` **after** handler lookup, **before** `handler.handle`
+(unknown verbs are not checked — they execute nothing). Thus it runs on
+the lane with a fresh process.
 
-**Ausnahmen vom Gate:**
-- Verb **`guard`** — Self-Management: sonst sperrt ein defekter COMMAND-Guard
-  den User von `//guard clear` aus, dem einzigen Abschaltweg.
-- **Re-Entranz-Marker aktiv** (Guard-Ursprung, §6) — ein Start-Guard, der
-  Skills aktiviert, darf nicht über den eigenen COMMAND-Gate laufen (und
-  erzeugte LightLm-Calls ohnehin nicht: die sind keine Commands).
+**Exceptions from the gate:**
+- Verb **`guard`** — self-management: otherwise a broken COMMAND guard
+  locks the user out of `//guard clear`, the only way to switch off.
+- **Re-entrancy marker active** (guard origin, §6) — a start guard that activates
+  skills must not run through its own COMMAND gate (and
+  generated LightLlm calls not either: they are no commands).
 
-### 2.4 TOOL — Gate vor der exec-run-Ausführung
+### 2.4 TOOL — gate before exec-run execution
 
-**v3.2 — der `tool`-Point (früher „v1-Grenze"):** Das COMMAND-Gate urteilt
-weiter nur über **Engine-Commands** (Control-Plane: `//verb`, Skill-Sequenzen,
-geplante LLM-/Scheduler-Quellen). LLM-Tool-Calls haben seit v3.2 einen eigenen
-Point: **`TOOL`** feuert im `ToolDispatcher` **vor der Ausführung** von
-exec-run-Aufrufen — Scope ist namensabgeleitet `exec_run` samt `work_`/
-`client_`-Backends (jede Fläche, die das Modell erreichen kann); andere
-Tool-Familien (`file_*`, `python_run`, …) können später dazukommen. Fail-
-closed wie COMMAND (Denial oder Guard-Fehler ⇒ Tool-Call failed hart mit
-caller-sichtbarer Fehlermeldung, das Modell kann reagieren), kein Round-Cap
-(feuert pro Call genau einmal), Re-Entranz-Marker greift (Guard-eigene Exec-
-Calls werden nicht selbst bewacht). Headless-Calls ohne Process sind nie
-Gegenstand des Points.
+**v3.2 — the `tool` point (formerly "v1 limit"):** The COMMAND gate
+continues to judge only **engine commands** (control plane: `//verb`, skill sequences,
+scheduled LLM/scheduler sources). LLM tool calls have had a point of their own since v3.2:
+**`TOOL`** fires in the `ToolDispatcher` **before the execution** of
+exec-run calls — scope is name-derived `exec_run` including `work_`/
+`client_` backends (every surface that the model can reach); other
+tool families (`file_*`, `python_run`, …) may be added later. Fail-
+closed like COMMAND (denial or guard error ⇒ the tool call fails hard with a
+caller-visible error message, the model can react), no round cap
+(fires exactly once per call), the re-entrancy marker applies (guard-own exec
+calls are not guarded themselves). Headless calls without a process are never
+the subject of the point.
 
-**Kein Round-Cap am COMMAND/TOOL-Point:** beide feuern pro Call genau
-einmal, eine continueWith-Spirale kann dort nicht entstehen; der Backstop ist
-das Skript-Timeout.
+**No round cap at the COMMAND/TOOL point:** both fire exactly once per call,
+a continueWith spiral cannot arise there; the backstop is
+the script timeout.
 
-## 3. Konfiguration
+## 3. Configuration
 
-Zwei Quellen, **additiv** (beide gelten gleichzeitig; Guards werden
-nacheinander geprüft — am Yield-Punkt gewinnt der erste Treffer, am
-COMMAND-Punkt verweigert der erste Denial):
+Two sources, **additive** (both apply simultaneously; guards are checked
+one after the other — at the yield point the first hit wins, at the
+COMMAND point the first denial denies):
 
-### 3.1 Recipe-Block `guard:` (Spawn-Default)
+### 3.1 Recipe block `guard:` (spawn default)
 
 ```yaml
 guard:
-  - script: _vance/guards/dev-done.js   # Document-Cascade-Pfad ODER inline scriptBody
-    params:                             # optionale Inputs → vance.params.*
+  - script: _vance/guards/dev-done.js   # document cascade path OR inline scriptBody
+    params:                             # optional inputs → vance.params.*
       threshold: 3
-    trigger: stop                       # start | command | stop | terminate | both (Default: stop)
-    maxRounds: 2                        # Cap gegen die guardRounds des Process (nur stop/terminate)
-    allowTools: false                   # false (Default): Supervisor-Surface; true: volle Process-Tools
+    trigger: stop                       # start | command | stop | terminate | both (default: stop)
+    maxRounds: 2                        # cap against the guardRounds of the process (stop/terminate only)
+    allowTools: false                   # false (default): supervisor surface; true: full process tools
 ```
 
 ```yaml
 guard:
-  - handler: fence-check            # Java-Handler per Namen — geteilte Evaluations-Maschinerie
-    trigger: stop                   # optional; ohne trigger läuft der Handler an ALLEN Points
+  - handler: fence-check            # Java handler by name — shared evaluation machinery
+    trigger: stop                   # optional; without trigger the handler runs at ALL points
     maxRounds: 2
-  - script: _vance/guards/dev-done.js   # Scripts und Handler mischen frei in EINER Liste (Reihenfolge = Auswertung)
+  - script: _vance/guards/dev-done.js   # scripts and handlers mix freely in ONE list (order = evaluation)
 ```
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| `script` | `String` | eins von dreien | Guard-Skript-Pfad (Document-Cascade). |
-| `scriptBody` | `String` | eins von dreien | Inline-Guard-Skript. Genau **eines** von `script`/`scriptBody`/`handler`. |
-| `handler` | `String` | eins von dreien | Name eines Java-`GuardHandler` (§3.3). |
-| `params` | `Map` | nein | Inputs, die das Skript als `vance.params.*` sieht. |
-| `trigger` | `String` | nein (`stop`; Handler: `all`) | Der Point: `start \| command \| tool \| stop \| terminate \| both` (`both` = Stop+Terminate, Legacy-Kürzel). Scripts: ein Guard pro Point — mehrere Points = mehrere Einträge. Handler zusätzlich `all` (Default): läuft an allen Points, nicht benötigte Hooks sind No-ops. |
-| `maxRounds` | `int` | nein | Harter Cap gegen den `guardRounds`-Zähler des Process. **Nur am STOP/TERMINATE-Point ausgewertet** — START läuft einmal pro Turn, COMMAND einmal pro Command; dort ist der Backstop das Skript-Timeout (30s). |
-| `allowTools` | `bool` | nein (`false`) | Tool-Surface des Skripts (siehe §5.4). |
+| `script` | `String` | one of three | Guard script path (document cascade). |
+| `scriptBody` | `String` | one of three | Inline guard script. Exactly **one** of `script`/`scriptBody`/`handler`. |
+| `handler` | `String` | one of three | Name of a Java `GuardHandler` (§3.3). |
+| `params` | `Map` | no | Inputs that the script sees as `vance.params.*`. |
+| `trigger` | `String` | no (`stop`; handler: `all`) | The point: `start \| command \| tool \| stop \| terminate \| both` (`both` = stop+terminate, legacy shorthand). Scripts: one guard per point — several points = several entries. Handlers additionally `all` (default): runs at all points, unneeded hooks are no-ops. |
+| `maxRounds` | `int` | no | Hard cap against the `guardRounds` counter of the process. **Evaluated only at the STOP/TERMINATE point** — START runs once per turn, COMMAND once per command; there the backstop is the script timeout (30s). |
+| `allowTools` | `bool` | no (`false`) | Tool surface of the script (see §4.4). |
 
-**Guard-Skript-Bibliothek und Validierung.** Wiederverwendbare Guard-Skripte leben unter `_vance/guards/<name>.js` (Document-Cascade, zitiert vom Recipe-Block); der Settings-Bereich „Guards“ (Kind `vance-guard`) inventarisiert, erstellt und editiert sie im Rohtext. **Kein Top-Level-`return` in Guard-Skripten** — GraalJS lehnt es als Statement ab (SyntaxError), und an den fail-open Points würde der Fehler still geschluckt: der Guard läuft dann nie. Early-Exits als if/else. Der `GuardDocKindHandler` validiert gespeicherte Skripte mit dem parse-only GraalJS-Check (`JsValidationService`, mit den Executor-Optionen `js.top-level-await` + experimental gate) — ein Finding ist exakt das, was die Engine nicht evaluieren würde. (Das gebündelte `llm-judge.js` versandte mit Top-Level-`return` und lief dadurch nie — repariert.)
+**Guard script library and validation.** Reusable guard scripts live under `_vance/guards/<name>.js` (document cascade, quoted by the recipe block); the settings area "Guards" (kind `vance-guard`) inventories, creates and edits them in raw text. **No top-level `return` in guard scripts** — GraalJS rejects it as a statement (SyntaxError), and at the fail-open points the error would be swallowed silently: the guard then never runs. Early exits as if/else. The `GuardDocKindHandler` validates stored scripts with the parse-only GraalJS check (`JsValidationService`, with the executor options `js.top-level-await` + experimental gate) — a finding is exactly what the engine would not evaluate. (The bundled `llm-judge.js` shipped with a top-level `return` and thereby never ran — fixed.)
 
-### 3.2 Runtime-Guard (im Betrieb per Command)
+### 3.2 Runtime guard (at runtime via command)
 
-Ein **zusätzlicher** Guard neben den Recipe-Guards, über die generische
-[`guard`-Verb-Familie](engine-commands.md) installierbar — engine-agnostisch,
-per-Process persistiert. Der Runtime-Guard ist ein **STOP-Guard** (läuft mit
-`trigger=stop` und dem Default-`maxRounds`):
+An **additional** guard next to the recipe guards, installable via the generic
+[`guard` verb family](engine-commands.md) — engine-agnostic,
+persisted per process. The runtime guard is a **STOP guard** (runs with
+`trigger=stop` and the default `maxRounds`):
 
-| Command | Wirkung |
+| Command | Effect |
 |---|---|
-| `//guard script <path>` | Runtime-Guard = Skript-Pfad setzen |
-| `//guard inline <script>` | Runtime-Guard = inline Body setzen (mutually exclusive zu `script`) |
-| `//guard get` | Runtime-Guard + Recipe-Guards anzeigen |
-| `//guard clear` | Runtime-Guard verwerfen |
-| `//guard status [session] [set/del/clear …]` | Guard-Scratch inspizieren/bearbeiten |
+| `//guard script <path>` | Set runtime guard = script path |
+| `//guard inline <script>` | Set runtime guard = inline body (mutually exclusive with `script`) |
+| `//guard get` | Show runtime guard + recipe guards |
+| `//guard clear` | Discard the runtime guard |
+| `//guard status [session] [set/del/clear …]` | Inspect/edit guard scratch |
 
-Typischer Weg zur Aktivierung ist ein Skill, der `//guard script …` in seiner
-`activate:`-Sequenz feuert und in `deactivate:` `//guard clear` — siehe
+The typical way to activate is a skill that fires `//guard script …` in its
+`activate:` sequence and `//guard clear` in `deactivate:` — see
 [skills](skills.md) §2a.
 
-### 3.3 Guard-Handler (Java-Defaults)
+### 3.3 Guard handlers (Java defaults)
 
-Ein Eintrag mit `handler: <name>` referenziert eine `GuardHandler`-Bean statt
-eines Skripts — dieselbe Evaluations-Maschinerie, nur der „Körper“ ist eine
-typisierte, testbare Java-Methode statt GraalJS. Der Handler implementiert die
-Hooks, die er braucht — `onStart` / `onCommand` / `onStop` / `onTerminate`,
-Default-No-ops — und erhält einen `GuardContext`: das Java-Pendant zu
-`vance.guard.*` mit denselben Aktionen (cap-aware `continueWith`, `deny`,
-`activateSkill`, `setTurnPrompt`) und denselben Scratch-Stores (Skript- und
-Handler-Flags teilen sich die Tafel).
+An entry with `handler: <name>` references a `GuardHandler` bean instead of
+a script — the same evaluation machinery, only the "body" is a
+typed, testable Java method instead of GraalJS. The handler implements the
+hooks it needs — `onStart` / `onCommand` / `onStop` / `onTerminate`,
+default no-ops — and receives a `GuardContext`: the Java counterpart to
+`vance.guard.*` with the same actions (cap-aware `continueWith`, `deny`,
+`activateSkill`, `setTurnPrompt`) and the same scratch stores (script and
+handler flags share the board).
 
-- **Alle Points, ein Handler.** Ohne `trigger` läuft der Handler an jedem
-  Point; nicht überschriebene Hooks sind Gratis-No-ops. `trigger:` schränkt
-  ein, `trigger: all` ist die explizite Form des Defaults.
-- **Namen lazy validiert.** Rezepte reisen (Kits), die Handler-Menge variiert
-  pro Distribution (Addons liefern Handler als Beans) — ein unbekannter Name
-  brickt kein Recipe beim Laden, sondern zählt beim Guard-Lauf wie ein
-  fehlendes Skript: fail-open an START/STOP, fail-closed am COMMAND.
-- **Doppelte Namen boot-failen** (`GuardHandlerRegistry`).
-- **Mitgelieferte Defaults:** `fence-check` (deterministische, LLM-freie
-  Validierung des Outputs: nie geschlossene Fences, leere Fence-Bodies →
-  Reparatur via `continueWith`; unbekannte `vance-*`-Kinds sind erlaubt —
-  Placeholder-Vertrag des Block-Editors), `exec-check` (Output erwähnt
-  Build/Exec-Commands ohne berichtetes Ergebnis → laufen lassen und Ergebnis
-  melden; `commands`/`results`-Regexen per `params` übersteuerbar) und
-  `exec-danger` (TOOL-Point: deterministischer Gefahr-Scan des `exec_run`-
-  Commands — Defaults nur klar Katastrophales wie `rm -rf /`, Fork-Bomben,
-  Raw-Device-Writes, `curl … | sh`, `shutdown`; alles Debatierbare (`rm -rf`
-  auf Scratch, `--force`-Pushes) bleibt Projektsache, `patterns`-Regexen per
-  `params` ersetzen die Defaults komplett).
+- **All points, one handler.** Without `trigger` the handler runs at every
+  point; hooks not overridden are free no-ops. `trigger:` restricts,
+  `trigger: all` is the explicit form of the default.
+- **Names validated lazily.** Recipes travel (kits), the handler set varies
+  per distribution (addons deliver handlers as beans) — an unknown name
+  does not brick a recipe on load, but counts at guard run like a
+  missing script: fail-open at START/STOP, fail-closed at COMMAND.
+- **Duplicate names boot-fail** (`GuardHandlerRegistry`).
+- **Shipped defaults:** `fence-check` (deterministic, LLM-free
+  validation of the output: fences never closed, empty fence bodies →
+  repair via `continueWith`; unknown `vance-*` kinds are allowed —
+  placeholder contract of the block editor), `exec-check` (output mentions
+  build/exec commands without a reported result → run them and report the
+  result; `commands`/`results` regexes overridable via `params`) and
+  `exec-danger` (TOOL point: deterministic danger scan of the `exec_run`
+  command — defaults only clearly catastrophic things like `rm -rf /`, fork bombs,
+  raw device writes, `curl … | sh`, `shutdown`; everything debatable (`rm -rf`
+  on scratch, `--force` pushes) stays a project matter, `patterns` regexes via
+  `params` replace the defaults completely).
 
-Handler sind der Ort für **mitgelieferte Defaults**; user-getippte,
-projektspezifische Guards bleiben JS-Skripte.
+Handlers are the place for **shipped defaults**; user-typed,
+project-specific guards stay JS scripts.
 
-## 4. Mechanik
+## 4. Mechanics
 
-### 4.1 Guard-Lauf (alle Points)
-Ein Skript-Eintrag läuft synchron über den geteilten [`ScriptExecutor`](script-document-api.md)
-(GraalJS, **kein** Process-Spawn, **kein** Lane-Lock):
+### 4.1 Guard run (all points)
+A script entry runs synchronously via the shared [`ScriptExecutor`](script-document-api.md)
+(GraalJS, **no** process spawn, **no** lane lock):
 
-- **Form:** ein `handler:`-Eintrag dispatcht an die `GuardHandler`-Methode des
-  Points (`GuardContext` statt `vance.guard.*`-Bindings, gleicher Host, gleiche
-  Scratch-Stores); Skript-Einträge laufen wie folgt über den `ScriptExecutor`.
+- **Form:** a `handler:` entry dispatches to the `GuardHandler` method of the
+  point (`GuardContext` instead of `vance.guard.*` bindings, same host, same
+  scratch stores); script entries run via the `ScriptExecutor` as follows.
 
-- Body laden: `script` → Document-Cascade (`DocumentService.lookupCascade`),
-  sonst inline `scriptBody`.
-- Bindings: `params` als `vance.params.*`; die Guard-Oberfläche als
-  `vance.guard.*` (siehe §5).
-- Wall-Clock-Timeout (30s) + Statement-Limit; ein langer Guard blockiert
-  die Lane — für echte lange Verifikation `vance.process.spawn(...)` (async).
-- **Geteilte Laufzeitumgebung:** die Scratch-Stores sind per **Process**
-  bzw. per **Session** keyed, nicht per Point. Ein START-Guard setzt
-  `skillsActivated=true`, ein STOP-Guard liest es.
+- Load the body: `script` → document cascade (`DocumentService.lookupCascade`),
+  otherwise inline `scriptBody`.
+- Bindings: `params` as `vance.params.*`; the guard surface as
+  `vance.guard.*` (see §5).
+- Wall-clock timeout (30s) + statement limit; a long guard blocks
+  the lane — for real long verification `vance.process.spawn(...)` (async).
+- **Shared runtime environment:** the scratch stores are keyed per **process**
+  or per **session**, not per point. A START guard sets
+  `skillsActivated=true`, a STOP guard reads it.
 
-### 4.2 Aktionen — pro Point
+### 4.2 Actions — per point
 
-- **`vance.guard.continueWith(prompt)`** (STOP/TERMINATE): cap-aware — wird
-  nach `maxRounds` zum No-op (returnt `false`). `guardRounds` wird atomar
-  inkrementiert, der Prompt als Pending-Message angehängt (Präfix
-  `[completion-guard]`, Sender `_guard`), ein Turn geschedult. „Fired" wird
-  daraus abgeleitet. Außerhalb des Yield-Punkts wirft die Aktion (Skript-Bug).
-- **`vance.guard.activateSkill(name, args?)`** (jeder Point): sticky,
-  auto-trigger-artig (`SkillSteerProcessor.activate`, `oneShot=false`,
-  `runAction=false`) — kein eigener Action-Turn; am START-Point vor dem
-  Prompt-Bau greift der Skill im selben Turn. Läuft mit gesetztem
-  Re-Entranz-Marker (§6), die Activate-Sequenz bypasset das COMMAND-Gate.
-- **`vance.guard.setTurnPrompt(text)`** (START): **ersetzt** den System-Prompt
-  dieses Turns komplett — nicht additiv: Recipe-Prompt, Skill-Blöcke und
-  Datums-Kontext sind für den Turn weg; was der Guard will (auch Skills, die
-  er selbst aktiviert hat), muss er in den Text falten. **Ein Text pro Turn**
-  (letzter Aufruf gewinnt), geräumt am nächsten echten User-Turn — setzt kein
-  START-Guard, ist der Prompt **nicht manipuliert** (Default). Ein
-  `_guard`-Folge-Turn (continueWith-Runde) erbt die Ersetzung: dieselbe
-  Arbeitseinheit. Umgesetzt über einen `TurnContextHandler`
-  (`GuardTurnContextHandler`): ephemere Request-Augmentierung vor **jedem**
-  LLM-Request — die Ersetzung landet nie in History, Replay oder
-  Kompaktierung. Engine-Abdeckung gratis, weil jeder START-Engine ihre
-  Requests ohnehin durch die `TurnContextHandlerRegistry` schickt. Der
-  Handler läuft **als letzter** (`@Order(LOWEST_PRECEDENCE)`): „ersetzt
-  komplett" ist das letzte Wort — System-Nachrichten request-augmentierender
-  Handler, die vorher liefen (Research-Pressure-Nudge), sind mit ersetzt.
-  Ein Handler, der eine Ersetzung überleben müsste, bräuchte eine höhere
-  Precedence und einen dokumentierten Grund; einen gibt es nicht.
-- **`vance.guard.deny(reason)`** (COMMAND): verweigert den Command hart;
-  Ergebnis ist `EngineCommandResult{outcome=ERROR, deniedByGuard=true}` mit
-  dem Grund in der Message. Außerhalb des COMMAND-Points wirft die Aktion.
-- **Client-Richtung:** `vance.process.notify(...)` / `progress(...)` — wie bisher.
+- **`vance.guard.continueWith(prompt)`** (STOP/TERMINATE): cap-aware — becomes
+  a no-op after `maxRounds` (returns `false`). `guardRounds` is atomically
+  incremented, the prompt appended as a pending message (prefix
+  `[completion-guard]`, sender `_guard`), a turn scheduled. "Fired" is
+  derived from that. Outside the yield point the action throws (script bug).
+- **`vance.guard.activateSkill(name, args?)`** (any point): sticky,
+  auto-trigger-like (`SkillSteerProcessor.activate`, `oneShot=false`,
+  `runAction=false`) — no action turn of its own; at the START point before the
+  prompt build the skill takes effect in the same turn. Runs with the
+  re-entrancy marker set (§6), the activate sequence bypasses the COMMAND gate.
+- **`vance.guard.setTurnPrompt(text)`** (START): **replaces** the system prompt
+  of this turn completely — not additively: recipe prompt, skill blocks and
+  date context are gone for the turn; what the guard wants (also skills that
+  it activated itself) it has to fold into the text. **One text per turn**
+  (the last call wins), cleared at the next real user turn — if no
+  START guard sets it, the prompt is **not manipulated** (default). A
+  `_guard` follow-up turn (continueWith round) inherits the replacement: the same
+  unit of work. Implemented via a `TurnContextHandler`
+  (`GuardTurnContextHandler`): ephemeral request augmentation before **every**
+  LLM request — the replacement never lands in history, replay or
+  compaction. Engine coverage for free, because every START engine sends its
+  requests through the `TurnContextHandlerRegistry` anyway. The
+  handler runs **last** (`@Order(LOWEST_PRECEDENCE)`): "replaces
+  completely" is the last word — system messages of request-augmenting
+  handlers that ran before (research pressure nudge) are replaced along with it.
+  A handler that had to survive a replacement would need a higher
+  precedence and a documented reason; there is none.
+- **`vance.guard.deny(reason)`** (COMMAND): hard-denies the command;
+  the result is `EngineCommandResult{outcome=ERROR, deniedByGuard=true}` with
+  the reason in the message. Outside the COMMAND point the action throws.
+- **Client direction:** `vance.process.notify(...)` / `progress(...)` — as before.
 
-### 4.3 COMMAND: Fail-closed, hart — und Sequence-Abort
+### 4.3 COMMAND: fail-closed, hard — and sequence abort
 
-Wenn ein COMMAND-Guard definiert ist und **failed** (Skript-Fehler, Timeout,
-Skript nicht gefunden) **oder verweigert** (`deny`): der Command-Aufruf
-failed hart. Für den Aufrufer ist veto/failed derselbe harte Fehler
-(`deniedByGuard`), und die **Sequence-Loop stoppt**: `SkillCommandRunner`
-bricht die restlichen Commands einer Skill-`activate:`/`deactivate:`-Sequenz
-ab (die bestehende Best-Effort-Regel für reguläre Handler-Fehler bleibt —
-gerade für `deactivate:`-Aufräum-Sequenzen; eine Guard-Verweigerung ist ein
-bewusstes Veto, kein transienter Fehler).
+If a COMMAND guard is defined and **fails** (script error, timeout,
+script not found) **or denies** (`deny`): the command call
+fails hard. For the caller veto/failed is the same hard error
+(`deniedByGuard`), and the **sequence loop stops**: `SkillCommandRunner`
+aborts the remaining commands of a skill `activate:`/`deactivate:` sequence
+(the existing best-effort rule for regular handler errors stays —
+especially for `deactivate:` cleanup sequences; a guard denial is a
+deliberate veto, not a transient error).
 
-Damit gilt „der Guard blockiert nie" **nur noch für STOP/START** (dort
-Fail-open: Skript-Fehler ⇒ überspringen, Yield/Turn normal zulassen, WARN +
-Metrik; eine bereits erfolgte Injektion bleibt gültig). Am COMMAND/TOOL-
-Point *ist* Blockieren die Aufgabe — die Fail-Strategie ist eine **per-Point-
-Regel**. (Das Original-Round-Cap-Statement des COMMAND-Points steht mit der
-TOOL-Erweiterung in §2.3.)
+Thus "the guard never blocks" holds **only for STOP/START** (there
+fail-open: script error ⇒ skip, allow the yield/turn normally, WARN +
+metric; an injection that has already happened stays valid). At the COMMAND/TOOL
+point blocking *is* the job — the fail strategy is a **per-point
+rule**. (The original round cap statement of the COMMAND point stands with the
+TOOL extension in §2.3.)
 
-### 4.4 Tool-Surface (alle Points, unverändert)
+### 4.4 Tool surface (all points, unchanged)
 
-Ein Guard ist **Aufseher, kein Worker**:
+A guard is a **supervisor, not a worker**:
 
-- `allowTools: false` (Default) — **Supervisor-Surface**: `vance.llm`,
-  `vance.documents`, `vance.process` (notify/progress/spawn) sind da;
-  `vance.tools` ist auf `{process_spawn}` beschränkt.
-- `allowTools: true` — die **volle Tool-Surface des Process**
-  (`ThinkEngineService.newContext(process).tools()`), inkl. exec/file.
+- `allowTools: false` (default) — **supervisor surface**: `vance.llm`,
+  `vance.documents`, `vance.process` (notify/progress/spawn) are there;
+  `vance.tools` is restricted to `{process_spawn}`.
+- `allowTools: true` — the **full tool surface of the process**
+  (`ThinkEngineService.newContext(process).tools()`), incl. exec/file.
 
-## 5. `vance.guard.*` — die Skript-Oberfläche
+## 5. `vance.guard.*` — the script surface
 
-Nur in Guard-Runs vorhanden (sonst `null`). Vollständige Referenz in
+Present only in guard runs (otherwise `null`). Complete reference in
 [script-document-api.md](script-document-api.md) §7a.
 
-**Kontext (read-only):** `guard.task` (erste User-Message; am START-Point: der
-User-Input **dieses** Turns), `guard.output` (finaler Output; `''` am
-START/COMMAND-Point), `guard.round` / `guard.maxRounds` (nur am Yield-Punkt
+**Context (read-only):** `guard.task` (first user message; at the START point: the
+user input of **this** turn), `guard.output` (final output; `''` at the
+START/COMMAND point), `guard.round` / `guard.maxRounds` (only at the yield point),
 `guard.naturalStop`, **`guard.point`**
-(`'start' | 'command' | 'tool' | 'stop' | 'terminate'`), **`guard.command`** (am
-COMMAND-Point `{name, args}`, sonst `null`), **`guard.tool`** (am TOOL-Point
-`{name, args}` — für `exec_run` liegt das Command in `args.command`;
-sonst `null`).
+(`'start' | 'command' | 'tool' | 'stop' | 'terminate'`), **`guard.command`** (at the
+COMMAND point `{name, args}`, otherwise `null`), **`guard.tool`** (at the TOOL point
+`{name, args}` — for `exec_run` the command lies in `args.command`;
+otherwise `null`).
 
-**Aktionen:** `guard.continueWith(prompt)` → `boolean` (STOP/TERMINATE);
+**Actions:** `guard.continueWith(prompt)` → `boolean` (STOP/TERMINATE);
 `guard.deny(reason)` (COMMAND/TOOL); `guard.activateSkill(name, args?)` → `boolean`
-(jeder Point); `guard.setTurnPrompt(text)` (START — ersetzt den System-Prompt
-des Turns komplett, ein Text pro Turn, Default: keine Manipulation).
-Nicht verfügbare Aktionen werfen `ScriptHostException`.
+(any point); `guard.setTurnPrompt(text)` (START — replaces the system prompt
+of the turn completely, one text per turn, default: no manipulation).
+Unavailable actions throw `ScriptHostException`.
 
-**Scratch — „schon gefragt":** `guard.loopValues` (pro Process/Loop; wird am
-echten User-Turn zurückgesetzt) und `guard.sessionValues` (pro Session;
-überlebt den Reset), je ein Store mit `get()` / `get(key)` / `set(key,value)` /
-`has(key)` / `remove(key)`. **Transient, in-memory, nicht persistent** —
-geteilt über alle Points des Processes.
+**Scratch — "already asked":** `guard.loopValues` (per process/loop; reset at the
+real user turn) and `guard.sessionValues` (per session;
+survives the reset), one store each with `get()` / `get(key)` / `set(key,value)` /
+`has(key)` / `remove(key)`. **Transient, in-memory, not persistent** —
+shared across all points of the process.
 
-## 6. Re-Entranz: Der Guard bewacht sich nicht selbst
+## 6. Re-entrancy: the guard does not guard itself
 
-Für die Dauer jedes Guard-Skript-Laufs setzt der Service einen
-**Re-Entranz-Marker** (InheritableThreadLocal — inheritable, weil GraalJS auf
-einem Watchdog-Kind-Thread evaluiert; Host-Aktionen laufen dort). Das
-COMMAND-Gate überspringt alles mit aktivem Marker:
+For the duration of every guard script run the service sets a
+**re-entrancy marker** (InheritableThreadLocal — inheritable because GraalJS evaluates on
+a watchdog child thread; host actions run there). The
+COMMAND gate skips everything with an active marker:
 
-- **LightLm-Calls des Skripts** — nie Gegenstand des Gates (keine Commands),
-  und damit auch nie Selbstbewachung.
-- **Commands, die das Skript feuert** — aktuell: die Activate-Sequenz einer
-  Skill-Aktivierung aus `vance.guard.activateSkill`. Sonst feuern Guard-Skripte
-  keine Engine-Commands (die Script-API hat keinen Command-Versand); sollte
-  das entstehen, greift der Marker automatisch.
-- **Gespawnte Child-Prozesse** sind *nicht* erfasst — ein Child ist ein neuer
-  Process mit eigenem Recipe; dessen Guards laufen normal (gewollt).
+- **LightLlm calls of the script** — never the subject of the gate (no commands),
+  and thus never self-guarding either.
+- **Commands that the script fires** — currently: the activate sequence of a
+  skill activation from `vance.guard.activateSkill`. Otherwise guard scripts
+  fire no engine commands (the script API has no command dispatch); should
+  that arise, the marker applies automatically.
+- **Spawned child processes** are *not* covered — a child is a new
+  process with its own recipe; its guards run normally (intended).
 
-## 7. Loop-Safety und `guardRounds`-Reset (STOP/TERMINATE, unverändert)
+## 7. Loop safety and `guardRounds` reset (STOP/TERMINATE, unchanged)
 
-- **`guardRounds`-Cap** (int auf `ThinkProcessDocument`, atomar `$inc`
-  **vor** der Injektion, persistent) gegen `maxRounds`.
-- **Trigger-Match:** ein `stop`-Guard feuert nicht auf einem expliziten
-  Terminate und umgekehrt; START/COMMAND-Guards werden an Yield-Punkten
-  gar nicht erst konsultiert.
-- **`resetIfUserTurn`** läuft am **Turn-Start** und setzt `guardRounds` auf 0
-  zurück **und** löscht den Loop-Scratch, sobald der gedrainte Inbox echten
-  User-Input trägt (`fromUser ≠ _guard`). Danach laufen die START-Guards.
-  Damit startet jede neue User-Anfrage mit vollem Budget und sauberer Tafel;
-  die guard-eigene Injektion füllt das Budget bewusst nicht nach.
+- **`guardRounds` cap** (int on `ThinkProcessDocument`, atomically `$inc`
+  **before** the injection, persistent) against `maxRounds`.
+- **Trigger match:** a `stop` guard does not fire on an explicit
+  terminate and vice versa; START/COMMAND guards are not even consulted
+  at yield points.
+- **`resetIfUserTurn`** runs at the **turn start** and resets `guardRounds` to 0
+  **and** clears the loop scratch as soon as the drained inbox carries real
+  user input (`fromUser ≠ _guard`). After that the START guards run.
+  Thus every new user request starts with a full budget and a clean slate;
+  the guard's own injection deliberately does not refill the budget.
 
-## 8. Datenmodell (generisch auf `ThinkProcessDocument`)
+## 8. Data model (generic on `ThinkProcessDocument`)
 
-- `guardRounds` (int) — Cap-Counter, atomar `$inc`, Reset via
+- `guardRounds` (int) — cap counter, atomic `$inc`, reset via
   `resetGuardRounds`. Persistent.
-- `guardScriptOverride` / `guardScriptBodyOverride` (nullable String) — der
-  Runtime-Guard (STOP-Point).
-- Loop-/Session-Scratch — **nicht** auf dem Document: in-memory im
+- `guardScriptOverride` / `guardScriptBodyOverride` (nullable String) — the
+  runtime guard (STOP point).
+- Loop/session scratch — **not** on the document: in memory in the
   `ShootyGuardService` (bounded LRU, non-persistent).
 
-## 9. Sichtbarkeit & Metriken
+## 9. Visibility & metrics
 
-Firings und Denials werden geloggt und über `vance.guard.evaluations{outcome}`
-gezählt (`fired` / `denied` / `passed` / `script_error` / `handler_error` — ein Command-Gate, das
-am Skript- oder Handler-Fehler fail-closed verweigert, zählt `script_error`/`handler_error`). `passed`
-besagt: **mindestens ein Guard lief und keiner schlug fehl** — ein
-Skript-Fehler zählt `script_error`, nie zusätzlich `passed` (fail-open heißt
-„die Engine läuft weiter", nicht „der Guard war einverstanden"). Ein
-COMMAND-Denial sieht der Aufrufer als reguläre Command-Fehler-Response mit der
-Denial-Message (`outcome=ERROR`), inklusive `//`-Client. Guard-Skripte können
-zusätzlich `vance.process.notify(...)` / `progress(...)` senden.
+Firings and denials are logged and counted via `vance.guard.evaluations{outcome}`
+(`fired` / `denied` / `passed` / `script_error` / `handler_error` — a command gate that
+denies fail-closed on a script or handler error counts `script_error`/`handler_error`). `passed`
+means: **at least one guard ran and none failed** — a
+script error counts `script_error`, never additionally `passed` (fail-open means
+"the engine continues", not "the guard agreed"). A
+COMMAND denial is seen by the caller as a regular command error response with the
+denial message (`outcome=ERROR`), including the `//` client. Guard scripts can
+additionally send `vance.process.notify(...)` / `progress(...)`.
 
-## 10. Anker (Ist-Code)
+## 10. Anchors (actual code)
 
 - Service: `vance-brain/.../guard/ShootyGuardService.java` (`evaluate` /
-  `runStartGuards` / `gateCommand` / `guardsOnTurnStart` = Reset + Start /
-  `resetIfUserTurn` / Re-Entranz-Marker `inGuardRun`).
-- Skript-Oberfläche: `vance-brain/.../script/VanceScriptApi.java`
-  (`ScriptGuardApi` mit `point`/`command` + `ScriptGuardScratchApi`), Callback
+  `runStartGuards` / `gateCommand` / `guardsOnTurnStart` = reset + start /
+  `resetIfUserTurn` / re-entrancy marker `inGuardRun`).
+- Script surface: `vance-brain/.../script/VanceScriptApi.java`
+  (`ScriptGuardApi` with `point`/`command` + `ScriptGuardScratchApi`), callback
   `GuardScriptHost` (`continueWith` / `deny` / `activateSkill` / `setTurnPrompt`).
-- Turn-Prompt-Ersetzung: `vance-brain/.../guard/GuardTurnContextHandler.java`
-  (`TurnContextHandler`, eingehängt in die `TurnContextHandlerRegistry` —
-  Engine-Abdeckung ohne weiteres Wiring).
-- Yield-Punkte: `vance-brain/.../frankie/FrankieEngine.java` (beide Stop-Pfade);
+- Turn prompt replacement: `vance-brain/.../guard/GuardTurnContextHandler.java`
+  (`TurnContextHandler`, hooked into the `TurnContextHandlerRegistry` —
+  engine coverage without further wiring).
+- Yield points: `vance-brain/.../frankie/FrankieEngine.java` (both stop paths);
   `vance-brain/.../thinkengine/action/StructuredActionEngine.java`
   (`runCompletionGuard` + `guardsOnTurnStart`).
-- Turn-Start (START): `ShootyGuardService.guardsOnTurnStart` (Reset + Start,
-  an einer Stelle) — aufgerufen von `StructuredActionEngine.guardsOnTurnStart`
-  (Arthur/Eddie), `Ford.runTurnFor` (Turn-Kopf) und
-  `FrankieEngine.runTurn` (nach `drainPending`).
-- COMMAND-Gate: `vance-brain/.../command/EngineCommandDispatcher.java`
-  (`gate`, exempt: Verb `guard` + Re-Entranz);
-  `EngineCommandResult.deniedByGuard`; Sequence-Abort in
+- Turn start (START): `ShootyGuardService.guardsOnTurnStart` (reset + start,
+  in one place) — called from `StructuredActionEngine.guardsOnTurnStart`
+  (Arthur/Eddie), `Ford.runTurnFor` (turn head) and
+  `FrankieEngine.runTurn` (after `drainPending`).
+- COMMAND gate: `vance-brain/.../command/EngineCommandDispatcher.java`
+  (`gate`, exempt: verb `guard` + re-entrancy);
+  `EngineCommandResult.deniedByGuard`; sequence abort in
   `vance-brain/.../skill/SkillCommandRunner.java`.
-- Recipe-Block: `guard:`-Liste → `ResolvedRecipe.guards` (sealed:
+- Recipe block: `guard:` list → `ResolvedRecipe.guards` (sealed:
   `ScriptGuard` | `HandlerGuard` + `GuardPoint`).
-- Handler-SPI: `vance-brain/.../guard/handler/` — `GuardHandler` (Hooks +
-  `name()`), `GuardContext` (Java-Pendant zu `vance.guard.*`),
-  `GuardHandlerRegistry` (Boot-Fail bei doppelten Namen), `GuardToolCall`;
-  Defaults `FenceCheckHandler` (`fence-check`), `ExecCheckHandler`
-  (`exec-check`) und `ExecDangerHandler` (`exec-danger`, TOOL-Point).
-- TOOL-Gate: `vance-brain/.../tools/ToolGuardGate.java` (Scope-Regel + Process-
-  Lookup, fail-closed auch im Glue-Pfad) aufgerufen aus
-  `vance-brain/.../tools/ToolDispatcher.java` (`invoke`, vor Permission-Enforce);
-  Guard-Logik `ShootyGuardService.gateTool`.
-- Runtime-Command: `vance-brain/.../command/GuardCommandHandler.java`.
-- Bundled reusable Guard: `vance-defaults/_vance/guards/llm-judge.js`.
-- Autoren-Manual: `vance-defaults/_vance/manuals/completion-guards.md`
+- Handler SPI: `vance-brain/.../guard/handler/` — `GuardHandler` (hooks +
+  `name()`), `GuardContext` (Java counterpart to `vance.guard.*`),
+  `GuardHandlerRegistry` (boot fail on duplicate names), `GuardToolCall`;
+  defaults `FenceCheckHandler` (`fence-check`), `ExecCheckHandler`
+  (`exec-check`) and `ExecDangerHandler` (`exec-danger`, TOOL point).
+- TOOL gate: `vance-brain/.../tools/ToolGuardGate.java` (scope rule + process
+  lookup, fail-closed also in the glue path) called from
+  `vance-brain/.../tools/ToolDispatcher.java` (`invoke`, before permission enforce);
+  guard logic `ShootyGuardService.gateTool`.
+- Runtime command: `vance-brain/.../command/GuardCommandHandler.java`.
+- Bundled reusable guard: `vance-defaults/_vance/guards/llm-judge.js`.
+- Author manual: `vance-defaults/_vance/manuals/completion-guards.md`
   (`manual_read('completion-guards')`).
-- Design-Historie: planning/archive/shooty.md +
+- Design history: planning/archive/shooty.md +
   [planning/archive/completion-guard.md](../planning/archive/completion-guard.md).

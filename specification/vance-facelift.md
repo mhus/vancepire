@@ -1,262 +1,262 @@
-# Vancetope Facelift — Spezifikation
+# Vancetope Facelift — Specification
 
-> **Stand Vancepire:** Die Apps liegen nicht in diesem Repository. Die Spec beschreibt den Vertrag, den die Web-UI für die Apps von Vancetope erfüllt.
+> **State in Vancepire:** The apps do not live in this repository. The spec describes the contract that the web UI fulfills for the Vancetope apps.
 
-> Status: v1. Diese Spec ist verbindlich für die Capacitor-Hülle
-> unter `client_web/packages/facelift-bridge/`, das Custom-Plugin
-> `client_web/packages/facelift-account-webview/`, sowie für die
-> Facelift-spezifischen Code-Pfade in `client_web/packages/vance-face/`
-> und `client_web/packages/shared/`. Laufende Entscheidungen + nicht-
-> stabile Pläne (Share-Extension, Push, …) liegen unter
+> Status: v1. This spec is binding for the Capacitor shell
+> under `client_web/packages/facelift-bridge/`, the custom plugin
+> `client_web/packages/facelift-account-webview/`, as well as for the
+> Facelift-specific code paths in `client_web/packages/vance-face/`
+> and `client_web/packages/shared/`. Ongoing decisions + non-
+> stable plans (share extension, push, …) live under
 > `planning/vance-facelift*.md`.
 
-## 1. Ziele und Abgrenzung
+## 1. Goals and delineation
 
-`vance-facelift` ist eine **native iOS-Hülle um die deployte Vancetope-
-Web-UI**. Statt einen Mobile-Client von Grund auf zu schreiben, lädt
-ein Capacitor-Wrapper die existierende `vance-face`-Website pro
-Account in einem isolierten WKWebView. Multi-Identity, Native-
-Bridges (Share, Voice, Push, Files, Camera, …) und sicherheits-
-spezifische Affordances (PIN/Biometric-Lock) leben im Wrapper; die
-Editor-Logik bleibt in der unveränderten Vue-Website.
+`vance-facelift` is a **native iOS shell around the deployed Vancetope
+web UI**. Instead of writing a mobile client from scratch, a
+Capacitor wrapper loads the existing `vance-face` website per
+account in an isolated WKWebView. Multi-identity, native
+bridges (share, voice, push, files, camera, …) and security-
+specific affordances (PIN/biometric lock) live in the wrapper; the
+editor logic stays in the unchanged Vue website.
 
-**Was Facelift ist:**
+**What Facelift is:**
 
-- Ein dünner Native-Wrapper (iOS, später Android) um den existierenden
-  Vue-Web-UI-Stack. Ein einziger Code-Pfad für Editor-Features —
-  Browser, Facelift, künftiger Desktop-Wrapper teilen sich dieselben
-  `vance-face`-Bundle-Dateien.
-- Ablöser für das React-Native-Skelett unter
-  `client_web/packages/vance-fingers/`. Fingers wird nicht mehr
-  weiterentwickelt; Mobile-Features landen in Facelift.
-- Eine App-Store-Distribution mit klarem nativen Mehrwert (Multi-
-  Identity-Isolation, Share-Extension, PIN-Lock, Files-Export, …) —
-  hinreichend nicht-trivial, um Apple-Review-Regel 4.2 zu erfüllen.
+- A thin native wrapper (iOS, later Android) around the existing
+  Vue web UI stack. A single code path for editor features —
+  browser, Facelift, a future desktop wrapper share the same
+  `vance-face` bundle files.
+- Successor to the React Native skeleton under
+  `client_web/packages/vance-fingers/`. Fingers is no longer
+  developed further; mobile features land in Facelift.
+- An App Store distribution with clear native added value (multi-
+  identity isolation, share extension, PIN lock, files export, …) —
+  sufficiently non-trivial to satisfy Apple review rule 4.2.
 
-**Was Facelift v1 explizit nicht ist:**
+**What Facelift v1 explicitly is not:**
 
-- Keine Editor-Reimplementierung. Die Website bleibt die Wahrheit;
-  Wrapper macht **nichts** an Chat / Inbox / Documents / … selbst.
-- Kein offline-Mode. WebView hat Internet oder zeigt die Fehlerseite
-  der Website.
-- Kein Auth-Stack im Wrapper. Login passiert in der Website; der
-  Wrapper kennt brain-URLs + optional Display-Names + (für Phase 2
-  via Share-Extension) einen vom Login gespiegelten Bearer-Token.
-- Kein WebView-Mehrwert über User-typing-URL-Bar. Facelift ist auf
-  Vancetope-Deployments fokussiert; Wrapper-side Validierung verhindert,
-  dass nicht-Vancetope-URLs gespeichert werden (§6).
+- No editor reimplementation. The website stays the truth;
+  the wrapper does **nothing** with chat / inbox / documents / … itself.
+- No offline mode. The WebView has internet or shows the error page
+  of the website.
+- No auth stack in the wrapper. Login happens in the website; the
+  wrapper knows brain URLs + optionally display names + (for phase 2
+  via the share extension) a bearer token mirrored from the login.
+- No WebView added value beyond a user-typing URL bar. Facelift is focused on
+  Vancetope deployments; wrapper-side validation prevents
+  non-Vancetope URLs from being stored (§6).
 
-## 2. Modul-Struktur
+## 2. Module structure
 
 ```
 client_web/packages/
 ├── facelift-bridge/         @vance/facelift-bridge
 ├── facelift-account-webview/ @vance/facelift-account-webview
 ├── shared/                  @vance/shared        ← isFacelift(), requestBackToPicker(), …
-└── vance-face/              @vance/vance-face    ← die gehostete Website; kennt Facelift
-                                                    via UA-Suffix-Detect, sonst unverändert
+└── vance-face/              @vance/vance-face    ← the hosted website; knows Facelift
+                                                    via UA suffix detect, otherwise unchanged
 ```
 
-### 2.1 `@vance/facelift-bridge` — der Wrapper
+### 2.1 `@vance/facelift-bridge` — the wrapper
 
-Capacitor-App (Capacitor 6, iOS 17 deployment target, Vue 3 + Vite +
-Vue Router 4 + Tailwind). Bundle: nur das Picker-/Manage-/Lock-UI.
+Capacitor app (Capacitor 6, iOS 17 deployment target, Vue 3 + Vite +
+Vue Router 4 + Tailwind). Bundle: only the picker/manage/lock UI.
 
-- `src/main.ts` — Boot. `configurePlatform` ist **NICHT** verdrahtet;
-  der Wrapper hostet keine Website-Logik, nur die Native-Bridges
-  oben drüber.
-- `src/router.ts` — Hash-History. Routen: `/shell`, `/manage`,
-  `/add`, `/edit/:id`, `/lock/setup`, `/lock/unlock`. Auth-Guard
-  (Lock) prüft `isUnlocked()` und routet andernfalls auf
-  `/lock/unlock` bzw. `/lock/setup`.
-- `src/accounts/accountStore.ts` — Persistente Account-Liste in
+- `src/main.ts` — boot. `configurePlatform` is **NOT** wired up;
+  the wrapper hosts no website logic, only the native bridges
+  on top of it.
+- `src/router.ts` — hash history. Routes: `/shell`, `/manage`,
+  `/add`, `/edit/:id`, `/lock/setup`, `/lock/unlock`. The auth guard
+  (lock) checks `isUnlocked()` and otherwise routes to
+  `/lock/unlock` or `/lock/setup`.
+- `src/accounts/accountStore.ts` — persistent account list in
   `@capacitor/preferences`. `Account = { id (UUID), faceUrl,
-  displayName, createdAt, lastUsedAt }` — `faceUrl` ist die URL der
-  `vance-face`-Deployment; der Brain ist same-origin via `/brain/*`-
-  Proxy darin erreichbar. Auto-Aktivierung beim Add.
-- `src/lock/lockStore.ts` — PIN-Hash + Salt in Preferences,
-  Unlocked-Flag in-memory (§7).
-- `src/views/ShellView.vue` — Host für den nativen Per-Account-
-  WKWebView. Persistenter Header (Account-Switcher + Home + Reload
-  + Manage); native WebView füllt den Rest (`VanceAccountWebView`-
-  Plugin).
-- `ios-template/` — committed Source-Files für native iOS-Setup,
-  in das Xcode-Projekt von `scripts/cap-add-ios.sh` reingeschoben:
-  - `App.entitlements` (App-Group)
+  displayName, createdAt, lastUsedAt }` — `faceUrl` is the URL of the
+  `vance-face` deployment; the brain is reachable same-origin via the `/brain/*`
+  proxy within it. Auto-activation on add.
+- `src/lock/lockStore.ts` — PIN hash + salt in preferences,
+  unlocked flag in memory (§7).
+- `src/views/ShellView.vue` — host for the native per-account
+  WKWebView. Persistent header (account switcher + home + reload
+  + manage); the native WebView fills the rest (`VanceAccountWebView`
+  plugin).
+- `ios-template/` — committed source files for the native iOS setup,
+  pushed into the Xcode project by `scripts/cap-add-ios.sh`:
+  - `App.entitlements` (app group)
   - `VanceShareExtension/{ShareViewController.swift, Info.plist,
     MainInterface.storyboard, VanceShareExtension.entitlements}`
-- `scripts/cap-add-ios.sh` — automatisiert die einmaligen Patches
-  (Deployment-Target hoch auf 17, URL-Scheme + Permission-Strings
-  in Info.plist, App-Group-Entitlement, Share-Extension-Target via
-  Ruby `xcodeproj`-Gem, App-Icon + Splash via `@capacitor/assets`).
-- `scripts/integrate-share-extension.rb` — fügt das Share-Extension-
-  Target programmatisch ins Xcode-Projekt ein.
+- `scripts/cap-add-ios.sh` — automates the one-time patches
+  (raise deployment target to 17, URL scheme + permission strings
+  in Info.plist, app group entitlement, share extension target via
+  the Ruby `xcodeproj` gem, app icon + splash via `@capacitor/assets`).
+- `scripts/integrate-share-extension.rb` — inserts the share extension
+  target programmatically into the Xcode project.
 
 **Deps:** `@capacitor/core/ios/preferences/splash-screen/status-bar`,
 `@vance/facelift-account-webview`, `vue` + `vue-router` + `pinia`,
-`@capacitor/assets` (dev). Keine Auth/REST/WS-Pakete — bewusst.
+`@capacitor/assets` (dev). No auth/REST/WS packages — deliberately.
 
-### 2.2 `@vance/facelift-account-webview` — das Custom-Plugin
+### 2.2 `@vance/facelift-account-webview` — the custom plugin
 
-Workspace-internes Capacitor-Plugin (Swift + TS-Proxy + .podspec).
-Verantwortet:
+Workspace-internal Capacitor plugin (Swift + TS proxy + .podspec).
+Responsible for:
 
-- **Multi-Identity-WebView-Hosting:** pro Account ein WKWebView mit
-  eigenem `WKWebsiteDataStore(forIdentifier: accountUUID)` → echte
-  Cookie-/IndexedDB-/Service-Worker-Isolation auch bei mehreren
-  Usern auf derselben Brain-Origin (§3.1).
-- **JS-Bridge** (siehe §3.3) — Capacitor-Plugin-Methoden für den
-  Wrapper-Vue-Code, plus WKScriptMessageHandler für die Website.
-- **WKNavigationDelegate** für `vance-facelift://`-URL-Scheme-
-  Capture (§4).
-- **UA-Suffix-Injection** (§5).
-- **Bridge-User-Script-Injection** (§3.3).
-- **Biometric-API** (`LAContext`-Wrapper) — kein externes Plugin,
+- **Multi-identity WebView hosting:** per account a WKWebView with its
+  own `WKWebsiteDataStore(forIdentifier: accountUUID)` → real
+  cookie/IndexedDB/service-worker isolation even with several
+  users on the same brain origin (§3.1).
+- **JS bridge** (see §3.3) — Capacitor plugin methods for the
+  wrapper Vue code, plus WKScriptMessageHandler for the website.
+- **WKNavigationDelegate** for `vance-facelift://` URL scheme
+  capture (§4).
+- **UA suffix injection** (§5).
+- **Bridge user script injection** (§3.3).
+- **Biometric API** (`LAContext` wrapper) — no external plugin,
   ~30 LoC Swift.
-- **App-Group-File-IO** für die Share-Extension (§8).
+- **App group file IO** for the share extension (§8).
 
 `Sources/VanceAccountWebViewPlugin/VanceAccountWebViewPlugin.swift`
-ist das einzige Swift-File. Pod heißt `VanceFaceliftAccountWebview`
-(Cocoapods-Namens-Konvention; nicht mit `vance-facelift` als
-URL-Scheme verwechseln).
+is the only Swift file. The pod is called `VanceFaceliftAccountWebview`
+(CocoaPods naming convention; not to be confused with `vance-facelift` as
+the URL scheme).
 
-### 2.3 Dependency-Regeln (hart)
+### 2.3 Dependency rules (hard)
 
-| Paket | Darf abhängen von |
+| Package | May depend on |
 |---|---|
-| `@vance/facelift-account-webview` | `@capacitor/core` (peer). Kein anderes Workspace-Paket. |
-| `@vance/facelift-bridge` | `@vance/facelift-account-webview`, `@capacitor/*`, Vue/Pinia/Router. **NICHT** von `@vance/shared`, `@vance/vance-face`, `@vance/generated` — der Wrapper hat keine Vancetope-Business-Logik. |
-| `@vance/shared` | unverändert. Enthält die `isFacelift()` / `requestBackToPicker()`-Helper, die die Website verwendet, aber keine Wrapper-Imports. |
-| `@vance/vance-face` | unverändert. Detektiert Facelift via `isFacelift()` aus `@vance/shared`, ruft `window.vanceFacelift.*` defensiv. Schlägt nicht fehl wenn die Bridge fehlt (= im Browser). |
+| `@vance/facelift-account-webview` | `@capacitor/core` (peer). No other workspace package. |
+| `@vance/facelift-bridge` | `@vance/facelift-account-webview`, `@capacitor/*`, Vue/Pinia/Router. **NOT** on `@vance/shared`, `@vance/vance-face`, `@vance/generated` — the wrapper has no Vancetope business logic. |
+| `@vance/shared` | unchanged. Contains the `isFacelift()` / `requestBackToPicker()` helpers that the website uses, but no wrapper imports. |
+| `@vance/vance-face` | unchanged. Detects Facelift via `isFacelift()` from `@vance/shared`, calls `window.vanceFacelift.*` defensively. Does not fail if the bridge is missing (= in the browser). |
 
-## 3. Per-Account WebView-Modell
+## 3. Per-account WebView model
 
 ### 3.1 Isolation
 
-Jeder Account in `accountStore` hat eine UUID (`crypto.randomUUID()`).
-Das Plugin erzeugt pro UUID einen WKWebView mit
-`WKWebsiteDataStore(forIdentifier: UUID(accountId)!)` — iOS 17+ Feature
-für persistent, named data stores. Cookies, IndexedDB, LocalStorage,
-Service-Worker leben pro UUID separat.
+Every account in `accountStore` has a UUID (`crypto.randomUUID()`).
+The plugin creates per UUID a WKWebView with
+`WKWebsiteDataStore(forIdentifier: UUID(accountId)!)` — an iOS 17+ feature
+for persistent, named data stores. Cookies, IndexedDB, LocalStorage,
+service workers live separately per UUID.
 
-Konsequenz: zwei Accounts auf identischem Brain-Origin (z.B. derselbe
-Tenant mit verschiedenen Usern, oder mehrere Tenants auf
-`vance.example.com`) sehen sich gegenseitig nicht. Beim Account-Switch
-über den Bottom-Sheet ist der jeweils andere WebView nur `isHidden=
-true` — Sessions / Scroll-Positionen / laufende WS-Verbindungen leben
-weiter.
+Consequence: two accounts on an identical brain origin (e.g. the same
+tenant with different users, or several tenants on
+`vance.example.com`) do not see each other. On account switch
+via the bottom sheet the respective other WebView is merely `isHidden=
+true` — sessions / scroll positions / running WS connections live
+on.
 
 **Lifecycle:**
 
-- `present(accountId, url, bounds)` — erstes Mal: WebView wird erzeugt
-  + URL geladen. Subsequente Calls: gecachten WebView zeigen +
-  ggf. Bounds anpassen. Kein Reload bei Re-Show.
-- `dismiss()` — verbergen, Cache bleibt.
-- `setBounds({top, left, width, height})` — Frame ändern (Header-
-  Resize, Geräte-Rotation, Bottom-Sheet-Anim).
-- `reload()` — `.reload()` auf dem aktuellen WebView.
-- `navigateHome({accountId, url})` — bei sichtbarem WebView neu
-  laden, ohne den DataStore zu touch'en.
-- `remove({accountId})` — WebView abräumen + `WKWebsiteDataStore.
-  remove(forIdentifier:)`. Wird beim Remove-Account in `/manage`
-  gerufen, damit die nächste Wiederverwendung der UUID einen leeren
-  Cookie-Jar bekommt.
+- `present(accountId, url, bounds)` — first time: the WebView is created
+  + URL loaded. Subsequent calls: show the cached WebView +
+  adjust bounds if needed. No reload on re-show.
+- `dismiss()` — hide, cache stays.
+- `setBounds({top, left, width, height})` — change the frame (header
+  resize, device rotation, bottom sheet animation).
+- `reload()` — `.reload()` on the current WebView.
+- `navigateHome({accountId, url})` — with a visible WebView reload,
+  without touching the DataStore.
+- `remove({accountId})` — tear down the WebView + `WKWebsiteDataStore.
+  remove(forIdentifier:)`. Called on remove-account in `/manage`
+  so that the next reuse of the UUID gets an empty
+  cookie jar.
 
-### 3.2 Geometrie
+### 3.2 Geometry
 
-Wrapper-Header (Vue, im Capacitor-Main-WebView) liegt persistent
-darüber. Das Plugin platziert den Account-WebView **unter** dem
-Header. `ShellView.vue` misst die Header-Höhe per `ResizeObserver` +
-`window.resize` und ruft `setBounds(...)` durch.
+The wrapper header (Vue, in the Capacitor main WebView) lies persistently
+above. The plugin places the account WebView **below** the
+header. `ShellView.vue` measures the header height via `ResizeObserver` +
+`window.resize` and passes it through with `setBounds(...)`.
 
-iOS-Capacitor-Konfig: `contentInset: 'never'` damit CSS-y=0 mit UIKit-
-y=0 zusammenfällt — sonst überlagert der Native-WebView den Header
-um die Safe-Area-Top-Höhe. JS-Floor 110pt im `currentBounds()` als
-Cold-Start-Defensive (env(safe-area-inset-top) kann im allerersten
-Frame 0 zurückgeben).
+iOS Capacitor config: `contentInset: 'never'` so that CSS y=0 coincides with UIKit
+y=0 — otherwise the native WebView overlaps the header
+by the safe-area-top height. JS floor 110pt in `currentBounds()` as
+cold-start defensive (env(safe-area-inset-top) can return 0 in the very first
+frame).
 
-### 3.3 Die `window.vanceFacelift`-Bridge
+### 3.3 The `window.vanceFacelift` bridge
 
-Pro WebView injiziert das Plugin ein WKUserScript bei `atDocumentStart`:
+Per WebView the plugin injects a WKUserScript at `atDocumentStart`:
 
 ```js
 window.vanceFacelift = {
-  accountId: '<uuid>',  // pro WebView substituiert
-  exportFile(opts),     // { name, mime, base64 }  → iOS Files-Picker
+  accountId: '<uuid>',  // substituted per WebView
+  exportFile(opts),     // { name, mime, base64 }  → iOS Files picker
   setShareCredentials(opts),  // { faceUrl, tenant, username, token, refreshToken? }
   setProjectSnapshot(projects)  // [{name, title?}, …]
 };
 ```
 
-Calls werden via `webkit.messageHandlers.vanceFacelift.postMessage(...)`
-an Swift weitergegeben; Swift dispatcht nach `action`-Feld.
+Calls are passed to Swift via `webkit.messageHandlers.vanceFacelift.postMessage(...)`;
+Swift dispatches by the `action` field.
 
-**Vertrag:**
+**Contract:**
 
-- Die Bridge ist ein **fire-and-forget**-API (keine Result-Promises
-  bei v1). Bei Erfolg läuft die native Aktion an, bei Fehler loggt
-  Swift auf die Xcode-Console.
-- `accountId` ist Read-Only — die Website kennt damit ihre eigene
-  Wrapper-UUID, ohne sie aus einem Storage zu ziehen.
-- Die Bridge ist **nur in Facelift verfügbar**. `@vance/shared`'s
-  `isFacelift()` (User-Agent-Match) ist der Gate — wenn `false`,
-  ist `window.vanceFacelift` nicht definiert.
-- Erweiterungen der Bridge sind **additiv**: neue Action ohne
-  Schema-Bump zulässig, solange bestehende Calls weiterlaufen.
+- The bridge is a **fire-and-forget** API (no result promises
+  in v1). On success the native action starts, on error
+  Swift logs to the Xcode console.
+- `accountId` is read-only — the website thereby knows its own
+  wrapper UUID without pulling it from a storage.
+- The bridge is **available only in Facelift**. `@vance/shared`'s
+  `isFacelift()` (user-agent match) is the gate — if `false`,
+  `window.vanceFacelift` is not defined.
+- Extensions of the bridge are **additive**: a new action without
+  a schema bump is permitted as long as existing calls keep working.
 
-## 4. `vance-facelift://`-URL-Scheme
+## 4. `vance-facelift://` URL scheme
 
-In `Info.plist` über `CFBundleURLTypes` registriert. Die WebView-
-Navigation zu `vance-facelift://<action>[?params]` wird vom Plugin-
-WKNavigationDelegate abgefangen, gecancelt und als `urlOpen`-Event an
-JS emittiert. `ShellView.vue` hört + routet.
+Registered in `Info.plist` via `CFBundleURLTypes`. WebView
+navigation to `vance-facelift://<action>[?params]` is intercepted by the plugin
+WKNavigationDelegate, canceled and emitted to
+JS as a `urlOpen` event. `ShellView.vue` listens + routes.
 
-**v1-Actions (host-segment ist der Action-Name):**
+**v1 actions (the host segment is the action name):**
 
-| URL | Effekt im Wrapper |
+| URL | Effect in the wrapper |
 |---|---|
-| `vance-facelift://back-to-picker` | Native WebView `dismiss()`, Router → `/manage`. |
-| `vance-facelift://add-account` | dismiss, Router → `/add`. |
-| `vance-facelift://switch-account` | Bottom-Sheet (Account-Switcher) öffnen. |
+| `vance-facelift://back-to-picker` | Native WebView `dismiss()`, router → `/manage`. |
+| `vance-facelift://add-account` | dismiss, router → `/add`. |
+| `vance-facelift://switch-account` | Open the bottom sheet (account switcher). |
 
-**Vertrag:**
+**Contract:**
 
-- Die Website nutzt diese URLs als „raise an event" — typisch in
-  Buttons / Menüeinträgen, die nur unter Facelift sichtbar sind
-  (vgl. `EditorTopbar.vue`'s User-Menü).
-- Im Browser sind diese Klicks no-op (das Schema ist nicht
-  registriert).
-- Neue Actions: Wrapper muss den Switch-Case in
-  `ShellView.handleFaceliftUrl()` erweitern. Unbekannte Actions
-  werden gelogt + ignoriert.
+- The website uses these URLs as "raise an event" — typically in
+  buttons / menu entries that are visible only under Facelift
+  (cf. the user menu of `EditorTopbar.vue`).
+- In the browser these clicks are no-ops (the scheme is not
+  registered).
+- New actions: the wrapper has to extend the switch case in
+  `ShellView.handleFaceliftUrl()`. Unknown actions
+  are logged + ignored.
 
-## 5. Facelift-Detection
+## 5. Facelift detection
 
-Per-Account-WebView setzt `WKWebViewConfiguration.applicationName-
-ForUserAgent = "VanceFacelift/<version>"`. iOS hängt diesen Suffix
-an die normale Safari-UA an:
+The per-account WebView sets `WKWebViewConfiguration.applicationName-
+ForUserAgent = "VanceFacelift/<version>"`. iOS appends this suffix
+to the normal Safari UA:
 
 ```
 Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15
 (KHTML, like Gecko) Mobile/15E148 VanceFacelift/0.1.0
 ```
 
-Der Electron-Desktop (**Vancetope**, `facelift-desktop`) hängt **zwei**
-Tokens an — erst den allgemeinen, dann einen Desktop-only-Zusatz
+The Electron desktop (**Vancetope**, `facelift-desktop`) appends **two**
+tokens — first the general one, then a desktop-only addition
 (`DESKTOP_USER_AGENT_TOKEN` in `account-view-manager.ts`):
 
 ```
 … Chrome/130.0.0.0 Electron/44.3.0 Safari/537.36 VanceFacelift/0.1.0 VanceFaceliftDesktop/0.1.0
 ```
 
-Der Zusatz ist der Gate für **Desktop-only-Erweiterungen** der Web-UI:
-Features, die auf iPad/iPhone keinen Sinn ergeben, branchen auf
-`isFaceliftDesktop()` und sind damit auf iOS/Android (und im Browser)
-stillschlafend. Nie per Device-String (`iPhone`/`iPad`) sniffen — der
-explizite Token ist der Vertrag. Die Tokens fließen auch als HTTP-`User-Agent`-
-Header zum Brain, sodass auch serverseitig differenziert werden könnte.
+The addition is the gate for **desktop-only extensions** of the web UI:
+features that make no sense on iPad/iPhone branch on
+`isFaceliftDesktop()` and are thereby dormant on iOS/Android (and in the browser).
+Never sniff by device string (`iPhone`/`iPad`) — the
+explicit token is the contract. The tokens also flow as the HTTP `User-Agent`
+header to the brain, so that differentiation could also happen server-side.
 
-**Detection-Vertrag (`@vance/shared/facelift/index.ts`):**
+**Detection contract (`@vance/shared/facelift/index.ts`):**
 
 ```ts
 export function isFacelift(): boolean;
@@ -268,28 +268,28 @@ export function requestSwitchAccount(): void;
 export function requestAddAccount(): void;
 ```
 
-`isFacelift()` matcht `/\bVanceFacelift\//`. Brain-Side identisch via
-`User-Agent`-HTTP-Header — der Brain darf an Facelift abweichend
-antworten (Cookie-Settings, optionalisierte Routen, etc.), v1 macht
-das aber nicht.
-`isFaceliftDesktop()` matcht `/\bVanceFaceliftDesktop\//` und impliziert stets `isFacelift()`.
+`isFacelift()` matches `/\bVanceFacelift\//`. Brain-side identical via the
+`User-Agent` HTTP header — the brain may answer Facelift differently
+(cookie settings, optionalized routes, etc.), v1 does not do
+that though.
+`isFaceliftDesktop()` matches `/\bVanceFaceliftDesktop\//` and always implies `isFacelift()`.
 
-**UA ist UI-Gate, nicht Capability-Gate:** `isFaceliftDesktop()` steuert
-Kosmetik (Desktop-only-Erweiterungen der Web-UI). Die Capability für die
-Agent-Tools (`client_file_*`/`client_exec_*`) entscheidet ausschließlich die
-vom Electron-Preload injizierte Bridge (`window.vanceDesktopTools`) plus die
-lokale Freigabe — beides existiert nur in der echten Desktop-App und lässt sich
-per UA nicht fälschen. Siehe [desktop-agent-tools](desktop-agent-tools.md) §6.
+**UA is a UI gate, not a capability gate:** `isFaceliftDesktop()` controls
+cosmetics (desktop-only extensions of the web UI). The capability for the
+agent tools (`client_file_*`/`client_exec_*`) is decided exclusively by the
+bridge injected by the Electron preload (`window.vanceDesktopTools`) plus the
+local approval — both exist only in the real desktop app and cannot be forged
+via UA. See [desktop-agent-tools](desktop-agent-tools.md) §6.
 
-`request*()`-Helper feuern `window.location.href = 'vance-facelift://
-<action>'` ab; no-op außerhalb von Facelift.
+The `request*()` helpers fire `window.location.href = 'vance-facelift://
+<action>'`; no-op outside Facelift.
 
-## 6. `/config.json` — Runtime-Konfiguration des Brains
+## 6. `/config.json` — runtime configuration of the brain
 
-Statisch ausgeliefert unter `vance-face`'s nginx-Root als
-`/config.json`. Pod-Entrypoint überschreibt beim Container-Start mit
-Pod-Env-Werten (kein Vite-`VITE_*`-Variablen-Pattern — Image bleibt
-deployment-agnostisch).
+Statically delivered under the nginx root of `vance-face` as
+`/config.json`. The pod entrypoint overwrites it at container start with
+pod env values (no Vite `VITE_*` variable pattern — the image stays
+deployment-agnostic).
 
 **Schema (v1):**
 
@@ -306,250 +306,250 @@ deployment-agnostisch).
 }
 ```
 
-`product === "vance"` ist der Identifier. Erweiterungen sind additiv;
-`schema` bumpt nur bei breaking changes.
+`product === "vance"` is the identifier. Extensions are additive;
+`schema` bumps only on breaking changes.
 
-**Konsumenten:**
+**Consumers:**
 
-- `vance-face` selbst (`src/platform/runtimeConfig.ts`) — zeigt
-  `title` + `backlink` unter dem „vance"-Wordmark auf der Login-
-  Seite + im EditorTopbar.
+- `vance-face` itself (`src/platform/runtimeConfig.ts`) — shows
+  `title` + `backlink` under the "vance" wordmark on the login
+  page + in the EditorTopbar.
 - Wrapper `verifyVanceUrl(url)` in `facelift-bridge/src/accounts/
-  verifyVanceUrl.ts` — vor `addAccount()` + bei faceUrl-Edit holt er
-  `<url>/config.json` und prüft `product === "vance"`. Verhindert, dass
-  Tipper a la `https://google.de` gespeichert werden. **Schließt
-  absichtlichen Fraud nicht aus** (jeder Server kann eine matching
-  Datei ausliefern) — das ist akzeptiert.
-  **Transport ist plattformabhängig:** auf nativ iOS/Android läuft der
-  GET über `CapacitorHttp` (URLSession, kein CORS-Preflight). Im
-  Electron-Desktop-Shell würde CapacitorHttp auf Browser-`fetch`
-  zurückfallen — CORS-Preflight, den eine Vance-Deployment auf
-  `/config.json` nicht beantwortet (designbedingt nativ, kein CORS).
-  Deshalb routet der Desktop-Shell den Verify-GET durch den
-  Electron-Main-Process (`window.faceliftDesktop.httpGet`, Node `fetch`,
-  kein CORS) — dasselbe no-CORS-Verhalten wie der native Pfad. Die
-  IPC-Verkabelung lebt in `facelift-desktop/src/ipc.ts`
-  (`facelift:httpGet`) + `preload.ts`; der Contract (`HttpGetOptions`/
-  `HttpGetResult`, strukturell kompatibel zu Capacitors `HttpResponse`)
+  verifyVanceUrl.ts` — before `addAccount()` + on faceUrl edit it fetches
+  `<url>/config.json` and checks `product === "vance"`. Prevents
+  typos like `https://google.de` from being stored. **Does not exclude
+  deliberate fraud** (any server can deliver a matching
+  file) — that is accepted.
+  **Transport is platform-dependent:** on native iOS/Android the
+  GET runs via `CapacitorHttp` (URLSession, no CORS preflight). In the
+  Electron desktop shell CapacitorHttp would fall back to browser `fetch`
+  — a CORS preflight that a Vance deployment does not answer on
+  `/config.json` (native by design, no CORS).
+  Therefore the desktop shell routes the verify GET through the
+  Electron main process (`window.faceliftDesktop.httpGet`, Node `fetch`,
+  no CORS) — the same no-CORS behavior as the native path. The
+  IPC wiring lives in `facelift-desktop/src/ipc.ts`
+  (`facelift:httpGet`) + `preload.ts`; the contract (`HttpGetOptions`/
+  `HttpGetResult`, structurally compatible with Capacitor's `HttpResponse`)
   in `facelift-account-webview/src/definitions.ts`.
 
-`vance-face`'s Vite-Dev-Server-Proxy auf `/brain/*` ist auf
-`http://localhost:9990` hartcodiert (kein Build-Time-Env-Var). In
-Produktion ist face same-origin-served by brain; falls die zwei
-einmal getrennt werden, wandert die Brain-URL in `/config.json`
-(Schema-Erweiterung, Loader-Refactor — Phase 2).
+The Vite dev server proxy of `vance-face` on `/brain/*` is hard-coded to
+`http://localhost:9990` (no build-time env var). In
+production face is served same-origin by the brain; if the two
+are ever separated, the brain URL moves into `/config.json`
+(schema extension, loader refactor — phase 2).
 
-## 7. PIN- + Biometric-Lock
+## 7. PIN + biometric lock
 
-Lock vor jedem Wrapper-Boot, aber **optional**. Vue-Routen mit
-`meta.skipLockGuard !== true` sind durch den Router-`beforeEach`
-blockiert, solange das Gate nicht offen ist.
+Lock before every wrapper boot, but **optional**. Vue routes with
+`meta.skipLockGuard !== true` are blocked by the router `beforeEach`
+as long as the gate is not open.
 
-Der PIN ist bewusst **nicht** Pflicht. Eine App, die eine selbst
-erfundene Credential verlangt, bevor sie irgendetwas gezeigt hat, ist
-eine Wand — und App Review steht ohne Ausweg davor. Wer das Setup
-ablehnt, kommt durch; die Entscheidung wird gemerkt, bis unter
-Accounts → Security ein PIN gesetzt wird. Was der Lock schützt, ist
-ein Gerät, das jemand anders in die Hand nehmen könnte — diese
-Abwägung gehört dem Besitzer.
+The PIN is deliberately **not** mandatory. An app that demands a self-
+invented credential before it has shown anything is
+a wall — and app review stands in front of it with no way out. Whoever
+declines the setup gets through; the decision is remembered until under
+Accounts → Security a PIN is set. What the lock protects is
+a device that someone else could pick up — this
+trade-off belongs to the owner.
 
-Der Router kennt die Regel nicht selbst: `evaluateLockGate()` im
-Store beantwortet `'unlocked' | 'needs-unlock' | 'needs-setup'`, der
-Guard mappt nur noch auf Routen. „Abgelehnt zählt als offen" ist
-Lock-Policy, kein Routing.
+The router does not know the rule itself: `evaluateLockGate()` in the
+store answers `'unlocked' | 'needs-unlock' | 'needs-setup'`, the
+guard only maps onto routes. "Declined counts as open" is
+lock policy, not routing.
 
 **Persistence (`facelift-bridge/src/lock/lockStore.ts`):**
 
-- `vance.lock.pinSalt` (16-byte random hex, neu beim PIN-Set)
+- `vance.lock.pinSalt` (16-byte random hex, new on PIN set)
 - `vance.lock.pinHash` (SHA-256 over `salt:pin`, hex)
-- `vance.lock.pinDeclined` (`"true"`, sobald „Not now" getippt wurde;
-  `setPin()` löscht den Key wieder)
+- `vance.lock.pinDeclined` (`"true"` as soon as "Not now" was tapped;
+  `setPin()` deletes the key again)
 - `vance.lock.biometricEnabled` (`"true"` / `"false"`)
 
-Alle in `@capacitor/preferences` = iOS `UserDefaults`. **Wipes on
-App-Deinstallation** (anders als Keychain — bewusst, damit eine
-Neuinstallation auf der Setup-Seite landet und nicht in einem PIN-
-Lock-Loop ohne Reset-Knopf).
+All in `@capacitor/preferences` = iOS `UserDefaults`. **Wiped on
+app uninstall** (unlike keychain — deliberately, so that a
+reinstall lands on the setup page and not in a PIN
+lock loop without a reset button).
 
-Unlock-Flag (`isUnlocked()`) ist **in-memory**. App-Background →
-Foreground bleibt unlocked; Hard-Kill aus dem Multitasker re-lockt
-beim nächsten Cold-Start.
+The unlock flag (`isUnlocked()`) is **in-memory**. App background →
+foreground stays unlocked; a hard kill from the multitasker re-locks
+on the next cold start.
 
-**Setup-Flow:**
+**Setup flow:**
 
-- `/lock/setup` → PIN eingeben (4–6 Ziffern) → Confirm → speichern.
-- „Not now" nur solange **kein** PIN konfiguriert ist. Über
-  `/manage` → „Change PIN" existiert einer, und Überspringen läse
-  sich dort als „entfernen" — das tut dieser Screen nicht.
-- Bei Re-Setup über `/manage` → „Change PIN" v1: kein Old-PIN-Check
-  (App ist unlocked, das ist die implizite Autorität). v2 ergänzt
-  die Verifikation.
-- Ohne PIN heißt der Manage-Eintrag „Set PIN" statt „Change PIN",
-  und der Face-ID-Toggle ist ausgeblendet: Der Unlock-Screen hat
-  sonst keine Credential, auf die er zurückfallen kann.
+- `/lock/setup` → enter PIN (4–6 digits) → confirm → save.
+- "Not now" only as long as **no** PIN is configured. Via
+  `/manage` → "Change PIN" one exists, and skipping would read
+  there as "remove" — which this screen does not do.
+- On re-setup via `/manage` → "Change PIN" v1: no old-PIN check
+  (the app is unlocked, that is the implicit authority). v2 adds
+  the verification.
+- Without a PIN the manage entry is called "Set PIN" instead of "Change PIN",
+  and the Face ID toggle is hidden: the unlock screen otherwise
+  has no credential to fall back on.
 
-**Unlock-Flow:**
+**Unlock flow:**
 
-- `/lock/unlock` → PIN-Pad. Bei korrektem PIN:
-  `markUnlockedByBiometric()` oder `verifyPin()` setzen
-  `unlockedInMemory = true`, Router springt zu `next`-Query oder `/`.
-- Wenn `isBiometricEnabled()`: `onMounted` triggert sofort
-  `tryBiometricUnlock()` → bei Erfolg ohne PIN durch.
+- `/lock/unlock` → PIN pad. On correct PIN:
+  `markUnlockedByBiometric()` or `verifyPin()` set
+  `unlockedInMemory = true`, the router jumps to the `next` query or `/`.
+- If `isBiometricEnabled()`: `onMounted` immediately triggers
+  `tryBiometricUnlock()` → on success through without PIN.
 
-**Biometric-API:** dünner Wrapper um die Plugin-Methoden
+**Biometric API:** a thin wrapper around the plugin methods
 `isBiometricAvailable()` + `authenticateBiometric({reason})`.
-Native Implementation via `LAContext.evaluatePolicy(.deviceOwner-
-AuthenticationWithBiometrics, …)`. **Kein** externes
-`capacitor-native-biometric`-Pod.
+Native implementation via `LAContext.evaluatePolicy(.deviceOwner-
+AuthenticationWithBiometrics, …)`. **No** external
+`capacitor-native-biometric` pod.
 
-**Info.plist:** `NSFaceIDUsageDescription` ist gesetzt; iOS crasht
-sonst beim ersten Face-ID-Versuch.
+**Info.plist:** `NSFaceIDUsageDescription` is set; otherwise iOS crashes
+on the first Face ID attempt.
 
-## 9. „Open in Vancetope App"-Banner
+## 9. "Open in Vancetope App" banner
 
-`vance-face`'s `IndexApp.vue` rendert beim Login einen schmalen
-Streifen oben:
+`vance-face`'s `IndexApp.vue` renders on login a narrow
+strip at the top:
 
 ```
 📱 Vancetope has a native iOS app — Open ›
 ```
 
-Sichtbar **nur** wenn:
+Visible **only** if:
 
-- `navigator.userAgent` matcht `/iPhone|iPad|iPod/`
-- `!isFacelift()` — also nicht schon im Wrapper
+- `navigator.userAgent` matches `/iPhone|iPad|iPod/`
+- `!isFacelift()` — so not already in the wrapper
 
-Tap → `window.location.href = 'vance-facelift://'`. iOS startet die
-Facelift-App, falls installiert (das URL-Scheme ist registriert);
-sonst passiert visuell nichts (App-Store-Link kommt in Phase 2,
-sobald Vancetope im Store ist).
+Tap → `window.location.href = 'vance-facelift://'`. iOS starts the
+Facelift app if installed (the URL scheme is registered);
+otherwise visually nothing happens (the App Store link comes in phase 2,
+as soon as Vancetope is in the store).
 
-## 10. Asset-Pipeline
+## 10. Asset pipeline
 
-Source-SVGs unter `facelift-bridge/assets/icon-source.svg` +
-`splash-source.svg` mit dem mathematischen Italic-v (U+1D463, STIX
-Two Math) als Markenzeichen. Pipeline:
+Source SVGs under `facelift-bridge/assets/icon-source.svg` +
+`splash-source.svg` with the mathematical italic v (U+1D463, STIX
+Two Math) as the brand mark. Pipeline:
 
-1. `pnpm assets:regenerate-png` — `qlmanage`-basierte SVG→PNG-
-   Konvertierung (macOS-only, kein Dev-Dep nötig)
-2. `pnpm assets:generate` — `@capacitor/assets` fan-out auf alle
-   iOS-Größen (Icon-Set, Splash für light/dark)
+1. `pnpm assets:regenerate-png` — `qlmanage`-based SVG→PNG
+   conversion (macOS-only, no dev dep needed)
+2. `pnpm assets:generate` — `@capacitor/assets` fan-out to all
+   iOS sizes (icon set, splash for light/dark)
 
-Beide Steps laufen automatisch in `pnpm cap:add:ios` (= `scripts/
+Both steps run automatically in `pnpm cap:add:ios` (= `scripts/
 cap-add-ios.sh`).
 
-## 11. Build- + Deploy-Pfade
+## 11. Build + deploy paths
 
-| Was | Befehl | Resultat |
+| What | Command | Result |
 |---|---|---|
-| Wrapper-Bundle bauen | `mvn install facelift` | DTOs (vance-api) sind hier nicht nötig; nur `@vance/facelift-account-webview` + `@vance/facelift-bridge` |
-| iOS-Projekt einrichten | `pnpm cap:add:ios` (in `facelift-bridge`) | `ios/`-Ordner mit Cocoapods, Entitlements, Share-Extension-Target |
-| Native-Build | Xcode `⌘B` | App + Extension werden zusammen gebaut |
-| Simulator | Xcode `⌘R` | App läuft. Share-Extension benötigt eingerichtete App-Groups (Paid Dev Program). |
-| Device | siehe `planning/vance-facelift-device-deploy.md` | Personal Team: 7-Tage-Signing, keine Share-Extension. Paid Team: voll. |
+| Build the wrapper bundle | `mvn install facelift` | DTOs (vance-api) are not needed here; only `@vance/facelift-account-webview` + `@vance/facelift-bridge` |
+| Set up the iOS project | `pnpm cap:add:ios` (in `facelift-bridge`) | `ios/` folder with CocoaPods, entitlements, share extension target |
+| Native build | Xcode `⌘B` | App + extension are built together |
+| Simulator | Xcode `⌘R` | App runs. The share extension needs set-up app groups (paid dev program). |
+| Device | see `planning/vance-facelift-device-deploy.md` | Personal team: 7-day signing, no share extension. Paid team: full. |
 
-`vance-face` und `vance-brain` haben **keinen** Facelift-spezifischen
-Build-Pfad. Die Website wird wie üblich deployed (`mvn install`,
-Docker-Image); Wrapper lädt sie zur Laufzeit pro Account.
+`vance-face` and `vance-brain` have **no** Facelift-specific
+build path. The website is deployed as usual (`mvn install`,
+Docker image); the wrapper loads it at runtime per account.
 
-## 12. Was Facelift NICHT macht (v1)
+## 12. What Facelift does NOT do (v1)
 
-Diese Punkte sind **bewusst** nicht implementiert. Wenn ein Vorschlag
-in diese Richtung kommt: erst Spec-Änderung diskutieren, nicht ad-
-hoc bauen.
+These points are **deliberately** not implemented. If a proposal
+in this direction comes: first discuss a spec change, do not build
+ad hoc.
 
-- **Kein Browser-Modus.** Die WebView ist auf die Brain-Origin der
-  jeweiligen Account-URL beschränkt; navigationen werden nicht weiter
-  gefiltert (Vancetope-Brain ist die vertrauenswürdige Quelle).
-  Hard-Origin-Lock + externe-Link-zu-Safari ist Phase 2 (vgl.
-  planning, falls Bedarf).
-- **Keine Push-Notifications.** APNs-Setup + Server-Dispatcher sind
-  Phase 4 (planning/vance-facelift-share-extension.md notiert).
-- **Keine Universal-Links.** `vance-facelift://` reicht für In-App
-  + Cross-App-Triggers. Universal-Links (`https://vance.example.com/...`
-  öffnet die App) kommen wenn Brain Apple-Site-Association ausliefert.
-- **Kein iCloud-Sync der Account-Liste.** App-Deinstallation =
-  Account-Liste weg. Re-Eingabe akzeptiert.
-- **Kein Voice / STT, kein Camera-Plugin im Wrapper.** Die existierenden
-  Browser-File-Inputs in `vance-face` (Documents-Upload, Chat-
-  Attach) öffnen den iOS-System-Picker — der bietet Photo Library +
-  Take Photo + Files-App ohnehin an. Capacitor-Plugins kommen nur
-  rein wenn ein Use-Case mehr Kontrolle braucht.
-- **Kein Android-Pendant.** Facelift v1 ist iOS-only. Android-Build
-  ist späterer Workflow (Capacitor unterstützt es, aber der
-  Account-WebView braucht ein WebKit-Android-Pendant + die App-
-  Groups-Logik muss umgeschrieben werden).
+- **No browser mode.** The WebView is restricted to the brain origin of the
+  respective account URL; navigations are not filtered further
+  (the Vancetope brain is the trusted source).
+  A hard origin lock + external link to Safari is phase 2 (cf.
+  planning, if needed).
+- **No push notifications.** APNs setup + server dispatcher are
+  phase 4 (noted in planning/vance-facelift-share-extension.md).
+- **No universal links.** `vance-facelift://` suffices for in-app
+  + cross-app triggers. Universal links (`https://vance.example.com/...`
+  opens the app) come when the brain delivers the Apple site association.
+- **No iCloud sync of the account list.** App uninstall =
+  account list gone. Re-entry accepted.
+- **No voice / STT, no camera plugin in the wrapper.** The existing
+  browser file inputs in `vance-face` (documents upload, chat
+  attach) open the iOS system picker — which offers photo library +
+  take photo + Files app anyway. Capacitor plugins only come
+  in if a use case needs more control.
+- **No Android counterpart.** Facelift v1 is iOS-only. An Android build
+  is a later workflow (Capacitor supports it, but the
+  account WebView needs a WebKit-Android counterpart + the app-
+  groups logic has to be rewritten).
 
-## 13. Referenz
+## 13. Reference
 
-- `specification/vance-facelift.md` — Architektur-Entscheidungen (MPA-vs-
-  SPA-Shell, Wrapper-vs-Native, Bridge-Modell)
-- `planning/vance-facelift-share-extension.md` — Status + Steps für
-  die Share-Extension nach Dev-Program-Aktivierung
-- `planning/vance-facelift-device-deploy.md` — Personal Team
-  (kostenlos, 7-Tage) vs. Paid Dev Program ($99/Jahr) für Deployment
-  auf eigenes iPhone/iPad
-- `client_web/packages/facelift-bridge/README.md` — Setup-Anleitung
-  inkl. Xcode-Klick-Schritte für App-Groups
+- `specification/vance-facelift.md` — architecture decisions (MPA vs.
+  SPA shell, wrapper vs. native, bridge model)
+- `planning/vance-facelift-share-extension.md` — status + steps for
+  the share extension after dev program activation
+- `planning/vance-facelift-device-deploy.md` — personal team
+  (free, 7-day) vs. paid dev program ($99/year) for deployment
+  onto one's own iPhone/iPad
+- `client_web/packages/facelift-bridge/README.md` — setup guide
+  incl. Xcode click steps for app groups
 - `client_web/packages/facelift-account-webview/ios/Sources/.../
-  VanceAccountWebViewPlugin.swift` — die zentrale Swift-Implementierung
-- `specification/web-ui.md` — Web-UI-Spezifikation (was Facelift
-  hostet); §3 Editor-Inventar, §7 Style-Guide
-- `specification/user-interaction.md` — Inbox-Modell, das die
-  Share-Extension füllt
+  VanceAccountWebViewPlugin.swift` — the central Swift implementation
+- `specification/web-ui.md` — web UI specification (what Facelift
+  hosts); §3 editor inventory, §7 style guide
+- `specification/user-interaction.md` — inbox model that the
+  share extension fills
 
-## 13. Live-Tabs pro Profil (Stufe 1: Desktop, 2026-10-12)
+## 13. Live tabs per profile (stage 1: desktop, 2026-10-12)
 
-Jedes Profil hat **mehrere Tabs** (1–10, Standard 1): jeder Tab ist ein
-**eigener WebView** mit eigener Session-Bindung, alle Tabs teilen die
-Profil-Partition (Login, Cookies, LocalStorage). Planung inkl. Mobile-
-Stufe: `planning/desktop-profile-tabs.md` — Modell B („Live-Tabs"),
-bewusst gegen URL-Tabs (State-Verlust beim Wechsel = die Frustation,
-die Tabs verhindern sollen).
+Every profile has **several tabs** (1–10, default 1): each tab is a
+**WebView of its own** with its own session binding, all tabs share the
+profile partition (login, cookies, LocalStorage). Planning incl. the mobile
+stage: `planning/desktop-profile-tabs.md` — model B ("live tabs"),
+deliberately against URL tabs (state loss on switching = the frustration
+that tabs are meant to prevent).
 
-**Besitzverhältnisse:** Die **Shell** (Vue, `facelift-bridge` — ein
-Code für Desktop und Mobile) besitzt die Tab-Liste im RAM: Ids, Titel,
-aktiv; **nicht persistent** — App-Start = ein Tab. Der **Native-Host**
-cached einen WebView pro `(accountId, tabId)` (Electron:
-`account-view-manager.ts`, Views-Map mit Composite-Key; iOS: Plugin,
-Stufe 2 — gleiche DataStore-Isolation pro Account).
+**Ownership:** the **shell** (Vue, `facelift-bridge` — one
+code for desktop and mobile) owns the tab list in RAM: IDs, titles,
+active; **not persistent** — app start = one tab. The **native host**
+caches one WebView per `(accountId, tabId)` (Electron:
+`account-view-manager.ts`, views map with composite key; iOS: plugin,
+stage 2 — same DataStore isolation per account).
 
-**Semantik:**
+**Semantics:**
 
-- `present({accountId, tabId?, url, bounds})` — Tab zeigen (create or
-  re-attach); `url` nur beim ersten Anlegen geladen. Fehlt `tabId`:
-  aktiver Tab des Profils (erste Present erzeugt Tab „1").
-- Tab-Wechsel = versteckt/zeigt nur — **kein Reload**, Page-State
-  (Eingaben, Scroll, WS) überlebt. Verifikationskriterium der Stufe 1
-  war exakt das (Text im Chat-Composer → Tab wechseln → zurück → Text
-  steht noch, ohne neue Navigation-Entry).
-- `closeTab` zerstört den WebView; min 1 (× versteckt sich), max 10 (+
-  versteckt sich) — Shell-Regeln, nicht native.
-- Bounds/reload/navigateHome adressieren den aktiven Tab (bzw. alle
-  Tabs des aktiven Profils bei setBounds).
-- **Tab-Titel**: URL-abgeleitet (Seitentyp · Projekt) — der Native-Host
-  pushed `tabUrl` bei `did-navigate`; die Shell kann das Webview-DOM
-  nicht lesen. (Echte Dokument-Titel: spätere Stufe.)
+- `present({accountId, tabId?, url, bounds})` — show a tab (create or
+  re-attach); `url` is loaded only on first creation. If `tabId` is missing:
+  the active tab of the profile (the first present creates tab "1").
+- Tab switch = only hides/shows — **no reload**, page state
+  (inputs, scroll, WS) survives. The verification criterion of stage 1
+  was exactly that (text in the chat composer → switch tab → back → text
+  still there, without a new navigation entry).
+- `closeTab` destroys the WebView; min 1 (× hides itself), max 10 (+
+  hides itself) — shell rules, not native.
+- Bounds/reload/navigateHome address the active tab (or all
+  tabs of the active profile for setBounds).
+- **Tab titles**: URL-derived (page type · project) — the native host
+  pushes `tabUrl` on `did-navigate`; the shell cannot read the webview DOM.
+  (Real document titles: a later stage.)
 
-**Zwei-Finger-Swipe = back/forward (2026-10-12):** Electron hat KEINE
-native Zwei-Finger-Historien-Navigation — der Chromium-Content-Overscroll
-(`OverscrollHistoryNavigation`) ist aus dem Binary ENTFERNT (gegen
-Electron 44s Framework verifiziert: null Treffer), der mac-Swiper lebt in
-der Chrome-Layer, die Electron nicht einbaut, und der Electron-PR, der
-ihn portiert, ist unmerged. Der Trackpad-Swipe kommt bei
-Standardeinstellungen als **Wheel-Events mit deltaX** an — die Face
-klassifiziert sie selbst (`platform/swipeHistory.ts`, Desktop-gated über
-die Bridge; im Browser bleibt der native Swipe): horizontal-dominant +
-250px Schwelle → `history.back()/forward()`. **Verzehr-Schutz:**
-`preventDefault`te Events (Canvas/Scribble) invalidieren die Sequenz,
-horizontal scrollbare Vorfahren (Sheets) blocken die Richtung,
-vertikal-dominant ist Scrollen. Der 3-Finger-Fenster-`swipe`-Event bleibt
-als Zweitpfad (braucht die Trackpad-Einstellung „mit zwei oder drei
-Fingern").
+**Two-finger swipe = back/forward (2026-10-12):** Electron has NO
+native two-finger history navigation — the Chromium content overscroll
+(`OverscrollHistoryNavigation`) is REMOVED from the binary (verified against
+Electron 44's framework: zero hits), the mac swiper lives in the
+Chrome layer that Electron does not include, and the Electron PR that ports
+it is unmerged. The trackpad swipe arrives at
+default settings as **wheel events with deltaX** — the face
+classifies them itself (`platform/swipeHistory.ts`, desktop-gated via
+the bridge; in the browser the native swipe stays): horizontal-dominant +
+250px threshold → `history.back()/forward()`. **Consumption protection:**
+`preventDefault`ed events (canvas/scribble) invalidate the sequence,
+horizontally scrollable ancestors (sheets) block the direction,
+vertical-dominant is scrolling. The 3-finger window `swipe` event stays
+as a second path (needs the trackpad setting "with two or three
+fingers").
 
-**Bewusste Konsequenzen:** Speicher = ein Rendererprozess pro Tab
-(Kappe 10 ist der bewusste Preis); Profil-Wechsel lässt die anderen
-Tabs geladen (sonst wäre B beim Wechsel kaputt); zwei Tabs auf dem
-selben Chat-Session = `allowMultipleClients`-Fall (Browser-Parität).
-iOS bekommt in Stufe 2 ein LRU-Ventil gegen Speicherdruck (am längsten
-inaktiver, nicht-aktiver Tab entladen, Rehydratation beim Wechsel).
+**Deliberate consequences:** memory = one renderer process per tab
+(the cap of 10 is the deliberate price); a profile switch leaves the other
+tabs loaded (otherwise B would be broken on switching); two tabs on the
+same chat session = the `allowMultipleClients` case (browser parity).
+iOS gets in stage 2 a LRU valve against memory pressure (the longest
+inactive, non-active tab is unloaded, rehydration on switching).
