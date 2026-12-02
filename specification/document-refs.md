@@ -1,102 +1,102 @@
 # Vancetope — Document References
 
-> Ein **Document Reference** adressiert ein Dokument aus einem anderen Dokument heraus — in einem Recipe, Skill, Guard, Embed, Link. Es gibt **eine** Grammatik dafür, deterministisch (kein LLM) aufgelöst durch einen zentralen `DocumentRefResolver`. Auf einer Weboberfläche steht dieselbe Grammatik als **URI** mit Schema `vance:`; in Config/YAML als **nackter Pfad** ohne Schema. Der Pfad-Teil ist identisch.
+> A **document reference** addresses a document from within another document — in a recipe, skill, guard, embed, link. There is **one** grammar for it, resolved deterministically (no LLM) by a central `DocumentRefResolver`. On a web surface the same grammar stands as a **URI** with the scheme `vance:`; in config/YAML as a **bare path** without a scheme. The path part is identical.
 >
-> Siehe auch: [script-document-api](script-document-api.md) (`vance.documents.*`) | [shooty](shooty.md) (erster Konsument) | doc-kind-workpage / app-binder (`vance:`-Embeds) | inter-links (`?entry=`)
+> See also: [script-document-api](script-document-api.md) (`vance.documents.*`) | [shooty](shooty.md) (first consumer) | doc-kind-workpage / app-binder (`vance:` embeds) | inter-links (`?entry=`)
 
 ---
 
-## 1. Grammatik — RFC-3986-Referenzauflösung
+## 1. Grammar — RFC 3986 reference resolution
 
-Eine Referenz ist eine **URI-Referenz** und wird gegen die **Base** `vance://<currentProject>/<referrerDir>/` aufgelöst — nach RFC 3986, mit **einer** ausgesprochenen Abweichung: das Schema `vance:` ist optional und macht die Referenz *nicht* absolut (siehe unten).
+A reference is a **URI reference** and is resolved against the **base** `vance://<currentProject>/<referrerDir>/` — per RFC 3986, with **one** stated deviation: the scheme `vance:` is optional and does *not* make the reference absolute (see below).
 
-| Form | Bedeutung |
+| Form | Meaning |
 |---|---|
-| `path` | **relativ** — gegen das Verzeichnis des *verweisenden* Dokuments („neben dem Skill"). |
-| `/path` | **absolut** im *aktuellen* Projekt (ab dessen Wurzel). |
-| `//projectId/path` | derselbe Pfad in einem **anderen** Projekt (Authority = Projekt-`name`, eindeutig). |
-| `vance:path` · `vance:/path` · `vance://projectId/path` | dieselbe Sache mit Schema. |
+| `path` | **relative** — against the directory of the *referring* document ("next to the skill"). |
+| `/path` | **absolute** in the *current* project (from its root). |
+| `//projectId/path` | the same path in a **different** project (authority = project `name`, unique). |
+| `vance:path` · `vance:/path` · `vance://projectId/path` | the same thing with scheme. |
 
-`project == projectId` ist der **Projekt-Name** (nicht die Mongo-`id`) — konsistent zur Entity-Konvention, wo `*Id`-Felder den `name` referenzieren. Die URI-Authority *ist* der Projektname.
+`project == projectId` is the **project name** (not the Mongo `id`) — consistent with the entity convention, where `*Id` fields reference the `name`. The URI authority *is* the project name.
 
-**Das Schema ist ein Marker, kein Modus.** `vance:` sagt „das ist eine unserer Referenzen" und sonst nichts; **was dahinter steht, entscheidet** — `vance:foo` ist relativ, genau wie `foo`, `vance:/foo` absolut, `vance://p/foo` fremdes Projekt. Damit gibt es drei Formen, nicht sechs, und die Regel lässt sich in einem Satz sagen: **Slashes entscheiden, Schema nicht.**
+**The scheme is a marker, not a mode.** `vance:` says "this is one of our references" and nothing else; **what stands behind it decides** — `vance:foo` is relative, just like `foo`, `vance:/foo` absolute, `vance://p/foo` foreign project. That makes three forms, not six, and the rule can be stated in one sentence: **slashes decide, the scheme does not.**
 
-Das weicht bewusst von RFC 3986 ab, wo ein Schema die Referenz absolut macht. Der Grund ist, dass eine Referenz hier immer aus einem Dokument heraus geschrieben wird und „die Datei daneben" der häufigste Fall ist; ein Autor, der `vance:` davorschreibt, um die Referenz *auszuzeichnen*, würde sonst still ihr Ziel verschieben. Wer die RFC-Lesart will, schreibt `vance:/foo` — das ist ein Zeichen mehr und sichtbar.
+This deviates deliberately from RFC 3986, where a scheme makes the reference absolute. The reason is that a reference here is always written from within a document and "the file next to it" is the most frequent case; an author who writes `vance:` in front in order to *mark* the reference would otherwise silently move its target. Whoever wants the RFC reading writes `vance:/foo` — that is one character more and visible.
 
-### 1.1 Bekannte Query-Parameter
+### 1.1 Known query parameters
 
-Die Query ist **nicht** Teil der Adressierung — sie verändert nie, *welches* Dokument gemeint ist. Sie
-sagt dem Konsumenten, was er damit tun soll, und wird deshalb unverändert auf `DocumentRef.query`
-durchgereicht. Ein Konsument, der einen Parameter nicht kennt, ignoriert ihn.
+The query is **not** part of the addressing — it never changes *which* document is meant. It
+tells the consumer what to do with it, and is therefore passed on unchanged to `DocumentRef.query`.
+A consumer that does not know a parameter ignores it.
 
-| Parameter | Leser | Bedeutung |
+| Parameter | Reader | Meaning |
 |---|---|---|
-| `kind` | Embed-/Kind-Renderer | Render-Hinweis, wenn der Kind des Ziels nicht reicht oder nicht gesetzt ist |
-| `entry` | die adressierte **Application** | ein Ort *in* der App — siehe inter-links |
-| `mode`, `caption` | Markdown-Embeds | Darstellung (`preview`/`reference`), Bildunterschrift |
+| `kind` | embed/kind renderer | Render hint if the kind of the target is not sufficient or not set |
+| `entry` | the addressed **application** | a place *within* the app — see inter-links |
+| `mode`, `caption` | markdown embeds | Presentation (`preview`/`reference`), caption |
 
-`entry` ist der einzige Parameter, dessen Wert **niemand außer dem Ziel** interpretiert: er ist ein
-opaker, app-eigener Handle. Er muss beim Erzeugen prozent-kodiert werden — Fremdtext mit `&` oder `=`
-zerlegt sonst die Query — und er wird beim Auflösen weder validiert noch aufgelöst; ob er noch etwas
-bedeutet, entscheidet die App beim Öffnen.
+`entry` is the only parameter whose value is interpreted by **nobody but the target**: it is an
+opaque, app-owned handle. It must be percent-encoded on creation — foreign text with `&` or `=`
+would otherwise break the query — and it is neither validated nor resolved on resolution; whether it
+still means something is decided by the app on opening.
 
 ---
 
-## 2. Auflösung
+## 2. Resolution
 
-Der `DocumentRefResolver` (`vance-shared`, `@Service`, **pure** — kein I/O, kein Dokument-Store):
+The `DocumentRefResolver` (`vance-shared`, `@Service`, **pure** — no I/O, no document store):
 
 ```
 resolve(ref, DocumentRefContext{currentProjectId, referrerDir}) → DocumentRef{projectId, path, query}
 ```
 
-1. `#fragment` wird verworfen, `?query` abgetrennt und auf `DocumentRef.query` zurückgegeben (siehe §1.1 — Konsumenten, die es brauchen, parsen es nicht neu).
-2. Optionales `vance:`-Schema wird **nur abgeschnitten** — kein Slash ergänzt, keine Sonderbehandlung; ab hier ist eine Referenz mit Schema von einer ohne nicht mehr unterscheidbar.
-3. `//authority/path` → anderes Projekt; `/path` → aktuelles Projekt ab Root; `path` → relativ zu `referrerDir`.
-4. **Kanonisierung:** `.`/`..` kollabiert, leere und doppelte Separatoren entfernt; ein `..` **über die Projekt-Wurzel hinaus** ist ein `DocumentRefException` (kein stiller Escape).
+1. `#fragment` is discarded, `?query` is split off and returned on `DocumentRef.query` (see §1.1 — consumers that need it do not re-parse it).
+2. An optional `vance:` scheme is **only cut off** — no slash added, no special treatment; from here on a reference with scheme is indistinguishable from one without.
+3. `//authority/path` → other project; `/path` → current project from root; `path` → relative to `referrerDir`.
+4. **Canonicalization:** `.`/`..` collapsed, empty and duplicate separators removed; a `..` **beyond the project root** is a `DocumentRefException` (no silent escape).
 
-`DocumentRefContext.root(project)` für Config, die vom Root aus adressiert; `DocumentRefContext.fromReferrerDocument(project, referrerDocPath)` setzt `referrerDir` auf den Elternordner des verweisenden Dokuments (so wird `guard.js` neben `_vance/skills/x/skill.yaml` zu `_vance/skills/x/guard.js`).
+`DocumentRefContext.root(project)` for config that addresses from the root; `DocumentRefContext.fromReferrerDocument(project, referrerDocPath)` sets `referrerDir` to the parent folder of the referring document (so `guard.js` next to `_vance/skills/x/skill.yaml` becomes `_vance/skills/x/guard.js`).
 
-### 2.1 Dieselbe Auflösung im Browser
+### 2.1 The same resolution in the browser
 
-Ein `vance:`-Link in einem gerenderten Dokument wird **clientseitig** aufgelöst — der Server sieht ihn nie. `parseVanceUri` (`vance-face`) ist der Zwilling des Resolvers: dieselben drei Formen, dieselbe Kanonisierung, derselbe Abbruch beim Ausbruch über die Projekt-Wurzel.
+A `vance:` link in a rendered document is resolved **on the client side** — the server never sees it. `parseVanceUri` (`vance-face`) is the twin of the resolver: the same three forms, the same canonicalization, the same abort on escaping over the project root.
 
-Was ihm fehlt, ist der Referrer: der Renderer bekommt eine Zeichenkette Markdown und weiß nicht, aus welchem Dokument sie stammt. Diese Angabe kommt deshalb **vom Host** über `provide`/`inject` (`DOCUMENT_REFERRER_KEY`, `provideDocumentReferrer(pathRef)`) und ist bewusst **pro Dokument** deklariert, nicht pro Seite:
+What it lacks is the referrer: the renderer gets a string of markdown and does not know which document it comes from. This information therefore comes **from the host** via `provide`/`inject` (`DOCUMENT_REFERRER_KEY`, `provideDocumentReferrer(pathRef)`) and is deliberately declared **per document**, not per page:
 
-| Provider | deklariert |
+| Provider | declares |
 |---|---|
-| Cortex-Tab (`DocumentTabShell`) | das Dokument des Tabs |
-| `EmbeddedKindBox` | das **eingebettete** Dokument — Referenzen darin liegen neben *ihm*, nicht neben dem Wirt |
-| niemand (Chat, Inbox, Suchtreffer) | leer = Projekt-Wurzel |
+| Cortex tab (`DocumentTabShell`) | the document of the tab |
+| `EmbeddedKindBox` | the **embedded** document — references in it lie next to *it*, not next to the host |
+| nobody (chat, inbox, search hits) | empty = project root |
 
-Der letzte Fall ist die **richtige** Antwort und kein Notnagel: ein Chat-Text gehört zu keinem Dokument, es gibt also nichts, wozu er relativ sein könnte. Genau deshalb ist es `provide` und keine Property — der innerste Provider gewinnt auf jeder Verschachtelungstiefe, und eine Property müsste durch jede Zwischenkomponente gereicht werden.
+The last case is the **right** answer and not a stopgap: a chat text belongs to no document, so there is nothing it could be relative to. That is precisely why it is `provide` and not a property — the innermost provider wins at every nesting depth, and a property would have to be passed through every intermediate component.
 
-**Grenze:** nur der *Pfad* reist, nicht das Projekt. Eine relative Referenz **innerhalb** eines aus einem fremden Projekt eingebetteten Dokuments landet weiterhin im aktuellen Projekt.
-
----
-
-## 3. Enforcement bleibt am Call-Site
-
-Der Resolver berechnet **nur** das Ziel `(projectId, path)` — eine cross-project-Referenz impliziert **keinen** Zugriff. Der Aufrufer lädt das Dokument über seinen normalen Pfad und wendet die übliche Permission-Prüfung auf das aufgelöste Projekt an (READ, analog [`foreign_*`](foreign-document-access.md)). Trennung wie im [Permission-System](permission-system.md): Resolver = reine Berechnung, Enforcement = separat. Wo ein Konsument operator-getrauten Input hat (Recipe-/Runtime-Guard-Config), kann er auf die Prüfung verzichten — das ist eine Call-Site-Entscheidung, keine Resolver-Eigenschaft.
+**Limit:** only the *path* travels, not the project. A relative reference **within** a document embedded from a foreign project still lands in the current project.
 
 ---
 
-## 4. Konsumenten
+## 3. Enforcement stays at the call site
 
-Der Resolver ist als **`@Service`** (`resolve`) **und** als pure **statische** Methode (`resolveRef`) nutzbar — statische Call-Sites, die keinen Bean halten können, teilen dieselbe Logik.
-
-**Konsumenten (v1):**
-- [Shooty-Guard](shooty.md)-Skript-Loader — Guard-Skript-Refs project-relativ vom Root, damit `/absolut` und `//anderes-projekt/…` funktionieren (injizierter Bean).
-- `ScriptDocumentApi` (`vance.documents.read/write/exists/delete/meta`) — Einzeldokument-Zugriff über `resolveRef` (relativ zu `documentBasePath`), **mit same-project-Clamp**: eine cross-project-Referenz wird abgelehnt (Sandbox-Invariante), `..` wird kanonisiert (Härtung).
-
-**Bewusst KEINE Ziele** (kein authored ref bzw. andere Semantik — Forcen würde Verhalten ändern oder Hacks brauchen):
-- **`ScriptDocumentApi.list(prefix)`** — der Prefix ist ein `startsWith`-Match, bei dem der **Trailing-Slash bedeutungstragend** ist (`notes/` ≠ `notes`). Kanonisierung würde ihn strippen → bleibt literal.
-- **`BinderResolver.stripToPath`** — ein **projekt-agnostischer, same-project, URL-dekodierender** Pfad-Reducer (static, breit genutzt). Verwirft die Authority bewusst und prozent-dekodiert (`vance:`-URIs sind encodiert). Eine echte Migration bräuchte einen Platzhalter-Projekt-Kontext + würde `//`-Refs anders behandeln — kein sauberer Gewinn. Cross-project-Binder-Einträge wären ein **Feature**, kein Refactor.
-- **Fixe-Pfad `lookupCascade`-Loader** (Recipe/Skill/Manual/…) — laden **feste interne Pfade** (`_vance/recipes/<name>.yaml`), keine authored Refs; nichts aufzulösen.
+The resolver computes **only** the target `(projectId, path)` — a cross-project reference implies **no** access. The caller loads the document via its normal path and applies the usual permission check to the resolved project (READ, analogous to [`foreign_*`](foreign-document-access.md)). Separation as in the [permission system](permission-system.md): resolver = pure computation, enforcement = separate. Where a consumer has operator-trusted input (recipe/runtime guard config), it can skip the check — that is a call-site decision, not a resolver property.
 
 ---
 
-## 5. Anker (Ist-Code)
+## 4. Consumers
+
+The resolver is usable as an **`@Service`** (`resolve`) **and** as a pure **static** method (`resolveRef`) — static call sites that cannot hold a bean share the same logic.
+
+**Consumers (v1):**
+- [Shooty guard](shooty.md) script loader — guard script refs project-relative from the root, so that `/absolute` and `//other-project/…` work (injected bean).
+- `ScriptDocumentApi` (`vance.documents.read/write/exists/delete/meta`) — single-document access via `resolveRef` (relative to `documentBasePath`), **with a same-project clamp**: a cross-project reference is rejected (sandbox invariant), `..` is canonicalized (hardening).
+
+**Deliberately NOT targets** (no authored ref or different semantics — forcing would change behavior or need hacks):
+- **`ScriptDocumentApi.list(prefix)`** — the prefix is a `startsWith` match in which the **trailing slash is meaningful** (`notes/` ≠ `notes`). Canonicalization would strip it → stays literal.
+- **`BinderResolver.stripToPath`** — a **project-agnostic, same-project, URL-decoding** path reducer (static, widely used). Deliberately discards the authority and percent-decodes (`vance:` URIs are encoded). A real migration would need a placeholder project context + would treat `//` refs differently — no clean gain. Cross-project binder entries would be a **feature**, not a refactor.
+- **Fixed-path `lookupCascade` loaders** (recipe/skill/manual/…) — load **fixed internal paths** (`_vance/recipes/<name>.yaml`), no authored refs; nothing to resolve.
+
+---
+
+## 5. Anchors (actual code)
 
 - `vance-shared/.../document/DocumentRefResolver.java` (+ `DocumentRef`, `DocumentRefContext`, `DocumentRefException`).
-- Erster Konsument: `vance-brain/.../guard/CompletionGuardService.java` (`loadScript`).
+- First consumer: `vance-brain/.../guard/CompletionGuardService.java` (`loadScript`).

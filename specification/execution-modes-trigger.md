@@ -1,44 +1,44 @@
 # Vancetope — Execution Modes & Trigger
 
-> Definiert wie Think-Processes getriggert werden und wie das einheitliche Client-Session-Modell funktioniert.
-> Kernprinzip: Alles ist ein Client. Alles läuft in einer Session.
-> Siehe auch: [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [workflows](workflows.md)
+> Defines how think processes are triggered and how the uniform client session model works.
+> Core principle: everything is a client. Everything runs in a session.
+> See also: [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [workflows](workflows.md)
 
 ---
 
-## 1. Designprinzip: Alles ist ein Client
+## 1. Design principle: everything is a client
 
-Es gibt keinen Sonderpfad für autonome Arbeit. Cron-Jobs, Webhooks, der Brain Linker — alles verbindet sich als Client, öffnet eine Session, arbeitet, und disconnected.
+There is no special path for autonomous work. Cron jobs, webhooks, the brain linker — everything connects as a client, opens a session, works, and disconnects.
 
-Der Unterschied zwischen den Clients: **manche bringen Tools mit, manche nicht.**
+The difference between the clients: **some bring tools, some do not.**
 
-Der Brain hat immer denselben Codepfad: Session öffnen → Tools des Clients registrieren → Think-Process ausführen → Session schließen.
+The brain always has the same code path: open session → register the client's tools → run think process → close session.
 
 ---
 
-## 2. Client-Typen
+## 2. Client types
 
-| Client-Typ | Mensch? | Bringt Tools mit? | Session-Dauer | Typischer Einsatz |
+| Client type | Human? | Brings tools? | Session duration | Typical use |
 |-----------|---------|-------------------|--------------|------------------|
-| **CLI** | Ja | Ja (Shell, Git, FS, Code-Analyse) | Stunden | Entwickler arbeitet am Terminal |
-| **Desktop** | Ja | Ja (FS, PDF, LaTeX, lokale Skripte) | Stunden | Wissenschaftler am Rechner |
-| **Mobile** | Ja | Wenig (Kamera, Dateien) | Minuten | Unterwegs Status checken, approven |
-| **Web UI** | Ja | Nein (kann aber Session öffnen) | Minuten | Browser-Dashboard, Review, leichtes Steering |
-| **Cron** | Nein | Nein | Minuten | Zeitgesteuerte Think-Process-Fortsetzung |
-| **Webhook** | Nein | Nein | Sekunden/Minuten | Externes Event triggert Aktion |
-| **Brain Linker** | Nein | Nein | Minuten | Interne Knowledge-Graph-Analyse |
+| **CLI** | Yes | Yes (shell, git, FS, code analysis) | Hours | Developer works at the terminal |
+| **Desktop** | Yes | Yes (FS, PDF, LaTeX, local scripts) | Hours | Scientist at the computer |
+| **Mobile** | Yes | Few (camera, files) | Minutes | On the go, check status, approve |
+| **Web UI** | Yes | No (but can open a session) | Minutes | Browser dashboard, review, light steering |
+| **Cron** | No | No | Minutes | Time-controlled think-process continuation |
+| **Webhook** | No | No | Seconds/minutes | External event triggers an action |
+| **Brain linker** | No | No | Minutes | Internal knowledge-graph analysis |
 
-### Was der Brain sieht
+### What the brain sees
 
-Für den Brain ist jeder Client gleich:
+For the brain every client is the same:
 
 ```yaml
 session:
   id: sess_abc123
   client:
     type: cron                   # cli | desktop | mobile | web | cron | webhook | brain_linker
-    is_human: false              # true für cli/desktop/mobile/web
-    available_tools: []          # leer bei cron/webhook/linker
+    is_human: false              # true for cli/desktop/mobile/web
+    available_tools: []          # empty for cron/webhook/linker
   scope:
     project_id: proj_5
     thinkProcessId: tp_12
@@ -47,97 +47,97 @@ session:
 
 ---
 
-## 3. Menschliche vs. System-Clients
+## 3. Human vs. system clients
 
-Der einzige architekturelle Unterschied:
+The only architectural difference:
 
-| Aspekt | Menschlicher Client | System-Client |
+| Aspect | Human client | System client |
 |--------|-------------------|--------------|
 | `is_human` | true | false |
-| Chat-Verlauf | Ja (persistiert in Session) | Nein |
-| Approval | Inline — User antwortet im Client | Async — Task wird `waiting_approval`, Notification |
-| Undo | Ja | Nein |
-| Interaktivität | User kann jederzeit eingreifen | Läuft durch bis fertig/blocked |
-| Session-Dauer | Offen (bis User schließt oder Timeout) | Kurz (ein Run, dann close) |
-| Mehrere Think-Processes | Ja (User kann switchen) | Nein (ein Run = eine Think-Process/Aktion) |
+| Chat history | Yes (persisted in session) | No |
+| Approval | Inline — the user answers in the client | Async — task becomes `waiting_approval`, notification |
+| Undo | Yes | No |
+| Interactivity | The user can intervene at any time | Runs through until finished/blocked |
+| Session duration | Open (until the user closes or timeout) | Short (one run, then close) |
+| Multiple think processes | Yes (the user can switch) | No (one run = one think process/action) |
 
 ---
 
-## 4. Web UI als Client
+## 4. Web UI as a client
 
-Web UI war bisher als stateless/REST-only geplant. Aber: wenn ein User im Browser einen Task approven, eine Think-Process steeren, oder einen Workflow starten will, ist das eine interaktive Aktion die eine Session braucht.
+The web UI was previously planned as stateless/REST-only. But: if a user wants to approve a task in the browser, steer a think process, or start a workflow, that is an interactive action that needs a session.
 
-**Lösung:** Web UI kann optional eine Session öffnen (WebSocket-Upgrade). Dann verhält sie sich wie ein Client — ohne lokale Tools, aber mit Chat und Approval.
+**Solution:** the web UI can optionally open a session (WebSocket upgrade). It then behaves like a client — without local tools, but with chat and approval.
 
 ```
-Web UI Modus 1: Dashboard (REST only, stateless)
-  → Think-Process-Liste anzeigen, Ergebnisse lesen, Memory browsen
-  → Keine Session nötig
+Web UI mode 1: dashboard (REST only, stateless)
+  → Show think-process list, read results, browse memory
+  → No session needed
 
-Web UI Modus 2: Interaktiv (WebSocket, Session)
-  → Think-Process steeren, Tasks approven, Chat mit Brain
-  → Session wird geöffnet, Client-Typ: "web"
-  → Keine lokalen Tools, aber volle Interaktion
+Web UI mode 2: interactive (WebSocket, session)
+  → Steer think process, approve tasks, chat with the brain
+  → A session is opened, client type: "web"
+  → No local tools, but full interaction
 ```
 
-Das heißt: die Web UI ist ein **optionaler Client**. Sie kann als reines Dashboard arbeiten (kein Client) oder als interaktiver Client (mit Session). Der User entscheidet je nach Bedarf.
+That means: the web UI is an **optional client**. It can work as a pure dashboard (no client) or as an interactive client (with session). The user decides as needed.
 
 ---
 
-## 5. Trigger → Client → Session → Execution
+## 5. Trigger → client → session → execution
 
-Jeder Trigger erzeugt denselben Flow:
+Every trigger produces the same flow:
 
 ```
 Trigger
   │
-  ├── User öffnet CLI/Desktop/Mobile
-  │     → Client verbindet sich
-  │     → Session wird erstellt (oder resumed)
-  │     → Client meldet Tools an
-  │     → User arbeitet interaktiv
-  │     → Session bleibt offen
+  ├── User opens CLI/desktop/mobile
+  │     → Client connects
+  │     → Session is created (or resumed)
+  │     → Client registers tools
+  │     → User works interactively
+  │     → Session stays open
   │
-  ├── User öffnet Web UI interaktiv
-  │     → WebSocket-Upgrade
-  │     → Session wird erstellt
-  │     → Keine Tools
-  │     → User approved/steert
-  │     → Session schließt wenn User Tab schließt
+  ├── User opens web UI interactively
+  │     → WebSocket upgrade
+  │     → Session is created
+  │     → No tools
+  │     → User approves/steers
+  │     → Session closes when the user closes the tab
   │
-  ├── Cron feuert
-  │     → Interner System-Client verbindet sich
-  │     → System-Session wird erstellt
-  │     → Keine Tools
-  │     → Think-Process-Continue oder Workflow-Start
-  │     → Session schließt nach Run
+  ├── Cron fires
+  │     → Internal system client connects
+  │     → System session is created
+  │     → No tools
+  │     → Think-process continue or workflow start
+  │     → Session closes after the run
   │
-  ├── Webhook feuert
-  │     → Interner System-Client verbindet sich
-  │     → System-Session wird erstellt
-  │     → Keine Tools
-  │     → Konfigurierte Aktion ausführen
-  │     → Session schließt nach Aktion
+  ├── Webhook fires
+  │     → Internal system client connects
+  │     → System session is created
+  │     → No tools
+  │     → Execute the configured action
+  │     → Session closes after the action
   │
-  └── Brain Linker scheduled
-        → Interner System-Client verbindet sich
-        → System-Session wird erstellt
-        → Keine Tools
-        → Knowledge-Graph-Analyse
-        → Session schließt nach Run
+  └── Brain linker scheduled
+        → Internal system client connects
+        → System session is created
+        → No tools
+        → Knowledge-graph analysis
+        → Session closes after the run
 ```
 
-**Ein Codepfad. Immer.**
+**One code path. Always.**
 
 ---
 
-## 6. Cron-Jobs
+## 6. Cron jobs
 
-### Konfiguration
+### Configuration
 
 ```yaml
 cron_jobs:
-  # Think-Process-Level: "Arbeite diese Think-Process weiter"
+  # Think-process level: "Keep working on this think process"
   - id: cron_eng12_daily
     schedule: "0 9 * * *"
     scope:
@@ -150,7 +150,7 @@ cron_jobs:
       stop_on_approval: true
       stop_on_client_tool: true
 
-  # Projekt-Level: "Starte Workflow regelmäßig"
+  # Project level: "Start workflow regularly"
   - id: cron_weekly_review
     schedule: "0 9 * * MON"
     scope:
@@ -158,9 +158,9 @@ cron_jobs:
     action: run_workflow
     workflow_id: wf_weekly_review
     input:
-      scope: "Letzte 7 Tage"
+      scope: "Last 7 days"
 
-  # Brain Linker
+  # Brain linker
   - id: cron_linker_proj5
     schedule: "*/30 * * * *"
     scope:
@@ -171,27 +171,27 @@ cron_jobs:
       max_llm_calls: 10
 ```
 
-### Was passiert bei einem Cron-Run
+### What happens on a cron run
 
 ```
-1. Scheduler feuert
-2. System-Client verbindet sich, System-Session wird erstellt
-3. Aktion ausführen:
-   - process_continue: nächste(n) Task(s) der Think-Process ausführen
-   - run_workflow: Workflow instanziieren und starten
-   - brain_linker: Knowledge-Graph-Analyse laufen lassen
-4. Bei Bedarf:
-   - Task braucht Client-Tool → Task wird 'blocked'
-   - Task braucht Approval → Task wird 'waiting_approval', Notification
-5. Run-Log schreiben
-6. Session schließen
+1. Scheduler fires
+2. System client connects, system session is created
+3. Execute the action:
+   - process_continue: execute the next task(s) of the think process
+   - run_workflow: instantiate and start the workflow
+   - brain_linker: run the knowledge-graph analysis
+4. If needed:
+   - Task needs a client tool → task becomes 'blocked'
+   - Task needs approval → task becomes 'waiting_approval', notification
+5. Write the run log
+6. Close the session
 ```
 
 ---
 
 ## 7. Webhooks
 
-### Endpunkt
+### Endpoint
 
 ```
 POST /api/webhooks/{webhook_id}
@@ -199,7 +199,7 @@ POST /api/webhooks/{webhook_id}
   Body: { ... event payload ... }
 ```
 
-### Konfiguration
+### Configuration
 
 ```yaml
 webhooks:
@@ -227,19 +227,19 @@ webhooks:
 ### Flow
 
 ```
-1. HTTP Request kommt rein
-2. Secret validieren
-3. System-Client verbindet sich, System-Session wird erstellt
-4. Konfigurierte Aktion ausführen
-5. Session schließen
-6. HTTP 200 zurück
+1. HTTP request comes in
+2. Validate the secret
+3. System client connects, system session is created
+4. Execute the configured action
+5. Close the session
+6. Return HTTP 200
 ```
 
 ---
 
-## 8. Run-Log
+## 8. Run log
 
-Jeder Run (egal ob User oder System) wird geloggt:
+Every run (whether user or system) is logged:
 
 ```yaml
 run_log:
@@ -264,23 +264,23 @@ run_log:
   notifications_sent:
     - type: push
       user: user_mike
-      message: "Think-Process 'Literature Review': 3 Tasks erledigt, 1 wartet auf Client"
+      message: "Think process 'Literature Review': 3 tasks done, 1 waiting for client"
 ```
 
-Sichtbar im Web UI Dashboard und abfragbar via CLI: `vance runs --engine tp_12`.
+Visible in the web UI dashboard and queryable via CLI: `vance runs --engine tp_12`.
 
 ---
 
-## 9. Zusammenfassung
+## 9. Summary
 
-> **Alles ist ein Client. Alles läuft in einer Session.**
+> **Everything is a client. Everything runs in a session.**
 >
-> Menschliche Clients bringen Tools mit und arbeiten interaktiv.
-> System-Clients bringen keine Tools mit und laufen durch.
-> Web UI kann beides — Dashboard ohne Session oder interaktiv mit Session.
+> Human clients bring tools and work interactively.
+> System clients bring no tools and run through.
+> The web UI can do both — dashboard without a session or interactive with a session.
 >
-> Der Brain hat einen Codepfad. Immer. Keine Sonderbehandlung.
+> The brain has one code path. Always. No special treatment.
 
 ---
 
-*Siehe auch: [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [workflows](workflows.md) | [knowledge-graph](knowledge-graph.md)*
+*See also: [architecture-scopes-clients](architecture-scopes-clients.md) | [mcp-tool-routing](mcp-tool-routing.md) | [workflows](workflows.md) | [knowledge-graph](knowledge-graph.md)*

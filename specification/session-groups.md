@@ -1,88 +1,88 @@
 # Vancetope — Session Groups
 
-> Pro-Nutzer-Gruppierung der Sessions eines Projekts — reine UI-Ordnung, analog zu Projekt-Gruppen. Keine fachliche Funktion: kein Scope-Level, keine Rechte, keine Kaskade, kein Einfluss auf Think-Processes, Memory oder Orchestrierung. Jeder Nutzer organisiert seine eigene Session-Liste; die Gruppierung ist eine per-User-View-Tatsache und hängt daher **nicht** am (evtl. geteilten) Session-Dokument, sondern die Gruppe hält die Mitglieder-Liste.
+> Per-user grouping of the sessions of a project — pure UI ordering, analogous to project groups. No functional role: no scope level, no rights, no cascade, no influence on think processes, memory or orchestration. Every user organizes their own session list; the grouping is a per-user view fact and therefore does **not** hang on the (possibly shared) session document, but the group holds the member list.
 >
-> Siehe auch: [architecture-scopes-clients](architecture-scopes-clients.md) | [multi-user-sessions](multi-user-sessions.md) | [web-ui](web-ui.md)
+> See also: [architecture-scopes-clients](architecture-scopes-clients.md) | [multi-user-sessions](multi-user-sessions.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Sessions eines Projekts wachsen mit der Zeit zu einer flachen Liste, sortiert nur nach `pinned` + `lastActivityAt` (plus Text-Filter und Tags). Session-Groups geben dem Nutzer eine grobe visuelle Klammer darüber — wie **Projekt-Gruppen** Projekte im Scope-Tree bündeln.
+The sessions of a project grow over time into a flat list, sorted only by `pinned` + `lastActivityAt` (plus text filter and tags). Session groups give the user a coarse visual bracket over it — like **project groups** bundle projects in the scope tree.
 
-Session-Groups sind **kein neuer Scope-Level**. Der Scope-Baum (Tenant → Projekt-Gruppe → Projekt → Session → Think-Process, siehe [architecture-scopes-clients](architecture-scopes-clients.md)) bleibt unberührt. Sie sind eine Sicht-Ebene zwischen Projekt und Session-Liste und existieren ausschließlich zur UI-Organisation.
+Session groups are **not a new scope level**. The scope tree (tenant → project group → project → session → think process, see [architecture-scopes-clients](architecture-scopes-clients.md)) stays untouched. They are a view level between project and session list and exist exclusively for UI organization.
 
-## 2. Scope — pro Nutzer, pro Projekt
+## 2. Scope — per user, per project
 
-Session-Groups sind auf `(tenantId, projectId, userId)` skopiert. Konsequenzen:
+Session groups are scoped to `(tenantId, projectId, userId)`. Consequences:
 
-- Jeder Nutzer sieht und verwaltet **nur seine eigenen** Gruppen.
-- Die gleiche geteilte Session (`SessionDocument.allowMultipleClients`, siehe [multi-user-sessions](multi-user-sessions.md)) kann in den Gruppen verschiedener Nutzer unterschiedlich einsortiert sein — ohne Konflikt.
+- Every user sees and manages **only their own** groups.
+- The same shared session (`SessionDocument.allowMultipleClients`, see [multi-user-sessions](multi-user-sessions.md)) can be sorted differently in the groups of different users — without conflict.
 
-Kontrast zu Projekt-Gruppen (`ProjectGroupDocument`): die sind **tenant-weit geteilt** (`(tenantId, name)`) und über `ProjectDocument.projectGroupId` referenziert.
+Contrast to project groups (`ProjectGroupDocument`): those are **shared tenant-wide** (`(tenantId, name)`) and referenced via `ProjectDocument.projectGroupId`.
 
-## 3. Warum die Referenz umgedreht ist
+## 3. Why the reference is reversed
 
-Der naheliegende Weg — ein Feld `sessionGroupId` auf dem `SessionDocument`, analog `ProjectDocument.projectGroupId` — trägt hier **nicht**. Der Projekt-Gruppen-Pattern funktioniert nur, weil ein Projekt genau einer tenant-weit geteilten Gruppe angehört.
+The obvious way — a field `sessionGroupId` on the `SessionDocument`, analogous to `ProjectDocument.projectGroupId` — does **not** hold here. The project group pattern works only because a project belongs to exactly one tenant-wide shared group.
 
-Bei per-User-Gruppen + geteilten Sessions bricht das: eine geteilte Session könnte gleichzeitig in User A's Gruppe „Recherche" und User B's Gruppe „Kundenprojekt X" liegen. Ein einzelnes `sessionGroupId`-Feld auf dem geteilten Dokument kann nur **eine** Zuordnung tragen — B's private Sicht würde A's überschreiben.
+With per-user groups + shared sessions this breaks: a shared session could simultaneously lie in user A's group "Research" and user B's group "Customer project X". A single `sessionGroupId` field on the shared document can carry only **one** assignment — B's private view would overwrite A's.
 
-**Entscheidung:** Die Gruppe (per-User) besitzt die Zuordnung. Das `SessionDocument` bleibt unangetastet; jede Gruppe hält die Liste ihrer Mitglieds-`sessionId`s.
+**Decision:** the group (per user) owns the assignment. The `SessionDocument` stays untouched; every group holds the list of its member `sessionId`s.
 
-## 4. Datenmodell — `SessionGroupDocument`
+## 4. Data model — `SessionGroupDocument`
 
-In `vance-shared`, Package `de.mhus.vance.shared.sessiongroup`, Collection `session_groups`:
+In `vance-shared`, package `de.mhus.vance.shared.sessiongroup`, collection `session_groups`:
 
 ```java
 @Document(collection = "session_groups")
-// Unique-Index: (tenantId, projectId, userId, name)
+// Unique index: (tenantId, projectId, userId, name)
 public class SessionGroupDocument {
-    @Id String id;              // Mongo ObjectId, nur Persistenz
+    @Id String id;              // Mongo ObjectId, persistence only
     String tenantId;            // → TenantDocument.name
     String projectId;           // → ProjectDocument.name
-    String userId;              // Owner der Gruppe
-    String name;                // fachlicher Key im (tenant,project,user)-Scope
-    @Nullable String title;     // Display-Name
-    int sortIndex;              // manuelle Gruppen-Reihenfolge
-    List<String> sessionIds;    // Mitglieder (→ SessionDocument.sessionId), reine Mengen-Zugehörigkeit
+    String userId;              // owner of the group
+    String name;                // business key in the (tenant,project,user) scope
+    @Nullable String title;     // display name
+    int sortIndex;              // manual group order
+    List<String> sessionIds;    // members (→ SessionDocument.sessionId), pure set membership
     @Nullable Instant createdAt;
 }
 ```
 
-- `name` folgt der Identifier-Konvention (`^[a-z0-9][a-z0-9_-]*$`), ist der fachliche Schlüssel und **immutabel**.
-- `title` ist der Display-Name (nicht eindeutig).
-- Bewusst **weggelassen** ggü. `ProjectGroupDocument`: kein `enabled`, kein reservierter `archived`-Sondername. Archivierte Sessions regelt der bestehende `SessionStatus.ARCHIVED` + `includeArchived`-Filter, nicht eine Gruppe.
+- `name` follows the identifier convention (`^[a-z0-9][a-z0-9_-]*$`), is the business key and **immutable**.
+- `title` is the display name (not unique).
+- Deliberately **omitted** compared with `ProjectGroupDocument`: no `enabled`, no reserved `archived` special name. Archived sessions are handled by the existing `SessionStatus.ARCHIVED` + `includeArchived` filter, not by a group.
 
-### 4.1 `sessionIds` ist Mengen-Zugehörigkeit, keine Reihenfolge
+### 4.1 `sessionIds` is set membership, not an order
 
-Die Listen-Reihenfolge ist **nicht signifikant**. Sessions rendern innerhalb einer Gruppe weiter in der Server-Sortierung (`pinned + lastActivityAt`). Nur die Gruppen untereinander ordnen manuell über `sortIndex`. Manuelles Per-Session-Ordering gibt es bewusst nicht (kein Pflegeaufwand bei neuen Nachrichten).
+The list order is **not significant**. Sessions continue to render within a group in the server sorting (`pinned + lastActivityAt`). Only the groups among themselves order manually via `sortIndex`. Manual per-session ordering deliberately does not exist (no maintenance effort on new messages).
 
-### 4.2 Invarianten
+### 4.2 Invariants
 
-- **Eine Session in höchstens einer Gruppe pro Nutzer.** Beim Zuweisen entfernt der Service die `sessionId` aus allen anderen Gruppen desselben `(tenant, project, user)`. „Ohne Gruppe" = in keiner Gruppe gelistet (kein Sentinel-Dokument).
-- **Referenzen sind weich.** `sessionIds` sind kein harter FK. Beim Rendern werden IDs ignoriert, die nicht (mehr) in der geladenen, für den Nutzer sichtbaren Session-Liste auflösen (gelöscht / archiviert-und-ausgefiltert / nicht mehr geteilt). Kein Cleanup-Kaskade beim Session-Delete nötig.
+- **A session in at most one group per user.** On assignment the service removes the `sessionId` from all other groups of the same `(tenant, project, user)`. "Without group" = listed in no group (no sentinel document).
+- **References are soft.** `sessionIds` are no hard FK. On rendering, IDs that do not (or no longer) resolve in the loaded session list visible to the user (deleted / archived-and-filtered-out / no longer shared) are ignored. No cleanup cascade needed on session delete.
 
 ## 5. Service — `SessionGroupService`
 
-In `vance-shared`, hält die Datenhoheit über `SessionGroupDocument`. Kein anderer Service greift direkt auf die Collection oder das (package-private) `SessionGroupRepository` zu.
+In `vance-shared`, holds the data sovereignty over `SessionGroupDocument`. No other service accesses the collection or the (package-private) `SessionGroupRepository` directly.
 
-| Methode | Verhalten |
+| Method | Behavior |
 |---|---|
-| `list(tenant, project, user)` | Alle Gruppen, sortiert nach `sortIndex`. |
-| `create(tenant, project, user, name, title)` | Neue Gruppe, `sortIndex = max+1`. `SessionGroupAlreadyExistsException` bei Namenskollision. |
-| `rename(tenant, project, user, name, title)` | Nur `title` mutabel. `SessionGroupNotFoundException` wenn fehlend. |
-| `delete(tenant, project, user, name)` | Löscht die Gruppe; Mitglieds-Sessions werden dadurch ungrouped (nicht gelöscht). |
-| `reorder(tenant, project, user, orderedNames)` | Setzt `sortIndex` aus der Listen-Position; unbekannte Namen ignoriert. |
-| `assign(tenant, project, user, sessionId, groupName)` | Verschiebt in `groupName`; `null` = ungroup. |
-| `unassign(tenant, project, user, sessionId)` | Aus allen Gruppen entfernen. |
+| `list(tenant, project, user)` | All groups, sorted by `sortIndex`. |
+| `create(tenant, project, user, name, title)` | New group, `sortIndex = max+1`. `SessionGroupAlreadyExistsException` on name collision. |
+| `rename(tenant, project, user, name, title)` | Only `title` mutable. `SessionGroupNotFoundException` if missing. |
+| `delete(tenant, project, user, name)` | Deletes the group; member sessions thereby become ungrouped (not deleted). |
+| `reorder(tenant, project, user, orderedNames)` | Sets `sortIndex` from the list position; unknown names ignored. |
+| `assign(tenant, project, user, sessionId, groupName)` | Moves into `groupName`; `null` = ungroup. |
+| `unassign(tenant, project, user, sessionId)` | Remove from all groups. |
 
-**Atomare Listen-Ops:** `assign`/`unassign` laufen über `MongoTemplate` — `$pull` der `sessionId` aus allen Gruppen im Scope (`updateMulti`), dann `$addToSet` in die Ziel-Gruppe (`updateFirst`). Ein Move berührt so zwei Dokumente sequenziell, jeweils atomar; als seltene Einzelnutzer-Aktion ohne Contention unkritisch.
+**Atomic list ops:** `assign`/`unassign` run via `MongoTemplate` — `$pull` of the `sessionId` from all groups in the scope (`updateMulti`), then `$addToSet` into the target group (`updateFirst`). A move thus touches two documents sequentially, each atomically; as a rare single-user action without contention this is uncritical.
 
-## 6. REST-API
+## 6. REST API
 
-**Nutzerseitig, nicht `/admin`** (im Gegensatz zu Projekt-Gruppen). Controller `SessionGroupController` in `vance-brain` unter `/brain/{tenant}/session-groups`. `userId` kommt aus dem authentifizierten Request; `projectId` per Query-Param bzw. Body. Projekt-Level-Access wird pro Operation enforced (`Resource.Project` + `READ`/`CREATE`/`WRITE`/`DELETE`).
+**User-facing, not `/admin`** (in contrast to project groups). Controller `SessionGroupController` in `vance-brain` under `/brain/{tenant}/session-groups`. `userId` comes from the authenticated request; `projectId` via query param or body. Project-level access is enforced per operation (`Resource.Project` + `READ`/`CREATE`/`WRITE`/`DELETE`).
 
-| Verb + Pfad | Body | Ergebnis |
+| Verb + path | Body | Result |
 |---|---|---|
 | `GET  …/session-groups?projectId=` | — | `List<SessionGroupDto>` |
 | `POST …/session-groups` | `SessionGroupCreateRequest {projectId, name, title}` | `201` + `SessionGroupDto` |
@@ -91,38 +91,38 @@ In `vance-shared`, hält die Datenhoheit über `SessionGroupDocument`. Kein ande
 | `PUT  …/session-groups/order?projectId=` | `SessionGroupReorderRequest {orderedNames[]}` | reordered `List<SessionGroupDto>` |
 | `PUT  …/session-groups/assign?projectId=` | `SessionGroupAssignRequest {sessionId, groupName?}` | `204` |
 
-`assign` mit fehlendem/`null` `groupName` = ungroup (ein Endpoint für zuweisen/verschieben/entfernen). DTOs liegen in `vance-api` Package `de.mhus.vance.api.session`, `@GenerateTypeScript("session")`; `SessionSummaryRichDto` bleibt **unverändert** — die Gruppen-Zugehörigkeit lebt nicht auf der Session.
+`assign` with missing/`null` `groupName` = ungroup (one endpoint for assign/move/remove). DTOs live in `vance-api` package `de.mhus.vance.api.session`, `@GenerateTypeScript("session")`; `SessionSummaryRichDto` stays **unchanged** — the group membership does not live on the session.
 
 ## 7. Frontend
 
-Shared REST-Layer `@vance/shared` `rest/session-groups.ts`; Composable `useSessionGroups` (`vance-face`, `projectId` pro Aufruf) kapselt list/create/rename/delete/reorder/assign. Kein direkter REST-Code in Komponenten.
+Shared REST layer `@vance/shared` `rest/session-groups.ts`; composable `useSessionGroups` (`vance-face`, `projectId` per call) encapsulates list/create/rename/delete/reorder/assign. No direct REST code in components.
 
-### 7.1 settings.html — Verwaltung
+### 7.1 settings.html — management
 
-Die Session-Groups-Karte erscheint auf der Settings-Page im Tab „Projekt“, sobald ein **Projekt**-Scope gewählt ist (die Sidebar-Auswahl liefert das Projekt — kein separater Selector). Anlegen (Name wird slugifiziert, Original wandert in `title` wenn leer), Inline-Rename, Delete mit Bestätigung, Session-Count pro Gruppe. i18n unter `scopes.sessionGroups.*`.
+The session groups card appears on the settings page in the tab "Project" as soon as a **project** scope is selected (the sidebar selection supplies the project — no separate selector). Create (name is slugified, the original goes into `title` if empty), inline rename, delete with confirmation, session count per group. i18n under `scopes.sessionGroups.*`.
 
-### 7.2 /chat — voller Umfang (`PickerView.vue`)
+### 7.2 /chat — full scope (`PickerView.vue`)
 
-- **Gruppierte Anzeige:** „Ohne Gruppe" führt, benannte Gruppen folgen nach `sortIndex`. Sessions innerhalb behalten die Server-Sortierung.
-- **Session verschieben — primär Drag & Drop:** Session-Cards sind draggable (MIME `application/x-vance-session`), Gruppen-Blöcke inkl. „Ohne Gruppe" sind Drop-Zonen mit Highlight + Auto-Scroll → `assign`.
-- **Gruppe anlegen** über „+ Gruppe"-Modal (Slugify wie scopes).
-- **Gruppen-Reihenfolge** über ▲/▼-Buttons pro Header → `reorder`.
-- **Delete** pro Gruppe (mit Bestätigung), **Collapse** pro Block.
-- i18n unter `chat.picker.groups.*`.
+- **Grouped display:** "Without group" leads, named groups follow by `sortIndex`. Sessions within keep the server sorting.
+- **Move session — primarily drag & drop:** session cards are draggable (MIME `application/x-vance-session`), group blocks including "Without group" are drop zones with highlight + auto-scroll → `assign`.
+- **Create group** via the "+ Group" modal (slugify as with scopes).
+- **Group order** via ▲/▼ buttons per header → `reorder`.
+- **Delete** per group (with confirmation), **collapse** per block.
+- i18n under `chat.picker.groups.*`.
 
 ### 7.3 /cortex — read-only (`SessionPickerPanel.vue`)
 
-Gleiche gruppierte Darstellung wie chat, aber **ohne** Drag / Create / Reorder / Delete. Nur sticky Gruppen-Header mit Collapse-Toggle + Session-Count + Liste. Klick auf eine Session öffnet sie im Cortex-Tab.
+The same grouped display as chat, but **without** drag / create / reorder / delete. Only a sticky group header with collapse toggle + session count + list. A click on a session opens it in the Cortex tab.
 
-### 7.4 Live-Updates & Persistenz
+### 7.4 Live updates & persistence
 
-Keine Live-WS-Sync (konsistent mit „Live-Updates nur im Chat-Editor", siehe [web-ui](web-ui.md) §3–§4). Gruppen-Änderungen werden per REST-Reload sichtbar.
+No live WS sync (consistent with "live updates only in the chat editor", see [web-ui](web-ui.md) §3–§4). Group changes become visible via REST reload.
 
-**Collapse-State** wird per-User/per-Projekt persistiert — analog zur Projekt-Sidebar (`ProjectListSidebar`). Endpoint `GET`/`PUT /brain/{tenant}/me/ui-state/session-groups` (`SessionGroupsUiStateDto {collapsedKeys}`), Storage-Key `webui.sessionGroups.collapsed` auf dem `_user_<login>`-Projekt. Keys sind client-namespaced als `<projectId>::<key>`, damit gleichnamige Gruppen verschiedener Projekte nicht denselben State teilen. Bewusst **getrennt** vom Projekt-Sidebar-`SidebarUiStateDto`, damit die beiden unabhängigen Komponenten sich nicht gegenseitig überschreiben. Chat- und Cortex-Picker teilen sich den State (Composable `useSessionGroupCollapse`, debounced Save).
+**Collapse state** is persisted per user/per project — analogous to the project sidebar (`ProjectListSidebar`). Endpoint `GET`/`PUT /brain/{tenant}/me/ui-state/session-groups` (`SessionGroupsUiStateDto {collapsedKeys}`), storage key `webui.sessionGroups.collapsed` on the `_user_<login>` project. Keys are client-namespaced as `<projectId>::<key>`, so that same-named groups of different projects do not share the same state. Deliberately **separate** from the project sidebar `SidebarUiStateDto`, so that the two independent components do not overwrite each other. Chat and Cortex pickers share the state (composable `useSessionGroupCollapse`, debounced save).
 
-## 8. Was Session-Groups nicht sind
+## 8. What session groups are not
 
-- **Kein Scope, keine Rechte, keine Kaskade** — keine Auswirkung auf Think-Processes, Memory, Suspend, Orchestrierung.
-- **Keine Reihenfolge innerhalb der Gruppe** — Sessions bleiben auto-sortiert.
-- **Keine Regel-basierte Zuordnung** (z.B. „nach Tag gruppieren") — rein manuell.
-- **Nicht geteilt** — anders als Projekt-Gruppen sieht jeder Nutzer nur seine eigenen.
+- **No scope, no rights, no cascade** — no effect on think processes, memory, suspend, orchestration.
+- **No order within the group** — sessions stay auto-sorted.
+- **No rule-based assignment** (e.g. "group by tag") — purely manual.
+- **Not shared** — unlike project groups each user sees only their own.

@@ -1,52 +1,52 @@
-# Addon-System
+# Addon System
 
-> Wie ein Dritter den Brain um eigene Engines und Tools erweitert: ein Maven-Modul als normale Abhängigkeit mit
-> Spring-AutoConfiguration. Es gibt kein Laden zur Laufzeit, kein Bundle-Format und keine Web-Erweiterungen.
+> How a third party extends the brain with their own engines and tools: a Maven module as an ordinary dependency with
+> Spring auto-configuration. There is no loading at runtime, no bundle format and no web extensions.
 
-## 1. Was ein Addon ist
+## 1. What an addon is
 
-Ein Maven-Modul, das beim Bauen in die Distribution aufgenommen wird und Beans, Recipes, Manuals oder Prompt-Fragmente
-beisteuert. Referenz ist `vancepire-addon-nutrimat`. Addons gelten für den ganzen Server.
+A Maven module that is included in the distribution at build time and contributes beans, recipes, manuals or prompt fragments.
+The reference is `vancepire-addon-nutrimat`. Addons apply to the whole server.
 
-Die Asymmetrie ist hart: Ein Addon importiert `vancepire-api`, `-toolpack`, `-shared` und `-brain` (Scope `provided`),
-der Kern referenziert Addons nie.
+The asymmetry is hard: an addon imports `vancepire-api`, `-toolpack`, `-shared` and `-brain` (scope `provided`),
+the core never references addons.
 
-## 2. Anlegen
+## 2. Creating one
 
-1. Maven-Modul mit den genannten Abhängigkeiten.
-2. Eine `@AutoConfiguration`-Klasse, die das eigene Paket scannt, eingetragen in
+1. A Maven module with the dependencies named.
+2. An `@AutoConfiguration` class that scans its own package, registered in
    `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
-3. Beans beisteuern: `ThinkEngine`, `Tool`, `KindHandler`, …
-4. Für eine Engine mindestens ein Recipe unter `src/main/resources/vance-defaults/_vance/recipes/`.
-5. Abhängigkeit in `server/vancepire-distribution/pom.xml` eintragen und neu bauen.
+3. Contribute beans: `ThinkEngine`, `Tool`, `KindHandler`, …
+4. For an engine at least one recipe under `src/main/resources/vance-defaults/_vance/recipes/`.
+5. Enter the dependency in `server/vancepire-distribution/pom.xml` and rebuild.
 
-Als Erweiterungspunkte gedacht sind `ThinkEngine`, `Tool`, Recipes, Guards und das Runner-Protokoll. Für alles andere
-gibt es keine Kompatibilitätszusage.
+Intended as extension points are `ThinkEngine`, `Tool`, recipes, guards and the runner protocol. For everything else
+there is no compatibility promise.
 
 ## 3. `VanceAddon`
 
-`de.mhus.vance.shared.addon.VanceAddon` ist ein optionaler Marker. Eine Bean davon erscheint in Insights mit `id()`,
-`displayName()` und `status()` (freier Text, `null` = nichts zu melden). Das hilft beim Vergleich von
-Experiment-Läufen.
+`de.mhus.vance.shared.addon.VanceAddon` is an optional marker. A bean of it appears in Insights with `id()`,
+`displayName()` and `status()` (free text, `null` = nothing to report). This helps when comparing
+experiment runs.
 
-## 4. Manuals und Cascade-Ressourcen
+## 4. Manuals and cascade resources
 
-Ein Addon liefert Manuals, Recipes, Setting-Forms und Skills im eigenen Modul mit:
+An addon ships manuals, recipes, setting forms and skills in its own module:
 
 ```
 <addon>/src/main/resources/vance-defaults/_vance/<topic>/<file>
 ```
 
-`DocumentService.lookupCascade()` findet sie im Classpath ohne weitere Registrierung; Listings gehen über alle JARs
-(`classpath*:`). Bei gleichem Pfad entscheidet die Reihenfolge im Classpath, deshalb nie dieselbe Ressource im Brain
-und im Addon führen.
+`DocumentService.lookupCascade()` finds them on the classpath without further registration; listings go over all JARs
+(`classpath*:`). For the same path the order on the classpath decides, so never keep the same resource in the brain
+and in the addon.
 
-## 5. Document-Kinds im Brain (`KindHandler`)
+## 5. Document kinds in the brain (`KindHandler`)
 
-Damit der zentrale `doc_write(kind=…, path=…, content=…)`-Tool und der
-`KindResolver` einen Addon-eigenen Kind als bekannt erkennen, exportiert
-das Addon eine Spring-Bean
-vom Typ `KindHandler`:
+So that the central `doc_write(kind=…, path=…, content=…)` tool and the
+`KindResolver` recognize an addon-specific kind as known, the addon exports
+a Spring bean
+of type `KindHandler`:
 
 ```java
 // <addon>/server/src/main/java/.../FooKindHandler.java
@@ -62,149 +62,147 @@ public class FooKindHandler implements KindHandler {
 ```
 
 Spring's `@ComponentScan(basePackageClasses=<AddonConfig>.class)`
-picks den Bean auf. Die zentrale `KindRegistry` (im `vance-shared`-
-Modul, `@Service`) sammelt alle `KindHandler`-Beans via Constructor-
-Injection beim Boot ein und exposed `Set<String> names()` (immutable).
+picks up the bean. The central `KindRegistry` (in the `vance-shared`
+module, `@Service`) collects all `KindHandler` beans via constructor
+injection at boot and exposes `Set<String> names()` (immutable).
 
-Der `KindResolver` konsultiert `KindRegistry`:
+The `KindResolver` consults the `KindRegistry`:
 
-- **exact match** (case-insensitive) — direkter Treffer
-- **substring match** — z.B. „foo-event" → `foo` (toleranter Fallback)
-- **unresolvable on create** → `"text"` als ultimativer Fallback (silent;
-  steht **nicht** im Manual, damit das LLM `kind` als Pflicht-Param behandelt)
-- **unresolvable on update** → bestehender `kind` bleibt
+- **exact match** (case-insensitive) — direct hit
+- **substring match** — e.g. "foo-event" → `foo` (tolerant fallback)
+- **unresolvable on create** → `"text"` as the ultimate fallback (silent;
+  is **not** in the manual, so that the LLM treats `kind` as a mandatory param)
+- **unresolvable on update** → the existing `kind` stays
 
-Damit ist das LLM-`doc_write(kind="foo", …)` robust gegen Tippfehler
-oder unbekannte Kind-Werte, ohne dass das Addon dafür Tool-Glue
-schreiben muss. `KindHandler` ist damit mehr als ein Namensträger — es ist der **Service pro
-Kind**. `getName()` ist die Registrierung; `validate()` ist die erste
-Capability (weitere wie Codec-Normalisierung oder Migration können als
-Default-Methoden folgen, ohne den Vertrag zu brechen).
+This makes the LLM `doc_write(kind="foo", …)` robust against typos
+or unknown kind values, without the addon having to write tool glue for it.
+`KindHandler` is thus more than a name carrier — it is the **service per
+kind**. `getName()` is the registration; `validate()` is the first
+capability (others such as codec normalization or migration can follow as
+default methods without breaking the contract).
 
-#### Validierung via `validate()`
+#### Validation via `validate()`
 
-Ein Kind opted-in in die semantische Prüfung, indem sein Handler `validate`
-überschreibt (Default: leere Liste = „strukturell valide, keine Checks"):
+A kind opts in to semantic checking by having its handler override `validate`
+(default: empty list = "structurally valid, no checks"):
 
 ```java
 @Override
 public List<Finding> validate(String content, KindValidationContext ctx) {
-    // Parse-Fehler als Finding melden statt werfen; semantische Checks ergänzen.
-    // ctx trägt tenantId/projectId/docPath/mimeType + DocRefs (Referenz-Checks).
+    // Report parse errors as a finding instead of throwing; add semantic checks.
+    // ctx carries tenantId/projectId/docPath/mimeType + DocRefs (reference checks).
     return findings; // Finding(Level ERROR|WARNING, location, code, message)
 }
 ```
 
-Drei Muster, je nach Aufwand:
+Three patterns, depending on effort:
 
-1. **Name-only** — Handler ohne `validate` (Lambda-Bean in `BuiltInKindHandlers`
-   oder ein `@Service` nur mit `getName()`). Keine Prüfung; `kind_validate`
-   meldet „ok". Für codec-lose, freiform Kinds (`text`, `schema`, `compose`, …).
-2. **Parse-validate** — `CodecKindHandler` mit den `parse`+`supports`-Method-
-   Referenzen des Codecs (registriert in `CodecKindHandlers`). Fährt den Codec
-   und meldet strukturelle Malformung als `<kind>-parse`-ERROR. Der billige
-   Baseline für jeden codec-basierten Kind (`sheet`, `chart`, `graph`, …).
-3. **Semantisch** — ein dedizierter `@Service`-Handler, der `validate`
-   überschreibt und domänenspezifisch prüft (Referenz-Existenz via
-   `ctx.docs()`, Pflichtfelder, Kreuzverweise). Delegiert idealerweise an einen
-   vorhandenen Validator statt ihn zu duplizieren. Referenzen:
-   `RecordsKindHandler` (records-Schema)., `CanvasKindHandler` (Graph → delegiert
-   an `CanvasValidationService`), `WorkPageKindHandler` (→ workbook-Block-Validator).
+1. **Name-only** — handler without `validate` (lambda bean in `BuiltInKindHandlers`
+   or an `@Service` with only `getName()`). No check; `kind_validate`
+   reports "ok". For codec-less, free-form kinds (`text`, `schema`, `compose`, …).
+2. **Parse-validate** — `CodecKindHandler` with the `parse`+`supports` method
+   references of the codec (registered in `CodecKindHandlers`). Runs the codec
+   and reports structural malformation as a `<kind>-parse` ERROR. The cheap
+   baseline for every codec-based kind (`sheet`, `chart`, `graph`, …).
+3. **Semantic** — a dedicated `@Service` handler that overrides
+   `validate` and checks domain-specifically (reference existence via
+   `ctx.docs()`, mandatory fields, cross-references). Ideally delegates to an
+   existing validator instead of duplicating it. References:
+   `RecordsKindHandler` (records schema), `CanvasKindHandler` (graph → delegates
+   to `CanvasValidationService`), `WorkPageKindHandler` (→ workbook block validator).
 
-#### Kinds für Vance-eigene Konfigurationsdokumente — Präfix `vance-`
+#### Kinds for Vance's own configuration documents — prefix `vance-`
 
-Nicht jeder Kind beschreibt Nutzer-Inhalt. Vance' eigene Konfiguration liegt
-ebenfalls im Document-Layer (Workflows, Recipes, Scheduler, Events, Server-Tools,
-Guards, Wizards, Setting-Forms) und ist typisierbar wie jedes andere Dokument.
-Solche Kinds tragen das Präfix **`vance-`**: `vance-workflow` (erster Vertreter,
-siehe [workflows](workflows.md) §2.5), dazu `vance-scheduler` ([scheduler](scheduler.md) §2a); künftig `vance-recipe`, …
+Not every kind describes user content. Vance's own configuration also lives
+in the document layer (workflows, recipes, scheduler, events, server tools,
+guards, wizards, setting forms) and is typeable like any other document.
+Such kinds carry the prefix **`vance-`**: `vance-workflow` (first representative,
+see [workflows](workflows.md) §2.5), plus `vance-scheduler` ([scheduler](scheduler.md) §2a); in future `vance-recipe`, …
 
-Zwei Regeln, die diese Familie von Content-Kinds unterscheidet:
+Two rules that distinguish this family from content kinds:
 
-- **Kind ≠ Ort.** Ein Konfigurationsdokument wird erst dadurch *aktiv*, dass es
-  am Cascade-Pfad seines Loaders liegt (`_vance/workflows/<name>.yaml` etc.).
-  Der Kind sagt nur, *was* das Dokument ist — Entwürfe und Kopien außerhalb des
-  aktiven Pfads tragen denselben Kind und werden gleich validiert. Der Handler
-  darf den Pfad deshalb **nicht** zum Validierungskriterium machen.
-- **Handler unconditional, auch wenn der Loader es nicht ist.** Subsystem-Loader
-  hängen oft an einem Feature-Flag (`MagratheaWorkflowLoader` an
-  `vance.services.magrathea`). Der `KindHandler` darf diese Bedingung nicht
-  erben, sonst verschwindet ein Kind je nach Konfiguration aus der Registry.
-  Praktisch heißt das: die Validierung ruft den **statischen** Parse-Pfad des
-  Loaders (`MagratheaWorkflowLoader.parseYaml`), nicht den Bean. Der Handler lebt
-  im Package seines Subsystems (`shared/magrathea/WorkflowKindHandler`), nicht bei
-  den Document-Kinds — die Domäne, die das Format besitzt, besitzt auch dessen Prüfung.
+- **Kind ≠ location.** A configuration document becomes *active* only by
+  lying at the cascade path of its loader (`_vance/workflows/<name>.yaml` etc.).
+  The kind only says *what* the document is — drafts and copies outside the
+  active path carry the same kind and are validated the same way. The handler
+  therefore must **not** make the path a validation criterion.
+- **Handler unconditional, even if the loader is not.** Subsystem loaders
+  often hang on a feature flag (`MagratheaWorkflowLoader` on
+  `vance.services.magrathea`). The `KindHandler` must not inherit this condition,
+  otherwise a kind disappears from the registry depending on configuration.
+  In practice this means: the validation calls the loader's **static**
+  parse path (`MagratheaWorkflowLoader.parseYaml`), not the bean. The handler lives
+  in the package of its subsystem (`shared/magrathea/WorkflowKindHandler`), not with
+  the document kinds — the domain that owns the format also owns its checking.
 
-**Achtung `KindResolver`:** der Fuzzy-Fallback matcht nur *Request enthält
-registrierten Namen*. Ein LLM, das `kind: "workflow"` statt `"vance-workflow"`
-schreibt, trifft nichts und landet still auf `text`. Präfix-Kinds gehören
-deshalb nicht in Tool-Beschreibungen, aus denen ein Modell den Namen raten
-soll — sie werden von den Authoring-Pfaden (Slartibartfast, Templates) gesetzt.
+**Caution `KindResolver`:** the fuzzy fallback only matches *request contains
+registered name*. An LLM that writes `kind: "workflow"` instead of `"vance-workflow"`
+hits nothing and silently lands on `text`. Prefix kinds therefore do not belong
+in tool descriptions from which a model is supposed to guess the name —
+they are set by the authoring paths (Slartibartfast, templates).
 
-**Konsumenten:** der zentrale `KindValidationService` (`vance-shared`) ruft
-`handler.validate` und aggregiert zu `{ ok, errors, warnings, findings[] }`;
-darauf sitzen (a) das LLM-Tool **`kind_validate`** (expliziter Agenten-Self-Check,
-prüft `content` *oder* einen gespeicherten `path`), (b) die REST-Route
-`GET /brain/{tenant}/documents/validate`, und (c) der **automatische
-Write-Path-Check** in den Body-Write-Tools.
+**Consumers:** the central `KindValidationService` (`vance-shared`) calls
+`handler.validate` and aggregates to `{ ok, errors, warnings, findings[] }`;
+on top of it sit (a) the LLM tool **`kind_validate`** (explicit agent self-check,
+checks `content` *or* a stored `path`), (b) the REST route
+`GET /brain/{tenant}/documents/validate`, and (c) the **automatic
+write-path check** in the body-write tools.
 
-**Auto-Validierung beim Doc-Write:** die kanonischen Body-Write-Tools
-(`doc_write`, `doc_append`, `doc_edit`, `doc_replace_lines`) rufen
-nach jedem Schreiben `KindValidationService.validateContent` über den frisch
-geschriebenen Body (gegen den gestempelten `kind` des Dokuments, Fallback
-Header-Inferenz) und hängen das Ergebnis-Envelope unter dem Schlüssel
-`validation` an ihre Tool-Rückgabe — **nur wenn es actionable Findings gibt**.
-So bekommt der Agent strukturelle Fehler (kaputtes YAML-Frontmatter, dangling
-Canvas-Edges, records-Schema-Verletzung) im selben Turn als direktes Feedback
-zurück, statt dass ein defektes Dokument still persistiert; ein separater
-`kind_validate`-Aufruf nach dem Write entfällt. Zentraler Einbaupunkt:
+**Auto-validation on doc write:** the canonical body-write tools
+(`doc_write`, `doc_append`, `doc_edit`, `doc_replace_lines`) call
+`KindValidationService.validateContent` after every write over the freshly
+written body (against the stamped `kind` of the document, fallback
+header inference) and attach the result envelope under the key
+`validation` to their tool return — **only if there are actionable findings**.
+This way the agent gets structural errors (broken YAML front matter, dangling
+canvas edges, records schema violation) back in the same turn as direct feedback,
+instead of a defective document being persisted silently; a separate
+`kind_validate` call after the write is unnecessary. Central integration point:
 `KindToolSupport.writeBody` / `KindToolSupport.validateWritten` (`vance-brain`).
-Der Check ist **strikt advisory** — er blockiert den Write nie (der Body ist
-bereits geflusht), und ein sauberer Body oder ein Kind ohne Validator liefert
-gar kein `validation`-Feld (kein Rauschen auf Plain-Text-Writes). Das
-`kind-unknown`-WARNING wird im Write-Feedback unterdrückt (fehlendes Addon ist
-kein Agenten-Fehler), bleibt aber im expliziten `kind_validate`-Tool sichtbar.
+The check is **strictly advisory** — it never blocks the write (the body is
+already flushed), and a clean body or a kind without a validator delivers
+no `validation` field at all (no noise on plain-text writes). The
+`kind-unknown` WARNING is suppressed in the write feedback (a missing addon is
+no agent error), but stays visible in the explicit `kind_validate` tool.
 
-**Unbekannter Kind = WARNING, nie ERROR:** ist für einen gesetzten `kind` kein
-Handler registriert (Addon nicht installiert / neuer Kind), liefert
-`kind_validate` ein einzelnes `kind-unknown`-WARNING (`ok` bleibt `true`) — neue
-Kinds und fehlende Addons werden nie als Fehler gewertet. Der Registrierungs-
-vertrag (`getName()`) bleibt davon unberührt.
+**Unknown kind = WARNING, never ERROR:** if no handler is registered for a set `kind` (addon not installed / new kind), `kind_validate` delivers a single `kind-unknown` WARNING (`ok` stays `true`) — new
+kinds and missing addons are never counted as errors. The registration
+contract (`getName()`) remains unaffected.
 
-Vollständiges Design + Phasenplan: [`planning/archive/kind-handler.md`](../planning/archive/kind-handler.md).
+Full design + phase plan: [`planning/archive/kind-handler.md`](../planning/archive/kind-handler.md).
 
-## 6. Prompt-Fragmente pro Engine
+## 6. Prompt fragments per engine
 
-Ein Addon kann **Trigger-Anweisungen** in einen Engine-System-Prompt
-injizieren — z.B. *"wenn User `Wetter` sagt → `weather_lookup`"*. Das
-ergänzt das `manual_read`-Pattern für Inhalte, die **immer** im Prompt
-stehen müssen (Tool-Trigger, Hard-Rules), nicht nur on-demand. Manuals
-bleiben die Quelle für Schema-Details und tiefere Anleitungen.
+An addon can inject **trigger instructions** into an engine system prompt
+— e.g. *"if the user says `weather` → `weather_lookup`"*. This
+complements the `manual_read` pattern for content that must **always** be in
+the prompt (tool triggers, hard rules), not only on demand. Manuals
+remain the source for schema details and deeper guidance.
 
-Konvention — ein Markdown-Snippet pro Engine pro Addon:
+Convention — one markdown snippet per engine per addon:
 
 ```
 <addon>/src/main/resources/vance-defaults/_vance/prompts/<engine>/<addon-id>.md
 ```
 
-Beispiel: `vancepire-addon-weather/.../prompts/arthur/weather.md`
-ergänzt den Arthur-Prompt; `prompts/eddie/weather.md` würde Eddie
-ergänzen, wenn das Addon es liefert.
+Example: `vancepire-addon-weather/.../prompts/arthur/weather.md`
+extends the Arthur prompt; `prompts/eddie/weather.md` would extend Eddie
+if the addon supplies it.
 
-`AddonPromptFragmentRegistry` (in `vance-brain`) scannt beim Boot
-`classpath*:vance-defaults/_vance/prompts/*/*.md` über alle JARs,
-validiert jedes Fragment per Pebble-Compile (fail-fast), cached pro
-Engine alphabetisch sortiert. Anders als Manuals laufen Fragmente
-**nicht** über die Document-Cascade — sie sind reine Classpath-Resources
-und ändern sich nicht zur Runtime.
+`AddonPromptFragmentRegistry` (in `vance-brain`) scans
+`classpath*:vance-defaults/_vance/prompts/*/*.md` over all JARs at boot,
+validates each fragment via Pebble compile (fail-fast), caches per
+engine sorted alphabetically. Unlike manuals, fragments do
+**not** go through the document cascade — they are pure classpath resources
+and do not change at runtime.
 
-Fragmente sind Pebble-Templates und sehen denselben Render-Kontext wie
-der Engine-Default-Prompt (`tier`, `provider`, `mode`, `profile`,
+Fragments are Pebble templates and see the same render context as
+the engine default prompt (`tier`, `provider`, `mode`, `profile`,
 `recipe`, `engine`, `lang`, `params`, `voiceMode`).
 
-Vollständige Konvention (Fragment vs. Manual, Platzierungsregel,
-Auto-Append) in [prompts-and-manuals §7a](prompts-and-manuals.md#7a-addon-fragmente--pebble-snippets-pro-engine).
+Full convention (fragment vs. manual, placement rule,
+auto-append) in [prompts-and-manuals §7a](prompts-and-manuals.md#7a-addon-fragmente--pebble-snippets-pro-engine).
 
-## Lizenz
+## License
 
-Vancepire steht unter AGPL-3.0-only. Ein Addon läuft im selben Prozess und nutzt dessen Klassen.
+Vancepire is licensed under AGPL-3.0-only. An addon runs in the same process and uses its classes.

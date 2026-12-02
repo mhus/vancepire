@@ -1,153 +1,151 @@
-# Agent Document — `agent.md` pro Projekt
+# Agent Document — `agent.md` per project
 
-> Ein Markdown-Dokument im **Projekt-Root**, das jedem Think-Process dieses
-> Projekts beim Prompt-Aufbau mitgegeben wird: die stehenden Anweisungen für
-> alle Agenten, die hier arbeiten — Konventionen, Vokabular, Hausregeln.
-> Kein Tool-Aufruf, kein Hook, keine Registrierung: die Datei existiert, also
-> steht sie im System-Prompt.
+> A markdown document in the **project root** that is handed to every think process of this
+> project when the prompt is built: the standing instructions for
+> all agents working here — conventions, vocabulary, house rules.
+> No tool call, no hook, no registration: the file exists, so
+> it is in the system prompt.
 >
-> Status: v1 produktiv. Implementierung in
-> `vance-brain/.../memory/MemoryContextLoader.java` als eine Schicht des
-> Memory-Blocks.
+> Status: v1 in production. Implementation in
+> `vance-brain/.../memory/MemoryContextLoader.java` as one layer of the
+> memory block.
 >
-> Siehe auch [`prompts-and-manuals.md`](prompts-and-manuals.md) (Prompt-Disziplin,
-> Manuals als On-Demand-Gegenstück), [`settings-system.md`](settings-system.md)
-> (`memory.*`-Settings) und [`memory-compaction.md`](memory-compaction.md)
-> (der Block, in dem es transportiert wird).
+> See also [`prompts-and-manuals.md`](prompts-and-manuals.md) (prompt discipline,
+> manuals as the on-demand counterpart), [`settings-system.md`](settings-system.md)
+> (`memory.*` settings) and [`memory-compaction.md`](memory-compaction.md)
+> (the block in which it is transported).
 
-## 1. Zweck und Abgrenzung
+## 1. Purpose and distinction
 
-`agent.md` beantwortet **eine** Frage: *was muss jeder Agent in diesem Projekt
-wissen, bevor er das erste Wort liest?* Das Analogon ist die `CLAUDE.md` im
-Repo-Root — Projektwissen, das nicht erarbeitet, sondern vorausgesetzt wird.
+`agent.md` answers **one** question: *what must every agent in this project
+know before it reads the first word?* The analogue is the `CLAUDE.md` in the
+repo root — project knowledge that is not worked out, but presupposed.
 
-Vier Kanäle grenzen daran an und sind bewusst getrennt:
+Four channels border on it and are deliberately kept apart:
 
-| Kanal | Frage | Ladezeitpunkt |
+| Channel | Question | Load time |
 |---|---|---|
-| **`agent.md`** | Wie wird in diesem Projekt gearbeitet? | immer, ungefragt |
-| **Manual / Skill** | Wie geht *diese eine* Fähigkeit? | on-demand (`manual_read`) |
-| **`memory.*`-Settings** | Tenant-/Projekt-Politik als Key-Value | immer, kaskadierend |
-| **Persona / Facts** | Wer ist dieser Mensch, was hat er gesagt? | immer, aber aus `_user_<login>` |
+| **`agent.md`** | How is work done in this project? | always, unasked |
+| **Manual / skill** | How does *this one* capability work? | on demand (`manual_read`) |
+| **`memory.*` settings** | Tenant/project policy as key-value | always, cascading |
+| **Persona / facts** | Who is this person, what have they said? | always, but from `_user_<login>` |
 
-Die Trennung ist eine Kostenfrage: `agent.md` wird bezahlt, ohne dass jemand
-danach gefragt hat. Alles, was in der Mehrheit der Prozesse irrelevant ist,
-gehört in ein Manual — dieselbe Faustregel wie für Engine-Prompts
+The separation is a question of cost: `agent.md` is paid for without anyone
+having asked for it. Everything that is irrelevant in the majority of processes
+belongs in a manual — the same rule of thumb as for engine prompts
 (`prompts-and-manuals.md` §2).
 
-## 2. Ort und Kaskade
+## 2. Location and cascade
 
-Pfad: **`agent.md` im Projekt-Root**, Default-Konstante
+Path: **`agent.md` in the project root**, default constant
 `MemoryContextLoader.DEFAULT_AGENT_DOC_PATH`.
 
-Aufgelöst über `DocumentService.lookupCascade` — **erstes-Treffer-gewinnt, kein
-Merge**:
+Resolved via `DocumentService.lookupCascade` — **first hit wins, no
+merge**:
 
-1. `agent.md` im Projekt
-2. `agent.md` im `_vance`-Projekt des Tenants
-3. Classpath-Default (aktuell **keiner** gebundelt — die Stufe existiert, ist
-   aber leer)
+1. `agent.md` in the project
+2. `agent.md` in the tenant's `_vance` project
+3. Classpath default (currently **none** bundled — the level exists, but
+   is empty)
 
-Ein Projekt, das eine eigene `agent.md` schreibt, **ersetzt** damit die
-tenant-weite. Das ist die Absicht: der Projekt-Autor soll nicht gegen eine
-unsichtbare zweite Quelle anschreiben müssen. Wer tenant-weite Regeln braucht,
-die ein Projekt nicht abschalten kann, nimmt `memory.*`-Settings — die
-kaskadieren additiv.
+A project that writes its own `agent.md` thereby **replaces** the
+tenant-wide one. That is the intention: the project author should not have to
+write against an invisible second source. Whoever needs tenant-wide rules
+that a project cannot switch off uses `memory.*` settings — those
+cascade additively.
 
-**Warum nicht `_vance/agent.md`:** `_vance/` ist Reserved-Prefix
-([`permission-system.md`](permission-system.md) R4) und verlangt zum Schreiben
-ADMIN. Genau der WRITER, der die Konventionen seines Projekts pflegt, könnte die
-Datei dann nicht mehr anfassen. Sie ist Nutzerinhalt, kein Konfigurations-Artefakt
-— und liegt deshalb sichtbar im Root, wo sie auch im Dokumentenbaum und in
-Suchen auftaucht.
+**Why not `_vance/agent.md`:** `_vance/` is a reserved prefix
+([`permission-system.md`](permission-system.md) R4) and requires ADMIN to write.
+Exactly the WRITER who maintains the conventions of their project could then no longer touch the
+file. It is user content, not a configuration artifact
+— and therefore lies visibly in the root, where it also shows up in the document tree and in
+searches.
 
-## 3. Wer es liest
+## 3. Who reads it
 
-Jeder Think-Process, dessen Engine den Memory-Block zusammensetzt: **Arthur**,
-**Eddie**, **Ford**, **Frankie**, **Trillian** (Control + User-Loop). Das
-schließt **Worker** ein, und das ist beabsichtigt — der Worker ist der, der
-schreibt; ein Coding-Worker ohne die Projektkonventionen ist genau der Fall, für
-den man die Datei anlegt. Ein einzelner Worker-Typ, der sie nicht braucht,
-schaltet sie in seinem Recipe ab (§5), statt dass der Code eine Klassengrenze
-zieht.
+Every think process whose engine assembles the memory block: **Arthur**,
+**Eddie**, **Ford**, **Frankie**, **Trillian** (control + user loop). This
+includes **workers**, and that is intended — the worker is the one who
+writes; a coding worker without the project conventions is exactly the case for
+which the file is created. A single worker type that does not need it
+switches it off in its recipe (§5), instead of the code drawing a class boundary.
 
-**Nicht** gelesen wird sie von [`LightLlmService`](light-llm-service.md)-Calls
-(Discovery, Follow-up, Titel-Generierung, Klassifikation). Das ist strukturell
-und braucht keinen Filter: diese Calls haben keinen Think-Process und rufen den
-Loader nie.
+It is **not** read by [`LightLlmService`](light-llm-service.md) calls
+(discovery, follow-up, title generation, classification). This is structural
+and needs no filter: these calls have no think process and never call the
+loader.
 
-## 4. Form im Prompt
+## 4. Form in the prompt
 
-Der Inhalt reist im **Memory-Block**, einer *dynamischen* System-Message — also
-hinter dem Prompt-Cache-Marker, damit ein Edit an `agent.md` nicht den
-gecachten Engine-Prefix invalidiert. Überschrift je nach Kaskadenstufe:
+The content travels in the **memory block**, a *dynamic* system message — i.e.
+behind the prompt-cache marker, so that an edit to `agent.md` does not invalidate the
+cached engine prefix. Heading depending on the cascade level:
 
 ```
-## Agent Notes (agent.md)                       ← Projekt
-## Agent Notes (from _vance: agent.md)          ← Tenant
-## Agent Notes (system default: agent.md)       ← Classpath
+## Agent Notes (agent.md)                       ← project
+## Agent Notes (from _vance: agent.md)          ← tenant
+## Agent Notes (system default: agent.md)       ← classpath
 ```
 
-**Dedup über den Read-State:** der volle Body geht **einmal pro Prozess** raus;
-ab dem nächsten Turn mit unverändertem Content-Hash steht dort nur noch ein
-Stub-Satz („Agent notes unchanged from an earlier turn …"), weil der Text schon
-in der History dieses Prozesses liegt. Kosten sind damit pro Prozess, nicht pro
-Turn. Ein Edit ändert den Hash und re-injiziert den vollen Text.
+**Dedup via the read state:** the full body goes out **once per process**;
+from the next turn with an unchanged content hash only a stub sentence ("Agent notes unchanged from an earlier turn …") stands there, because the text is already
+in the history of this process. Costs are thus per process, not per
+turn. An edit changes the hash and re-injects the full text.
 
-Ein vorhandenes, aber leeres Dokument rendert nur die Überschrift — sichtbar
-absichtlich leer statt lautlos abwesend.
+An existing but empty document renders only the heading — visibly
+intentionally empty instead of silently absent.
 
-## 5. Abschalten und Umlenken pro Recipe
+## 5. Switching off and redirecting per recipe
 
-Recipe-Param `agentDocument` (Konstante `AGENT_DOC_PARAM`), unter `params:`:
+Recipe param `agentDocument` (constant `AGENT_DOC_PARAM`), under `params:`:
 
-| Wert | Wirkung |
+| Value | Effect |
 |---|---|
-| *nicht gesetzt* | **Default: an**, Pfad `agent.md` |
-| `""` (oder `null`) | aus — dieser Recipe-Typ bekommt kein Agent-Dokument |
-| `"notes/team.md"` | anderer Pfad, gleiche Kaskade |
+| *not set* | **Default: on**, path `agent.md` |
+| `""` (or `null`) | off — this recipe type gets no agent document |
+| `"notes/team.md"` | different path, same cascade |
 
-Beispiel: Alle Trillian-Recipes setzen `agentDocument: _vance/trillian/agent.md`.
-Ihre Gesprächsköpfe sind WRITER auf dem Hub; im Hub-Root könnte eine fremde
-Gegenstelle über einen Kopf die stehenden Anweisungen von Loop und Workern
-umschreiben — unter `_vance/` verhindert das R4 ([trillian-engine](trillian-engine.md) §6f).
+Example: all Trillian recipes set `agentDocument: _vance/trillian/agent.md`.
+Their conversation heads are WRITERs on the hub; in the hub root a foreign
+counterpart could rewrite the standing instructions of loop and workers via a head
+— under `_vance/` R4 prevents that ([trillian-engine](trillian-engine.md) §6f).
 
-## 6. Client-seitige Variante
+## 6. Client-side variant
 
-Ein CLI-Client kann zusätzlich eine **lokale** Datei aus seinem
-Arbeitsverzeichnis hochladen — `VANCETOPE.md` → `AGENT.md` → `CLAUDE.md`,
-überschreibbar per `--agent-file`. Sie landet als eigener Block
-`## Agent Notes (from client: <datei>)` mit demselben Dedup-Verhalten und ist
-**opt-in pro Profil** über den Param `useClientAgentDoc` (gesetzt in den
-`foot:`-Profilen der Recipes).
+A CLI client can additionally upload a **local** file from its
+working directory — `VANCETOPE.md` → `AGENT.md` → `CLAUDE.md`,
+overridable via `--agent-file`. It lands as a block of its own
+`## Agent Notes (from client: <file>)` with the same dedup behavior and is
+**opt-in per profile** via the param `useClientAgentDoc` (set in the
+`foot:` profiles of the recipes).
 
-Die beiden sind bewusst getrennte Blöcke: das Projekt-`agent.md` beschreibt das
-**Projekt**, die Client-Datei die **Maschine**, auf der der Mensch gerade sitzt.
-Vom Brain aus ist letztere nicht schreibbar.
+The two are deliberately separate blocks: the project `agent.md` describes the
+**project**, the client file the **machine** on which the human is currently sitting.
+From the brain the latter is not writable.
 
-## 7. Was hineingehört — und was nicht
+## 7. What belongs in it — and what does not
 
-**Hinein:** Konventionen (Benennung, Ordner-Layout, Report-Format), Vokabular
-(was ein interner Begriff *hier* bedeutet), harte Regeln („`export/` geht an
-Kunden — dort keine Entwürfe"), Zielgruppe und Ton der Ergebnisse.
+**In:** conventions (naming, folder layout, report format), vocabulary
+(what an internal term means *here*), hard rules ("`export/` goes to
+customers — no drafts there"), audience and tone of the results.
 
-**Nicht hinein:**
+**Not in:**
 
-- **Secrets.** Der Body geht ans Modell. Referenz statt Wert —
+- **Secrets.** The body goes to the model. Reference instead of value —
   [`vault-access.md`](vault-access.md).
-- **Einmalige Fakten** („Deadline ist jetzt Freitag") — das ist Memory, kein
-  Dokument, für das jeder Prozess zahlt.
-- **How-to-Wissen** zu einer Fähigkeit — das ist ein Manual oder ein Skill.
-- **Länge.** Ziel: ein Bildschirm. Eine Seite, die niemand im Kopf behält,
-  überfliegt auch das Modell.
+- **One-off facts** ("the deadline is now Friday") — that is memory, not a
+  document that every process pays for.
+- **How-to knowledge** about a capability — that is a manual or a skill.
+- **Length.** Target: one screen. A page that nobody keeps in their head,
+  the model skims over too.
 
-## 8. Bewusst nicht
+## 8. Deliberately not
 
-- **Kein Merge über die Kaskade.** Zwei zusammengefügte Anweisungssätze
-  widersprechen sich irgendwann, und niemand sieht, wo die zweite Hälfte
-  herkommt.
-- **Kein eigenes Tool.** `agent.md` ist ein gewöhnliches Dokument; `doc_read` /
-  `doc_write` / `doc_edit` reichen. Ein `agent_doc_set` wäre ein zweiter
-  Schreibpfad an Lock, Versionierung und Writer-Identity vorbei.
-- **Kein Reload.** Die Wirkung setzt beim nächsten Turn ein, weil der Loader bei
-  jedem Prompt-Aufbau nachschaut.
+- **No merge across the cascade.** Two assembled instruction sets
+  contradict each other sooner or later, and nobody sees where the second half
+  comes from.
+- **No tool of its own.** `agent.md` is an ordinary document; `doc_read` /
+  `doc_write` / `doc_edit` suffice. An `agent_doc_set` would be a second
+  write path past lock, versioning and writer identity.
+- **No reload.** The effect sets in on the next turn, because the loader looks anew on
+  every prompt build.
