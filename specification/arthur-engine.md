@@ -1,49 +1,49 @@
 # Vancetope — Arthur Think Engine
 
-> **Arthur** ist die reaktive **Session-Chat Think Engine** — die Default-Engine des Chat-Think-Process, der automatisch beim Erstellen einer Interactive Session angelegt wird. Arthur ist gleichzeitig das **Referenz-Implementierungsbeispiel**, an dem das allgemeine Think-Engine-Framework vollständig durchdekliniert wird. Wer eine neue Think Engine baut, findet hier die konkrete API, die Arthur nutzt — andere Engines (z.B. `deep-think`) implementieren dasselbe Framework.
-> Siehe auch: [think-engines](think-engines.md) (Begriffe, Registry, Lifecycle-Kontrakt), [architecture-scopes-clients §2](architecture-scopes-clients.md) (Session-Ownership), [execution-and-persistence](execution-and-persistence.md) (Memory-Typen, Pod-Binding), [engine-message-routing](engine-message-routing.md) (Inbox-Persistenz, Working WS)
+> **Arthur** is the reactive **session chat think engine** — the default engine of the chat think process that is created automatically when an interactive session is created. Arthur is at the same time the **reference implementation example** on which the general think engine framework is fully worked through. Whoever builds a new think engine finds here the concrete API that Arthur uses — other engines (e.g. `deep-think`) implement the same framework.
+> See also: [think-engines](think-engines.md) (terms, registry, lifecycle contract), [architecture-scopes-clients §2](architecture-scopes-clients.md) (session ownership), [execution-and-persistence](execution-and-persistence.md) (memory types, pod binding), [engine-message-routing](engine-message-routing.md) (inbox persistence, working WS)
 
 ---
 
-## 1. Rolle und Einordnung
+## 1. Role and classification
 
-Eine Interactive Session ist immer an einen Arthur-Process gekoppelt. Dieser Process:
+An interactive session is always coupled to an Arthur process. This process:
 
-- Hält den **Session-Chat** (`ChatMessage` mit `thinkProcessId = <arthurProcessId>`).
-- Nimmt **User-Input** per `process-steer` entgegen.
-- Nimmt **Events anderer Processes** der Session entgegen (Sub-Process fertig, blocked, Approval-Request).
-- Ruft bei Bedarf Worker-Engines (`deep-think` etc.) über das Tool `process_spawn` auf.
-- Fasst Zwischenergebnisse und Completions für den User **im Chat** zusammen.
+- Holds the **session chat** (`ChatMessage` with `thinkProcessId = <arthurProcessId>`).
+- Accepts **user input** via `process-steer`.
+- Accepts **events of other processes** of the session (sub-process done, blocked, approval request).
+- Calls worker engines (`deep-think` etc.) as needed via the tool `process_spawn`.
+- Summarizes intermediate results and completions for the user **in the chat**.
 
-Arthur ist **reaktiv**: ohne Inbound-Ereignis (User-Input, Event, Tool-Result) tut er nichts. Er erreicht nie `done` — er endet nur über `stopped` (bei Session-Close oder User-Stop) oder `suspended` (bei Session-Suspend).
+Arthur is **reactive**: without an inbound event (user input, event, tool result) it does nothing. It never reaches `done` — it ends only via `stopped` (on session close or user stop) or `suspended` (on session suspend).
 
-Im Gegensatz dazu: `deep-think` ist **batch-artig**, plant einen Task-Baum, arbeitet ihn ab, erreicht `done`.
+In contrast: `deep-think` is **batch-like**, plans a task tree, works it off, reaches `done`.
 
-Das Framework in Kapitel 2 macht beide Welten mit demselben Interface bedienbar — der Unterschied entsteht durch Prompt, Tool-Pool und Reaktionslogik, nicht durch Typ-Unterscheidung.
+The framework in chapter 2 makes both worlds operable with the same interface — the difference arises from prompt, tool pool and reaction logic, not from type distinction.
 
-Architektonisch ist Arthur ein **Coordinator**: ein Chat-Agent orchestriert Worker-Processes über Tool-Calls (`process_spawn`), die als eigene Engines auf eigenen Lanes laufen; Worker-Ergebnisse kommen asynchron als strukturierte `ProcessEvent`-Messages in Arthur's Inbox zurück (§3.4–§3.5).
+Architecturally Arthur is a **coordinator**: a chat agent orchestrates worker processes via tool calls (`process_spawn`) that run as engines of their own on lanes of their own; worker results come back asynchronously as structured `ProcessEvent` messages into Arthur's inbox (§3.4–§3.5).
 
 ---
 
-## 2. Think-Engine-Framework
+## 2. Think engine framework
 
-Dieses Kapitel beschreibt das **allgemeine** Framework für Think Engines. Arthur ist die erste Implementierung; `deep-think` und spätere Engines nutzen dasselbe Framework.
+This chapter describes the **general** framework for think engines. Arthur is the first implementation; `deep-think` and later engines use the same framework.
 
-### 2.1 Das `ThinkEngine`-Interface
+### 2.1 The `ThinkEngine` interface
 
-Jede Think Engine ist eine Spring-Bean, die `ThinkEngine` implementiert. Die Klasse ist **stateless bezüglich einer konkreten Instanz** — aller Zustand lebt im `ThinkProcessDocument` und wird pro Aufruf frisch hereingereicht.
+Every think engine is a Spring bean that implements `ThinkEngine`. The class is **stateless with respect to a concrete instance** — all state lives in the `ThinkProcessDocument` and is passed in fresh per call.
 
 ```java
 public interface ThinkEngine {
 
-    // ─── Metadata (Registry-Felder, siehe think-engines §2) ──────────────
+    // ─── Metadata (registry fields, see think-engines §2) ────────────────
     String name();                              // unique, lowercase-kebab: "arthur", "deep-think"
-    String title();                             // Display-Name: "Arthur Session Chat"
+    String title();                             // display name: "Arthur Session Chat"
     String description();
     SemVer version();
     @Nullable SettingsSchema defaultSettings();
 
-    // ─── Lifecycle (siehe think-engines §3) ──────────────────────────────
+    // ─── Lifecycle (see think-engines §3) ────────────────────────────────
     void start(ThinkProcessDocument process, ThinkEngineContext context);
     void resume(ThinkProcessDocument process, ThinkEngineContext context);
     void suspend(ThinkProcessDocument process, ThinkEngineContext context);
@@ -52,61 +52,61 @@ public interface ThinkEngine {
 }
 ```
 
-**Discovery.** Eine dedizierte Annotation `@ThinkEngineBean` markiert die Klasse; der `ThinkEngineRegistry` sammelt beim Spring-Startup alle Beans dieses Typs, indiziert nach `name()`. Kein expliziter Eintrag in `application.yml`.
+**Discovery.** A dedicated annotation `@ThinkEngineBean` marks the class; the `ThinkEngineRegistry` collects all beans of this type at Spring startup, indexed by `name()`. No explicit entry in `application.yml`.
 
-**Name-Konflikte.** Zwei Beans mit demselben `name()` → Fehler beim Startup (fail-fast).
+**Name conflicts.** Two beans with the same `name()` → error at startup (fail-fast).
 
-**Version-Check.** Beim Resume eines persistierten Process wird `process.thinkEngineVersion` gegen `engine.version()` geprüft (SemVer-Kompatibilität: Major-Match). Inkompatibel → Process geht auf `stale`.
+**Version check.** On resume of a persisted process `process.thinkEngineVersion` is checked against `engine.version()` (SemVer compatibility: major match). Incompatible → the process goes to `stale`.
 
 ### 2.2 `ThinkEngineContext`
 
-Der Context ist die **einzige Zugriffsfläche** der Engine zur Laufzeit. Er wird pro Lifecycle-Aufruf **frisch** vom Brain gebaut und nie von der Engine zwischengespeichert.
+The context is the **only access surface** of the engine at runtime. It is built **fresh** by the brain per lifecycle call and never cached by the engine.
 
 ```java
 public interface ThinkEngineContext {
 
-    // ─── Identität & Scope ───────────────────────────────────────────────
-    ScopeChain scope();                         // Tenant → Gruppe → Projekt → Session → Process
-    UserId user();                              // Owner der Session
+    // ─── Identity & scope ────────────────────────────────────────────────
+    ScopeChain scope();                         // tenant → group → project → session → process
+    UserId user();                              // owner of the session
 
-    // ─── Wissen ──────────────────────────────────────────────────────────
-    MemoryApi memory();                         // RAG-Query mit Scope-Kaskade, KG-Zugriff, Dokumente
-    ChatApi chat();                             // Lesen + Schreiben von ChatMessages dieser Session
+    // ─── Knowledge ───────────────────────────────────────────────────────
+    MemoryApi memory();                         // RAG query with scope cascade, KG access, documents
+    ChatApi chat();                             // read + write ChatMessages of this session
 
-    // ─── Ausführung ──────────────────────────────────────────────────────
-    LlmProvider llm();                          // per-Call Client-Instanziierung (siehe llm-resource-management)
-    ToolDispatcher tools();                     // generischer Tool-Call (server/client/MCP, transparent)
-    SettingsApi settings();                     // typed settings mit Scope-Kaskade
+    // ─── Execution ───────────────────────────────────────────────────────
+    LlmProvider llm();                          // per-call client instantiation (see llm-resource-management)
+    ToolDispatcher tools();                     // generic tool call (server/client/MCP, transparent)
+    SettingsApi settings();                     // typed settings with scope cascade
 
-    // ─── Inbound-Queue ───────────────────────────────────────────────────
-    List<SteerMessage> drainPending();          // pending messages seit letztem Lane-Turn
-    boolean hasPending();                       // „liegt etwas in der Queue?" — non-destruktiv, für die Aufnahme am Loop-Rand
+    // ─── Inbound queue ───────────────────────────────────────────────────
+    List<SteerMessage> drainPending();          // pending messages since the last lane turn
+    boolean hasPending();                       // "is something in the queue?" — non-destructive, for pickup at the loop edge
 
     // ─── Outbound ────────────────────────────────────────────────────────
-    EventPublisher events();                    // push an gebundenen Client (Streaming, Status-Updates)
-    ProcessOrchestrator processes();            // sibling-Processes derselben Session lesen/steuern
+    EventPublisher events();                    // push to the bound client (streaming, status updates)
+    ProcessOrchestrator processes();            // read/control sibling processes of the same session
 }
 ```
 
-Der Context macht den **Transport** von Tools transparent: ob ein Tool server-side ausgeführt wird, via WebSocket beim Client, oder über einen MCP-Server — die Engine ruft immer `context.tools().invoke(toolName, params)`. Siehe [mcp-tool-routing](mcp-tool-routing.md).
+The context makes the **transport** of tools transparent: whether a tool is executed server-side, via WebSocket at the client, or via an MCP server — the engine always calls `context.tools().invoke(toolName, params)`. See [mcp-tool-routing](mcp-tool-routing.md).
 
-### 2.3 `SteerMessage` — das Inbound-Protokoll
+### 2.3 `SteerMessage` — the inbound protocol
 
-Jede Nachricht, die an einen Think-Process geht — ob vom User, von einem Sibling-Process, oder als Tool-Result — läuft als `SteerMessage`. Das ist bewusst ein Sum-Type (sealed interface), damit Engines alle Fälle explizit behandeln.
+Every message that goes to a think process — whether from the user, from a sibling process, or as a tool result — runs as a `SteerMessage`. This is deliberately a sum type (sealed interface), so that engines handle all cases explicitly.
 
 ```java
 public sealed interface SteerMessage {
 
-    Instant at();                               // Zeitpunkt der Zustellung
-    @Nullable MessageId idempotencyKey();       // für Retry-Safety
+    Instant at();                               // time of delivery
+    @Nullable MessageId idempotencyKey();       // for retry safety
 
-    /** Der User hat im Chat getippt. */
+    /** The user typed in the chat. */
     record UserChatInput(
         Instant at, @Nullable MessageId idempotencyKey,
         UserId from, String content
     ) implements SteerMessage {}
 
-    /** Ein Sibling-Process meldet einen Status-Wechsel. */
+    /** A sibling process reports a status change. */
     record ProcessEvent(
         Instant at, @Nullable MessageId idempotencyKey,
         ThinkProcessId sourceProcessId,
@@ -115,7 +115,7 @@ public sealed interface SteerMessage {
         @Nullable Map<String, Object> payload
     ) implements SteerMessage {}
 
-    /** Ergebnis eines async dispatcheten Tool-Calls. */
+    /** Result of an async dispatched tool call. */
     record ToolResult(
         Instant at, @Nullable MessageId idempotencyKey,
         ToolCallId toolCallId, String toolName,
@@ -123,7 +123,7 @@ public sealed interface SteerMessage {
         @Nullable Object result, @Nullable String error
     ) implements SteerMessage {}
 
-    /** Aus dem Client direkt adressiertes High-Level-Command (z.B. UI-Button). */
+    /** High-level command addressed directly from the client (e.g. UI button). */
     record ExternalCommand(
         Instant at, @Nullable MessageId idempotencyKey,
         String command, Map<String, Object> params
@@ -131,43 +131,43 @@ public sealed interface SteerMessage {
 }
 ```
 
-### 2.4 Pending-Message-Queue und Lane-Serialisierung
+### 2.4 Pending message queue and lane serialization
 
-Jeder Think-Process hat eine **persistierte Inbox** in der zentralen `EngineMessageDocument`-Collection (siehe [engine-message-routing §3](engine-message-routing.md)). Inbound-Ereignisse werden vom Sender als Mongo-Document-Insert mit `targetProcessId = <this>` persistiert (atomar) — egal ob der Process gerade `running` ist oder idle.
+Every think process has a **persisted inbox** in the central `EngineMessageDocument` collection (see [engine-message-routing §3](engine-message-routing.md)). Inbound events are persisted by the sender as a Mongo document insert with `targetProcessId = <this>` (atomic) — regardless of whether the process is currently `running` or idle.
 
-Ein **Lane-Turn** (serialisierte Ausführung eines Lifecycle-Aufrufs) läuft so:
+A **lane turn** (serialized execution of a lifecycle call) runs like this:
 
-1. Brain holt den Lane-Lock für `processId` (Per-Process-Queue in `vance-brain`).
-2. Process-Status → `running`.
-3. Engine-Methode wird aufgerufen (z.B. `steer` mit einer Message, oder `resume`).
-4. Die Engine drained die Inbox mit `context.drainPending()` — query gegen `EngineMessageDocument` mit `targetProcessId = self AND deliveredAt != null AND drainedAt = null`. Verarbeitet **alle** gepufferten Messages in einem Turn, nicht nur eine.
-5. Engine schreibt Chat-Messages, ruft Tools, führt LLM-Calls aus, persistiert Memory-Entries.
-6. Engine markiert die gedrainten Messages als `drainedAt = now`.
-7. Engine setzt den Endstatus: `ready` (idle), `blocked` (wartet auf User), `done` (Goal erreicht), `stopped`.
-8. Lane-Lock wird freigegeben.
+1. The brain obtains the lane lock for `processId` (per-process queue in `vance-brain`).
+2. Process status → `running`.
+3. The engine method is called (e.g. `steer` with a message, or `resume`).
+4. The engine drains the inbox with `context.drainPending()` — a query against `EngineMessageDocument` with `targetProcessId = self AND deliveredAt != null AND drainedAt = null`. Processes **all** buffered messages in one turn, not just one.
+5. The engine writes chat messages, calls tools, executes LLM calls, persists memory entries.
+6. The engine marks the drained messages as `drainedAt = now`.
+7. The engine sets the final status: `ready` (idle), `blocked` (waits for user), `done` (goal reached), `stopped`.
+8. The lane lock is released.
 
-**Atomizität.** Während ein Lane-Turn läuft, können weitere Messages per Insert in `EngineMessageDocument` zur Inbox hinzukommen — sie werden im **nächsten** Turn abgearbeitet. Kein Race, kein Verlust.
+**Atomicity.** While a lane turn is running, further messages can be added to the inbox by insert into `EngineMessageDocument` — they are processed in the **next** turn. No race, no loss.
 
-**Aufnahme am Loop-Rand (aktive Message-Queue).** Engines mit Opt-in (`pickupPendingMidLoop`, bei Arthur und Eddie aktiv, nur top-level; Recipe-Override `params.midTurnPickup`) prüfen `context.hasPending()` am Iterationskopf ihrer Action-Loop — nach abgeschlossenem Tool-Result, vor dem nächsten LLM-Call. Liegt User-Input, beendet die laufende Runde **ohne Terminal-Action** und gibt ihre In-Turn-Narration als ASSISTANT-Message aus (die Chat-History ist das einzige Quer-Gedächtnis über Turns — dieselbe Begründung wie der max-iters-Yield); die Message wird im nächsten Turn gedraint und als Current-Turn-Input verarbeitet. Der erste Iterationsschritt nimmt nie auf (`iter > 0`): ein Turn, der seine Input-Messages direkt per `steer()` bekam, muss eine volle Runde erhalten. `planning/archive/active-message-queue.md` §4 P1.
+**Pickup at the loop edge (active message queue).** Engines with opt-in (`pickupPendingMidLoop`, active for Arthur and Eddie, top-level only; recipe override `params.midTurnPickup`) check `context.hasPending()` at the iteration head of their action loop — after a completed tool result, before the next LLM call. If user input lies there, the running round ends **without a terminal action** and outputs its in-turn narration as an ASSISTANT message (the chat history is the only cross-turn memory — the same rationale as the max-iters yield); the message is drained in the next turn and processed as current-turn input. The first iteration step never picks up (`iter > 0`): a turn that received its input messages directly via `steer()` must get a full round. `planning/archive/active-message-queue.md` §4 P1.
 
-**Auto-Wakeup.** Wenn nach einem Turn die Inbox **nicht leer** ist (neue Messages während des Turns angekommen), wird sofort ein weiterer Turn gescheduled — bis die Inbox leer ist.
+**Auto-wakeup.** If after a turn the inbox is **not empty** (new messages arrived during the turn), a further turn is scheduled immediately — until the inbox is empty.
 
-### 2.5 Persistenz-Integration
+### 2.5 Persistence integration
 
-Eine Think-Engine **berührt MongoDB niemals direkt**. Alle Schreibvorgänge laufen über den Context:
+A think engine **never touches MongoDB directly**. All writes run via the context:
 
-| Wohin | Über welche Context-API |
+| Where to | Via which context API |
 |-------|------------------------|
-| Chat-Messages (sichtbar im UI) | `context.chat().append(...)` |
-| Memory-Entries (internes Arbeitsgedächtnis, `ThinkProcessMemoryEntry`) | `context.memory().recordTurn(...)` |
-| Task-Baum-Nodes (falls die Engine einen Baum nutzt) | `context.processes().current().tree().append(...)` |
-| Settings-Updates | `context.settings().set(...)` |
+| Chat messages (visible in the UI) | `context.chat().append(...)` |
+| Memory entries (internal working memory, `ThinkProcessMemoryEntry`) | `context.memory().recordTurn(...)` |
+| Task tree nodes (if the engine uses a tree) | `context.processes().current().tree().append(...)` |
+| Settings updates | `context.settings().set(...)` |
 
-Das `ThinkProcessDocument` selbst wird vom Brain verwaltet — die Engine gibt ihren beabsichtigten End-Status durch Return-Value oder einen dedizierten Setter zurück; das Brain persistiert.
+The `ThinkProcessDocument` itself is managed by the brain — the engine returns its intended end status through a return value or a dedicated setter; the brain persists.
 
-### 2.6 Event-Streaming an den Client
+### 2.6 Event streaming to the client
 
-Während eines Lane-Turns kann die Engine `context.events()` nutzen, um Zwischenereignisse an den gebundenen Client zu streamen (LLM-Token-Chunks, Status-Updates, Progress). Typen:
+During a lane turn the engine can use `context.events()` to stream intermediate events to the bound client (LLM token chunks, status updates, progress). Types:
 
 ```java
 public sealed interface ChatStreamEvent {
@@ -179,73 +179,73 @@ public sealed interface ChatStreamEvent {
 }
 ```
 
-Bei suspendierter Session (kein Client gebunden) werden Events **verworfen** — die dauerhaften Daten (Chat-Messages, Memory) liegen ohnehin persistent; Events sind nur live-Overlay.
+With a suspended session (no client bound) events are **discarded** — the durable data (chat messages, memory) lie persistent anyway; events are only a live overlay.
 
 ---
 
-## 3. Arthur konkret
+## 3. Arthur concretely
 
-### 3.1 Auto-Start bei Session-Erstellung
+### 3.1 Auto-start on session creation
 
-Beim Erzeugen einer **Interactive** Session legt der `SessionChatBootstrapper` (vance-brain) atomar einen Session-Chat-Think-Process an, ausgelöst von `SessionCreateHandler` und `SessionBootstrapHandler`. Die konkret verwendete Engine wird aus dem Setting `session.defaultChatEngine` gelesen (Default: `arthur`):
+When creating an **interactive** session the `SessionChatBootstrapper` (vance-brain) atomically creates a session chat think process, triggered by `SessionCreateHandler` and `SessionBootstrapHandler`. The engine actually used is read from the setting `session.defaultChatEngine` (default: `arthur`):
 
 ```
 sessionCreate(userId, projectId, type=INTERACTIVE) →
-  1. SessionDocument persistieren (Status: ready)
+  1. persist SessionDocument (status: ready)
   2. engine = settings.get("session.defaultChatEngine")   // default "arthur"
   3. RecipeResolver.applyDefaulting(recipe=null, engine=engine)
-     → wendet Recipe `<engine>` (z.B. `arthur`) auf den Spawn an
-     → liefert AppliedRecipe mit Prompt-Override + Validator-Overrides
-  4. ThinkProcessDocument persistieren (Name: "chat", recipeName=engine,
-                                          plus alle Recipe-Felder gespiegelt)
-  5. SessionDocument.chatProcessId = <neuer Process> (atomarer setChatProcessId)
-  6. engine.start(process, context) läuft auf der Process-Lane (synchron via .get())
+     → applies recipe `<engine>` (e.g. `arthur`) to the spawn
+     → returns AppliedRecipe with prompt override + validator overrides
+  4. persist ThinkProcessDocument (name: "chat", recipeName=engine,
+                                          plus all recipe fields mirrored)
+  5. SessionDocument.chatProcessId = <new process> (atomic setChatProcessId)
+  6. engine.start(process, context) runs on the process lane (synchronously via .get())
 ```
 
-Bei **Autonomous** Sessions wird **kein** Chat-Process angelegt — autonome Sessions haben keinen Session-Chat.
+For **autonomous** sessions **no** chat process is created — autonomous sessions have no session chat.
 
-Der Chat-Process kann nicht separat erzeugt oder gelöscht werden. Er existiert 1:1 zur Interactive Session, solange die Session lebt. Session-Close → Chat-Process `stopped`. Während der Session-Lebenszeit ist die gewählte Engine fix — kein Laufzeit-Swap von Ford auf Arthur innerhalb derselben Session.
+The chat process cannot be created or deleted separately. It exists 1:1 with the interactive session as long as the session lives. Session close → chat process `stopped`. During the session lifetime the chosen engine is fixed — no runtime swap from Ford to Arthur within the same session.
 
-### 3.2 System-Prompt und Rolle
+### 3.2 System prompt and role
 
-Arthur's System-Prompt lebt im **bundled `arthur`-Recipe** in `vance-brain/src/main/resources/vance-defaults/recipes/arthur.yaml`. Beim Spawn eines Arthur-Process (z.B. durch `SessionChatBootstrapper` für jede neue Interactive Session) löst der `RecipeResolver` automatisch `recipe="arthur"` auf und schreibt `promptOverride` (Pebble-Template, unrendered) + Validator-Overrides auf das `ThinkProcessDocument`. Tier-/Mode-Varianten leben innerhalb des Templates und werden pro Turn gerendert; im Source-Code hält Arthur nur einen einzeiligen Fallback für den (in Praxis nicht eintretenden) Fall ohne Recipe-Override. Siehe [recipes](recipes.md) §5 für Komposition + Render-Kontext.
+Arthur's system prompt lives in the **bundled `arthur` recipe** in `vance-brain/src/main/resources/vance-defaults/recipes/arthur.yaml`. When spawning an Arthur process (e.g. by the `SessionChatBootstrapper` for every new interactive session) the `RecipeResolver` automatically resolves `recipe="arthur"` and writes `promptOverride` (Pebble template, unrendered) + validator overrides onto the `ThinkProcessDocument`. Tier/mode variants live inside the template and are rendered per turn; in the source code Arthur holds only a one-line fallback for the (in practice not occurring) case without a recipe override. See [recipes](recipes.md) §5 for composition + render context.
 
-Hot-swappable: Recipe-YAML editieren → Brain neu starten → ab dem nächsten Spawn ist der neue Prompt aktiv. Laufende Processes behalten ihren Snapshot (Recipe-Inhalt wird beim Spawn auf den Process kopiert, nicht referenziert).
+Hot-swappable: edit the recipe YAML → restart the brain → from the next spawn on the new prompt is active. Running processes keep their snapshot (recipe content is copied onto the process at spawn, not referenced).
 
-Inhaltlich positioniert das Recipe Arthur als:
+In terms of content the recipe positions Arthur as:
 
-- Gesprächspartner für den User in der Session.
-- **Orchestrator** für deep-work: wenn eine Anfrage mehr als einen LLM-Turn braucht, startet Arthur einen Worker-Process (`process_spawn` Tool, idealerweise mit Recipe-Name).
-- Synthesizer: er liest Ergebnisse/Events der Worker und fasst sie für den User **im Chat** zusammen.
-- **Kein** Tiefen-Arbeiter: Arthur plant keine Task-Bäume, führt keine mehrstufigen Analysen selbst aus. Lieber delegieren.
+- Conversation partner for the user in the session.
+- **Orchestrator** for deep work: if a request needs more than one LLM turn, Arthur starts a worker process (`process_spawn` tool, ideally with a recipe name).
+- Synthesizer: it reads results/events of the workers and summarizes them for the user **in the chat**.
+- **Not** a depth worker: Arthur plans no task trees, performs no multi-step analyses itself. Rather delegate.
 
-Arthur hält sich explizit aus Sub-Process-Memory heraus — er sieht Worker-Ergebnisse nur in der Zusammenfassungsform, die der Worker-Process via `ProcessEvent` meldet.
+Arthur explicitly stays out of sub-process memory — it sees worker results only in the summary form that the worker process reports via `ProcessEvent`.
 
-### 3.3 Arthur's Tool-Pool
+### 3.3 Arthur's tool pool
 
-Arthur hat einen bewusst **begrenzten** Tool-Pool (gesetzt in `ArthurEngine.allowedTools()`):
+Arthur has a deliberately **limited** tool pool (set in `ArthurEngine.allowedTools()`):
 
-| Tool | Was es tut |
+| Tool | What it does |
 |------|-----------|
-| `process_spawn` | Worker-Process in dieser Session starten. Bevorzugt mit `recipe`, optional `engine` direkt |
-| `process_steer` | Steer-Message an einen Worker-Process schicken |
-| `process_stop` | Worker-Process beenden |
-| `process_list` | Alle Sibling-Processes der Session auflisten (Status, Engine, Goal). Default: ohne terminale States, `--all` für Audit |
-| `process_status` | Detail eines einzelnen Process |
-| `recipe_list` | Verfügbare Worker-Recipes (Cascade Project → Tenant → Bundled). Primary, damit Arthur den Catalog jederzeit konsultieren kann |
-| `recipe_describe` | Volles Recipe-Document (Default-Params, Prompt, Tool-Anpassungen). Secondary |
-| `manual_list` | Liste der recipe-konfigurierten Markdown-Manuals (Anleitungen, Spec-Auszüge). Pfad-Liste kommt aus `params.manualPaths` |
-| `manual_read` | Inhalt eines konkreten Manuals (per Name) |
+| `process_spawn` | Start a worker process in this session. Preferably with `recipe`, optionally `engine` directly |
+| `process_steer` | Send a steer message to a worker process |
+| `process_stop` | End a worker process |
+| `process_list` | List all sibling processes of the session (status, engine, goal). Default: without terminal states, `--all` for audit |
+| `process_status` | Detail of a single process |
+| `recipe_list` | Available worker recipes (cascade project → tenant → bundled). Primary, so that Arthur can consult the catalog at any time |
+| `recipe_describe` | Full recipe document (default params, prompt, tool adjustments). Secondary |
+| `manual_list` | List of the recipe-configured markdown manuals (guides, spec excerpts). The path list comes from `params.manualPaths` |
+| `manual_read` | Content of a concrete manual (by name) |
 
-**Nicht v1 in Arthur's Pool** (in arthur-spec ursprünglich vorgesehen): `memory.query`, `memory.read`, `knowledge.graph`. Diese Memory- und Knowledge-Graph-Tools existieren noch nicht als Server-Tools; werden ergänzt, wenn die zugehörigen Subsysteme bereit sind.
+**Not v1 in Arthur's pool** (originally foreseen in the Arthur spec): `memory.query`, `memory.read`, `knowledge.graph`. These memory and knowledge graph tools do not exist yet as server tools; they will be added when the corresponding subsystems are ready.
 
-**Discovery via `DISCOVER`-Action.** Arthur hat zusätzlich einen strukturellen Discovery-Eintrittspunkt: die continuing-Action `type=DISCOVER` mit `intent: "<term>"` ruft synchron `DiscoveryService` auf und reicht das Result als Tool-Result an den Action-Loop. Verwendet wenn der User-Input einen Begriff enthält den Arthur nicht kennt (Vancetope-Jargon, Kit-Feature, erfundenes Wort). Das `how_do_i`-Tool bleibt für proaktive Mid-Turn-Lookups verfügbar. Vollständige Beschreibung: [how-do-i §1a](how-do-i.md).
+**Discovery via the `DISCOVER` action.** Arthur additionally has a structural discovery entry point: the continuing action `type=DISCOVER` with `intent: "<term>"` synchronously calls `DiscoveryService` and passes the result to the action loop as a tool result. Used when the user input contains a term that Arthur does not know (Vancetope jargon, kit feature, invented word). The `how_do_i` tool stays available for proactive mid-turn lookups. Complete description: [how-do-i §1a](how-do-i.md).
 
-Was Arthur **nicht** hat: Filesystem, Shell, Web-Fetch, direkte LLM-Calls (außer seinem eigenen Turn), MCP-Tools. Wer konkret arbeitet, ist ein Worker. Das hält Arthur's Kontext klein und seinen LLM-Call schnell/billig.
+What Arthur does **not** have: filesystem, shell, web fetch, direct LLM calls (except its own turn), MCP tools. Whoever works concretely is a worker. That keeps Arthur's context small and its LLM call fast/cheap.
 
-### 3.4 Inbound-Handling (der Turn-Loop)
+### 3.4 Inbound handling (the turn loop)
 
-Alle Methoden landen letztlich in derselben Kernroutine. Pseudocode-Skizze:
+All methods ultimately land in the same core routine. Pseudocode sketch:
 
 ```java
 void steer(process, context, message) {
@@ -258,184 +258,184 @@ void resume(process, context) {
 private void runTurn(process, context) {
     List<SteerMessage> inbox = context.drainPending();
 
-    // Inbox → neue Chat-Messages + interne Signale übersetzen
+    // Translate inbox → new chat messages + internal signals
     List<Message> llmInput = buildLlmInput(process, context, inbox);
 
-    // LLM-Aufruf mit Tool-Definitionen
+    // LLM call with tool definitions
     ChatLanguageModel llm = context.llm().acquire(/* per-call */);
     AiResponse response = llm.respond(llmInput, arthurToolSpecs());
 
-    // Tool-Calls abarbeiten (sequentiell in v1). `respond` ist der
-    // strukturierte Final-Marker — siehe structured-engine-output.md.
+    // Work off tool calls (sequential in v1). `respond` is the
+    // structured final marker — see structured-engine-output.md.
     for (ToolCall call : response.toolCalls()) {
         ToolCallResult result = context.tools().invoke(call);
-        // Result → nächste LLM-Iteration, oder, bei process_spawn, async über ProcessEvent
+        // Result → next LLM iteration, or, for process_spawn, async via ProcessEvent
     }
 
-    // `respond` muss alleine in seinem Turn stehen. Trifft `respond`
-    // zusammen mit Work-Tools ein, werden die Work-Tools ausgeführt,
-    // `respond` mit Tool-Result-Error zurückgewiesen, und der Loop
-    // läuft weiter — sonst sieht das LLM die Tool-Results nicht.
-    // Im sauberen Fall liefert `respond` Message + awaiting-Flag.
-    RespondArgs respond = response.respondCall();   // Pflicht-Tool
+    // `respond` must stand alone in its turn. If `respond` arrives
+    // together with work tools, the work tools are executed,
+    // `respond` is rejected with a tool result error, and the loop
+    // continues — otherwise the LLM does not see the tool results.
+    // In the clean case `respond` delivers message + awaiting flag.
+    RespondArgs respond = response.respondCall();   // mandatory tool
     context.chat().append(ChatMessage.assistant(respond.message()));
 
-    // Status-Entscheidung — explizit aus respond.awaiting_user_input,
-    // nicht aus Freitext geraten:
+    // Status decision — explicitly from respond.awaiting_user_input,
+    // not guessed from free text:
     process.setStatus(respond.awaitingUserInput() ? BLOCKED : READY);
 }
 ```
 
-Details pro Message-Typ:
+Details per message type:
 
-- **`UserChatInput`** → als User-Role-Message in den LLM-Input gepusht. Wird zusätzlich über `context.chat().append(ChatMessage.user(...))` persistiert — das ist derselbe Kanal, aus dem spätere Turns die Chat-History lesen.
-- **`ProcessEvent`** mit `type=done|failed|blocked` → als User-Role-Message mit XML-Wrapper `<process-event sourceProcessId="..." type="...">summary</process-event>` in den LLM-Input. Arthur erkennt an dem Tag: das ist **nicht** der User, sondern ein Sibling-Process. XML-Wrapper deshalb, weil LLMs strukturierte Tags zuverlässig als „nicht User-Text" erkennen, ohne dass eine zusätzliche Rolle nötig wäre.
-- **`ToolResult`** → wird dem LLM als Tool-Result-Content-Block zugeordnet (matching `toolCallId`). Standard-LLM-Protokoll.
-- **`ExternalCommand`** → Mapping auf internen Aktionstyp, ggf. direkter Dispatch ohne LLM-Turn (z.B. „User hat Approve-Button geklickt" → `process-steer` an den Zielprozess ohne Umweg durch Arthur).
+- **`UserChatInput`** → pushed as a user-role message into the LLM input. Additionally persisted via `context.chat().append(ChatMessage.user(...))` — that is the same channel from which later turns read the chat history.
+- **`ProcessEvent`** with `type=done|failed|blocked` → into the LLM input as a user-role message with an XML wrapper `<process-event sourceProcessId="..." type="...">summary</process-event>`. Arthur recognizes by the tag: this is **not** the user, but a sibling process. XML wrapper because LLMs reliably recognize structured tags as "not user text", without an additional role being needed.
+- **`ToolResult`** → assigned to the LLM as a tool result content block (matching `toolCallId`). Standard LLM protocol.
+- **`ExternalCommand`** → mapping onto an internal action type, possibly direct dispatch without an LLM turn (e.g. "user clicked approve button" → `process-steer` to the target process without a detour through Arthur).
 
-**Freitext vor der Action geht nicht verloren** (gilt für Arthur und Eddie). Antwortet das Modell ohne Action-Aufruf, schickt der Loop eine Korrekturrunde. Der Text ist da aber schon zum User gestreamt. Liefert die Korrektur eine Action, deren `message` deutlich kürzer ist (< 80 % der Prosa — typisch ein „wie oben erklärt, was nun?"), stellt die Engine die Prosa der gespeicherten Chat-Nachricht voran (außerhalb eines `questions`-Fence); ein stiller Ausgang (z.B. `WAIT`) speichert die Prosa allein. Eine `message` vergleichbarer Länge gilt als Wiederholung und ersetzt die Prosa. Nicht als Antwort zählen Text unter 400 Zeichen (Vorrede), `<think>`-Blöcke und als Text geschriebene Actions.
+**Free text before the action is not lost** (applies to Arthur and Eddie). If the model answers without an action call, the loop sends a correction round. The text has however already been streamed to the user. If the correction delivers an action whose `message` is clearly shorter (< 80 % of the prose — typically an "as explained above, what now?"), the engine prepends the prose to the stored chat message (outside a `questions` fence); a silent exit (e.g. `WAIT`) stores the prose alone. A `message` of comparable length counts as a repetition and replaces the prose. Not counting as an answer are text under 400 characters (preamble), `<think>` blocks and actions written as text.
 
-**Action-Loop-Grenzen — Judge, ESC, Wallclock.** Der Turn-Loop läuft ein Per-Runde-Budget (`maxIterations`, Recipe-Param, Default `6`) und muss mit **genau einer** Terminal-Action enden. Wird das Budget ohne Terminal-Action erschöpft, entscheidet der **Action-Loop-Judge** (LightLlm-Recipe `action-loop-judge`), ob der Loop *gesund* ist (→ verlängern) oder *festgefahren/fertig* (→ eine Antwort synthetisieren). Der Judge verlängert **ohne feste Obergrenze**, solange er den Loop für gesund hält — insbesondere `extend`, wenn das Modell eine **konkrete nächste Aktion angekündigt**, aber noch nicht ausgeführt hat (sonst würde Arthur mit einem „ich mache gleich X" stehen bleiben). Da Arthur an Ford **delegiert** statt selbst viele Tools zu rufen, ist eine kurze Tool-Liste **kein** Loop-Signal (die geringe Zahl allein stoppt also nichts). Wiederholt sich dagegen **derselbe Batch Read-Tools** fünfmal hintereinander (reine Status-Polls ausgenommen), endet der Loop mit dem besten Freitext (`idle-stuck`), außer die Antwort enthält zugleich eine Action — das gilt als Fortschritt — dasselbe gilt für Eddie, beide über `StructuredActionEngine`. Statt eines Iterations-Caps bounden zwei Bremsen: **ESC / `/pause`** greift jetzt **mitten** im Loop durch (Status-Flip oder Halt-Flag am Iterations-Kopf geprüft — erfüllt den `pause`-Kontrakt aus [think-engines.md §2.1](think-engines.md)) und ein **Wallclock-Net** (30 min pro Turn, über alle Verlängerungen geteilt) als automatische Runaway-Bremse für headless Turns. Abgrenzung zum [Completion Guard](shooty.md): der Judge bringt einen *unfertigen* Turn zu einer Terminal-Action; der Guard läuft am Yield-Punkt eines *fertig aussehenden* Turns.
+**Action loop limits — judge, ESC, wall clock.** The turn loop runs a per-round budget (`maxIterations`, recipe param, default `6`) and must end with **exactly one** terminal action. If the budget is exhausted without a terminal action, the **action loop judge** (LightLlm recipe `action-loop-judge`) decides whether the loop is *healthy* (→ extend) or *stuck/done* (→ synthesize an answer). The judge extends **without a fixed upper limit** as long as it considers the loop healthy — in particular `extend` if the model has **announced a concrete next action** but has not yet executed it (otherwise Arthur would stand still with an "I'll do X in a moment"). Since Arthur **delegates** to Ford instead of calling many tools itself, a short tool list is **no** loop signal (the low number alone thus stops nothing). If on the other hand **the same batch of read tools** repeats five times in a row (pure status polls excepted), the loop ends with the best free text (`idle-stuck`), unless the answer contains an action at the same time — that counts as progress — the same holds for Eddie, both via `StructuredActionEngine`. Instead of an iteration cap, two brakes bound: **ESC / `/pause`** now acts **in the middle** of the loop (status flip or halt flag checked at the iteration head — fulfills the `pause` contract from [think-engines.md §2.1](think-engines.md)) and a **wall-clock net** (30 min per turn, shared across all extensions) as an automatic runaway brake for headless turns. Delineation from the [completion guard](shooty.md): the judge brings an *unfinished* turn to a terminal action; the guard runs at the yield point of a *finished-looking* turn.
 
-### 3.5 Spawning anderer Processes
+### 3.5 Spawning other processes
 
-Wenn das LLM `process_spawn(recipe="<X>", name="<...>", goal="<...>")` aufruft (oder `engine="..."` direkt):
+When the LLM calls `process_spawn(recipe="<X>", name="<...>", goal="<...>")` (or `engine="..."` directly):
 
-1. `RecipeResolver.applyDefaulting` löst die Spec auf: Recipe → Cascade Project/Tenant/Bundled → `AppliedRecipe` mit Default-Params + Caller-Merge + Prompt-Override + Validator-Templates.
-2. Engine wird aus `appliedRecipe.engine()` (nicht aus Tool-Param) bezogen — der Recipe-Author entscheidet, welche Engine den Worker antreibt.
-3. Neuer `ThinkProcessDocument` wird persistiert (Status: `ready`, `sessionId` = aktuelle Session, `parentProcessId` = Arthur's id, plus `recipeName`, `promptOverride`, `engineParams` etc.).
-4. `engine.start(..)` läuft auf der eigenen Lane des neuen Process — Arthur blockiert nicht darauf, da `process_spawn` synchron auf der Tool-Aufrufer-Lane wartet, das Engine-Start aber auf die Worker-Lane geht (LaneScheduler).
-5. Arthur bekommt synchron als Tool-Result die finale `name`, `status`, `engine` und ggf. `recipe`-Felder zurück. „Ist gestartet."
-6. Wenn der Worker terminal wird (DONE/BLOCKED/STOPPED/STALE), erzeugt der `ParentNotificationListener` automatisch ein `EngineMessageDocument` mit `senderProcessId = <Worker>`, `targetProcessId = <Arthur>`, `type = PROCESS_EVENT`. Ein Wakeup wird auf Arthur's Lane gescheduled, beim nächsten Lane-Turn drained Arthur die Inbox und sieht den Event als `SteerMessage.ProcessEvent`.
+1. `RecipeResolver.applyDefaulting` resolves the spec: recipe → cascade project/tenant/bundled → `AppliedRecipe` with default params + caller merge + prompt override + validator templates.
+2. The engine is taken from `appliedRecipe.engine()` (not from a tool param) — the recipe author decides which engine drives the worker.
+3. A new `ThinkProcessDocument` is persisted (status: `ready`, `sessionId` = current session, `parentProcessId` = Arthur's id, plus `recipeName`, `promptOverride`, `engineParams` etc.).
+4. `engine.start(..)` runs on the own lane of the new process — Arthur does not block on it, since `process_spawn` waits synchronously on the tool caller lane, but the engine start goes to the worker lane (LaneScheduler).
+5. Arthur gets back synchronously as the tool result the final `name`, `status`, `engine` and if applicable `recipe` fields. "Is started."
+6. When the worker becomes terminal (DONE/BLOCKED/STOPPED/STALE), the `ParentNotificationListener` automatically creates an `EngineMessageDocument` with `senderProcessId = <worker>`, `targetProcessId = <Arthur>`, `type = PROCESS_EVENT`. A wakeup is scheduled on Arthur's lane, at the next lane turn Arthur drains the inbox and sees the event as `SteerMessage.ProcessEvent`.
 
-Das Muster ist also: Launch via `process_spawn` → Tool-Result kommt sofort zurück („gestartet, Name X, Status ready") → später, wenn der Worker terminal wird, kommt der `<process-event>` als User-Role-Message in Arthur's nächsten Turn. Spawning und Resultat-Konsumption sind durch die Inbox entkoppelt; Arthur blockiert nie auf einem laufenden Worker.
+The pattern is thus: launch via `process_spawn` → the tool result comes back immediately ("started, name X, status ready") → later, when the worker becomes terminal, the `<process-event>` comes as a user-role message into Arthur's next turn. Spawning and result consumption are decoupled by the inbox; Arthur never blocks on a running worker.
 
-### 3.6 Message-Adressierung vom Client
+### 3.6 Message addressing from the client
 
-Jede `ChatMessage` im System trägt `thinkProcessId`. Der Client tippt Input im Chat — welcher Process empfängt ihn?
+Every `ChatMessage` in the system carries `thinkProcessId`. The client types input in the chat — which process receives it?
 
-| Client-State | Adressat |
+| Client state | Addressee |
 |-------------|----------|
-| Kein Process fokussiert (Default) | **Arthur** (Arthur's `thinkProcessId`) |
-| User hat Worker-Process fokussiert (UI-Auswahl) | **Worker-Process** direkt — Message wird als `UserChatInput` an den Worker gesteert |
+| No process focused (default) | **Arthur** (Arthur's `thinkProcessId`) |
+| User has focused a worker process (UI selection) | **Worker process** directly — the message is steered as `UserChatInput` to the worker |
 
-Der Fokus-Zustand lebt **am Client**, aber der Client sendet mit jeder Input-Message explizit `targetThinkProcessId`. Der Server routet stur. Kein Server-seitiger „aktiver Prozess"-Zustand pro Session.
+The focus state lives **at the client**, but the client explicitly sends `targetThinkProcessId` with every input message. The server routes rigidly. No server-side "active process" state per session.
 
-Bei Autonomous Sessions (kein Arthur): Input muss **immer** explizit an einen Process adressiert sein, sonst Fehler.
+For autonomous sessions (no Arthur): input must **always** be explicitly addressed to a process, otherwise error.
 
-**Strukturierte Asks via Inbox** (optional): Arthur darf für klar abgrenzbare Decision-Asks („pick one of these recipes for the worker") statt einer Plaintext-Frage ein Inbox-Item vom Type `DECISION` erzeugen. Vorteil: der User sieht ein Optionen-Menü, das LLM muss die Antwort nicht aus Freitext rückparsen, und das Item bleibt mit Audit-Trail erhalten. v1 nicht zwingend — Arthur darf weiter Plaintext-Chat nutzen; das Inbox-Subsystem ([`user-interaction.md`](user-interaction.md)) ist primär für Vogon-Checkpoints und Tool-getriebenes Item-Posting gebaut, Arthur kann es opt-in mitnutzen wenn das Recipe / der Use Case es nahelegt.
+**Structured asks via inbox** (optional): for clearly delimitable decision asks ("pick one of these recipes for the worker") Arthur may create an inbox item of type `DECISION` instead of a plaintext question. Advantage: the user sees an options menu, the LLM does not have to parse the answer back from free text, and the item is kept with an audit trail. Not mandatory in v1 — Arthur may continue to use plaintext chat; the inbox subsystem ([`user-interaction.md`](user-interaction.md)) is built primarily for Vogon checkpoints and tool-driven item posting, Arthur can opt in to use it if the recipe / the use case suggests it.
 
-### 3.7 Foreground/Background
+### 3.7 Foreground/background
 
-Arthur selbst ist immer „im Vordergrund" (er ist der Session-Chat). Worker-Processes sind per Default **Background**: sie erscheinen in der UI als Status-Card/Pill im Session-Chat mit aktuellem Status + letztem Event-Summary. Der User kann einen Worker „foregrounden" (Client-seitiges UI-Konzept), dann:
+Arthur itself is always "in the foreground" (it is the session chat). Worker processes are by default **background**: they appear in the UI as a status card/pill in the session chat with current status + last event summary. The user can "foreground" a worker (client-side UI concept), then:
 
-- Der Worker-Chat-Transcript wird primär angezeigt.
-- Input-Adressierung wechselt auf den Worker (§3.6).
-- Arthur läuft weiter im Hintergrund, empfängt aber keinen neuen User-Input mehr, bis der User zurückswitcht.
+- The worker chat transcript is displayed primarily.
+- Input addressing switches to the worker (§3.6).
+- Arthur keeps running in the background, but receives no new user input until the user switches back.
 
-Server-seitig ist das reines Client-State — kein zusätzliches Feld am `SessionDocument`.
+Server-side this is pure client state — no additional field on the `SessionDocument`.
 
-### 3.8 LLM-Kontext-Management
+### 3.8 LLM context management
 
-Arthur's LLM-Kontext bei jedem Turn:
+Arthur's LLM context on every turn:
 
-1. **System-Prompt** (statisch; Content aus Resource-File)
-2. **Session-Kontext** aus `context.scope()`: aktueller Tenant/Gruppe/Projekt, User-Name, Datum
-3. **Projekt-Memory-Summary** (top-relevante Einträge per RAG-Query auf Projekt-Scope) — optional, per Settings abschaltbar
-4. **Projekt-RAG-AutoInject** (Variante C / Pre-Turn-Hybrid) — wenn AutoInject für den Turn zu `ON` auflöst (Recipe-Param `rag.autoInject: ON` gewinnt über das Cascade-Setting `rag.autoInject.enabled`; innermost-wins, siehe [rag.md §5](rag.md)), embeddet Arthur die Inbox-User-Texte gegen das `_documents`-RAG und fügt einen dynamischen `<rag-context>`-Block in den System-Prompt ein. Threshold via `rag.minScore`, Top-K via `rag.topK`. Silent-skip bei fehlendem RAG / Embed-Fehler / leerer Inbox.
-5. **Chat-History** der Session (alle `ChatMessage` mit `thinkProcessId = arthurId` oder `targetThinkProcessId = arthurId`, chronologisch)
-6. **Tool-Definitions** (Arthur's Tool-Pool, §3.3)
-7. **Current-Turn-Input** (die gedrainten `SteerMessage`s als User-Role-Messages) — inklusive derer, die **während** des vorigen Turns ankamen und am Loop-Rand eingesammelt wurden (§2.4)
+1. **System prompt** (static; content from resource file)
+2. **Session context** from `context.scope()`: current tenant/group/project, user name, date
+3. **Project memory summary** (top-relevant entries via RAG query on project scope) — optional, switchable off per settings
+4. **Project RAG AutoInject** (variant C / pre-turn hybrid) — if AutoInject resolves to `ON` for the turn (recipe param `rag.autoInject: ON` wins over the cascade setting `rag.autoInject.enabled`; innermost wins, see [rag.md §5](rag.md)), Arthur embeds the inbox user texts against the `_documents` RAG and inserts a dynamic `<rag-context>` block into the system prompt. Threshold via `rag.minScore`, top-K via `rag.topK`. Silent skip on missing RAG / embed error / empty inbox.
+5. **Chat history** of the session (all `ChatMessage` with `thinkProcessId = arthurId` or `targetThinkProcessId = arthurId`, chronological)
+6. **Tool definitions** (Arthur's tool pool, §3.3)
+7. **Current-turn input** (the drained `SteerMessage`s as user-role messages) — including those that arrived **during** the previous turn and were collected at the loop edge (§2.4)
 
-**Limit-Handling.** Wenn Chat-History zu lang wird:
+**Limit handling.** If the chat history gets too long:
 
-- **v1:** hartes Token-Budget pro Turn (per Setting `arthur.maxContextTokens`, Default 64k). Bei Überschreitung werden älteste Messages abgeschnitten (keine Compaction) und ein System-Hinweis eingefügt: „Earlier conversation was truncated."
-- **v2:** Rolling Summary — alle N Turns wird ein Summary der älteren History generiert (via LLM-Call) und ersetzt die alten Messages. Nicht v1, aber Feld `chatHistorySummary` an `ThinkProcessDocument` bereits vorsehen.
+- **v1:** hard token budget per turn (via setting `arthur.maxContextTokens`, default 64k). On exceeding, the oldest messages are cut off (no compaction) and a system hint is inserted: "Earlier conversation was truncated."
+- **v2:** rolling summary — every N turns a summary of the older history is generated (via LLM call) and replaces the old messages. Not v1, but the field `chatHistorySummary` on `ThinkProcessDocument` should already be foreseen.
 
-### 3.9 Status-Verhalten von Arthur
+### 3.9 Status behavior of Arthur
 
-| Ausgangsstatus | Event | Neuer Status |
+| Starting status | Event | New status |
 |---------------|-------|-------------|
-| `ready` | UserChatInput / ProcessEvent / ToolResult | `running` (im Turn) → `ready` (idle) |
-| `running` | (alle Inbound-Msgs werden gequeued) | bleibt `running` bis Turn-Ende — bei aktivierter Aufnahme am Loop-Rand (§2.4) beendet die laufende Runde vorzeitig und die Queue fließt in den Folgeturn |
-| `ready`/`running` | Arthur's LLM formuliert offene Frage an User | `blocked` |
-| `blocked` | UserChatInput mit Antwort | `running` → `ready` |
-| `ready`/`running` | Session-Suspend (kaskadiert) | `suspended` |
-| `suspended` | Session-Resume | `ready` (kein automatischer Turn) |
-| any | Session-Close | `stopped` |
+| `ready` | UserChatInput / ProcessEvent / ToolResult | `running` (in the turn) → `ready` (idle) |
+| `running` | (all inbound msgs are queued) | stays `running` until turn end — with pickup at the loop edge enabled (§2.4) the running round ends early and the queue flows into the follow-up turn |
+| `ready`/`running` | Arthur's LLM formulates an open question to the user | `blocked` |
+| `blocked` | UserChatInput with the answer | `running` → `ready` |
+| `ready`/`running` | Session suspend (cascaded) | `suspended` |
+| `suspended` | Session resume | `ready` (no automatic turn) |
+| any | Session close | `stopped` |
 
-Arthur erreicht **nie** `done` — offener Chat hat kein Goal-Done-Kriterium.
+Arthur **never** reaches `done` — an open chat has no goal-done criterion.
 
 ---
 
-## 4. Beispiel-Flow
+## 4. Example flow
 
 ```
-T+0   User connected Desktop-Client, legt neue Interactive Session im Projekt "Literature Review" an
-      Brain: SessionDocument(sess_7) + ThinkProcessDocument(arth_42, engine=arthur) persistiert
-      Arthur.start(arth_42, ctx) im Lane-Turn:
-        → Begrüßungs-Message in Chat: "Hi, ich bin Arthur. Womit kann ich helfen?"
-        → Status: ready
+T+0   User connected desktop client, creates a new interactive session in the project "Literature Review"
+      Brain: SessionDocument(sess_7) + ThinkProcessDocument(arth_42, engine=arthur) persisted
+      Arthur.start(arth_42, ctx) in the lane turn:
+        → greeting message in chat: "Hi, I'm Arthur. How can I help?"
+        → status: ready
 
-T+30s User tippt: "Analysiere mir die 5 PDFs im Ordner /papers/ auf Widersprüche"
-      Client sendet WS: { type: "process-steer", targetThinkProcessId: arth_42,
+T+30s User types: "Analyze the 5 PDFs in the folder /papers/ for contradictions"
+      Client sends WS: { type: "process-steer", targetThinkProcessId: arth_42,
                           message: UserChatInput(content: "...") }
-      Brain: Queue an arth_42 anhängen, Lane-Turn scheduled
+      Brain: append to the queue of arth_42, lane turn scheduled
       
-      Arthur.runTurn(...) Turn:
+      Arthur.runTurn(...) turn:
         → drainPending: [UserChatInput(...)]
-        → LLM-Call mit Tool-Pool
-        → LLM antwortet: tool_use process_spawn(recipe="analyze",
-                                                 goal="Analysiere 5 PDFs auf Widersprüche",
+        → LLM call with tool pool
+        → LLM answers: tool_use process_spawn(recipe="analyze",
+                                                 goal="Analyze 5 PDFs for contradictions",
                                                  name="paper-diff")
         → context.tools().invoke(...) → RecipeResolver applies "analyze"
-                                       → neuer ThinkProcess(dp_99, engine=ford,
+                                       → new ThinkProcess(dp_99, engine=ford,
                                           sessionId=sess_7, recipeName="analyze")
-        → Tool-Result: { name: "paper-diff", status: "READY", engine: "ford",
+        → tool result: { name: "paper-diff", status: "READY", engine: "ford",
                          recipe: "analyze" }
-        → LLM formuliert finale Assistant-Message: "Starte DeepThink-Analyse zu den 5 PDFs.
-           Id: dp_99. Ich melde mich, wenn das Ergebnis da ist."
-        → ChatMessage(role=assistant, thinkProcessId=arth_42) persistiert + streamed
-        → Status: ready
+        → LLM formulates the final assistant message: "Starting DeepThink analysis of the 5 PDFs.
+           Id: dp_99. I'll report back when the result is there."
+        → ChatMessage(role=assistant, thinkProcessId=arth_42) persisted + streamed
+        → status: ready
       
-      (parallel läuft der DeepThink-Process mit eigenem Lane-Turn, plant seinen Task-Baum, ...)
+      (in parallel the DeepThink process runs with its own lane turn, plans its task tree, ...)
 
-T+3min DeepThink emittiert ProcessEvent(type=blocked, summary="Darf ich das Paper Vaswani2017
-                                                                als Baseline annehmen?")
-       Brain routet an Arthurs Inbox, Lane-Turn scheduled
+T+3min DeepThink emits ProcessEvent(type=blocked, summary="May I accept the paper Vaswani2017
+                                                                as a baseline?")
+       Brain routes to Arthur's inbox, lane turn scheduled
        
-       Arthur.steer(...) Turn:
+       Arthur.steer(...) turn:
          → drain: [ProcessEvent(source=dp_99, type=blocked, summary="...")]
-         → LLM-Call: liest das Event als <process-event>-Tag
-         → LLM antwortet direkt (ohne Tool-Call): "DeepThink (paper-diff) fragt: 'Darf ich
-            das Paper Vaswani2017 als Baseline annehmen?'"
-         → ChatMessage persistiert
-         → Status: ready
+         → LLM call: reads the event as a <process-event> tag
+         → LLM answers directly (without a tool call): "DeepThink (paper-diff) asks: 'May I accept
+            the paper Vaswani2017 as a baseline?'"
+         → ChatMessage persisted
+         → status: ready
 
-T+4min User tippt: "Ja, mach."
+T+4min User types: "Yes, go ahead."
        Arthur.steer(UserChatInput(...)):
-         → drain: [UserChatInput("Ja, mach.")]
-         → LLM entscheidet: Antwort soll an DeepThink → tool_use process_steer(
-              targetProcessId="dp_99", message="Ja, nimm Vaswani2017 als Baseline")
-         → Tool-Result: { ok: true }
-         → Finale Assistant-Message: "Weitergeleitet."
-         → Status: ready
+         → drain: [UserChatInput("Yes, go ahead.")]
+         → LLM decides: the answer should go to DeepThink → tool_use process_steer(
+              targetProcessId="dp_99", message="Yes, take Vaswani2017 as a baseline")
+         → tool result: { ok: true }
+         → final assistant message: "Forwarded."
+         → status: ready
 
-T+15min DeepThink fertig, emittiert ProcessEvent(type=done, summary="3 Widersprüche gefunden",
+T+15min DeepThink done, emits ProcessEvent(type=done, summary="3 contradictions found",
                                                   payload: { report_id: "mem_abc" })
-       Arthur.steer(...) Turn:
-         → LLM formuliert: "DeepThink ist fertig. Drei Widersprüche: ... (liest payload)"
-         → Status: ready (wartet auf nächste User-Interaktion)
+       Arthur.steer(...) turn:
+         → LLM formulates: "DeepThink is done. Three contradictions: ... (reads payload)"
+         → status: ready (waits for the next user interaction)
 ```
 
 ---
 
-## 5. Offene Punkte
+## 5. Open points
 
-- **Spring-Beans vs. Plugins.** Arthur ist v1 ein fester Spring-Bean im `vance-brain`-Modul. Plugin-Mechanismus (Dritte laden eigene Think-Engines dynamisch) ist v2+ und in `think-engines §2` explizit als nicht-v1 gekennzeichnet.
-- **Streaming-Protokoll zum Client.** WebSocket-Frames für `ChatStreamEvent` noch nicht final festgezurrt — konkretes Wire-Format in [websocket-protocol](websocket-protocol.md) zu ergänzen, sobald die erste Implementierung steht.
-- **Multi-User-Sichtbarkeit von Arthur-Chat.** Wenn später Multi-User dazukommt: können andere User den Chat-Verlauf einer fremden Session lesen (read-only)? Aktuell nein — Session ist per-User. Die Regeln in `multi-user-collaboration.md §3.4` gelten.
-- **Arthur-Settings.** Konkrete Settings (`arthur.maxContextTokens`, `arthur.includeProjectMemorySummary`, `arthur.llmProvider`, `arthur.llmModel`) werden im Settings-System definiert (`settings-system.md`) — hier nur erwähnt, Default-Werte mit erster Implementierung festlegen.
-- **Rolling Summary (v2).** Wann triggern, wie speichern, wie rekonstruieren nach Resume — Detailspec bei Implementierung.
-- **Parallel Tool-Calls.** In v1 serialisiert Arthur Tool-Calls innerhalb eines LLM-Turns. Ob Provider-seitige Parallel-Tool-Use-Features aktiviert werden, bleibt eine spätere Performance-Entscheidung.
-- **User-Fokus-Switch mitten im Worker-Turn.** Wenn der User einen Worker foregrounded, während Arthur gerade `running` ist — was passiert mit unfertigen Assistant-Messages in Arthur's Chat? In v1: zu Ende schreiben, User sieht Ergebnis später, wenn er zu Arthur zurückswitcht. Feinere UX (abort-and-resume) v2.
+- **Spring beans vs. plugins.** In v1 Arthur is a fixed Spring bean in the `vance-brain` module. A plugin mechanism (third parties load their own think engines dynamically) is v2+ and explicitly marked as non-v1 in `think-engines §2`.
+- **Streaming protocol to the client.** WebSocket frames for `ChatStreamEvent` not yet finally nailed down — the concrete wire format is to be added in [websocket-protocol](websocket-protocol.md) as soon as the first implementation stands.
+- **Multi-user visibility of the Arthur chat.** If multi-user is added later: can other users read the chat history of a foreign session (read-only)? Currently no — the session is per user. The rules in `multi-user-collaboration.md §3.4` apply.
+- **Arthur settings.** Concrete settings (`arthur.maxContextTokens`, `arthur.includeProjectMemorySummary`, `arthur.llmProvider`, `arthur.llmModel`) are defined in the settings system (`settings-system.md`) — only mentioned here, default values to be fixed with the first implementation.
+- **Rolling summary (v2).** When to trigger, how to store, how to reconstruct after resume — detail spec on implementation.
+- **Parallel tool calls.** In v1 Arthur serializes tool calls within an LLM turn. Whether provider-side parallel tool use features are activated remains a later performance decision.
+- **User focus switch in the middle of a worker turn.** If the user foregrounds a worker while Arthur is `running` — what happens to unfinished assistant messages in Arthur's chat? In v1: finish writing, the user sees the result later when switching back to Arthur. Finer UX (abort-and-resume) v2.

@@ -1,36 +1,36 @@
-# Vancetope — `how_do_i` Discovery-Tool
+# Vancetope — `how_do_i` Discovery Tool
 
-> Ein Discovery-Tool, mit dem Engines bei Unsicherheit über die richtige Vorgehensweise eine natürlichsprachliche Intent-Beschreibung an einen internen `DiscoveryService` geben. Der Service nutzt ein Recipe (`how-do-i`) als Config-Layer (Modell-Alias + Pebble-Template), ruft das LLM **direkt** auf (kein Process-Spawn) und übergibt den vollen Source-Catalog (alle Engine-Manuals + Skills + Tool-Descriptions) per Pebble-Variable `{{ sources }}`.
+> A discovery tool with which engines, when unsure about the right approach, give a natural-language intent description to an internal `DiscoveryService`. The service uses a recipe (`how-do-i`) as a config layer (model alias + Pebble template), calls the LLM **directly** (no process spawn) and passes the full source catalog (all engine manuals + skills + tool descriptions) via the Pebble variable `{{ sources }}`.
 >
-> Zweck: Prompt-Skalierung. Statt für jede neue Capability einen Manual-Hook im Engine-Prompt zu erwähnen, bekommt der Prompt **eine einzige** Discovery-Zeile — O(1) im Prompt-Footprint, egal wie viele Manuals/Skills/Tools existieren.
+> Purpose: prompt scaling. Instead of mentioning a manual hook in the engine prompt for every new capability, the prompt gets **a single** discovery line — O(1) in prompt footprint, no matter how many manuals/skills/tools exist.
 >
-> Siehe auch: [prompts-and-manuals](prompts-and-manuals.md) | [skills](skills.md) | [recipes](recipes.md) | [prompt-caching](prompt-caching.md) | [jeltz-engine](jeltz-engine.md)
+> See also: [prompts-and-manuals](prompts-and-manuals.md) | [skills](skills.md) | [recipes](recipes.md) | [prompt-caching](prompt-caching.md) | [jeltz-engine](jeltz-engine.md)
 
 ---
 
-## 1. Zweck & Abgrenzung
+## 1. Purpose & delineation
 
-**Problem.** Mit jeder neuen Capability wächst der Engine-Prompt um einen Manual-Hook. Bei 15 Manuals geht das. Bei 50+ kollabiert das Pattern an drei Stellen: Token-Kosten pro Turn (linear), Attention-Verdünnung im LLM, Wartbarkeit (Drift zwischen Prompt-Hooks und tatsächlichen Manuals).
+**Problem.** With every new capability the engine prompt grows by a manual hook. With 15 manuals that works. With 50+ the pattern collapses in three places: token cost per turn (linear), attention dilution in the LLM, maintainability (drift between prompt hooks and actual manuals).
 
-**Lösung.** Ein Tool, das vom Caller-LLM aufgerufen wird, wenn es nicht sicher ist wie es etwas tun soll. Das Tool ruft intern einen `DiscoveryService` auf, der das Recipe `how-do-i` als Config-Layer (Modell, Pebble-Template) nutzt und das LLM **direkt** aufruft (Jeltz-style Single-Shot-Call mit Schema-Validation-Loop — **kein** Process-Spawn, **kein** Lane-Lock). Der Worker-LLM sieht den vollen Source-Catalog im Prompt (per `{{ sources }}`) und antwortet mit dem passenden Treffer in einem von drei JSON-Shapes. Caller-Prompt enthält nur **eine** Zeile dazu (plus den Negations-Trap aus [prompts-and-manuals §4](prompts-and-manuals.md#regel-3-anti-pattern--negation-explizit-abfangen)).
+**Solution.** A tool that is called by the caller LLM when it is not sure how to do something. The tool internally calls a `DiscoveryService` that uses the recipe `how-do-i` as a config layer (model, Pebble template) and calls the LLM **directly** (Jeltz-style single-shot call with a schema validation loop — **no** process spawn, **no** lane lock). The worker LLM sees the full source catalog in the prompt (via `{{ sources }}`) and answers with the matching hit in one of three JSON shapes. The caller prompt contains only **one** line about it (plus the negation trap from [prompts-and-manuals §4](prompts-and-manuals.md#rule-3-catch-anti-pattern--negation-explicitly)).
 
-**Was es nicht ist:**
-- Kein Ersatz für `manual_read('name')` — diese Tools bleiben primitive für direkten Lookup, wenn der Manual-Name schon bekannt ist.
-- Kein RAG-Endpoint für Projekt-Documents — siehe [rag](rag.md). Discovery ist für **Capability-Wissen**, nicht für Nutzerinhalt.
-- Kein Recipe-Selector für `DELEGATE`-Entscheidungen — Recipe-Auswahl bleibt im Engine-Code (`RecipeResolver`). Recipes sind in v1 **nicht** indexiert.
+**What it is not:**
+- No replacement for `manual_read('name')` — these tools stay primitives for direct lookup when the manual name is already known.
+- No RAG endpoint for project documents — see [rag](rag.md). Discovery is for **capability knowledge**, not for user content.
+- No recipe selector for `DELEGATE` decisions — recipe selection stays in the engine code (`RecipeResolver`). Recipes are **not** indexed in v1.
 
-### 1a. `DISCOVER`-Action vs. `how_do_i`-Tool (zwei Eintrittspunkte, ein Backend)
+### 1a. `DISCOVER` action vs. `how_do_i` tool (two entry points, one backend)
 
-Discovery hat heute **zwei Eintrittspunkte**, beide laufen auf denselben `DiscoveryService`:
+Discovery today has **two entry points**, both running on the same `DiscoveryService`:
 
-| Eintrittspunkt | Wann | Wo definiert |
+| Entry point | When | Where defined |
 |---|---|---|
-| `DISCOVER`-Action (`type: "DISCOVER"`, `intent: …`) | **User nennt einen Begriff den die Engine nicht kennt** — Vancetope-Jargon, Kit-Feature, erfundenes Wort, mehrdeutige Metapher. Top-Level-Entscheidung: „bevor ich überhaupt eine Antwort baue, muss ich nachschauen". | `ArthurActionSchema.TYPE_DISCOVER` / `EddieActionSchema.TYPE_DISCOVER` |
-| `how_do_i`-Tool | **Engine kennt den Begriff, aber will ein Detail validieren** — z.B. vor dem ersten Fence-Block die Fence-Syntax checken, oder vor `doc_write` das Schema des Kinds bestätigen. Mid-Turn-Tool-Call, kein eigener Action-Type. | `tools/discovery/HowDoITool.java` |
+| `DISCOVER` action (`type: "DISCOVER"`, `intent: …`) | **The user names a term that the engine does not know** — Vancetope jargon, kit feature, invented word, ambiguous metaphor. Top-level decision: "before I build an answer at all, I have to look it up". | `ArthurActionSchema.TYPE_DISCOVER` / `EddieActionSchema.TYPE_DISCOVER` |
+| `how_do_i` tool | **The engine knows the term, but wants to validate a detail** — e.g. check the fence syntax before the first fence block, or confirm the schema of the kind before `doc_write`. A mid-turn tool call, no action type of its own. | `tools/discovery/HowDoITool.java` |
 
-**Engine-Lifecycle für DISCOVER (continuing action):** LLM emittiert `arthur_action(type=DISCOVER, intent=…)`; Engine ruft `DiscoveryService.discover(intent)` synchron, formatiert das Result als JSON (gleiche Shape wie `how_do_i`: `loaded` / `alternatives` / `hint`), reicht es als Tool-Result an den Action-Loop zurück. Nächste Iteration sieht das Result und wählt die echte Action (ANSWER / DELEGATE / ASK_USER / …).
+**Engine lifecycle for DISCOVER (continuing action):** the LLM emits `arthur_action(type=DISCOVER, intent=…)`; the engine calls `DiscoveryService.discover(intent)` synchronously, formats the result as JSON (the same shape as `how_do_i`: `loaded` / `alternatives` / `hint`), passes it back to the action loop as a tool result. The next iteration sees the result and chooses the real action (ANSWER / DELEGATE / ASK_USER / …).
 
-**Warum zwei Pfade?** Strukturelle Trennung im Modell-Prompt. Die `DISCOVER`-Action zwingt das LLM, „weiss ich das oder nicht?" als **erste** Frage zu beantworten, bevor es überhaupt zur Tool-Pick-Phase kommt. Das Tool bleibt für In-Flight-Verfeinerung. Benchmark `HowDoIReflexBenchmark` validiert: 1/5 → 4/5 nach der Einführung von DISCOVER.
+**Why two paths?** Structural separation in the model prompt. The `DISCOVER` action forces the LLM to answer "do I know this or not?" as the **first** question, before it even reaches the tool pick phase. The tool stays for in-flight refinement. The benchmark `HowDoIReflexBenchmark` validates: 1/5 → 4/5 after the introduction of DISCOVER.
 
 ---
 
@@ -92,17 +92,17 @@ Errors:
 
 ---
 
-## 3. Sources of Truth — was in den Catalog kommt (v1)
+## 3. Sources of truth — what goes into the catalog (v1)
 
-Drei Quellen, alle pre-computebar pro Tenant:
+Three sources, all pre-computable per tenant:
 
-| Quelle | Was kommt in den Catalog | Update-Trigger |
+| Source | What goes into the catalog | Update trigger |
 |---|---|---|
-| **Engine-Manuals** (`vance-defaults/manuals/*.md` + Sub-Folder) | **Summary-Card**: H1-Title + Front-Matter-`triggers` + Front-Matter-`summary` (Fallback: erster Absatz nach H1, gekürzt auf ~400 Zeichen) | Spring-Boot-Start (idempotent via Content-Hash); Document-Save-Hook für Tenant-/Project-Overrides |
-| **Skill-Definitionen** (`SKILL.md` aus Kits) | `title` + `description` + `triggers.keywords` + `promptExtension` (gekürzt auf ~150 Zeichen) | Kit-Install/Update |
-| **Tool-Descriptions** (`@Component`-Tools) | `name()` + `description()` aus Java-Code | Spring-Boot-Start |
+| **Engine manuals** (`vance-defaults/manuals/*.md` + subfolders) | **Summary card**: H1 title + front matter `triggers` + front matter `summary` (fallback: first paragraph after H1, shortened to ~400 characters) | Spring Boot start (idempotent via content hash); document save hook for tenant/project overrides |
+| **Skill definitions** (`SKILL.md` from kits) | `title` + `description` + `triggers.keywords` + `promptExtension` (shortened to ~150 characters) | Kit install/update |
+| **Tool descriptions** (`@Component` tools) | `name()` + `description()` from Java code | Spring Boot start |
 
-**Manual-Header-Konvention** (optional, kein YAML — siehe [prompts-and-manuals §3](prompts-and-manuals.md#3-manual-anatomie)):
+**Manual header convention** (optional, no YAML — see [prompts-and-manuals §3](prompts-and-manuals.md#3-manual-anatomy)):
 
 ```markdown
 ---
@@ -115,21 +115,21 @@ requires-tools: image_generate, doc_write
 <full body — only shown by manual_read, not in the catalog>
 ```
 
-- `triggers` ist eine komma-getrennte Schlüsselwort-Liste, mehrsprachig wo sinnvoll. Hilft dem Discovery-LLM, den Manual über Schlüsselwort-Match zu finden.
-- `summary` ist eine einzeilige Beschreibung, die im Catalog als Description-Block landet. Fehlt sie, fällt der Builder auf den ersten Prosa-Absatz nach der H1 zurück (gekürzt auf ~400 Zeichen).
-- **`requires-tools`** ist eine komma-getrennte Tool-Namens-Liste. Wenn gesetzt, blendet der `DiscoveryService` das Manual aus dem Catalog aus, sobald **eines** der Tools nicht im Engine-Allow-Set des aufrufenden Workers ist — der LLM sieht dann nur Manuals deren Voraussetzungen er auch tatsächlich erfüllen kann. Fehlend = keine Bedingung. Implementierung: `CatalogFilter.filter(snapshot, allowedTools)` im 5-arg `discover(intent, tenantId, projectId, processId, allowedTools)`-Pfad; der 4-arg-Pfad bleibt unverändert (kein Filter).
-- Manuals ohne Header funktionieren weiter — nur Title + First-Paragraph landen im Catalog. Header ist additive Anreicherung, keine Pflicht.
+- `triggers` is a comma-separated keyword list, multilingual where sensible. Helps the discovery LLM find the manual via keyword match.
+- `summary` is a one-line description that lands in the catalog as a description block. If it is missing, the builder falls back to the first prose paragraph after the H1 (shortened to ~400 characters).
+- **`requires-tools`** is a comma-separated tool name list. If set, the `DiscoveryService` hides the manual from the catalog as soon as **one** of the tools is not in the engine allow set of the calling worker — the LLM then sees only manuals whose prerequisites it can actually fulfill. Missing = no condition. Implementation: `CatalogFilter.filter(snapshot, allowedTools)` in the 5-arg `discover(intent, tenantId, projectId, processId, allowedTools)` path; the 4-arg path stays unchanged (no filter).
+- Manuals without a header keep working — only title + first paragraph land in the catalog. The header is additive enrichment, not mandatory.
 
-**Allow-Set-Filter für Tools:** Tool-Einträge im Catalog werden im 5-arg `discover`-Pfad ebenfalls gegen die Allow-Set gefiltert. Jeder Tool-Eintrag "fordert" trivial sich selbst — wenn der Tool-Name nicht im Allow-Set ist, fliegt der Eintrag aus dem an den LLM gereichten Catalog. So schlägt `how_do_i` nie einen Tool vor, den der aufrufende Worker nicht aufrufen kann. Skill-Einträge bleiben immer drin (eigene Aktivierungs-Mechanik).
+**Allow-set filter for tools:** tool entries in the catalog are also filtered against the allow set in the 5-arg `discover` path. Every tool entry trivially "requires" itself — if the tool name is not in the allow set, the entry drops out of the catalog handed to the LLM. Thus `how_do_i` never suggests a tool that the calling worker cannot call. Skill entries always stay in (activation mechanics of their own).
 
-**Was v1 NICHT indexiert (bewusst):**
+**What v1 deliberately does NOT index:**
 
-- Recipes — Auswahl bleibt programmatisch (`RecipeResolver`). Wäre Doppelpfad.
-- RAG-Documents (Projekt-Inhalt) — anderes Subsystem mit anderer Cache-Semantik.
-- Memory-Learnings — existiert noch nicht produktiv.
-- Workflow-Snippets (Vogon-Strategies etc.) — kommt in v2 wenn der Bestand wächst.
+- Recipes — selection stays programmatic (`RecipeResolver`). Would be a double path.
+- RAG documents (project content) — a different subsystem with different cache semantics.
+- Memory learnings — does not yet exist productively.
+- Workflow snippets (Vogon strategies etc.) — comes in v2 when the stock grows.
 
-**Catalog-Format** (Markdown, vom Worker konsumierbar):
+**Catalog format** (markdown, consumable by the worker):
 
 ```markdown
 ## Manuals
@@ -145,15 +145,15 @@ requires-tools: image_generate, doc_write
 **Title:** Embedding — Images
 **Triggers:** image, picture, photo, screenshot, Bild, Foto, …
 **Summary:** How to show a picture in chat — external URLs, project
-Documents, or image_search results.
+documents, or image_search results.
 
 …
 
 ## Skills
 
-Skills landen als Karten (Name, Title, Description, Trigger-Keywords) im Katalog und passieren den `CatalogFilter` immer. **Ergänzung:** Skills mit effektiver Stufe `agent` (Modus `agent` und vom Prozess-Recipe als relevant ausgewählt) werden zusätzlich als Karte in die „Available skills"-Sektion des Turn-Kontexts injiziert ([skills](skills.md) §4g) — der Agent findet sie dann ohne `how_do_i`-Roundtrip. Discovery bleibt die Fläche für alles, was nicht in der Liste steht: `manual`/`trigger`-Skills, Details zu Argumenten und Reference-Docs.
+Skills land as cards (name, title, description, trigger keywords) in the catalog and always pass the `CatalogFilter`. **Addition:** skills with effective level `agent` (mode `agent` and selected as relevant by the process recipe) are additionally injected as a card into the "Available skills" section of the turn context ([skills](skills.md) §4g) — the agent then finds them without a `how_do_i` round trip. Discovery stays the surface for everything that does not stand in the list: `manual`/`trigger` skills, details on arguments and reference docs.
 
-**`hidden`-Skills werden gerankt, nicht gefiltert.** Ist eine Skill auf dem aufrufenden Prozess `hidden` (Modus `hidden`, oder vom Recipe per `relevantSkills` nicht ausgewählt), verschiebt `DiscoveryService` ihre Karte **pro Aufruf** in eine Schluss-Sektion „Hidden skills (not meaningful in this context — pick one only when the intent asks for it explicitly)“ hinter alles andere (`CatalogFilter.demoteEntries`, Namen aus `SkillLevelResolver.hiddenSkillNames(processId)`). Eine bewusste Frage findet sie also weiterhin; der gecachte Katalog bleibt prozess-unabhängig. Ohne `processId` oder bei einem Fehler bleibt der Katalog unverändert.
+**`hidden` skills are ranked, not filtered.** If a skill is `hidden` on the calling process (mode `hidden`, or not selected by the recipe via `relevantSkills`), `DiscoveryService` moves its card **per call** into a closing section "Hidden skills (not meaningful in this context — pick one only when the intent asks for it explicitly)" behind everything else (`CatalogFilter.demoteEntries`, names from `SkillLevelResolver.hiddenSkillNames(processId)`). A deliberate question thus still finds them; the cached catalog stays process-independent. Without a `processId` or on an error the catalog stays unchanged.
 
 ### synthesis
 **Triggers:** synthesis, synthese, aggregate, zusammenführen, …
@@ -175,15 +175,15 @@ Build a Markdown link to a Document. Resolves path, kind, project. …
 …
 ```
 
-Der Worker bekommt diesen Block als `{{ sources }}` per Pebble in den Prompt — siehe §4.
+The worker gets this block as `{{ sources }}` via Pebble into the prompt — see §4.
 
 ---
 
-## 4. Backend — DiscoveryService auf LightLlmService
+## 4. Backend — DiscoveryService on LightLlmService
 
-Kein Process-Spawn. Discovery ist der **erste Konsument** des zentralen [`LightLlmService`](light-llm-service.md) — ein Recipe-Config-driven Single-Shot-Caller mit Jeltz-style Schema-Loop. Der `DiscoveryService` wird dadurch ein dünner Wrapper.
+No process spawn. Discovery is the **first consumer** of the central [`LightLlmService`](light-llm-service.md) — a recipe-config-driven single-shot caller with a Jeltz-style schema loop. The `DiscoveryService` thereby becomes a thin wrapper.
 
-**Pfad pro Aufruf:**
+**Path per call:**
 
 ```
 how_do_i(intent)
@@ -200,7 +200,7 @@ how_do_i(intent)
        4. return structured result
 ```
 
-Der `LightLlmService` übernimmt: Recipe-Resolve, Pebble-Render, ChatModel-Build mit Fallbacks, Schema-Loop. `DiscoveryService` bringt **nur** das, was Discovery-spezifisch ist: Catalog-Rendering und Name-Cross-Check gegen Halluzinationen.
+The `LightLlmService` takes over: recipe resolve, Pebble render, ChatModel build with fallbacks, schema loop. `DiscoveryService` brings **only** what is discovery-specific: catalog rendering and name cross-check against hallucinations.
 
 **Recipe `how-do-i.yaml`:**
 
@@ -268,7 +268,7 @@ promptPrefix: |
     fences, no commentary outside the JSON.
 ```
 
-**Service-Sketch (Java):**
+**Service sketch (Java):**
 
 ```java
 @Service
@@ -294,65 +294,65 @@ public class DiscoveryService {
 }
 ```
 
-Alles, was nicht Discovery-spezifisch ist, steckt im `LightLlmService` — Details siehe [light-llm-service](light-llm-service.md).
+Everything that is not discovery-specific sits in the `LightLlmService` — details see [light-llm-service](light-llm-service.md).
 
-**Engine-Feld im Recipe** ist nur dokumentarisch — der Service spawnt nichts. Wir setzen `engine: jeltz` als Signal *"single-shot, schema-validated call"*; das Feld könnte ebenso `engine: discovery-service` heißen. Wichtig ist nur, dass das Recipe nicht versehentlich vom Standard-Spawn-Pfad gepickt wird (dafür wird das Recipe ohnehin **nicht** im public Recipe-Catalog gelistet, sondern als internes Config-Profil markiert — Detail in §9).
+**The engine field in the recipe** is only documentary — the service spawns nothing. We set `engine: jeltz` as a signal *"single-shot, schema-validated call"*; the field could just as well be called `engine: discovery-service`. What matters is only that the recipe is not accidentally picked up by the standard spawn path (for that the recipe is anyway **not** listed in the public recipe catalog, but marked as an internal config profile — detail in §9).
 
-**Pebble-Render-Kontext.** Der `PromptTemplateRenderer` (siehe `recipes.md` §5) bekommt **zwei** zusätzliche Variablen für diesen Pfad:
+**Pebble render context.** The `PromptTemplateRenderer` (see `recipes.md` §5) gets **two** additional variables for this path:
 
-- `intent` — der unveränderte Intent-String des Callers.
-- `sources` — der gerenderte Catalog-Markdown-Block.
+- `intent` — the unchanged intent string of the caller.
+- `sources` — the rendered catalog markdown block.
 
-Die übrigen Standard-Render-Variablen (`tier`/`model`/`provider`/`mode`/…) bleiben verfügbar.
+The remaining standard render variables (`tier`/`model`/`provider`/`mode`/…) stay available.
 
 ---
 
-## 5. Return-Mode
+## 5. Return mode
 
-Das LLM antwortet mit **einer der drei JSON-Formen** (siehe Recipe-Prompt). `DiscoveryService` parst, validiert gegen `DISCOVERY_SCHEMA`, prüft Capability-Namen gegen den Catalog und — bei `loaded` + `type: manual` — lädt den Manual-Body serverseitig nach. Endzustände:
+The LLM answers with **one of the three JSON forms** (see recipe prompt). `DiscoveryService` parses, validates against `DISCOVERY_SCHEMA`, checks capability names against the catalog and — for `loaded` + `type: manual` — reloads the manual body server-side. Final states:
 
-| LLM-Output | Server-Verhalten | Tool-Response (Caller sieht) |
+| LLM output | Server behavior | Tool response (caller sees) |
 |---|---|---|
-| `{ "loaded": { name, type:manual, summary } }` mit gültigem Namen | `documentService.lookupCascade("manuals/<name>.md")` → Body in `loaded.content` | `{ loaded: { …, content: "<body>" }, alternatives: [], hint: null }` |
-| `{ "loaded": { name, type:skill\|tool } }` | Kein Auto-Load (keine on-disk Body), Pointer durchgereicht | `{ loaded: { name, type, summary }, alternatives: [], hint: null }` |
-| `{ "alternatives": [ … ] }` | Unbekannte Namen verworfen, Rest durchgereicht | `{ loaded: null, alternatives: […], hint: null }` |
-| `{ "hint": "…" }` | Direkt durchgereicht | `{ loaded: null, alternatives: [], hint: "…" }` |
-| `loaded.name` nicht im Catalog **oder** Cascade-Lookup leer | **Retry** — neuer LLM-Call mit Correction-Variable (`{{ correction }}`) bis `MAX_DISCOVERY_ATTEMPTS = 3` | nach erschöpften Versuchen: `{ hint: "Discovery couldn't resolve a usable manual after 3 attempts. Bad picks: …" }` |
+| `{ "loaded": { name, type:manual, summary } }` with a valid name | `documentService.lookupCascade("manuals/<name>.md")` → body in `loaded.content` | `{ loaded: { …, content: "<body>" }, alternatives: [], hint: null }` |
+| `{ "loaded": { name, type:skill\|tool } }` | No auto-load (no on-disk body), pointer passed through | `{ loaded: { name, type, summary }, alternatives: [], hint: null }` |
+| `{ "alternatives": [ … ] }` | Unknown names discarded, rest passed through | `{ loaded: null, alternatives: […], hint: null }` |
+| `{ "hint": "…" }` | Passed through directly | `{ loaded: null, alternatives: [], hint: "…" }` |
+| `loaded.name` not in the catalog **or** cascade lookup empty | **Retry** — a new LLM call with correction variable (`{{ correction }}`) up to `MAX_DISCOVERY_ATTEMPTS = 3` | after attempts exhausted: `{ hint: "Discovery couldn't resolve a usable manual after 3 attempts. Bad picks: …" }` |
 
-Caller verarbeitet:
-- `loaded` mit `content` (type:manual) → **direkt nutzen**, kein weiterer Tool-Call. Backend hat den Body schon geladen.
-- `loaded` ohne `content` (type:skill/tool) → die jeweilige skill/tool-API nutzen.
-- `alternatives` → eines auswählen (per `summary`/`score`), dann `manual_read(name)` für den Body.
-- `hint` gesetzt → Intent anpassen oder `manual_list()` als Last-Resort-Enumeration.
+The caller processes:
+- `loaded` with `content` (type:manual) → **use directly**, no further tool call. The backend has already loaded the body.
+- `loaded` without `content` (type:skill/tool) → use the respective skill/tool API.
+- `alternatives` → choose one (by `summary`/`score`), then `manual_read(name)` for the body.
+- `hint` set → adapt the intent or `manual_list()` as a last-resort enumeration.
 
-**Warum trotz Summary-Card-Catalog Volltext inline?** Saubere Trennung: der **LLM** sieht nur Summary-Cards (Catalog bleibt klein, Token-Effizient, ~5 KB), der **Server-Code** lädt den Body aus der gleichen Document-Cascade die der Catalog summarisiert hat. Damit:
+**Why full text inline despite the summary card catalog?** Clean separation: the **LLM** sees only summary cards (the catalog stays small, token-efficient, ~5 KB), the **server code** loads the body from the same document cascade that the catalog summarized. Thereby:
 
-- Catalog skaliert (LLM sieht O(KB) statt O(MB) bei 100+ Manuals).
-- Kein Halluzinations-Risiko beim Body — Server-Pfad ist deterministisch, kein LLM-Token-Generierung des Inhalts.
-- Happy-Path bleibt 1 Tool-Call (`how_do_i` → fertig).
-- Anti-Hallucination-Retry-Schleife sichert die ID-Selektion gegen LLM-Erfindung von Namen ab.
+- The catalog scales (the LLM sees O(KB) instead of O(MB) with 100+ manuals).
+- No hallucination risk in the body — the server path is deterministic, no LLM token generation of the content.
+- The happy path stays 1 tool call (`how_do_i` → done).
+- The anti-hallucination retry loop secures the ID selection against LLM invention of names.
 
-**Konfidenz-Heuristik** liegt im LLM, nicht in einer Score-Tabelle. Vorteil: kontext-sensitiv (z.B. wenn das Manual den Intent direkt addressiert, ist die Confidence höher als bei einem entfernten Match).
+**Confidence heuristic** lies in the LLM, not in a score table. Advantage: context-sensitive (e.g. if the manual addresses the intent directly, the confidence is higher than with a remote match).
 
 ---
 
-## 6. Source-Catalog — Storage & Lifecycle
+## 6. Source catalog — storage & lifecycle
 
-**v1 (aktueller Stand): In-Memory-Cache.** `SourceCatalogService` hält pro `(tenantId, projectId)`-Schlüssel ein `CatalogSnapshot` in einer prozesslokalen `ConcurrentHashMap`. Lazy gebaut beim ersten `renderForTenant`-Aufruf, bleibt warm bis `invalidate(tenantId)` oder `invalidateAll()`. Reicht für Single-Pod-Deployments.
+**v1 (current state): in-memory cache.** `SourceCatalogService` holds per `(tenantId, projectId)` key a `CatalogSnapshot` in a process-local `ConcurrentHashMap`. Built lazily on the first `renderForTenant` call, stays warm until `invalidate(tenantId)` or `invalidateAll()`. Suffices for single-pod deployments.
 
 ```java
 public record CatalogSnapshot(String markdown, String contentHash) {}
 ```
 
-**Build-Verhalten:**
+**Build behavior:**
 
-| Trigger | Aktion |
+| Trigger | Action |
 |---|---|
-| Erster Aufruf pro Tenant/Projekt | `SourceCatalogBuilder.build(tenantId, projectId)` rendert Manuals (via `DocumentService.listByPrefixCascade("manuals/")`) + Skills (via `SkillResolver.listAvailable`) + Tools (alle Spring-`@Component` Tool-Beans, nur `primary()`). Alphabetisch sortiert → stabiler Hash. |
-| Folgeaufruf | Cache-Hit, kein Re-Build. |
-| Manuelle Invalidierung | `invalidate(tenantId)` per Code-Aufruf — Document-Save-Hook ist noch nicht verdrahtet. |
+| First call per tenant/project | `SourceCatalogBuilder.build(tenantId, projectId)` renders manuals (via `DocumentService.listByPrefixCascade("manuals/")`) + skills (via `SkillResolver.listAvailable`) + tools (all Spring `@Component` tool beans, only `primary()`). Sorted alphabetically → stable hash. |
+| Subsequent call | Cache hit, no rebuild. |
+| Manual invalidation | `invalidate(tenantId)` via code call — the document save hook is not yet wired up. |
 
-**v2 (geplant): Mongo-Persistierung.** Wenn Vancetope multi-pod läuft, ergänzt sich die Lokal-Cache-Schicht um eine `DiscoveryCatalogDocument`-Mongo-Collection als shared source of truth:
+**v2 (planned): Mongo persistence.** When Vancetope runs multi-pod, the local cache layer is complemented by a `DiscoveryCatalogDocument` Mongo collection as a shared source of truth:
 
 ```java
 @Document("discovery_catalog")
@@ -365,17 +365,17 @@ class DiscoveryCatalogDocument {
 }
 ```
 
-Plus Document-Save-Hook auf `manuals/`-Cascade und Kit-Install-Events für automatische Invalidierung.
+Plus a document save hook on the `manuals/` cascade and kit install events for automatic invalidation.
 
-**Snapshot-Größe:** Pro Tenant je nach Inhalt ~5–15 KB Markdown. Bei 200 Manuals + 50 Skills + 100 Tools wäre der Snapshot ~50 KB — immer noch unkritisch für Mongo und für Prompt-Caching.
+**Snapshot size:** per tenant depending on content ~5–15 KB markdown. With 200 manuals + 50 skills + 100 tools the snapshot would be ~50 KB — still uncritical for Mongo and for prompt caching.
 
 ---
 
-## 7. Prompt-Konvention im Caller-Prompt
+## 7. Prompt convention in the caller prompt
 
-Das Tool lebt **parallel** zu `manual_read`/`manual_list`. Keine Migration der bestehenden Hooks in v1 (Spec-Entscheidung 2026-05-26).
+The tool lives **in parallel** to `manual_read`/`manual_list`. No migration of the existing hooks in v1 (spec decision 2026-05-26).
 
-Empfohlene Hook-Zeile im Engine-Prompt — **eine** kompakte Sektion:
+Recommended hook line in the engine prompt — **one** compact section:
 
 ```markdown
 ## When you're not sure how to do something
@@ -397,129 +397,127 @@ The tool returns one of three shapes:
 data does.
 ```
 
-Hooks für **Hot-Path-Topics** mit bekanntem Failure-Mode (z.B. `embed-*`) **bleiben** zusätzlich im Prompt — Begründung: der Negations-Trap (*"Never say 'I cannot show images' without …"*) ist topic-spezifisch und nicht durch generisches `how_do_i` ersetzbar.
+Hooks for **hot-path topics** with a known failure mode (e.g. `embed-*`) **additionally stay** in the prompt — rationale: the negation trap (*"Never say 'I cannot show images' without …"*) is topic-specific and not replaceable by a generic `how_do_i`.
 
 ---
 
-## 8. Failure-Modes
+## 8. Failure modes
 
-| Situation | Verhalten |
+| Situation | Behavior |
 |---|---|
-| Intent leer / >500 Zeichen | `InvalidIntent` |
-| Catalog-Snapshot noch nicht ready (Boot läuft) | `CatalogUnavailable`, Tool-Description rät zu Retry-in-30s oder `manual_list` als Fallback |
-| LLM-Call schlägt fehl (Provider 5xx, Timeout, Quota) | `LlmCallFailed` mit Provider-Begründung; Standard-Resilient-Layer (Fallback-Models aus Recipe) greifen vorher |
-| LLM antwortet nicht-parseable (kein gültiges JSON) | Schema-Validator-Loop: Correction-Message angehängt, Retry bis `maxAttempts`. Bei wiederholtem Fail: `SchemaValidationFailed` |
-| LLM erfindet Capability-Namen | `DiscoveryService` cross-checked den zurückgegebenen `name` gegen den Catalog. Bei Mismatch wird eine neue LLM-Iteration mit `{{ correction }}`-Pebble-Variable gefahren, die die bisherigen Fehlversuche nennt — bis `MAX_DISCOVERY_ATTEMPTS = 3`. Danach `hint` mit Liste der Fehlversuche. |
-| `loaded.name` ist im Catalog-Header, aber `manuals/<name>.md` lässt sich nicht laden (Catalog/Filesystem-Drift) | gleiche Retry-Schleife wie bei Halluzination — der Name landet im `badPicks`-Buffer, nächste Iteration bekommt die Correction. |
-| LLM liefert dennoch ein `content`-Feld | wird vom `DiscoveryService` ignoriert. `content` wird ausschließlich server-seitig vom `documentService.lookupCascade` befüllt. |
+| Intent empty / >500 characters | `InvalidIntent` |
+| Catalog snapshot not yet ready (boot running) | `CatalogUnavailable`, the tool description advises retry in 30 s or `manual_list` as a fallback |
+| LLM call fails (provider 5xx, timeout, quota) | `LlmCallFailed` with provider reason; the standard resilient layer (fallback models from the recipe) applies before |
+| LLM answers non-parseable (no valid JSON) | Schema validator loop: correction message appended, retry up to `maxAttempts`. On repeated fail: `SchemaValidationFailed` |
+| LLM invents capability names | `DiscoveryService` cross-checks the returned `name` against the catalog. On mismatch a new LLM iteration is run with a `{{ correction }}` Pebble variable that names the previous failed attempts — up to `MAX_DISCOVERY_ATTEMPTS = 3`. After that `hint` with a list of the failed attempts. |
+| `loaded.name` is in the catalog header, but `manuals/<name>.md` cannot be loaded (catalog/filesystem drift) | same retry loop as for hallucination — the name lands in the `badPicks` buffer, the next iteration gets the correction. |
+| LLM nevertheless delivers a `content` field | is ignored by the `DiscoveryService`. `content` is filled exclusively server-side by `documentService.lookupCascade`. |
 
-**Trust-Signal:** der Tool-Response enthält `source` (engine/tenant/project) — der Caller kann erkennen, woher die Information kommt.
+**Trust signal:** the tool response contains `source` (engine/tenant/project) — the caller can recognize where the information comes from.
 
 ---
 
 ## 9. Settings
 
-**v1 (aktueller Stand):** Discovery-spezifische Settings sind bewusst minimal — Recipe-Name + Schema-Retry werden über die `LightLlmService`-Cascade `lightllm.*` kontrolliert; ein Tenant-Override des Discovery-Recipes ist heute über die Document-Cascade (`_vance/recipes/how-do-i.yaml`) möglich, nicht über ein eigenes Setting.
+**v1 (current state):** discovery-specific settings are deliberately minimal — recipe name + schema retry are controlled via the `LightLlmService` cascade `lightllm.*`; a tenant override of the discovery recipe is possible today via the document cascade (`_vance/recipes/how-do-i.yaml`), not via a setting of its own.
 
-- `DiscoveryService.DEFAULT_RECIPE_NAME = "how-do-i"` (hardcoded Konstante).
-- Schema-Retry läuft über `LightLlmRequest.maxAttempts` (3) bzw. `lightllm.maxAttempts.default`.
-- Master-Switch ist der globale `lightllm.enabled`.
+- `DiscoveryService.DEFAULT_RECIPE_NAME = "how-do-i"` (hard-coded constant).
+- Schema retry runs via `LightLlmRequest.maxAttempts` (3) or `lightllm.maxAttempts.default`.
+- The master switch is the global `lightllm.enabled`.
 
-**v2 (geplant): eigener `discovery.*`-Namespace,** Cascade Project → Tenant → System-Default:
+**v2 (planned): own `discovery.*` namespace,** cascade project → tenant → system default:
 
-| Key | Typ | Default | Status | Bedeutung |
+| Key | Type | Default | Status | Meaning |
 |---|---|---|---|---|
-| `discovery.enabled` | bool | true | v2 | Discovery-spezifischer Switch (zusätzlich zu `lightllm.enabled`) |
-| `discovery.recipe` | string | `how-do-i` | v2 | Tenant-Override des Recipe-Namens (heute über Document-Cascade) |
-| `discovery.catalog.maxBytes` | int | 60_000 | v2 | Hard-Limit für Catalog-Größe — Kürzungs-Heuristik wenn überschritten |
-| `discovery.maxAttempts` | int | 3 | v2 | Discovery-spezifischer Override über `lightllm`-Defaults |
+| `discovery.enabled` | bool | true | v2 | Discovery-specific switch (in addition to `lightllm.enabled`) |
+| `discovery.recipe` | string | `how-do-i` | v2 | Tenant override of the recipe name (today via document cascade) |
+| `discovery.catalog.maxBytes` | int | 60_000 | v2 | Hard limit for catalog size — truncation heuristic when exceeded |
+| `discovery.maxAttempts` | int | 3 | v2 | Discovery-specific override over `lightllm` defaults |
 
-Das Recipe `how-do-i` ist als **internes Config-Profil** mit `internal: true` markiert. Damit wird es nicht im public Recipe-Catalog des Selectors aufgeführt und kann nicht versehentlich via `process_spawn(recipe="how-do-i")` gespawnt werden. Recipe-eigene Einstellungen (Modell, Prompt, Fallback-Models) gehen über das Standard-Recipe-System.
+The recipe `how-do-i` is marked as an **internal config profile** with `internal: true`. Thereby it is not listed in the public recipe catalog of the selector and cannot accidentally be spawned via `process_spawn(recipe="how-do-i")`. Recipe-own settings (model, prompt, fallback models) go via the standard recipe system.
 
 ---
 
-## 10. Beziehung zu `manual_list` / `manual_read`
+## 10. Relation to `manual_list` / `manual_read`
 
-| Tool | Use-Case | Wann verwenden |
+| Tool | Use case | When to use |
 |---|---|---|
-| `manual_list()` | Enumeration aller Manuals im Scope | Selten — Debug oder generelle Übersicht |
-| `manual_read(name)` | direkter Lookup mit bekanntem Namen | Wenn der Prompt-Hook explizit den Namen nennt, oder `how_do_i` einen Namen empfohlen hat (via `alternatives`) |
-| `how_do_i(intent)` | semantische Suche bei Unsicherheit | Default-Path für "wie tue ich X" |
+| `manual_list()` | Enumeration of all manuals in the scope | Rarely — debug or general overview |
+| `manual_read(name)` | direct lookup with a known name | When the prompt hook explicitly names the name, or `how_do_i` has recommended a name (via `alternatives`) |
+| `how_do_i(intent)` | semantic search when unsure | Default path for "how do I do X" |
 
-`how_do_i` ist nicht obligatorisch — wenn das LLM den Manual-Namen schon hat (via Prompt-Hook), ruft es direkt `manual_read`. `how_do_i` ist die Anlaufstelle für *neue* oder *unsichere* Intents.
+`how_do_i` is not mandatory — if the LLM already has the manual name (via prompt hook), it calls `manual_read` directly. `how_do_i` is the port of call for *new* or *uncertain* intents.
 
 ---
 
-## 11. Cost-Modell
+## 11. Cost model
 
-**Pro Aufruf (ohne Cache, Summary-Card-Catalog):**
+**Per call (without cache, summary card catalog):**
 
-- Catalog: ~1–3 K Tokens als Input. Cache-Creation-Surcharge ~25%.
-- Intent + Recipe-Boilerplate: ~300 Tokens.
-- LLM-Output: 50–200 Tokens (`{ loaded: { name, summary } }` oder `{ alternatives: [...] }`).
-- Latenz: ~400–1200 ms je nach Modell. Kein Spawn-/Lane-Overhead, weil direkter `ChatModel.chat`-Call.
+- Catalog: ~1–3 K tokens as input. Cache creation surcharge ~25%.
+- Intent + recipe boilerplate: ~300 tokens.
+- LLM output: 50–200 tokens (`{ loaded: { name, summary } }` or `{ alternatives: [...] }`).
+- Latency: ~400–1200 ms depending on the model. No spawn/lane overhead, because a direct `ChatModel.chat` call.
 
-**Plus pro Erfolgsfall ein `manual_read('<name>')`:** ~500–3000 Tokens für den eigentlichen Manual-Body. Damit ist der Gesamt-Hop-Pfad zwei Tool-Calls, lädt aber nur den **einen** wirklich gebrauchten Body, nicht alle 30 Manuals im Discovery-Catalog.
+**Plus per success case a `manual_read('<name>')`:** ~500–3000 tokens for the actual manual body. Thus the overall hop path is two tool calls, but loads only the **one** body actually needed, not all 30 manuals in the discovery catalog.
 
-**Pro Aufruf mit Anthropic-Prompt-Cache-Hit (innerhalb 5 min TTL):**
+**Per call with an Anthropic prompt cache hit (within 5 min TTL):**
 
-- Catalog: ~10% des Standard-Preises (Cache-Read).
-- Intent + Output: full price.
-- Effektive Token-Cost: ~500–1000 Tokens-Equivalent für den Discovery-Call.
+- Catalog: ~10% of the standard price (cache read).
+- Intent + output: full price.
+- Effective token cost: ~500–1000 token equivalent for the discovery call.
 
-**Vergleich gegenüber dem alten Volltext-Catalog (vor 2026-05-28):**
+**Comparison with the old full-text catalog (before 2026-05-28):**
 
-| | Volltext-Catalog | Summary-Card-Catalog |
+| | Full-text catalog | Summary card catalog |
 |---|---|---|
-| Catalog-Tokens | 5–15 K (skaliert mit Manual-Anzahl) | 1–3 K (skaliert linear, langsamer) |
-| Discovery-Output | bis 2000 Tokens (`content` inline) | 50–200 Tokens (nur name + summary) |
-| Hops bei Treffer | 1 | 2 (how_do_i → manual_read) |
-| Cache-Invalidations | jeder Manual-Edit invalidiert alles | nur Edits an Manual-Frontmatter oder ersten Absatz beeinflussen den Hash |
-| Routing-Genauigkeit | sinkt mit Manual-Anzahl (Attention-Verdünnung) | konstant höher (kuratierte Triggers + Summary) |
+| Catalog tokens | 5–15 K (scales with manual count) | 1–3 K (scales linearly, slower) |
+| Discovery output | up to 2000 tokens (`content` inline) | 50–200 tokens (only name + summary) |
+| Hops on hit | 1 | 2 (how_do_i → manual_read) |
+| Cache invalidations | every manual edit invalidates everything | only edits to manual front matter or first paragraph affect the hash |
+| Routing accuracy | falls with manual count (attention dilution) | constantly higher (curated triggers + summary) |
 
-**Index-Build-Kosten:** einmalig beim Boot/Source-Edit. Pro Snapshot ein einziger String-Render — kein LLM-Call.
-
-**Index-Build-Kosten:** einmalig beim Boot/Source-Edit. Pro Snapshot ein einziger String-Render — kein LLM-Call.
+**Index build cost:** once at boot/source edit. Per snapshot a single string render — no LLM call.
 
 ---
 
-## 12. Phased Rollout
+## 12. Phased rollout
 
-**Voraussetzung:** [`LightLlmService`](light-llm-service.md) aus L1–L4 produktiv. ✓
+**Precondition:** [`LightLlmService`](light-llm-service.md) from L1–L4 productive. ✓
 
-| Phase | Ergebnis | Status |
+| Phase | Result | Status |
 |---|---|---|
-| **D1** | `CatalogSnapshot` + `SourceCatalogBuilder` + `SourceCatalogService.renderForTenant`. **In-memory** Cache (Mongo-Persistierung in v2). | erledigt 2026-05-26 — 13 Tests grün |
-| **D2** | Recipe `how-do-i.yaml` als internes Config-Profil (`internal: true`), Pebble-Render-Kontext um `intent` + `sources` erweitert | erledigt |
-| **D3** | `DiscoveryService` als @Service: Catalog-Render + `LightLlmService.callForJson` + Name-Cross-Check gegen Halluzinationen | erledigt — 10 Tests grün |
-| **D4** | `HowDoITool` als @Component, dünner Wrapper um `DiscoveryService.discover`. **Hinweis:** Konstruktor nutzt `@Lazy DiscoveryService` — sonst ergäbe `DiscoveryService → SourceCatalogService → Builder → List<Tool> → HowDoITool → DiscoveryService` einen Bean-Cycle beim Spring-Startup. Der Lazy-Proxy wird erst bei der ersten `invoke()` aufgelöst. | erledigt — 9 Tests grün |
-| **D5** | Prompt-Hook in Arthur-Prompt (parallel zu bestehenden Hooks). E2E-Test `HowDoIDiscoveryAiTest` in `qa/ai-test/`: 4 realistische Intents + Catalog-Sanity + Garbage-Intent. | erledigt — 6/6 grün gegen Gemini-2.5-flash |
-| **D5.1** | **Summary-Card-Refactor 2026-05-28:** `SourceCatalogBuilder` rendert pro Manual nur noch Title + Frontmatter-`triggers` + Frontmatter-`summary` (Fallback: erster Absatz). 22 Routing-Manuals haben Frontmatter-Konvention. Caller-Prompts (Arthur/Eddie/Ford) aktualisiert. Catalog ~150 KB → ~5 KB. | erledigt — 46 Tests grün |
-| **D5.2** | **Server-Side Auto-Load + Retry-Loop 2026-05-28:** Trotz Summary-Card-Catalog liefert das Tool für `loaded` + `type: manual` den Body inline — `DiscoveryService` ruft `documentService.lookupCascade("manuals/<name>.md")` direkt auf und füllt `loaded.content`. Bei Hallucination (Name nicht im Catalog ODER Cascade-Lookup leer) erfolgt Retry mit `{{ correction }}`-Pebble-Variable, bis 3 Versuche. Caller bekommt 1-Hop-Verhalten wie früher, ohne dass der LLM dem Body-Generation traut. | erledigt — 32 Tests grün |
-| **D6** *(v2)* | RAG-Documents als Source dazu (selektive Snippet-Extraktion, nicht volle Docs). | offen |
-| **D7** *(v2+)* | Mongo-persistierter `DiscoveryCatalogDocument` mit Document-Save-Hook (siehe §6). Settings-Namespace `discovery.*` (siehe §9). | offen, niedrige Priorität (single-pod tut's) |
-| **D8** *(v2+)* | Migration: bestehende `manual_read`-Hooks im Prompt durch `how_do_i` ersetzen, soweit kein Negations-Trap nötig ist. Pro Engine ein PR. | offen |
+| **D1** | `CatalogSnapshot` + `SourceCatalogBuilder` + `SourceCatalogService.renderForTenant`. **In-memory** cache (Mongo persistence in v2). | done 2026-05-26 — 13 tests green |
+| **D2** | Recipe `how-do-i.yaml` as an internal config profile (`internal: true`), Pebble render context extended by `intent` + `sources` | done |
+| **D3** | `DiscoveryService` as @Service: catalog render + `LightLlmService.callForJson` + name cross-check against hallucinations | done — 10 tests green |
+| **D4** | `HowDoITool` as @Component, a thin wrapper around `DiscoveryService.discover`. **Note:** the constructor uses `@Lazy DiscoveryService` — otherwise `DiscoveryService → SourceCatalogService → Builder → List<Tool> → HowDoITool → DiscoveryService` would give a bean cycle at Spring startup. The lazy proxy is resolved only on the first `invoke()`. | done — 9 tests green |
+| **D5** | Prompt hook in the Arthur prompt (parallel to existing hooks). E2E test `HowDoIDiscoveryAiTest` in `qa/ai-test/`: 4 realistic intents + catalog sanity + garbage intent. | done — 6/6 green against Gemini-2.5-flash |
+| **D5.1** | **Summary card refactor 2026-05-28:** `SourceCatalogBuilder` now renders per manual only title + front matter `triggers` + front matter `summary` (fallback: first paragraph). 22 routing manuals have the front matter convention. Caller prompts (Arthur/Eddie/Ford) updated. Catalog ~150 KB → ~5 KB. | done — 46 tests green |
+| **D5.2** | **Server-side auto-load + retry loop 2026-05-28:** despite the summary card catalog the tool delivers the body inline for `loaded` + `type: manual` — `DiscoveryService` calls `documentService.lookupCascade("manuals/<name>.md")` directly and fills `loaded.content`. On hallucination (name not in the catalog OR cascade lookup empty) a retry with the `{{ correction }}` Pebble variable follows, up to 3 attempts. The caller gets 1-hop behavior as before, without the LLM being trusted with body generation. | done — 32 tests green |
+| **D6** *(v2)* | Add RAG documents as a source (selective snippet extraction, not full docs). | open |
+| **D7** *(v2+)* | Mongo-persisted `DiscoveryCatalogDocument` with document save hook (see §6). Settings namespace `discovery.*` (see §9). | open, low priority (single pod does it) |
+| **D8** *(v2+)* | Migration: replace existing `manual_read` hooks in the prompt by `how_do_i`, as far as no negation trap is needed. One PR per engine. | open |
 
 ---
 
-## 13. Open Questions (für später)
+## 13. Open questions (for later)
 
-- **Multi-Tenant-Cache-Sharing:** Wenn 100 Tenants identische Bundled-Defaults haben, lohnt sich ein gemeinsamer Catalog-Snapshot. Heute pro Tenant getrennt — Storage trivial, also nicht prioritär.
-- **Discovery für Wizards/Workflows:** Sollen Vancetope-Wizards und gespeicherte Workflows weitere Catalog-Sources sein?
-- **Per-User-Catalog:** Soll der Catalog User-Memory-Quellen kennen? Privacy-Grenzen klären.
-- **Catalog-Size vs. Selective-Inclusion:** Falls Catalog >60 KB wird, müssen Manuals selektiv reingehen (z.B. nach Tenant-Häufigkeit). Heuristik dann nötig.
-- **Catalog-Sync zwischen Pods:** Bei Multi-Pod-Deployment — pro Pod neu bauen (idempotent) oder shared Mongo-Snapshot? Vermutlich shared (eine Quelle der Wahrheit).
+- **Multi-tenant cache sharing:** if 100 tenants have identical bundled defaults, a shared catalog snapshot pays off. Today separate per tenant — storage trivial, so not a priority.
+- **Discovery for wizards/workflows:** should Vancetope wizards and stored workflows be further catalog sources?
+- **Per-user catalog:** should the catalog know user memory sources? Clarify privacy boundaries.
+- **Catalog size vs. selective inclusion:** if the catalog gets >60 KB, manuals have to go in selectively (e.g. by tenant frequency). A heuristic is then needed.
+- **Catalog sync between pods:** with a multi-pod deployment — rebuild per pod (idempotent) or a shared Mongo snapshot? Probably shared (one source of truth).
 
 ---
 
 ## Status
 
-**v1 produktiv seit 2026-05-26.** Spec-Entscheidungen:
+**v1 productive since 2026-05-26.** Spec decisions:
 
-- Quellen v1: Engine-Manuals + Skills + Tools (nicht Recipes, nicht RAG).
-- Parallel-Coexistenz mit `manual_read`-Hooks; keine Prompt-Migration in v1.
-- **Backend ist ein `DiscoveryService`**, der den zentralen `LightLlmService` nutzt (Recipe `how-do-i` als Config-Profil, `ChatModel`-Call mit Jeltz-style Schema-Loop) — **kein** Process-Spawn.
-- **Source-Catalog wird per Pebble-Variable `{{ sources }}` in den System-Prompt injiziert** — **Summary-Cards** (Title + Triggers + Summary), keine Volltexte. LLM picks only names. **Server lädt** den Manual-Body bei confident `loaded`-Treffer via `documentService.lookupCascade` und inline't ihn in `loaded.content` — 1-Hop für den Happy-Path. Anti-Hallucination-Retry-Loop mit `{{ correction }}` bis 3 Versuche (Stand 2026-05-28).
-- Pure Recipe-Config-Pfad, kein Embedding-Quickpath.
-- v1 Cache ist in-memory (`ConcurrentHashMap`); Mongo-Persistierung v2.
-- v1 Settings minimal (`lightllm.*` reichen); eigener `discovery.*`-Namespace v2.
+- Sources v1: engine manuals + skills + tools (not recipes, not RAG).
+- Parallel coexistence with `manual_read` hooks; no prompt migration in v1.
+- **The backend is a `DiscoveryService`** that uses the central `LightLlmService` (recipe `how-do-i` as a config profile, `ChatModel` call with Jeltz-style schema loop) — **no** process spawn.
+- **The source catalog is injected into the system prompt via the Pebble variable `{{ sources }}`** — **summary cards** (title + triggers + summary), no full texts. The LLM picks only names. The **server loads** the manual body on a confident `loaded` hit via `documentService.lookupCascade` and inlines it into `loaded.content` — 1-hop for the happy path. Anti-hallucination retry loop with `{{ correction }}` up to 3 attempts (state 2026-05-28).
+- Pure recipe config path, no embedding quick path.
+- The v1 cache is in-memory (`ConcurrentHashMap`); Mongo persistence v2.
+- v1 settings minimal (`lightllm.*` suffice); own `discovery.*` namespace v2.
