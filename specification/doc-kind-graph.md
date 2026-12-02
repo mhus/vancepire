@@ -1,92 +1,92 @@
 # Vancetope — Document Kind `graph`
 
 > Specifies the **`graph` payload** for documents that carry a (typically directed) graph: top-level `nodes` and `edges` arrays where edges are first-class entities with their own metadata. Layout matches the convention used by Cytoscape, GraphML/GEXF, vue-flow internally, and the JSON Graph Spec. Markdown is intentionally **not** supported on disk; only JSON and YAML.
-> Siehe auch: [doc-kind-records](doc-kind-records.md) | [doc-kind-mindmap](doc-kind-mindmap.md) | [web-ui](web-ui.md)
+> See also: [doc-kind-records](doc-kind-records.md) | [doc-kind-mindmap](doc-kind-mindmap.md) | [web-ui](web-ui.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Use-Cases: Abhängigkeitsgraphen, Konzept-Karten mit echten Cross-Links, kleine State-Machines, Roadmap-Diagramme, alles wo Knoten **m:n verlinkt** sind und nicht in eine Baum-Hierarchie passen.
+Use cases: dependency graphs, concept maps with real cross-links, small state machines, roadmap diagrams, anything where nodes are **m:n linked** and do not fit into a tree hierarchy.
 
-Trennungen:
-- **records**: tabellarisch, ohne Verbindungen zwischen Zeilen.
-- **tree**: streng hierarchisch, jeder Knoten hat genau einen Parent.
-- **mindmap**: Spezialfall von tree mit anderem Renderer.
-- **graph**: Knoten + freie Kanten zwischen ihnen, gerichtet oder nicht. Layout wird vom Editor errechnet (oder vom User per Drag fixiert).
+Distinctions:
+- **records**: tabular, without connections between rows.
+- **tree**: strictly hierarchical, every node has exactly one parent.
+- **mindmap**: a special case of tree with a different renderer.
+- **graph**: nodes + free edges between them, directed or not. The layout is computed by the editor (or fixed by the user via drag).
 
-**Designprinzip:** Knoten-IDs und Kantenstruktur sind das Zentrum. Edges sind **erstklassige Entities** auf dem Top-Level (nicht als Sub-Feld am Knoten) — gleiche Konvention wie Cytoscape, vue-flow, GraphML. Damit sind Edge-Metadaten (Label, Farbe, später Style/Weight) sauber kapselbar, Multi-Graphs und Self-Loops sind im Schema natürlich abbildbar. Visuelle Metadaten (`label`, `color`, `position`) sind alle optional — ein Graph mit nur `nodes: [{ id }]` ist gültig.
+**Design principle:** node IDs and edge structure are the center. Edges are **first-class entities** on the top level (not as a sub-field on the node) — the same convention as Cytoscape, vue-flow, GraphML. This makes edge metadata (label, color, later style/weight) cleanly encapsulable, multi-graphs and self-loops are naturally representable in the schema. Visual metadata (`label`, `color`, `position`) is all optional — a graph with only `nodes: [{ id }]` is valid.
 
-**Was diese Spec festlegt:**
-- Knoten-Modell (id, label?, color?, position?).
-- Kanten-Modell als Top-Level-Array (id?, source, target, label?, color?).
-- Top-Level-Block `graph: { directed }`.
-- Format-Mapping JSON und YAML — kein Markdown.
-- Web-UI-Aktivierung mit `vue-flow` als Renderer + Editor.
-- Backward-Compat-Regel für legacy Documents mit `node.edges: string[]`.
+**What this spec determines:**
+- Node model (id, label?, color?, position?).
+- Edge model as a top-level array (id?, source, target, label?, color?).
+- Top-level block `graph: { directed }`.
+- Format mapping JSON and YAML — no markdown.
+- Web UI activation with `vue-flow` as renderer + editor.
+- Backward-compat rule for legacy documents with `node.edges: string[]`.
 
-**Was sie nicht festlegt:**
-- Markdown-Form. Bewusst draußen — Edges + Position-Tupel + Farbe in CSV-Light wären unleserlich und round-trip-fragil. Markdown-Bodies mit `kind: graph` fallen auf den Raw-Editor zurück.
-- Per-Edge-Metadaten (Label, Farbe, Stil). Edges sind v1 reine ID-Referenzen. Erweiterbar, siehe §6.
-- Per-Edge-Direction. Gerichtetheit ist Document-Level (`graph.directed`), gilt für alle Edges einheitlich. Mixed-Direction-Graphen sind selten genug, dass v1 nicht dafür Komplexität bezahlt.
-- Graph-Algorithmen (Kürzester-Pfad, Cycle-Detection, etc.). Reine Daten-/Edit-Schicht; Analyse ist ein separater Spec-Punkt.
+**What it does not determine:**
+- Markdown form. Deliberately out — edges + position tuples + color in CSV-light would be unreadable and round-trip fragile. Markdown bodies with `kind: graph` fall back to the raw editor.
+- Per-edge metadata (label, color, style). In v1 edges are pure ID references. Extensible, see §6.
+- Per-edge direction. Directedness is document-level (`graph.directed`), applies uniformly to all edges. Mixed-direction graphs are rare enough that v1 does not pay complexity for them.
+- Graph algorithms (shortest path, cycle detection, etc.). A pure data/edit layer; analysis is a separate spec point.
 
 ---
 
-## 2. Knoten- und Kanten-Modell
+## 2. Node and edge model
 
 ### 2.1 Node
 
-| Feld       | Typ                            | Pflicht | Bedeutung                                                                 |
+| Field      | Type                           | Required | Meaning                                                                   |
 |------------|--------------------------------|---------|---------------------------------------------------------------------------|
-| `id`       | `string`                       | **ja**  | Eindeutiger, stabiler Bezeichner. Mehrfach-Vorkommen ist ein Fehler.      |
-| `label`    | `string`                       | nein    | Display-Name. Fehlt es, rendert der Editor die `id`.                      |
-| `color`    | `string` (HTML-Hex)            | nein    | Knotenhintergrund/-rahmen. Format wie bei mindmap (`#rrggbb`/`#rgb`).     |
-| `position` | `{ x: number, y: number }`     | nein    | Persistierte Layout-Koordinaten. Fehlt → Auto-Layout beim ersten Render. |
+| `id`       | `string`                       | **yes** | Unique, stable identifier. A duplicate is an error.                       |
+| `label`    | `string`                       | no      | Display name. If missing, the editor renders the `id`.                    |
+| `color`    | `string` (HTML hex)            | no      | Node background/border. Format as with mindmap (`#rrggbb`/`#rgb`).        |
+| `position` | `{ x: number, y: number }`     | no      | Persisted layout coordinates. Missing → auto layout on the first render.  |
 
-**ID-Regeln:**
-- Pflicht und nicht-leer (nach Trim).
-- Eindeutig im Document — Codec wirft `GraphCodecError("Duplicate node id: <id>")` beim Parse, wenn zwei Knoten dieselbe ID tragen.
-- Kann Buchstaben, Ziffern, `-`, `_`, `.` enthalten; technisch aber alles erlaubt, was JSON/YAML als String trägt. Empfehlung: kebab-case oder snake_case, nicht-zwingend.
-- Beim Rename in der UI (siehe §5.4): jede Edge, die als `source` oder `target` die alte ID hatte, wird auf die neue umgebogen.
+**ID rules:**
+- Mandatory and non-empty (after trim).
+- Unique in the document — the codec throws `GraphCodecError("Duplicate node id: <id>")` on parse if two nodes carry the same ID.
+- Can contain letters, digits, `-`, `_`, `.`; technically however everything is allowed that JSON/YAML carries as a string. Recommendation: kebab-case or snake_case, not mandatory.
+- On rename in the UI (see §5.4): every edge that had the old ID as `source` or `target` is redirected to the new one.
 
-**Resilienz beim Lesen (Knoten):**
-- Position fehlt oder ist nicht-numerisch: Auto-Layout, kein Throw.
-- Color in unbekanntem Format: Codec normalisiert wie bei mindmap.
-- Unbekannte Pro-Knoten-Felder: bleiben in `node.extra`.
+**Resilience on reading (nodes):**
+- Position missing or non-numeric: auto layout, no throw.
+- Color in an unknown format: the codec normalizes as with mindmap.
+- Unknown per-node fields: stay in `node.extra`.
 
 ### 2.2 Edge
 
-| Feld     | Typ                | Pflicht | Bedeutung                                                                              |
+| Field    | Type               | Required | Meaning                                                                                |
 |----------|--------------------|---------|----------------------------------------------------------------------------------------|
-| `source` | `string`           | **ja**  | ID eines Knotens — Ausgangsknoten der Kante.                                          |
-| `target` | `string`           | **ja**  | ID eines Knotens — Zielknoten. Bei `directed: true` zeigt der Pfeil hierhin.          |
-| `id`     | `string`           | nein    | Stabile Kanten-ID. Fehlt → Renderer/Editor synthetisiert `<source>-><target>` als Schlüssel; auf der Disk bleibt das `id`-Feld dabei weg. |
-| `label`  | `string`           | nein    | Display-Text auf der Kante (vue-flow rendert ihn an die Mitte der Linie).             |
-| `color`  | `string` (HTML-Hex)| nein    | Strichfarbe; default ist vue-flow's Theme-Farbe.                                       |
+| `source` | `string`           | **yes** | ID of a node — the starting node of the edge.                                          |
+| `target` | `string`           | **yes** | ID of a node — the target node. With `directed: true` the arrow points here.           |
+| `id`     | `string`           | no      | Stable edge ID. If missing → the renderer/editor synthesizes `<source>-><target>` as a key; the `id` field stays absent on disk. |
+| `label`  | `string`           | no      | Display text on the edge (vue-flow renders it at the middle of the line).              |
+| `color`  | `string` (HTML hex)| no      | Stroke color; the default is vue-flow's theme color.                                   |
 
-**Edge-Regeln:**
-- `source`/`target` müssen auf existierende Knoten-IDs zeigen. Eine Kante mit unbekannter ID bleibt im Document erhalten (Round-trip-stabil), wird aber vom Editor nicht gerendert — Datenverlust beim versehentlichen Löschen eines Zielknotens wird so vermieden; sobald der Knoten zurückkommt, ist die Kante wieder sichtbar.
-- **Self-Loops** (`source === target`) sind im Schema erlaubt. Der v1-Editor blockiert sie beim manuellen Verbinden via `onConnect`, aber existierende Self-Loops im Document werden gerendert.
-- **Multi-Graphs** (mehrere Kanten zwischen demselben Paar) sind durch das Schema erlaubt, sobald `id` explizit gesetzt wird; ohne `id` blockt der Editor Duplikate (gleiches `source`+`target`).
-- Unbekannte Pro-Kanten-Felder: bleiben in `edge.extra`, Round-trip-stabil.
+**Edge rules:**
+- `source`/`target` must point to existing node IDs. An edge with an unknown ID is kept in the document (round-trip stable), but not rendered by the editor — this avoids data loss when accidentally deleting a target node; as soon as the node returns, the edge is visible again.
+- **Self-loops** (`source === target`) are allowed in the schema. The v1 editor blocks them on manual connecting via `onConnect`, but existing self-loops in the document are rendered.
+- **Multi-graphs** (several edges between the same pair) are allowed by the schema as soon as `id` is set explicitly; without `id` the editor blocks duplicates (same `source`+`target`).
+- Unknown per-edge fields: stay in `edge.extra`, round-trip stable.
 
-### 2.3 Top-Level
+### 2.3 Top level
 
-| Feld              | Typ                             | Pflicht | Bedeutung                                                                  |
+| Field             | Type                            | Required | Meaning                                                                    |
 |-------------------|---------------------------------|---------|----------------------------------------------------------------------------|
-| `kind`            | `string` = `"graph"`            | ja      | Für die Dispatcher-Erkennung.                                              |
-| `graph.directed`  | `boolean`                       | nein    | Default `true`. Bestimmt, ob der Renderer Pfeilspitzen zeigt.              |
-| `nodes`           | `Node[]`                        | ja      | Liste aller Knoten. Reihenfolge ohne semantische Bedeutung, Round-trip-stabil. |
-| `edges`           | `Edge[]`                        | nein    | Liste aller Kanten. Fehlt / leer = isolierte Knoten.                        |
+| `kind`            | `string` = `"graph"`            | yes     | For dispatcher detection.                                                  |
+| `graph.directed`  | `boolean`                       | no      | Default `true`. Determines whether the renderer shows arrowheads.          |
+| `nodes`           | `Node[]`                        | yes     | List of all nodes. Order without semantic meaning, round-trip stable.      |
+| `edges`           | `Edge[]`                        | no      | List of all edges. Missing / empty = isolated nodes.                       |
 
-Unbekannte Top-Level-Keys bleiben in `doc.extra` und werden beim Schreiben verbatim re-emittiert.
+Unknown top-level keys stay in `doc.extra` and are re-emitted verbatim on writing.
 
-### 2.4 Backward-Compat: legacy `node.edges`
+### 2.4 Backward compat: legacy `node.edges`
 
-Frühere Versionen dieser Spec hielten Edges als `string[]` direkt am Knoten. Der Codec liest dieses alte Format weiterhin und liftet die Einträge automatisch in das Top-Level-`edges`-Array (jeder String wird zu `{ source: <node.id>, target: <string>, extra: {} }`). Beim Schreiben wird ausschließlich das neue Format produziert; ein einmaliges Save genügt zur Migration. Existierende Top-Level-`edges`-Einträge gewinnen über legacy `node.edges` beim Konflikt.
+Earlier versions of this spec held edges as `string[]` directly on the node. The codec continues to read this old format and automatically lifts the entries into the top-level `edges` array (each string becomes `{ source: <node.id>, target: <string>, extra: {} }`). On writing only the new format is produced; a single save suffices for migration. Existing top-level `edges` entries win over legacy `node.edges` on conflict.
 
-**Kanonische Form** (JSON):
+**Canonical form** (JSON):
 
 ```json
 {
@@ -105,11 +105,11 @@ Frühere Versionen dieser Spec hielten Edges als `string[]` direkt am Knoten. De
 }
 ```
 
-**Header-Konvention pro Format:** identisch zu [doc-kind-items](doc-kind-items.md) — sowohl JSON als auch YAML tragen `kind` in einem `$meta`-Mapping am Top-Level. `graph: { directed }` bleibt als strukturiertes Top-Level-Object außerhalb von `$meta` (nested object würde von `JsonHeaderStrategy`/`YamlHeaderStrategy` ohnehin gefiltert).
+**Header convention per format:** identical to [doc-kind-items](doc-kind-items.md) — both JSON and YAML carry `kind` in a `$meta` mapping at the top level. `graph: { directed }` stays as a structured top-level object outside `$meta` (a nested object would be filtered by `JsonHeaderStrategy`/`YamlHeaderStrategy` anyway).
 
 ---
 
-## 3. On-Disk-Formate
+## 3. On-disk formats
 
 ### 3.1 JSON
 
@@ -127,21 +127,21 @@ Frühere Versionen dieser Spec hielten Edges als `string[]` direkt am Knoten. De
 }
 ```
 
-**Reading-Regeln:**
-- `kind` aus `$meta.kind` (mit Top-Level-Fallback für legacy Documents).
-- Top-Level-Keys `graph?`, `nodes`, `edges?`. Andere Keys (außer `$meta`) → `doc.extra`.
-- `nodes` muss ein Array sein. Nicht-Object-Einträge werden gedroppt (Resilienz).
-- Pro Knoten: `id` ist Pflicht (nicht-leerer String); fehlt sie, wird der Knoten gedroppt mit Codec-Warning.
-- `edges` ist ein Array of Object. `source` und `target` (Strings) sind Pflicht; ohne werden Einträge gedroppt. Optional: `id`, `label`, `color`, plus beliebige Pass-through-Felder.
-- Backward-Compat: legacy `node.edges: string[]` wird beim Lesen automatisch in Top-Level-Edges promoted (siehe §2.4).
+**Reading rules:**
+- `kind` from `$meta.kind` (with a top-level fallback for legacy documents).
+- Top-level keys `graph?`, `nodes`, `edges?`. Other keys (besides `$meta`) → `doc.extra`.
+- `nodes` must be an array. Non-object entries are dropped (resilience).
+- Per node: `id` is mandatory (non-empty string); if it is missing, the node is dropped with a codec warning.
+- `edges` is an array of objects. `source` and `target` (strings) are mandatory; without them entries are dropped. Optional: `id`, `label`, `color`, plus arbitrary pass-through fields.
+- Backward compat: legacy `node.edges: string[]` is automatically promoted into top-level edges on reading (see §2.4).
 
-**Writing-Regeln:**
-- 2-Space-Indent.
-- Top-Level-Reihenfolge: `$meta`, `graph`, `nodes`, `edges`, dann `extra`-Pass-through.
-- Knoten-Key-Reihenfolge: `id`, `label`, `color`, `position`, dann unbekannte Pass-through-Keys.
-- Edge-Key-Reihenfolge: `id?`, `source`, `target`, `label?`, `color?`, dann unbekannte Pass-through.
-- Felder, die nicht gesetzt sind, fallen weg (kein `null`-Schreiben). Synthetische Edge-IDs (`<source>-><target>`) werden **nicht** auf die Disk geschrieben — `id` erscheint nur, wenn der User sie explizit gesetzt hat.
-- `position` wird nur emittiert, wenn beide Achsen Numbers sind.
+**Writing rules:**
+- 2-space indent.
+- Top-level order: `$meta`, `graph`, `nodes`, `edges`, then `extra` pass-through.
+- Node key order: `id`, `label`, `color`, `position`, then unknown pass-through keys.
+- Edge key order: `id?`, `source`, `target`, `label?`, `color?`, then unknown pass-through.
+- Fields that are not set are dropped (no writing of `null`). Synthetic edge IDs (`<source>-><target>`) are **not** written to disk — `id` appears only if the user set it explicitly.
+- `position` is emitted only if both axes are numbers.
 
 ### 3.2 YAML
 
@@ -160,151 +160,151 @@ edges:
     target: bob
 ```
 
-Single-Document: Top-Level-Mapping mit `$meta: { kind: graph }` als erstem Key, gefolgt von `graph: { directed }`, `nodes`-Array und `edges`-Array auf derselben Ebene. Block-Style-Mapping pro Knoten und Edge.
+Single document: a top-level mapping with `$meta: { kind: graph }` as the first key, followed by `graph: { directed }`, the `nodes` array and the `edges` array on the same level. Block-style mapping per node and edge.
 
 ### 3.3 Markdown
 
-**Bewusst nicht unterstützt.** Markdown-Bodies mit `kind: graph` werden vom Codec abgelehnt; das Web-UI bietet **nur den Raw-Editor** an und keinen Graph-Tab. Wer einen Graph in Markdown braucht, ändert die Mime-Type seines Documents auf `application/json` oder `application/yaml` und konvertiert den Body.
+**Deliberately not supported.** Markdown bodies with `kind: graph` are rejected by the codec; the web UI offers **only the raw editor** and no graph tab. Whoever needs a graph in markdown changes the mime type of their document to `application/json` or `application/yaml` and converts the body.
 
-Begründung in §1 unter „Was sie nicht festlegt".
-
----
-
-## 4. Server-Pfad
-
-Wie list/tree/records: **kein eigener Endpoint**, kein server-seitiger Graph-Parser. Editor lädt via `GET /documents/{id}`, parsed im Browser, schreibt via `PUT /documents/{id}` zurück. `HeaderStrategy` mirrort `kind: graph` auf `DocumentDocument.kind` automatisch.
-
-`graph:`-Block und `nodes`-Array sind für den Server transparent — er sieht sie wie alle Top-Level-JSON-/YAML-Keys.
+Rationale in §1 under "What it does not determine".
 
 ---
 
-## 5. Web-UI
+## 4. Server path
 
-### 5.1 Editor-Aktivierung
+Like list/tree/records: **no endpoint of its own**, no server-side graph parser. The editor loads via `GET /documents/{id}`, parses in the browser, writes back via `PUT /documents/{id}`. `HeaderStrategy` automatically mirrors `kind: graph` onto `DocumentDocument.kind`.
 
-- **`kind === 'graph'`** + Format ∈ {json, yaml} → Tabs `Graph` (Default) / `Raw`.
-- **`kind === 'graph'`** + Markdown → nur `Raw`-Editor, kein Graph-Tab.
-- Sonst: nur `Raw`-Editor wie bisher.
+The `graph:` block and the `nodes` array are transparent to the server — it sees them like all top-level JSON/YAML keys.
 
-Beim Wechsel `Graph → Raw` wird das parsed Modell zurück serialisiert; beim Wechsel `Raw → Graph` reparst der Codec den aktuellen Body. Round-Trip ist idempotent.
+---
 
-### 5.1a Inline und Embedded Modes
+## 5. Web UI
 
-`<GraphView>` hat einen `mode`-Prop mit drei Werten — `editor` (Default, voll editierbar), `inline` (read-only, aus Fence-Body) und `embedded` (read-only, aus geladenem Document). Spec analog zu Mindmap/Chart-View.
+### 5.1 Editor activation
 
-- **Inline** (` ```graph` Fence im Chat): `content`-Prop trägt den Body. Der Parser entscheidet anhand des ersten Non-Whitespace-Chars: `{` → JSON, sonst → YAML. Fehlschläge fallen still auf einen leeren Graph zurück — `console.warn` mit Original-Fehler.
-- **Embedded** (`vance:`-Link auf ein graph-Document): `document.inlineText` wird mit der Document-MimeType geparst (Default: `application/json`).
+- **`kind === 'graph'`** + format ∈ {json, yaml} → tabs `Graph` (default) / `Raw`.
+- **`kind === 'graph'`** + markdown → `Raw` editor only, no graph tab.
+- Otherwise: `Raw` editor only as before.
 
-Im non-editor Mode gilt:
-- Toolbar, Side-Panel und Empty-Selection-Hint sind ausgeblendet.
-- `nodes-draggable`, `nodes-connectable`, `elements-selectable`, `edges-updatable` sind auf `false` gepinnt — vue-flow ignoriert User-Interaktion außer Pan/Zoom.
-- `onNodesChange`/`onEdgesChange`/`onConnect`/`onKeyDown` sind über `isEditor.value`-Guard inert; defensive Verteidigung gegen vue-flow-interne Re-Layout-Events.
-- `emitDoc()` und `toggleDirected()` sind no-ops — nichts wird zurückgegeben.
-- Canvas-Höhe `22 rem` (min `16 rem`) statt 65 vh — kompakter für die Chat-Viewport.
+On the switch `Graph → Raw` the parsed model is serialized back; on the switch `Raw → Graph` the codec re-parses the current body. The round trip is idempotent.
 
-**Auto-Layout im read-only Mode:** Wenn **kein** Knoten eine `position` trägt (typisch für LLM-emittierte inline-graphs), läuft Dagre einmalig in einem `computed` (`layoutPositions`) und liefert eine `Map<nodeId, {x,y}>`. `vfNodes` greift in dieser Reihenfolge: `node.position` → `layoutPositions.get(id)` → Grid-Fallback. Sobald **mindestens ein** Knoten eine Position hat (User hat im Editor gezogen), respektiert der Renderer diese und überspringt das Auto-Layout — Mischung aus dagre + manual würde unleserliche Mischlayouts produzieren.
+### 5.1a Inline and embedded modes
 
-**Save-as-Document** aus dem Chat-Fence: über `InlineKindBox`-Action wird der Body als `documents/graph-<ts>.json` mit `application/json` persistiert (MimeType-Mapping in `extForKind`/`mimeForKind`). YAML-Bodies bleiben dabei valide, weil JSON syntaktisch ein YAML-Subset ist.
+`<GraphView>` has a `mode` prop with three values — `editor` (default, fully editable), `inline` (read-only, from a fence body) and `embedded` (read-only, from a loaded document). Spec analogous to the mindmap/chart view.
+
+- **Inline** (a ` ```graph` fence in the chat): the `content` prop carries the body. The parser decides by the first non-whitespace char: `{` → JSON, otherwise → YAML. Failures silently fall back to an empty graph — `console.warn` with the original error.
+- **Embedded** (a `vance:` link to a graph document): `document.inlineText` is parsed with the document MIME type (default: `application/json`).
+
+In non-editor mode:
+- Toolbar, side panel and empty-selection hint are hidden.
+- `nodes-draggable`, `nodes-connectable`, `elements-selectable`, `edges-updatable` are pinned to `false` — vue-flow ignores user interaction except pan/zoom.
+- `onNodesChange`/`onEdgesChange`/`onConnect`/`onKeyDown` are inert via an `isEditor.value` guard; defensive protection against vue-flow-internal re-layout events.
+- `emitDoc()` and `toggleDirected()` are no-ops — nothing is returned.
+- Canvas height `22 rem` (min `16 rem`) instead of 65 vh — more compact for the chat viewport.
+
+**Auto layout in read-only mode:** if **no** node carries a `position` (typical for LLM-emitted inline graphs), Dagre runs once in a `computed` (`layoutPositions`) and delivers a `Map<nodeId, {x,y}>`. `vfNodes` takes in this order: `node.position` → `layoutPositions.get(id)` → grid fallback. As soon as **at least one** node has a position (the user dragged in the editor), the renderer respects it and skips the auto layout — a mixture of dagre + manual would produce unreadable mixed layouts.
+
+**Save as document** from the chat fence: via the `InlineKindBox` action the body is persisted as `documents/graph-<ts>.json` with `application/json` (MIME mapping in `extForKind`/`mimeForKind`). YAML bodies stay valid because JSON is syntactically a YAML subset.
 
 ### 5.2 Library
 
 **vue-flow** (`@vue-flow/core`, MIT, Vue-3-native, ~80 KB minified):
-- Node-Drag mit Auto-Save der Position.
-- Drag-from-Handle-to-create-Edge — der Renderer hat pro Knoten implizite In/Out-Handles.
-- Pan/Zoom built-in.
-- Auto-Layout für Knoten ohne `position` über die initiale Render-Phase (vue-flow positioniert dann auf `(0,0)` und der User zieht sie zurecht — alternativ kann ein Layouter wie `dagre` integriert werden, das ist v3).
+- Node drag with auto-save of the position.
+- Drag-from-handle-to-create-edge — the renderer has implicit in/out handles per node.
+- Pan/zoom built in.
+- Auto layout for nodes without `position` via the initial render phase (vue-flow then positions at `(0,0)` and the user drags them into place — alternatively a layouter such as `dagre` can be integrated, that is v3).
 
-DaisyUI hat nichts vergleichbares; eigenen SVG-Renderer schreiben wäre 2-3× mehr Code für identischen v1-Funktionsumfang.
+DaisyUI has nothing comparable; writing an own SVG renderer would be 2-3× more code for an identical v1 scope of function.
 
-### 5.3 Funktionsumfang v1
+### 5.3 Scope of functions v1
 
-| Feature                          | v1 | Notiz |
+| Feature                          | v1 | Note |
 |----------------------------------|----|-------|
-| Render Knoten + Kanten           | ✓  | vue-flow `<VueFlow>` |
-| Pan / Zoom                       | ✓  | vue-flow built-in |
-| Knoten verschieben (Drag)        | ✓  | Position wird persistiert |
-| Knoten hinzufügen                | ✓  | Toolbar-Button `+ Node`, Default-ID `node_<N>` |
-| Knoten umbenennen (id + label)   | ✓  | Side-Panel mit zwei Inputs |
-| Knoten löschen                   | ✓  | Side-Panel oder `Delete`-Taste auf Selection |
-| Kante hinzufügen                 | ✓  | Drag von Knoten-Handle zum Ziel |
-| Kante löschen                    | ✓  | Klick auf Kante + `Delete`-Taste |
-| Knotenfarbe ändern               | ✓  | Side-Panel-Color-Input (HTML5 `<input type="color">`) |
-| Per-Edge-Label                   | ✓  | Side-Panel-Input bei selektierter Kante |
-| Per-Edge-Color                   | ✓  | Side-Panel-Color-Picker bei selektierter Kante |
-| Auto-Layout (dagre)              | ✓v2| Toolbar-Button `Auto-Layout` rechnet alle Positionen via `@dagrejs/dagre` neu — siehe §5.7. |
-| Per-Edge-Style (dashed/weight)   | ✗  | v3 |
-| Subgraph / Cluster               | ✗  | v3 |
-| Snap-to-Grid                     | ✗  | v3 |
+| Render nodes + edges             | ✓  | vue-flow `<VueFlow>` |
+| Pan / zoom                       | ✓  | vue-flow built in |
+| Move nodes (drag)                | ✓  | Position is persisted |
+| Add nodes                        | ✓  | Toolbar button `+ Node`, default ID `node_<N>` |
+| Rename nodes (id + label)        | ✓  | Side panel with two inputs |
+| Delete nodes                     | ✓  | Side panel or `Delete` key on the selection |
+| Add edge                         | ✓  | Drag from the node handle to the target |
+| Delete edge                      | ✓  | Click on the edge + `Delete` key |
+| Change node color                | ✓  | Side panel color input (HTML5 `<input type="color">`) |
+| Per-edge label                   | ✓  | Side panel input on a selected edge |
+| Per-edge color                   | ✓  | Side panel color picker on a selected edge |
+| Auto layout (dagre)              | ✓v2| Toolbar button `Auto-Layout` recomputes all positions via `@dagrejs/dagre` — see §5.7. |
+| Per-edge style (dashed/weight)   | ✗  | v3 |
+| Subgraph / cluster               | ✗  | v3 |
+| Snap to grid                     | ✗  | v3 |
 
-(◯) = best-effort, nicht voll wie spec'd
+(◯) = best effort, not fully as spec'd
 
-### 5.4 Komponenten
+### 5.4 Components
 
-- `<GraphView>` — Top-Level. Bekommt `:doc: GraphDocument`, emittiert `update:doc`.
-  - Hält lokale, mutable Kopien von `nodes` und `edges` (`localNodes`/`localEdges`).
-  - Mappt `GraphNode` → vue-flow-Node (`{ id, position, data: { label }, type: 'default', style? }`).
-  - Mappt `GraphEdge` → vue-flow-Edge (`{ id: edgeKey(e), source, target, label, type: 'default', markerEnd?, style? }`) — keine Adapter-Schicht für die Edge-Form, da `source`/`target`-Naming nativ passt.
-  - Listened auf `@nodes-change` (position auf drag-end, remove), `@edges-change` (remove), `@connect` (neue Edge in `localEdges` einfügen).
-  - Side-Panel rechts: bei Knoten-Selection Edit von `id`/`label`/`color`+Delete; bei Edge-Selection Anzeige von `source → target` (read-only) plus Edit von `label`/`color`+Delete; ohne Selection ein dezenter Hinweis.
+- `<GraphView>` — top level. Gets `:doc: GraphDocument`, emits `update:doc`.
+  - Holds local, mutable copies of `nodes` and `edges` (`localNodes`/`localEdges`).
+  - Maps `GraphNode` → vue-flow node (`{ id, position, data: { label }, type: 'default', style? }`).
+  - Maps `GraphEdge` → vue-flow edge (`{ id: edgeKey(e), source, target, label, type: 'default', markerEnd?, style? }`) — no adapter layer for the edge form, since the `source`/`target` naming fits natively.
+  - Listens to `@nodes-change` (position on drag end, remove), `@edges-change` (remove), `@connect` (insert a new edge into `localEdges`).
+  - Side panel on the right: on node selection edit of `id`/`label`/`color`+delete; on edge selection display of `source → target` (read-only) plus edit of `label`/`color`+delete; without a selection a subtle hint.
 
-### 5.5 Tastatur und Maus
+### 5.5 Keyboard and mouse
 
-| Aktion                    | Bedienung |
+| Action                    | Operation |
 |---------------------------|-----------|
-| Knoten verschieben        | Drag |
-| Kante erzeugen            | Drag von Knoten-Handle (rechts/unten) zum Ziel-Knoten |
-| Selektieren               | Klick auf Knoten oder Kante |
-| Knoten/Kante löschen      | Selektieren, dann `Delete` oder `Backspace` |
-| Pan                       | Drag im leeren Canvas |
-| Zoom                      | Mausrad |
+| Move node                 | Drag |
+| Create edge               | Drag from the node handle (right/bottom) to the target node |
+| Select                    | Click on node or edge |
+| Delete node/edge          | Select, then `Delete` or `Backspace` |
+| Pan                       | Drag in the empty canvas |
+| Zoom                      | Mouse wheel |
 
-### 5.6 Visuelle Konventionen
+### 5.6 Visual conventions
 
-- Canvas füllt den Editor-Content auf 65 vh / mind. 420 px Höhe (analog zu Mindmap).
-- Default-Theme: vue-flow's Theme über CSS-Variablen aus DaisyUI eingespielt — Knoten in `hsl(var(--b1))` Hintergrund, `hsl(var(--bc) / 0.4)` Border.
-- Selektierter Knoten: stärkerer Border-Stroke, primary-Farbe.
-- Side-Panel rechts (oder unten auf schmalen Viewports): Inputs für ID, Label, Color, Delete-Button.
-- Toolbar oben: `+ Node`, `Auto-Layout`, `Directed`-Checkbox, kleiner Hinweis-Text mit Bedienungs-Cheat-Sheet.
+- The canvas fills the editor content at 65 vh / min. 420 px height (analogous to mindmap).
+- Default theme: vue-flow's theme injected via CSS variables from DaisyUI — nodes in `hsl(var(--b1))` background, `hsl(var(--bc) / 0.4)` border.
+- Selected node: stronger border stroke, primary color.
+- Side panel on the right (or below on narrow viewports): inputs for ID, label, color, delete button.
+- Toolbar at the top: `+ Node`, `Auto-Layout`, `Directed` checkbox, a small hint text with an operating cheat sheet.
 
-### 5.7 Auto-Layout (v2)
+### 5.7 Auto layout (v2)
 
-Toolbar-Button `Auto-Layout` ruft `@dagrejs/dagre` auf und rechnet Knoten-Positionen für **alle** Knoten neu — auch für solche, die der User händisch positioniert hatte. Bewusst kein „nur unbestimmte Positionen" — Mischung aus dagre-positionierten und manuellen Knoten produziert hässliche Layouts.
+The toolbar button `Auto-Layout` calls `@dagrejs/dagre` and recomputes node positions for **all** nodes — also for those that the user had positioned by hand. Deliberately no "only undetermined positions" — a mixture of dagre-positioned and manual nodes produces ugly layouts.
 
-Konfiguration v2:
-- `rankdir: 'LR'` — Left-to-Right, lesbar für gerichtete Flow-Graphen.
-- `nodesep: 50`, `ranksep: 90` — kompakt aber luftig genug für Default-Knotengrößen.
-- Knoten-Boxgröße: 160×44 px, passt zu vue-flow-Default-Nodes.
+Configuration v2:
+- `rankdir: 'LR'` — left-to-right, readable for directed flow graphs.
+- `nodesep: 50`, `ranksep: 90` — compact but airy enough for default node sizes.
+- Node box size: 160×44 px, fits vue-flow default nodes.
 
-dagre liefert Center-Koordinaten; der Editor zieht halbe Box ab, damit vue-flow's Top-Left-Konvention passt.
+dagre delivers center coordinates; the editor subtracts half a box so that vue-flow's top-left convention fits.
 
-Future-Erweiterungen (nicht v2): Direction-Dropdown (TB/BT/LR/RL), Tweak-Slider für nodesep/ranksep, manueller Schutz bestimmter Knoten gegen Auto-Layout. Bibliothek (~50 KB) ist nur eingebunden, weil sie in v2 echte Use-Cases bedient.
-
----
-
-## 6. Future (nicht v1, nicht v2)
-
-### 6.1 Edge-Style (dashed/weight/marker-types)
-
-Aktuelles Edge-Modell trägt `id`/`source`/`target`/`label`/`color`. Erweiterungen wären `style: 'solid'|'dashed'|'dotted'`, `weight: number` (Strichstärke), oder zusätzliche Marker-Typen (`markerStart`/`markerEnd` mit Pfeil/Diamond/Circle). vue-flow unterstützt das Out-of-the-Box; reine UI-Erweiterung.
-
-### 6.2 Subgraphs / Clustering
-
-Knoten können einer Gruppe angehören (`group: <name>`). Renderer zeichnet eine umrandete Bounding-Box um alle Mitglieder. Eigener Spec-Punkt — Storage und Editor-UX brauchen Klärung.
-
-### 6.3 Per-Edge-Direction
-
-Heute ist Direction Document-Level. Falls reale Use-Cases auftauchen, die Mixed-Direction brauchen: `edges: [{ to: id, directed: false }]` als Erweiterung. Renderer zeichnet die ungerichteten Edges ohne Pfeilspitze.
-
-### 6.4 Graph-Algorithmen
-
-Cycle-Detection, Topologische Sortierung, Reachability-Queries. Wäre eine separate Toolchain auf der GraphDocument-Schicht — kein Editor-Feature, mehr für Recipes/Tools, die mit `kind: graph`-Documents arbeiten.
+Future extensions (not v2): a direction dropdown (TB/BT/LR/RL), tweak sliders for nodesep/ranksep, manual protection of certain nodes against auto layout. The library (~50 KB) is included only because it serves real use cases in v2.
 
 ---
 
-## 7. Offene Punkte
+## 6. Future (not v1, not v2)
 
-- **Default-Layout für Knoten ohne Position:** vue-flow positioniert sie bei `(0,0)` und stapelt sie übereinander. Akzeptabel für kleine Graphen (≤ ~5 Knoten); für größere ist §6.1 dagre die Lösung. Bis dahin würde ein einfacher zufälliger Spread (`x: i * 180`, `y: i * 90`) Beim Add automatisch Knoten verteilen — sinnvoll als Zwischenlösung, hier offen gelassen ob das zu hacky ist.
-- **Color-Format:** kanonisch HTML-Hex wie bei mindmap (`#rrggbb`). Beim Lesen werden Named-Colors und `rgb()`/`hsl()` toleriert; beim Schreiben Hex. Konsistent über kinds.
-- **ID-Validation in der UI:** Beim Rename muss eindeutig + non-empty geprüft werden, analog zum Records-Schema-Editor. Default-IDs für neue Knoten: `node_<N>` mit smallest-free N.
-- **Position-Persistence-Granularität:** Jeder Drag-End-Event speichert die neue Position und triggert einen `update:doc`-Emit, der den Save-Button aktiviert. Bei kollaborativem Editieren würde das einen Save-Punkt pro Drag-Operation erzeugen — okay für v1, da kein Real-Time-Sync.
-- **Bundle-Größe:** vue-flow ist ~80 KB minified (über die schon ~1.2 MB-große documents-Bundle drauf). Lazy-Load von `<GraphView>` (und ebenso `<MindmapView>`) wäre ein eigener Polish-PR; v1 ohne.
+### 6.1 Edge style (dashed/weight/marker types)
+
+The current edge model carries `id`/`source`/`target`/`label`/`color`. Extensions would be `style: 'solid'|'dashed'|'dotted'`, `weight: number` (stroke width), or additional marker types (`markerStart`/`markerEnd` with arrow/diamond/circle). vue-flow supports that out of the box; a pure UI extension.
+
+### 6.2 Subgraphs / clustering
+
+Nodes can belong to a group (`group: <name>`). The renderer draws a bordered bounding box around all members. A spec point of its own — storage and editor UX need clarification.
+
+### 6.3 Per-edge direction
+
+Today direction is document-level. If real use cases appear that need mixed direction: `edges: [{ to: id, directed: false }]` as an extension. The renderer draws the undirected edges without an arrowhead.
+
+### 6.4 Graph algorithms
+
+Cycle detection, topological sorting, reachability queries. Would be a separate toolchain on the GraphDocument layer — no editor feature, more for recipes/tools that work with `kind: graph` documents.
+
+---
+
+## 7. Open points
+
+- **Default layout for nodes without a position:** vue-flow positions them at `(0,0)` and stacks them on top of each other. Acceptable for small graphs (≤ ~5 nodes); for larger ones §6.1 dagre is the solution. Until then a simple random spread (`x: i * 180`, `y: i * 90`) would automatically distribute nodes on add — sensible as an interim solution, left open here whether that is too hacky.
+- **Color format:** canonically HTML hex as with mindmap (`#rrggbb`). On reading named colors and `rgb()`/`hsl()` are tolerated; on writing hex. Consistent across kinds.
+- **ID validation in the UI:** on rename uniqueness + non-empty must be checked, analogous to the records schema editor. Default IDs for new nodes: `node_<N>` with the smallest free N.
+- **Position persistence granularity:** every drag-end event saves the new position and triggers an `update:doc` emit that activates the save button. With collaborative editing this would create a save point per drag operation — OK for v1, since there is no real-time sync.
+- **Bundle size:** vue-flow is ~80 KB minified (on top of the already ~1.2 MB documents bundle). Lazy loading of `<GraphView>` (and likewise `<MindmapView>`) would be a polish PR of its own; v1 without.

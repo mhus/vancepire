@@ -1,193 +1,190 @@
 # Documents Channel — Live Presence + Changed Events
 
-> Live-WS-Channel `documents`: subscribe/unsubscribe pro Pfad, Viewer-Roster
-> ("wer guckt"), und Server-zu-Client-Push wenn ein Dokument geschrieben
-> wurde. Mit Writer-Identity, automatischem 3-way-Merge bei dirty-Editoren
-> und ⏺-Awareness-Badge. Siehe auch [`specification/live-ws.md`](live-ws.md) für den
-> Envelope-Rahmen, [`specification/web-ui.md`](web-ui.md) für die
-> Editor-Integration und [`specification/document-change-events.md`](document-change-events.md)
-> für die *brain-internen* Cache-Coherence-Events (separate Schiene, siehe §3.2).
+> Live-WS channel `documents`: subscribe/unsubscribe per path, viewer roster
+> ("who is looking"), and server-to-client push when a document has been
+> written. With writer identity, automatic 3-way merge for dirty editors
+> and a ⏺ awareness badge. See also [`specification/live-ws.md`](live-ws.md) for the
+> envelope frame, [`specification/web-ui.md`](web-ui.md) for the
+> editor integration and [`specification/document-change-events.md`](document-change-events.md)
+> for the *brain-internal* cache coherence events (separate track, see §3.2).
 
-## 1. Zweck
+## 1. Purpose
 
-Drei Awareness-Bedürfnisse für editierbare Dokumente:
+Three awareness needs for editable documents:
 
-1. **Presence** — wer guckt dieses Dokument gerade an? (Avatar-Strip)
-2. **Changed** — jemand hat gerade geschrieben, dein Editor soll reagieren.
-3. **Identity** — sehen können *wer* geschrieben hat, ohne Chat zu öffnen.
+1. **Presence** — who is currently looking at this document? (avatar strip)
+2. **Changed** — someone has just written, your editor should react.
+3. **Identity** — be able to see *who* has written, without opening chat.
 
-Der Channel ist **nicht** ein vollwertiger CRDT-/OT-Editor. Für die meisten
-Use-Cases reicht "saubere Merges fließen silent rein, harte Konflikte
-zeigen einen Banner". Vancetope bleibt ein Think-Tool, kein Google Docs.
+The channel is **not** a full-fledged CRDT/OT editor. For most
+use cases "clean merges flow in silently, hard conflicts
+show a banner" suffices. Vancetope remains a think tool, not Google Docs.
 
-## 2. Wire-Format
+## 2. Wire format
 
-### 2.1 Frame-Schichtung
+### 2.1 Frame layering
 
-Jedes Frame liegt in einem [`LiveEnvelope`](live-ws.md#3-frame-format)
-mit `channel: "documents"`:
+Every frame sits in a [`LiveEnvelope`](live-ws.md#3-envelope-format)
+with `channel: "documents"`:
 
 ```json
 { "channel": "documents",
   "payload": { "type": "<frame-type>", "data": { ... } } }
 ```
 
-`type`-Werte sind in `MessageType`
-gesammelt:
+`type` values are collected in `MessageType`:
 
-| Type (`type`) | Richtung | Payload |
+| Type (`type`) | Direction | Payload |
 |---|---|---|
 | `subscribe` | C → S | `{ path }` |
 | `unsubscribe` | C → S | `{ path }` |
-| `unsubscribe-all` | C → S | leer |
+| `unsubscribe-all` | C → S | empty |
 | `subscribePrefix` | C → S | `{ prefix }` |
 | `unsubscribePrefix` | C → S | `{ prefix }` |
 | `presence` | S → C | `{ path, viewers: [{ editorId, userId, displayName }, …] }` |
 | `changed` | S → C | `{ path, kind, editorId?, editorUserId?, editorDisplayName? }` |
 
-`kind` ist `"upserted"` oder `"deleted"`. Die Server-Side-Logik produziert
-das gemeinsame Wire-Modell für REST-Writes und für Tool-Writes — der einzige
-Unterschied ist die Identity (siehe §4).
+`kind` is `"upserted"` or `"deleted"`. The server-side logic produces
+the shared wire model for REST writes and for tool writes — the only
+difference is the identity (see §4).
 
-**Prefix-Subscriptions.** `subscribePrefix { prefix }` registriert einen
-**stillen Watcher** für jeden Doc-Write unter `prefix`. Genutzt von
-folder-bound Clients, die mit *einer*
-Subscription Manifest + alle Sub-Dokumente abdecken wollen, ohne die
-Pfade aus dem Manifest zu enumerieren. Der Server schickt für jeden
-matchenden Write ein normales `changed`-Frame an die Connection;
-**keine** Presence-Roster-Einträge, keine `presence`-Pushes — eine
-Prefix-Sub macht die Connection nicht zum sichtbaren Viewer der
-darunterliegenden Dokumente.
+**Prefix subscriptions.** `subscribePrefix { prefix }` registers a
+**silent watcher** for every doc write under `prefix`. Used by
+folder-bound clients that want to cover manifest + all sub-documents
+with *one* subscription, without enumerating the
+paths from the manifest. The server sends a normal `changed` frame to the connection for every
+matching write;
+**no** presence roster entries, no `presence` pushes — a
+prefix sub does not make the connection a visible viewer of the
+documents underneath.
 
-Validierung beim Subscribe:
+Validation on subscribe:
 
-- Prefix MUSS auf `/` enden (sonst 400) — `foo/` matched `foo/x` aber
-  nicht `foobar/x`.
-- Mindestlänge 2 Zeichen inkl. trailing `/` (verhindert die "alles
-  abonnieren"-Falle mit einem einzelnen `/`).
-- `..` und `\` in der Prefix-Form sind 400 — Standard-Path-Sanitization.
+- The prefix MUST end in `/` (otherwise 400) — `foo/` matches `foo/x` but
+  not `foobar/x`.
+- Minimum length 2 characters including the trailing `/` (prevents the "subscribe
+  to everything" trap with a single `/`).
+- `..` and `\` in the prefix form are 400 — standard path sanitization.
 
-### 2.2 Subscribe-Limit
+### 2.2 Subscribe limit
 
-Hartes Limit: **100 Subscriptions pro WebSocket-Connection** — geteilt
-zwischen Path-Subs und Prefix-Subs (eine Prefix-Sub belegt einen Slot
-wie eine Path-Sub). Cortex mit dutzenden Tabs liegt deutlich darunter;
-das Limit schützt vor kaputten / feindlichen Clients.
+Hard limit: **100 subscriptions per WebSocket connection** — shared
+between path subs and prefix subs (a prefix sub occupies a slot
+like a path sub). Cortex with dozens of tabs lies well below;
+the limit protects against broken / hostile clients.
 
-### 2.3 Self-Filter
+### 2.3 Self filter
 
-`presence`-Frames enthalten **niemals** den Recipient's eigenen `editorId`.
-Der Server filtert pro Empfänger. Damit muss der Client seine eigene
-`editorId` nicht kennen, um sich selbst aus dem Roster auszublenden.
+`presence` frames **never** contain the recipient's own `editorId`.
+The server filters per recipient. This way the client does not have to know its own
+`editorId` to hide itself from the roster.
 
-`changed`-Frames werden für den Writer's eigene WS-Connection **gar nicht
-zugestellt** (Filter im Broadcaster). Damit sieht der Writer nicht sein
-eigenes Banner / Badge.
+`changed` frames are **not delivered at all** for the writer's own WS
+connection (filter in the broadcaster). This way the writer does not see its
+own banner / badge.
 
-## 3. Server-Architektur
+## 3. Server architecture
 
-### 3.1 Komponenten
+### 3.1 Components
 
-| Klasse | Verantwortung |
+| Class | Responsibility |
 |---|---|
-| `DocumentSubscriberRegistry` | Presence-State, Redis-HASH als Source-of-Truth, Pub/Sub für Cross-Pod-Roster-Updates |
-| `DocumentChannelHandler` | Frame-Demux von subscribe/unsubscribe/unsubscribe-all |
-| `DocumentChangedBroadcaster` | Hört `DocumentLiveChangedEvent`, publisht zu Redis + lokaler Fan-Out |
-| `DocumentLiveChangedEvent` | Spring-ApplicationEvent (vance-shared), wird von `DocumentService` gefired |
+| `DocumentSubscriberRegistry` | Presence state, Redis HASH as source of truth, pub/sub for cross-pod roster updates |
+| `DocumentChannelHandler` | Frame demux of subscribe/unsubscribe/unsubscribe-all |
+| `DocumentChangedBroadcaster` | Listens to `DocumentLiveChangedEvent`, publishes to Redis + local fan-out |
+| `DocumentLiveChangedEvent` | Spring ApplicationEvent (vance-shared), fired by `DocumentService` |
 
-### 3.2 Abgrenzung zu `DocumentChangedEvent`
+### 3.2 Distinction from `DocumentChangedEvent`
 
-Es gibt zwei parallele Event-Typen:
+There are two parallel event types:
 
 - **`DocumentChangedEvent`** —
-  *Brain-interne Cache-Coherence* für YAML-Caches (ServerToolRegistry,
-  UrsaScheduler, UrsaHook, …). Filter: nur `_vance/...` minus `_vance/logs/...`.
-  Verteilung an Project-Home-Pod via `DocumentChangeRouter` /
-  `/internal/document/changed`. **Nicht** das Vehikel für Live-Push an
-  WS-Subscriber — der Router trifft nicht die Home-Pods aller Subscriber.
-- **`DocumentLiveChangedEvent`** — der hier beschriebene Live-Push für
-  WS-Subscriber. Wider filter: alles außer `_vance/logs/`, `_vance/trash/`,
-  `_slart/`, `_chatbox/` (Noise-Pfade die nie subscribed werden). Reichweite
-  innerhalb des Prozesses.
+  *brain-internal cache coherence* for YAML caches (ServerToolRegistry,
+  UrsaScheduler, UrsaHook, …). Filter: only `_vance/...` minus `_vance/logs/...`.
+  Distribution to the project home pod via `DocumentChangeRouter` /
+  `/internal/document/changed`. **Not** the vehicle for live push to
+  WS subscribers — the router does not hit the home pods of all subscribers.
+- **`DocumentLiveChangedEvent`** — the live push for
+  WS subscribers described here. Wider filter: everything except `_vance/logs/`, `_vance/trash/`,
+  `_slart/`, `_chatbox/` (noise paths that are never subscribed). Reach
+  within the process.
 
-Beide Events feuert `DocumentService` parallel beim selben Write — sie
-sind voneinander entkoppelt und haben unterschiedliche Lebensdauer und
-Reichweite.
+`DocumentService` fires both events in parallel on the same write — they
+are decoupled from each other and have different lifetime and
+reach.
 
-### 3.2a Paralleler Pfad: `DOCUMENT_INVALIDATE` (Chat-WS-Side-Channel)
+### 3.2a Parallel path: `DOCUMENT_INVALIDATE` (chat WS side channel)
 
-Komplementär zum Live-Push auf der documents-channel feuert
-`DocumentInvalidationEmitter`
-bei jedem `doc_*`-Tool-Schreibvorgang ein
-[`DOCUMENT_INVALIDATE`](websocket-protocol.md#6-type-catalog-current)-Frame
-auf der **Chat-WS** (Session-Channel) der initiierenden Session.
+Complementary to the live push on the documents channel,
+`DocumentInvalidationEmitter` fires on every `doc_*` tool write a
+[`DOCUMENT_INVALIDATE`](websocket-protocol.md#6-type-catalog-current) frame
+on the **chat WS** (session channel) of the initiating session.
 
-Zweck: das `documents.changed`-Fan-Out braucht Redis Pub/Sub für Cross-Pod
-und einen aktiven `documents.subscribe` für den Empfänger. Für den
-Single-Session-Agent-Schreibt-Fall (Cortex-Tab des selben Users, der den
-Tool-Call ausgelöst hat) ist das overkill — der Frame reist stattdessen
-über den ohnehin existierenden Chat-WS-Tunnel, der auch ohne Redis
-cross-pod stabil zustellt.
+Purpose: the `documents.changed` fan-out needs Redis pub/sub for cross-pod
+and an active `documents.subscribe` for the recipient. For the
+single-session agent-writes case (the Cortex tab of the same user who
+triggered the tool call) that is overkill — the frame instead travels
+over the chat WS tunnel that exists anyway, which delivers stably cross-pod even without Redis.
 
-Beide Frames kommen ggf. parallel beim Cortex-Tab an; der client-side
-Refresh ist via ETag/`storageId` idempotent. Details:
+Both frames may arrive at the Cortex tab in parallel; the client-side
+refresh is idempotent via ETag/`storageId`. Details:
 `planning/archive/cortex-document-invalidation.md`.
 
-### 3.3 Roster-Storage (Redis in der Cloud, im Prozess in der Community)
+### 3.3 Roster storage (Redis in the cloud, in-process in the community)
 
-Der Roster liegt auf den HASH-Primitiven des `VanceRedisMessagingService`: im Speicher des Prozesses (`shared.messaging.MessagingService`, mit TTL). Presence-Roster pro Pfad als HASH:
+The roster lies on the HASH primitives of the `VanceRedisMessagingService`: in the memory of the process (`shared.messaging.MessagingService`, with TTL). Presence roster per path as a HASH:
 
 ```
 Key:    vance:{tenantId}:documents:viewers:{base64url(path)}
 Type:   HASH
 Field:  editorId
 Value:  JSON { editorId, userId, displayName, podId }
-TTL:    90s auf dem Key (Heartbeat alle 30s schreibt Felder neu)
+TTL:    90s on the key (heartbeat every 30s rewrites fields)
 ```
 
 
-## 4. Writer Identity
+## 4. Writer identity
 
-### 4.1 Konzept
+### 4.1 Concept
 
-Drei optionale Felder begleiten jedes `changed`-Frame:
+Three optional fields accompany every `changed` frame:
 
-- **`editorId`** — der Per-Connection-Identifier der WS-Connection die den
-  Write ausgelöst hat (siehe [editorId-Konvention](#42-editorid)). Der
-  Broadcaster filtert diese Connection aus der Fan-Out raus.
-- **`editorUserId`** — Username des Writers (= `subjectId` des
+- **`editorId`** — the per-connection identifier of the WS connection that
+  triggered the write (see [editorId convention](#42-editorid)). The
+  broadcaster filters this connection out of the fan-out.
+- **`editorUserId`** — username of the writer (= `subjectId` of the
   `SecurityContext`).
-- **`editorDisplayName`** — Display-Name des Writers (heute = userId, da
-  `UserDocument` kein separates Feld hat; reserviert für Zukunft).
+- **`editorDisplayName`** — display name of the writer (today = userId, since
+  `UserDocument` has no separate field; reserved for the future).
 
 ### 4.2 editorId
 
-Ein zufälliger UUID pro WebSocket-Connection, vom Server beim Handshake
-generiert und im `welcome`-Frame an den Client geschickt
-(`WelcomeData.editorId`). Live für die Lebenszeit der WS — Reconnect
-produziert einen neuen Wert.
+A random UUID per WebSocket connection, generated by the server at the handshake
+and sent to the client in the `welcome` frame
+(`WelcomeData.editorId`). Live for the lifetime of the WS — a reconnect
+produces a new value.
 
-Der Client schickt den editorId bei jedem REST-Write als HTTP-Header
-**`X-Editor-Id`**. Der Brain-REST-Filter weiß damit, welche Connection den
-Write ausgelöst hat, und der Broadcaster filtert sie aus dem Live-Push raus
-(kein Self-Banner).
+The client sends the editorId on every REST write as the HTTP header
+**`X-Editor-Id`**. The brain REST filter thereby knows which connection
+triggered the write, and the broadcaster filters it out of the live push
+(no self banner).
 
 ### 4.3 TOOL_IDENTITY
 
-LLM-Tools, Scripts, Slartibartfast, Scheduler, Kit-Installer haben keine
-WS-Connection. Sie nutzen
+LLM tools, scripts, Slartibartfast, scheduler, kit installer have no
+WS connection. They use
 `DocumentService.TOOL_IDENTITY` —
-`editorId = "_tool"`, `userId/displayName = null`. Echte Clients haben
-zufällige UUID-editorIds, niemals den Literal `"_tool"`, also fällt kein
-echter Subscriber dem Writer-Filter zum Opfer.
+`editorId = "_tool"`, `userId/displayName = null`. Real clients have
+random UUID editorIds, never the literal `"_tool"`, so no
+real subscriber falls victim to the writer filter.
 
-Die `null`-User-Felder sorgen dafür, dass das ⏺-Badge nicht mit einem
-verwirrenden "_tool hat das geändert" auftaucht.
+The `null` user fields ensure that the ⏺ badge does not appear with a
+confusing "_tool changed this".
 
-### 4.4 Plumbing-Pfad
+### 4.4 Plumbing path
 
 ```
-HTTP-Header X-Editor-Id ────┐
+HTTP header X-Editor-Id ────┐
                             ▼
 JWT (Spring SecurityCtx) ─→ DocumentController.writerIdentity()
                             │
@@ -210,187 +207,186 @@ JWT (Spring SecurityCtx) ─→ DocumentController.writerIdentity()
                   DocumentChangedNotification frame
 ```
 
-## 5. REST-Integration
+## 5. REST integration
 
-### 5.1 ETag-basiertes Browser-Caching
+### 5.1 ETag-based browser caching
 
-`GET /brain/{tenant}/documents/{id}/content` setzt:
+`GET /brain/{tenant}/documents/{id}/content` sets:
 
-- `ETag: "<storageId>"` — `storageId` wechselt bei jedem Content-Write.
-- `Cache-Control: private, no-cache` — Browser darf cachen, MUSS aber bei
-  jedem Read mit `If-None-Match` revalidieren.
+- `ETag: "<storageId>"` — `storageId` changes on every content write.
+- `Cache-Control: private, no-cache` — the browser may cache, but MUST revalidate on
+  every read with `If-None-Match`.
 
-Solange der Body unverändert ist: `304 Not Modified`. Bei Änderung:
-`200` mit neuem Body und neuem ETag. Das löst den vorigen Bug "Reload zeigt
-alten Content" der von `Cache-Control: private, max-age=300` verursacht
-wurde.
+As long as the body is unchanged: `304 Not Modified`. On a change:
+`200` with a new body and a new ETag. This solves the previous bug "reload shows
+old content" caused by `Cache-Control: private, max-age=300`.
 
-### 5.1a Bedingtes Schreiben mit `If-Match` (optional)
+### 5.1a Conditional writing with `If-Match` (optional)
 
-Dieselbe Version, die §5.1 beim Lesen ausgibt, nimmt
-`PUT /brain/{tenant}/documents/{id}/content` beim Schreiben entgegen:
+The same version that §5.1 outputs on reading is accepted by
+`PUT /brain/{tenant}/documents/{id}/content` on writing:
 
-- **`If-Match: "<storageId>"`** → geschrieben wird nur, wenn das Dokument noch
-  auf dieser Version steht. Sonst **`412 Precondition Failed`**, und es wird
-  **nichts** geschrieben.
-- Die Antwort trägt den **neuen** `ETag`. Ein Aufrufer in einer
-  Read-modify-write-Schleife müsste sonst nach jedem Speichern erneut lesen,
-  nur um zu erfahren, was er beim nächsten Mal senden soll.
+- **`If-Match: "<storageId>"`** → it is written only if the document still
+  stands on this version. Otherwise **`412 Precondition Failed`**, and **nothing**
+  is written.
+- The response carries the **new** `ETag`. A caller in a
+  read-modify-write loop would otherwise have to read again after every save,
+  just to learn what to send next time.
 
-**Der Header ist optional, und das ist Absicht.** Ohne ihn schreibt der
-Endpunkt wie bisher — jeder bestehende Aufrufer bleibt unverändert, und die
-Bedingung stellt nur, wer eine Version zu nennen hat. Es gibt also keinen
-Migrationsschritt und keinen Zeitpunkt, an dem alte Clients brechen.
+**The header is optional, and that is deliberate.** Without it the
+endpoint writes as before — every existing caller stays unchanged, and the
+condition is set only by whoever has a version to name. So there is no
+migration step and no point in time at which old clients break.
 
-**Wogegen es hilft.** Ohne Bedingung gewinnt der letzte Schreiber lautlos: zwei
-Leser, die dasselbe Dokument geöffnet haben und beide speichern, hinterlassen
-den zweiten Body, und die erste Änderung ist ohne ein Wort weg. Für den
-Text-Editor mildert das der 3-way-Merge dieses Kanals; der rohe PUT hatte
-nichts. Am deutlichsten trifft es ein Programm, das read-modify-write macht —
-ein Feld, das inzwischen jemand anders gesetzt hat, verschwindet beim
-Zurückschreiben des ganzen Dokuments.
+**What it helps against.** Without a condition the last writer silently wins: two
+readers who have the same document open and both save leave behind
+the second body, and the first change is gone without a word. For the
+text editor the 3-way merge of this channel mitigates that; the raw PUT
+had nothing. It hits most clearly a program that does read-modify-write —
+a field that somebody else has meanwhile set disappears on
+writing back the whole document.
 
-**Was es nicht tut: mergen.** Es verwandelt einen stillen Verlust in eine
-Ablehnung, auf die der Aufrufer reagieren kann — neu lesen, fragen, nochmal.
+**What it does not do: merge.** It turns a silent loss into a
+rejection that the caller can react to — re-read, ask, try again.
 
-**`storageId` ist keine echte Version**, sondern ein undurchsichtiger
-Inhalts-Handle: er sagt nicht, *wie viel* sich geändert hat, und ordnet zwei
-Schreibvorgänge nicht. Für die Frage, die ein Validator stellt — *ist es noch
-dasselbe* —, genügt Identität.
+**`storageId` is not a real version**, but an opaque
+content handle: it does not say *how much* has changed, and does not order two
+writes. For the question that a validator asks — *is it still
+the same* — identity suffices.
 
-**Zwei Stellen, an denen die Prüfung bewusst nicht greift:**
+**Two places where the check deliberately does not apply:**
 
-- **Gemountete Pfade** (`_ext/…`) tragen konstruktionsbedingt keine
-  `storageId`. Der Fallback verglich dann gegen die *unveränderliche*
-  Dokument-Id und würde immer passen — eine Prüfung, die nicht fehlschlagen
-  kann, ist schlechter als keine, weil sie wie Schutz aussieht. Schreibzugriffe
-  dort regelt der [Document-Lock](document-lock.md).
-- **Dokumente ohne `storageId`** (Inline-Dokumente von vor der
-  Storage-Migration, leerer Inhalt) fallen aus demselben Grund auf die Id
-  zurück und sind damit ungeschützt. Bekannte Grenze, kein Sonderfall im Code.
+- **Mounted paths** (`_ext/…`) carry by construction no
+  `storageId`. The fallback would then compare against the *immutable*
+  document ID and would always match — a check that cannot fail
+  is worse than none, because it looks like protection. Write access
+  there is regulated by the [document lock](document-lock.md).
+- **Documents without `storageId`** (inline documents from before the
+  storage migration, empty content) fall back to the ID for the same reason
+  and are thereby unprotected. A known limit, no special case in the code.
 
-Die Versionsregel steht in **einer** Funktion (`DocumentController.contentEtag`),
-die Leser und Schreiber teilen: zwei Stellen, die sie getrennt berechnen, sind
-ein Refactoring davon entfernt, sich zu widersprechen — und das Ergebnis wäre
-ein still abgelehnter oder ein still angenommener Schreibvorgang.
+The version rule stands in **one** function (`DocumentController.contentEtag`)
+that reader and writer share: two places that compute it separately
+are one refactoring away from contradicting each other — and the result would be
+a silently rejected or a silently accepted write.
 
-### 5.2 Content-Equality-Short-Circuit
+### 5.2 Content-equality short circuit
 
-`DocumentService.replaceContent(...)` puffert den eingehenden Body und
-vergleicht byte-für-byte mit der aktuellen Storage-Version. Bei Identität
-*und* unverändertem MIME: kompletter no-op — kein Storage-Write, kein
-Archive, kein Mongo-Save, kein Live-Event. Behebt das Cortex-Auto-Save-
-Spam-Symptom (Editor markiert dirty auf reinen Clicks, schickt aber
-identischen Body).
+`DocumentService.replaceContent(...)` buffers the incoming body and
+compares byte for byte with the current storage version. On identity
+*and* an unchanged MIME: a complete no-op — no storage write, no
+archive, no Mongo save, no live event. Fixes the Cortex auto-save
+spam symptom (the editor marks dirty on pure clicks, but sends an
+identical body).
 
-### 5.3 X-Editor-Id Header
+### 5.3 X-Editor-Id header
 
-Optionaler Header auf `PUT /content`, `PUT /{id}` und `DELETE /{id}`.
-Wert kommt aus dem Client-WelcomeData. Fehlt der Header (z.B. interne
-Server-Side-Aufrufe), wird `TOOL_IDENTITY` verwendet — bedeutet alle
-Subscriber sehen das Event (kein Writer-Skip).
+An optional header on `PUT /content`, `PUT /{id}` and `DELETE /{id}`.
+The value comes from the client WelcomeData. If the header is missing (e.g. internal
+server-side calls), `TOOL_IDENTITY` is used — meaning all
+subscribers see the event (no writer skip).
 
-## 6. Client-Architektur
+## 6. Client architecture
 
-### 6.1 Baseline-Tracking
+### 6.1 Baseline tracking
 
-Jeder Editor merkt sich pro Dokument den "zuletzt mit dem Server
-synchronisierten" Text als **Baseline**:
+Every editor remembers per document the "last synchronized with the server"
+text as a **baseline**:
 
-- DocumentApp: `baselineInlineText: Ref<string>` — gesetzt in `fillEditor`
-  und nach erfolgreichem `replaceContent`.
-- Cortex: `CortexDocument.baselineInlineText` Tab-Feld — gesetzt in
-  `dtoToDocument`, `openTab`, `reloadTab`, nach `saveActive`.
+- DocumentApp: `baselineInlineText: Ref<string>` — set in `fillEditor`
+  and after a successful `replaceContent`.
+- Cortex: `CortexDocument.baselineInlineText` tab field — set in
+  `dtoToDocument`, `openTab`, `reloadTab`, after `saveActive`.
 
-Dirty-Check ist `editorBuffer !== baseline`. Beim 3-way-Merge ist die
-Baseline `text1` (gemeinsamer Vorfahr).
+The dirty check is `editorBuffer !== baseline`. In the 3-way merge the baseline
+is `text1` (common ancestor).
 
-### 6.2 Reaction-Composable
+### 6.2 Reaction composable
 
 `useDocumentChangeReaction({ path, tryApply, forceApply })` —
-Source.
-Editor übergibt:
+source.
+The editor passes:
 
-- **`path: Ref<string | null>`** — der subscribed Pfad. Reactive.
-- **`tryApply(notification)`** — Editor-Logik: "kann ich diese Änderung
-  silent absorbieren?" Returns `true` (done) oder `false` (Banner zeigen).
-- **`forceApply(kind)`** — "User klickte 'Remote übernehmen'": unconditional
+- **`path: Ref<string | null>`** — the subscribed path. Reactive.
+- **`tryApply(notification)`** — editor logic: "can I silently absorb this change?"
+  Returns `true` (done) or `false` (show a banner).
+- **`forceApply(kind)`** — "user clicked 'accept remote'": unconditional
   apply.
 
-Composable returns:
+The composable returns:
 
-- **`pendingChange: Ref<string | null>`** — `kind` wenn Banner anzeigen.
-- **`recentEditor: Ref<RecentEditor | null>`** — `{displayName}` für ⏺-Badge,
-  auto-clear nach 2500 ms.
-- **`keepLocal()` / `acceptRemote()`** — Banner-Actions.
+- **`pendingChange: Ref<string | null>`** — `kind` if a banner is to be shown.
+- **`recentEditor: Ref<RecentEditor | null>`** — `{displayName}` for the ⏺ badge,
+  auto-clears after 2500 ms.
+- **`keepLocal()` / `acceptRemote()`** — banner actions.
 
-### 6.3 Per-Tab in Cortex
+### 6.3 Per tab in Cortex
 
-Cortex (Multi-Tab-Editor) nutzt **nicht** den Single-Path-Composable
-sondern eine eigene per-Tab-Map. Jeder offene Tab hat seine eigene
-`onDocumentChanged`-Subscription mit eigenem `pendingChange` und
-`recentEditor`. Das eliminiert Race-Conditions wenn der User Tabs wechselt
-während Events in-flight sind: jedes Event landet bei *seinem* Tab,
-unabhängig vom Active-State.
+Cortex (multi-tab editor) does **not** use the single-path composable
+but a per-tab map of its own. Every open tab has its own
+`onDocumentChanged` subscription with its own `pendingChange` and
+`recentEditor`. This eliminates race conditions when the user switches tabs
+while events are in flight: each event lands at *its* tab,
+independent of the active state.
 
-Banner und Badge im Topbar zeigen den Zustand des aktiven Tabs.
+Banner and badge in the topbar show the state of the active tab.
 
-### 6.4 3-way-Merge
+### 6.4 3-way merge
 
 `tryThreeWayMerge(baseline, local, remote)` in
 `useDocumentChangeReaction.ts`.
-Nutzt `diff-match-patch` (MIT, ~30 KB):
+Uses `diff-match-patch` (MIT, ~30 KB):
 
 ```
-patches = patch_make(baseline, local)      // User's eigene Edits relativ zum Vorfahr
-[merged, results] = patch_apply(patches, remote)  // Auf das Remote anwenden
+patches = patch_make(baseline, local)      // the user's own edits relative to the ancestor
+[merged, results] = patch_apply(patches, remote)  // apply to the remote
 ```
 
-Konservatives Tuning: `Match_Threshold = 0` und `Patch_DeleteThreshold = 0`
-— jede Kontext-Verschiebung gilt als Konflikt, kein Fuzzy-Match. Lieber
-sicher als zu aggressiv mergen.
+Conservative tuning: `Match_Threshold = 0` and `Patch_DeleteThreshold = 0`
+— every context shift counts as a conflict, no fuzzy match. Better
+safe than merging too aggressively.
 
-Trivial-Cases short-cuts:
-- `baseline === remote` → keine Remote-Änderung → `local` durchreichen.
-- `baseline === local` → kein Local-Edit → `remote` übernehmen.
+Trivial-case shortcuts:
+- `baseline === remote` → no remote change → pass `local` through.
+- `baseline === local` → no local edit → take `remote`.
 
-### 6.5 Reaction-Matrix
+### 6.5 Reaction matrix
 
-Was passiert wenn `documents.changed` für einen geöffneten Editor reinkommt:
+What happens when `documents.changed` comes in for an open editor:
 
-| Editor-State | Mime | Aktion |
+| Editor state | Mime | Action |
 |---|---|---|
-| Clean | text/binary (nicht AV) | **Silent reload**. Baseline aktualisieren. Badge anzeigen. |
-| Dirty, Text, mergebar | text/* | **Silent 3-way-Merge**. Baseline auf neues Remote setzen. Badge anzeigen. |
-| Dirty, Text, Konflikt | text/* | **Konflikt-Banner**: `[Meine behalten]` / `[Remote übernehmen]`. Baseline unverändert. |
-| Audio / Video | audio/*, video/* | **Banner** — silentes Re-Bind könnte Playback unterbrechen, immer User-Entscheidung. |
-| Bild / PDF / sonstige Binary | application/*, image/* | **Silent reload** (Browser-Cache lädt via ETag neu). Badge anzeigen. |
+| Clean | text/binary (not AV) | **Silent reload**. Update baseline. Show badge. |
+| Dirty, text, mergeable | text/* | **Silent 3-way merge**. Set baseline to the new remote. Show badge. |
+| Dirty, text, conflict | text/* | **Conflict banner**: `[Keep mine]` / `[Accept remote]`. Baseline unchanged. |
+| Audio / video | audio/*, video/* | **Banner** — a silent re-bind could interrupt playback, always a user decision. |
+| Image / PDF / other binary | application/*, image/* | **Silent reload** (the browser cache reloads via ETag). Show badge. |
 
-`tryApply` returns `true` für Silent-Pfade, `false` für Banner-Pfade.
+`tryApply` returns `true` for silent paths, `false` for banner paths.
 
-### 6.6 ⏺-Awareness-Badge
+### 6.6 ⏺ awareness badge
 
-Nach jedem **erfolgreichen** silent apply (egal ob Merge oder Reload) wird
-der Writer's `editorDisplayName` (oder fallback `editorUserId`) als
-`⏺ {name}` im Topbar angezeigt — opacity-fade über 0.6s, sichtbar für
-2500 ms, dann wieder weg.
+After every **successful** silent apply (whether merge or reload) the
+writer's `editorDisplayName` (or fallback `editorUserId`) is displayed as
+`⏺ {name}` in the topbar — opacity fade over 0.6 s, visible for
+2500 ms, then gone again.
 
-Pro Tab eigener Fade-Timer; ein neuer Save vom selben Writer resettet den
-Timer.
+A fade timer of its own per tab; a new save from the same writer resets the
+timer.
 
-## 7. Failure Modes
+## 7. Failure modes
 
-| Szenario | Verhalten |
+| Scenario | Behavior |
 |---|---|
 
-| WS reconnect | Welcome-Frame bringt eine **neue** `editorId`. Subscriptions werden vom Client (`wsConnectionStore`) automatisch replay't. Per-Tab-Composables in Cortex behalten ihre `pendingChange`-Banner über den Reconnect. |
-| WS-Close ohne Cleanup | Heartbeat-TTL läuft nach 90 s ab, Roster-Eintrag verschwindet von selbst. |
-| Concurrent writes auf dasselbe Document | **Last-write-wins** im Server (kein OCC in dieser Phase). Mit Auto-Merge in den Editoren fängt dies die meisten Fälle ab; bei echten Überlappungs-Konflikten zeigt sich der Banner. Geplant: optimistic concurrency mit `If-Match`-Header (siehe §11). |
-| Client-Crash mit dirty buffer | Lokaler buffer ist weg. Server hat den letzten erfolgreich gespeicherten Stand. |
+| WS reconnect | The welcome frame brings a **new** `editorId`. Subscriptions are replayed automatically by the client (`wsConnectionStore`). Per-tab composables in Cortex keep their `pendingChange` banners across the reconnect. |
+| WS close without cleanup | The heartbeat TTL expires after 90 s, the roster entry disappears by itself. |
+| Concurrent writes on the same document | **Last write wins** on the server (no OCC in this phase). With auto merge in the editors this catches most cases; on real overlap conflicts the banner appears. Planned: optimistic concurrency with an `If-Match` header (see §11). |
+| Client crash with a dirty buffer | The local buffer is gone. The server has the last successfully saved state. |
 
-## 8. Trace-Logs
+## 8. Trace logs
 
-Brain-Seite (auf `de.mhus.vance` TRACE aktivieren):
+Brain side (activate TRACE on `de.mhus.vance`):
 
 ```
 DocumentChangedBroadcaster: documents.changed[local|remote] podId={} path={} kind={} writer={} → publish/fanOut
@@ -400,7 +396,7 @@ DocumentService: publishUpserted contentChanged={} liveEligible={} writer={}
 DocumentService: Skipping no-op content replace tenantId='{}' projectId='{}' path='{}' size={}
 ```
 
-Client-Seite (`console.debug`):
+Client side (`console.debug`):
 
 ```
 [documents.changed] path='X' kind=upserted writer='alice' → tryApply
@@ -408,50 +404,50 @@ Client-Seite (`console.debug`):
 [documents.changed] tab='X' merged silently | conflict → banner | (AV)
 ```
 
-## 9. UI-Konsistenz
+## 9. UI consistency
 
-- Banner und Badge leben im **Topbar-Extra-Slot** der `EditorShell` neben
-  dem `DocumentPresenceStrip`. Layout fixed: Badge links (kleiner Text mit
-  ⏺), Banner mittig (warning-Border, 2 Buttons), Strip rechts (Avatars).
-- i18n-Keys unter `documents.externallyChanged.{upserted,deleted,
-  upsertedTooltip,deletedTooltip,keepLocal,acceptRemote}` und
-  `documents.recentEditor.tooltip`. DE und EN.
+- Banner and badge live in the **topbar extra slot** of the `EditorShell` next to
+  the `DocumentPresenceStrip`. Fixed layout: badge left (small text with
+  ⏺), banner in the middle (warning border, 2 buttons), strip right (avatars).
+- i18n keys under `documents.externallyChanged.{upserted,deleted,
+  upsertedTooltip,deletedTooltip,keepLocal,acceptRemote}` and
+  `documents.recentEditor.tooltip`. DE and EN.
 
-## 10. Code-Anker
+## 10. Code anchors
 
-| Aspekt | Datei |
+| Aspect | File |
 |---|---|
-| Live-Event | `vance-shared/.../document/DocumentLiveChangedEvent.java` |
-| WriterIdentity + Service-Plumbing | `vance-shared/.../document/DocumentService.java` |
-| REST-Header-Plumbing | `vance-brain/.../documents/DocumentController.java` |
-| Subscriber-Registry | `vance-brain/.../ws/documents/DocumentSubscriberRegistry.java` |
-| Changed-Broadcaster | `vance-brain/.../ws/documents/DocumentChangedBroadcaster.java` |
-| Channel-Handler | `vance-brain/.../ws/documents/DocumentChannelHandler.java` |
-| Wire-DTOs | `vance-api/.../ws/DocumentChangedNotification.java`, `DocumentPresenceNotification.java`, `DocumentSubscribeRequest.java`, `DocumentViewer.java` |
-| Messaging | `server/vancepire-shared/.../messaging/MessagingService.java` (im Prozess) |
-| Client Composable | `vance-face/src/composables/useDocumentChangeReaction.ts` |
-| Client WS-Store | `vance-face/src/ws/wsConnectionStore.ts` |
-| Client Banner/Badge | `vance-face/src/document/DocumentApp.vue`, `vance-face/src/cortex/CortexApp.vue` |
+| Live event | `vance-shared/.../document/DocumentLiveChangedEvent.java` |
+| WriterIdentity + service plumbing | `vance-shared/.../document/DocumentService.java` |
+| REST header plumbing | `vance-brain/.../documents/DocumentController.java` |
+| Subscriber registry | `vance-brain/.../ws/documents/DocumentSubscriberRegistry.java` |
+| Changed broadcaster | `vance-brain/.../ws/documents/DocumentChangedBroadcaster.java` |
+| Channel handler | `vance-brain/.../ws/documents/DocumentChannelHandler.java` |
+| Wire DTOs | `vance-api/.../ws/DocumentChangedNotification.java`, `DocumentPresenceNotification.java`, `DocumentSubscribeRequest.java`, `DocumentViewer.java` |
+| Messaging | `server/vancepire-shared/.../messaging/MessagingService.java` (in-process) |
+| Client composable | `vance-face/src/composables/useDocumentChangeReaction.ts` |
+| Client WS store | `vance-face/src/ws/wsConnectionStore.ts` |
+| Client banner/badge | `vance-face/src/document/DocumentApp.vue`, `vance-face/src/cortex/CortexApp.vue` |
 | Tests | `vance-brain/src/test/.../DocumentChangedBroadcasterTest.java`, `DocumentSubscriberRegistryTest.java`, `vance-shared/.../document/DocumentLiveEventFilterTest.java` |
 
-## 11. Nicht im Scope (Phase B / C / D — geplant)
+## 11. Not in scope (phase B / C / D — planned)
 
-| Punkt | Status |
+| Point | Status |
 |---|---|
-| **OCC mit `If-Match`** — Server lehnt veraltete PUTs mit 412 ab, Client retried mit fresh-fetched + 3-way-merge | Phase C, offen. Löst den Last-Write-Wins-Verlust bei echten Race-Conditions. |
-| **CodeMirror-Gutter-Highlight** — Zeilennummern der geänderten Lines leuchten kurz auf nach Merge | Phase D, offen. CSS-Decoration über das Diff-Resultat. |
-| **Partial-Apply bei Konflikten** — nicht-kollidierende Hunks silent übernehmen, nur kollidierende im Banner | Bewusst raus — Editor-Buffer in Zwischenzustand wäre verwirrender als All-or-Nothing. |
-| **Operational Transformation / CRDT** | Bewusst raus — Vancetope ist Think-Tool, nicht Google-Docs. |
-| **Cursor-Position-Sharing** | Bewusst raus — Awareness-Layer ist `presence` (wer da) + `changed` (wer schrieb), kein "wer steht wo". |
+| **OCC with `If-Match`** — the server rejects stale PUTs with 412, the client retries with a fresh fetch + 3-way merge | Phase C, open. Solves the last-write-wins loss on real race conditions. |
+| **CodeMirror gutter highlight** — line numbers of the changed lines light up briefly after a merge | Phase D, open. A CSS decoration over the diff result. |
+| **Partial apply on conflicts** — silently take non-colliding hunks, only colliding ones in the banner | Deliberately out — an editor buffer in an intermediate state would be more confusing than all-or-nothing. |
+| **Operational transformation / CRDT** | Deliberately out — Vancetope is a think tool, not Google Docs. |
+| **Cursor position sharing** | Deliberately out — the awareness layer is `presence` (who is there) + `changed` (who wrote), no "who stands where". |
 
-## 12. Reload-Kompatibilität / Rolling-Deploy
+## 12. Reload compatibility / rolling deploy
 
-- Wire-Payload-Format von `documents.changed` ist variabel: 3 Parts (legacy)
-  bis 6 Parts (current). Empfänger akzeptieren alle Varianten und füllen
-  fehlende Felder mit `null` auf. Während eines Rolling-Deploys können
-  Pods unterschiedliche Versionen publishen ohne Probleme.
-- `X-Editor-Id`-Header ist *optional* — fehlt er, fällt der Server auf
-  `TOOL_IDENTITY` zurück (keine writer-skip-Filter, alle Subscriber
-  bekommen das Event). Alte Client-Bundles funktionieren weiter.
-- `If-None-Match` ist optional — alte Browser ohne ETag-Support holen
-  einfach immer den Body.
+- The wire payload format of `documents.changed` is variable: 3 parts (legacy)
+  up to 6 parts (current). Recipients accept all variants and fill
+  missing fields with `null`. During a rolling deploy
+  pods can publish different versions without problems.
+- The `X-Editor-Id` header is *optional* — if it is missing, the server falls back to
+  `TOOL_IDENTITY` (no writer-skip filter, all subscribers
+  get the event). Old client bundles keep working.
+- `If-None-Match` is optional — old browsers without ETag support simply
+  always fetch the body.

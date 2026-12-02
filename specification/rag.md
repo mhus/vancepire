@@ -1,46 +1,46 @@
 # Vancetope — RAG (Retrieval-Augmented Generation)
 
-> Wie Vancetope Dokumente in einen Vektor-Index legt, wie der Index mit dem Projekt-Lifecycle synchronisiert ist, und wie LLM-Engines Treffer aus diesem Index abfragen. Setzt auf das bestehende, low-level RAG-Subsystem (`RagDocument`/`RagChunkDocument`/`RagBackend`) und legt eine kanonische **Project-RAG-Schicht** darüber.
+> How Vancetope puts documents into a vector index, how the index is synchronized with the project lifecycle, and how LLM engines query hits from this index. Builds on the existing, low-level RAG subsystem (`RagDocument`/`RagChunkDocument`/`RagBackend`) and puts a canonical **project RAG layer** on top.
 >
-> Siehe auch: [project-lifecycle.md](project-lifecycle.md) | [auto-summary.md](../readme/auto-summary.md) | [llm-resource-management.md](llm-resource-management.md) | [knowledge-graph.md](knowledge-graph.md) (eigenständiges System, nicht RAG) | [planning/archive/project-rag.md](../planning/archive/project-rag.md)
+> See also: [project-lifecycle.md](project-lifecycle.md) | [auto-summary.md](../readme/auto-summary.md) | [llm-resource-management.md](llm-resource-management.md) | [knowledge-graph.md](knowledge-graph.md) (a system of its own, not RAG) | [planning/archive/project-rag.md](../planning/archive/project-rag.md)
 
 ---
 
-## 1. Zweck
+## 1. Purpose
 
-Documents eines Projekts sollen ohne explizite Tool-Aufrufe für RAG-Queries adressierbar sein. Konkret:
+The documents of a project should be addressable for RAG queries without explicit tool calls. Concretely:
 
-- ein **Default-RAG pro Projekt** namens `_documents`, automatisch erzeugt beim ersten `bring()`,
-- automatisches Indexing aller Documents unter `documents/**` (Pfad-Filter, Mime-Filter, User-Override),
-- Crash-sicheres inkrementelles Indexing über das gleiche Dirty-Flag/Scheduler-Muster wie der Auto-Summary,
-- manuelle Reindex/Rebuild-Aktionen über REST und Web-UI,
-- Recipe-gesteuerte AutoInject-Variante, die RAG-Treffer pro Turn in den System-Prompt patcht.
+- a **default RAG per project** named `_documents`, created automatically on the first `bring()`,
+- automatic indexing of all documents under `documents/**` (path filter, mime filter, user override),
+- crash-safe incremental indexing via the same dirty-flag/scheduler pattern as the auto summary,
+- manual reindex/rebuild actions via REST and web UI,
+- a recipe-controlled AutoInject variant that patches RAG hits into the system prompt per turn.
 
-Manuelle RAGs (mit Nicht-`_`-Prefix) bleiben unverändert — User-Tools (`rag_create`, `rag_add_text`, `rag_query`, `rag_delete`) sind weiterhin ein gleichberechtigter Pfad neben dem Default-RAG.
+Manual RAGs (with a non-`_` prefix) stay unchanged — user tools (`rag_create`, `rag_add_text`, `rag_query`, `rag_delete`) remain an equal path next to the default RAG.
 
 ---
 
-## 2. Begriffe
+## 2. Terms
 
-| Begriff | Was es ist |
+| Term | What it is |
 |---|---|
-| **RAG** | Eine Katalog-Einheit (`RagDocument`) plus die Menge ihrer Chunks (`RagChunkDocument`). Pro `(tenantId, projectId, name)` eindeutig. |
-| **Project-Default-RAG** | Das RAG mit dem reservierten Namen `_documents`. Idempotent vom `ProjectLifecycleService.bring()` angelegt, beim `close()` gelöscht. Bei `suspend()` unangetastet. |
-| **Reservierter Name** | RAG-Namen mit `_`-Prefix sind System-Eigentum (`_documents`, später ggf. weitere). `rag_create`/`rag_delete` lehnen sie ab. |
-| **Eligibility** | Filter, der entscheidet, ob ein Dokument im Project-Default-RAG landet: Pfad-Prefix `documents/` + textueller Mime-Type + `ragEnabled`-Override. |
-| **`ragDirty`** | Boolean am `DocumentDocument`. Wird vom DocumentService bei Create/Update gesetzt, wenn der Filter zutrifft; vom Indexer-Scheduler nach erfolgreichem Schreiben geclearter. Analog zum Auto-Summary-`summaryDirty`. |
-| **`ragClaimedBy`/`ragClaimedAt`** | Atomarer Claim für den Indexer (analog Summary-`claimedBy`/`claimedAt`). TTL-basierter Lock, Recovery bei Pod-Crashes. |
-| **Indexer-Tick** | `ProjectRagIndexScheduler` läuft periodisch, claimt eine Batch pro Projekt und ruft `ProjectRagIndexer.reindexDocument` pro Document. |
+| **RAG** | A catalog unit (`RagDocument`) plus the set of its chunks (`RagChunkDocument`). Unique per `(tenantId, projectId, name)`. |
+| **Project default RAG** | The RAG with the reserved name `_documents`. Created idempotently by `ProjectLifecycleService.bring()`, deleted on `close()`. Untouched on `suspend()`. |
+| **Reserved name** | RAG names with a `_` prefix are system-owned (`_documents`, later possibly more). `rag_create`/`rag_delete` reject them. |
+| **Eligibility** | A filter that decides whether a document lands in the project default RAG: path prefix `documents/` + textual mime type + `ragEnabled` override. |
+| **`ragDirty`** | A boolean on the `DocumentDocument`. Set by the DocumentService on create/update if the filter applies; cleared by the indexer scheduler after successful writing. Analogous to the auto-summary `summaryDirty`. |
+| **`ragClaimedBy`/`ragClaimedAt`** | Atomic claim for the indexer (analogous to summary `claimedBy`/`claimedAt`). TTL-based lock, recovery on pod crashes. |
+| **Indexer tick** | `ProjectRagIndexScheduler` runs periodically, claims a batch per project and calls `ProjectRagIndexer.reindexDocument` per document. |
 
 ---
 
-## 3. Datenmodell
+## 3. Data model
 
-### 3.1 `ProjectDocument` (unverändert)
+### 3.1 `ProjectDocument` (unchanged)
 
-Kein neues Feld. Das Default-RAG ist ein eigenständiges Mongo-Dokument (`RagDocument`), das den Projekt-Scope über `tenantId`+`projectId`+`name=_documents` referenziert.
+No new field. The default RAG is a standalone Mongo document (`RagDocument`) that references the project scope via `tenantId`+`projectId`+`name=_documents`.
 
-### 3.2 `DocumentDocument` — RAG-Felder
+### 3.2 `DocumentDocument` — RAG fields
 
 ```java
 // Project-RAG inclusion override. null = auto (default per filter),
@@ -55,275 +55,275 @@ boolean ragDirty;
 @Nullable Instant ragClaimedAt;
 ```
 
-Compound-Index `tenant_project_rag_claim_idx` auf `(tenantId, projectId, ragDirty, ragClaimedBy)` für effizientes Claim-Query.
+Compound index `tenant_project_rag_claim_idx` on `(tenantId, projectId, ragDirty, ragClaimedBy)` for an efficient claim query.
 
-### 3.3 `RagDocument` (unverändert)
+### 3.3 `RagDocument` (unchanged)
 
-Pinnt Embedding-Provider, -Model und -Dimension beim Erstellen. Felder sind **immutable** nach Create — Provider/Model-Wechsel ist immer „Drop + Re-Create", kein in-place Re-Embed (siehe §6.2).
+Pins embedding provider, model and dimension on creation. Fields are **immutable** after create — a provider/model change is always "drop + re-create", no in-place re-embed (see §6.2).
 
 ### 3.4 `RagChunkDocument`
 
-Felder unverändert. Bestehender `sourceRef`-Feld wird vom Project-RAG-Indexer als **Document-ID** belegt, sodass `ragService.removeBySource(ragId, docId)` ein Document aus dem RAG entfernen kann. Metadaten-Map auf den Chunks führt zwei Konventions-Keys:
+Fields unchanged. The existing `sourceRef` field is filled by the project RAG indexer with the **document ID**, so that `ragService.removeBySource(ragId, docId)` can remove a document from the RAG. The metadata map on the chunks carries two convention keys:
 
-- `kind`: `"content"` für Body-Chunks, `"summary"` für Summary-Chunks (siehe §4.3).
-- `path`: Document-Pfad als Klartext, primär für Debugging und UI-Anzeige.
+- `kind`: `"content"` for body chunks, `"summary"` for summary chunks (see §4.3).
+- `path`: document path as plain text, primarily for debugging and UI display.
 
 ---
 
-## 4. Indexing-Pipeline
+## 4. Indexing pipeline
 
 ### 4.1 Filter
 
-Ein Document landet im `_documents`-RAG genau dann, wenn alle drei Bedingungen erfüllt sind (vom `DocumentService.isRagEligible` geprüft):
+A document lands in the `_documents` RAG exactly if all three conditions are met (checked by `DocumentService.isRagEligible`):
 
-1. `path.startsWith("documents/")` — alles unter `_vance/`, `_vance/trash/`, `_chatbox/`, `_slart/` etc. wird **nicht** indexiert.
-2. `isTextual(mimeType)` — `text/*` oder einer der Code-Mime-Types aus der bestehenden `CODE_MIME_WHITELIST`.
-3. `ragEnabled != false` — der User-Override schlägt den Default; bei `ragEnabled == true` wird sogar gegen Bedingungen 1+2 inkludiert.
+1. `path.startsWith("documents/")` — everything under `_vance/`, `_vance/trash/`, `_chatbox/`, `_slart/` etc. is **not** indexed.
+2. `isTextual(mimeType)` — `text/*` or one of the code mime types from the existing `CODE_MIME_WHITELIST`.
+3. `ragEnabled != false` — the user override beats the default; with `ragEnabled == true` it is even included against conditions 1+2.
 
-Reihenfolge im Code: erst `ragEnabled`-Override (falls gesetzt), sonst Path-Prefix, dann Mime.
+Order in code: first the `ragEnabled` override (if set), otherwise path prefix, then mime.
 
-### 4.2 Dirty-Flag-Pflege
+### 4.2 Dirty flag maintenance
 
-- **`DocumentService.create`** — nach dem Persistieren wird `ragDirty=true` gesetzt, wenn der Filter zutrifft.
-- **`DocumentService.update`** — wenn Body-Inhalt, Pfad oder `ragEnabled` sich ändern, wird `ragDirty=true` gesetzt. Der Indexer prüft den Filter beim Pickup neu (Race-Schutz).
-- **`DocumentService.delete`** — synchrone Bereinigung über `ragService.removeBySource(_documents, docId)`. Kein Polling-Pfad nötig: Delete ist ein Mongo-Delete + Mongo-Delete, keine Embed-Calls.
-- **`DocumentSummaryDriver.run`** — nach erfolgreichem Summary-Write ruft `documentService.markRagDirty(docId)` damit der Summary-Chunk im nächsten Tick mitgeschrieben wird.
+- **`DocumentService.create`** — after persisting, `ragDirty=true` is set if the filter applies.
+- **`DocumentService.update`** — if body content, path or `ragEnabled` change, `ragDirty=true` is set. The indexer re-checks the filter on pickup (race protection).
+- **`DocumentService.delete`** — synchronous cleanup via `ragService.removeBySource(_documents, docId)`. No polling path needed: delete is a Mongo delete + Mongo delete, no embed calls.
+- **`DocumentSummaryDriver.run`** — after a successful summary write it calls `documentService.markRagDirty(docId)` so that the summary chunk is written along in the next tick.
 
-### 4.3 Indexer-Pipeline (pro Document)
+### 4.3 Indexer pipeline (per document)
 
 `ProjectRagIndexer.reindexDocument(DocumentDocument)`:
 
 ```
-1. Filter §4.1 erneut prüfen.
-2a. Filter sagt "nein": ragService.removeBySource(_documents, docId) + markRagClean → fertig.
-2b. Filter sagt "ja":
-    a. ragService.removeBySource(_documents, docId)       # alte Chunks weg
+1. Re-check the filter §4.1.
+2a. Filter says "no": ragService.removeBySource(_documents, docId) + markRagClean → done.
+2b. Filter says "yes":
+    a. ragService.removeBySource(_documents, docId)       # old chunks gone
     b. ragService.addText(_documents, docId, content, {kind: "content", path})
-    c. wenn rag.project.includeSummaries == true UND summary != null:
+    c. if rag.project.includeSummaries == true AND summary != null:
          ragService.addText(_documents, docId, summary, {kind: "summary", path})
     d. markRagClean(docId)
 ```
 
-Failures vom Embed-Call werden vom Scheduler-Tick gefangen → `releaseRagClaim(docId)` → TTL-basierter Recovery beim nächsten Tick.
+Failures of the embed call are caught by the scheduler tick → `releaseRagClaim(docId)` → TTL-based recovery on the next tick.
 
 ### 4.4 Scheduler (`ProjectRagIndexScheduler`)
 
-Periodisch (Default 30s, konfigurierbar via `vance.rag.indexer.interval-ms`):
+Periodic (default 30 s, configurable via `vance.rag.indexer.interval-ms`):
 
 ```
-1. Bestimme alle aktiven Projekte (`_tenant`).
-2. Pro Projekt:
-   a. rag.project.enabled cascade-setting prüfen → skip wenn false.
+1. Determine all active projects (`_tenant`).
+2. Per project:
+   a. Check the rag.project.enabled cascade setting → skip if false.
    b. claimForRagIndex(tenant, project, podId, batchSize, claimTtl).
-   c. Pro geclaimed Doc: indexer.reindexDocument(doc).
-      - Erfolg: counter "outcome=success".
+   c. Per claimed doc: indexer.reindexDocument(doc).
+      - Success: counter "outcome=success".
       - Failure: releaseRagClaim(docId) + counter "outcome=failed".
 ```
 
 Settings:
 
-| Key | Default | Wirkung |
+| Key | Default | Effect |
 |---|---|---|
-| `vance.rag.indexer.batch-size` | 10 | Max Documents pro Projekt pro Tick |
-| `vance.rag.indexer.interval-ms` | 30000 | Tick-Interval |
-| `vance.rag.indexer.initial-delay-ms` | 60000 | Verzögerung nach Pod-Boot |
-| `vance.rag.indexer.claim-ttl-minutes` | 10 | Claim-TTL |
+| `vance.rag.indexer.batch-size` | 10 | Max documents per project per tick |
+| `vance.rag.indexer.interval-ms` | 30000 | Tick interval |
+| `vance.rag.indexer.initial-delay-ms` | 60000 | Delay after pod boot |
+| `vance.rag.indexer.claim-ttl-minutes` | 10 | Claim TTL |
 
-Metriken (Micrometer-Counter): `vance.rag.indexer.runs` mit Tag `outcome ∈ {success, failed, skipped}`.
+Metrics (Micrometer counter): `vance.rag.indexer.runs` with tag `outcome ∈ {success, failed, skipped}`.
 
-### 4.5 Cascade-Settings
+### 4.5 Cascade settings
 
-| Key | Default | Wirkung |
+| Key | Default | Effect |
 |---|---|---|
-| `rag.project.enabled` | `true` | Schaltet das `_documents`-RAG für ein Projekt komplett aus. Indexer no-op, AutoInject no-op. Manuelle RAGs unbeeinflusst. |
-| `rag.project.includeSummaries` | `true` | Ob `summary`-Chunks zusätzlich zum `content`-Chunk geschrieben werden. |
-| `rag.autoInject.enabled` | `null` | Tenant/Projekt-**Default** für Recipes ohne explizite RAG-Haltung. Nimmt `ON`/`OFF`/`AUTO` **und** Legacy-`true`/`false` (siehe §5). `null`/`AUTO` = kein Zwang an diesem Scope. Schlägt **nicht** ein Recipe, das explizit `ON`/`OFF` setzt (innermost-wins). |
-| `ai.embedding.provider` | `none` | Embedding-Backend für RAG. Werte: `none` (RAG aus für den Tenant — kein Indexing, kein Embed-Call, keine WARN-Logs), `embedded` (in-process E5-small-v2, keyless, 384-dim, ~120 MB im JAR), `gemini`, `openai`. Beim **Erstellen** neuer RAGs gepinnt; existierende RAGs nutzen weiter ihr ursprüngliches Backend, solange der Tenant nicht auf `none` zurückschaltet (Kill-Switch — siehe §6.1). |
-| `ai.embedding.model` | provider-abhängig (Gemini: `gemini-embedding-001`) | Modellname. Für `embedded` wird das Feld ignoriert; für `openai` z.B. `text-embedding-3-small` oder ein Ollama-Modellname (`nomic-embed-text`) hinter `baseUrl`. |
-| `ai.embedding.apiKey` | — | PASSWORD-Setting, separat vom Chat-LLM-Credential-Namespace (`ai.provider.*.apiKey`). Wird für `embedded`/`none` ignoriert. Pflicht für `gemini`/`openai` — auch bei keyless OpenAI-Compat-Endpoints (Ollama/TEI) muss ein nicht-leerer Platzhalter stehen. |
-| `ai.embedding.baseUrl` | — | Nur vom `openai`-Provider gelesen. Leer = `https://api.openai.com`. Routet OpenAI-kompatible Endpoints: Ollama (`http://localhost:11434/v1`), TEI im Cluster, vLLM, OpenRouter, Cortecs. |
+| `rag.project.enabled` | `true` | Switches the `_documents` RAG off completely for a project. Indexer no-op, AutoInject no-op. Manual RAGs unaffected. |
+| `rag.project.includeSummaries` | `true` | Whether `summary` chunks are written in addition to the `content` chunk. |
+| `rag.autoInject.enabled` | `null` | Tenant/project **default** for recipes without an explicit RAG stance. Takes `ON`/`OFF`/`AUTO` **and** legacy `true`/`false` (see §5). `null`/`AUTO` = no constraint at this scope. Does **not** beat a recipe that explicitly sets `ON`/`OFF` (innermost wins). |
+| `ai.embedding.provider` | `none` | Embedding backend for RAG. Values: `none` (RAG off for the tenant — no indexing, no embed call, no WARN logs), `embedded` (in-process E5-small-v2, keyless, 384-dim, ~120 MB in the JAR), `gemini`, `openai`. Pinned on **creating** new RAGs; existing RAGs keep using their original backend as long as the tenant does not switch back to `none` (kill switch — see §6.1). |
+| `ai.embedding.model` | provider-dependent (Gemini: `gemini-embedding-001`) | Model name. For `embedded` the field is ignored; for `openai` e.g. `text-embedding-3-small` or an Ollama model name (`nomic-embed-text`) behind `baseUrl`. |
+| `ai.embedding.apiKey` | — | PASSWORD setting, separate from the chat LLM credential namespace (`ai.provider.*.apiKey`). Ignored for `embedded`/`none`. Mandatory for `gemini`/`openai` — even with keyless OpenAI-compat endpoints (Ollama/TEI) a non-empty placeholder must be present. |
+| `ai.embedding.baseUrl` | — | Read only by the `openai` provider. Empty = `https://api.openai.com`. Routes OpenAI-compatible endpoints: Ollama (`http://localhost:11434/v1`), TEI in the cluster, vLLM, OpenRouter, Cortecs. |
 
 ---
 
-## 5. AutoInject — RAG-Treffer im System-Prompt
+## 5. AutoInject — RAG hits in the system prompt
 
-**Status:** implementiert für **Arthur** (Reactive-Chat-Engine). Andere Engines (Ford, Marvin, Vogon, Eddie, Jeltz) sind noch nicht angeschlossen — der Service `RagAutoInjectService` ist generisch und kann per `ObjectProvider`-Injection an jede Engine angedockt werden, die einen dynamischen System-Block hinzufügen kann.
+**Status:** implemented for **Arthur** (reactive chat engine). Other engines (Ford, Marvin, Vogon, Eddie, Jeltz) are not yet connected — the service `RagAutoInjectService` is generic and can be docked to any engine that can add a dynamic system block via `ObjectProvider` injection.
 
-Variante C — Pre-Turn-Hybrid mit Threshold:
+Variant C — pre-turn hybrid with threshold:
 
 ```
-1. Pre-Turn-Hook (in der Engine, nach dem Memory-Block) löst die
-   Enablement per innermost-wins auf (erste entscheidende Ebene gewinnt):
-     a. Recipe-Param rag.autoInject == ON/OFF → gewinnt (Recipe-Identität).
-     b. sonst Cascade-Setting rag.autoInject.enabled (Tenant/Projekt),
-        ON/OFF (auch true/false) → gewinnt.
-     c. AUTO / nicht gesetzt überall → harter Default OFF.
-   Off → skip, kein RAG-Block.
-2. Letzte User-Message des Turns aus dem Inbox extrahieren.
-   (Bei mehreren UserChatInput-Einträgen: Konkatenation.)
-3. ragService.query(_documents, userMessage, topK) — der RagService
-   macht den Embed-Call intern mit dem gepinnten Modell des RAGs.
-4. Hits mit score < rag.minScore aussortieren.
-5. Bei ≥1 Hit: dynamische SystemMessage (Markdown-Block <rag-context>)
-   wird unter dem Memory-Block hinzugefügt:
+1. The pre-turn hook (in the engine, after the memory block) resolves the
+   enablement per innermost-wins (the first deciding level wins):
+     a. Recipe param rag.autoInject == ON/OFF → wins (recipe identity).
+     b. otherwise cascade setting rag.autoInject.enabled (tenant/project),
+        ON/OFF (also true/false) → wins.
+     c. AUTO / not set everywhere → hard default OFF.
+   Off → skip, no RAG block.
+2. Extract the last user message of the turn from the inbox.
+   (With several UserChatInput entries: concatenation.)
+3. ragService.query(_documents, userMessage, topK) — the RagService
+   does the embed call internally with the pinned model of the RAG.
+4. Sort out hits with score < rag.minScore.
+5. With ≥1 hit: a dynamic SystemMessage (markdown block <rag-context>)
+   is added below the memory block:
 
      <rag-context>
      Top relevant excerpts from the project's documents. Cite the
      source path when you use these.
 
      - documents/notes/topic.md (score 0.81)
-       Vancetope ist ein Think-Tool, kein Produktivitäts-Tool. …
+       Vancetope is a think tool, not a productivity tool. …
      - documents/architecture.md [summary] (score 0.72)
-       Multi-Pod-Cluster mit Mongo-zentriertem State. …
+       Multi-pod cluster with Mongo-centered state. …
 
      </rag-context>
 
-6. Tool-Surface: rag_query bleibt unverändert in der Tool-Whitelist
-   (kein gesonderter expose-Mechanismus in v1 — das Tool ist Recipe-
-   getrieben über das normale allowedTools-Schema).
+6. Tool surface: rag_query stays unchanged in the tool whitelist
+   (no separate expose mechanism in v1 — the tool is recipe-
+   driven via the normal allowedTools schema).
 ```
 
-Recipe-Params (auf `process.engineParams`):
+Recipe params (on `process.engineParams`):
 
 ```yaml
 rag:
-  autoInject: AUTO     # ON | OFF | AUTO (default AUTO → harter Floor OFF)
-  minScore: 0.65       # Threshold, modellabhängig
+  autoInject: AUTO     # ON | OFF | AUTO (default AUTO → hard floor OFF)
+  minScore: 0.65       # threshold, model-dependent
   topK: 5
 ```
 
-**Drei-Werte-Vokabular (`ON`/`OFF`/`AUTO`) auf Recipe-Param *und* Setting `rag.autoInject.enabled`.** Legacy-Booleans werden gemappt (`true`→`ON`, `false`→`OFF`) — der Setting-Key bleibt `.enabled`, kein neuer Key. Achtung YAML: bare `ON`/`OFF` werden von SnakeYAML zu Booleans kollabiert — für den Enum-Wert im Recipe **quoten** (`"OFF"`) oder `AUTO`/`false` schreiben.
+**Three-value vocabulary (`ON`/`OFF`/`AUTO`) on the recipe param *and* the setting `rag.autoInject.enabled`.** Legacy booleans are mapped (`true`→`ON`, `false`→`OFF`) — the setting key stays `.enabled`, no new key. Note YAML: bare `ON`/`OFF` are collapsed to booleans by SnakeYAML — **quote** the enum value in the recipe (`"OFF"`) or write `AUTO`/`false`.
 
-Warum drei Werte statt nur die Präzedenz auf einem Boolean zu drehen: ein Boolean kann „Recipe sagt explizit OFF" (→ Setting schlagen) nicht von „Recipe sagt nichts" (→ Setting entscheiden) unterscheiden — beides wäre `false`. Erst der dritte Wert `AUTO` (= Default) macht „deferrn" ausdrückbar.
+Why three values instead of just turning the precedence on a boolean: a boolean cannot distinguish "recipe says explicitly OFF" (→ beat the setting) from "recipe says nothing" (→ the setting decides) — both would be `false`. Only the third value `AUTO` (= default) makes "defer" expressible.
 
-Präzedenz **innermost-wins** (konsistent mit allen anderen Vancetope-Cascades):
+Precedence **innermost wins** (consistent with all other Vancetope cascades):
 
-- **Recipe `ON`/`OFF` gewinnt** über das Setting — die RAG-Haltung ist Teil der Recipe-Identität. Ein `discuss`-artiges Recipe pinnt `OFF` und kann von keinem Projekt zwangs-aktiviert werden.
-- Recipe `AUTO`/absent → Cascade-Setting `rag.autoInject.enabled` entscheidet: `ON`/`OFF` gewinnt, `AUTO`/absent deferrt weiter.
-- `AUTO`/absent auf allen Ebenen → harter Default `OFF`.
+- **Recipe `ON`/`OFF` wins** over the setting — the RAG stance is part of the recipe identity. A `discuss`-like recipe pins `OFF` and cannot be force-activated by any project.
+- Recipe `AUTO`/absent → the cascade setting `rag.autoInject.enabled` decides: `ON`/`OFF` wins, `AUTO`/absent defers further.
+- `AUTO`/absent on all levels → hard default `OFF`.
 
-`AUTO` heißt „kein Zwang an diesem Scope": an einem Scope gesetzt, überschattet es ein äußeres `ON`/`OFF` zurück auf den Default. Ein absoluter Operator-Kill-Switch (Setting schlägt auch Recipe-`ON`) existiert bewusst **nicht** — das widerspräche innermost-wins; falls je nötig, käme ein expliziter `rag.autoInject.force` dazu (YAGNI).
+`AUTO` means "no constraint at this scope": set at a scope, it shadows an outer `ON`/`OFF` back to the default. An absolute operator kill switch (setting beats even recipe `ON`) deliberately does **not** exist — that would contradict innermost-wins; if ever needed, an explicit `rag.autoInject.force` would be added (YAGNI).
 
-Failure-Modes:
+Failure modes:
 
-- Kein `_documents`-RAG vorhanden (z.B. Embed-Provider nicht konfiguriert) → silent skip.
-- Embed/Query-Call schlägt fehl → warn-log, silent skip (kein RAG-Block, Turn läuft normal weiter).
-- Inbox enthält keinen User-Text (z.B. reiner Wakeup-Turn) → silent skip.
+- No `_documents` RAG present (e.g. embed provider not configured) → silent skip.
+- The embed/query call fails → warn log, silent skip (no RAG block, the turn continues normally).
+- The inbox contains no user text (e.g. a pure wakeup turn) → silent skip.
 
-Render-Stil ist **statisch in `RagAutoInjectService.composeBlock` festgelegt**, nicht Pebble-templated. Wenn ein Recipe einen anderen Stil will, ist das ein Folge-Refactor (separate `rag.template`-Param oder Pebble-Var).
+The render style is **fixed statically in `RagAutoInjectService.composeBlock`**, not Pebble-templated. If a recipe wants a different style, that is a follow-up refactor (a separate `rag.template` param or Pebble var).
 
 ---
 
-## 6. Lifecycle-Integration
+## 6. Lifecycle integration
 
-### 6.1 Projekt-Lifecycle
+### 6.1 Project lifecycle
 
-| Hook | Aktion | Toleranz |
+| Hook | Action | Tolerance |
 |---|---|---|
-| `ProjectLifecycleService.bring()` (nach `workspaceService.init`) | `ProjectRagService.ensureDefaultRag(tenant, project)` | Tenant mit `ai.embedding.provider=none` ⇒ silent skip (Optional empty, kein WARN, kein RAG-Doc angelegt). Sonst best-effort: Embedding-Provider-Misconfig wirft nicht, sondern warn-log. Projekt erreicht in beiden Fällen RUNNING. |
-| `ProjectLifecycleService.suspend()` | keine RAG-Aktion | — |
-| `ProjectLifecycleService.close()` (nach `workspaceService.dispose`) | `ProjectRagService.disposeDefaultRag(tenant, project)` | Best-effort: warn-log bei Fehler. |
+| `ProjectLifecycleService.bring()` (after `workspaceService.init`) | `ProjectRagService.ensureDefaultRag(tenant, project)` | Tenant with `ai.embedding.provider=none` ⇒ silent skip (Optional empty, no WARN, no RAG doc created). Otherwise best-effort: an embedding provider misconfig does not throw, but warn-logs. The project reaches RUNNING in both cases. |
+| `ProjectLifecycleService.suspend()` | no RAG action | — |
+| `ProjectLifecycleService.close()` (after `workspaceService.dispose`) | `ProjectRagService.disposeDefaultRag(tenant, project)` | Best-effort: warn log on error. |
 
-**Tenant-Kill-Switch.** `ai.embedding.provider=none` wirkt nicht nur beim Anlegen, sondern auch laufend gegen Altbestand. `ProjectRagIndexScheduler` prüft pro Tick + pro Tenant `RagService.isEmbeddingEnabled(tenantId)` und überspringt den Claim-Pfad komplett (Counter `vance.rag.indexer.runs{outcome=tenant_disabled}`). `RagService.modelFor(rag)` wirft eine klare Exception, wenn jemand trotzdem direkt einen Embed-/Query-Aufruf gegen einen alten RAG macht — so kann ein Tenant nicht aus Versehen weiter Embed-Calls absetzen, nachdem er RAG offiziell deaktiviert hat.
+**Tenant kill switch.** `ai.embedding.provider=none` acts not only on creation, but also continuously against legacy stock. `ProjectRagIndexScheduler` checks per tick + per tenant `RagService.isEmbeddingEnabled(tenantId)` and skips the claim path completely (counter `vance.rag.indexer.runs{outcome=tenant_disabled}`). `RagService.modelFor(rag)` throws a clear exception if someone nevertheless makes an embed/query call directly against an old RAG — so that a tenant cannot accidentally keep issuing embed calls after it has officially deactivated RAG.
 
-`suspend` lässt das RAG bewusst liegen — der Index-Speicher ist günstig in Mongo, Resume nutzt ihn sofort.
+`suspend` deliberately leaves the RAG in place — the index storage is cheap in Mongo, resume uses it immediately.
 
-### 6.2 Provider-Wechsel = Drop + Re-Create
+### 6.2 Provider change = drop + re-create
 
-`RagDocument.embeddingProvider`/`-Model`/`-Dimension` sind **immutable nach Create**. Ein Wechsel von z.B. `gemini:text-embedding-004` auf `openai:text-embedding-3-small` läuft immer als:
+`RagDocument.embeddingProvider`/`-Model`/`-Dimension` are **immutable after create**. A switch from e.g. `gemini:text-embedding-004` to `openai:text-embedding-3-small` always runs as:
 
-1. `rag.reindex(rebuild=true)` (REST/UI-Button oder Service-Aufruf).
-2. Server: `disposeDefaultRag` → `ensureDefaultRag` mit aktuellem Setting → `markAllForReindex`.
-3. Scheduler indexiert alle eligible Docs neu in das frische RAG.
+1. `rag.reindex(rebuild=true)` (REST/UI button or service call).
+2. Server: `disposeDefaultRag` → `ensureDefaultRag` with the current setting → `markAllForReindex`.
+3. The scheduler re-indexes all eligible docs into the fresh RAG.
 
-Begründung: Embeddings sind nicht modell-portabel. Vektor-Räume verschiedener Modelle sind geometrisch nicht vergleichbar; ein gemischter Index wäre Müll. Drop + Re-Create ist die einzige saubere Migration.
+Rationale: embeddings are not model-portable. Vector spaces of different models are geometrically not comparable; a mixed index would be garbage. Drop + re-create is the only clean migration.
 
 ---
 
-## 7. REST-Surface
+## 7. REST surface
 
-Unter `/brain/{tenant}/projects/{project}/rag`, JWT-protected, Permission `WRITE` auf der Project-Resource (gleicher Gate für Status-Read und Reindex):
+Under `/brain/{tenant}/projects/{project}/rag`, JWT-protected, permission `WRITE` on the project resource (the same gate for status read and reindex):
 
-| Methode | Pfad | Beschreibung |
+| Method | Path | Description |
 |---|---|---|
-| `POST` | `/reindex?rebuild={bool}` | `rebuild=false` queued alle Docs zum Re-Index. `rebuild=true` droppt erst und legt mit aktuellen Settings neu an. Returns `{rebuild, documentsQueued}`. |
-| `GET` | `/status` | Read-only Snapshot: `{exists, ragId, embeddingProvider, embeddingModel, chunkCount, createdAt}` für die Web-UI. |
+| `POST` | `/reindex?rebuild={bool}` | `rebuild=false` queues all docs for re-index. `rebuild=true` drops first and creates anew with current settings. Returns `{rebuild, documentsQueued}`. |
+| `GET` | `/status` | Read-only snapshot: `{exists, ragId, embeddingProvider, embeddingModel, chunkCount, createdAt}` for the web UI. |
 
-Manuelle RAGs werden weiterhin über die `rag_*`-Tools auf der WebSocket-Tool-Surface verwaltet — kein REST-Surface dafür v1.
+Manual RAGs continue to be managed via the `rag_*` tools on the WebSocket tool surface — no REST surface for that in v1.
 
 ---
 
-## 8. Web-UI
+## 8. Web UI
 
-### 8.1 Documents-Editor — `ragEnabled`-Tristate
+### 8.1 Documents editor — `ragEnabled` tri-state
 
-Im Document-Detail neben dem `autoSummary`-Block ein Radio-Tristate „Project RAG":
+In the document detail next to the `autoSummary` block a radio tri-state "Project RAG":
 
-- **Auto** — folgt Filter §4.1 (default).
+- **Auto** — follows filter §4.1 (default).
 - **Always index** — `ragEnabled=true`.
 - **Never index** — `ragEnabled=false`.
 
-Wire-Format: `DocumentUpdateRequest.ragEnabled: "auto" | "on" | "off"`. Server parsed in Boolean|null und ruft `documentService.setRagEnabledOverride(docId, value)`. Setzt `ragDirty=true` damit der Indexer den nächsten Tick die Chunks anpasst.
+Wire format: `DocumentUpdateRequest.ragEnabled: "auto" | "on" | "off"`. The server parses into Boolean|null and calls `documentService.setRagEnabledOverride(docId, value)`. Sets `ragDirty=true` so that the indexer adjusts the chunks on the next tick.
 
-### 8.2 Insights-Editor — RAG-Tab
+### 8.2 Insights editor — RAG tab
 
-Eigene Top-Tab „RAG" im Insights-Editor (neben Sessions, Recipes, …). Inhalt:
+A top tab of its own "RAG" in the Insights editor (next to sessions, recipes, …). Content:
 
-- Status-Card: `_documents` RAG vorhanden? Provider/Model, Chunk-Anzahl, Created-At.
-- Action-Card mit drei Buttons:
-  - **Reindex** — `POST .../rag/reindex?rebuild=false`, inkrementeller Neuaufbau mit gepinntem Modell.
-  - **Rebuild with current embedding model** — `POST .../rag/reindex?rebuild=true`, Bestätigungsdialog. Drop + Re-Create + Bulk-Dirty-Set.
-  - **Refresh** — neuer GET-Status-Call.
+- Status card: `_documents` RAG present? Provider/model, chunk count, created-at.
+- Action card with three buttons:
+  - **Reindex** — `POST .../rag/reindex?rebuild=false`, incremental rebuild with the pinned model.
+  - **Rebuild with current embedding model** — `POST .../rag/reindex?rebuild=true`, confirmation dialog. Drop + re-create + bulk dirty set.
+  - **Refresh** — a new GET status call.
 
-Manuelle RAGs werden in der UI v1 **nicht** verwaltet — sie tauchen nur als Side-Effect von Tool-Calls auf und sind über Tooling sichtbar.
+Manual RAGs are **not** managed in the UI in v1 — they appear only as a side effect of tool calls and are visible via tooling.
 
 ---
 
-## 9. Manuelle RAGs (User-Tools)
+## 9. Manual RAGs (user tools)
 
-Weiterhin verfügbar, unverändert in v1:
+Still available, unchanged in v1:
 
-- `rag_create(name, title?, description?, chunkSize?, chunkOverlap?)` — lehnt Reserved-Names mit `_`-Prefix ab.
+- `rag_create(name, title?, description?, chunkSize?, chunkOverlap?)` — rejects reserved names with a `_` prefix.
 - `rag_add_text(ragId, sourceRef?, text, metadata?)`
-- `rag_add_document(ragId, documentId)` und `rag_add_path(ragId, pathPrefix)` — User-getriggerter Bulk-Import einzelner Docs.
-- `rag_query(ragId, query, topK)` — manuelles Querying.
-- `rag_delete(ragId)` — lehnt Reserved-Names ab.
-- `rag_list(projectId)` — listet alle RAGs (Default + manuell) eines Projekts.
+- `rag_add_document(ragId, documentId)` and `rag_add_path(ragId, pathPrefix)` — user-triggered bulk import of individual docs.
+- `rag_query(ragId, query, topK)` — manual querying.
+- `rag_delete(ragId)` — rejects reserved names.
+- `rag_list(projectId)` — lists all RAGs (default + manual) of a project.
 
-User-Tools dürfen das `_documents`-RAG **lesen** (`rag_query`, `rag_list`), aber **nicht löschen oder umbennen**. Schreibend (`rag_add_*`) auf das Default-RAG ist erlaubt, kommt der nächste Indexer-Tick aber durch und überschreibt manuell hinzugefügte Chunks für dieselbe `sourceRef` — sinnvoll nur als Quick-Test, nicht als Produktions-Pattern.
+User tools may **read** the `_documents` RAG (`rag_query`, `rag_list`), but **not delete or rename** it. Writing (`rag_add_*`) to the default RAG is allowed, but the next indexer tick comes through and overwrites manually added chunks for the same `sourceRef` — sensible only as a quick test, not as a production pattern.
 
 ---
 
-## 10. Failure-Modes
+## 10. Failure modes
 
-| Szenario | Verhalten |
+| Scenario | Behavior |
 |---|---|
-| Embedding-Provider nicht konfiguriert | `ensureDefaultRag` warn-log, Lifecycle erreicht trotzdem RUNNING. `findDefaultRag` returns empty bis zur Korrektur. Indexer-Tick skipped Projekte ohne RAG implizit (Indexer ruft `ensureDefaultRag` selbst und scheitert dort). |
-| Embed-Call schlägt fehl (Network, Rate-Limit) | Indexer warn-log, `releaseRagClaim`, TTL-Verfall → nächster Tick versucht erneut. Self-healing. |
-| Bulk-Import via Kit / Restore | Setzt `ragDirty=true` auf alle eligible Docs. Indexer arbeitet die Queue mit `batchSize` ab — kein Embed-Storm. |
-| Prozess-Crash zwischen Claim und Write | Claim-TTL verfällt, derselbe Prozess claimt nach Reboot erneut. |
-| `_documents`-RAG manuell gelöscht (Mongo-Direktzugriff) | Beim nächsten `bring()` oder Reindex re-erzeugt, leer. Existierende Docs sind `ragDirty=false` und werden erst beim nächsten Touch gepickt — daher: nach einem solchen Reset einmal `rag.reindex(rebuild=false)` rufen (Bulk-Dirty-Set über alle ACTIVE Docs). |
-| Race „Doc-Update + Claim parallel" | Update setzt `ragDirty=true` erneut. Claim hält den TTL-Lock. Wenn Indexer fertig wird, sieht er die zweite Dirty-Markierung und der Doc wird im nächsten Tick erneut eingesammelt. Doppelarbeit, aber konsistent. |
+| Embedding provider not configured | `ensureDefaultRag` warn log, the lifecycle reaches RUNNING anyway. `findDefaultRag` returns empty until corrected. The indexer tick implicitly skips projects without a RAG (the indexer calls `ensureDefaultRag` itself and fails there). |
+| Embed call fails (network, rate limit) | The indexer warn-logs, `releaseRagClaim`, TTL expiry → the next tick tries again. Self-healing. |
+| Bulk import via kit / restore | Sets `ragDirty=true` on all eligible docs. The indexer works the queue off with `batchSize` — no embed storm. |
+| Process crash between claim and write | The claim TTL expires, the same process claims again after reboot. |
+| `_documents` RAG deleted manually (Mongo direct access) | Re-created empty on the next `bring()` or reindex. Existing docs are `ragDirty=false` and are picked only on the next touch — therefore: after such a reset call `rag.reindex(rebuild=false)` once (bulk dirty set over all ACTIVE docs). |
+| Race "doc update + claim in parallel" | The update sets `ragDirty=true` again. The claim holds the TTL lock. When the indexer finishes, it sees the second dirty marking and the doc is collected again on the next tick. Duplicate work, but consistent. |
 
 ---
 
-## 11. Was diese Spec NICHT regelt
+## 11. What this spec does NOT regulate
 
-- **Federated-Query** über mehrere RAGs in einem Aufruf. Wer das will, ruft `rag_query` pro RAG.
-- **Token-basiertes Chunking.** Char-basiert wie heute. Token-Chunking wenn LLM-Context-Boundaries knapp werden.
-- **Background-Reindex für sehr große Projekte.** v1 macht `rag.reindex` synchron (markAllForReindex), der Web-UI-Button blockt kurz. Bei >1000 Documents ggf. Folge-PR mit `GET /rag/reindex/status`.
-- **JSON-Export ins `_vance/...`-Document-Layer.** Mongo ist die Source-of-Truth, kein Doppel-Storage.
-- **In-place Re-Embed** bei Provider-Wechsel. Immer „Drop + Re-Create" (§6.2).
-- **Cross-Project-Search.** Ein RAG-Query liegt im Projekt-Scope; tenant-weite Suche ist nicht v1.
-- **AutoInject Variante A oder B** (Pre-Turn ohne Threshold / Tool-only). Plan ist Variante C (Hybrid mit Threshold).
+- **Federated query** over several RAGs in one call. Whoever wants that calls `rag_query` per RAG.
+- **Token-based chunking.** Char-based as today. Token chunking when LLM context boundaries get tight.
+- **Background reindex for very large projects.** v1 does `rag.reindex` synchronously (markAllForReindex), the web UI button blocks briefly. With >1000 documents possibly a follow-up PR with `GET /rag/reindex/status`.
+- **JSON export into the `_vance/...` document layer.** Mongo is the source of truth, no double storage.
+- **In-place re-embed** on a provider change. Always "drop + re-create" (§6.2).
+- **Cross-project search.** A RAG query lies in project scope; tenant-wide search is not v1.
+- **AutoInject variant A or B** (pre-turn without threshold / tool-only). The plan is variant C (hybrid with threshold).
 
 ---
 
-## 12. Bezug zu anderen Specs
+## 12. Relation to other specs
 
-- [project-lifecycle.md §5.1, §5.3](project-lifecycle.md) — `bring()`/`close()` als RAG-Lifecycle-Anker.
-- [auto-summary.md (readme)](../readme/auto-summary.md) — identisches Dirty-Flag/Claim-Pattern; Summary-Driver bumped `ragDirty` damit Summary-Chunks landen.
-- [llm-resource-management.md §3a](llm-resource-management.md) — Cascade-Resolution für `ai.embedding.*`-Settings.
-- [knowledge-graph.md](knowledge-graph.md) — eigenständiges System (Relations + Insights), nicht RAG. Beide können parallel pro Projekt existieren.
-- [recipes.md](recipes.md) — `params.rag.*` als Recipe-Surface für AutoInject (Phase 5).
-- [planning/archive/project-rag.md](../planning/archive/project-rag.md) — Implementierungs-Plan + Phasen + Trade-offs.
+- [project-lifecycle.md §5.1, §5.3](project-lifecycle.md) — `bring()`/`close()` as the RAG lifecycle anchor.
+- [auto-summary.md (readme)](../readme/auto-summary.md) — identical dirty flag/claim pattern; the summary driver bumps `ragDirty` so that summary chunks land.
+- [llm-resource-management.md §3a](llm-resource-management.md) — cascade resolution for `ai.embedding.*` settings.
+- [knowledge-graph.md](knowledge-graph.md) — a system of its own (relations + insights), not RAG. Both can exist in parallel per project.
+- [recipes.md](recipes.md) — `params.rag.*` as the recipe surface for AutoInject (phase 5).
+- [planning/archive/project-rag.md](../planning/archive/project-rag.md) — implementation plan + phases + trade-offs.
