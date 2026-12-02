@@ -231,6 +231,7 @@ async function onApply(): Promise<void> {
         v-if="descriptor.inputs && descriptor.inputs.length > 0"
         v-model="inputs"
         :inputs="descriptor.inputs"
+        :keep-secrets="applied !== null"
       />
       <p v-else class="text-sm text-(--v-label-secondary)">{{ t('toolTemplates.noInputs') }}</p>
 

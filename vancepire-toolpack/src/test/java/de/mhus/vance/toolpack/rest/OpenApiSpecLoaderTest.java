@@ -124,6 +124,25 @@ class OpenApiSpecLoaderTest {
     }
 
     @Test
+    void pathParameter_keepsItsName_whenAQueryParameterWouldTakeIt() {
+        OpenApiOperation op = OpenApiSpecLoader.parseInline("""
+                        openapi: 3.0.1
+                        info: { title: t, version: "1" }
+                        paths:
+                          /items/{id}:
+                            get:
+                              operationId: getItem
+                              parameters:
+                                - { name: $id, in: query, schema: { type: string } }
+                                - { name: id, in: path, required: true, schema: { type: string } }
+                              responses: { "200": { description: ok } }
+                        """).get(0);
+
+        assertThat(op.pathParamNames()).containsExactly("id");
+        assertThat(op.queryParamNames()).isEmpty();
+    }
+
+    @Test
     void mergedParamsSchema_isObjectShaped() {
         List<OpenApiOperation> ops = OpenApiSpecLoader.parseInline(PETSTORE_INLINE);
 

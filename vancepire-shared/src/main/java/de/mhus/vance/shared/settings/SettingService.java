@@ -791,6 +791,20 @@ public class SettingService {
             String key,
             @Nullable String plaintext,
             SettingType type) {
+        requireAgentSecretWritable(tenantId, referenceType, referenceId, key);
+        // Every guard has run above — agentKeyPolicy (W3), VancetopePolicy and
+        // the W1 PASSWORD-overwrite guard — so the write goes straight to the
+        // encrypting write instead of re-running the policy in set().
+        return writeEncrypted(tenantId, referenceType, referenceId, key, plaintext, type);
+    }
+
+    /**
+     * The guards of {@link #setAgentSecret} on their own, for a caller that has to know <em>before</em> it
+     * changes anything else whether the write will be accepted.
+     *
+     * @throws SecretAccessDeniedException on a W1 or W3 violation
+     */
+    public void requireAgentSecretWritable(String tenantId, String referenceType, String referenceId, String key) {
         agentKeyPolicy.requireAgentWritable(key);
         // The vancetope.* namespace and the tenant/project deny lists bind an
         // agent at least as much as any other caller of set().
@@ -820,10 +834,6 @@ public class SettingService {
                             + "Resolution: a human has to change this setting through the settings editor "
                             + "or the admin REST endpoint.");
         }
-        // Every guard has run above — agentKeyPolicy (W3), VancetopePolicy and
-        // the W1 PASSWORD-overwrite guard — so the write goes straight to the
-        // encrypting write instead of re-running the policy in set().
-        return writeEncrypted(tenantId, referenceType, referenceId, key, plaintext, type);
     }
 
     private SettingDocument writeEncrypted(

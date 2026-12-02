@@ -575,8 +575,6 @@ export default {
   },
 
   login: {
-    license: 'Open source under the GNU AGPLv3',
-    sourceCode: 'Source code',
     autoLoginNotice: 'You have been signed in',
     invalidCredentials: 'Invalid credentials.',
     loginFailedWithStatus: 'Login failed with status {status}.',
@@ -2809,7 +2807,7 @@ export default {
     loading: 'Loading…',
     searchPlaceholder: 'Search templates…',
     apply: 'Apply',
-    previouslyApplied: 'Previously applied on {at} by {by}. Form pre-filled — adjust and re-apply to update. Password fields stay blank for security.',
+    previouslyApplied: 'Previously applied on {at} by {by}. Form pre-filled — adjust and re-apply to update. Stored passwords are not shown.',
     noInputs: 'This template has no inputs — apply to install it.',
     empty: {
       body: 'No templates available — the catalog lives at _tenant/config/tool-templates.yaml.',
@@ -3980,6 +3978,8 @@ export default {
   },
   templateInput: {
     settingHelp: 'Stored encrypted in the settings.',
+    keepSecretHelp:
+      'Leave empty to keep the stored value. Enter it again when you change an address or ID above.',
   },
   workspace: {
     loadingFile: 'Loading file…',

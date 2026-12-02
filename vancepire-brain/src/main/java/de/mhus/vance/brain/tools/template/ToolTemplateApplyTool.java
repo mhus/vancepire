@@ -165,9 +165,13 @@ public class ToolTemplateApplyTool implements Tool {
             Map<String, Object> stats = new LinkedHashMap<>();
             stats.put("documentsAdded", sizeOf(result.installer().getDocumentsAdded()));
             stats.put("documentsUpdated", sizeOf(result.installer().getDocumentsUpdated()));
+            stats.put("documentsRemoved", sizeOf(result.installer().getDocumentsRemoved()));
             stats.put("settingsAdded", sizeOf(result.installer().getSettingsAdded()));
             stats.put("settingsUpdated", sizeOf(result.installer().getSettingsUpdated()));
             out.put("installer", stats);
+            if (!result.installer().getWarnings().isEmpty()) {
+                out.put("warnings", result.installer().getWarnings());
+            }
         }
         if (result.postInstall() != null) {
             Map<String, Object> pi = new LinkedHashMap<>();

@@ -4,14 +4,17 @@ import de.mhus.vance.api.kit.KitImportMode;
 import de.mhus.vance.api.kit.KitInheritDto;
 import de.mhus.vance.api.kit.KitOperationResultDto;
 import de.mhus.vance.api.settings.SettingType;
+import de.mhus.vance.shared.document.DocumentDocument;
 import de.mhus.vance.shared.document.DocumentService;
 import de.mhus.vance.shared.home.HomeBootstrapService;
 import de.mhus.vance.shared.kit.KitException;
+import de.mhus.vance.shared.kit.KitHash;
 import de.mhus.vance.shared.kit.KitTree;
 import de.mhus.vance.shared.settings.AgentSettingKeyPolicy;
 import de.mhus.vance.shared.settings.SettingService;
 import de.mhus.vance.shared.settings.SettingWriteOrigin;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,8 +22,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -37,12 +42,16 @@ import org.yaml.snakeyaml.Yaml;
  *
  * <ol>
  *   <li>Read {@code template.yaml}, validate the supplied input values
- *       against the schema (required, type, choices). Reject unknowns.</li>
+ *       against the schema (required, type, choices). Reject unknowns. A
+ *       human re-apply may leave a stored secret empty to keep it (see
+ *       {@link #keptSecrets}).</li>
  *   <li>Rewrite every file under {@code documents/} on disk to replace
  *       {@code &#123;&#123;var:fieldName&#125;&#125;} with the supplied value —
  *       except for inputs whose {@code target.kind == setting}.</li>
  *   <li>Hand the (now-substituted) build tree to {@link KitInstaller}
  *       for the normal apply.</li>
+ *   <li>Delete the documents the previous apply installed for features that
+ *       are no longer selected (see {@link #withdrawnDocuments}).</li>
  *   <li>After KitInstaller persists documents, write the
  *       {@code target=setting} inputs via {@link SettingService}
  *       (PASSWORD-typed inputs are stored encrypted).</li>
@@ -113,7 +122,10 @@ public class TemplateApplier {
             throw new KitException("failed to read " + templatePath, e);
         }
 
-        Map<String, String> sanitised = validateInputs(descriptor, inputs);
+        PreviousApply previous = previousApply(tenantId, projectId, descriptor.name());
+        Map<String, String> effective = withPreviousSelections(descriptor, inputs, previous);
+        Set<String> keptSecrets = keptSecrets(tenantId, projectId, descriptor, source, effective, previous, origin);
+        Map<String, String> sanitised = validateInputs(descriptor, effective, keptSecrets);
 
         // Partition inputs by target.
         Map<String, TemplateInput> byName = new LinkedHashMap<>();
@@ -146,6 +158,12 @@ public class TemplateApplier {
         // Substitute placeholders in every document on disk.
         substituteBuildTree(buildRoot, docVars);
 
+        // Every setting this apply will write is checked before the first document changes: a refused secret
+        // must not leave rewritten documents behind that now point the stored one somewhere else.
+        for (SettingTarget st : settingWrites.values()) {
+            requireSettingWritable(tenantId, projectId, st, origin);
+        }
+
         // Delegate the rest to KitInstaller — same code path as a regular
         // one-way kit (APPLY mode, no manifest, no vault).
         KitOperationResultDto installerResult = installer.apply(
@@ -161,6 +179,11 @@ public class TemplateApplier {
                 origin,
                 actor);
 
+        // A re-apply with fewer features takes their documents along — otherwise their tools stay behind
+        // while the derived permissions no longer cover them. Reads the applied state of the previous run,
+        // so it has to happen before that is overwritten.
+        removeWithdrawnDocuments(tenantId, projectId, descriptor, sanitised, byName, previous, installerResult);
+
         // Persist setting-targeted inputs after the documents land —
         // settings reference templates that may live in those documents
         // (e.g. cascade lookups expect the project doc tree to exist).
@@ -174,6 +197,7 @@ public class TemplateApplier {
         writeAppliedState(
                 tenantId,
                 projectId,
+                source,
                 descriptor,
                 sanitised,
                 byName,
@@ -204,7 +228,8 @@ public class TemplateApplier {
      * booleans normalised to "true"/"false", unknown keys dropped with
      * a warning).
      */
-    private static Map<String, String> validateInputs(TemplateDescriptor descriptor, Map<String, String> inputs) {
+    private static Map<String, String> validateInputs(
+            TemplateDescriptor descriptor, Map<String, String> inputs, Set<String> keptSecrets) {
         Map<String, String> raw = inputs == null ? Map.of() : new HashMap<>(inputs);
         Map<String, String> out = new LinkedHashMap<>();
 
@@ -212,7 +237,7 @@ public class TemplateApplier {
             String v = raw.remove(in.name());
             if (v == null || v.isEmpty()) v = computeDefault(in);
             if (v == null || v.isEmpty()) {
-                if (in.required()) {
+                if (in.required() && !keptSecrets.contains(in.name())) {
                     throw new KitException(
                             "template '" + descriptor.name() + "': required input '" + in.name() + "' is missing");
                 }
@@ -225,6 +250,156 @@ public class TemplateApplier {
                     "TemplateApplier: dropped unknown input(s) for template '{}': {}", descriptor.name(), raw.keySet());
         }
         return out;
+    }
+
+    /** What the last apply of a template to a project recorded; {@code state} is empty when there was none. */
+    private record PreviousApply(Map<String, Object> state, boolean unreadable) {
+
+        boolean exists() {
+            return !state.isEmpty();
+        }
+
+        Map<String, Object> inputs() {
+            return mapAt("inputs");
+        }
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> mapAt(String key) {
+            return state.get(key) instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private PreviousApply previousApply(String tenantId, String projectId, String templateName) {
+        String path = appliedPathFor(templateName);
+        try {
+            java.util.Optional<DocumentDocument> doc = documentService.findByPath(tenantId, projectId, path);
+            if (doc.isEmpty()) return new PreviousApply(Map.of(), false);
+            Object parsed = new Yaml().load(readText(doc.get()));
+            if (parsed instanceof Map<?, ?> map) return new PreviousApply((Map<String, Object>) map, false);
+            throw new KitException("applied state " + path + " is not a YAML map");
+        } catch (IOException | RuntimeException e) {
+            log.warn(
+                    "TemplateApplier: unreadable applied-state for '{}' in tenant='{}' project='{}': {}",
+                    templateName,
+                    tenantId,
+                    projectId,
+                    e.getMessage());
+            return new PreviousApply(Map.of(), true);
+        }
+    }
+
+    private String readText(DocumentDocument doc) throws IOException {
+        try (InputStream stream = documentService.loadContent(doc)) {
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * A re-apply that leaves a multi-select out keeps its previous selection. Falling back to the template's
+     * defaults would silently withdraw whatever was chosen beyond them.
+     */
+    private static Map<String, String> withPreviousSelections(
+            TemplateDescriptor descriptor, @Nullable Map<String, String> inputs, PreviousApply previous) {
+        Map<String, String> out = inputs == null ? new HashMap<>() : new HashMap<>(inputs);
+        for (TemplateInput in : descriptor.inputs()) {
+            if (in.type() != TemplateInputType.MULTI_SELECT) continue;
+            String supplied = out.get(in.name());
+            if (supplied != null && !supplied.isEmpty()) continue;
+            if (previous.inputs().get(in.name()) instanceof List<?> list) {
+                List<String> stillOffered = toStringList(list).stream()
+                        .filter(in.choiceValues()::contains)
+                        .toList();
+                if (!stillOffered.isEmpty()) out.put(in.name(), renderJsonStringArray(stillOffered));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The secret inputs left empty whose stored value this apply keeps: only a human re-applying to a project
+     * where the template was applied before and the setting exists. An agent always has to supply the value —
+     * keeping it would let a prompt-injected apply point an existing credential somewhere else.
+     *
+     * <p>For the same reason a stored secret is only kept while nothing about its destination changes: the
+     * template comes from the same source, every input that is neither a password nor a multi-select is what it
+     * was, and the setting itself is the one that apply left behind. Otherwise this throws and asks for it.
+     */
+    private Set<String> keptSecrets(
+            String tenantId,
+            String projectId,
+            TemplateDescriptor descriptor,
+            KitInheritDto source,
+            Map<String, String> supplied,
+            PreviousApply previous,
+            SettingWriteOrigin origin) {
+        if (origin != SettingWriteOrigin.USER || !previous.exists()) return Set.of();
+        Set<String> stored = new LinkedHashSet<>();
+        List<String> changed = new ArrayList<>();
+        for (TemplateInput in : descriptor.inputs()) {
+            if (in.type() != TemplateInputType.PASSWORD) continue;
+            if (in.target().kind() != TemplateInputTarget.Kind.SETTING) continue;
+            String value = supplied.get(in.name());
+            if (value != null && !value.isEmpty()) continue;
+            String stamp = settingStamp(tenantId, projectId, in.target().key());
+            if (stamp == null) continue;
+            stored.add(in.name());
+            if (!stamp.equals(strOrNull(previous.mapAt("secrets").get(in.name())))) {
+                changed.add("the stored setting");
+            }
+        }
+        if (stored.isEmpty()) return stored;
+        if (!sourceKey(source).equals(strOrNull(previous.state().get("source")))) {
+            changed.add("the template source");
+        }
+        changed.addAll(changedDestinations(descriptor, previous.inputs(), supplied));
+        if (!changed.isEmpty()) {
+            throw new KitException("template '" + descriptor.name() + "': enter '" + String.join("', '", stored)
+                    + "' again — a stored secret is only kept while nothing about its destination changes"
+                    + " (changed since the last apply, or not recorded by it: " + String.join(", ", changed) + ")");
+        }
+        return stored;
+    }
+
+    /** Last modification of a project setting, or {@code null} when it does not exist. */
+    private @Nullable String settingStamp(String tenantId, String projectId, String key) {
+        return settingService
+                .find(tenantId, SettingService.SCOPE_PROJECT, projectId, key)
+                .map(s -> s.getUpdatedAt() == null ? s.getCreatedAt() : s.getUpdatedAt())
+                // Mongo keeps milliseconds; the document just saved may still carry finer ones.
+                .map(at -> at.truncatedTo(java.time.temporal.ChronoUnit.MILLIS).toString())
+                .orElse(null);
+    }
+
+    private static String sourceKey(KitInheritDto source) {
+        return source.getUrl() + "#" + (source.getPath() == null ? "" : source.getPath());
+    }
+
+    /**
+     * Names of the inputs, passwords and multi-selects aside, whose effective value differs from the applied one.
+     * Booleans count: switching transport security off redirects a secret as much as a new host does.
+     */
+    static List<String> changedDestinations(
+            TemplateDescriptor descriptor, Map<String, Object> applied, Map<String, String> supplied) {
+        List<String> changed = new ArrayList<>();
+        for (TemplateInput in : descriptor.inputs()) {
+            switch (in.type()) {
+                case STRING, INTEGER, SELECT, BOOLEAN -> {
+                    String now = supplied.get(in.name());
+                    if (now == null || now.isEmpty()) now = computeDefault(in);
+                    String before = strOrNull(applied.get(in.name()));
+                    String a = now == null ? "" : now.trim();
+                    String b = before == null ? "" : before.trim();
+                    if (in.type() == TemplateInputType.BOOLEAN) {
+                        a = a.toLowerCase(java.util.Locale.ROOT);
+                        b = b.toLowerCase(java.util.Locale.ROOT);
+                    }
+                    if (!a.equals(b)) changed.add(in.name());
+                }
+                default -> {}
+            }
+        }
+        return changed;
     }
 
     /**
@@ -389,14 +564,7 @@ public class TemplateApplier {
             Map<String, String> sanitisedInputs,
             Map<String, TemplateInput> inputsByName) {
         if (overlay.isEmpty()) return;
-        // Collect the union of all selections across all multi-select inputs.
-        java.util.Set<String> activeFeatures = new java.util.LinkedHashSet<>();
-        for (TemplateInput in : inputsByName.values()) {
-            if (in.type() != TemplateInputType.MULTI_SELECT) continue;
-            String raw = sanitisedInputs.get(in.name());
-            if (raw == null || raw.isEmpty()) continue;
-            activeFeatures.addAll(parseJsonStringArray(in.name(), raw));
-        }
+        java.util.Set<String> activeFeatures = selectedFeatures(sanitisedInputs, inputsByName);
         Path docsRoot = buildRoot.resolve(KitInstaller.DOCUMENTS_DIR);
         for (TemplateDocumentOverlay e : overlay) {
             boolean keep = false;
@@ -436,6 +604,107 @@ public class TemplateApplier {
                 }
             }
         }
+    }
+
+    /** The union of all selections across all multi-select inputs. */
+    private static java.util.Set<String> selectedFeatures(
+            Map<String, String> sanitisedInputs, Map<String, TemplateInput> inputsByName) {
+        java.util.Set<String> features = new java.util.LinkedHashSet<>();
+        for (TemplateInput in : inputsByName.values()) {
+            if (in.type() != TemplateInputType.MULTI_SELECT) continue;
+            String raw = sanitisedInputs.get(in.name());
+            if (raw == null || raw.isEmpty()) continue;
+            features.addAll(parseJsonStringArray(in.name(), raw));
+        }
+        return features;
+    }
+
+    /** The same union as recorded by an earlier apply, where multi-selects are lists. */
+    private static java.util.Set<String> appliedFeatures(
+            Map<String, Object> appliedInputs, Map<String, TemplateInput> inputsByName) {
+        java.util.Set<String> features = new java.util.LinkedHashSet<>();
+        for (TemplateInput in : inputsByName.values()) {
+            if (in.type() != TemplateInputType.MULTI_SELECT) continue;
+            if (appliedInputs.get(in.name()) instanceof List<?> list) features.addAll(toStringList(list));
+        }
+        return features;
+    }
+
+    /**
+     * Overlay documents the previous apply installed that the current selection no longer asks for. Only what
+     * the previous selection actually installed counts: a document at an overlay path whose feature was never
+     * selected is somebody else's. A path is kept while any entry naming it matches the current selection.
+     */
+    static List<String> withdrawnDocuments(
+            List<TemplateDocumentOverlay> overlay,
+            java.util.Set<String> previousFeatures,
+            java.util.Set<String> currentFeatures) {
+        java.util.Set<String> before = new java.util.LinkedHashSet<>();
+        java.util.Set<String> now = new java.util.HashSet<>();
+        for (TemplateDocumentOverlay e : overlay) {
+            if (e.requires().stream().anyMatch(previousFeatures::contains)) before.add(e.path());
+            if (e.requires().stream().anyMatch(currentFeatures::contains)) now.add(e.path());
+        }
+        before.removeAll(now);
+        return List.copyOf(before);
+    }
+
+    private void removeWithdrawnDocuments(
+            String tenantId,
+            String projectId,
+            TemplateDescriptor descriptor,
+            Map<String, String> sanitisedInputs,
+            Map<String, TemplateInput> inputsByName,
+            PreviousApply previous,
+            KitOperationResultDto result) {
+        if (descriptor.documents().isEmpty()) return;
+        if (previous.unreadable()) {
+            result.setWarnings(
+                    appended(
+                            result.getWarnings(),
+                            List.of(
+                                    "the record of the previous apply is unreadable — documents of deselected features were not removed")));
+            return;
+        }
+        List<String> withdrawn = withdrawnDocuments(
+                descriptor.documents(),
+                appliedFeatures(previous.inputs(), inputsByName),
+                selectedFeatures(sanitisedInputs, inputsByName));
+        // Newer records name what was installed, with its content hash: a path the template only learned about
+        // later is not ours, and a document edited since is the user's now.
+        Map<String, Object> installed = previous.mapAt("installed");
+        if (previous.state().containsKey("installed")) {
+            withdrawn = withdrawn.stream().filter(installed::containsKey).toList();
+        }
+        if (withdrawn.isEmpty()) return;
+        Map<String, String> expected = new LinkedHashMap<>();
+        for (String path : withdrawn) expected.put(path, strOrNull(installed.get(path)));
+        KitInstaller.WithdrawResult outcome = installer.withdrawDocuments(tenantId, projectId, expected);
+        result.setDocumentsRemoved(appended(result.getDocumentsRemoved(), outcome.removed()));
+        result.setWarnings(appended(result.getWarnings(), outcome.warnings()));
+    }
+
+    /** Content hash of every overlay document the current selection asked for and the project now holds. */
+    private Map<String, String> installedHashes(
+            String tenantId, String projectId, TemplateDescriptor descriptor, java.util.Set<String> features) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (TemplateDocumentOverlay e : descriptor.documents()) {
+            if (e.requires().stream().noneMatch(features::contains)) continue;
+            documentService.findByPath(tenantId, projectId, e.path()).ifPresent(doc -> {
+                try {
+                    out.put(e.path(), KitHash.of(readText(doc)));
+                } catch (IOException | RuntimeException ex) {
+                    log.warn("TemplateApplier: cannot hash installed document '{}': {}", e.path(), ex.getMessage());
+                }
+            });
+        }
+        return out;
+    }
+
+    private static List<String> appended(List<String> existing, List<String> more) {
+        List<String> out = new ArrayList<>(existing);
+        out.addAll(more);
+        return out;
     }
 
     /**
@@ -486,10 +755,21 @@ public class TemplateApplier {
         return out.toString();
     }
 
-    // Package-private so TemplateApplierSettingTypeTest can pin the PASSWORD -> HIDDEN
-    // rule directly instead of driving a whole kit apply for it.
-    void persistSetting(String tenantId, String applyProject, SettingTarget st, SettingWriteOrigin origin) {
+    /** Throws when {@link #persistSetting} would refuse this write. */
+    private void requireSettingWritable(
+            String tenantId, String applyProject, SettingTarget st, SettingWriteOrigin origin) {
         String project = resolveProjectFor(st.input.target(), applyProject);
+        requireApplyProject(st, applyProject, project);
+        if (origin == SettingWriteOrigin.AGENT) {
+            settingService.requireAgentSecretWritable(
+                    tenantId,
+                    SettingService.SCOPE_PROJECT,
+                    project,
+                    st.input.target().key());
+        }
+    }
+
+    private static void requireApplyProject(SettingTarget st, String applyProject, String project) {
         // Security (code-review-2): a kit template's setting target must stay within
         // the project the kit is applied to. An untrusted template.yaml could
         // otherwise select scope=TENANT (→ _tenant) or a foreign project and write a
@@ -502,6 +782,13 @@ public class TemplateApplier {
                             + project + "' outside the apply-project '" + applyProject
                             + "' — cross-project/tenant setting targets are not allowed");
         }
+    }
+
+    // Package-private so TemplateApplierSettingTypeTest can pin the PASSWORD -> HIDDEN
+    // rule directly instead of driving a whole kit apply for it.
+    void persistSetting(String tenantId, String applyProject, SettingTarget st, SettingWriteOrigin origin) {
+        String project = resolveProjectFor(st.input.target(), applyProject);
+        requireApplyProject(st, applyProject, project);
         String key = st.input.target().key();
         if (origin == SettingWriteOrigin.AGENT) {
             // The value came out of the model's context (tool_template_apply
@@ -620,6 +907,7 @@ public class TemplateApplier {
     private void writeAppliedState(
             String tenantId,
             String projectId,
+            KitInheritDto source,
             TemplateDescriptor descriptor,
             Map<String, String> sanitisedInputs,
             Map<String, TemplateInput> inputsByName,
@@ -628,6 +916,21 @@ public class TemplateApplier {
             @Nullable String actor) {
         Map<String, Object> state = buildAppliedState(
                 descriptor, sanitisedInputs, inputsByName, derivedLists, sourceCommit, actor, Instant.now());
+        // What the next apply needs to judge a re-apply: where the template came from, what it installed and
+        // which secrets it left behind. No secret value is involved — see buildAppliedState.
+        state.put("source", sourceKey(source));
+        state.put(
+                "installed",
+                installedHashes(tenantId, projectId, descriptor, selectedFeatures(sanitisedInputs, inputsByName)));
+        Map<String, String> secrets = new LinkedHashMap<>();
+        for (TemplateInput in : descriptor.inputs()) {
+            if (in.type() != TemplateInputType.PASSWORD || in.target().kind() != TemplateInputTarget.Kind.SETTING) {
+                continue;
+            }
+            String stamp = settingStamp(tenantId, projectId, in.target().key());
+            if (stamp != null) secrets.put(in.name(), stamp);
+        }
+        state.put("secrets", secrets);
         String yaml = renderYaml(state);
         String path = appliedPathFor(descriptor.name());
         String title = "Applied state — " + descriptor.name();

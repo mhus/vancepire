@@ -25,6 +25,7 @@ const rows = computed<StatRow[]>(() => {
   };
   add('documentsAdded', 'Documents added', r.documentsAdded);
   add('documentsUpdated', 'Documents updated', r.documentsUpdated);
+  add('documentsRemoved', 'Documents removed', r.documentsRemoved);
   add('settingsAdded', 'Settings added', r.settingsAdded);
   add('settingsUpdated', 'Settings updated', r.settingsUpdated);
   add('toolsAdded', 'Server tools added', r.toolsAdded);

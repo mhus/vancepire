@@ -113,6 +113,13 @@ inputs.
 on the same template with `features: ["jira", "confluence"]`; the second
 REST pack is installed.
 
+Deselecting works the same way: the documents the previous apply
+installed for a feature that is no longer selected are deleted
+(moved to the trash, `documentsRemoved` in the result; edited or locked
+ones stay and are listed in `warnings`). Send the full selection you want
+to keep, not only what is new — leaving the selection out keeps the
+previous one.
+
 ## Re-checking previous installs (applied state)
 
 If the user says "what did I configure for Atlassian last time?", you
@@ -125,8 +132,10 @@ GET /admin/tool-templates/<name>/applied?projectId=<p>
 via the REST surface (no tool wrapper yet — use the standard REST
 helper). The response carries `template`, `appliedAt`, `appliedBy`,
 `features`, and the non-PASSWORD `inputs` from the last apply. Password
-fields are structurally absent — the user has to re-enter them only
-when they want to change them.
+fields are structurally absent. `tool_template_apply` cannot replace a
+password that is already stored, so an agent cannot re-apply such a
+template at all: ask the user to do it in the Web-UI, where an empty
+password field keeps the stored value.
 
 ## Choosing the target project
 

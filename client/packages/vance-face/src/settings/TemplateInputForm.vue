@@ -7,6 +7,8 @@ import { useI18n } from 'vue-i18n';
 interface Props {
   inputs: ToolTemplateInputDto[];
   modelValue: Record<string, string>;
+  /** Applied before: an empty password field keeps the stored value. */
+  keepSecrets?: boolean;
 }
 
 const { t } = useI18n();
@@ -78,7 +80,13 @@ function toggleMultiSelect(name: string, value: string, checked: boolean): void 
   setField(name, JSON.stringify(ordered));
 }
 
+/** A password that may stay empty because the server already holds one. */
+function isKeptSecret(input: ToolTemplateInputDto): boolean {
+  return props.keepSecrets === true && input.type === 'password' && input.target === 'setting';
+}
+
 function helpFor(input: ToolTemplateInputDto): string | undefined {
+  if (isKeptSecret(input)) return t('templateInput.keepSecretHelp');
   if (input.help) return input.help;
   if (input.target === 'setting') {
     return t('templateInput.settingHelp');
@@ -87,7 +95,7 @@ function helpFor(input: ToolTemplateInputDto): string | undefined {
 }
 
 function labelFor(input: ToolTemplateInputDto): string {
-  return input.required ? `${input.label} *` : input.label;
+  return input.required && !isKeptSecret(input) ? `${input.label} *` : input.label;
 }
 </script>
 
@@ -110,7 +118,7 @@ function labelFor(input: ToolTemplateInputDto): string {
         type="password"
         :label="labelFor(input)"
         :help="helpFor(input)"
-        :required="input.required"
+        :required="input.required && !isKeptSecret(input)"
         autocomplete="new-password"
         @update:model-value="(v: string) => setField(input.name, v)"
       />

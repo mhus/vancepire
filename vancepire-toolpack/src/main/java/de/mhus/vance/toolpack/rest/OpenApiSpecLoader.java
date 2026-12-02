@@ -202,8 +202,14 @@ public final class OpenApiSpecLoader {
         List<String> headerParamNames = new ArrayList<>();
 
         if (op.getParameters() != null) {
-            for (Parameter p : op.getParameters()) {
-                if (p == null || p.getName() == null) continue;
+            // Path parameters claim their argument name first: dropping one for a query parameter of the same name
+            // would leave its placeholder in the URL.
+            List<Parameter> ordered = op.getParameters().stream()
+                    .filter(java.util.Objects::nonNull)
+                    .sorted(java.util.Comparator.comparingInt(p -> "path".equals(p.getIn()) ? 0 : 1))
+                    .toList();
+            for (Parameter p : ordered) {
+                if (p.getName() == null) continue;
                 String in = p.getIn() == null ? "query" : p.getIn();
                 Map<String, Object> propSchema = schemaToMap(p.getSchema(), p.getDescription());
                 // Path parameters keep their name: it has to match the placeholder in the path template.

@@ -1,6 +1,7 @@
 package de.mhus.vance.toolpack.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -97,6 +98,27 @@ class RestHttpInvokerTest {
         assertThat(result).containsEntry("status", 200).containsEntry("ok", true);
         assertThat(lastRequest.get().method).isEqualTo("GET");
         assertThat(lastRequest.get().uri).isEqualTo("/pets/abc%20123?verbose=true");
+    }
+
+    @Test
+    void pathParameter_dotSegment_isRefused() {
+        OpenApiOperation op = new OpenApiOperation(
+                "getPet",
+                "GET",
+                "/pets/{petId}",
+                null,
+                null,
+                Map.of("type", "object"),
+                List.of("petId"),
+                List.of(),
+                List.of(),
+                null,
+                null);
+        RestApiConfig cfg = RestApiConfig.fromParameters(Map.of("specUrl", "http://x/spec.json"));
+
+        assertThatThrownBy(() -> newInvoker(cfg).execute(op, Map.of("petId", ".."), CTX))
+                .isInstanceOf(RestHttpInvoker.RestInvocationException.class)
+                .hasMessageContaining("petId");
     }
 
     @Test

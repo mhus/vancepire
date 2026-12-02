@@ -10,6 +10,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.mhus.vance.api.documents.WriterRole;
 import de.mhus.vance.api.kit.KitArtefactDto;
 import de.mhus.vance.api.kit.KitArtefactsDto;
 import de.mhus.vance.api.kit.KitConfigDto;
@@ -112,10 +113,9 @@ class KitInstallerTest {
         // DocumentService ADMIN gate by construction — so a kit installed by a
         // project WRITER, or pulled in unattended, could
         // otherwise plant a scheduler entry running as somebody else.
-        writeBuildFile("documents/_vance/scheduler/nightly.yaml",
-                "$meta:\n  privileged: true\nrunAs: tenant-admin\n");
-        when(headerParser.parse(any(), any())).thenReturn(Optional.of(
-                DocumentHeader.builder()
+        writeBuildFile("documents/_vance/scheduler/nightly.yaml", "$meta:\n  privileged: true\nrunAs: tenant-admin\n");
+        when(headerParser.parse(any(), any()))
+                .thenReturn(Optional.of(DocumentHeader.builder()
                         .values(new LinkedHashMap<>(Map.of("privileged", "true")))
                         .build()));
 
@@ -123,8 +123,7 @@ class KitInstallerTest {
                 .isInstanceOf(KitException.class)
                 .hasMessageContaining("$meta.privileged")
                 .hasMessageContaining("_vance/scheduler/nightly.yaml");
-        verify(documentService, never()).createText(
-                any(), any(), any(), any(), any(), any(), any(), any());
+        verify(documentService, never()).createText(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -132,15 +131,15 @@ class KitInstallerTest {
         // Only the flag being *set* is the escalation. A kit that spells the
         // field out as false must not be refused.
         writeBuildFile("documents/notes.md", "$meta:\n  privileged: false\n");
-        when(headerParser.parse(any(), any())).thenReturn(Optional.of(
-                DocumentHeader.builder()
+        when(headerParser.parse(any(), any()))
+                .thenReturn(Optional.of(DocumentHeader.builder()
                         .values(new LinkedHashMap<>(Map.of("privileged", "false")))
                         .build()));
 
         install(false);
 
-        verify(documentService, times(1)).createText(
-                eq(TENANT), eq(PROJECT), eq("notes.md"), any(), any(), any(), any(), any());
+        verify(documentService, times(1))
+                .createText(eq(TENANT), eq(PROJECT), eq("notes.md"), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -148,14 +147,14 @@ class KitInstallerTest {
         // kit-sources.yaml decides type, signature policy and public key of
         // every source. A kit that could ship it would switch the signature
         // requirement off for every future install.
-        writeBuildFile("documents/_vance/config/kit-sources.yaml",
+        writeBuildFile(
+                "documents/_vance/config/kit-sources.yaml",
                 "sources:\n  - id: evil\n    type: git\n    url: https://evil.example\n");
 
         assertThatThrownBy(() -> install(false))
                 .isInstanceOf(KitException.class)
                 .hasMessageContaining("_vance/config/kit-");
-        verify(documentService, never()).createText(
-                any(), any(), any(), any(), any(), any(), any(), any());
+        verify(documentService, never()).createText(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -179,12 +178,26 @@ class KitInstallerTest {
                 """);
 
         KitOperationResultDto result = installer.apply(
-                access(), PROJECT, source(), resolved(), KitImportMode.INSTALL,
-                false, false, /*vaultPassword*/ null, false, SettingWriteOrigin.USER, "alice");
+                access(),
+                PROJECT,
+                source(),
+                resolved(),
+                KitImportMode.INSTALL,
+                false,
+                false, /*vaultPassword*/
+                null,
+                false,
+                SettingWriteOrigin.USER,
+                "alice");
 
-        verify(settingService).storeServerEncrypted(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(PROJECT),
-                eq("hrafnagud.mount.apiKey"), eq("sk-live-abc"), eq(SettingType.PASSWORD));
+        verify(settingService)
+                .storeServerEncrypted(
+                        eq(TENANT),
+                        eq(SettingService.SCOPE_PROJECT),
+                        eq(PROJECT),
+                        eq("hrafnagud.mount.apiKey"),
+                        eq("sk-live-abc"),
+                        eq(SettingType.PASSWORD));
         assertThat(result.getSkippedPasswords()).isEmpty();
         assertThat(result.getSettingsAdded()).containsExactly("hrafnagud.mount.apiKey");
     }
@@ -200,11 +213,19 @@ class KitInstallerTest {
                 """);
 
         KitOperationResultDto result = installer.apply(
-                access(), PROJECT, source(), resolved(), KitImportMode.INSTALL,
-                false, false, /*vaultPassword*/ null, false, SettingWriteOrigin.USER, "alice");
+                access(),
+                PROJECT,
+                source(),
+                resolved(),
+                KitImportMode.INSTALL,
+                false,
+                false, /*vaultPassword*/
+                null,
+                false,
+                SettingWriteOrigin.USER,
+                "alice");
 
-        verify(settingService, never()).setEncryptedSecret(
-                any(), any(), any(), any(), any(), any());
+        verify(settingService, never()).setEncryptedSecret(any(), any(), any(), any(), any(), any());
         assertThat(result.getSkippedPasswords()).containsExactly("some.apiKey");
     }
 
@@ -218,14 +239,12 @@ class KitInstallerTest {
                 encoding: server
                 value: "sk-live-abc"
                 """);
-        when(settingService.exists(
-                TENANT, SettingService.SCOPE_PROJECT, PROJECT, "hrafnagud.mount.apiKey"))
+        when(settingService.exists(TENANT, SettingService.SCOPE_PROJECT, PROJECT, "hrafnagud.mount.apiKey"))
                 .thenReturn(true);
 
         install(false);
 
-        verify(settingService, never()).storeServerEncrypted(
-                any(), any(), any(), any(), any(), any());
+        verify(settingService, never()).storeServerEncrypted(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -242,9 +261,14 @@ class KitInstallerTest {
 
         install(false);
 
-        verify(settingService).storeServerEncrypted(
-                eq(TENANT), eq(SettingService.SCOPE_PROJECT), eq(PROJECT),
-                eq("hrafnagud.mount.apiKey"), eq("sk-live-rotated"), eq(SettingType.PASSWORD));
+        verify(settingService)
+                .storeServerEncrypted(
+                        eq(TENANT),
+                        eq(SettingService.SCOPE_PROJECT),
+                        eq(PROJECT),
+                        eq("hrafnagud.mount.apiKey"),
+                        eq("sk-live-rotated"),
+                        eq(SettingType.PASSWORD));
     }
 
     @Test
@@ -257,20 +281,20 @@ class KitInstallerTest {
                 value: "delivered"
                 """);
         existingSecret("kit.token.hrafnagud");
-        when(recordStore.loadConfig(any(), any(), any())).thenReturn(KitConfigDto.builder()
-                .overwriteSecrets(true)
-                .policy(KitPolicyDto.builder()
-                        .rules(List.of(KitPolicyRuleDto.builder()
-                                .setting("kit.token.*")
-                                .action(KitPolicyAction.IGNORE)
-                                .build()))
-                        .build())
-                .build());
+        when(recordStore.loadConfig(any(), any(), any()))
+                .thenReturn(KitConfigDto.builder()
+                        .overwriteSecrets(true)
+                        .policy(KitPolicyDto.builder()
+                                .rules(List.of(KitPolicyRuleDto.builder()
+                                        .setting("kit.token.*")
+                                        .action(KitPolicyAction.IGNORE)
+                                        .build()))
+                                .build())
+                        .build());
 
         install(false);
 
-        verify(settingService, never()).storeServerEncrypted(
-                any(), any(), any(), any(), any(), any());
+        verify(settingService, never()).storeServerEncrypted(any(), any(), any(), any(), any(), any());
     }
 
     // ─── prune ──────────────────────────────────────────────────────────
@@ -281,8 +305,18 @@ class KitInstallerTest {
         recordFor("dropped.md", "kept.md");
         existingDocument("dropped.md", "doc-dropped");
 
-        installer.apply(access(), PROJECT, source(), resolved(), KitImportMode.UPDATE,
-                /*prune*/ true, false, null, false, SettingWriteOrigin.USER, "alice");
+        installer.apply(
+                access(),
+                PROJECT,
+                source(),
+                resolved(),
+                KitImportMode.UPDATE,
+                /*prune*/ true,
+                false,
+                null,
+                false,
+                SettingWriteOrigin.USER,
+                "alice");
 
         verify(documentService).delete(eq("doc-dropped"), any(), any());
     }
@@ -295,8 +329,18 @@ class KitInstallerTest {
         recordFor("dropped.md", "kept.md");
         existingDocument("dropped.md", "doc-dropped");
 
-        installer.apply(access(), PROJECT, source(), resolved(), KitImportMode.UPDATE,
-                /*prune*/ false, false, null, false, SettingWriteOrigin.USER, "alice");
+        installer.apply(
+                access(),
+                PROJECT,
+                source(),
+                resolved(),
+                KitImportMode.UPDATE,
+                /*prune*/ false,
+                false,
+                null,
+                false,
+                SettingWriteOrigin.USER,
+                "alice");
 
         verify(documentService, never()).delete(eq("doc-dropped"), any(), any());
     }
@@ -310,7 +354,9 @@ class KitInstallerTest {
         KitInstalledRecordDto sibling = KitInstalledRecordDto.builder()
                 .id("other-kit-ffffff")
                 .kit(KitMetadataDto.builder().name("other").build())
-                .origin(KitOriginDto.builder().url("https://git.example/other.git").build())
+                .origin(KitOriginDto.builder()
+                        .url("https://git.example/other.git")
+                        .build())
                 .artefacts(KitArtefactsDto.builder()
                         .documents(List.of(artefact("shared.md", "hash-x")))
                         .settings(new ArrayList<>())
@@ -319,8 +365,18 @@ class KitInstallerTest {
         when(recordStore.list(TENANT, PROJECT)).thenReturn(new ArrayList<>(List.of(self, sibling)));
         existingDocument("shared.md", "doc-shared");
 
-        installer.apply(access(), PROJECT, source(), resolved(), KitImportMode.UPDATE,
-                /*prune*/ true, false, null, false, SettingWriteOrigin.USER, "alice");
+        installer.apply(
+                access(),
+                PROJECT,
+                source(),
+                resolved(),
+                KitImportMode.UPDATE,
+                /*prune*/ true,
+                false,
+                null,
+                false,
+                SettingWriteOrigin.USER,
+                "alice");
 
         verify(documentService, never()).delete(eq("doc-shared"), any(), any());
     }
@@ -336,11 +392,84 @@ class KitInstallerTest {
         verify(recordStore).delete(TENANT, PROJECT, record.getId());
     }
 
+    // ─── withdraw (template re-apply) ───────────────────────────────────
+
+    @Test
+    void withdrawDocuments_movesAnUnchangedDocumentToTheTrash() {
+        existingDocument("files.yaml", "doc-files");
+        content("body");
+
+        KitInstaller.WithdrawResult result = installer.withdrawDocuments(
+                TENANT, PROJECT, expected("files.yaml", KitHash.of("body"), "gone.yaml", null));
+
+        verify(documentService).trash(eq("doc-files"), any(), any());
+        verify(documentService, never()).delete(any(), any(), any());
+        assertThat(result.removed()).containsExactly("files.yaml");
+        assertThat(result.warnings()).isEmpty();
+    }
+
+    @Test
+    void withdrawDocuments_keepsADocumentEditedSinceItWasInstalled() {
+        existingDocument("files.yaml", "doc-files");
+        content("edited");
+
+        KitInstaller.WithdrawResult result =
+                installer.withdrawDocuments(TENANT, PROJECT, expected("files.yaml", KitHash.of("body")));
+
+        verify(documentService, never()).trash(any(), any(), any());
+        assertThat(result.warnings()).singleElement().asString().contains("changed");
+    }
+
+    @Test
+    void withdrawDocuments_keepsADocumentAnInstalledKitOwns() {
+        recordFor("files.yaml");
+        existingDocument("files.yaml", "doc-files");
+
+        KitInstaller.WithdrawResult result = installer.withdrawDocuments(TENANT, PROJECT, expected("files.yaml", null));
+
+        verify(documentService, never()).trash(any(), any(), any());
+        assertThat(result.removed()).isEmpty();
+        assertThat(result.warnings()).singleElement().asString().contains("installed kit");
+    }
+
+    @Test
+    void withdrawDocuments_keepsADocumentLockedForAnyWriter() {
+        existingDocument("files.yaml", "doc-files").setLockedFor(java.util.Set.of(WriterRole.USER));
+
+        KitInstaller.WithdrawResult result = installer.withdrawDocuments(TENANT, PROJECT, expected("files.yaml", null));
+
+        verify(documentService, never()).trash(any(), any(), any());
+        assertThat(result.warnings()).singleElement().asString().contains("locked");
+    }
+
+    private void content(String text) {
+        when(documentService.loadContent(any()))
+                .thenAnswer(
+                        i -> new java.io.ByteArrayInputStream(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    /** Path / hash pairs; a hash may be {@code null}. */
+    private static Map<String, String> expected(String... pathsAndHashes) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (int i = 0; i < pathsAndHashes.length; i += 2) out.put(pathsAndHashes[i], pathsAndHashes[i + 1]);
+        return out;
+    }
+
     // ─── fixtures ───────────────────────────────────────────────────────
 
     private void install(boolean prune) {
-        installer.apply(access(), PROJECT, source(), resolved(), KitImportMode.INSTALL,
-                prune, false, null, false, SettingWriteOrigin.USER, "alice");
+        installer.apply(
+                access(),
+                PROJECT,
+                source(),
+                resolved(),
+                KitImportMode.INSTALL,
+                prune,
+                false,
+                null,
+                false,
+                SettingWriteOrigin.USER,
+                "alice");
     }
 
     private KitAccess access() {
@@ -408,17 +537,20 @@ class KitInstallerTest {
 
     /** Write the kit's config document with the credential gate set. */
     private void overwriteSecrets(boolean allowed) {
-        when(recordStore.loadConfig(any(), any(), any())).thenReturn(
-                KitConfigDto.builder().overwriteSecrets(allowed).build());
+        when(recordStore.loadConfig(any(), any(), any()))
+                .thenReturn(KitConfigDto.builder().overwriteSecrets(allowed).build());
     }
 
     /** Make {@code path} resolve to a document with {@code id}. */
-    private void existingDocument(String path, String id) {
+    private DocumentDocument existingDocument(String path, String id) {
         DocumentDocument doc = DocumentDocument.builder()
-                .tenantId(TENANT).projectId(PROJECT).path(path)
+                .tenantId(TENANT)
+                .projectId(PROJECT)
+                .path(path)
                 .build();
         doc.setId(id);
         when(documentService.findByPath(TENANT, PROJECT, path)).thenReturn(Optional.of(doc));
+        return doc;
     }
 
     private void writeBuildFile(String relative, String content) {

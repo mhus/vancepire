@@ -117,6 +117,12 @@ public final class RestHttpInvoker {
         String path = op.pathTemplate();
         for (String pp : op.pathParamNames()) {
             Object v = params.get(pp);
+            // A dot segment survives encoding and makes the server (or a proxy) address a different resource.
+            if (v != null && (".".equals(String.valueOf(v)) || "..".equals(String.valueOf(v)))) {
+                throw new RestInvocationException(
+                        "REST call refused: '" + v + "' is not a value for the path parameter '" + pp + "'",
+                        new IllegalArgumentException(pp));
+            }
             // URLEncoder writes form encoding, where a space is '+'; in a path that is a literal plus.
             String enc = v == null
                     ? ""
