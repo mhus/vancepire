@@ -201,7 +201,7 @@ the engine default prompt (`tier`, `provider`, `mode`, `profile`,
 `recipe`, `engine`, `lang`, `params`, `voiceMode`).
 
 Full convention (fragment vs. manual, placement rule,
-auto-append) in [prompts-and-manuals §7a](prompts-and-manuals.md#7a-addon-fragmente--pebble-snippets-pro-engine).
+auto-append) in [prompts-and-manuals §7a](prompts-and-manuals.md#7a-addon-fragments--pebble-snippets-per-engine).
 
 ## License
 

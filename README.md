@@ -6,7 +6,7 @@ build agents? Everything is configured through documents.
 Vancepire is a hard fork. It is not kept in sync with Vancetope, it makes no promise of stability and it is not meant
 for production: one server process, one MongoDB, running locally.
 
-Specifications, plans and other documentation in this repository are written in German.
+The specifications are written in English; plans and other documentation in this repository are written in German.
 
 ## What is in it
 

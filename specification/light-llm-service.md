@@ -133,7 +133,7 @@ The `LightLlmService` reads the following fields from the recipe:
 
 The `promptPrefix` of the recipe is a Pebble template. On render it gets:
 
-- All standard variables (`tier`, `model`, `provider`, `mode`, `lang`, `params` — see [recipes §5](recipes.md#5)).
+- All standard variables (`tier`, `model`, `provider`, `mode`, `lang`, `params` — see [recipes §5](recipes.md#5-prompt-composition)).
 - Plus the `pebbleVars` from the `LightLlmRequest`.
 
 Example (discovery):

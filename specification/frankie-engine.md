@@ -438,7 +438,7 @@ structure for the user, self-anchor for the LLM against plan drift.
 Taken over from plan mode: the same **`ThinkProcessDocument.todos`**
 persistence, the same **`todos-updated` WS notifications**, the same
 **TodoItem granularity** (3-8 entries, logical phases, see
-[plan-mode.md §4](plan-mode.md#4-todolist-konvention)).
+[plan-mode.md §4](plan-mode.md#4-todolist-convention)).
 
 ### 9.1 Three tools (CRUD)
 

@@ -285,7 +285,7 @@ External plain-text consumers (exports, logs) see exactly the same: the markdown
 
 ## 7. Recipe/engine instruction
 
-The LLM prompt prefix (recipe `promptPrefix` or engine default prompt, see [recipes §5](recipes.md#5)) instructs the LLM when to choose which channel. Convention:
+The LLM prompt prefix (recipe `promptPrefix` or engine default prompt, see [recipes §5](recipes.md#5-prompt-composition)) instructs the LLM when to choose which channel. Convention:
 
 ````markdown
 ## Rich Content Output
