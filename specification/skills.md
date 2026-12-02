@@ -1,159 +1,159 @@
 # Vancetope — Skills
 
-> Ein **Skill** ist ein wiederverwendbares Capability-Bundle, das einen Single-LLM-Turn fokussiert: Beschreibung + Auto-Trigger + Prompt-Extension + Tool-Whitelist + Reference-Docs. Skills aktivieren sich **implizit** (Arthur erkennt einen passenden Skill anhand der User-Intent), **explizit durch den User** (`/skill <name>`) oder **explizit durch den Agenten** (`skill_activate`-Tool — derselbe Funnel wie `/skill`, siehe Agenten-Werkzeuge §4e). Deaktivieren verläuft spiegelbildlich: `/skill clear [name]` auf der User-Seite, `skill_clear` als Agenten-Tool (§4e). Alle Pfade landen im selben Ford-Loading-Code. Skills sind orthogonal zu Recipes: Recipes konfigurieren *wie* eine Engine läuft (Engine-Wahl, Defaults, Lock), Skills sind eingehängte Capabilities, die *was* sie tut.
+> A **skill** is a reusable capability bundle that focuses a single LLM turn: description + auto trigger + prompt extension + tool whitelist + reference docs. Skills activate **implicitly** (Arthur recognizes a matching skill from the user intent), **explicitly by the user** (`/skill <name>`) or **explicitly by the agent** (`skill_activate` tool — the same funnel as `/skill`, see agent tools §4e). Deactivating runs mirror-imaged: `/skill clear [name]` on the user side, `skill_clear` as an agent tool (§4e). All paths land in the same Ford loading code. Skills are orthogonal to recipes: recipes configure *how* an engine runs (engine choice, defaults, lock), skills are hooked-in capabilities that determine *what* it does.
 >
-> **Persistenz:** Skills liegen als Document-Subtrees unter `_vance/skills/<name>/SKILL.md` (Frontmatter + Markdown-Body) plus Sibling-Reference-Dateien. Cascade `_user_<login> → project → _tenant → classpath:vance-defaults/_vance/skills/` läuft über `DocumentService`. Es gibt keine eigene Mongo-Collection für Skills mehr — Edit über den Document-Editor.
+> **Persistence:** skills lie as document subtrees under `_vance/skills/<name>/SKILL.md` (front matter + markdown body) plus sibling reference files. Cascade `_user_<login> → project → _tenant → classpath:vance-defaults/_vance/skills/` runs via `DocumentService`. There is no Mongo collection of its own for skills any more — edit via the document editor.
 >
-> **Skill-Actions:** Über den reinen Prompt-Extension-Body hinaus kann ein Skill bei Aktivierung/Deaktivierung **Engine-Command-Sequenzen** feuern (`activate:` / `deactivate:`) und über eine `lifecycle:`-Variante steuern, wie lange er lebt: für **eine Aufgabe** (`turn`, der Default — aktiv für einen Turn, danach räumt er sich selbst auf), als dauerhafte Fähigkeit (`sticky`) oder als einmal feuerndes Makro (`shot`). Ein `shot`-Skill mit Body ist ein **Prompt-Macro** (der Body *ist* der gefeuerte Turn), ein `shot`-Skill mit leerem Body und gefülltem `activate:` ein reines Konfigurations-Macro — siehe §2a.
+> **Skill actions:** Beyond the pure prompt extension body a skill can on activation/deactivation fire **engine command sequences** (`activate:` / `deactivate:`) and control via a `lifecycle:` variant how long it lives: for **one task** (`turn`, the default — active for one turn, afterwards it cleans itself up), as a lasting capability (`sticky`) or as a macro that fires once (`shot`). A `shot` skill with a body is a **prompt macro** (the body *is* the fired turn), a `shot` skill with empty body and filled `activate:` a pure configuration macro — see §2a.
 >
-> **Ausführungsort:** Ein `run:`-Block entscheidet, **wo** die Aktivierung wirkt — im aufrufenden Prozess (Default) oder mit `target: spawn` in einem frisch gespawnten Worker, der die Chat-History nicht erbt. Für Review-artige Arbeit ist das Erben schädlich, nicht hilfreich: der Reviewer soll den Code beurteilen, nicht die Diskussion, die zu ihm geführt hat — siehe §2c.
+> **Place of execution:** A `run:` block decides **where** the activation takes effect — in the calling process (default) or with `target: spawn` in a freshly spawned worker that does not inherit the chat history. For review-like work inheriting is harmful, not helpful: the reviewer should judge the code, not the discussion that led to it — see §2c.
 >
-> **Aktivierungs-Stufe:** Zwei Seiten entscheiden gemeinsam, wie eine Skill angeboten wird: das **Recipe** sagt per `relevantSkills`, welche Skills bei ihm Sinn ergeben (Labels/Namen, Ausschlüsse mit `!`), die **Skill** sagt per `activation:`, auf welcher Stufe der Leiter `hidden < manual < trigger < agent` sie dann erscheint. Nicht ausgewählt = `hidden`. Kein Rechte-Konzept: jede enabled Skill bleibt bewusst aktivierbar. Details §4g, §7e.
+> **Activation level:** Two sides decide together how a skill is offered: the **recipe** says via `relevantSkills` which skills make sense for it (labels/names, exclusions with `!`), the **skill** says via `activation:` on which level of the ladder `hidden < manual < trigger < agent` it then appears. Not selected = `hidden`. No rights concept: every enabled skill stays deliberately activatable. Details §4g, §7e.
 >
-> **Invocation-Arguments:** `/skill <name> <rest>` kann den Rest der Zeile in den Skill hineinrendern (`{{ args.text }}` / `{{ args.<name> }}`), wenn der Skill `arguments:` deklariert — siehe §2b. Autoren-Anleitung als Manual: `_vance/manuals/skill-authoring.md`.
+> **Invocation arguments:** `/skill <name> <rest>` can render the rest of the line into the skill (`{{ args.text }}` / `{{ args.<name> }}`) if the skill declares `arguments:` — see §2b. Author guide as a manual: `_vance/manuals/skill-authoring.md`.
 >
-> Siehe auch: [recipes](recipes.md) | [engine-commands](engine-commands.md) (Command-Channel hinter `activate:`/`deactivate:`) | [shooty](shooty.md) (`guard`-Verb, Beispiel-Skill `code-guard`) | [ford-engine](ford-engine.md) | [arthur-engine](arthur-engine.md) | [settings-system](settings-system.md)
+> See also: [recipes](recipes.md) | [engine-commands](engine-commands.md) (command channel behind `activate:`/`deactivate:`) | [shooty](shooty.md) (`guard` verb, example skill `code-guard`) | [ford-engine](ford-engine.md) | [arthur-engine](arthur-engine.md) | [settings-system](settings-system.md)
 
 ---
 
-## 1. Begriffe und Abgrenzung
+## 1. Terms and delimitation
 
-| Begriff | Was es ist | Cardinality | Ort |
+| Term | What it is | Cardinality | Location |
 |---|---|---|---|
-| **Engine** | Algorithmus mit Lifecycle. Java-Code. | wenige (3-5) | `vance-brain/.../<name>/` |
-| **Recipe** | Engine-Konfigurations-Bundle: welche Engine, welche Defaults, Prompt-Prefix, Tool-Anpassungen, Lock-Flag. | viele (10-100) | YAML + Mongo |
-| **Skill** | Capability-Bundle: Beschreibung, Auto-Trigger, Prompt-Extension, Tool-Whitelist, Reference-Docs. Komponierbar. | viele (Open-End, inkl. User-Skills) | Document-Subtree `_vance/skills/<name>/SKILL.md` (Cascade) |
-| **Process** | Laufende Instanz. Hat ein Recipe und null-bis-N aktive Skills. | n pro Session | Mongo |
+| **Engine** | Algorithm with lifecycle. Java code. | few (3-5) | `vance-brain/.../<name>/` |
+| **Recipe** | Engine configuration bundle: which engine, which defaults, prompt prefix, tool adjustments, lock flag. | many (10-100) | YAML + Mongo |
+| **Skill** | Capability bundle: description, auto trigger, prompt extension, tool whitelist, reference docs. Composable. | many (open-ended, incl. user skills) | Document subtree `_vance/skills/<name>/SKILL.md` (cascade) |
+| **Process** | Running instance. Has a recipe and zero to N active skills. | n per session | Mongo |
 
-**Recipe vs. Skill — die Abgrenzung:**
+**Recipe vs. skill — the delimitation:**
 
-- Recipe entscheidet die **Engine-Bahn** (Ford? Arthur? mit welchen Defaults? gelockt?). Eine Spawn-Operation benötigt **genau ein** Recipe.
-- Skill entscheidet die **Aufgaben-Färbung** (welche Domain, welche Tools, welche Reference-Docs). Eine Spawn-Operation kann **0..N** Skills tragen.
+- The recipe decides the **engine lane** (Ford? Arthur? with which defaults? locked?). A spawn operation needs **exactly one** recipe.
+- The skill decides the **task coloring** (which domain, which tools, which reference docs). A spawn operation can carry **0..N** skills.
 
-**Beispiel:** Recipe `analyze` (engine=ford, model=default:analyze, locked=false) wird gespawnt mit Skills `[code-review, typescript-style]`. Ford lädt Recipe-Defaults und mergt Prompt-Extensions/Tool-Whitelists/Reference-Docs der beiden Skills hinzu.
+**Example:** recipe `analyze` (engine=ford, model=default:analyze, locked=false) is spawned with skills `[code-review, typescript-style]`. Ford loads recipe defaults and merges prompt extensions/tool whitelists/reference docs of the two skills.
 
-**Was Skills NICHT sind:**
+**What skills are NOT:**
 
-- Keine Engines. Skills definieren keinen Lane-Lifecycle, keine Inbox-Verarbeitung, keine Status-Übergänge.
-- Keine Recipes. Skills wählen keine Engine, setzen keine Lock-Semantik, haben keine `default-Recipe`-Rolle.
-- Keine Tools. Tools sind atomare Capabilities (`web_search`, `process_spawn`); ein Skill **nutzt** Tools, ist aber keines.
+- No engines. Skills define no lane lifecycle, no inbox processing, no status transitions.
+- No recipes. Skills choose no engine, set no lock semantics, have no `default recipe` role.
+- No tools. Tools are atomic capabilities (`web_search`, `process_spawn`); a skill **uses** tools, but is none.
 
 ---
 
-## 2. Skill-Schema (YAML-Frontmatter + Markdown-Body)
+## 2. Skill schema (YAML front matter + markdown body)
 
-Ein Skill ist ein Document-Subtree:
+A skill is a document subtree:
 
 ```
 _vance/skills/
   <name>/
-    SKILL.md                  # frontmatter + body (= promptExtension)
+    SKILL.md                  # front matter + body (= promptExtension)
     references/
-      <something>.md          # zugehörige Reference-Dokumente
+      <something>.md          # associated reference documents
 ```
 
-`<name>` kommt aus dem Verzeichnisnamen, nicht aus einem `name:`-Feld. Die SKILL.md enthält YAML-Frontmatter (zwischen `---`-Fences) gefolgt vom Markdown-Body. Der Body ist der `promptExtension` — er **darf leer sein** (ein config-only-Skill trägt nur `activate:`/`deactivate:`, siehe §2a).
+`<name>` comes from the directory name, not from a `name:` field. The SKILL.md contains YAML front matter (between `---` fences) followed by the markdown body. The body is the `promptExtension` — it **may be empty** (a config-only skill carries only `activate:`/`deactivate:`, see §2a).
 
-| Frontmatter-Feld | Typ | Pflicht | Bedeutung |
+| Front matter field | Type | Required | Meaning |
 |---|---|---|---|
-| `title` | `String` | ja | Display-Name (UI, Skill-Picker) |
-| `description` | `String` | ja | Eine Zeile — was leistet der Skill? Wird (a) für Auto-Trigger-Matching verwendet (b) im UI-Tooltip angezeigt (c) als Karte in der „Available skills"-Advertising-Sektion des Turn-Kontexts gezeigt, wenn der Modus `agent` ist (§4g) — schreib ihn als „use when …" |
-| `version` | `String` (semver) | ja | `1.0.0`, `2.3.1`. Manuell vergeben |
-| `triggers` | `List<SkillTrigger>` | nein | Auto-Aktivierungsbedingungen (Pattern-Match, Intent-Keywords). Leer = nur explizit aktivierbar |
-| `tools` | `List<String>` | nein | Tool-Namen, die der Skill **erfordert**. Bei aktivem Skill werden diese der Engine-/Recipe-Whitelist hinzugefügt — nie entfernt |
-| `manualPaths` | `List<String>` | nein | Folder-Pfade (relativ zum Document-Root), die der Skill solange er aktiv ist an `manual_read`/`manual_list` beisteuert. Pattern „kurzer Skill-Body + Detail-Manuals on demand". Recipe-Pfade aus `params.manualPaths` behalten Vorrang — Skill-Pfade werden hinten angehängt. Sanitisation wie `manual_read`: kein `..`, kein leading `/`, Backslashes werden zu `/` |
-| `referenceDocs` | `List<SkillReferenceDoc>` | nein | Sibling-Files innerhalb des Skill-Subtrees. Werden dem Prompt nach `promptExtension` angehängt oder bei Bedarf per Tool nachgeladen (siehe §5b) |
-| `tags` | `List<String>` | nein | Discovery-Hints **plus Gruppenzugehörigkeit**: jedes Tag ist ein wählbares `@label` für Recipe-`relevantSkills` (§7e) — „ich kann zu `coding` beitragen“. Bereichs-Labels: `coding`, `design`, `decision`, `writing`, `research`. Logik liest das Feld nur für die Relevanz — Trigger-, Aktivierungs- und Tool-Logik lesen es nie |
-| `category` | `String` | nein | Picker-Gruppierungsschlüssel (kebab-case, beim Parse normalisiert auf trim + lowercase). Reine Anzeige-Metadaten — Aktivierungs-, Trigger- und Tool-Logik lesen das Feld nie. Gruppenreihenfolge und lokalisierte Labels kommen aus `_vance/config/skill_categories.yaml` (§4f). Fehlt das Feld, landet der Skill in der letzten „Weitere“-Gruppe des Panels |
-| `activation` | `manual \| trigger \| agent` | nein | Aktivierungs-Modus — **wo** die Skill angeboten wird (monoton: `manual` ⊂ `trigger` ⊂ `agent`, siehe §4g). Fehlt das Feld → Ableitung aus `triggers:` (vorhanden → `trigger`, sonst → `manual`). Ein unbekannter Wert ist ein Load-Fehler, kein stiller Fallback auf `manual` |
-| `enabled` | `boolean` | default `true` | Disabled Skills sind weder explizit noch implizit aktivierbar; ein disabled-Override hides outer-layer-Skills mit gleichem Namen |
-| `delegation` | `carry \| stay` | default `carry` | Ob die Skill mitgeht, wenn ihr Prozess Arbeit an einen Worker delegiert (§7f). `stay` für Skills, die das Gespräch betreffen statt der Arbeit |
-| `lifecycle` | `turn \| sticky \| shot` | default `turn` | Aktivierungs-Lebensdauer (siehe §2a). `turn` = gilt für **eine Aufgabe**: aktiv für genau einen Turn, danach Auto-Clear (`--sticky` hält ihn). `sticky` = bleibt aktiv bis `clear`, Body geht pro Turn in den System-Prompt. `shot` = registriert sich **nie**; feuert `activate:` einmal und den **Body als Turn-Prompt** (Prompt-Macro), kein `deactivate:` |
-| `run` | Map (`target`/`recipe`/`inherit`) | nein | **Wo** die Aktivierung wirkt — im aufrufenden Prozess (Default) oder in einem frisch gespawnten Worker ohne Chat-History. Siehe §2c |
-| `arguments` | `true \| List<SkillArgument>` | nein | Konsumiert der Skill den Rest der Aufruf-Zeile? Siehe §2b. Fehlt ⇒ nein (der Rest wird als normale User-Message injiziert) |
-| `activate` | `List<String>` | nein | [Engine-Command](engine-commands.md)-Sequenz, die **einmal** bei Aktivierung feuert (Control-Plane, kein LLM-Turn). Command-Notation wie die `//`-Surface (`verb rest…`, z.B. `guard script _vance/guards/my-guard.js`) |
-| `deactivate` | `List<String>` | nein | Command-Sequenz, die **einmal** bei `clear` feuert (Cleanup). Wird für `lifecycle: shot` **nie** gefeuert |
+| `title` | `String` | yes | Display name (UI, skill picker) |
+| `description` | `String` | yes | One line — what does the skill do? Used (a) for auto trigger matching (b) displayed in the UI tooltip (c) shown as a card in the "Available skills" advertising section of the turn context if the mode is `agent` (§4g) — write it as "use when …" |
+| `version` | `String` (semver) | yes | `1.0.0`, `2.3.1`. Assigned manually |
+| `triggers` | `List<SkillTrigger>` | no | Auto activation conditions (pattern match, intent keywords). Empty = activatable only explicitly |
+| `tools` | `List<String>` | no | Tool names that the skill **requires**. With an active skill these are added to the engine/recipe whitelist — never removed |
+| `manualPaths` | `List<String>` | no | Folder paths (relative to the document root) that the skill, as long as it is active, contributes to `manual_read`/`manual_list`. Pattern "short skill body + detail manuals on demand". Recipe paths from `params.manualPaths` take precedence — skill paths are appended at the back. Sanitization like `manual_read`: no `..`, no leading `/`, backslashes become `/` |
+| `referenceDocs` | `List<SkillReferenceDoc>` | no | Sibling files within the skill subtree. Appended to the prompt after `promptExtension` or reloaded on demand via tool (see §5b) |
+| `tags` | `List<String>` | no | Discovery hints **plus group membership**: every tag is a selectable `@label` for recipe `relevantSkills` (§7e) — "I can contribute to `coding`". Area labels: `coding`, `design`, `decision`, `writing`, `research`. Logic reads the field only for relevance — trigger, activation and tool logic never read it |
+| `category` | `String` | no | Picker grouping key (kebab-case, normalized at parse to trim + lowercase). Pure display metadata — activation, trigger and tool logic never read the field. Group order and localized labels come from `_vance/config/skill_categories.yaml` (§4f). If the field is missing, the skill lands in the last "More" group of the panel |
+| `activation` | `manual \| trigger \| agent` | no | Activation mode — **where** the skill is offered (monotonic: `manual` ⊂ `trigger` ⊂ `agent`, see §4g). If the field is missing → derivation from `triggers:` (present → `trigger`, otherwise → `manual`). An unknown value is a load error, no silent fallback to `manual` |
+| `enabled` | `boolean` | default `true` | Disabled skills are neither explicitly nor implicitly activatable; a disabled override hides outer-layer skills of the same name |
+| `delegation` | `carry \| stay` | default `carry` | Whether the skill goes along when its process delegates work to a worker (§7f). `stay` for skills that concern the conversation instead of the work |
+| `lifecycle` | `turn \| sticky \| shot` | default `turn` | Activation lifetime (see §2a). `turn` = applies for **one task**: active for exactly one turn, afterwards auto-clear (`--sticky` holds it). `sticky` = stays active until `clear`, body goes into the system prompt per turn. `shot` = registers **never**; fires `activate:` once and the **body as turn prompt** (prompt macro), no `deactivate:` |
+| `run` | Map (`target`/`recipe`/`inherit`) | no | **Where** the activation takes effect — in the calling process (default) or in a freshly spawned worker without chat history. See §2c |
+| `arguments` | `true \| List<SkillArgument>` | no | Does the skill consume the rest of the invocation line? See §2b. Missing ⇒ no (the rest is injected as a normal user message) |
+| `activate` | `List<String>` | no | [Engine command](engine-commands.md) sequence that fires **once** on activation (control plane, no LLM turn). Command notation like the `//` surface (`verb rest…`, e.g. `guard script _vance/guards/my-guard.js`) |
+| `deactivate` | `List<String>` | no | Command sequence that fires **once** on `clear` (cleanup). Is **never** fired for `lifecycle: shot` |
 
 `SkillTrigger`:
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `type` | `PATTERN \| KEYWORDS` | Matching-Strategie |
-| `pattern` | `String` (Regex) | bei `type=PATTERN` |
-| `keywords` | `List<String>` | bei `type=KEYWORDS` |
+| `type` | `PATTERN \| KEYWORDS` | Matching strategy |
+| `pattern` | `String` (regex) | with `type=PATTERN` |
+| `keywords` | `List<String>` | with `type=KEYWORDS` |
 
-`SkillArgument` (Schema identisch zu `scripts[].params`, §13.7 — ein Schema, kein zweiter Dialekt):
+`SkillArgument` (schema identical to `scripts[].params`, §13.7 — one schema, no second dialect):
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| `name` | `String` | ja | Variablenname im Template (`{{ args.<name> }}`) |
-| `type` | `String` | nein (Default `string`) | `string`, `number`, `integer`, `boolean`, `object`, `array` |
-| `description` | `String` | nein | Für Autoren/UI; v1 nicht LLM-facing |
-| `required` | `boolean` | nein (Default `false`) | Fehlt das Token, schlägt die **Aktivierung** fehl (`SkillArgumentException`) |
+| `name` | `String` | yes | Variable name in the template (`{{ args.<name> }}`) |
+| `type` | `String` | no (default `string`) | `string`, `number`, `integer`, `boolean`, `object`, `array` |
+| `description` | `String` | no | For authors/UI; in v1 not LLM-facing |
+| `required` | `boolean` | no (default `false`) | If the token is missing, the **activation** fails (`SkillArgumentException`) |
 
 `SkillReferenceDoc`:
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `title` | `String` | Bei `INLINE`: Doc-Header für Prompt-Embed. Bei `ON_DEMAND`: das `manual_read`-Argument, mit dem der Body später nachgezogen wird |
-| `file` | `String` | Pfad relativ zum Skill-Subtree, z.B. `references/checklist.md` |
-| `summary` | `String` | Optional. Ein-Zeilen-Teaser, der im On-Demand-Listing hinter dem Titel erscheint (`- <title> — <summary>`). Wird bei `INLINE` ignoriert |
-| `loadMode` | `INLINE \| ON_DEMAND` | `INLINE` = beim Skill-Activate sofort in den Prompt. `ON_DEMAND` = Body wird *nicht* embedded. Im System-Prompt erscheint stattdessen ein Listing-Block "On-demand references — load via `manual_read`:" — passt zum Pattern „kurzer Skill-Body + Detail-Manuals on demand" (siehe `manualPaths`) |
+| `title` | `String` | With `INLINE`: doc header for prompt embed. With `ON_DEMAND`: the `manual_read` argument with which the body is fetched later |
+| `file` | `String` | Path relative to the skill subtree, e.g. `references/checklist.md` |
+| `summary` | `String` | Optional. One-line teaser that appears after the title in the on-demand listing (`- <title> — <summary>`). Ignored with `INLINE` |
+| `loadMode` | `INLINE \| ON_DEMAND` | `INLINE` = immediately into the prompt on skill activate. `ON_DEMAND` = body is *not* embedded. Instead a listing block "On-demand references — load via `manual_read`:" appears in the system prompt — fits the pattern "short skill body + detail manuals on demand" (see `manualPaths`) |
 
-**Reference-File-Layer-Pinning:** Eine `referenceDocs[i].file` wird **gegen die Cascade-Stufe gelesen, die das `SKILL.md` selbst geliefert hat** — niemals re-cascaded. So kann ein User-Skill nicht versehentlich eine `references/checklist.md` aus dem `_tenant`-Layer ziehen, nur weil der eigene Layer keine hat.
+**Reference file layer pinning:** a `referenceDocs[i].file` is read **against the cascade level that delivered the `SKILL.md` itself** — never re-cascaded. Thus a user skill cannot accidentally pull a `references/checklist.md` from the `_tenant` layer just because its own layer has none.
 
 ---
 
-## 2a. Skill-Actions: `activate:` / `deactivate:` + Lifecycle
+## 2a. Skill actions: `activate:` / `deactivate:` + lifecycle
 
-Ein Skill hat neben dem Prompt-Body drei optionale Steuer-Zutaten (alle dürfen leer sein). Kein `kind:`-Diskriminator — der frühere „Prompt vs. Config"-Split entfällt: ein „config-Skill" ist einfach ein Skill mit leerem Body und gefülltem `activate:`.
+Besides the prompt body a skill has three optional control ingredients (all may be empty). No `kind:` discriminator — the former "prompt vs. config" split is gone: a "config skill" is simply a skill with an empty body and filled `activate:`.
 
-| Zutat | Was | Timing | Ebene |
+| Ingredient | What | Timing | Level |
 |---|---|---|---|
-| **body** (`promptExtension`) | Kontext-Prompt (darf leer sein) | `sticky`: **jeder Turn**, solange aktiv · `shot`: **einmal** als Turn-Prompt | LLM-Kontext / User-Turn |
-| **`activate:`** | [Command](engine-commands.md)-Sequenz | **einmal** bei Aktivierung | Control-Plane (kein LLM) |
-| **`deactivate:`** | Command-Sequenz (Cleanup) | **einmal** bei `clear` | Control-Plane |
+| **body** (`promptExtension`) | Context prompt (may be empty) | `sticky`: **every turn** as long as active · `shot`: **once** as turn prompt | LLM context / user turn |
+| **`activate:`** | [Command](engine-commands.md) sequence | **once** on activation | Control plane (no LLM) |
+| **`deactivate:`** | Command sequence (cleanup) | **once** on `clear` | Control plane |
 
-### Warum Commands, nicht Prompt
+### Why commands, not prompt
 
-`activate:`/`deactivate:` sind **Engine-Commands** (`guard script …`, künftig `status.set …`, `mode.set …`) — deterministisch, kein Modell, kein Token. Sie laufen über den [Engine-Command-Channel](engine-commands.md): der `SkillCommandRunner` feuert die Sequenz über den `EngineCommandDispatcher`, **auf der Lane** (lane-atomar, vor dem nächsten Turn), nicht über Turns verstreut. Das trennt die billige, vorhersehbare Control-Plane sauber von einem Modell-Turn.
+`activate:`/`deactivate:` are **engine commands** (`guard script …`, in future `status.set …`, `mode.set …`) — deterministic, no model, no token. They run via the [engine command channel](engine-commands.md): the `SkillCommandRunner` fires the sequence via the `EngineCommandDispatcher`, **on the lane** (lane-atomic, before the next turn), not scattered across turns. That cleanly separates the cheap, predictable control plane from a model turn.
 
-**Konvention: idempotente Setter, keine Imperative** (`guard script …` / `guard clear` statt `enableGuard()`). Nur so sind Doppel-Aktivierung und Cleanup wohldefiniert. `deactivate:` läuft **best-effort** und robust auch nach *partieller* Aktivierung (feuert alle Schritte, auch wenn einer failt) — deshalb muss jeder Cleanup-Schritt für sich stehen.
+**Convention: idempotent setters, no imperatives** (`guard script …` / `guard clear` instead of `enableGuard()`). Only so are double activation and cleanup well-defined. `deactivate:` runs **best-effort** and robustly even after *partial* activation (fires all steps, even if one fails) — which is why every cleanup step must stand on its own.
 
-### Lifecycle-Varianten
+### Lifecycle variants
 
-| Variante | In `activeSkills`? | Body | `tools:` | `deactivate:` | Zweck |
+| Variant | In `activeSkills`? | Body | `tools:` | `deactivate:` | Purpose |
 |---|---|---|---|---|---|
-| **turn** (default) | ja, für **1 Turn** | 1 Turn im System-Prompt (User/Trigger) bzw. als Tool-Ergebnis (Agent) | ja, diesen Turn | beim Auto-Clear | Anleitung für **eine Aufgabe** (Report schreiben, Debugging-Vorgehen, Review-Checkliste) |
-| **sticky** | ja, bis `clear` | jeder Turn im System-Prompt | ja | bei `clear` | dauerhafter Modus (Hausstil, Design-Blueprint über viele Turns) |
-| **shot** | **nein** | **einmal als Turn-Prompt** | **nein** | **nein** | Prompt-Macro und/oder Konfigurations-Macro |
+| **turn** (default) | yes, for **1 turn** | 1 turn in the system prompt (user/trigger) or as tool result (agent) | yes, this turn | on auto clear | Guidance for **one task** (write report, debugging procedure, review checklist) |
+| **sticky** | yes, until `clear` | every turn in the system prompt | yes | on `clear` | lasting mode (house style, design blueprint over many turns) |
+| **shot** | **no** | **once as turn prompt** | **no** | **no** | Prompt macro and/or configuration macro |
 
-- **turn** ist der Normalfall (seit 2026-10-13, planning/archive/skill-activation-levels.md §8): die meisten Skills sind Anleitungen für eine Aufgabe, nicht Dauerzustand. Nach dem Turn ist die Skill weg — nichts schleppt sich durch den Kontext. Wie der Text ankommt, hängt vom Zeitpunkt ab:
-  - **vor dem Turn** (Wort-Trigger, `/skill`, Panel ▶): Body im System-Prompt genau dieses Turns, inkl. aller Tool-Runden;
-  - **mitten im Turn** (`skill_activate` durch den Agenten): der System-Prompt ist schon gebaut — die Anleitung kommt deshalb **als Tool-Ergebnis** zurück (*progressive disclosure*, wie bei Claude Code) und wirkt sofort; sie steht einmal im Verlauf, nicht in jedem Prompt.
-- **sticky** muss deklariert werden (`lifecycle: sticky`) oder wird pro Aktivierung erzwungen (`/skill <name> --sticky`, `skill_activate(sticky=true)`). Recipe-`defaultActiveSkills` sind **immer** sticky — dort entscheidet das Recipe die Dauer, nicht die Skill.
-- **`--once`** (`oneShot`) bleibt das Per-Aktivierungs-Flag: es kürzt jede Skill auf einen Turn. `--once` und `--sticky` zugleich → `--once` gewinnt.
-- **shot** (`lifecycle: shot`) registriert sich **nie** in `activeSkills` und kann daher per Konstruktion nichts zum System-Prompt beitragen. Sein Body **ist** deshalb der Turn-Prompt: `/skill <name>` feuert ihn einmal, danach ist nichts aktiv und nichts aufzuräumen. Ein `shot`-Skill mit **leerem** Body und gefülltem `activate:` bleibt das reine Konfigurations-Macro, das er immer war (`code-guard`) — die durch idempotente Setter gesetzte Konfiguration überlebt den Skill, genau das ist der Punkt.
-- **Spawn-Skills** (`run.target: spawn`) registrieren sich im Child immer sticky, egal welcher `lifecycle` — der Child existiert für genau diese Arbeit.
+- **turn** is the normal case (since 2026-10-13, planning/archive/skill-activation-levels.md §8): most skills are guidance for a task, not a lasting state. After the turn the skill is gone — nothing drags through the context. How the text arrives depends on the point in time:
+  - **before the turn** (word trigger, `/skill`, panel ▶): body in the system prompt of exactly this turn, incl. all tool rounds;
+  - **in the middle of the turn** (`skill_activate` by the agent): the system prompt is already built — the guidance therefore comes back **as tool result** (*progressive disclosure*, like Claude Code) and takes effect immediately; it stands once in the history, not in every prompt.
+- **sticky** has to be declared (`lifecycle: sticky`) or is enforced per activation (`/skill <name> --sticky`, `skill_activate(sticky=true)`). Recipe `defaultActiveSkills` are **always** sticky — there the recipe decides the duration, not the skill.
+- **`--once`** (`oneShot`) remains the per-activation flag: it shortens every skill to one turn. `--once` and `--sticky` at the same time → `--once` wins.
+- **shot** (`lifecycle: shot`) **never** registers in `activeSkills` and can therefore by construction contribute nothing to the system prompt. Its body **is** therefore the turn prompt: `/skill <name>` fires it once, afterwards nothing is active and nothing to clean up. A `shot` skill with an **empty** body and filled `activate:` remains the pure configuration macro it always was (`code-guard`) — the configuration set by idempotent setters outlives the skill, that is exactly the point.
+- **Spawn skills** (`run.target: spawn`) always register sticky in the child, whatever the `lifecycle` — the child exists for exactly this work.
 
-**Migration (bewusster Bruch):** Skills ohne `lifecycle` waren bis 2026-10-13 `sticky`. Wer einen Dauer-Modus will, deklariert jetzt `lifecycle: sticky`. Bereits gespeicherte Aktivierungen laufender Prozesse bleiben unverändert.
+**Migration (deliberate break):** skills without `lifecycle` were `sticky` until 2026-10-13. Whoever wants a lasting mode now declares `lifecycle: sticky`. Already stored activations of running processes stay unchanged.
 
-**Dritte Achse: der Ort.** `lifecycle` und `--once` regeln, wie lange eine Aktivierung lebt. **Wo** sie wirkt, entscheidet der davon unabhängige `run:`-Block — `target: spawn` verlagert die Arbeit in einen frisch gespawnten Worker ohne Chat-History (§2c).
+**Third axis: the place.** `lifecycle` and `--once` regulate how long an activation lives. **Where** it takes effect is decided by the independent `run:` block — `target: spawn` moves the work into a freshly spawned worker without chat history (§2c).
 
-**`shot` vs. `turn`/`oneShot` — verschiedene Achsen, verwechselbare Namen.** `shot` ist **Control-Plane/Turn**: nie im System-Prompt, keine Tools, kein Cleanup. `turn` (und das Flag `oneShot`) ist **Prompt-Plane**: eine Aktivierung mit Lebensdauer 1 Turn (Body im System-Prompt bzw. als Tool-Ergebnis, Tools gewhitelistet, Auto-Clear danach). Wer eine Anleitung für eine Aufgabe will, nimmt `turn`; wer einen Befehl will, nimmt `shot`.
+**`shot` vs. `turn`/`oneShot` — different axes, confusable names.** `shot` is **control plane/turn**: never in the system prompt, no tools, no cleanup. `turn` (and the flag `oneShot`) is **prompt plane**: an activation with lifetime 1 turn (body in the system prompt or as tool result, tools whitelisted, auto clear afterwards). Whoever wants guidance for a task takes `turn`; whoever wants a command takes `shot`.
 
-### Turn-Prompt — Präzedenz
+### Turn prompt — precedence
 
-Ein Skill kann bei **frischer expliziter** Aktivierung genau **einen** LLM-Turn anstoßen. Zwei Quellen, in dieser Reihenfolge:
+A skill can trigger exactly **one** LLM turn on **fresh explicit** activation. Two sources, in this order:
 
-1. `action:` (siehe unten) — gilt für jedes Lifecycle.
-2. Nur bei `lifecycle: shot`: der **Body**.
+1. `action:` (see below) — applies to every lifecycle.
+2. Only with `lifecycle: shot`: the **body**.
 
-Ein sticky Body ist **kein** Turn-Prompt — er geht in den System-Prompt. Beides kombiniert ist erlaubt und der Normalfall für große Skills: langer Methodik-Body (sticky, System-Prompt) + kurzes `action:` als Kick-off.
+A sticky body is **no** turn prompt — it goes into the system prompt. Both combined is allowed and the normal case for large skills: long methodology body (sticky, system prompt) + short `action:` as kick-off.
 
-Der Turn-Prompt wird durch den `PromptTemplateRenderer` gerendert (Pebble, inkl. `args`). Render-Kontext ist der prozess-abgeleitete (`recipe`/`mode`/`profile`/`params`) **ohne** `tier`/`model`/`provider` — zur Aktivierungszeit ist kein Modell aufgelöst. Das ist Absicht: ein Turn-Prompt ist eine User-Message; Tier-Verzweigung gehört in einen sticky Body, den die Engine mit vollem Kontext pro Turn rendert.
+The turn prompt is rendered by the `PromptTemplateRenderer` (Pebble, incl. `args`). The render context is the process-derived one (`recipe`/`mode`/`profile`/`params`) **without** `tier`/`model`/`provider` — at activation time no model is resolved. That is intentional: a turn prompt is a user message; tier branching belongs in a sticky body that the engine renders per turn with full context.
 
-### Beispiel — `code-guard` (sticky, Body leer)
+### Example — `code-guard` (sticky, empty body)
 
 ```yaml
 ---
@@ -176,13 +176,13 @@ deactivate:
 ---
 ```
 
-Aktivieren installiert einen [Shooty-Guard](shooty.md) über **einen** Setter; deaktivieren räumt ihn wieder ab. Der Body ist leer — der Skill trägt reine Control-Plane-Konfiguration.
+Activating installs a [Shooty guard](shooty.md) via **one** setter; deactivating clears it again. The body is empty — the skill carries pure control plane configuration.
 
-Warum `inline` und nicht das gebundelte `guard script _vance/guards/llm-judge.js`: der Runtime-Guard wird als `GuardConfig.scriptPath(path, …)` **ohne `params`** gebaut (nur Recipe-`guard:`-Einträge tragen Params). Das param-getriebene `llm-judge.js` fände also weder `judge` noch `prompt` und fiele fail-open durch. Frage und Follow-up reiten deshalb im inline Body mit. Ein **param-freies** eigenes Skript ist über `guard script <path>` dagegen problemlos aktivierbar.
+Why `inline` and not the bundled `guard script _vance/guards/llm-judge.js`: the runtime guard is built as `GuardConfig.scriptPath(path, …)` **without `params`** (only recipe `guard:` entries carry params). The param-driven `llm-judge.js` would therefore find neither `judge` nor `prompt` and fall through fail-open. Question and follow-up therefore ride along in the inline body. A **param-free** own script on the other hand is activatable without problems via `guard script <path>`.
 
-### Sofort-Turn mit `action:`
+### Immediate turn with `action:`
 
-Ein optionales `action:`-Feld trägt einen **initialen Prompt, der bei frischer Aktivierung sofort einen Turn auslöst** — im Gegensatz zu `activate:`, das nie ein Modell anfasst. Damit kann ein Skill die Arbeit selbst anstoßen: `/skill code-review` aktiviert den Skill *und* startet das Review, ohne dass der User noch etwas tippt.
+An optional `action:` field carries an **initial prompt that triggers a turn immediately on fresh activation** — in contrast to `activate:`, which never touches a model. Thereby a skill can kick off the work itself: `/skill code-review` activates the skill *and* starts the review, without the user typing anything more.
 
 ```yaml
 ---
@@ -192,37 +192,37 @@ version: 1.0.0
 action: |
   Review the current code changes now. Gather the diff first, then report.
 ---
-# Skill-Body (Review-Methode) …
+# Skill body (review method) …
 ```
 
-Regeln:
+Rules:
 
-- **Reihenfolge:** `activate:`-Commands laufen **zuerst** (setzen Modus/Status/Config), **dann** der `action:`-Turn — so sieht der Turn den neuen State.
-- **Nur bei frischer Aktivierung.** Ein bereits aktiver Skill (idempotenter Re-Activate) feuert `action:` **nicht** erneut.
-- **Wer feuert, entscheidet der Pfad** (`ActivationRoute`): die User-Surface (`/skill`, `process-skill`-WS) feuert bei frischer Aktivierung — dort ist „aktivieren + anstoßen“ eine Geste. Die Worker-Aktivierung eines Spawn-Skills feuert ebenfalls (§2c: `action:` ist dort die erste Message des Childs). Der **Agent** feuert bei `skill_activate` bewusst **nicht** — der Call passiert mitten im Turn, ein geplanter Kick-off würde die laufende Arbeit duplizieren; der Agent stößt explizit mit `skill_fire` an (§4e). Die impliziten Pfade (Auto-Trigger §4a, Guard-Skripte) feuern nie — ihr umgebender Turn deckt die Arbeit ab.
-- **`lifecycle: shot`** feuert `action:` ebenfalls (einmal), obwohl der Skill sich nie in `activeSkills` registriert.
-- **Kein Reentrancy-Risiko:** der Turn wird **nicht inline** ausgeführt, sondern als Message in die Pending-Queue des Prozesses gehängt + ein Lane-Turn geplant (`appendPending` + `scheduleTurn`, Sender `_skill`) — derselbe Pfad wie beim [Completion Guard](shooty.md). Die Skill-Aktivierung läuft bereits auf der Prozess-Lane, ein synchroner Turn würde sie re-entrant aufrufen.
-- **Optional & leer erlaubt.** Fehlt `action:` (oder ist blank), passiert nichts — reines `activate:`/Body-Verhalten.
+- **Order:** `activate:` commands run **first** (set mode/status/config), **then** the `action:` turn — so the turn sees the new state.
+- **Only on fresh activation.** An already active skill (idempotent re-activate) does **not** fire `action:` again.
+- **Who fires is decided by the path** (`ActivationRoute`): the user surface (`/skill`, `process-skill` WS) fires on fresh activation — there "activate + kick off" is one gesture. The worker activation of a spawn skill also fires (§2c: `action:` is there the first message of the child). The **agent** deliberately does **not** fire on `skill_activate` — the call happens in the middle of the turn, a scheduled kick-off would duplicate the running work; the agent kicks off explicitly with `skill_fire` (§4e). The implicit paths (auto trigger §4a, guard scripts) never fire — their surrounding turn covers the work.
+- **`lifecycle: shot`** also fires `action:` (once), although the skill never registers in `activeSkills`.
+- **No reentrancy risk:** the turn is **not executed inline**, but appended as a message to the process's pending queue + a lane turn scheduled (`appendPending` + `scheduleTurn`, sender `_skill`) — the same path as the [completion guard](shooty.md). The skill activation already runs on the process lane, a synchronous turn would call it reentrantly.
+- **Optional & empty allowed.** If `action:` is missing (or blank), nothing happens — pure `activate:`/body behavior.
 
 ---
 
-## 2b. Invocation-Arguments (`arguments:`)
+## 2b. Invocation arguments (`arguments:`)
 
-`/skill <name> <rest der Zeile>` trägt den Rest als **rohe Argumente** an den Skill. Ob der Skill sie konsumiert, entscheidet allein das `arguments:`-Feld — und **genau eine** Seite bekommt den Text:
+`/skill <name> <rest of the line>` carries the rest as **raw arguments** to the skill. Whether the skill consumes them is decided solely by the `arguments:` field — and **exactly one** side gets the text:
 
-| `arguments:` | Wirkung auf den Rest der Zeile |
+| `arguments:` | Effect on the rest of the line |
 |---|---|
-| fehlt (oder `false`) | **Nicht** gebunden. Wird als normale **User-Message** in die Pending-Queue injiziert (mit der Identität des aufrufenden Users) — landet also im selben Lane-Turn beim Modell, nur unplatziert |
-| `true` | Roh-Konsum: `{{ args.text }}` (ganzer Rest) + `{{ args.words }}` (Token-Liste). **Keine** zusätzliche User-Message |
-| Liste von `SkillArgument` | Roh-Sicht **plus** benannte Bindung: `{{ args.<name> }}` |
+| missing (or `false`) | **Not** bound. Injected as a normal **user message** into the pending queue (with the identity of the calling user) — thus lands in the same lane turn at the model, only unplaced |
+| `true` | Raw consumption: `{{ args.text }}` (whole rest) + `{{ args.words }}` (token list). **No** additional user message |
+| List of `SkillArgument` | Raw view **plus** named binding: `{{ args.<name> }}` |
 
-**Bindung ist positional** (Shell-Konvention, identisch zur Arg-Grammatik der `//`-Command-Surface in [engine-commands](engine-commands.md) §42): Tokenisierung an Whitespace, jedes deklarierte Argument nimmt ein Token, das **letzte** Argument vom Typ `string` bindet den Rest greedy. Überzählige Tokens sind kein Fehler (bleiben über `args.text`/`args.words` erreichbar). Ein fehlendes Token für `required: true` lässt die **Aktivierung** fehlschlagen (`SkillArgumentException`) — statt eine leere Stelle in einen Prompt zu rendern. Optionale Argumente ohne Token bleiben unbesetzt und rendern im lenient-Modus leer. `k=v`-Parsing ist **nicht** v1.
+**Binding is positional** (shell convention, identical to the arg grammar of the `//` command surface in [engine-commands](engine-commands.md) §42): tokenization on whitespace, every declared argument takes one token, the **last** argument of type `string` binds the rest greedily. Surplus tokens are no error (stay reachable via `args.text`/`args.words`). A missing token for `required: true` makes the **activation** fail (`SkillArgumentException`) — instead of rendering an empty spot into a prompt. Optional arguments without a token stay unset and render empty in lenient mode. `k=v` parsing is **not** v1.
 
-**Lebensdauer.** Der rohe Argument-String liegt auf `ActiveSkillRefEmbedded.args` (§5d) — ein sticky Body wird jeden Turn neu gerendert und braucht die Argumente daher über die Aktivierung hinaus. Gebunden wird pro Turn frisch gegen die **aktuelle** Deklaration (kein Cachen des geparsten Maps: billig, und ein Skill-Edit wirkt sofort). Re-Aktivierung eines schon aktiven Skills mit neuen Argumenten ist ein **Parameter-Update**; der Turn-Prompt feuert dabei nicht erneut (Regel „nur bei frischer Aktivierung").
+**Lifetime.** The raw argument string lies on `ActiveSkillRefEmbedded.args` (§5d) — a sticky body is rendered anew every turn and therefore needs the arguments beyond the activation. Binding happens freshly per turn against the **current** declaration (no caching of the parsed map: cheap, and a skill edit takes effect immediately). Re-activating an already active skill with new arguments is a **parameter update**; the turn prompt does not fire again then (rule "only on fresh activation").
 
-**Sicherheitsgrenze.** Argumente gehen als **Daten in den Render-Kontext**, niemals in die Template-*Quelle*. Andernfalls könnte eine `/skill`-Zeile Template-Syntax in ein untrusted Author-Template schmuggeln und damit am `DenyMethodAccessValidator` ([recipes](recipes.md) §5.2) vorbei.
+**Security boundary.** Arguments go as **data into the render context**, never into the template *source*. Otherwise a `/skill` line could smuggle template syntax into an untrusted author template and thereby bypass the `DenyMethodAccessValidator` ([recipes](recipes.md) §5.2).
 
-**Beispiel — Prompt-Macro mit Argument:**
+**Example — prompt macro with argument:**
 
 ```yaml
 ---
@@ -240,53 +240,53 @@ Review the current code changes now.
 Report bugs with a concrete failure scenario; skip style nits.
 ```
 
-`/skill code-review src/main/java` → `activate:`-Commands (hier keine) → Body gerendert mit `args.scope` → ein Turn → Skill nicht aktiv.
+`/skill code-review src/main/java` → `activate:` commands (none here) → body rendered with `args.scope` → one turn → skill not active.
 
 ---
 
-## 2c. Ausführungsort (`run:`) — inline oder im frisch gespawnten Worker
+## 2c. Place of execution (`run:`) — inline or in a freshly spawned worker
 
-Ein Skill wirkt per Default **im aufrufenden Prozess**: der sticky Body geht in dessen System-Prompt, `action:` in dessen Pending-Queue. Für einen Teil der Skills ist das falsch. Ein Code-Review soll den Code beurteilen, nicht die Diskussion, die zu ihm geführt hat — die Chat-History des Aufrufers ist dort aktiv schädlich (Anchoring auf die Begründungen des Autors, Kontext-Kosten, Rollenvermischung). Dasselbe gilt für Zweitmeinungen, Verifikationsschritte und lange Recherchen, die den Haupt-Thread nicht zumüllen sollen.
+A skill by default takes effect **in the calling process**: the sticky body goes into its system prompt, `action:` into its pending queue. For a part of the skills that is wrong. A code review should judge the code, not the discussion that led to it — the chat history of the caller is actively harmful there (anchoring on the author's justifications, context costs, role mixing). The same applies to second opinions, verification steps and long research that should not litter the main thread.
 
-Der `run:`-Block ist eine **eigene Achse**, orthogonal zu `lifecycle:` (Lebensdauer) und zum `--once`-Flag: er entscheidet den *Ort*, nicht die Dauer.
+The `run:` block is an **axis of its own**, orthogonal to `lifecycle:` (lifetime) and to the `--once` flag: it decides the *place*, not the duration.
 
 ```yaml
 run:
   target: spawn          # inline (default) | spawn
-  recipe: code-read      # Pflicht bei spawn — die Engine-Bahn des Workers
-  inherit: none          # Default bei spawn
+  recipe: code-read      # mandatory for spawn — the engine lane of the worker
+  inherit: none          # default for spawn
 ```
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| `run.target` | `inline \| spawn` | nein (Default `inline`) | Wo der Skill wirkt |
-| `run.recipe` | `String` | ja bei `spawn` | Recipe des Child-Prozesses |
-| `run.inherit` | `String` | nein (Default `none` bei spawn) | Wie der Recipe-Param `inheritContext` — `none` startet den Worker ohne Chat-History des Aufrufers |
+| `run.target` | `inline \| spawn` | no (default `inline`) | Where the skill takes effect |
+| `run.recipe` | `String` | yes for `spawn` | Recipe of the child process |
+| `run.inherit` | `String` | no (default `none` for spawn) | Like the recipe param `inheritContext` — `none` starts the worker without the caller's chat history |
 
-### Was bei `target: spawn` passiert
+### What happens with `target: spawn`
 
-| | Aufrufer | Child |
+| | Caller | Child |
 |---|---|---|
-| `activeSkills`-Eintrag | **nein** | **ja, sticky** |
-| Body (`promptExtension`) | nicht injiziert | System-Prompt jedes Turns |
-| `tools:` / `manualPaths:` | nicht gemerged | gemerged |
-| `activate:` / `deactivate:` | nicht gefeuert | auf der Child-Lane / beim Close |
-| Turn-Prompt (`action:`) | nicht in die eigene Queue | erste User-Message des Childs |
+| `activeSkills` entry | **no** | **yes, sticky** |
+| Body (`promptExtension`) | not injected | system prompt of every turn |
+| `tools:` / `manualPaths:` | not merged | merged |
+| `activate:` / `deactivate:` | not fired | on the child lane / on close |
+| Turn prompt (`action:`) | not into the own queue | first user message of the child |
 
-Der Aufrufer behält also **nichts**: kein aktiver Skill, keine injizierte Message, nichts aufzuräumen. Der Worker meldet seinen terminalen Status samt letzter Antwort über den regulären `ProcessEvent`-Weg in die Inbox des Aufrufers zurück; dessen Lane wacht dabei auf und arbeitet das Ergebnis auf.
+The caller thus retains **nothing**: no active skill, no injected message, nothing to clean up. The worker reports its terminal status including the last answer via the regular `ProcessEvent` path into the caller's inbox; its lane wakes up and processes the result.
 
-**Implementierung ohne Eingriff in die Prozess-Schicht:** `SkillSpawnRunner` legt den Child über den unveränderten `TriggerAction.Recipe`-Pfad an — **ohne** `initialMessage`, weshalb die Engine startet, aber keinen Turn fährt. Danach läuft auf der **Child-Lane** dieselbe `SkillSteerProcessor.activate`, die auch ein `/skill` auslöst. Dort ist der Skill ein ganz normaler sticky Skill: `allowedSkills` des Host-Recipes wird geprüft, `args` landen auf dem `ActiveSkillRefEmbedded` (der Body rendert sie also jeden Turn), und `fireAction` hängt das gerenderte `action:` als erste Message ein. Das Host-Recipe muss den Skill nicht kennen.
+**Implementation without intervention in the process layer:** `SkillSpawnRunner` creates the child via the unchanged `TriggerAction.Recipe` path — **without** `initialMessage`, which is why the engine starts but drives no turn. Afterwards the same `SkillSteerProcessor.activate` that a `/skill` triggers runs on the **child lane**. There the skill is a perfectly normal sticky skill: `allowedSkills` of the host recipe is checked, `args` land on the `ActiveSkillRefEmbedded` (so the body renders them every turn), and `fireAction` hangs the rendered `action:` as the first message. The host recipe need not know the skill.
 
-### Regeln und Grenzen
+### Rules and limits
 
-- **`action:` ist Pflicht.** Der Body ist beim Spawn-Skill der System-Prompt des Workers, nicht sein Auftrag — ohne `action:` würde der Worker starten und idlen. Fehlt es, schlägt der Skill-Load fehl.
-- **`lifecycle: shot` ist ausgeschlossen** (Load-Fehler). `shot` heißt „registriert sich nirgends", `spawn` heißt „registriert sich sticky im Child" — es gibt keine Lesart, die beides erfüllt.
-- **Nur die expliziten Pfade spawnen.** User-Surface (`/skill`) und Agent (`skill_activate`) dürfen den Worker starten — beides sind bewusste Gesten. Die impliziten Pfade (Auto-Trigger, Guard-Skripte) aktivieren Skills *während* eines laufenden Turns; einen Worker als Nebenwirkung eines Keyword-Treffers zu starten wäre teuer und überraschend — dort ist die Aktivierung eines Spawn-Skills ein leises No-op (nichts registriert, nichts gespawnt). `triggers:` an einem Spawn-Skill sind der No-op-Fall → WARN beim Load.
-- **Kein Grandchild.** Die Aktivierung im Child durchläuft den Spawn-Zweig nicht erneut; auch ein direktes `/skill <name>` auf dem Worker spawnt nichts, weil der Skill dort bereits aktiv ist.
-- **Child-Namen sind indiziert** (`code-review-1`, `code-review-2`, …). Prozessnamen sind pro Session eindeutig, und eine Kollision ist am Executor **kein Fehler**, sondern eine idempotente Soft-Success ohne `processId` — sie wird erkannt und mit dem nächsten Index erneut versucht, statt als stiller Erfolg durchzugehen.
-- **„Kein Kontext" betrifft die Chat-History.** Der Worker sitzt in derselben Session, die Memory-/RAG-Kaskade filtert also weiterhin entlang Session → Projekt. Für ein Review ist genau das gewollt: Projektwissen ja, Gesprächsverlauf nein.
+- **`action:` is mandatory.** For the spawn skill the body is the system prompt of the worker, not its order — without `action:` the worker would start and idle. If it is missing, the skill load fails.
+- **`lifecycle: shot` is excluded** (load error). `shot` means "registers nowhere", `spawn` means "registers sticky in the child" — there is no reading that satisfies both.
+- **Only the explicit paths spawn.** User surface (`/skill`) and agent (`skill_activate`) may start the worker — both are deliberate gestures. The implicit paths (auto trigger, guard scripts) activate skills *during* a running turn; starting a worker as a side effect of a keyword hit would be expensive and surprising — there the activation of a spawn skill is a silent no-op (nothing registered, nothing spawned). `triggers:` on a spawn skill are the no-op case → WARN on load.
+- **No grandchild.** The activation in the child does not run through the spawn branch again; even a direct `/skill <name>` on the worker spawns nothing, because the skill is already active there.
+- **Child names are indexed** (`code-review-1`, `code-review-2`, …). Process names are unique per session, and a collision at the executor is **no error**, but an idempotent soft success without `processId` — it is recognized and retried with the next index, instead of passing as a silent success.
+- **"No context" concerns the chat history.** The worker sits in the same session, so the memory/RAG cascade continues to filter along session → project. For a review that is exactly intended: project knowledge yes, conversation history no.
 
-### Beispiel
+### Example
 
 ```yaml
 ---
@@ -302,14 +302,14 @@ action: |
   Review the current code changes now. Gather the diff first, then report.
   {% if args.text %}Scope: {{ args.text }}.{% endif %}
 ---
-# Review-Methodik … (System-Prompt des Workers, nicht des Chats)
+# Review methodology … (system prompt of the worker, not of the chat)
 ```
 
 ---
 
-## 3. Cascade — wie ein Skill aufgelöst wird
+## 3. Cascade — how a skill is resolved
 
-Bei `lookupByName("code-review", scopeContext)` läuft der `SkillLoader`:
+On `lookupByName("code-review", scopeContext)` the `SkillLoader` runs:
 
 ```
 load(tenantId, userId, projectId, name) → Optional<ResolvedSkill> :=
@@ -322,149 +322,150 @@ load(tenantId, userId, projectId, name) → Optional<ResolvedSkill> :=
   3. → empty
 ```
 
-**Erstes-Treffer-gewinnt.** User-Override schlägt Project, Project schlägt `_tenant`, das schlägt Resource. Schritt 1 wird übersprungen, wenn `userId` null ist (System-Spawn ohne User-Bindung). Schritt 2 läuft mit `_tenant` als Project-Default, wenn `projectId` null ist.
+**First hit wins.** User override beats project, project beats `_tenant`, that beats resource. Step 1 is skipped if `userId` is null (system spawn without user binding). Step 2 runs with `_tenant` as project default if `projectId` is null.
 
-**Listing (Skill-Picker, Auto-Trigger-Suche):** `listAvailable(scopeContext)` liefert die **Vereinigung** aller Stufen mit Cascade-Dedup nach `name` (innere Schicht schlägt äußere). Für Auto-Trigger-Matching iteriert Arthur über diese Liste. `enabled: false` in einem Layer entfernt einen Skill aus dem Result — selbst wenn äußere Layer ihn liefern.
+**Listing (skill picker, auto trigger search):** `listAvailable(scopeContext)` delivers the **union** of all levels with cascade dedup by `name` (inner layer beats outer). For auto trigger matching Arthur iterates over this list. `enabled: false` in a layer removes a skill from the result — even if outer layers deliver it.
 
-**Bundled-Skills sind die Quelle der Wahrheit für Standard-Capabilities.** Sie liegen als Verzeichnisse unter `vance-brain/src/main/resources/vance-defaults/_vance/skills/<name>/SKILL.md` (+ optionale Reference-Doc-Dateien). Format siehe §9.
+**Bundled skills are the source of truth for standard capabilities.** They lie as directories under `vance-brain/src/main/resources/vance-defaults/_vance/skills/<name>/SKILL.md` (+ optional reference doc files). Format see §9.
 
-**Hot-Reload:**
-- Resource-Skills (classpath) brauchen einen Brain-Restart.
-- USER-/PROJECT-/`_tenant`-Skills werden bei jedem Lookup frisch aus Mongo gelesen.
+**Hot reload:**
+- Resource skills (classpath) need a brain restart.
+- USER/PROJECT/`_tenant` skills are read freshly from Mongo on every lookup.
 
 ---
 
-## 4. Aktivierungspfade
+## 4. Activation paths
 
-### 4a. Implizit (Auto-Trigger per Conversation-Engine)
+### 4a. Implicit (auto trigger by conversation engine)
 
-Jede Conversation-Engine (`Ford`, `Arthur`, zukünftig weitere) ruft den `SkillTriggerMatcher` als Pre-Turn-Hook, sobald die User-Message in den Chat-Log geschrieben ist und bevor der System-Prompt zusammengebaut wird:
+Every conversation engine (`Ford`, `Arthur`, in future more) calls the `SkillTriggerMatcher` as a pre-turn hook as soon as the user message is written to the chat log and before the system prompt is assembled:
 
-1. `SkillScopeContext` aus dem Process bauen (Tenant + Project + User aus der Session)
-2. `SkillResolver.listAvailable(scope)` — alle für diesen Scope sichtbaren Skills (Cascade)
+1. Build `SkillScopeContext` from the process (tenant + project + user from the session)
+2. `SkillResolver.listAvailable(scope)` — all skills visible for this scope (cascade)
 3. Filter:
    - `enabled == true`
-   - `triggers` nicht leer
-   - Skill ist nicht schon aktiv auf dem Process
-   - Effektiver Aktivierungs-Modus ≠ `manual` (§4g — ein Override auf `manual` entwaffnet die Trigger)
-   - Wenn `process.allowedSkillsOverride != null`: Skill muss in der Whitelist sein
-4. Trigger-Match gegen den User-Input (lowercase, PATTERN-Compile-Cache):
-   - `PATTERN`: Java-Regex `find()` auf dem lowercased Input (CASE_INSENSITIVE)
-   - `KEYWORDS`: Tokenisierung des Input (`[^a-z0-9]+ → split`, Tokens ≥ 2 Zeichen). Trigger feuert wenn ≥ 50% der Keywords als ganze Tokens vorkommen
-5. Pro Match: `SkillSteerProcessor.activate(process, name, oneShot=true)` — die Skill ist nur für diesen Turn aktiv. Bei Whitelist-Verstoß (race) Warn-Log, Turn läuft weiter
-6. Mehrere Matches sind erlaubt — der LLM bekommt die kombinierten Prompt-Extensions und Tool-Whitelists
+   - `triggers` not empty
+   - Skill is not already active on the process
+   - Effective activation mode ≠ `manual` (§4g — an override to `manual` disarms the triggers)
+   - If `process.allowedSkillsOverride != null`: the skill must be in the whitelist
+4. Trigger match against the user input (lowercase, PATTERN compile cache):
+   - `PATTERN`: Java regex `find()` on the lowercased input (CASE_INSENSITIVE)
+   - `KEYWORDS`: tokenization of the input (`[^a-z0-9]+ → split`, tokens ≥ 2 characters). The trigger fires if ≥ 50% of the keywords occur as whole tokens
+5. Per match: `SkillSteerProcessor.activate(process, name, oneShot=true)` — the skill is active only for this turn. On a whitelist violation (race) warn log, the turn continues
+6. Several matches are allowed — the LLM gets the combined prompt extensions and tool whitelists
 
-**Pro Turn ein `listAvailable`-Call** (Mongo + Classpath) plus O(skills × triggers) Matching. Compiled Regex-Patterns werden im Matcher gecached. Kein Listing-Cache in v1 — Mongo-Kosten dominieren ohnehin.
+**One `listAvailable` call per turn** (Mongo + classpath) plus O(skills × triggers) matching. Compiled regex patterns are cached in the matcher. No listing cache in v1 — Mongo costs dominate anyway.
 
-**Sub-Process-Spawn ist orthogonal.** Wenn Arthur einen Worker spawnen will, ruft er `process_spawn(recipe=…)` — das Worker-Recipe trägt seine eigene Skill-Konfiguration (`defaultActiveSkills` / `allowedSkills` aus §7). Auto-Trigger und Spawn entscheiden unabhängig voneinander.
+**Sub-process spawn is orthogonal.** If Arthur wants to spawn a worker, it calls `process_spawn(recipe=…)` — the worker recipe carries its own skill configuration (`defaultActiveSkills` / `allowedSkills` from §7). Auto trigger and spawn decide independently of each other.
 
-### 4b. Explizit (User-Befehl)
+### 4b. Explicit (user command)
 
-User tippt im Chat:
+The user types in the chat:
 
 ```
 /skill code-review
 ```
 
-Optional mit User-Message in derselben Zeile:
+Optionally with a user message in the same line:
 
 ```
-/skill code-review schau dir PR #42 an
+/skill code-review look at PR #42
 ```
 
-**Verhalten:**
+**Behavior:**
 
-- **Sticky-Aktivierung (Default):** Skill bleibt für die folgenden Turns dieser Session aktiv, bis `/skill clear` oder Session-Ende.
-- **Dauer:** eine `turn`-Skill (Default) gilt für den nächsten Turn; `--sticky` hält sie, `--once` kürzt jede Skill auf einen Turn. `/skill <name> <Text>` startet mit dem Text sofort den Turn; `/skill <name>` allein wartet auf die nächste Nachricht (Ausnahme: Skills mit `action:` feuern sofort).
-- **Mehrere gleichzeitig:** `/skill review` gefolgt von `/skill typescript-style` ergibt aktive Liste `[review, typescript-style]`.
+- **Sticky activation (default):** the skill stays active for the following turns of this session until `/skill clear` or session end.
+- **Duration:** a `turn` skill (default) applies to the next turn; `--sticky` holds it, `--once` shortens every skill to one turn. `/skill <name> <text>` starts the turn immediately with the text; `/skill <name>` alone waits for the next message (exception: skills with `action:` fire immediately).
+- **Several at the same time:** `/skill review` followed by `/skill typescript-style` yields the active list `[review, typescript-style]`.
 
-**Liste / Status / Clear:**
+**List / status / clear:**
 
-| Befehl | Wirkung |
+| Command | Effect |
 |---|---|
-| `/skill list` | Listet verfügbare Skills im aktuellen Scope, Markierung welche aktiv sind |
-| `/skill clear` | Deaktiviert alle aktiven Skills für diese Session |
-| `/skill clear <name>` | Deaktiviert nur `<name>` |
-| `/skill mode <name> manual\|trigger\|agent [user\|project\|tenant]` | Setzt den Aktivierungs-Modus (§4g) als Override im User-Tier — `mode` ist das dritte reservierte Subcommand-Wort neben `list`/`clear`; REST-Schreibpfad, kein `process-skill`-Roundtrip |
+| `/skill list` | Lists available skills in the current scope, marking which are active |
+| `/skill clear` | Deactivates all active skills for this session |
+| `/skill clear <name>` | Deactivates only `<name>` |
+| `/skill mode <name> manual\|trigger\|agent [user\|project\|tenant]` | Sets the activation mode (§4g) as an override in the user tier — `mode` is the third reserved subcommand word next to `list`/`clear`; REST write path, no `process-skill` round trip |
 
-### 4c. Konfliktauflösung implizit ↔ explizit
+### 4c. Conflict resolution implicit ↔ explicit
 
-**Explizit gewinnt immer.** Wenn der User `/skill foo` gesagt hat, wird Arthur's Auto-Match nicht über `foo` drüberbügeln. Arthur kann zusätzliche Skills implizit aktivieren, aber nicht explizite deaktivieren.
+**Explicit always wins.** If the user said `/skill foo`, Arthur's auto match will not run over `foo`. Arthur can additionally activate skills implicitly, but not deactivate explicit ones.
 
-### 4d. UI-Sichtbarkeit
+### 4d. UI visibility
 
-Aktive Skills werden in der Chat-UI als Badge angezeigt (`Skill: code-review aktiv`), unabhängig vom Aktivierungspfad. Der Web-UI-`<EditorShell>` reserviert dafür einen Slot über der Eingabezeile (siehe `web-ui.md` §7).
+Active skills are displayed in the chat UI as a badge (`Skill: code-review active`), independent of the activation path. The web UI `<EditorShell>` reserves a slot above the input line for that (see `web-ui.md` §7).
 
-Das Skill-Panel der Web-UI (Chat, rechte Seitenleiste) und `/ui-skill` im Foot listen darüber hinaus die vollständige Skill-Liste mit Zustand — aktiv (`✓`), einmalig, recipe-gebunden, Makro (`lifecycle: shot`) — und bieten dieselben Steuerungen wie die Slash-Commands: Aktivieren (im Web über den Composer, damit Argumente angebbar bleiben; im Foot per Dialog mit Argument-Prompt), Deaktivieren je Skill (recipe-gebundene bleiben, §7a — der Control ist disabled bzw. meldet das) und eine Detail-Sicht mit allen Metadaten (Auto-Trigger, Argumente, Tools, Manual-Pfade, Reference-Docs, Scripts, Activate/Deactivate-Sequenzen).
+The skill panel of the web UI (chat, right sidebar) and `/ui-skill` in the Foot additionally list the complete skill list with state — active (`✓`), one-time, recipe-bound, macro (`lifecycle: shot`) — and offer the same controls as the slash commands: activating (in the web via the composer, so that arguments stay specifiable; in the Foot via dialog with argument prompt), deactivating per skill (recipe-bound ones stay, §7a — the control is disabled or reports that) and a detail view with all metadata (auto trigger, arguments, tools, manual paths, reference docs, scripts, activate/deactivate sequences).
 
-### 4e. Agenten-Werkzeuge (`skill_activate` / `skill_fire` / `skill_clear`)
+### 4e. Agent tools (`skill_activate` / `skill_fire` / `skill_clear`)
 
-Der Agent (das LLM im Turn) steuert Skills mit **drei** Werkzeugen. Alle sind Tools im `BuiltInToolSource` (nicht-`primary`, Labels `eddie`/`skill`/`process`) und rufen **denselben Funnel** (`SkillSteerProcessor`) wie die `/skill`-Surface — Recipe-Whitelist-Locks, Argument-Binding, Disabled-Verweigerung und `deactivate:`-Cleanup verhalten sich auf allen Pfaden identisch:
+The agent (the LLM in the turn) controls skills with **three** tools. All are tools in the `BuiltInToolSource` (non-`primary`, labels `eddie`/`skill`/`process`) and call **the same funnel** (`SkillSteerProcessor`) as the `/skill` surface — recipe whitelist locks, argument binding, disabled refusal and `deactivate:` cleanup behave identically on all paths:
 
-| Tool | Funnel | Entspricht |
+| Tool | Funnel | Corresponds to |
 |---|---|---|
-| `skill_activate` | `SkillSteerProcessor.activate(...)` mit Route `AGENT` | `/skill <name> [--once\|--sticky] [args…]` — **ohne** `action:`-Auto-Feuer: der Agent aktiviert mitten im Turn, ein geplanter Kick-off würde die laufende Arbeit duplizieren. Das Ergebnis trägt die **gerenderte Anleitung** (`instructions`: Body, INLINE-Reference-Docs, ON_DEMAND-Pointer — wie der System-Prompt sie tragen würde), damit sie im selben Turn wirkt; Ford und Frankie bauen danach die Tool-Liste neu, sodass `tools:` der Skill ab der nächsten Tool-Runde verfügbar sind (in Arthur/Eddie/Nutrimat/Wowbagger erst ab dem nächsten Turn — bei einer `turn`-Skill also nicht). Ein `shot`-Skill läuft dabei nur seine `activate:`-Commands |
-| `skill_fire` | `SkillSteerProcessor.fire(...)` | der `action:`-Teil eines frischen `/skill` als expliziter Aufruf: plant den Turn-Prompt als neuen Turn. Sticky-Skills müssen dafür aktiv sein (erst `skill_activate`), `shot`-Skills feuern direkt (Prompt-Macro-Ausführung), Spawn-Skills melden ehrlich den Worker-Pfad. Läuft nie `activate:`-Sequenzen und registriert nie etwas |
-| `skill_clear` | `SkillSteerProcessor.clear` / `clearAll` | `/skill clear [name]` — recipe-bound Skills bleiben (§7a), `deactivate:` feuert best-effort |
+| `skill_activate` | `SkillSteerProcessor.activate(...)` with route `AGENT` | `/skill <name> [--once\|--sticky] [args…]` — **without** `action:` auto fire: the agent activates in the middle of the turn, a scheduled kick-off would duplicate the running work. The result carries the **rendered guidance** (`instructions`: body, INLINE reference docs, ON_DEMAND pointer — as the system prompt would carry it), so that it takes effect in the same turn; Ford and Frankie then rebuild the tool list, so that `tools:` of the skill are available from the next tool round (in Arthur/Eddie/Nutrimat/Wowbagger only from the next turn — so not for a `turn` skill). A `shot` skill runs only its `activate:` commands |
+| `skill_fire` | `SkillSteerProcessor.fire(...)` | the `action:` part of a fresh `/skill` as an explicit call: schedules the turn prompt as a new turn. Sticky skills must be active for that (first `skill_activate`), `shot` skills fire directly (prompt macro execution), spawn skills honestly report the worker path. Never runs `activate:` sequences and never registers anything |
+| `skill_clear` | `SkillSteerProcessor.clear` / `clearAll` | `/skill clear [name]` — recipe-bound skills stay (§7a), `deactivate:` fires best-effort |
 
-**Alle prozess-gebunden.** Ohne `processId` im Invocation-Context gibt es nichts zu steuern — CLI-One-Shots und MCP-Calls erhalten eine klare ToolException statt eines stillen No-Ops.
+**All process-bound.** Without `processId` in the invocation context there is nothing to steer — CLI one-shots and MCP calls get a clear ToolException instead of a silent no-op.
 
-**Kein Modus-Gate (§4g):** der Aktivierungs-Modus regelt nur, wo eine Skill angeboten wird, nicht wer sie aktivieren darf. `skill_activate` und `skill_fire` aktivieren jede enabled Skill — auch eine `manual`-Skill, die der Agent über `how_do_i` gefunden hat. Verweigert werden nur `disabled`-Skills und Skills außerhalb der Recipe-Whitelist (`allowedSkills`). Angebotene Skills stehen unter „Available skills“ im Kontext (§4g), der Rest bleibt `how_do_i`-Discovery.
+**No mode gate (§4g):** the activation mode regulates only where a skill is offered, not who may activate it. `skill_activate` and `skill_fire` activate every enabled skill — also a `manual` skill that the agent found via `how_do_i`. Refused are only `disabled` skills and skills outside the recipe whitelist (`allowedSkills`). Offered skills stand under "Available skills" in the context (§4g), the rest stays `how_do_i` discovery.
 
-**Warum die Aktivierungs-/Feuer-Trennung.** Auf der User-Surface ist „aktivieren + anstoßen“ eine Geste — dort feuert der Funnel bei frischer Aktivierung (§2a). Der Agent ruft `skill_activate` dagegen mitten in einem Turn auf, um die Anweisungen des Skills für *diese* Arbeit zu bekommen; ein automatisch geplanter Turn würde dieselbe Arbeit doppelt anstoßen. Deshalb: `skill_activate` schaltet nur an, `skill_fire` ist der explizite Kick-off — dieselbe Ebenen-Trennung, die `activate:` (Control-Plane) und `action:` (LLM-Turn) im Skill-Schema haben.
+**Why the split of activation/fire.** On the user surface "activate + kick off" is one gesture — there the funnel fires on fresh activation (§2a). The agent on the other hand calls `skill_activate` in the middle of a turn to get the instructions of the skill for *this* work; an automatically scheduled turn would kick off the same work twice. Therefore: `skill_activate` only switches on, `skill_fire` is the explicit kick-off — the same level separation that `activate:` (control plane) and `action:` (LLM turn) have in the skill schema.
 
-**`skill_clear` meldet ehrlich statt still.** Das Tool rät nicht, ob eine Skill noch gewollt ist; es antwortet mit einem der drei Note-Sätze: *cleared* (Instructions enden ab dem nächsten Turn, Cleanup-Commands liefen), *was not active*, oder *recipe-bound — stays for the process lifetime*. Ohne `name` cleart es alle nicht-recipe Skills; die Tool-Description steuert das Modell zu benannten Clears — eine beendete Phase aufräumen, nicht pauschal den Zustand des Users löschen.
+**`skill_clear` reports honestly instead of silently.** The tool does not guess whether a skill is still wanted; it answers with one of three note sentences: *cleared* (instructions end from the next turn, cleanup commands ran), *was not active*, or *recipe-bound — stays for the process lifetime*. Without `name` it clears all non-recipe skills; the tool description steers the model to named clears — clean up a finished phase, not blanket-delete the state of the user.
 
-**Abgrenzung zu §4c.** §4c regelt den *impliziten* Auto-Trigger-Pfad: Arthur's Trigger-Match darf user-explicite Skills nicht deaktivieren. Ein bewusster `skill_clear`-Call ist ein *expliziter* Steuerpfad und folgt derselben Regel wie die User-Surface — alles außer recipe-bound ist clearbar. Eine schärfere Grenze per Aktivierungsquelle (`activatedBy: user|agent`) ist ein bewusst offener Punkt (§15).
+**Delimitation from §4c.** §4c regulates the *implicit* auto trigger path: Arthur's trigger match must not deactivate user-explicit skills. A deliberate `skill_clear` call is an *explicit* control path and follows the same rule as the user surface — everything except recipe-bound is clearable. A sharper boundary by activation source (`activatedBy: user|agent`) is a deliberately open point (§15).
 
-**Warum ein Clear-Tool für den Agenten.** `turn`-Skills räumen sich selbst auf. Eine sticky Skill, die der Agent selbst aktiviert hat, hält ihren Body in jedem folgenden Turn im System-Prompt und ihre Tools in der Whitelist. Ist die Phase vorbei, die sie rechtfertigte, soll der Agent sie beenden statt den Kontext mitzuschleppen — dieselbe Hygiene, die der User mit `/skill clear` anwendet.
+**Why a clear tool for the agent.** `turn` skills clean themselves up. A sticky skill that the agent activated itself holds its body in the system prompt every following turn and its tools in the whitelist. If the phase that justified it is over, the agent should end it instead of dragging the context along — the same hygiene that the user applies with `/skill clear`.
 
-### 4f. Kategorien (`category:` + `_vance/config/skill_categories.yaml`)
+### 4f. Categories (`category:` + `_vance/config/skill_categories.yaml`)
 
-Das Skill-Panel der Web-UI und spätere Picker gruppieren die LIST-Ergebnisse nach dem `category:`-Frontmatter-Feld — dasselbe Konzept wie der Recipe-Picker ([recipes.md](recipes.md) §6e). Beteiligte Teile:
+The skill panel of the web UI and later pickers group the LIST results by the `category:` front matter field — the same concept as the recipe picker ([recipes.md](recipes.md) §6e). Parts involved:
 
-- **`SkillCategoriesService`** (Brain) liest `_vance/config/skill_categories.yaml` über `DocumentService.lookupCascade` — `<project>/…` → `_vance`-Tenant-Dokument → gebündelte Resource — dieselbe Cascade-Stufe, über die jeder Skill aufgelöst wird. Ohne Projekt im Scope (Hub-Chat) greift wie überall `SkillLoader.effectiveProjectId` auf `_tenant` zu.
-- **Sortierung serverseitig, im `process-skill`-LIST:** **(1)** Kategorie-Gruppe — dokumentierte Kategorien in Doc-Reihenfolge, dann undokumentierte Kategorien alphabetisch, Skills ohne `category` zuletzt — **(2)** innerhalb `title || name`, case-insensitive. Die Antwort (`ProcessSkillResponse`) trägt die Liste flach plus die `categories`-Metadaten; der Client gruppiert per Key nach Erstauftreten und vertraut der Server-Sortierung — kein zweiter Roundtrip.
-- **Offene Locale-Definition:** jeder Eintrag ist `{ id, title: { <lang>: <text> } }`. Der Server löst nie eine Locale auf; der Client wählt nach UI-Sprache mit Fallback-Kette `title[locale] || title[<base-lang>] || title.en || humanisierte Id` (`code-read` → „Code Read“).
-- **Weder vollständig noch verpflichtend.** Kategorien, die das Dokument nicht nennt, erscheinen trotzdem (alphabetisch hinter den dokumentierten); ein fehlendes Dokument bedeutet alphabetische Gruppenordnung ohne Labels; Skills ohne `category` bilden die letzte „Weitere“-Gruppe. Ein malformedes Dokument wird geloggt und ignoriert (fail-open) — eine kaputte Config-Datei darf niemanden am Skill-Listing hindern.
-- **Reine Anzeige-Metadaten.** `category` steuert nur die Discovery-Darstellung: Aktivierung, Auto-Trigger, Spawns und Tool-Whitelists lesen das Feld nie; `/skill <name>` akzeptiert weiterhin alle Skills unabhängig von jeder Kategorie.
-### 4g. Aktivierungs-Stufe: `activation:`, Recipe-Relevanz, Override-Doc und „Available skills“
+- **`SkillCategoriesService`** (brain) reads `_vance/config/skill_categories.yaml` via `DocumentService.lookupCascade` — `<project>/…` → `_vance` tenant document → bundled resource — the same cascade level via which every skill is resolved. Without a project in scope (hub chat), as everywhere, `SkillLoader.effectiveProjectId` falls back to `_tenant`.
+- **Sorting server-side, in the `process-skill` LIST:** **(1)** category group — documented categories in doc order, then undocumented categories alphabetically, skills without `category` last — **(2)** within `title || name`, case-insensitive. The response (`ProcessSkillResponse`) carries the list flat plus the `categories` metadata; the client groups by key by first occurrence and trusts the server sorting — no second round trip.
+- **Open locale definition:** every entry is `{ id, title: { <lang>: <text> } }`. The server never resolves a locale; the client chooses by UI language with fallback chain `title[locale] || title[<base-lang>] || title.en || humanized id` (`code-read` → "Code Read").
+- **Neither complete nor mandatory.** Categories that the document does not name appear anyway (alphabetically behind the documented ones); a missing document means alphabetical group order without labels; skills without `category` form the last "More" group. A malformed document is logged and ignored (fail-open) — a broken config file must not keep anyone from the skill listing.
+- **Pure display metadata.** `category` controls only the discovery display: activation, auto trigger, spawns and tool whitelists never read the field; `/skill <name>` continues to accept all skills independent of any category.
 
-Die Stufe ist **Konfiguration** und antwortet auf die Frage *wie wird diese Skill hier angeboten?*
-Sie entsteht aus zwei Seiten, die sich nicht kennen müssen
+### 4g. Activation level: `activation:`, recipe relevance, override doc and "Available skills"
+
+The level is **configuration** and answers the question *how is this skill offered here?*
+It arises from two sides that need not know each other
 (planning/archive/skill-activation-levels.md §7):
 
-- **Recipe → Relevanz.** `relevantSkills` (§7e) sagt, welche Skills für das Recipe Sinn ergeben.
-  Was es nicht auswählt, ist auf Prozessen dieses Recipes `hidden`. Fehlt das Feld, ist alles relevant.
-- **Skill → Stufe.** `activation:` sagt, wie die Skill erscheint, *wenn* sie relevant ist —
-  überstimmbar per Override-Doc (unten).
+- **Recipe → relevance.** `relevantSkills` (§7e) says which skills make sense for the recipe.
+  What it does not select is `hidden` on processes of this recipe. If the field is missing, everything is relevant.
+- **Skill → level.** `activation:` says how the skill appears *if* it is relevant —
+  overridable via override doc (below).
 
-Effektive Stufe = `hidden`, wenn das Recipe die Skill nicht auswählt oder ihr Modus `hidden` ist;
-sonst der Modus. Berechnet an **einer** Stelle (`SkillLevelResolver`), von der alle Konsumenten lesen.
-Das Recipe hebt nie eine Stufe an — es filtert nur.
+Effective level = `hidden` if the recipe does not select the skill or its mode is `hidden`;
+otherwise the mode. Computed at **one** place (`SkillLevelResolver`) that all consumers read from.
+The recipe never raises a level — it only filters.
 
-| Stufe | Skill-Panel | Wort-Trigger | Liste „Available skills“ | bewusst aktivierbar |
+| Level | Skill panel | Word trigger | List "Available skills" | deliberately activatable |
 |---|---|---|---|---|
-| `hidden` — nicht sinnvoll | ausgeblendet, per Toggle sichtbar | – | – | ja |
-| `manual` | sichtbar | – | – | ja |
-| `trigger` — Wort | sichtbar | **ja** (`triggers:` liefert die Muster) | – | ja |
-| `agent` — KI | sichtbar | **nein** — das Modell entscheidet | **ja** | ja |
+| `hidden` — not sensible | hidden, visible via toggle | – | – | yes |
+| `manual` | visible | – | – | yes |
+| `trigger` — word | visible | **yes** (`triggers:` provides the patterns) | – | yes |
+| `agent` — AI | visible | **no** — the model decides | **yes** | yes |
 
-„Bewusst aktivierbar“ heißt: `/skill`, ▶ im Panel, `skill_activate`/`skill_fire`, `defaultActiveSkills`
-gehen auf **jeder** Stufe — die Stufe ist kein Recht. Gesperrt sind nur `enabled: false` (harter
-Kill-Switch) und Skills außerhalb der Recipe-Whitelist `allowedSkills`. Der Aktiv-Zustand am Prozess
-(`ActiveSkillRef`) ist eine **eigene Achse**: eine aktive Skill bleibt aktiv und im Panel sichtbar,
-auch wenn sie im Kontext `hidden` ist.
+"Deliberately activatable" means: `/skill`, ▶ in the panel, `skill_activate`/`skill_fire`, `defaultActiveSkills`
+work on **every** level — the level is no right. Locked are only `enabled: false` (hard
+kill switch) and skills outside the recipe whitelist `allowedSkills`. The active state on the process
+(`ActiveSkillRef`) is an **axis of its own**: an active skill stays active and visible in the panel,
+even if it is `hidden` in the context.
 
-**`agent` schaltet die Trigger ab.** Bei `agent` entscheidet das Modell anhand der Liste, ob die Skill
-passt; ein Wort-Treffer würde diese Entscheidung vorwegnehmen. Ein `triggers:`-Block bleibt gültig und
-wirkt, sobald die Stufe (z.B. per Override) `trigger` ist.
+**`agent` switches off the triggers.** With `agent` the model decides based on the list whether the skill
+fits; a word hit would preempt this decision. A `triggers:` block stays valid and
+takes effect as soon as the level (e.g. via override) is `trigger`.
 
-**Ableitung bei fehlendem Feld:** `triggers:` vorhanden → `trigger`, sonst → `manual`. Die gebündelten
-Coding-Skills deklarieren `activation: agent` (Ausnahme: das Makro `commit-message`, `manual`),
-`design-blueprint` ebenfalls; `hidden` passt für experimentelle oder interne Skills.
+**Derivation with a missing field:** `triggers:` present → `trigger`, otherwise → `manual`. The bundled
+coding skills declare `activation: agent` (exception: the macro `commit-message`, `manual`),
+`design-blueprint` likewise; `hidden` suits experimental or internal skills.
 
-**Override-Doc** `_vance/config/skill_activation.yaml` — Map `name → mode`:
+**Override doc** `_vance/config/skill_activation.yaml` — map `name → mode`:
 
 ```yaml
 skills:
@@ -472,320 +473,320 @@ skills:
   typescript-style: hidden
 ```
 
-Werte: `hidden | manual | trigger | agent`. Der Override ändert den **Modus**, nicht die Relevanz —
-ein User kann eine im Recipe ausgeblendete Skill nicht dauerhaft einblenden, nur per Toggle sehen und
-bewusst aktivieren.
+Values: `hidden | manual | trigger | agent`. The override changes the **mode**, not the relevance —
+a user cannot permanently show a skill hidden in the recipe, only see it via toggle and
+deliberately activate it.
 
-- **Merge pro Eintrag** über die Tiers `_tenant` → project → `_user_<login>`: für jede Skill gewinnt
-  der innerste Eintrag; Skills, die kein Dokument nennt, behalten ihre Frontmatter-/Ableitungs-Mode.
-  Bewusst anders als Skill-Cascade und Kategorien-Doc (ganzes Dokument, erster Treffer): dieses Dokument
-  ist eine Liste unabhängiger Einzelentscheidungen — sein ganzer Zweck ist, ein Feld zu überstimmen,
-  ohne die SKILL.md zu forken.
-- **Lesen fail-open** (malformed Tier wird geloggt und übersprungen), **Schreiben strikt**: ein malformedes
-  bestehendes Dokument wird nicht überschrieben — der Rewrite würde seine Einträge verwerfen. Ein
-  Override für eine Skill, die im Scope nicht auflöst, wird verweigert (ein Tippfehler sähe sonst wie
-  Erfolg aus).
-- **Cache:** geparste Tier-Dokumente pro `(tenant, project)` im RAM, Invalidierung über
-  `RoutedDocumentChangedEvent` (`SkillActivationDocumentListener`), 60 s TTL als Netz.
-- **Laufzeit-Wirkung:** ab dem nächsten Turn (Compose-Zeit) — auf Trigger-Matching und die Kontext-Liste;
-  auch in laufenden Prozessen. Dasselbe gilt für Recipe-Edits an `relevantSkills` (Auflösung pro Turn).
+- **Merge per entry** over the tiers `_tenant` → project → `_user_<login>`: for every skill the
+  innermost entry wins; skills that no document names keep their front matter/derivation mode.
+  Deliberately different from skill cascade and categories doc (whole document, first hit): this document
+  is a list of independent single decisions — its whole purpose is to override a field
+  without forking the SKILL.md.
+- **Reading fail-open** (malformed tier is logged and skipped), **writing strict**: a malformed
+  existing document is not overwritten — the rewrite would discard its entries. An
+  override for a skill that does not resolve in the scope is refused (a typo would otherwise look like
+  success).
+- **Cache:** parsed tier documents per `(tenant, project)` in RAM, invalidation via
+  `RoutedDocumentChangedEvent` (`SkillActivationDocumentListener`), 60 s TTL as a net.
+- **Runtime effect:** from the next turn (compose time) — on trigger matching and the context list;
+  also in running processes. The same applies to recipe edits on `relevantSkills` (resolution per turn).
 
-**Wirkung am Agenten:** keine Sperre — `skill_activate`/`skill_fire` folgen nur `enabled` und der
-Recipe-Whitelist. Der Auto-Trigger-Matcher armiert ausschließlich Skills mit effektiver Stufe
-`trigger`. Er läuft vor dem Skill-Resolve jedes Turns in allen skill-fähigen Engines: Arthur, Eddie,
-Ford, Frankie (inkl. `TrillianWorkerEngine`), Nutrimat und Wowbagger (dort nur auf echter
-User-Eingabe, nie auf Pool-Wakeups).
+**Effect on the agent:** no lock — `skill_activate`/`skill_fire` follow only `enabled` and the
+recipe whitelist. The auto trigger matcher arms exclusively skills with effective level
+`trigger`. It runs before the skill resolve of every turn in all skill-capable engines: Arthur, Eddie,
+Ford, Frankie (incl. `TrillianWorkerEngine`), Nutrimat and Wowbagger (there only on real
+user input, never on pool wakeups).
 
-**Liste „Available skills“** (alle skill-fähigen Engines mit Tool-Loop — Ford, Frankie, Arthur, Eddie, Nutrimat, Wowbagger):
+**List "Available skills"** (all skill-capable engines with tool loop — Ford, Frankie, Arthur, Eddie, Nutrimat, Wowbagger):
 
-- Eigene System-Prompt-Sektion direkt hinter der Active-Skills-Sektion — beide ändern sich gemeinsam,
-  ein Cache-Bruch statt zwei:
+- A system prompt section of its own directly behind the active skills section — both change together,
+  one cache break instead of two:
 
   ```
   ## Available skills — activate with the skill_activate tool
 
   - code-review: Review the current code changes for correctness, security and quality
   ```
-- Unter der Überschrift steht eine Handlungszeile: passt eine Skill zur Aufgabe, vor Arbeitsbeginn
-  aktivieren. Steht mindestens eine Skill in der Liste, ist `skill_activate` in diesem Turn **im
-  Manifest** (`SkillTurnSupport.turnTools`) — als deferred Pool-Tool wäre es in Engines ohne
-  Discovery-Block (Ford, Frankie) unsichtbar, und das Modell könnte der Liste nicht folgen.
-- Aufgenommen wird eine Skill, wenn ihre **effektive Stufe `agent`** ist — Modus `agent` und vom
-  Recipe des Prozesses als relevant ausgewählt (§7e). Die Liste ist reine Discovery — sie aktiviert
-  nichts.
-- **Aktive Skills fallen heraus** — etwas anzubieten, das schon läuft, ergibt keinen Sinn.
-- Zeile = **Name + Description** (Title, wenn die Description fehlt), nie der Body. Stabile
-  Namens-Sortierung, damit gleiche Skill-Mengen byte-identisch rendern.
-- Gates: `enabled`, Cascade-Dedup, `allowedSkillsOverride`-Whitelist.
-- Cap (`MAX_ADVERTISED = 12`): die Sektion endet mit „+M more — use how_do_i“, nie still abgeschnitten.
-- **Nicht** in der Tool-Beschreibung von `skill_activate` (statisch, aber scope-abhängige Menge); der
-  statische Beschreibungstext zeigt auf die Sektion. Single-Shot-Flächen (LightLlm) bekommen kein
-  Advertising — dort greift stattdessen die **Komposition** ([light-llm-service](light-llm-service.md) §2a).
+- Under the heading stands an action line: if a skill fits the task, activate it before starting work.
+  If at least one skill stands in the list, `skill_activate` is **in the manifest** in this turn
+  (`SkillTurnSupport.turnTools`) — as a deferred pool tool it would be invisible in engines without
+  discovery block (Ford, Frankie), and the model could not follow the list.
+- A skill is included if its **effective level is `agent`** — mode `agent` and selected as relevant by the
+  recipe of the process (§7e). The list is pure discovery — it activates
+  nothing.
+- **Active skills drop out** — offering something that is already running makes no sense.
+- Line = **name + description** (title if the description is missing), never the body. Stable
+  name sorting, so that equal skill sets render byte-identically.
+- Gates: `enabled`, cascade dedup, `allowedSkillsOverride` whitelist.
+- Cap (`MAX_ADVERTISED = 12`): the section ends with "+M more — use how_do_i", never silently cut off.
+- **Not** in the tool description of `skill_activate` (static, but scope-dependent set); the
+  static description text points to the section. Single-shot surfaces (LightLlm) get no
+  advertising — there the **composition** applies instead ([light-llm-service](light-llm-service.md) §2a).
 
-**`how_do_i`** findet `hidden`-Skills weiterhin (bewusste Suche), rankt sie aber pro Aufruf in eine
-eigene Schluss-Sektion „Hidden skills“ hinter alles, was im Prozess Sinn ergibt
-([how-do-i.md](how-do-i.md)); der gecachte Katalog bleibt prozess-unabhängig.
+**`how_do_i`** continues to find `hidden` skills (deliberate search), but ranks them per call into
+a closing section "Hidden skills" of its own behind everything that makes sense in the process
+([how-do-i.md](how-do-i.md)); the cached catalog stays process-independent.
 
-**Oberflächen für den Mode-Wechsel** (§3.5 des Plans):
+**Surfaces for the mode change** (§3.5 of the plan):
 
-| Fläche | Form |
+| Surface | Form |
 |---|---|
-| foot | `/skill mode <name> hidden\|manual\|trigger\|agent [user\|project\|tenant]` — `mode` ist das dritte reservierte Subcommand-Wort neben `list`/`clear` (ein Skill namens `mode` ist nur über Panel/`skill_activate` erreichbar); `/skill list` zeigt die Stufen-Spalte, bei Recipe-Ausblendung mit `→ hidden(recipe)` |
-| Web-UI | `/skill mode …` im Composer (beide Hosts) + Stufen-Dropdown (vier Werte) pro Skill im Panel-Detail-Modal (schreibt den **USER-Tier**-Override; Herkunfts-Hinweis Autor vs. eigener Override, Hinweis „für dieses Recipe nicht relevant“). Das Panel listet **prozessbezogen** (`ProcessSkillResponse` → `SkillSummaryDto.relevant`): Badge zeigt die effektive Stufe, `hidden`-Skills sind eingeklappt hinter dem Toggle „Ausgeblendete zeigen (N)“ (Per-Viewer-Präferenz im Browser) |
-| REST | `POST /brain/{tenant}/skills/{name}/activation` (`SkillModeRequest { mode, scope }`) — Scope-Konfiguration **ohne Prozessbezug**, deshalb kein `process-skill`-Command; F1-Enforcement am Document-Source. Die Antwort nennt die **effektive** Mode — überstimmt ein innerer Tier den geschriebenen Eintrag, sagt sie das |
+| foot | `/skill mode <name> hidden\|manual\|trigger\|agent [user\|project\|tenant]` — `mode` is the third reserved subcommand word next to `list`/`clear` (a skill named `mode` is reachable only via panel/`skill_activate`); `/skill list` shows the level column, with recipe hiding as `→ hidden(recipe)` |
+| Web UI | `/skill mode …` in the composer (both hosts) + level dropdown (four values) per skill in the panel detail modal (writes the **USER tier** override; origin hint author vs. own override, hint "not relevant for this recipe"). The panel lists **process-related** (`ProcessSkillResponse` → `SkillSummaryDto.relevant`): badge shows the effective level, `hidden` skills are collapsed behind the toggle "Show hidden (N)" (per-viewer preference in the browser) |
+| REST | `POST /brain/{tenant}/skills/{name}/activation` (`SkillModeRequest { mode, scope }`) — scope configuration **without process relation**, therefore no `process-skill` command; F1 enforcement at the document source. The answer names the **effective** mode — if an inner tier overrides the written entry, it says so |
 
 ---
 
-## 5. Loading in den Engines
+## 5. Loading in the engines
 
-Ein aktiver Skill wirkt zur Lane-Turn-Zeit auf drei Stellen ein. Beteiligt sind **alle** skill-fähigen Engines: `Ford`, `FrankieEngine` (inkl. `TrillianWorkerEngine`), `Arthur` und `Eddie` (beide über `StructuredActionEngine`), `WowbaggerEngine` und die Nutrimat-Natures (`AbstractNutrimat`). Engines ohne eigenen Chat-Loop mit Tools (Benjy, Marvin, Zaphod, Vogon, Slart, Jeltz, Agrajag, Hactar, Zem) tragen keine aktiven Skills — Benjy-Stages komponieren Stage-Skills per Recipe (§7, [benjy-engine](benjy-engine.md) §4); **Wonko** (LightLlm, kein Tool-Loop) komponiert in **jeden** Modellaufruf die per Recipe-Param `skills` gewählten Skills (Namen, `@label`, `!`-Ausschluss — Grammatik von `relevantSkills`) plus die am Prozess aktivierten; nicht komponierbare werden einmal pro Lauf mit Grund im Bericht genannt (`WonkoSkills`); die anderen erreichen Skills über ihre Ford-/Frankie-Worker. Gemeinsamer Einstieg ist `SkillTurnSupport` in `vance-brain/.../skill/` — Cascade-Resolve der `activeSkills`, Prompt-Sektion, Tool-Union an einer Stelle, damit die Engines nicht auseinanderdriften.
+An active skill takes effect at lane turn time at three places. **All** skill-capable engines are involved: `Ford`, `FrankieEngine` (incl. `TrillianWorkerEngine`), `Arthur` and `Eddie` (both via `StructuredActionEngine`), `WowbaggerEngine` and the Nutrimat natures (`AbstractNutrimat`). Engines without a chat loop of their own with tools (Benjy, Marvin, Zaphod, Vogon, Slart, Jeltz, Agrajag, Hactar, Zem) carry no active skills — Benjy stages compose stage skills per recipe (§7, [benjy-engine](benjy-engine.md) §4); **Wonko** (LightLlm, no tool loop) composes into **every** model call the skills chosen via recipe param `skills` (names, `@label`, `!` exclusion — grammar of `relevantSkills`) plus those activated on the process; non-composable ones are named once per run with reason in the report (`WonkoSkills`); the others reach skills via their Ford/Frankie workers. The common entry is `SkillTurnSupport` in `vance-brain/.../skill/` — cascade resolve of the `activeSkills`, prompt section, tool union at one place, so that the engines do not drift apart.
 
-### 5a. System-Prompt
+### 5a. System prompt
 
-Vor dem LLM-Call setzt die Engine den System-Prompt zusammen aus:
+Before the LLM call the engine assembles the system prompt from:
 
 ```
-[1] Engine-Default-Prompt (Ford.SYSTEM_PROMPT)
-[2] Recipe-promptPrefix (APPEND/OVERWRITE laut promptMode)
-[3] Aktive Skills, in Aktivierungs-Reihenfolge:
+[1] Engine default prompt (Ford.SYSTEM_PROMPT)
+[2] Recipe promptPrefix (APPEND/OVERWRITE per promptMode)
+[3] Active skills, in activation order:
        --- Skill: <name> ---
        <description>
        <promptExtension>
        --- Reference-Doc: <title> ---
-       <content>     (für jede SkillReferenceDoc mit loadMode=INLINE)
-[4] „## Available skills“ — Advertising-Karten (§4g), direkt hinter [3]:
+       <content>     (for every SkillReferenceDoc with loadMode=INLINE)
+[4] "## Available skills" — advertising cards (§4g), directly behind [3]:
        - **<name>** — <title>: <description>   *(active)*
-       (nur Skills mit effektiver Mode `agent`, nie der Body;
-        keine Message, wenn nichts beworben wird)
+       (only skills with effective mode `agent`, never the body;
+        no message if nothing is advertised)
 ```
 
-Das Merging erfolgt in `SkillPromptComposer` (`vance-brain/.../skill/`), gerufen über `SkillTurnSupport.composeSection(process, skills, pebbleContext)`. Die Sektion ist eine **eigene** System-Message, damit eine Skill-Aktivierung den Cache-Marker des statischen Prompt-Prefix nicht bricht. Die Advertising-Sektion [4] (`SkillTurnSupport.advertiseSection`) steht direkt dahinter — beide ändern sich gemeinsam, ein Cache-Bruch statt zwei; Aktive werden in ihr **markiert**, nicht herausgefiltert (Details §4g).
+The merging happens in `SkillPromptComposer` (`vance-brain/.../skill/`), called via `SkillTurnSupport.composeSection(process, skills, pebbleContext)`. The section is a **separate** system message, so that a skill activation does not break the cache marker of the static prompt prefix. The advertising section [4] (`SkillTurnSupport.advertiseSection`) stands directly behind it — both change together, one cache break instead of two; active ones are **marked** in it, not filtered out (details §4g).
 
-Jeder Body wird pro Skill mit **seinen** Argumenten gerendert (`args` aus `ActiveSkillRefEmbedded.args`, gebunden über `SkillArgumentBinder`) — zwei im selben Turn aktive Skills sehen die Argumente des anderen nicht. Ein Skill mit defektem Pebble oder nicht mehr bindenden Argumenten wird mit `WARN` übersprungen; die übrigen komponieren normal weiter.
+Every body is rendered per skill with **its** arguments (`args` from `ActiveSkillRefEmbedded.args`, bound via `SkillArgumentBinder`) — two skills active in the same turn do not see each other's arguments. A skill with broken Pebble or arguments that no longer bind is skipped with `WARN`; the others compose normally.
 
-### 5b. Tool-Whitelist
+### 5b. Tool whitelist
 
-Der Tool-Pool ergibt sich aus:
+The tool pool results from:
 
 ```
 allowed = (engine.allowedTools()
             ∪ recipe.allowedToolsAdd)
             \ recipe.allowedToolsRemove
-            ∪ ⋃ skill.tools (für jeden aktiven Skill)
+            ∪ ⋃ skill.tools (for every active skill)
 ```
 
-Die Union wird der `ContextToolsApi` des Turns übergeben (`withAdditional`) — nicht nur der Spec-Liste, weil der Action-Loop Tool-Calls über dieselbe Surface dispatcht; ein beworbenes, aber nicht erlaubtes Tool würde beim Aufruf abgelehnt.
+The union is passed to the `ContextToolsApi` of the turn (`withAdditional`) — not only to the spec list, because the action loop dispatches tool calls via the same surface; an advertised but not allowed tool would be rejected on the call.
 
-Ein `lifecycle: shot`-Skill trägt **keine** Tools bei — er registriert sich nie. Wer für eine Aufgabe zusätzliche Tools braucht: `turn` (Default).
+A `lifecycle: shot` skill contributes **no** tools — it never registers. Whoever needs additional tools for a task: `turn` (default).
 
-Skills können Tools **nur hinzufügen**, nicht entfernen. Wenn ein Recipe ein Tool `tool_x` aus der Whitelist entfernt, ein Skill `tool_x` aber explizit fordert, gilt **Skill gewinnt** (Tool ist verfügbar). Begründung: ein Skill, der ohne sein erforderliches Tool läuft, ist defekt — Recipe-Restriktionen sollten nicht stillschweigend Skills brechen.
+Skills can **only add** tools, not remove. If a recipe removes a tool `tool_x` from the whitelist, but a skill explicitly demands `tool_x`, **skill wins** (tool is available). Rationale: a skill that runs without its required tool is broken — recipe restrictions should not silently break skills.
 
-### 5c. Reference-Docs
+### 5c. Reference docs
 
-`INLINE`-Docs werden in den System-Prompt eingehängt (siehe §5a). `ON_DEMAND`-Docs werden über das Tool `skill_reference_doc(skill, title)` lazy nachgeladen — nicht in v1.
+`INLINE` docs are hooked into the system prompt (see §5a). `ON_DEMAND` docs are reloaded lazily via the tool `skill_reference_doc(skill, title)` — not in v1.
 
-### 5d. Speicherort der aktiven Skills
+### 5d. Storage location of the active skills
 
-`ThinkProcessDocument` bekommt ein neues Feld:
+`ThinkProcessDocument` gets a new field:
 
 ```java
-private List<ActiveSkillRef> activeSkills;   // serialisiert in Mongo
+private List<ActiveSkillRef> activeSkills;   // serialized in Mongo
 
 record ActiveSkillRef(
     String name,
-    SkillScope resolvedFromScope,    // wo wurde er gefunden
-    boolean oneShot,                  // --once Flag
-    boolean fromRecipe,               // aus recipe.defaultActiveSkills
+    SkillScope resolvedFromScope,    // where it was found
+    boolean oneShot,                  // --once flag
+    boolean fromRecipe,               // from recipe.defaultActiveSkills
     Instant activatedAt,
-    @Nullable String args             // roher Invocation-Rest (§2b)
+    @Nullable String args             // raw invocation rest (§2b)
 ) {}
 ```
 
-Beim nächsten Turn liest Ford `process.getActiveSkills()`, resolved jeden über den Scope (cache pro Turn) und mergt sie wie oben. One-Shot-Skills werden nach dem Turn aus der Liste entfernt.
+On the next turn Ford reads `process.getActiveSkills()`, resolves each via the scope (cache per turn) and merges them as above. One-shot skills are removed from the list after the turn.
 
 ---
 
-## 6. Slash-Command `/skill`
+## 6. Slash command `/skill`
 
-### 6a. Client-Side (vance-foot, später Web-UI)
+### 6a. Client side (vance-foot, later web UI)
 
-Beide Clients implementieren `/skill` als Slash-Command. In vance-foot via neuer `SkillSlashCommand` (Bean, `SlashCommand`-Interface) im Verzeichnis `vance-foot/src/main/java/de/mhus/vance/foot/command/`.
+Both clients implement `/skill` as a slash command. In vance-foot via a new `SkillSlashCommand` (bean, `SlashCommand` interface) in the directory `vance-foot/src/main/java/de/mhus/vance/foot/command/`.
 
 **Subcommands:**
 
-| Eingabe | Ausgabe-Action |
+| Input | Output action |
 |---|---|
 | `/skill <name> [args...]` | `ProcessSkillRequest{ command=ACTIVATE, skillName, args, oneShot=false }` |
 | `/skill <name> --once [args...]` | `ProcessSkillRequest{ command=ACTIVATE, skillName, args, oneShot=true }` |
-| `/skill <name> --sticky [args...]` | `ProcessSkillRequest{ command=ACTIVATE, skillName, args, sticky=true }` — hält eine `turn`-Skill über ihren Turn hinaus |
-| `/skill list` | REST-Call `GET /brain/{tenant}/skills/active` + `GET /brain/{tenant}/skills/effective` (kein Roundtrip durch Engine) |
+| `/skill <name> --sticky [args...]` | `ProcessSkillRequest{ command=ACTIVATE, skillName, args, sticky=true }` — holds a `turn` skill beyond its turn |
+| `/skill list` | REST call `GET /brain/{tenant}/skills/active` + `GET /brain/{tenant}/skills/effective` (no round trip through the engine) |
 | `/skill clear` | `ExternalCommand("skill.clearAll")` |
 | `/skill clear <name>` | `ExternalCommand("skill.clear", { name })` |
 
-Der Rest der Zeile geht **ausschließlich** als `ProcessSkillRequest.args` an den Brain — der Client schickt **keine** eigene Folge-Message. Der Client kann nicht wissen, ob der Skill `arguments:` deklariert; der Server entscheidet (§2b) und injiziert im Nicht-Konsum-Fall selbst eine `UserChatInput` mit der Identität des Users. Vorher entschied das der Client — mit dem Ergebnis, dass Foot eine Folge-Message schickte und die Web-UI den Rest der Zeile stillschweigend verwarf.
+The rest of the line goes **exclusively** as `ProcessSkillRequest.args` to the brain — the client sends **no** follow-up message of its own. The client cannot know whether the skill declares `arguments:`; the server decides (§2b) and in the non-consume case injects a `UserChatInput` itself with the identity of the user. Before, the client decided that — with the result that Foot sent a follow-up message and the web UI silently discarded the rest of the line.
 
-### 6b. Server-Side (vance-brain)
+### 6b. Server side (vance-brain)
 
-Der `ProcessSkillHandler` (WebSocket-Message `process-skill`) enforced die Berechtigung, serialisiert die Mutation auf die Prozess-Lane und ruft `SkillSteerProcessor`, der entweder:
+The `ProcessSkillHandler` (WebSocket message `process-skill`) enforces the permission, serializes the mutation onto the process lane and calls `SkillSteerProcessor`, which either:
 
-- die `activeSkills`-Liste des Process atomar updated (`MongoTemplate.findAndModify`), oder
-- bei Listing-Operationen direkt antwortet, ohne Engine-Turn.
+- atomically updates the `activeSkills` list of the process (`MongoTemplate.findAndModify`), or
+- on listing operations answers directly, without an engine turn.
 
-**Wichtig:** Der Slash-Command ist **strukturierte SteerMessage**, kein Text. Das LLM sieht die Aktivierung nicht als User-Input — es sieht beim nächsten Turn nur den erweiterten System-Prompt. So wird `/skill foo bar baz` nicht als Frage an das LLM interpretiert, sondern als Steuersignal.
+**Important:** the slash command is a **structured SteerMessage**, no text. The LLM does not see the activation as user input — on the next turn it sees only the extended system prompt. So `/skill foo bar baz` is not interpreted as a question to the LLM, but as a control signal.
 
-### 6c. Auto-Complete
+### 6c. Auto-complete
 
-vance-foot nutzt JLine-3-Completer, der `/skill <TAB>` mit Namen aus `SkillResolver.listAvailable(scope)` ausfüllt. Web-UI nutzt einen `<VSlashCommandPicker>` analog (siehe `web-ui.md` §7).
+vance-foot uses a JLine 3 completer that fills `/skill <TAB>` with names from `SkillResolver.listAvailable(scope)`. The web UI uses a `<VSlashCommandPicker>` analogously (see `web-ui.md` §7).
 
 ---
 
-## 7. Composition mit Recipes
+## 7. Composition with recipes
 
-Recipes steuern Skills auf drei Achsen — *welche Skills sind ab Spawn aktiv*, *welche Skills ergeben hier Sinn* und *welche Skills dürfen überhaupt aktiv werden*. Schema-Detail in [recipes.md](recipes.md) §6c; hier die Skill-Sicht.
+Recipes control skills on three axes — *which skills are active from spawn*, *which skills make sense here* and *which skills may become active at all*. Schema detail in [recipes.md](recipes.md) §6c; here the skill view.
 
-| Recipe-Feld | Typ | Bedeutung für Skills |
+| Recipe field | Type | Meaning for skills |
 |---|---|---|
-| `defaultActiveSkills` | `List<String>` | Exakte Skill-Namen — beim Spawn auf `process.activeSkills` als sticky `fromRecipe=true` geschrieben. Ein `@label` oder `!`-Eintrag ist hier ein Parse-Fehler: Aktivierung ist immer eine benannte Entscheidung |
-| `relevantSkills` | `List<String>?` | Namen, `@label`-Selektoren und `!`-Ausschlüsse (§7e): welche Skills für das Recipe Sinn ergeben. Nicht ausgewählte sind `hidden`; ausgewählte erscheinen auf der Stufe, die die Skill selbst deklariert (§4g). Fehlt das Feld, ist alles relevant; `[]` = nichts. Nichts wird aktiviert |
-| `allowedSkills` | `List<String>?` | Whitelist. Wenn gesetzt, dürfen nur diese Skills je aktiv werden — Trigger-Match, Default-Active, `/skill`. Snapshot als `process.allowedSkillsOverride` |
+| `defaultActiveSkills` | `List<String>` | Exact skill names — written at spawn onto `process.activeSkills` as sticky `fromRecipe=true`. A `@label` or `!` entry is a parse error here: activation is always a named decision |
+| `relevantSkills` | `List<String>?` | Names, `@label` selectors and `!` exclusions (§7e): which skills make sense for the recipe. Non-selected ones are `hidden`; selected ones appear on the level that the skill itself declares (§4g). If the field is missing, everything is relevant; `[]` = nothing. Nothing is activated |
+| `allowedSkills` | `List<String>?` | Whitelist. If set, only these skills may ever become active — trigger match, default active, `/skill`. Snapshot as `process.allowedSkillsOverride` |
 
-### 7a. Spawn-Verhalten
+### 7a. Spawn behavior
 
-`RecipeResolver.applyDefaulting(...)` reicht beide Felder ans `AppliedRecipe` durch. `ThinkProcessService.create(...)`:
+`RecipeResolver.applyDefaulting(...)` passes both fields on to the `AppliedRecipe`. `ThinkProcessService.create(...)`:
 
-1. Konvertiert `defaultActiveSkills`-Namen in `ActiveSkillRefEmbedded`-Einträge (`fromRecipe=true`, sticky, `resolvedFromScope=RESOURCE` als Default — Engines re-resolven beim Turn)
-2. Persistiert `allowedSkills` als `Set<String>?` auf `allowedSkillsOverride` — Snapshot. Spätere Recipe-Edits beeinflussen den laufenden Process nicht
+1. Converts `defaultActiveSkills` names into `ActiveSkillRefEmbedded` entries (`fromRecipe=true`, sticky, `resolvedFromScope=RESOURCE` as default — engines re-resolve on the turn)
+2. Persists `allowedSkills` as `Set<String>?` onto `allowedSkillsOverride` — snapshot. Later recipe edits do not affect the running process
 
-**Validation beim Recipe-Parse:** wenn `allowedSkills` gesetzt ist, muss `defaultActiveSkills ⊆ allowedSkills` — sonst `IllegalStateException` im `RecipeLoader.parse`.
+**Validation at recipe parse:** if `allowedSkills` is set, `defaultActiveSkills ⊆ allowedSkills` must hold — otherwise `IllegalStateException` in `RecipeLoader.parse`.
 
-### 7b. Whitelist-Filter im Activation-Pfad
+### 7b. Whitelist filter in the activation path
 
-Drei Aktivierungspfade respektieren `process.allowedSkillsOverride`:
+Three activation paths respect `process.allowedSkillsOverride`:
 
-| Pfad | Verhalten bei Skill außerhalb Whitelist |
+| Path | Behavior for a skill outside the whitelist |
 |---|---|
-| `/skill <name>` (User explizit) | `SkillSteerProcessor.activate` wirft `SkillNotAllowedByRecipeException` ("Skill 'foo' is not allowed by recipe 'analyze'") |
-| Trigger-Match (zukünftig, [§4a](#4a-implizit-auto-detection-durch-arthur)) | `listAvailable` wird vor dem Match auf die Whitelist gefiltert — Trigger-Skills außerhalb sind unsichtbar |
-| `defaultActiveSkills` beim Spawn | Schon beim Recipe-Parse validiert — Recipe würde sich gar nicht laden lassen |
+| `/skill <name>` (user explicit) | `SkillSteerProcessor.activate` throws `SkillNotAllowedByRecipeException` ("Skill 'foo' is not allowed by recipe 'analyze'") |
+| Trigger match (future, [§4a](#4a-implicit-auto-trigger-by-conversation-engine)) | `listAvailable` is filtered to the whitelist before the match — trigger skills outside are invisible |
+| `defaultActiveSkills` at spawn | Already validated at recipe parse — the recipe could not even be loaded |
 
-`null`-Whitelist heißt "keine Beschränkung" (heutiges Verhalten). Leere Liste `[]` heißt "Lockdown — kein Skill jemals aktiv".
+A `null` whitelist means "no restriction" (today's behavior). An empty list `[]` means "lockdown — no skill ever active".
 
-### 7c. Lock-Semantik
+### 7c. Lock semantics
 
-| Recipe-Lock | User-`/skill clear` | Trigger-Match | User-`/skill <name>` |
+| Recipe lock | User `/skill clear` | Trigger match | User `/skill <name>` |
 |---|---|---|---|
-| `locked=false` | erlaubt (auch fromRecipe-Skills) | erlaubt | erlaubt |
-| `locked=true` | nur Skills, die NICHT aus dem Recipe stammen | erlaubt (additiv, in Whitelist) | erlaubt (additiv, in Whitelist) |
+| `locked=false` | allowed (also fromRecipe skills) | allowed | allowed |
+| `locked=true` | only skills that do NOT come from the recipe | allowed (additive, in whitelist) | allowed (additive, in whitelist) |
 
-Recipe-bound Skills (`fromRecipe=true`) sind ein Default — sie sind aktiv, weil das Recipe sie braucht. User darf zusätzliche aktivieren (sofern in `allowedSkills`), aber das Recipe-Set nicht stilllegen, wenn `locked=true`.
+Recipe-bound skills (`fromRecipe=true`) are a default — they are active because the recipe needs them. The user may activate additional ones (if in `allowedSkills`), but not shut down the recipe set if `locked=true`.
 
-### 7d. Konflikte zwischen Recipe-Skills und User-Skills
+### 7d. Conflicts between recipe skills and user skills
 
-Wenn `recipe.defaultActiveSkills = ["typescript-style"]` und der User `/skill typescript-style` ruft: idempotent — der bestehende `fromRecipe=true`-Eintrag wird beibehalten, kein Doppel-Add. Wenn der User dieselbe Skill als one-shot wollte, schlägt das `oneShot`-Flag um (sticky bleibt sticky bei Konflikt — Recipe-Author-Intent gewinnt).
+If `recipe.defaultActiveSkills = ["typescript-style"]` and the user calls `/skill typescript-style`: idempotent — the existing `fromRecipe=true` entry is retained, no double add. If the user wanted the same skill as one-shot, the `oneShot` flag flips (sticky stays sticky on conflict — recipe author intent wins).
 
-Cascade-Auflösung: aktiviert wird gegen den Cascade-Sichtbereich des Processes (`SkillScopeContext` aus Tenant + Project + User). Recipe-Default-Skill `typescript-style` resolved zur Spawn-Zeit gegen die Cascade — wenn ein Project-Override existiert, gewinnt der. Die Recipe legt nur den Namen fest, nicht die Quelle.
+Cascade resolution: activation is done against the cascade visibility of the process (`SkillScopeContext` from tenant + project + user). The recipe default skill `typescript-style` resolves at spawn time against the cascade — if a project override exists, it wins. The recipe fixes only the name, not the source.
 
-### 7e. Relevanz per Recipe (`relevantSkills`) — welche Skills hier Sinn ergeben
+### 7e. Relevance per recipe (`relevantSkills`) — which skills make sense here
 
-`relevantSkills` sagt, welche Skills für das Recipe **Sinn ergeben**. Ein Recipe-Autor kennt beim
-Schreiben nicht alle Skills — er sagt, *welche Art* von Skill passt; die Skill sagt mit ihrem Tag „ich
-kann zu `coding` beitragen“ und mit `activation:`, *wie* sie dann angeboten wird (§4g). Keine Seite
-muss die andere kennen.
+`relevantSkills` says which skills **make sense** for the recipe. A recipe author does not know all skills when
+writing — they say *which kind* of skill fits; the skill says with its tag "I
+can contribute to `coding`" and with `activation:` *how* it is then offered (§4g). Neither side
+needs to know the other.
 
-| Eintrag | Bedeutung |
+| Entry | Meaning |
 |---|---|
-| `@label` | jede Skill, deren `tags:` das Label tragen (trim + case-insensitive) |
-| `name` | genau diese Skill |
-| `!@label` / `!name` | Ausschluss — schlägt jede Einschließung |
+| `@label` | every skill whose `tags:` carry the label (trim + case-insensitive) |
+| `name` | exactly this skill |
+| `!@label` / `!name` | Exclusion — beats every inclusion |
 
-- **Feld fehlt → alles relevant** (abwärtskompatibel für die vielen Recipes ohne Skill-Bezug).
-- **Nur Ausschlüsse → Basis „alles“:** `["!@coding"]` = alles außer der Coding-Gruppe. Das ist die
-  Form für Chat-Recipes: neue, ungetaggte Tenant-Skills bleiben dort sichtbar.
-- **Mit Einschließungen → Basis „nichts“:** `["@coding", "@design"]` = nur Coding- und Design-Gruppe (Coding-Worker).
-- **`[]` → nichts relevant**, alle Skills `hidden`.
+- **Field missing → everything relevant** (backward compatible for the many recipes without skill relation).
+- **Only exclusions → base "everything":** `["!@coding"]` = everything except the coding group. That is the
+  form for chat recipes: new, untagged tenant skills stay visible there.
+- **With inclusions → base "nothing":** `["@coding", "@design"]` = only coding and design group (coding worker).
+- **`[]` → nothing relevant**, all skills `hidden`.
 
-**Relevanz ≠ Aktivierung.** Eine relevante Skill wird höchstens *angeboten* (Stufe `agent` → Liste
-„Available skills“, `trigger` → Wort-Aktivierung); eine nicht relevante ist `hidden`, bleibt aber bewusst
-aktivierbar. Deshalb sind Selektoren nur in `relevantSkills` erlaubt — `defaultActiveSkills` und
-Benjy-Stage-Skills ([benjy-engine.md](benjy-engine.md) §4) nehmen ausschließlich exakte Namen; ein
-`@label`/`!`-Eintrag dort ist ein Parse-Fehler. Das frühere Feld `advertisedSkills` ist ein Load-Fehler
-mit Hinweis auf `relevantSkills`.
+**Relevance ≠ activation.** A relevant skill is at most *offered* (level `agent` → list
+"Available skills", `trigger` → word activation); a non-relevant one is `hidden`, but stays deliberately
+activatable. That is why selectors are allowed only in `relevantSkills` — `defaultActiveSkills` and
+Benjy stage skills ([benjy-engine.md](benjy-engine.md) §4) take exclusively exact names; a
+`@label`/`!` entry there is a parse error. The former field `advertisedSkills` is a load error
+with a pointer to `relevantSkills`.
 
-**Notations-Kollision, Feld-Trennung:** Tool-Labels (`@write` in `allowedTools*`) und Skill-Labels
-(`@coding` in `relevantSkills`) teilen sich die `@`-Notation **in derselben Recipe-Datei**. Die
-Namensräume sind getrennt, weil sie an verschiedene Felder gebunden sind.
+**Notation collision, field separation:** tool labels (`@write` in `allowedTools*`) and skill labels
+(`@coding` in `relevantSkills`) share the `@` notation **in the same recipe file**. The
+namespaces are separate, because they are bound to different fields.
 
 ```yaml
-# Chat-Recipe (arthur, eddie, discuss) — alles außer Coding:
+# Chat recipe (arthur, eddie, discuss) — everything except coding:
 relevantSkills: ["!@coding"]
 
-# Coding-Worker (coding, benjy-do-coding, code-read, python) — Coding plus
-# Design (Designer-Designs sind Web-Dateien, die ein Coding-Worker baut):
+# Coding worker (coding, benjy-do-coding, code-read, python) — coding plus
+# design (designer designs are web files that a coding worker builds):
 relevantSkills: ["@coding", "@design"]
 
-# Skill — taggt sich in die Gruppe und sagt, wie sie dort erscheint:
+# Skill — tags itself into the group and says how it appears there:
 tags: [coding, review]
 activation: agent
 ```
 
-**Bis in die Worker-Recipes.** Ausgewertet wird **pro Turn** gegen das Recipe des Prozesses (dieselbe
-Recipe-Auflösung, die der Tool-Filter pro Turn macht) und gegen `SkillResolver.listAvailable` des
-Prozess-Scopes (Tenant + Project + User). Jeder Prozess — Chat, Ford/Frankie-Worker, Benjy-Doer —
-bekommt die Relevanz seines eigenen Recipes; beim Spawn wird nichts vererbt. Neu getaggte Skills und
-Recipe-Edits wirken ohne Respawn. Der `RecipeLoader` validiert nur die Form (`@`, `!`, `!@` ohne Inhalt
-= Parse-Fehler). Ein Recipe, das nicht mehr auflöst, macht alles relevant (geloggt) — Relevanz ist
-Darstellung und darf nie einen Turn kosten.
+**Down into the worker recipes.** It is evaluated **per turn** against the recipe of the process (the same
+recipe resolution that the tool filter does per turn) and against `SkillResolver.listAvailable` of the
+process scope (tenant + project + user). Every process — chat, Ford/Frankie worker, Benjy doer —
+gets the relevance of its own recipe; nothing is inherited on spawn. Newly tagged skills and
+recipe edits take effect without respawn. The `RecipeLoader` validates only the form (`@`, `!`, `!@` without content
+= parse error). A recipe that no longer resolves makes everything relevant (logged) — relevance is
+display and must never cost a turn.
 
-**Regeln:**
+**Rules:**
 
-- Gates für die Liste „Available skills“ bleiben (§4g): `enabled`, nicht schon aktiv, `allowedSkills`-Whitelist
-- Leere Gruppe ist **kein Fehler** — `@no-such-label` wählt nichts; die gebündelten Recipes sind per
-  Test an gebündelte Tags gebunden (`BundledSkillsTest`)
-- `allowedSkills` selbst bleibt namens-basiert — Labels dort würden die Whitelist dynamisch machen
-- Bereichs-Labels für die gebündelten Skills: `coding`, `design`, `decision`, `writing`, `research`
-  (Manual `skill-authoring.md`)
+- Gates for the list "Available skills" remain (§4g): `enabled`, not already active, `allowedSkills` whitelist
+- An empty group is **no error** — `@no-such-label` selects nothing; the bundled recipes are bound by
+  test to bundled tags (`BundledSkillsTest`)
+- `allowedSkills` itself stays name-based — labels there would make the whitelist dynamic
+- Area labels for the bundled skills: `coding`, `design`, `decision`, `writing`, `research`
+  (manual `skill-authoring.md`)
 
-**YAML-Detail:** `@` und `!` sind in YAML reservierte Zeichen — Selektoren müssen quotiert werden: `["@coding", "!@design", code-review]`.
+**YAML detail:** `@` and `!` are reserved characters in YAML — selectors must be quoted: `["@coding", "!@design", code-review]`.
 
-### 7f. Skills beim Delegieren mitgeben (`delegation:`, `process_spawn.skills`)
+### 7f. Handing skills along on delegation (`delegation:`, `process_spawn.skills`)
 
-Delegiert ein Prozess Arbeit an einen Worker (`process_spawn`, Arthurs `DELEGATE`), braucht der Worker oft die Anleitung, die der Delegierende für die Aufgabe hatte — ein Report-Format, ein Debugging-Vorgehen. Die einzeilige Beschreibung aus „Available skills“ im Auftragstext nachzuerzählen reicht nicht: Format- und Ablage-Regeln gehen dabei verloren (im Browser-Test 2026-10-13 beobachtet). Zwei Wege, ein Mechanismus:
+If a process delegates work to a worker (`process_spawn`, Arthur's `DELEGATE`), the worker often needs the guidance that the delegator had for the task — a report format, a debugging procedure. Retelling the one-line description from "Available skills" in the order text does not suffice: format and storage rules get lost in the process (observed in the browser test of 2026-10-13). Two ways, one mechanism:
 
-| Weg | Wer entscheidet | Verhalten |
+| Way | Who decides | Behavior |
 |---|---|---|
-| **automatisch** | die Skill: `delegation: carry` (Default) | Aktive Skills des Delegierenden gehen mit — inkl. `turn`-Skills dieses Turns (Wort-Trigger, `/skill`, `skill_activate`). Recipe-gebundene Skills und `delegation: stay` bleiben. **Nachsichtig:** lässt das Worker-Recipe eine Skill nicht zu (`allowedSkills`), wird sie mit Log-Zeile übersprungen — niemand hat sie ausdrücklich verlangt |
-| **ausdrücklich** | das Modell: `process_spawn(skills=[…])`, Arthur `DELEGATE.skills` | Namen aus der eigenen Liste „Available skills“ oder den aktiven Skills. **Streng:** unbekannt, disabled oder nicht erlaubt → der Spawn scheitert mit klarer Meldung, der halb angelegte Prozess wird geschlossen |
+| **automatic** | the skill: `delegation: carry` (default) | Active skills of the delegator go along — incl. `turn` skills of this turn (word trigger, `/skill`, `skill_activate`). Recipe-bound skills and `delegation: stay` stay. **Lenient:** if the worker recipe does not allow a skill (`allowedSkills`), it is skipped with a log line — nobody explicitly demanded it |
+| **explicit** | the model: `process_spawn(skills=[…])`, Arthur `DELEGATE.skills` | Names from the own list "Available skills" or the active skills. **Strict:** unknown, disabled or not allowed → the spawn fails with a clear message, the half-created process is closed |
 
-**Im Worker** werden mitgegebene Skills vor dem ersten Turn aktiviert, **immer sticky** (der Worker existiert für genau diese Aufgabe, egal welcher `lifecycle`), Route `IMPLICIT` (kein `action:`-Turn — der Auftrag ist die erste Nachricht; kein Spawn von hier). Umgesetzt zentral im `SpawnActionExecutor` (`TriggerAction.Recipe.skills` + Eltern-Prozess aus dem `TriggerContext`) — gilt damit für jeden Spawn-Pfad mit Eltern-Prozess, nicht nur für Arthur.
+**In the worker** handed-along skills are activated before the first turn, **always sticky** (the worker exists for exactly this task, whatever the `lifecycle`), route `IMPLICIT` (no `action:` turn — the order is the first message; no spawn from here). Implemented centrally in the `SpawnActionExecutor` (`TriggerAction.Recipe.skills` + parent process from the `TriggerContext`) — thereby applies to every spawn path with a parent process, not only for Arthur.
 
-**`delegation: stay`** für Skills, die das Gespräch selbst betreffen statt der Arbeit — `decision-frame` (hilft dem User beim Entscheiden im Chat) ist das gebündelte Beispiel. Ein Tippfehler im Wert ist ein Load-Fehler (still als `carry` behandelt würde er eine Gesprächs-Skill an jeden Worker geben).
+**`delegation: stay`** for skills that concern the conversation itself instead of the work — `decision-frame` (helps the user decide in the chat) is the bundled example. A typo in the value is a load error (silently treated as `carry` it would give a conversation skill to every worker).
 
-Bewusst nicht: Eddies `DELEGATE_PROJECT` übergibt an einen Projekt-Chat, keinen Aufgaben-Worker — dort wird nichts mitgegeben.
-
----
-
-## 8. CRUD über den Document-Editor
-
-Skills sind Documents — Editing läuft daher über den Document-Layer:
-
-- **Tenant-weiter Skill (`_tenant`):** Document-Subtree mit Pfad `_vance/skills/<name>/SKILL.md` im `_tenant`-Project.
-- **Project-Skill:** gleicher Pfad innerhalb des jeweiligen User-Projekts.
-- **User-Skill:** gleicher Pfad innerhalb des per-user `_user_<login>`-System-Projekts.
-- **Reference-Dateien:** Sibling-Pfade unter dem gleichen Skill-Verzeichnis (`skills/<name>/references/checklist.md` etc.) im **gleichen Project** — werden nicht über die Cascade aufgelöst.
-- **Rollback auf Default:** SKILL.md löschen → nächster Lookup fällt auf die nächst-äußere Cascade-Stufe.
-
-Es gibt keinen dedizierten Skill-REST-Controller mehr. Wer was darf, kommt aus dem Document-ACL-Modell, sobald das definiert ist. Die Document-Pfade selbst tragen die Visibility — eine User-Skill liegt im `_user_<login>`-Project und ist damit per definitionem nur für diesen User sichtbar (ein anderer User hat keinen Zugriff auf das Project).
+Deliberately not: Eddie's `DELEGATE_PROJECT` hands over to a project chat, no task worker — nothing is handed along there.
 
 ---
 
-## 9. Bundled-Skills
+## 8. CRUD via the document editor
 
-Bundled-Skills liegen als Verzeichnisse unter `vance-brain/src/main/resources/vance-defaults/_vance/skills/<name>/`:
+Skills are documents — editing therefore runs via the document layer:
+
+- **Tenant-wide skill (`_tenant`):** document subtree with path `_vance/skills/<name>/SKILL.md` in the `_tenant` project.
+- **Project skill:** the same path within the respective user project.
+- **User skill:** the same path within the per-user `_user_<login>` system project.
+- **Reference files:** sibling paths under the same skill directory (`skills/<name>/references/checklist.md` etc.) in the **same project** — not resolved via the cascade.
+- **Rollback to default:** delete SKILL.md → the next lookup falls back to the next outer cascade level.
+
+There is no dedicated skill REST controller any more. Who may do what comes from the document ACL model, once defined. The document paths themselves carry the visibility — a user skill lies in the `_user_<login>` project and is thereby by definition visible only to this user (another user has no access to the project).
+
+---
+
+## 9. Bundled skills
+
+Bundled skills lie as directories under `vance-brain/src/main/resources/vance-defaults/_vance/skills/<name>/`:
 
 ```
 vance-defaults/_vance/skills/
   code-review/
-    SKILL.md             # Frontmatter (YAML) + Markdown-Body
+    SKILL.md             # front matter (YAML) + markdown body
     references/
       checklist.md       # ReferenceDoc 1
       patterns.md        # ReferenceDoc 2
@@ -793,7 +794,7 @@ vance-defaults/_vance/skills/
     SKILL.md
 ```
 
-`SKILL.md`-Format (gleich auf jeder Cascade-Stufe — auch in Mongo-Documents im `_tenant` / Project / `_user_<login>`):
+`SKILL.md` format (the same on every cascade level — also in Mongo documents in `_tenant` / project / `_user_<login>`):
 
 ```markdown
 ---
@@ -805,7 +806,7 @@ triggers:
   - type: KEYWORDS
     keywords: [review, diff, PR, pull request]
   - type: PATTERN
-    pattern: "schau.*(diff|PR|änderung)"
+    pattern: "look.*(diff|PR|change)"
 tools:
   - file_read
   - shell_exec
@@ -818,28 +819,28 @@ referenceDocs:
     loadMode: INLINE
 ---
 
-# Skill Body (= promptExtension)
+# Skill body (= promptExtension)
 
-Du bist im Code-Review-Modus. Deine Aufgabe:
+You are in code review mode. Your task:
 - ...
 ```
 
-Der Markdown-Body **nach** dem Frontmatter ist der `promptExtension`. Reference-Doc-Dateien sind separat, weil sie groß werden können.
+The markdown body **after** the front matter is the `promptExtension`. Reference doc files are separate, because they can get large.
 
-**Pebble-Templating:** Der Body wird zur Compose-Zeit durch denselben `PromptTemplateRenderer` geschickt, der recipe-`promptPrefix` und Engine-Default-Prompts rendert. Der Render-Kontext ist identisch (`tier`, `model`, `provider`, `mode`, `profile`, `recipe`, `engine`, `lang`, `params`) — siehe [recipes](recipes.md) §5. Damit kann ein Skill Tier-, Mode- oder Provider-spezifische Varianten innerhalb seines Bodys halten (`{% if tier == "small" %}…{% endif %}`), statt zwei Skills pro Variante zu schreiben. Reference-Doc-Content wird **nicht** gerendert — Docs sind Author-kontrollierte Daten, keine Templates, und literal `{% %}`-Text in einer Doku-Datei muss unverändert durchlaufen. Skills mit Pebble-Syntax-Fehler werden mit `WARN`-Log skipped; andere aktive Skills komponieren normal weiter.
+**Pebble templating:** the body is sent at compose time through the same `PromptTemplateRenderer` that renders recipe `promptPrefix` and engine default prompts. The render context is identical (`tier`, `model`, `provider`, `mode`, `profile`, `recipe`, `engine`, `lang`, `params`) — see [recipes](recipes.md) §5. Thereby a skill can hold tier, mode or provider-specific variants within its body (`{% if tier == "small" %}…{% endif %}`), instead of writing two skills per variant. Reference doc content is **not** rendered — docs are author-controlled data, no templates, and literal `{% %}` text in a doc file must pass through unchanged. Skills with a Pebble syntax error are skipped with a `WARN` log; other active skills compose normally.
 
-`BundledSkillRegistry` parst beim Boot:
-- Iteriert `classpath:vance-defaults/_vance/skills/*/SKILL.md`
-- Parst Frontmatter (SnakeYAML) + Body
-- Lädt referenzierte Reference-Doc-Dateien aus dem **gleichen Layer** wie die SKILL.md
-- Validiert (`<name>` matches Verzeichnis, `triggers`/`tools` wohlgeformt)
-- Parse-Fehler an einem einzelnen Skill werden geloggt und übersprungen — der Brain startet weiter, defekte Skills sind in `recipe_list`/`/skill list` unsichtbar.
+`BundledSkillRegistry` parses at boot:
+- Iterates `classpath:vance-defaults/_vance/skills/*/SKILL.md`
+- Parses front matter (SnakeYAML) + body
+- Loads referenced reference doc files from the **same layer** as the SKILL.md
+- Validates (`<name>` matches directory, `triggers`/`tools` well-formed)
+- Parse errors on a single skill are logged and skipped — the brain continues to start, defective skills are invisible in `recipe_list`/`/skill list`.
 
 ---
 
-## 10. Service-API
+## 10. Service API
 
-`SkillLoader` in `vance-brain/.../skill/` ist die alleinige Quelle:
+`SkillLoader` in `vance-brain/.../skill/` is the sole source:
 
 ```java
 public Optional<ResolvedSkill> load(
@@ -850,7 +851,7 @@ public List<ResolvedSkill> listAvailable(
     String tenantId, @Nullable String userId, @Nullable String projectId);
 ```
 
-`SkillResolver` ist eine dünne Facade:
+`SkillResolver` is a thin facade:
 
 ```java
 public Optional<ResolvedSkill> resolve(SkillScopeContext ctx, String name);
@@ -858,56 +859,56 @@ public List<ResolvedSkill> resolveAll(SkillScopeContext ctx, List<String> names)
 public List<ResolvedSkill> listAvailable(SkillScopeContext ctx);
 ```
 
-`SkillScopeContext` ist ein record `(tenantId, userId, projectId)` — analog zu `ToolInvocationContext`, nur für Skill-Lookups gestrippt.
+`SkillScopeContext` is a record `(tenantId, userId, projectId)` — analogous to `ToolInvocationContext`, only stripped for skill lookups.
 
-`ResolvedSkill` trägt zusätzlich `source: SkillScope` (USER/PROJECT/VANCE/RESOURCE), damit UI/Logging die Herkunft anzeigen können.
+`ResolvedSkill` additionally carries `source: SkillScope` (USER/PROJECT/VANCE/RESOURCE), so that UI/logging can display the origin.
 
 ---
 
-## 11. Datenhoheit
+## 11. Data sovereignty
 
-`SkillLoader` ist die einzige Stelle, die Skills materialisiert — sie ruft `DocumentService.lookupCascade` und `findByPath`, niemand sonst tut das für Skill-Pfade. Andere Services rufen `SkillResolver.resolve(...)` / `listAvailable(...)`. Konvention ist hart, gemäß CLAUDE.md.
+`SkillLoader` is the only place that materializes skills — it calls `DocumentService.lookupCascade` and `findByPath`, nobody else does that for skill paths. Other services call `SkillResolver.resolve(...)` / `listAvailable(...)`. The convention is hard, per CLAUDE.md.
 
 ---
 
 ## 12. DTOs (vance-api)
 
-Mit `@GenerateTypeScript`-Annotation für Web-UI-Generierung:
+With the `@GenerateTypeScript` annotation for web UI generation:
 
-| Klasse | Zweck |
+| Class | Purpose |
 |---|---|
-| `SkillScope` | Enum (USER/PROJECT/VANCE/RESOURCE) — Cascade-Source einer aufgelösten Skill |
-| `SkillTriggerDto` | Trigger-Repräsentation (KEYWORDS/PATTERN) |
-| `SkillReferenceDocDto` | Reference-Doc in Listing-Form — Titel, Teaser (`summary`), Load-Mode; der Content selbst geht über keine Listing-Fläche |
+| `SkillScope` | Enum (USER/PROJECT/VANCE/RESOURCE) — cascade source of a resolved skill |
+| `SkillTriggerDto` | Trigger representation (KEYWORDS/PATTERN) |
+| `SkillReferenceDocDto` | Reference doc in listing form — title, teaser (`summary`), load mode; the content itself goes via no listing surface |
 | `SkillTriggerType` | Enum (PATTERN/KEYWORDS) |
 | `SkillReferenceDocLoadMode` | Enum (INLINE/ON_DEMAND) |
-| `SkillSummaryDto` | Vollständige Read-Only-Sicht für Picker (`process-skill` LIST): Identität, Tags, Kategorie (§4f), **effektiver Aktivierungs-Modus + Quelle + Override-Tier** (§4g), Auto-Trigger, Lifecycle (`turn`/`sticky`/`shot`), Tools, Manual-Pfade, Argumente, Reference-Docs, Scripts, Activate/Deactivate-Sequenzen. Der Prompt-Body gehört bewusst nicht dazu — der geht über den Document-Editor |
-| `SkillArgumentDto` | Deklariertes Invocation-Argument (§2b) — Feldform identisch zu `ScriptParamDto` (ein Autor-Schema) |
-| `SkillScriptDto` / `ScriptParamDto` | Skill-Script-Deskriptor (§13) samt Parametervertrag für das virtuelle Tool |
-| `ActiveSkillRefDto` | Active-Skill-Referenz im Process — für UI-Badge-Rendering; `fromRecipe` markiert recipe-gebundene Einträge, die ein User-Clear nicht entfernt (§7a) |
-| `SkillActivation` / `SkillActivationSource` | Aktivierungs-Modus (`manual`/`trigger`/`agent`) und Provenance der effektiven Mode (Frontmatter/abgeleitet/Override — §4g) |
-| `SkillModeScope` / `SkillModeRequest` / `SkillModeResponse` | REST-Schreibpfad `POST /brain/{tenant}/skills/{name}/activation` (§4g): Ziel-Tier (user/project/tenant), Request `{ mode, scope }`, Antwort mit der **effektiven** Mode |
-| `SkillCategoryDto` | Kategorie-Metadaten aus `_vance/config/skill_categories.yaml` (§4f): normalisierte `id` + offene `title`-Locale-Map. Nur im LIST-Response von `ProcessSkillResponse` mitgeschickt — Sortier-Hilfe, keine Registry |
+| `SkillSummaryDto` | Complete read-only view for pickers (`process-skill` LIST): identity, tags, category (§4f), **effective activation mode + source + override tier** (§4g), auto trigger, lifecycle (`turn`/`sticky`/`shot`), tools, manual paths, arguments, reference docs, scripts, activate/deactivate sequences. The prompt body deliberately does not belong to it — that goes via the document editor |
+| `SkillArgumentDto` | Declared invocation argument (§2b) — field shape identical to `ScriptParamDto` (one author schema) |
+| `SkillScriptDto` / `ScriptParamDto` | Skill script descriptor (§13) including parameter contract for the virtual tool |
+| `ActiveSkillRefDto` | Active skill reference in the process — for UI badge rendering; `fromRecipe` marks recipe-bound entries that a user clear does not remove (§7a) |
+| `SkillActivation` / `SkillActivationSource` | Activation mode (`manual`/`trigger`/`agent`) and provenance of the effective mode (front matter/derived/override — §4g) |
+| `SkillModeScope` / `SkillModeRequest` / `SkillModeResponse` | REST write path `POST /brain/{tenant}/skills/{name}/activation` (§4g): target tier (user/project/tenant), request `{ mode, scope }`, answer with the **effective** mode |
+| `SkillCategoryDto` | Category metadata from `_vance/config/skill_categories.yaml` (§4f): normalized `id` + open `title` locale map. Sent along only in the LIST response of `ProcessSkillResponse` — sorting aid, no registry |
 
 ---
 
-## 13. Skill-Scripts (Phasen-Plan)
+## 13. Skill scripts (phase plan)
 
-Ein Skill kann **eigene JavaScript-Snippets mitbringen**. Anders als die in `tools` referenzierten externen Tools sind Scripts Teil des Skill-Subtrees — sie werden mit dem Skill versioniert, aktiviert und auf dieselbe Cascade-Stufe gepinnt wie die SKILL.md.
+A skill can **bring its own JavaScript snippets**. Unlike the external tools referenced in `tools`, scripts are part of the skill subtree — they are versioned, activated and pinned to the same cascade level as the SKILL.md.
 
-### 13.1. Schema (Phase 1 — Datenmodell, noch nicht im SkillLoader implementiert)
+### 13.1. Schema (phase 1 — data model, not yet implemented in the SkillLoader)
 
-Im Skill-Subtree:
+In the skill subtree:
 
 ```
 skills/<name>/
   SKILL.md
   scripts/
-    fetch-diff.js       — eine Datei pro Script
+    fetch-diff.js       — one file per script
     post-comment.js
 ```
 
-Frontmatter listet die Scripts:
+The front matter lists the scripts:
 
 ```yaml
 scripts:
@@ -917,88 +918,88 @@ scripts:
     params:
       - name: range
         type: string
-        description: Git-Range für den Diff.
+        description: Git range for the diff.
         required: true
   - name: post-comment
     target: FOOT
     file: scripts/post-comment.js
 ```
 
-Der optionale `params`-Block deklariert die Eingabe-Parameter eines Scripts (siehe §13.7). Mehrere Scripts pro Skill sind explizit erlaubt — eine Skill bündelt thematisch zusammengehörige Operationen ("PR-Review" mit `fetch_diff`, `lint`, `post_comment`). Lookup für die Script-Files läuft über denselben Sibling-Reader wie ReferenceDocs (gleicher Layer, kein Cross-Layer-Lookup).
+The optional `params` block declares the input parameters of a script (see §13.7). Several scripts per skill are explicitly allowed — a skill bundles thematically related operations ("PR review" with `fetch_diff`, `lint`, `post_comment`). Lookup for the script files runs via the same sibling reader as ReferenceDocs (same layer, no cross-layer lookup).
 
-### 13.2. Trigger-Modell
+### 13.2. Trigger model
 
-**Primärer Modus (Phase 2):** Script = Tool. Wenn ein Skill aktiv ist (per Recipe, Auto-Trigger oder `/skill`), registriert der Engine-Lifecycle pro Script ein virtuelles Tool im Tool-Loop des Turns. Konvention: `skill_<skillname>__<scriptname>`. Der LLM entscheidet wie bei jedem anderen Tool, wann er es aufruft. Beim Deaktivieren geht das Tool wieder weg.
+**Primary mode (phase 2):** script = tool. When a skill is active (via recipe, auto trigger or `/skill`), the engine lifecycle registers per script a virtual tool in the tool loop of the turn. Convention: `skill_<skillname>__<scriptname>`. The LLM decides as with any other tool when to call it. On deactivating the tool goes away again.
 
-Skill-Trigger (PATTERN/KEYWORDS, §4) lösen explizit **keinen** Script aus — Trigger entscheiden über Aktivierung der Skill, der LLM-Tool-Loop entscheidet über Script-Aufrufe. Sauber getrennt.
+Skill triggers (PATTERN/KEYWORDS, §4) explicitly trigger **no** script — triggers decide about activation of the skill, the LLM tool loop decides about script calls. Cleanly separated.
 
-### 13.3. Ausführungsort
+### 13.3. Place of execution
 
-| `target` | Engine | Zweck |
+| `target` | Engine | Purpose |
 |---|---|---|
-| `BRAIN` | `JsEngine` (Brain, GraalJS/Rhino) | Server-seitige Operationen — Workspace-Files, Memory, andere Brain-Tools, REST-Calls. |
-| `FOOT` | `ClientJsEngine` (Foot-CLI, GraalJS/Rhino) | Client-seitige Operationen auf der User-Maschine — lokales FS, lokale Subprocess, Editor-Integration. Der Brain schickt Script + Args über die WS-Verbindung; der Foot evaluiert und schickt das Ergebnis zurück. |
+| `BRAIN` | `JsEngine` (brain, GraalJS/Rhino) | Server-side operations — workspace files, memory, other brain tools, REST calls. |
+| `FOOT` | `ClientJsEngine` (Foot CLI, GraalJS/Rhino) | Client-side operations on the user machine — local FS, local subprocess, editor integration. The brain sends script + args via the WS connection; the Foot evaluates and sends the result back. |
 
-`BRAIN` und `FOOT` benutzen denselben sandboxed GraalJS (`allowAllAccess(false)`) — keine Java-Interop, kein automatischer FS-Zugriff. **Was das Script kann, wird über injizierte Host-Bindings entschieden** (siehe §13.4).
+`BRAIN` and `FOOT` use the same sandboxed GraalJS (`allowAllAccess(false)`) — no Java interop, no automatic FS access. **What the script can do is decided via injected host bindings** (see §13.4).
 
-### 13.4. Host-Bindings — die Trust-Grenze (Phase 3, deferred)
+### 13.4. Host bindings — the trust boundary (phase 3, deferred)
 
-Heute ist der JS-Sandbox eng: pure Compute, kein Projekt-Kontext. Damit Scripts nützliches tun können, muss der Engine-Lifecycle pro Aufruf ein `vance`-Global in den GraalJS-Context injizieren. Die finale Surface ist Teil der Phase-3-Implementierung; vorgeschlagene Skizze:
+Today the JS sandbox is narrow: pure compute, no project context. For scripts to do useful things, the engine lifecycle has to inject a `vance` global into the GraalJS context per call. The final surface is part of the phase 3 implementation; proposed sketch:
 
 ```js
-// im script
-const diff = vance.tool('git_diff', { range: 'HEAD~1' });          // Brain-Tool aufrufen
-vance.documents.write('reports/diff.md', diff);                    // Brain only
-// Ergebnis = Wert des letzten Ausdrucks (kein top-level `return` — das wäre ein SyntaxError)
+// in the script
+const diff = vance.tool('git_diff', { range: 'HEAD~1' });          // call brain tool
+vance.documents.write('reports/diff.md', diff);                    // brain only
+// Result = value of the last expression (no top-level `return` — that would be a SyntaxError)
 ({ lines: diff.split('\n').length });
 ```
 
-Vorgeschlagene Surface (Brain):
+Proposed surface (brain):
 
-| Binding | Zweck |
+| Binding | Purpose |
 |---|---|
-| `args` | Eingabe-Parameter aus dem LLM-Tool-Call (JSON-Object) |
-| `vance.tool(name, params)` | Synchron einen anderen registrierten Brain-Tool aufrufen — Re-Entrancy-Tiefe limitiert |
-| `vance.documents.read/write/list/delete(path)` | Projekt-Dokumente — projektgebunden, Autorisierung über den Aufrufer |
-| `vance.context()` | Aktive Process-/Skill-/Recipe-Metadaten (read-only) |
-| `vance.log(level, msg)` | Trace-Logging in den Skill-Output |
+| `args` | Input parameters from the LLM tool call (JSON object) |
+| `vance.tool(name, params)` | Synchronously call another registered brain tool — re-entrancy depth limited |
+| `vance.documents.read/write/list/delete(path)` | Project documents — project-bound, authorization via the caller |
+| `vance.context()` | Active process/skill/recipe metadata (read-only) |
+| `vance.log(level, msg)` | Trace logging into the skill output |
 
-Vorgeschlagene Surface (Foot):
+Proposed surface (Foot):
 
-| Binding | Zweck |
+| Binding | Purpose |
 |---|---|
-| `args` | wie Brain |
-| `vance.tool(name, params)` | Client-Tool aus dem Foot-Tool-Set (z.B. lokale Filesystem-Tools) |
-| `vance.fs.read/write/list/delete(path)` | Lokales FS, scoped auf das Foot-Working-Dir des Users |
-| `vance.exec(cmd, args)` | Lokale Subprocess-Ausführung — wenn überhaupt, dann mit explizitem User-Approval |
-| `vance.log(level, msg)` | Identisch zu Brain — Output landet im Brain-Trace |
+| `args` | as brain |
+| `vance.tool(name, params)` | Client tool from the Foot tool set (e.g. local filesystem tools) |
+| `vance.fs.read/write/list/delete(path)` | Local FS, scoped to the Foot working dir of the user |
+| `vance.exec(cmd, args)` | Local subprocess execution — if at all, then with explicit user approval |
+| `vance.log(level, msg)` | Identical to brain — output lands in the brain trace |
 
-Sandbox-Grenze: was nicht via `vance` exponiert wird, kann der Script nicht. Offene Punkte (Sub-Spec): Re-Entrancy-Limit, Approval-Flow für `vance.exec`, Timeout-Semantik, Quota.
+Sandbox boundary: what is not exposed via `vance` the script cannot do. Open points (sub-spec): re-entrancy limit, approval flow for `vance.exec`, timeout semantics, quota.
 
-### 13.5. FOOT-Routing (Phase 3, deferred)
+### 13.5. FOOT routing (phase 3, deferred)
 
-Beim Aufruf eines Scripts mit `target=FOOT`:
+On calling a script with `target=FOOT`:
 
-1. Brain serialisiert `{ skillName, scriptName, args }` in einen WS-Frame `process-skill-script-execute`.
-2. Foot empfängt, evaluiert in `ClientJsEngine` mit lokalen Bindings, sendet Result zurück.
-3. Brain reicht das Result als Tool-Result an den LLM-Loop.
+1. The brain serializes `{ skillName, scriptName, args }` into a WS frame `process-skill-script-execute`.
+2. The Foot receives, evaluates in `ClientJsEngine` with local bindings, sends the result back.
+3. The brain passes the result as a tool result to the LLM loop.
 
-Erfordert eine Erweiterung des Client-Protokolls (siehe `client-protocol-extensibility.md`). Bis Phase 3 implementiert ist, lässt sich Brain konfigurieren, FOOT-Scripts mit "ERROR: foot routing not implemented" zu beantworten.
+Requires an extension of the client protocol (see `client-protocol-extensibility.md`). Until phase 3 is implemented, the brain can be configured to answer FOOT scripts with "ERROR: foot routing not implemented".
 
-### 13.6. Phasen-Stand
+### 13.6. Phase state
 
-| Phase | Inhalt | Stand |
+| Phase | Content | State |
 |---|---|---|
-| 1 | Datenmodell (`scripts`-Feld, DTOs, Embedded), Editor-UI mit JS-CodeEditor | implementiert |
-| 2 | Skill-as-Tool-Mounting (Engine-Lifecycle registriert Scripts als Tools im Loop) | offen |
-| 3 | Host-Bindings (`vance.*`-Surface), Sandbox-Tightening, Quota | offen |
-| 4 | FOOT-Routing (WS-Protokoll-Erweiterung) | offen |
+| 1 | Data model (`scripts` field, DTOs, embedded), editor UI with JS CodeEditor | implemented |
+| 2 | Skill-as-tool mounting (engine lifecycle registers scripts as tools in the loop) | open |
+| 3 | Host bindings (`vance.*` surface), sandbox tightening, quota | open |
+| 4 | FOOT routing (WS protocol extension) | open |
 
-In v1 (Phase 1) wird das `scripts`-Feld nur **gespeichert und editiert** — der Engine-Lifecycle ignoriert es. Das ist Absicht: Editor und Datenmodell stehen, der Runtime-Vertrag wird nicht überstürzt.
+In v1 (phase 1) the `scripts` field is only **stored and edited** — the engine lifecycle ignores it. That is intentional: editor and data model stand, the runtime contract is not rushed.
 
-### 13.7. Script-Param-Schema
+### 13.7. Script param schema
 
-Ein Script-Eintrag kann seine Eingabe-Parameter typisiert deklarieren:
+A script entry can declare its input parameters in a typed way:
 
 ```yaml
 scripts:
@@ -1012,40 +1013,40 @@ scripts:
         required: true
 ```
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| `name` | `String` | ja | Parametername — der Key, den der LLM übergibt und den das Script aus `args` liest |
-| `type` | `String` | ja | JSON-Schema-Primitive: `string`, `number`, `integer`, `boolean`, `object`, `array` |
-| `description` | `String` | nein | Für den LLM sichtbare Beschreibung |
-| `required` | `Boolean` | nein (Default `false`) | Ob der LLM den Parameter liefern muss |
+| `name` | `String` | yes | Parameter name — the key that the LLM passes and that the script reads from `args` |
+| `type` | `String` | yes | JSON schema primitive: `string`, `number`, `integer`, `boolean`, `object`, `array` |
+| `description` | `String` | no | Description visible to the LLM |
+| `required` | `Boolean` | no (default `false`) | Whether the LLM must supply the parameter |
 
-`SkillScriptTool.paramsSchema()` rendert die Deklaration in das JSON-Schema des virtuellen Tools: pro Eintrag eine `properties`-Property mit `type` (+ `description`), `required`-Parameter landen im `required`-Array. `additionalProperties` bleibt `true` — Scripts dürfen weiterhin undeklarierte optionale Args lesen. Ohne `params`-Block bleibt das Tool **free-form** (leeres `properties`, `additionalProperties: true`) — das Script macht dann seine eigenen Shape-Checks. Der Nutzen der Deklaration: auch schwächere Modelle bekommen eine explizite, getypte Parameterliste statt nur die Prosa im Skill-Body — sonst rufen sie das Tool mit leeren Args auf und das Script fällt auf seine Literal-Defaults zurück.
+`SkillScriptTool.paramsSchema()` renders the declaration into the JSON schema of the virtual tool: per entry a `properties` property with `type` (+ `description`), `required` parameters land in the `required` array. `additionalProperties` stays `true` — scripts may continue to read undeclared optional args. Without a `params` block the tool stays **free-form** (empty `properties`, `additionalProperties: true`) — the script then makes its own shape checks. The use of the declaration: even weaker models get an explicit, typed parameter list instead of only the prose in the skill body — otherwise they call the tool with empty args and the script falls back to its literal defaults.
 
 ---
 
-## 14. Sichtbarkeit & Administration
+## 14. Visibility & administration
 
-| Scope | Wer kann lesen | Wer kann schreiben |
+| Scope | Who can read | Who can write |
 |---|---|---|
-| `RESOURCE` | alle | nur Code-Commit (Resource-File unter `vance-defaults/_vance/skills/`) |
-| `VANCE` | alle Tenant-User | Tenant-Admin via Document-Editor im `_tenant`-Project |
-| `PROJECT` | alle Project-Member | Project-Admin via Document-Editor im jeweiligen Project |
-| `USER` | nur der Owner | nur der Owner via Document-Editor im `_user_<login>`-Project |
+| `RESOURCE` | all | only code commit (resource file under `vance-defaults/_vance/skills/`) |
+| `VANCE` | all tenant users | tenant admin via document editor in the `_tenant` project |
+| `PROJECT` | all project members | project admin via document editor in the respective project |
+| `USER` | only the owner | only the owner via document editor in the `_user_<login>` project |
 
-Authorisierung kommt aus dem Document-ACL-Modell — der Document-Editor entscheidet, wer auf welches Project schreibend zugreift, und damit indirekt, wer Skills auf welcher Cascade-Stufe editieren darf. Ein User-Skill liegt im `_user_<login>`-Project und ist damit definitionsgemäß nur für diesen User schreibbar; ein anderer User hat keinen Zugriff auf das Project.
+Authorization comes from the document ACL model — the document editor decides who has write access to which project, and thereby indirectly who may edit skills on which cascade level. A user skill lies in the `_user_<login>` project and is thereby by definition writable only for this user; another user has no access to the project.
 
 ---
 
-## 15. Offene Punkte
+## 15. Open points
 
-- **Auto-Trigger-Sprache.** Heute Regex + Keyword-Matching. Falls implizite Detection schlecht funktioniert: nachgeschalteter LLM-Call ("welcher Skill passt?") als zweite Stufe — separate Spec.
-- **Skill-Marketplace.** Sharing zwischen Tenants ist v1 nicht vorgesehen. Wenn doch: extra Scope `PUBLIC` mit eigenem Sync-Mechanismus.
-- **Versionierung.** Heute manuelle `version`-Strings, keine Migration. Bei Breaking-Changes muss der User selbst aufräumen.
-- **Reference-Doc `ON_DEMAND`.** v1 ist alles `INLINE`. `ON_DEMAND` braucht ein neues Tool `skill_reference_doc(skill, title)` und ändert die Token-Bilanz dynamisch — separat angehen.
-- **Recipe-`skills`-Lock-Granularität.** Heute lockt `recipe.locked=true` *alle* Recipe-Skills atomar. Falls feiner gebraucht (einzelne entfernbar): `recipe.skillLocks: [name]` als spätere Erweiterung.
-- **Skill-Telemetrie.** Welche Skills wurden wie oft aktiviert (implizit/explizit), mit welchem Erfolg? Brauchen wir, sobald die Liste wächst — separate Spec.
-- **Argument-Grammatik.** v1 ist positional (§2b). `k=v` / Flags erst, wenn ein konkreter Bedarf da ist — dann gemeinsam mit der `//`-Command-Surface ([engine-commands](engine-commands.md) §42), nicht als eigener Dialekt.
-- **Argument-Formular in der Web-UI.** Die Deklaration (`arguments:`) trägt bereits alles, was ein Formular braucht (Name, Typ, Beschreibung, Pflicht) — der Skill-Picker rendert es noch nicht. Eigene Runde, gleiche Form-Engine wie Wizards/Setting-Forms.
-- **`lifecycle`-Namen.** `shot` (Control-Plane/Turn) und `oneShot`/`turn` (Prompt-Plane, 1 Turn) klingen ähnlich bei völlig verschiedener Bedeutung. Rename (`shot` → `macro`) wäre klarer, ist aber in Docs/Tests/Bundles verankert — nur mit Deprecated-Alias und in einem eigenen Schritt.
-- **Modelle nutzen die Liste unterschiedlich.** Mit `skill_activate` im Manifest und der Handlungszeile aktiviert `deepseek-v4-pro` (Frankie, `coding`) auf ausdrückliche Bitte zuverlässig, bei passender Aufgabe ohne Hinweis aber nicht von selbst; `default:fast` (Ford, E2E) tut es. Weiteres Prompt-Tuning im Engine-Prompt, falls nötig.
-- **Aktivierungsquelle (`activatedBy`).** `skill_clear` (§4e) folgt heute derselben Regel wie die User-Surface: alles außer recipe-bound ist clearbar. Schärfere Grenze wäre eine `activatedBy: user|agent`-Markierung auf `ActiveSkillRefEmbedded`, die den Agenten nur eigene Aktivierungen clearen lässt. Braucht Schema-Change + Migration — nur falls der Agent in der Praxis user-gewollte Skills wegputzt.
+- **Auto trigger language.** Today regex + keyword matching. If implicit detection works badly: a downstream LLM call ("which skill fits?") as a second stage — separate spec.
+- **Skill marketplace.** Sharing between tenants is not planned in v1. If it is: extra scope `PUBLIC` with its own sync mechanism.
+- **Versioning.** Today manual `version` strings, no migration. With breaking changes the user has to clean up themselves.
+- **Reference doc `ON_DEMAND`.** v1 is all `INLINE`. `ON_DEMAND` needs a new tool `skill_reference_doc(skill, title)` and changes the token balance dynamically — to be tackled separately.
+- **Recipe `skills` lock granularity.** Today `recipe.locked=true` locks *all* recipe skills atomically. If finer is needed (individual ones removable): `recipe.skillLocks: [name]` as a later extension.
+- **Skill telemetry.** Which skills were activated how often (implicit/explicit), with what success? We need that as soon as the list grows — separate spec.
+- **Argument grammar.** v1 is positional (§2b). `k=v` / flags only when a concrete need exists — then together with the `//` command surface ([engine-commands](engine-commands.md) §42), not as a dialect of its own.
+- **Argument form in the web UI.** The declaration (`arguments:`) already carries everything a form needs (name, type, description, required) — the skill picker does not render it yet. A round of its own, the same form engine as wizards/setting forms.
+- **`lifecycle` names.** `shot` (control plane/turn) and `oneShot`/`turn` (prompt plane, 1 turn) sound similar with completely different meaning. A rename (`shot` → `macro`) would be clearer, but is anchored in docs/tests/bundles — only with a deprecated alias and in a step of its own.
+- **Models use the list differently.** With `skill_activate` in the manifest and the action line, `deepseek-v4-pro` (Frankie, `coding`) activates reliably on explicit request, but not by itself for a fitting task without a hint; `default:fast` (Ford, E2E) does. Further prompt tuning in the engine prompt, if necessary.
+- **Activation source (`activatedBy`).** `skill_clear` (§4e) today follows the same rule as the user surface: everything except recipe-bound is clearable. A sharper boundary would be an `activatedBy: user|agent` marking on `ActiveSkillRefEmbedded` that lets the agent clear only its own activations. Needs schema change + migration — only if in practice the agent cleans away user-wanted skills.
