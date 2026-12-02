@@ -2,7 +2,7 @@
 /**
  * Form view for `kind: vance-research-source` documents — one search source
  * of the Zarniwoop research dispatcher (`_vance/config/research/<name>.yaml`,
- * spec `specification/public/zarniwoop-service.md`).
+ * spec `specification/zarniwoop-service.md`).
  *
  * The model is the whole YAML map (see `researchSourceCodec.ts`): the form
  * owns exactly the fields it renders — protocol, endpoint, credential,

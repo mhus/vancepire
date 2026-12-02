@@ -3,8 +3,8 @@
 > Planungsdokument (2026-10-17). Konzept, Entscheidungen, Phasen.
 >
 > **Stand 2026-10-17: umgesetzt.** Spec:
-> [`llm-resource-management.md`](../../specification/public/llm-resource-management.md)
-> „Model-Picker" und [`engine-commands.md`](../../specification/public/engine-commands.md)
+> [`llm-resource-management.md`](../../specification/llm-resource-management.md)
+> „Model-Picker" und [`engine-commands.md`](../../specification/engine-commands.md)
 > §9 — sie sind die Wahrheit, wo dieser Plan abweicht. Abweichungen beim
 > Umsetzen:
 > - **Allowlist ohne User-Ebene:** `chat.allowed-models` wird über Projekt →
@@ -25,12 +25,12 @@
 >   `ai.provider.<instance>.baseUrl` als konfiguriert.
 >
 > Anknüpfung:
-> [`engine-commands.md`](../../specification/public/engine-commands.md) §9
+> [`engine-commands.md`](../../specification/engine-commands.md) §9
 > (`//llm`, `//thinking`, Overlay `engineParamOverrides`),
-> [`llm-resource-management.md`](../../specification/public/llm-resource-management.md)
+> [`llm-resource-management.md`](../../specification/llm-resource-management.md)
 > (Model-Alias-Resolution, §3a Model-Catalog),
-> [`wowbagger-engine.md`](../../specification/public/wowbagger-engine.md) /
-> [`trillian-engine.md`](../../specification/public/trillian-engine.md)
+> [`wowbagger-engine.md`](../../specification/wowbagger-engine.md) /
+> [`trillian-engine.md`](../../specification/trillian-engine.md)
 > (bestehende `*.allowed-models`-Settings).
 
 ## 1. Ziel

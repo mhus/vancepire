@@ -6,7 +6,7 @@
  * smallest possible surface: send a text, get a text back. Bleibt danach in
  * der Registry als Smoke-Test-Engine.
  *
- * <p>Spec: {@code specification/public/ford-engine.md}.
+ * <p>Spec: {@code specification/ford-engine.md}.
  */
 @NullMarked
 package de.mhus.vance.brain.ford;

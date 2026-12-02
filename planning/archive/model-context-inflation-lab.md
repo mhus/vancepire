@@ -203,7 +203,7 @@ System-Nachrichten ist bewusst und im Code begründet — `ArthurEngine` 2481:
 darunter reiten außerhalb des Cache-Hashs"*, dazu 2560 *„Its own message so a
 skill activation does not bust the static prefix's cache marker"* und der
 eigene Typ `VanceSystemMessage.dynamic(...)`. Der Split trägt Anthropics
-Prompt-Caching (siehe `specification/public/prompt-caching.md` §5); mehrere
+Prompt-Caching (siehe `specification/prompt-caching.md` §5); mehrere
 System-Nachrichten sind API-konform. Der Defekt liegt bei muse-glimmer.
 
 **A — Per-Modell-Merge im Provider-Mapping (empfohlen).** Ein Katalogfeld wie

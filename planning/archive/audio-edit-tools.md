@@ -22,7 +22,7 @@
 - **Das Gegenstück Bilder hat genau diese Schicht:** `image_crop`,
   `image_resize`, `image_filter`, `image_adjust`, `image_rotate`,
   `image_flip`, `image_auto_enhance` — sieben dünne Tool-Wrapper über
-  einen `ImageManipulationService` (`specification/public/image-manipulation.md`).
+  einen `ImageManipulationService` (`specification/image-manipulation.md`).
   Lokale Verarbeitung, **kein Provider, kein Quota, kein Ledger**.
   Parameter: `path` + `targetPath`; Überschreiben archiviert die
   Vorversion (Document-Versioning). Geteilte Helper-Klasse

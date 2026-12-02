@@ -168,7 +168,7 @@ const otherUserColour = computed<string>(() => {
  * messages get a full-width bubble so the {@code <KindBox>} canvas
  * (mindmap, table, graph, PDF preview, …) is readable rather than
  * squeezed into the chat's default {@code max-w-[85%]}. See
- * specification/public/inline-and-embedded-content.md §11.6.
+ * specification/inline-and-embedded-content.md §11.6.
  */
 const hasRichContent = computed<boolean>(() => {
   const src = props.content;

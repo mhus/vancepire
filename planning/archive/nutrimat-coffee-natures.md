@@ -2,7 +2,7 @@
 
 > Status: **gebaut (2026-10)** — alle neun Natures und die Vergleichs-Lane
 > stehen; noch kein Lane-Lauf. Produkt-Wahrheit ist
-> `specification/public/nutrimat-engine.md` (§4.1, §5, §8, §10); dieses
+> `specification/nutrimat-engine.md` (§4.1, §5, §8, §10); dieses
 > Dokument bleibt Hypothesen-Sammlung und Entscheidungs-Historie (§6).
 >
 > Vorgänger: `planning/archive/nutrimat-engine.md` (Framework, erste Natures).

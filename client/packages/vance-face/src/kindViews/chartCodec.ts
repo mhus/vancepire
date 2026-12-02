@@ -1,7 +1,7 @@
 // Codec for `kind: chart` documents — parses an on-disk body into a
 // typed ChartDocument and serializes it back. JSON and YAML only;
 // markdown is intentionally not supported (see
-// `specification/public/doc-kind-chart.md` §3.3).
+// `specification/doc-kind-chart.md` §3.3).
 //
 // One discriminator (chartType) covers all chart kinds; the per-type
 // data-point shape is validated on read, with malformed points

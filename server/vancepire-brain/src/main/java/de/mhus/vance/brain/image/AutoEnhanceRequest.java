@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
  * Input for {@link ImageManipulationService#autoEnhance(AutoEnhanceRequest)}.
  * The algorithm is parameter-free at the API level — tuning lives in the
  * Setting-Cascade ({@code image.tools.auto_enhance.*}, see
- * {@code specification/public/image-manipulation.md} §5).
+ * {@code specification/image-manipulation.md} §5).
  */
 @Value
 @Builder

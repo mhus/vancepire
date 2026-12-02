@@ -7,7 +7,7 @@ script:
 methods: [POST]
 
 # Auth is mandatory. Inline token — testfriendly; production events use
-# auth.tokenSetting (see specification/public/events.md §5.2).
+# auth.tokenSetting (see specification/events.md §5.2).
 auth:
   token: event-kit-secret
 

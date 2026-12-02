@@ -1027,7 +1027,7 @@ public class Ford implements ThinkEngine {
         // LAST static block. Appending them after the dynamic blocks below
         // would pull those inside the cached prefix, so every date rollover
         // or scratchpad write would re-bill the whole system prompt. See
-        // specification/public/prompt-caching.md §5a.
+        // specification/prompt-caching.md §5a.
         for (MemoryDocument m : memoryService.activeByProcessAndKind(
                 process.getTenantId(), process.getId(), MemoryKind.ARCHIVED_CHAT)) {
             messages.add(SystemMessage.from("[Conversation summary from earlier turns]\n" + m.getContent()));

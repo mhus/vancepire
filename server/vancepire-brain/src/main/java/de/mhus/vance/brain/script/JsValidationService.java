@@ -33,7 +33,7 @@ import org.springframework.stereotype.Service;
  * disabled (no eval, no host access, no IO). The Context is closed
  * immediately after parse returns.
  *
- * <p>See {@code specification/public/script-engine.md} §3.5 for the
+ * <p>See {@code specification/script-engine.md} §3.5 for the
  * surrounding header-aware validation pipeline, and
  * {@code planning/archive/hactar-engine.md} for how the result feeds
  * the DRAFTING-recovery loop.

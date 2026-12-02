@@ -2,7 +2,7 @@
  * `vance:` URI parser — converts a Markdown link/image href into an
  * `EmbedRef` suitable for the embedded-channel renderer.
  *
- * Spec: specification/public/inline-and-embedded-content.md §3.1 / §3.2 /
+ * Spec: specification/inline-and-embedded-content.md §3.1 / §3.2 /
  * §11.7.
  *
  * URI forms — the scheme is a marker, not a mode: what follows it

@@ -45,7 +45,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * End-to-end run of Wonko's work path with a real model
- * (specification/public/wonko-engine.md §7): after the review, the user hands
+ * (specification/wonko-engine.md §7): after the review, the user hands
  * Wonko a task that needs tools and tells the worker to ask first. The
  * worker's question comes back as a reply; the user's short answer must
  * reach that worker unchanged — not the route judge's review path, and not a

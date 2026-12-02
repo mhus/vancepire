@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
  * {@link KindHandler} for the {@code vance-prompt} kind — one engine prompt
  * of the tiered document cascade ({@code _vance/prompts/<engine>-prompt.md}
  * and the Arthur plan-mode variants {@code …-exploring/-planning/-executing},
- * spec {@code specification/public/prompts-and-manuals.md}). Tenants override
+ * spec {@code specification/prompts-and-manuals.md}). Tenants override
  * the bundled prompts by placing matching files in their {@code _tenant}
  * project; recipes swap the paths per process.
  *

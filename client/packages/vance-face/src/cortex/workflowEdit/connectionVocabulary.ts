@@ -6,7 +6,7 @@ import type { WorkflowEdgeKind } from '@/workflowGraph/workflowGraphCodec';
  * decision's option, an agent's {@code decide:} reading), and the server stays
  * the judge.
  *
- * Spec: {@code specification/public/workflows.md} §3, §4.1, §4.2.
+ * Spec: {@code specification/workflows.md} §3, §4.1, §4.2.
  */
 
 /** The error kinds {@code catch:} understands (§4.2). */

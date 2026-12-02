@@ -114,7 +114,7 @@ public class DocumentDto {
      * Project-RAG inclusion override. {@code null} = auto (default —
      * include if path starts with {@code documents/} and mime is textual).
      * {@code true} = always include. {@code false} = never include.
-     * See {@code specification/public/rag.md}.
+     * See {@code specification/rag.md}.
      */
     private @Nullable Boolean ragEnabled;
 
@@ -164,7 +164,7 @@ public class DocumentDto {
      * Always present (a document from before the feature reads as {@code UNKNOWN}).
      * Recorded on every content write whatever the review settings say; the
      * settings only decide what a client shows and asks for. Not writable via
-     * {@code PUT /documents/{id}}. See {@code specification/public/document-review.md}.
+     * {@code PUT /documents/{id}}. See {@code specification/document-review.md}.
      */
     @Builder.Default
     private ReviewState reviewState = ReviewState.UNKNOWN;

@@ -51,7 +51,7 @@ also keinerlei Hinweis, dass `name` zu übergeben ist; die einzige Anleitung ste
 **Prosa** im Skill-Body. Ein starkes Modell folgt der Prosa, deepseek-v4-pro folgte
 dem (leeren) Schema und übergab `{}`.
 
-Deklarierte Script-Param-Schemas sind laut `specification/public/skills.md` §13.4
+Deklarierte Script-Param-Schemas sind laut `specification/skills.md` §13.4
 ausdrücklich **Phase 3** — v1 ist bewusst free-form („the script does its own shape
 checks").
 
@@ -137,4 +137,4 @@ Hürde — nicht wegen des Schemas, sondern weil das Modell den Tool-Pfad meidet
 - `repos/vance/server/vance-api/.../skills/` (Script-DTO + Frontmatter-Contract)
 - `qa/ai-test/src/test/java/de/mhus/vance/aitest/HelloScriptSkillE2ETest.java`
 - `qa/kits/hello-script-kit/documents/_vance/skills/hello-script/{SKILL.md,scripts/greet.js}`
-- Spec: `specification/public/skills.md` §13.4 (Phase-3-Abschnitt aktualisieren, wenn Option 2)
+- Spec: `specification/skills.md` §13.4 (Phase-3-Abschnitt aktualisieren, wenn Option 2)

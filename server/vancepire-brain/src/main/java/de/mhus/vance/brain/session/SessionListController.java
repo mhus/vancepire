@@ -41,7 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
  * the active view). Set {@code includeArchived=true} to surface the
  * archive; pass an explicit {@code status} list to override entirely.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §15.1.
+ * <p>See {@code specification/session-lifecycle.md} §15.1.
  */
 @RestController
 @RequestMapping("/brain/{tenant}/sessions")

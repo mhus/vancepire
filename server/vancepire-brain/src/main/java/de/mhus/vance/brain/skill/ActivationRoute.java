@@ -10,7 +10,7 @@ package de.mhus.vance.brain.skill;
  *       The user surface wants it ({@code /skill code-review} starts the
  *       review), and so does the worker-side activation of a spawn skill
  *       (its {@code action:} is the child's first prompt — mandatory per
- *       specification/public/skills.md §2c). The agent does not: it calls
+ *       specification/skills.md §2c). The agent does not: it calls
  *       {@code skill_activate} mid-turn, so a scheduled turn would duplicate
  *       the work in flight — it kicks off explicitly via {@code skill_fire}
  *       when it wants to. The implicit routes (auto-trigger, guard scripts)
@@ -44,7 +44,7 @@ public enum ActivationRoute {
 
     /**
      * The child-side activation a spawn schedules on the fresh worker
-     * (recursion guard, specification/public/skills.md §2c): fires the
+     * (recursion guard, specification/skills.md §2c): fires the
      * action turn, never spawns again, registers inline.
      */
     WORKER(true, false, true);

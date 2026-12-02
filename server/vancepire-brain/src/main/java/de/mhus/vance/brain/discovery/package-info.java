@@ -1,7 +1,7 @@
 /**
  * Discovery — capability-search subsystem behind the
- * {@code how_do_i} tool. See {@code specification/public/how-do-i.md} for the
- * design, {@code specification/public/light-llm-service.md} for the LLM-call
+ * {@code how_do_i} tool. See {@code specification/how-do-i.md} for the
+ * design, {@code specification/light-llm-service.md} for the LLM-call
  * helper this service builds on.
  *
  * <p>The {@code SourceCatalogService} renders all engine manuals,

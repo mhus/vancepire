@@ -66,7 +66,7 @@ public class ReplyPayload {
      *
      * <p>Interim replies are not routed to a parent's pending inbox —
      * only canonical replies cross the worker→parent boundary. See
-     * {@code specification/public/frankie-engine.md}.
+     * {@code specification/frankie-engine.md}.
      */
     private boolean interim;
 }

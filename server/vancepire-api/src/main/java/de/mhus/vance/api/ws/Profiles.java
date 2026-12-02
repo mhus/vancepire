@@ -20,11 +20,11 @@ package de.mhus.vance.api.ws;
  *
  * <p>Recipe-block fallback uses {@link #DEFAULT} as the catch-all key when
  * no exact-match block exists in a recipe (see
- * {@code specification/public/recipes.md} §6a).
+ * {@code specification/recipes.md} §6a).
  *
  * <p>{@link #DAEMON} is reserved for future {@code vance-foot -d} headless
  * mode — currently has no special server-side behavior; documented in
- * {@code specification/public/client-protokoll-erweiterbarkeit.md} §2.1a.
+ * {@code specification/client-protokoll-erweiterbarkeit.md} §2.1a.
  */
 public final class Profiles {
 
@@ -60,13 +60,13 @@ public final class Profiles {
      * conversations from direct user-driven ones — among other things,
      * filters out client-side tools whose results couldn't be routed
      * back to a specific user-WS. See
-     * {@code specification/public/eddie-engine.md} §8.4 and
+     * {@code specification/eddie-engine.md} §8.4 and
      * {@code specification/engine-message-routing.md} §4.1.1.
      */
     public static final String EDDIE = "eddie";
 
     /**
-     * Cron-triggered system client — see {@code specification/public/scheduler.md}.
+     * Cron-triggered system client — see {@code specification/scheduler.md}.
      * No WebSocket connection, no client-side tools, no local manual. Used
      * as the {@code profile} on the system session a scheduler owns so
      * recipe-profile-blocks can target scheduler-spawned processes
@@ -75,7 +75,7 @@ public final class Profiles {
     public static final String SCHEDULER = "scheduler";
 
     /**
-     * Ursahook-triggered system client — see {@code specification/public/ursahooks.md}.
+     * Ursahook-triggered system client — see {@code specification/ursahooks.md}.
      * Used as the {@code profile} on the system session an ursahook owns when
      * its action is a recipe-spawn (`recipe:`). No WebSocket connection,
      * no client-side tools. Recipe-profile-blocks can target ursahook-spawned

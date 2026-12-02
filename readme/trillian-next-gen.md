@@ -1,7 +1,7 @@
 # Trillian Next-Gen — Implementierung
 
 Stand 2026-10-08. Plan: `planning/archive/trillian-next-gen.md`, Spec:
-`specification/public/trillian-engine.md`.
+`specification/trillian-engine.md`.
 
 Gebaut in zwei Schritten: P1–P8 am 2026-10-04, danach eine Validierung
 (2026-10-08), die eine Reihe von Fehlern fand und behob. Dieses Dokument

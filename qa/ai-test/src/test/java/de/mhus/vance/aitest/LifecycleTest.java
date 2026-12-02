@@ -24,7 +24,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Session and engine lifecycle tests. Verifies the new spec
- * ({@code specification/public/session-lifecycle.md}):
+ * ({@code specification/session-lifecycle.md}):
  *
  * <ul>
  *   <li><b>Session-create:</b> session reaches {@code IDLE} after

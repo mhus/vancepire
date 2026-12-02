@@ -20,7 +20,7 @@ import tools.jackson.databind.ObjectMapper;
  * to match the way an LLM naturally emits such YAML. Area points and
  * route waypoints are lists of the same flat shape.
  *
- * <p>Spec: {@code specification/public/doc-kind-map.md}.
+ * <p>Spec: {@code specification/doc-kind-map.md}.
  */
 public final class MapCodec {
 

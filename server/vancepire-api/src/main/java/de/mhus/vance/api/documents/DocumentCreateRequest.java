@@ -66,7 +66,7 @@ public class DocumentCreateRequest {
      *   <li>{@code "off"} — never include; also skips the initial dirty-flag
      *       so the RAG scheduler does not enqueue an embed run.</li>
      * </ul>
-     * See {@code specification/public/rag.md}.
+     * See {@code specification/rag.md}.
      */
     private @Nullable String ragEnabled;
 }

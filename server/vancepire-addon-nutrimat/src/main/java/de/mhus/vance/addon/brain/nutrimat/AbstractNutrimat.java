@@ -146,7 +146,7 @@ public abstract class AbstractNutrimat implements ThinkEngine {
 
     /**
      * Notify texts are short attention pings (≤120 chars recommended, see
-     * {@code specification/public/user-notification-channel.md} §3) — the
+     * {@code specification/user-notification-channel.md} §3) — the
      * recorded round report keeps the full text.
      */
     private static final int NOTIFY_TEXT_LIMIT = 120;
@@ -326,7 +326,7 @@ public abstract class AbstractNutrimat implements ThinkEngine {
     @Override
     public String description() {
         return "Experimental Nutrimat loop nature '" + natureId() + "' — " + loopType()
-                + ". See specification/public/nutrimat-engine.md.";
+                + ". See specification/nutrimat-engine.md.";
     }
 
     @Override
@@ -948,7 +948,7 @@ public abstract class AbstractNutrimat implements ThinkEngine {
     /**
      * Pushes a report on the notify side-channel — session-bound, transient,
      * no replay (see
-     * {@code specification/public/user-notification-channel.md}). Same audience
+     * {@code specification/user-notification-channel.md}). Same audience
      * guard as the narration: a process hidden from the UI records its
      * reports but stays silent.
      */

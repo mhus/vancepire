@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
  * {@link #CATEGORY} for the x-axis and {@link #VALUE} for the y-axis;
  * the {@link ChartAxis} promotion sets those when {@code type} is absent.
  *
- * <p>Spec: {@code specification/public/doc-kind-chart.md} §2.3.
+ * <p>Spec: {@code specification/doc-kind-chart.md} §2.3.
  */
 public enum AxisType {
     CATEGORY("category"),

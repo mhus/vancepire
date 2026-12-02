@@ -68,7 +68,7 @@ class ArthurVogonRecipeTest extends AbstractAiTest {
 
     @Test
     void arthurDelegatesPhasedTaskToWaterfallFeature() throws Exception {
-        // Workflows have NO bundled/resource tier (specification/public/
+        // Workflows have NO bundled/resource tier (specification/
         // workflows.md §6 — bundled examples ship via kits, which copy
         // their workflow docs into the project). The bundled
         // waterfall-feature recipe references the 'waterfall' plan by
@@ -308,7 +308,7 @@ class ArthurVogonRecipeTest extends AbstractAiTest {
     /**
      * Seeds the bundled waterfall workflow example into the project's
      * document layer — the role a kit would play (workflows have no
-     * resource tier, see specification/public/workflows.md §6).
+     * resource tier, see specification/workflows.md §6).
      */
     private void seedWaterfallWorkflow(String projectId) throws IOException {
         try (java.io.InputStream in =

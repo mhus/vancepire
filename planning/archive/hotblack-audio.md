@@ -1,7 +1,7 @@
 # Hotblack — Audio-Service (TTS, STT, Musik) — Planung
 
 > Status: **DRAFT / Planung** — noch nichts gebaut. Produkt-Wahrheit wird
-> später `specification/public/hotblack-service.md`; dieses Dokument ist
+> später `specification/hotblack-service.md`; dieses Dokument ist
 > Design-Plan und Design-Historie (warum, verworfene Wege, Phasen).
 >
 > Codename nach Repo-Konvention: **Hotblack** — Hotblack Desiato ist der
@@ -92,7 +92,7 @@ Tool-Familie ist durchgehend `audio_*` (§6).
   kein Speech-to-Speech. OpenRouter hat Audio-Output-Streaming, aber das ist
   ein v2-Kapitel für Voice-Mode, nicht v1.
 - **Kein Live-TTS im Chat.** Der Chat-Speaker bleibt Browser-TTS
-  (`speechWeb.ts` / `MarkdownToSpeech`, siehe `specification/public/voice-mode.md`).
+  (`speechWeb.ts` / `MarkdownToSpeech`, siehe `specification/voice-mode.md`).
   Hotblack erzeugt **Audio-Dokumente**, keine Sprachausgabe live in die UI.
   (Späterer Zusatznutzen: Server-TTS könnte v2 den Foot-Client besprechen —
   der hat keinen Browser-Synth.)
@@ -111,11 +111,11 @@ Tool-Familie ist durchgehend `audio_*` (§6).
 
 | Baustein | Wo | Rolle in Hotblack |
 |---|---|---|
-| Fenchurch (Spec + Code) | `specification/public/fenchurch-service.md`, `brain/fenchurch/`, `brain/ai/image/` | Blaupause 1:1: Service, CallTracker, DestinationStream, `kind`-Discriminator, Aliase, Manual, Setting-Forms |
+| Fenchurch (Spec + Code) | `specification/fenchurch-service.md`, `brain/fenchurch/`, `brain/ai/image/` | Blaupause 1:1: Service, CallTracker, DestinationStream, `kind`-Discriminator, Aliase, Manual, Setting-Forms |
 | `WhisperTranscriber` | `brain/tools/video/` | lokaler STT-Provider (faster-whisper via `python3`), wird aus dem video-Paket herausgelöst |
 | `VideoTranscriptTool` | `brain/tools/video/` | Konsument des ASR-Fallbacks; später Dispatch über Hotblack |
 | `MarkdownToSpeech` + `speechWeb.ts` | `vance-shared/voice/`, `@vance/shared/speech/` | Client-TTS für Chat-Speaker — bleibt unberührt |
-| Voice-Mode (Draft) | `specification/public/voice-mode.md` | Konsumiert TTS *nicht* von Hotblack (v1); v2-Punkt: Server-TTS für Foot |
+| Voice-Mode (Draft) | `specification/voice-mode.md` | Konsumiert TTS *nicht* von Hotblack (v1); v2-Punkt: Server-TTS für Foot |
 | `ModelCatalog` / Discovery | `brain/ai/`, llm-resource-management §3a | `kind`-Discriminator um `tts/stt/music` erweitern; Discovery über `output_modalities` |
 | `ImageCallTracker` | `brain/fenchurch/` | Pattern für `AudioCallTracker` + `audio_call_records` |
 | `DocumentService.createOrReplaceBinary` | `vance-shared/` | Commit-Pfad der Audio-Dokumente (inkl. Versioning) |
@@ -481,7 +481,7 @@ Audio-Verständnis von vornherein vorgesehen (§6.5/§12). Offen:
 | **P4** | `LocalWhisperProvider` (WhisperTranscriber-Umlagerung), `video_transcript` dispatcht darüber |
 | **P5** | `audio_music` + Musik-Provider (OpenRouter-Pfad aus P0, sonst `ElevenLabsMusicProvider`) — v1-Scope |
 | **P6** | UX & Discovery: Setting-Form `hotblack.yaml`, Manual `audio-generation.md`, Prompt-Hooks Arthur/Eddie/Ford, `BundledSettingFormsTest` |
-| **P7** | Spec `specification/public/hotblack-service.md` (nach den Tatsachen), `agent/subsystems.md`-Eintrag, opt-in E2E in `qa/ai-test/` |
+| **P7** | Spec `specification/hotblack-service.md` (nach den Tatsachen), `agent/subsystems.md`-Eintrag, opt-in E2E in `qa/ai-test/` |
 | **P8** | Audio-Verständnis: Attachment-Dispatch `input_audio` + `ModelCapability.AUDIO_INPUT` + `audio_analyze` (ab P1 vorbereitet) |
 
 ---
@@ -532,7 +532,7 @@ Voice-Cloning (`input_references`), Seed-Audio-SFX.
    pinnt die Felder.
 
 **P7 abgeschlossen (2026-10-05):** Produkt-Spec
-`specification/public/hotblack-service.md`, `agent/subsystems.md`-Eintrag,
+`specification/hotblack-service.md`, `agent/subsystems.md`-Eintrag,
 `readme/hotblack-audio.md`, Prompt-Hooks in arthur/eddie/ford,
 Referenz-Eintrag in `CLAUDE.md`. Offen bleibt v1.1: `audio_analyze` (P8),
 `detail:"segments"`, Voice-Presets, units-basierte Quota,

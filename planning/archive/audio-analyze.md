@@ -2,7 +2,7 @@
 
 > Status: **UMGESETZT** (2026-10-12, Phasen P-A0–P-A3, Commits im
 > `repos/vance` + `qa`). Produkt-Wahrheit ist
-> `specification/public/hotblack-service.md` (§3.5, §11, §12 P8a);
+> `specification/hotblack-service.md` (§3.5, §11, §12 P8a);
 > dieses Dokument ist Design-Plan und Design-Historie.
 >
 > Scope: der **Tool-Pfad** aus P8 — Musik/Audio *rein*, Beschreibung *raus*
@@ -22,7 +22,7 @@
   ‚wie ist das Musikstück' raus. Wir haben ja schon `audio_*`-Tooling. Wenn es
   so einen Modell-Adapter gibt, wäre ein Adapter für Musik genau richtig.
   Erstmal Plan machen."
-- Vorarbeit: `specification/public/hotblack-service.md` §11 hat den Pfad
+- Vorarbeit: `specification/hotblack-service.md` §11 hat den Pfad
   explizit vorbereitet (AttachmentResolver materialisiert Audio-MIMEs,
   `AudioSource.formatForMime` mappt Wire-Formate, P8 nennt `audio_analyze`).
 
@@ -242,7 +242,7 @@ unpriced.
   `audio_transcribe`-Pfad (AttachmentResolver), kein neuer IO-Zweig.
 
 **Doku:**
-- `specification/public/hotblack-service.md`: §3 um 3.6 `audio_analyze`,
+- `specification/hotblack-service.md`: §3 um 3.6 `audio_analyze`,
   §4 um die Wire-Form, §6 Katalog-Tabelle + `au`, §7/§8 Quota/Settings,
   §12 P8-Teilstatus.
 - `agent/subsystems.md` Hotblack-Eintrag ergänzen (Kind `au`,

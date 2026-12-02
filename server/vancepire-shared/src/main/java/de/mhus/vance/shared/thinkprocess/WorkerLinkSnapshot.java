@@ -37,7 +37,7 @@ import org.jspecify.annotations.Nullable;
  *       {@code channelMode}) — Eddie-only. The
  *       {@code WebSocketClient}-pool uses these to (re)open the
  *       Working WS after server reassignment. Arthur leaves them null.
- *       See {@code specification/public/eddie-engine.md} §8.1.</li>
+ *       See {@code specification/eddie-engine.md} §8.1.</li>
  *   <li><b>Eddie plan-mirror + working-memory</b>
  *       ({@code workerMode}, {@code workerTodos}, {@code planVersion},
  *       {@code triageSummary}, {@code lastCriticality},

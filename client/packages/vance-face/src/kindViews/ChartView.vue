@@ -48,7 +48,7 @@ echarts.use([
 
 /**
  * Renderer for {@code kind: chart} documents — supports three modes
- * (spec {@code specification/public/inline-and-embedded-content.md} §4):
+ * (spec {@code specification/inline-and-embedded-content.md} §4):
  *   - {@code editor}    — full editor surface with toolbar + sidebar.
  *   - {@code inline}    — read-only chart parsed from a fence body.
  *   - {@code embedded}  — read-only chart from a loaded Document.

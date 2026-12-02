@@ -2,7 +2,7 @@
 
 > **Status: IMPLEMENTIERT 2026-06-23. Spec ist authoritative.**
 > Aktueller Stand der Architektur, Tools und Lifecycle: siehe
-> `specification/public/trillian-engine.md`.
+> `specification/trillian-engine.md`.
 > Dieses Planning-Doc bleibt als **Designprozess-Historie** liegen —
 > es dokumentiert den v1→v2-Pivot (Sibling-Processes → Zwei
 > Sessions), die Eddie-Pattern-Diskussion, die Stille-Post-Analyse
@@ -524,14 +524,14 @@ wird sofort aktiv und ist kein extra Aufwand.
 
 - `../../instructions/archive/trillian-engine.md` — User-Idee, Research-Block,
   Legacy-Notizen
-- `specification/public/frankie-engine.md` — Vorlage für
+- `specification/frankie-engine.md` — Vorlage für
   TrillianUserEngine-Loop
-- `specification/public/eddie-engine.md` (falls existiert) — Pattern für
+- `specification/eddie-engine.md` (falls existiert) — Pattern für
   Cross-Project + `workingProjectId`
-- `specification/public/think-engines.md` — Engine-Registry-Pattern,
+- `specification/think-engines.md` — Engine-Registry-Pattern,
   `allowsCrossProjectSpawn`
-- `specification/public/recipes.md` — Recipe-System
-- `specification/public/architektur-scopes-clients.md` — Session/Process-
+- `specification/recipes.md` — Recipe-System
+- `specification/architektur-scopes-clients.md` — Session/Process-
   Scope-Hierarchie
 - `CLAUDE.md` Abschnitt „Think-Process / Scope Besonderheiten" —
   ProcessEvent, drainPending, Auto-Wakeup, Cross-Project-Spawn

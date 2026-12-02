@@ -70,8 +70,8 @@ import {
  *   <li><b>Erweitert</b> — the free-form key/value editor.
  * </ul>
  *
- * <p>See {@code specification/public/settings-panel.md} and
- * {@code specification/public/settings-panel.md} (Strangler: the Scopes page stays
+ * <p>See {@code specification/settings-panel.md} and
+ * {@code specification/settings-panel.md} (Strangler: the Scopes page stays
  * untouched until the cutover; this page reuses the same backends).
  * Navigation follows the Cortex contract: the URL is the state
  * ({@link ./settingsUrl.ts}).

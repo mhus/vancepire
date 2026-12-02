@@ -1,7 +1,7 @@
 # Vogon Agent-Identity (Session Mode, v1.1)
 
 > Implementierung des Plans `readme/vogon-agent-identity.md`
-> (Entscheidungen F1–F5 dort und in `specification/public/vogon-engine.md` §6).
+> (Entscheidungen F1–F5 dort und in `specification/vogon-engine.md` §6).
 > Build: `mvn install` grün, Tests in `vance-brain`.
 
 ## Was gebaut wurde
@@ -83,7 +83,7 @@ mir einen Plan" einen sauberen Slart-Kontrakt. Drei Dinge kamen dazu:
   Änderung = neuer Plan (Original unangetastet, aktuelle YAML via
   `doc_read` in den Request), NICHT `mode=Update`.
 - **Plan-UPDATE als Offen-Punkt** dokumentiert
-  (`specification/public/slartibartfast-engine.md` §11): `ArchitectMode.
+  (`specification/slartibartfast-engine.md` §11): `ArchitectMode.
   UPDATE` ist v1 SCRIPT_JS-only; für Pläne wäre das Persisting-Ziel
   LLM-namens-abhängig (Rename → stille Fork, gleicher Name → Overwrite
   des kanonischen Plans). Slart-Scope, nicht Vogon-Scope — dieselbe

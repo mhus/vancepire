@@ -7,7 +7,7 @@
  *
  * <p>Distinct from {@link de.mhus.vance.brain.progress.ProgressEmitter}
  * (live status, no audio) and from the inbox (persistent items). See
- * {@code specification/public/user-notification-channel.md}.
+ * {@code specification/user-notification-channel.md}.
  */
 @NullMarked
 package de.mhus.vance.brain.notification;

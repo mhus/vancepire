@@ -25,7 +25,7 @@ import type { FenceMeta } from '@/kindRenderers/parseFenceLang';
  *   - `inline`   — read-only table from fence content.
  *   - `embedded` — read-only table from loaded document.
  *
- * Spec: `specification/public/doc-kind-records.md`.
+ * Spec: `specification/doc-kind-records.md`.
  */
 const props = withDefaults(defineProps<{
   mode?: 'editor' | 'inline' | 'embedded';

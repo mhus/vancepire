@@ -56,7 +56,7 @@ import tools.jackson.databind.ObjectMapper;
  * to {@code DEGRADED} with an audit note explaining what went wrong, so
  * the brain never loses the failure event.
  *
- * <p>Spec: {@code specification/public/agrajag-engine.md}.
+ * <p>Spec: {@code specification/agrajag-engine.md}.
  */
 @Component
 @RequiredArgsConstructor

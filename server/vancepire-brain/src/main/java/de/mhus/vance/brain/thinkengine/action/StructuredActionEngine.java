@@ -290,7 +290,7 @@ public abstract class StructuredActionEngine implements ThinkEngine {
      * Every {@link StructuredActionEngine} subclass (Arthur, Eddie) must
      * call this from its turn's {@code finally}; Ford and Frankie carry
      * their own copy (they are not {@code StructuredActionEngine}s). No-op
-     * when no one-shot skill is active. See {@code specification/public/skills.md} §6.
+     * when no one-shot skill is active. See {@code specification/skills.md} §6.
      */
     protected void dropOneShotSkills(ThinkProcessDocument process) {
         // Atomic and on the stored list: a skill activated mid-turn (agent

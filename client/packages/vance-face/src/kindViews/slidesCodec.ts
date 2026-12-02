@@ -9,7 +9,7 @@
 // so Marpit-only constructs (HTML comments for directives, speaker
 // notes) round-trip verbatim.
 //
-// See `specification/public/doc-kind-slides.md` for the schema.
+// See `specification/doc-kind-slides.md` for the schema.
 
 import * as yaml from 'js-yaml';
 import {

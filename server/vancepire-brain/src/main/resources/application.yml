@@ -223,7 +223,7 @@ vance:
   exec:
     isolation:
       # OS-isolation for the brain's helper programs (npm, ffmpeg, whisper)
-      # — see specification/public/work-target.md §8. Agent commands run on a runner,
+      # — see specification/work-target.md §8. Agent commands run on a runner,
       # which has its own wrapper (VANCE_RUNNER_EXEC_WRAPPER). mode: none (default) starts the
       # helpers directly; mode: custom wraps them in process-wrapper below. The brain Docker image
       # ships bubblewrap, so the default wrapper works there once enabled — flip it on per

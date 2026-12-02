@@ -3,7 +3,7 @@
 > Stand 2026-11-18: Entscheidungen getroffen (§10), Umsetzung in Schritten (§11). F1/F2/F6-A sind umgesetzt, der Wakeup selbst noch nicht. Anlass ist der Hetzner-Lasttest
 > (`planning/hetzner-loadtest.md`, Messungen in `../infrastructure/loadtest/README.md`).
 > Betroffene Specs: `specification/cluster-project-management.md` (§2.1, §5, §6),
-> `specification/public/project-lifecycle.md` (§5, §6), `specification/public/scheduler.md` (§3, §10).
+> `specification/project-lifecycle.md` (§5, §6), `specification/scheduler.md` (§3, §10).
 
 ## 1. Worum es geht
 

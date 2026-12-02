@@ -11,7 +11,7 @@
  *
  * <p>Transport is JSON-RPC 2.0 over a single {@code POST /brain/{tenant}/mcp}.
  * Auth reuses the existing {@code Authorization: Bearer} JWT chain — no new
- * mechanism. See {@code specification/public/} once the surface graduates
+ * mechanism. See {@code specification/} once the surface graduates
  * past the test-system stage.
  */
 @org.jspecify.annotations.NullMarked

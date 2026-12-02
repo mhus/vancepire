@@ -3,7 +3,7 @@ import * as yaml from 'js-yaml';
 /**
  * Codec for `kind: vance-model` documents — one operator-managed model
  * document of the {@code ModelCatalog} (`_vance/model/<provider>/<slug>.yaml`,
- * spec `specification/public/llm-resource-management.md` §3a).
+ * spec `specification/llm-resource-management.md` §3a).
  *
  * <p>Same whole-map contract as the other source-config codecs, with one
  * addition the catalog's deep-merge semantics force: a model document is

@@ -4,7 +4,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
 
 /**
  * Per-scheduler gate that controls what the LLM-facing agent tools may
- * do with this entry. See {@code specification/public/scheduler.md} §10b.
+ * do with this entry. See {@code specification/scheduler.md} §10b.
  *
  * <p>REST and the Web-UI never apply this gate — it is exclusively a
  * defence layer for the agent tool surface. Admin operators always see

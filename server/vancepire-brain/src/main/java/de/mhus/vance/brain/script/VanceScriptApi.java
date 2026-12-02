@@ -152,7 +152,7 @@ public final class VanceScriptApi {
      * wiring. {@link ScriptWorkflowApi#status} requires the journal
      * projector and refuses without it;
      * {@link ScriptWorkflowApi#current} is non-null only inside a
-     * {@code script_task}. See {@code specification/public/workflows.md}
+     * {@code script_task}. See {@code specification/workflows.md}
      * §8.8.
      */
     @HostAccess.Export
@@ -274,7 +274,7 @@ public final class VanceScriptApi {
      * that {@link ScriptToolsApi#call} refuses outright — typically the
      * spawn-tool set in trigger-scoped runs (see
      * {@link de.mhus.vance.brain.action.SpawnToolRegistry} and
-     * {@code specification/public/trigger-actions.md} §8).
+     * {@code specification/trigger-actions.md} §8).
      *
      * <p>{@code documentService} enables the {@code vance.documents.*}
      * binding. Pass {@code null} for scripts that mustn't touch documents
@@ -906,7 +906,7 @@ public final class VanceScriptApi {
          * Emit a live progress ping on the parent think-process. The
          * payload becomes the {@code PROCESS_PROGRESS} status text +
          * optional extra fields the Web-UI / Cortex run-panel can
-         * surface — see {@code specification/public/user-progress-channel.md}.
+         * surface — see {@code specification/user-progress-channel.md}.
          *
          * <p>No-op (with a trace log) when the script wasn't launched
          * with a progress-capable host (e.g. trigger-scoped sandboxes,
@@ -949,7 +949,7 @@ public final class VanceScriptApi {
          * resolved, escalation). Status chatter belongs in
          * {@link #progress(String, Map)}.
          *
-         * <p>See {@code specification/public/user-notification-channel.md}.
+         * <p>See {@code specification/user-notification-channel.md}.
          *
          * <p>No-op (with a trace log) when no notification emitter is
          * wired — trigger-scoped sandboxes, unit-test stubs.

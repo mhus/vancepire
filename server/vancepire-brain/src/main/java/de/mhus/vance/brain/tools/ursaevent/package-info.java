@@ -4,7 +4,7 @@
  * managing event YAML documents, plus {@code event_fire} for
  * end-to-end verification (bearer-token check bypassed because the
  * engine is already trust-checked through the tenant/project gate).
- * See {@code specification/public/events.md}.
+ * See {@code specification/events.md}.
  */
 @NullMarked
 package de.mhus.vance.brain.tools.ursaevent;

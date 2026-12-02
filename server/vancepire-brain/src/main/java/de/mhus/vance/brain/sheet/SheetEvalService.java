@@ -33,7 +33,7 @@ import org.springframework.stereotype.Service;
  * throw that would kill the whole recalc.
  *
  * <p>Pure: takes a {@link SheetDocument}, returns a {@link SheetComputed}.
- * Spec: {@code specification/public/doc-kind-sheet.md} §6; plan: {@code planning/sheet-v2.md}.
+ * Spec: {@code specification/doc-kind-sheet.md} §6; plan: {@code planning/sheet-v2.md}.
  */
 @Service
 public class SheetEvalService {

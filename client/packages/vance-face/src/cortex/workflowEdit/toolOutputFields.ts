@@ -5,7 +5,7 @@
  * the schema of the answer below it. Each field becomes a path that goes after the state's variable:
  * {@code ${state.out.json.messages[0].ts}}.
  *
- * Spec: {@code specification/public/workflows.md} §2.4 (dataflow), §3.3.
+ * Spec: {@code specification/workflows.md} §2.4 (dataflow), §3.3.
  */
 
 export interface OutputField {

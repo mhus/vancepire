@@ -1,6 +1,6 @@
 # Ursa — Last der Trigger begrenzen (Implementierung)
 
-Spec: `specification/public/trigger-actions.md` §10, `ursahooks.md` §7.1. Plan und
+Spec: `specification/trigger-actions.md` §10, `ursahooks.md` §7.1. Plan und
 Entscheidungen: `planning/archive/ursa-trigger-limits.md`.
 
 **Rechnung:** Maximallast pro Projekt = Anzahl aktiver Configs × Last pro Config. Alles im

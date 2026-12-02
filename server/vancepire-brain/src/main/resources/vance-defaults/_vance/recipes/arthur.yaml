@@ -203,7 +203,7 @@ modes:
       # Arthur here so "look into project X" / "copy from Y" work
       # directly. Read-only across the boundary; foreign_doc_copy writes
       # only into the current project. See
-      # specification/public/foreign-document-access.md.
+      # specification/foreign-document-access.md.
       - foreign_project_list
       - foreign_doc_list
       - foreign_doc_search
@@ -237,7 +237,7 @@ profiles:
     params:
       # Splice the foot-uploaded ./agent.md into the conversation
       # memory block (in addition to the server-side agent doc).
-      # See specification/public/recipes.md §6a.
+      # See specification/recipes.md §6a.
       useClientAgentDoc: true
     # Lifecycle for foot sessions — same shape as web/mobile now:
     # disconnect keeps the session running so an unrelated worker can
@@ -246,7 +246,7 @@ profiles:
     # surface as engine-side errors and let the engine decide how to
     # recover. Idle window is generous (1h) so the user can step away
     # mid-conversation without losing context. See
-    # specification/public/session-lifecycle.md §5 + §7.
+    # specification/session-lifecycle.md §5 + §7.
     session:
       onDisconnect: KEEP_OPEN
       onIdle: SUSPEND
@@ -273,7 +273,7 @@ profiles:
   # The Facelift desktop app is the foot's GUI peer: same local
   # capabilities (files, shell) through the Electron bridge, sandboxed
   # per account. No useClientAgentDoc here — the desktop app does not
-  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  # upload an agent.md. See specification/desktop-agent-tools.md §3.
   desktop:
     session:
       onDisconnect: KEEP_OPEN
@@ -302,14 +302,14 @@ profiles:
 
   # Browser clients can't host filesystem / shell / JS tools — strip
   # them from the allowed list so the LLM doesn't propose calls that
-  # would always fail. See specification/public/recipes.md §6a.
+  # would always fail. See specification/recipes.md §6a.
   web:
     allowedToolsRemove:
       # Family selector — covers every client_* tool, current and future.
       - client_*
     # Lifecycle for web sessions — server tools are enough, so the
     # session keeps running across disconnects; idle eventually parks
-    # it. See specification/public/session-lifecycle.md §5.
+    # it. See specification/session-lifecycle.md §5.
     session:
       onDisconnect: KEEP_OPEN
       onIdle: SUSPEND

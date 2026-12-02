@@ -78,7 +78,7 @@ allowedToolsAdd:
   - doc_note_add
   - doc_note_update
   - doc_note_delete
-  # Plan-tracking (CRUD shape — see specification/public/frankie-engine.md §9).
+  # Plan-tracking (CRUD shape — see specification/frankie-engine.md §9).
   # The three tools live in Frankie's ENGINE_DEFAULT_TOOLS baseline,
   # but the per-process allowedToolsOverride is frozen at spawn time —
   # explicitly listing them here guarantees they ship in every turn

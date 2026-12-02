@@ -4,7 +4,7 @@
 > und in `repos/vance` (`b840fc656`, `704f46dee`, `ce8380896`,
 > `e6bdb3817`, `d540ddd00`, `6bdffcc9f`, `8c70b7be8`, `ff9e9d70f`,
 > `50262dd05`). Produktive Spec lebt unter
-> `specification/public/work-target.md`;
+> `specification/work-target.md`;
 > dieses Dokument bleibt als Design-Notiz und Migrations-Log.
 >
 > Auslöser: Frankie-Coding-Recipe braucht entweder `client_file_*`
@@ -332,7 +332,7 @@ Tools statt 24 backend-spezifische.
 | `vance-brain/.../tools/worktarget/` | **NEU PACKAGE** — Service, 14 Tools, BaseEngineTools |
 | `vance-brain/.../frankie/FrankieEngine.java` | `allowedTools()` erweitern |
 | `vance-defaults/recipes/coding.yaml` | `allowedToolsAdd` raus, `workTarget` rein |
-| `specification/public/frankie-engine.md` | §3 Datenmodell-Hinweis aktualisieren wenn fertig |
+| `specification/frankie-engine.md` | §3 Datenmodell-Hinweis aktualisieren wenn fertig |
 
 ## 10. Migration — Reihenfolge
 
@@ -367,7 +367,7 @@ Vier Milestones, jeder commit-fähig:
 16. `FrankieEngine.allowedTools()` erweitern
 17. `coding.yaml` aufräumen — workTarget-Block, allowedToolsAdd raus
 18. E2E-Test: Coding-Worker im Foot-Profile schreibt File via `file_write`
-19. `specification/public/frankie-engine.md` §3 nachziehen wenn workTarget produktiv
+19. `specification/frankie-engine.md` §3 nachziehen wenn workTarget produktiv
 
 ## 11. Aufwand
 
@@ -394,7 +394,7 @@ Vier Milestones, jeder commit-fähig:
 
 ## 13. Bezug
 
-- `specification/public/frankie-engine.md` — Engine die das Pattern primär nutzt
+- `specification/frankie-engine.md` — Engine die das Pattern primär nutzt
 - `planning/archive/coding-recipe.md` — Recipe das den Generic-Layer braucht
 - `planning/archive/frankie-engine.md` — Original-Design der Frankie-Engine
 - `instructions/pi-analyse.md` — Pi-Vergleichsnotizen

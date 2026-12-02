@@ -186,7 +186,7 @@ Auf Foot-Seite zusätzlich als ClientTool veröffentlicht
 ### 4.6 Web-UI / spätere Log-Truncate-Stream
 
 - Web-UI bekommt initial nur `exec_list` als REST-Snapshot (keine
-  Live-Updates v1, konsistent mit `specification/public/web-ui.md` § 3 — Live
+  Live-Updates v1, konsistent mit `specification/web-ui.md` § 3 — Live
   nur im Chat-Editor).
 - Truncating Log-Stream auf Owner-Seite ist eine reine Owner-Änderung;
   `tail`-Tool-Surface bleibt unverändert. Nicht Teil dieses Plans.

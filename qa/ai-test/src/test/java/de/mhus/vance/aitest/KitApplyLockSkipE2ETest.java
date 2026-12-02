@@ -28,7 +28,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Deterministic (no-LLM) probe for the third document-lock surface named by
- * {@code specification/public/document-lock.md}: <b>Kit-Apply</b> must skip a
+ * {@code specification/document-lock.md}: <b>Kit-Apply</b> must skip a
  * {@code KIT}-locked document (report it in {@code documentsSkipped}) WITHOUT
  * aborting the rest of the import.
  *

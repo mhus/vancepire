@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
  * document is enforced at the resolution source.
  *
  * <p>Sibling tools: {@code doc_version_snapshot}, {@code doc_version_restore}.
- * See {@code specification/public/document-versioning.md} §4/§11.
+ * See {@code specification/document-versioning.md} §4/§11.
  */
 @Component
 @RequiredArgsConstructor

@@ -107,7 +107,7 @@ public class DocumentUpdateRequest {
      *   <li>{@code "off"} — never include the document.</li>
      *   <li>{@code null} (field absent) — leave the current setting untouched.</li>
      * </ul>
-     * See {@code specification/public/rag.md}.
+     * See {@code specification/rag.md}.
      */
     private @Nullable String ragEnabled;
 }

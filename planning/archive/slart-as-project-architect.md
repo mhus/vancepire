@@ -9,10 +9,10 @@
 > project architecture** — the role §1 of the engine spec
 > already promises.
 >
-> See: `specification/public/slartibartfast-engine.md` §1 (identity), §4
+> See: `specification/slartibartfast-engine.md` §1 (identity), §4
 > (output schemas), §8 (storage-bucket guarantee — to be
-> renegotiated), §11 (open points), `specification/public/recipes.md`
-> (cascade), `specification/public/kits.md` (kit namespace).
+> renegotiated), §11 (open points), `specification/recipes.md`
+> (cascade), `specification/kits.md` (kit namespace).
 
 ## Concept shift
 

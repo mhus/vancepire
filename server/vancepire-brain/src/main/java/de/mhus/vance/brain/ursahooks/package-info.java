@@ -9,7 +9,7 @@
  * {@code triggerOrigin.kind=HOOK} and excluded from re-firing lifecycle hooks
  * to break the spawn→terminate→spawn loop.
  *
- * <p>See {@code specification/public/ursahooks.md} for the design.
+ * <p>See {@code specification/ursahooks.md} for the design.
  */
 @NullMarked
 package de.mhus.vance.brain.ursahooks;

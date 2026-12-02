@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
  * {@code image_filter} — single dispatcher for effect filters. The
  * {@code filter} parameter chooses the effect (e.g. {@code blur_gaussian},
  * {@code grayscale}, {@code sepia}); {@code params} carries per-filter
- * knobs. See {@code specification/public/image-manipulation.md} §4.6 for the
+ * knobs. See {@code specification/image-manipulation.md} §4.6 for the
  * catalogue.
  */
 @Component

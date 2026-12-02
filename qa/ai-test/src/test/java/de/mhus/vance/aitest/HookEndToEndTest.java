@@ -72,8 +72,8 @@ import org.springframework.test.context.DynamicPropertySource;
         + "bindings to the new args + vance.* API (event->args mapping + vance HTTP "
         + "API TBD). The schema migration itself is covered by UrsaHookYamlParserTest "
         + "(new-format cases) and the fire path by HookTriggerPipelineE2ETest. "
-        + "Re-enable after migrating the hook body. See specification/public/ursahooks.md + "
-        + "specification/public/trigger-actions.md.")
+        + "Re-enable after migrating the hook body. See specification/ursahooks.md + "
+        + "specification/trigger-actions.md.")
 @Tag("llm")
 class HookEndToEndTest {
 

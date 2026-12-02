@@ -63,7 +63,7 @@ export interface UsePointers {
  * Module-Federation addons (Canvas, …) drive the same WebSocket. Renders
  * cleanly (no subs) in test harnesses where the bridge isn't configured.
  *
- * <p>See {@code specification/public/pointers-channel.md} §8.
+ * <p>See {@code specification/pointers-channel.md} §8.
  */
 export function usePointers(options: UsePointersOptions): UsePointers {
   const throttleHz = options.throttleHz ?? 30;

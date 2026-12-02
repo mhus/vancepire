@@ -442,7 +442,7 @@ public class TrillianInternalApi {
      *
      * <p><b>Does not wait for the peer's lane.</b> The whole point of
      * {@code //trillian stop} is availability while a turn is stuck
-     * ({@code specification/public/trillian-engine.md} §6a), and
+     * ({@code specification/trillian-engine.md} §6a), and
      * {@code TrillianCommandHandler.runsOnLane()} is {@code false} — the
      * command runs inline on the WebSocket receive thread. Waiting for a
      * lane task there means waiting for exactly the turn that is being

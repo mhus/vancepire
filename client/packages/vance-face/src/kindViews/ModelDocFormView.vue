@@ -2,7 +2,7 @@
 /**
  * Form view for `kind: vance-model` documents — one operator-managed model
  * document of the ModelCatalog (`_vance/model/<provider>/<slug>.yaml`, spec
- * `specification/public/llm-resource-management.md` §3a).
+ * `specification/llm-resource-management.md` §3a).
  *
  * The model is the whole YAML map (see `modelDocCodec.ts`): the form owns
  * exactly the fields it renders — display name, wire name, context/output

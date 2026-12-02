@@ -20,7 +20,7 @@ import java.util.Map;
  *              other than {@code $meta} and {@code items}. Re-emitted
  *              verbatim on serialise.
  *
- * <p>Spec: {@code specification/public/doc-kind-items.md}.
+ * <p>Spec: {@code specification/doc-kind-items.md}.
  */
 public record ListDocument(String kind, List<ListItem> items, Map<String, Object> extra) {
 

@@ -418,7 +418,7 @@ async function submitBulkArchive(): Promise<void> {
  * Hand the current item over to the document editor as a fresh
  * draft. The Document editor reads the draft on mount (one-shot)
  * and opens its create-modal prefilled with title / path / content
- * — see specification/public/web-ui.md §… (Inbox → Document handoff).
+ * — see specification/web-ui.md §… (Inbox → Document handoff).
  */
 async function toDocument(): Promise<void> {
   const sel = inbox.selected.value;

@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component;
  * status {@code COMPLETED}, the list is cleared entirely and a final
  * {@code todos-updated} carrying an empty list is emitted. Keeps the
  * per-turn prompt block from carrying a fully-done plan around forever
- * — see {@code specification/public/frankie-engine.md §9}.
+ * — see {@code specification/frankie-engine.md §9}.
  */
 @Component
 @RequiredArgsConstructor

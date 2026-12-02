@@ -28,7 +28,7 @@ description: |
 engine: wowbagger
 # Chat look for sessions on this recipe: warm sand transcript with a mosaic
 # meander frieze (_vance/chat-themes/wowbagger.css). Pure UI metadata —
-# never read by spawn or engine logic. See specification/public/chat-themes.md.
+# never read by spawn or engine logic. See specification/chat-themes.md.
 webTheme: wowbagger
 params:
   model: default:ford,default:analyze

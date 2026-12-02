@@ -12,7 +12,7 @@ import type { ProcessProgressNotification } from '@vance/generated';
  * one-second tick that advances {@code now}.
  *
  * <p>Nothing here is persisted. The progress channel is explicitly
- * ephemeral (see {@code specification/public/user-progress-channel.md}), so a
+ * ephemeral (see {@code specification/user-progress-channel.md}), so a
  * reload legitimately starts from an empty strip.
  */
 

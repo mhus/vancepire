@@ -70,7 +70,7 @@ import tools.jackson.databind.ObjectMapper;
  * + BINDING (M3), PROPOSING + VALIDATING + PERSISTING (M4),
  * ESCALATED → Inbox (M6).
  *
- * <p>See {@code specification/public/slartibartfast-engine.md} for the full
+ * <p>See {@code specification/slartibartfast-engine.md} for the full
  * design.
  */
 @Component

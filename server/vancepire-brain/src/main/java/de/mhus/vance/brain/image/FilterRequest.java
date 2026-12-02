@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * Input for {@link ImageManipulationService#filter(FilterRequest)}.
  * {@code filter} selects the effect; {@code params} carries the
  * filter-specific knobs (see catalogue in
- * {@code specification/public/image-manipulation.md} §4.6).
+ * {@code specification/image-manipulation.md} §4.6).
  */
 @Value
 @Builder

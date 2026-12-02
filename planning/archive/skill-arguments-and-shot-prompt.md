@@ -1,8 +1,8 @@
 # Skill-Arguments + `lifecycle: shot` als Prompt-Macro
 
-> **Status:** Implementiert (2026-08-06). Spec nachgezogen in `specification/public/skills.md` §2a/§2b/§5/§6, Autoren-Manual unter `_vance/manuals/skill-authoring.md`.
+> **Status:** Implementiert (2026-08-06). Spec nachgezogen in `specification/skills.md` §2a/§2b/§5/§6, Autoren-Manual unter `_vance/manuals/skill-authoring.md`.
 > **Betrifft:** `vance-brain/.../skill/`, `vance-api/.../skills/`, `vance-shared/.../skill/`, `vance-foot/.../command/`, `client/packages/vance-face/src/chat/`.
-> **Doku:** `specification/public/skills.md` (§2a, §2b, §5, §6) + Manual `_vance/manuals/skill-authoring.md`.
+> **Doku:** `specification/skills.md` (§2a, §2b, §5, §6) + Manual `_vance/manuals/skill-authoring.md`.
 
 Ziel: ein Skill soll als **Prompt-Macro mit Argumenten** aufrufbar sein —
 
@@ -119,7 +119,7 @@ Für sticky Skills wird der Body **jeden Turn** gerendert — die Argumente müs
 | **D** | `lifecycle: shot` Body-als-Turn + Pebble-Rendering des Turn-Prompts + Parse-WARN | brain |
 | **E** | Clients: Foot (`SkillCommandHelper` — Args statt Folge-Steer), Web (`ChatApp.onSkillCommandFromComposer`) | foot, client |
 | **F** | Tests: Loader-Parse, Binder, Composer-Args, Steer-Processor (shot-body / Fallback-Injektion), Foot-Parser | brain, foot |
-| **G** | Doku: `specification/public/skills.md` + Manual `_vance/manuals/skill-authoring.md` | docs |
+| **G** | Doku: `specification/skills.md` + Manual `_vance/manuals/skill-authoring.md` | docs |
 
 Alle Phasen A–G umgesetzt. Zusätzlich beim Nachziehen der Spec gefixt: Pfad-Drift (`skills/…` → `_vance/skills/…`, das Code-Prefix `SkillLoader.SKILL_PATH_PREFIX`) und der falsche Handler-Name in §6b (`ProcessSteerHandler` → `ProcessSkillHandler`).
 

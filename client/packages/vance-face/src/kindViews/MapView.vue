@@ -35,7 +35,7 @@ import { useDocumentRefStore } from './documentRefStore';
  * `/geocode` endpoint; entries that can neither be resolved nor
  * already carry coords are dropped with a warning in the panel.
  *
- * Spec: `specification/public/doc-kind-map.md`.
+ * Spec: `specification/doc-kind-map.md`.
  */
 defineOptions({ name: 'MapView' });
 

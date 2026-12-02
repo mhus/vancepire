@@ -7,7 +7,7 @@
  * token and `meta` is the parsed `key=value` map of the optional
  * second segment.
  *
- * Spec: specification/public/inline-and-embedded-content.md §2 + §11.7.
+ * Spec: specification/inline-and-embedded-content.md §2 + §11.7.
  * v1 format is comma-separated `key=value`; whitespace inside
  * values is preserved as-is.
  */

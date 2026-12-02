@@ -33,7 +33,7 @@ import org.springframework.stereotype.Component;
  * document and substituting each item into the {@code childTemplate}.
  * No LLM call — the document <em>is</em> the plan.
  *
- * <p>See {@code specification/public/marvin-engine.md} §7a for the contract.
+ * <p>See {@code specification/marvin-engine.md} §7a for the contract.
  *
  * <p>Recursion semantics for {@code tree} documents: an item with
  * non-empty {@code children} becomes a child node carrying the

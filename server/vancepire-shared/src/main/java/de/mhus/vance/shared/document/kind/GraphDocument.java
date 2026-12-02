@@ -17,7 +17,7 @@ import java.util.Map;
  * @param edges  the graph's edges.
  * @param extra  unknown top-level fields, passthrough.
  *
- * <p>Spec: {@code specification/public/doc-kind-graph.md}.
+ * <p>Spec: {@code specification/doc-kind-graph.md}.
  */
 public record GraphDocument(
         String kind, GraphConfig graph, List<GraphNode> nodes, List<GraphEdge> edges, Map<String, Object> extra) {

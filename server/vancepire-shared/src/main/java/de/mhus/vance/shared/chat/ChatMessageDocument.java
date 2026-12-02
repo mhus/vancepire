@@ -70,7 +70,7 @@ public class ChatMessageDocument {
      * chat message — typically one of {@code ANSWER}, {@code ASK_USER},
      * {@code REJECT}, {@code WAIT}, {@code RELAY} (engine-specific).
      * Web-UI dispatches its rendering on this — see
-     * {@code specification/public/inline-and-embedded-content.md} §11
+     * {@code specification/inline-and-embedded-content.md} §11
      * (chat-message dispatch). Absent on messages that didn't pass
      * through an action handler (e.g. the LLM fell back to raw text,
      * USER-originated turns, system notices); UI falls back to the
@@ -160,7 +160,7 @@ public class ChatMessageDocument {
      * every LLM-replay / compaction / recompaction / history-search path
      * and from the chat scrollback — as if it had never been said, without
      * destroying it. Reversible: clearing the marker restores the message.
-     * See {@code specification/public/session-crop.md}.
+     * See {@code specification/session-crop.md}.
      */
     public static final String KIND_REMOVED = "removed";
 
@@ -255,7 +255,7 @@ public class ChatMessageDocument {
      * structured {@code options} picker — Markdown rendering of the
      * options lives in {@code content}, the typed array lives here so
      * picker-aware clients (Web-UI) and the cross-engine relay path
-     * (see {@code specification/public/eddie-engine.md} §5.8) can read the
+     * (see {@code specification/eddie-engine.md} §5.8) can read the
      * structured form without parsing markdown.
      *
      * <p>Conventional keys (additive — unknown keys are tolerated and

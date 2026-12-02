@@ -6,7 +6,7 @@
  * {@code /brain/{tenant}/admin/roles}; the caller's own roles travel in
  * {@code MeDto} ({@code GET /brain/{tenant}/me}). What each role permits is decided in
  * {@code vance-shared} ({@code PermissionService}); this package only names
- * them. See {@code specification/public/permission-system.md}.
+ * them. See {@code specification/permission-system.md}.
  */
 @NullMarked
 package de.mhus.vance.api.roles;

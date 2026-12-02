@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * simply does not override the ones it does not need — so a handler
  * entry without an explicit {@code trigger} runs at every point and
  * stays free wherever it is a no-op. See
- * {@code specification/public/shooty.md}.
+ * {@code specification/shooty.md}.
  *
  * <p>Handler-name validation is deliberately <b>lazy</b> (at guard-run
  * time, per-point fail strategy): recipes are tenant/project

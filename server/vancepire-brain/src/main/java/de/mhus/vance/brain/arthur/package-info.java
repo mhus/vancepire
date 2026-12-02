@@ -3,7 +3,7 @@
  * implementation of the orchestrator pattern. Talks to the user,
  * delegates deep work to worker engines via the {@code process_*}
  * tools, and synthesizes worker {@code ProcessEvent}s back into the
- * chat. See {@code specification/public/arthur-engine.md}.
+ * chat. See {@code specification/arthur-engine.md}.
  */
 @NullMarked
 package de.mhus.vance.brain.arthur;

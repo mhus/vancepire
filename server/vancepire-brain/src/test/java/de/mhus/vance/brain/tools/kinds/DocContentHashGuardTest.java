@@ -31,7 +31,7 @@ import org.mockito.ArgumentCaptor;
 
 /**
  * If-Match (contentHash) protocol on the doc_* family — the twin of the
- * file_* protocol from {@code specification/public/work-target.md}:
+ * file_* protocol from {@code specification/work-target.md}:
  *
  * <ul>
  *   <li>{@code doc_read} / {@code doc_read_lines} return a SHA-256 over the

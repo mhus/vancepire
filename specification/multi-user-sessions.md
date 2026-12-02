@@ -11,7 +11,7 @@ Mini-Slack-Channel mit AI-Teilnehmer.
 
 Vancetope bleibt **Think-Tool.** Multi-User ist *kein* PM-Feature und
 *keine* Doc-Collab (dafür ist der `documents`-Channel da, siehe
-`specification/public/documents-channel.md`). Es geht um gemeinsames Denken
+`specification/documents-channel.md`). Es geht um gemeinsames Denken
 vor demselben Agent — Pair-Thinking, Brainstorming, Schulungs-Sessions
 oder ein zweiter User, der einen laufenden Workflow mitliest.
 
@@ -189,7 +189,7 @@ the user's content").
 
 ## 6. WS-Channel: Frames + Endpoints
 
-Drei neue Message-Types (siehe `specification/public/websocket-protokoll.md`):
+Drei neue Message-Types (siehe `specification/websocket-protokoll.md`):
 
 - **`session-roster`** (Server-Push) — payload `SessionRosterData`
   `{ sessionId, participants: [{ editorId, userId, displayName }] }`.
@@ -293,21 +293,21 @@ Owner-owned, aber das UI-PUT soll nicht spammen.
 
 ## 10. Schnittstellen zu anderen Specs
 
-- `specification/public/architektur-scopes-clients.md` — Scope-Hierarchie
+- `specification/architektur-scopes-clients.md` — Scope-Hierarchie
   unverändert; Multi-User ist eine Session-Property, keine neue
   Scope-Ebene.
-- `specification/public/session-lifecycle.md` — Bind-Holder-Eskalation +
+- `specification/session-lifecycle.md` — Bind-Holder-Eskalation +
   Multi-User-Heartbeat-Logik überschreibt die single-binding-Annahme.
-- `specification/public/websocket-protokoll.md` — neue MessageTypes
+- `specification/websocket-protokoll.md` — neue MessageTypes
   `session-roster`, `session-who` und zusätzliche Chat-DTO-Felder.
-- `specification/public/documents-channel.md` — Presence-Mechanik
+- `specification/documents-channel.md` — Presence-Mechanik
   (Redis-HASH + Pub/Sub) wird **nicht** wiederverwendet (v1
   in-process).
-- `specification/public/memory-compaction.md` — Background-Turns landen in
+- `specification/memory-compaction.md` — Background-Turns landen in
   der normalen Compaction, kein Sonder-Profil.
-- `specification/public/voice-mode.md` — `voiceMode` bleibt per-Client.
+- `specification/voice-mode.md` — `voiceMode` bleibt per-Client.
   CollabMode mischt voice/text Teilnehmer; Markdown-Speak/Show-Konvention
   trägt das.
-- `specification/public/think-engines.md` — Engine-Lifecycle unverändert;
+- `specification/think-engines.md` — Engine-Lifecycle unverändert;
   nur Arthur und Eddie konsumieren die CollabContext-Pebble-Variablen
   + setzen Sender-Identity auf `ChatMessageDocument`.

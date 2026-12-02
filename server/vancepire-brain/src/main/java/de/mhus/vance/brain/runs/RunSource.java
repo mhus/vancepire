@@ -57,7 +57,7 @@ public interface RunSource {
     /**
      * What may be done to this run right now — derived from the run's
      * current state, not declared per source
-     * ({@code specification/public/runs-view.md} §6). All three built-in
+     * ({@code specification/runs-view.md} §6). All three built-in
      * sources override it.
      *
      * <p>Default: nothing, which is the honest answer for a source that

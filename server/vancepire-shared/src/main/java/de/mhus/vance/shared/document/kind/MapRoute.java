@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * enhancement that would require an external routing service (OSRM
  * etc.).
  *
- * <p>Spec: {@code specification/public/doc-kind-map.md} §2.3.
+ * <p>Spec: {@code specification/doc-kind-map.md} §2.3.
  */
 public record MapRoute(
         String name,

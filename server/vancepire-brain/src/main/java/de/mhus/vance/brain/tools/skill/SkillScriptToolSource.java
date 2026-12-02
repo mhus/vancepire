@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
  * Process-scoped {@link ToolSource} that yields one virtual
  * {@link SkillScriptTool} per script entry on the active skills of
  * the calling process. Connected to
- * {@code specification/public/skills.md} §13 Phase 2 — Tool-Mount.
+ * {@code specification/skills.md} §13 Phase 2 — Tool-Mount.
  *
  * <p>The source reads the {@link ToolInvocationContext#processId()} to
  * look up the process row, walks its {@code activeSkills}, and for

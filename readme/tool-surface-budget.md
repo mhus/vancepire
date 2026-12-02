@@ -1,6 +1,6 @@
 # Tool-Surface-Budget — Implementierung
 
-> Gebaut 2026-08-12. Spec: [`specification/public/server-tools.md` §14](../specification/public/server-tools.md).
+> Gebaut 2026-08-12. Spec: [`specification/server-tools.md` §14](../specification/server-tools.md).
 > Design-Historie und offene Punkte: `planning/archive/tool-surface-budget.md`.
 
 Hält das per-Turn-Tool-Manifest innerhalb zweier Budgets: der harten

@@ -99,7 +99,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
  * business name (not the Mongo id).
  *
  * <p>v1 only supports editing inline-stored documents — storage-backed content
- * is read-only here. See {@code specification/public/web-ui.md} §3.
+ * is read-only here. See {@code specification/web-ui.md} §3.
  */
 @RestController
 @RequiredArgsConstructor
@@ -243,7 +243,7 @@ public class DocumentController {
     /**
      * Find one document by ({@code projectId}, {@code path}). Powers the
      * Web-UI embedded-link resolver (Markdown links with {@code vance:}
-     * URI) — see specification/public/inline-and-embedded-content.md §11.8.
+     * URI) — see specification/inline-and-embedded-content.md §11.8.
      *
      * <p>Path must match exactly. Returns 404 when no document with the
      * given path exists.
@@ -743,7 +743,7 @@ public class DocumentController {
      * an error state. The {@code text/markdown} gate mirrors
      * {@link #exportPdf}.
      *
-     * <p>Spec: {@code specification/public/report-themes.md} §9.
+     * <p>Spec: {@code specification/report-themes.md} §9.
      */
     @GetMapping("/brain/{tenant}/documents/{id}/theme-css")
     public ResponseEntity<String> themeCss(
@@ -882,7 +882,7 @@ public class DocumentController {
      * documents. A single document and a mass selection share this call; each id
      * is decided on its own and reported in the response, so one refusal does not
      * stop the rest. Only a person decides — an agent has no tool for this.
-     * See {@code specification/public/document-review.md}.
+     * See {@code specification/document-review.md}.
      */
     @PostMapping("/brain/{tenant}/documents/review")
     public DocumentReviewResponse review(

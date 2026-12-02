@@ -20,7 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
  * holders and counters, and revoke of a single holder. Everything is
  * scoped to the path tenant — the global counter level and other tenants'
  * holders never reach the wire, and a revoke by token cannot cross the
- * tenant boundary ({@code specification/public/lease-system.md} §9).
+ * tenant boundary ({@code specification/lease-system.md} §9).
  */
 @RestController
 @RequestMapping("/brain/{tenant}/admin/leases")

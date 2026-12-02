@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 /**
  * {@code image_resize} — resize an existing image. Five modes
  * ({@code exact}, {@code width}, {@code height}, {@code cover},
- * {@code contain}) — see {@code specification/public/image-manipulation.md} §4.2.
+ * {@code contain}) — see {@code specification/image-manipulation.md} §4.2.
  */
 @Component
 @Slf4j

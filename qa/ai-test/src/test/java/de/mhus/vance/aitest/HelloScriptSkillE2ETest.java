@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * End-to-end test for skill-bound JavaScript scripts (Phase-2 tool
- * mount per {@code specification/public/skills.md} §13). Installs the
+ * mount per {@code specification/skills.md} §13). Installs the
  * static fixture {@code qa/kits/hello-script-kit/}, activates the
  * shipped skill on a fresh Ford worker, and verifies that the LLM
  * actually invokes the {@code skill_hello-script__greet} virtual

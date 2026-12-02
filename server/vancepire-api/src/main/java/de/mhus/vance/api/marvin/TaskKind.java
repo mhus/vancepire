@@ -8,7 +8,7 @@ package de.mhus.vance.api.marvin;
  *
  * <p>PLAN and AGGREGATE from v1 are gone — the root is a WORKER and
  * Marvin's POST_CHILDREN phase replaces AGGREGATE. See
- * {@code specification/public/marvin-engine.md}.
+ * {@code specification/marvin-engine.md}.
  */
 public enum TaskKind {
 

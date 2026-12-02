@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
  *                      announcement default
  * @param voiceMode     {@code true} when Eddie's reply will be read
  *                      aloud (Eddie's default — see
- *                      {@code specification/public/eddie-engine.md} §5).
+ *                      {@code specification/eddie-engine.md} §5).
  *                      Drives different length thresholds: voice has
  *                      tighter VERBATIM / INBOX cutoffs because TTS
  *                      can't render long prose or any Markdown.

@@ -99,4 +99,4 @@ testability reasoning as `chatActivity.ts`.
 | `client/.../chat/planClosure.ts` + `.test.ts` | Pure content renderer (box markers/labels) + tests |
 | `client/.../src/i18n/{de,en}.ts` | `chat.planMode.closedNotice` |
 
-Spec: `specification/public/live-ws.md` §5.2b.
+Spec: `specification/live-ws.md` §5.2b.

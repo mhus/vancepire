@@ -75,7 +75,7 @@ public class ProcessSteerRequest {
      * mode mid-conversation; each turn carries its own flag.
      *
      * <p>{@code null} from old clients is treated as {@code false}.
-     * See {@code specification/public/voice-mode.md}.
+     * See {@code specification/voice-mode.md}.
      */
     private @Nullable Boolean voiceMode;
 

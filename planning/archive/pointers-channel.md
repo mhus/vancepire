@@ -6,7 +6,7 @@ date: 2026-07-04
 # Pointers Channel — Ephemeral Live-Cursor Broadcast
 
 Status: **Implementiert (siehe Spec).** Normative Spec:
-`specification/public/pointers-channel.md`.
+`specification/pointers-channel.md`.
 Dieses Planning-Dokument bleibt als historischer Entscheidungs-Pfad erhalten;
 weitere Iterationen werden in der Spec gepflegt.
 
@@ -20,9 +20,9 @@ weitere Iterationen werden in der Spec gepflegt.
 > Multi-User-Live-Cursor heute als out-of-scope) — aber der Channel ist
 > anwendungs-neutral und für jede pfad-gebundene Fläche nutzbar.
 >
-> Siehe auch `specification/public/live-ws.md`
+> Siehe auch `specification/live-ws.md`
 > (Envelope-Rahmen, Channel-Inventar) und
-> `specification/public/documents-channel.md`
+> `specification/documents-channel.md`
 > (das Subscribe-/Identity-Muster, das hier wiederverwendet wird).
 
 ---
@@ -258,7 +258,7 @@ Whiteboards, Mindmaps im App-Modus) kann ihn opt-in nutzen.
 4. **Canvas-Anbindung** — `CanvasEditor.vue` verdrahtet `usePointers` +
    Zeiger-Overlay; `planning/canvas.md` §14 auf „Live-Cursor implementiert
    (kein Edit-Sync)" aktualisieren.
-5. **Spec** — `specification/public/pointers-channel.md` schreiben +
+5. **Spec** — `specification/pointers-channel.md` schreiben +
    `live-ws.md` §3.1 Channel-Inventar (`pointers` → produktiv) und §9
    entsprechend ergänzen. Dieses Planning-Doc auf „implementiert, siehe Spec"
    markieren.

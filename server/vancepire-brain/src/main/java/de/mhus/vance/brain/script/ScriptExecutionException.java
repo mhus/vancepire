@@ -20,7 +20,7 @@ public class ScriptExecutionException extends RuntimeException {
         CANCELLED,
         /** Script-header parser rejected a malformed tag value
          *  (e.g. {@code @timeout abc}, {@code @statements -1}).
-         *  See {@code specification/public/script-engine.md} §3.5.8. */
+         *  See {@code specification/script-engine.md} §3.5.8. */
         INVALID_HEADER,
         /** Script header declared {@code @requiresTools} entries that
          *  are not in the effective allow set of the executing

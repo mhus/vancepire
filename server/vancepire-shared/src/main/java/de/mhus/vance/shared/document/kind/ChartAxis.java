@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * boxed so the absence of a forced bound stays distinguishable from
  * "force to zero".
  *
- * <p>Spec: {@code specification/public/doc-kind-chart.md} §2.3.
+ * <p>Spec: {@code specification/doc-kind-chart.md} §2.3.
  */
 public record ChartAxis(
         AxisType type,

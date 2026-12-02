@@ -106,4 +106,4 @@ the skill author knows the task shape better than generic routing.
 ## Related
 
 - `manual_read('processes')` — spawning/inspecting sub-processes.
-- Spec: `specification/public/slartibartfast-engine.md`.
+- Spec: `specification/slartibartfast-engine.md`.

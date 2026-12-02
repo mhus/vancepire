@@ -141,7 +141,7 @@ what is already in the prompt would waste a turn.
   exploration. Frankie has no modes and no filter — same
   TodoList persistence layer, different state-machine.
 
-See `specification/public/frankie-engine.md §9` for the
-architectural detail and `specification/public/plan-mode.md` for
+See `specification/frankie-engine.md §9` for the
+architectural detail and `specification/plan-mode.md` for
 Arthur's / Eddie's full Plan-Mode (which this is a deliberate
 reduction of).

@@ -1,6 +1,6 @@
 # Umsetzungsplan: Foreign Document Access (`foreign_*`)
 
-Spec: `specification/public/foreign-document-access.md`.
+Spec: `specification/foreign-document-access.md`.
 
 Ziel: `cross_doc_*` → `foreign_*` überführen und um den Read-Pfad + Copy-in-die-Gegenrichtung erweitern. Read-only-Garantie fällt aus der Permission, nicht aus der Tool-Auswahl.
 
@@ -51,7 +51,7 @@ eigentliche Garantie liegt im geteilten `ForeignAccessSupport` — `ForeignAcces
 Ein E2E in `qa/ai-test/` bleibt optional/on-demand, wenn ein Bug ohne ihn nicht reproduzierbar ist.
 
 ### S5 — Doku / Referenz
-- CLAUDE.md-Referenzliste um `specification/public/foreign-document-access.md` ergänzen (nach Implementierung).
+- CLAUDE.md-Referenzliste um `specification/foreign-document-access.md` ergänzen (nach Implementierung).
 - `readme/` Feature-Notiz (post-implementation).
 
 ## Reihenfolge

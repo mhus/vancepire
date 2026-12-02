@@ -35,7 +35,7 @@ import org.springframework.stereotype.Component;
  * {@code onApproved}/{@code onRejected}, and a missing responder is refused
  * rather than turned into a system context.
  *
- * <p>See {@code specification/public/document-review.md}.
+ * <p>See {@code specification/document-review.md}.
  */
 @Component
 @RequiredArgsConstructor

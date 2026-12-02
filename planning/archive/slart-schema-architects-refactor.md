@@ -1,7 +1,7 @@
 # Slartibartfast — Schema-Architects Refactor + Zaphod Bring-Up
 
 > Status: **Phase A + B + C implemented (2026-05-23).** Spec
-> updates landed in `specification/public/slartibartfast-engine.md`
+> updates landed in `specification/slartibartfast-engine.md`
 > (§1, §2, §4, §5, §6, §8, §9, §11, §12). All Slart unit tests
 > + new `ZaphodHeadsParserTest` green; `ZaphodArchitectRecipeShapeLlmTest`
 > and `SlartibartfastMarvinRecipeLlmTest` both pass under real
@@ -12,8 +12,8 @@
 > later potentially personae / skill frontmatter). One Architect-
 > identity, three schema variants underneath.
 >
-> See: `specification/public/slartibartfast-engine.md`,
-> `specification/public/zaphod-engine.md`, `specification/public/recipes.md`,
+> See: `specification/slartibartfast-engine.md`,
+> `specification/zaphod-engine.md`, `specification/recipes.md`,
 > `instructions/general/engines.md`.
 
 ## Implementation log
@@ -176,7 +176,7 @@ is a classic premature-generalization trap. Sequence:
    is in place, finishing MARVIN is a contained piece of work
    that doesn't touch Vogon or Zaphod.
 
-## Spec drift — what `specification/public/slartibartfast-engine.md` says today that doesn't match the code
+## Spec drift — what `specification/slartibartfast-engine.md` says today that doesn't match the code
 
 These need to be corrected (or at minimum flagged) when the
 refactor lands. The spec is dated "implementiert (M0-M6)" and is

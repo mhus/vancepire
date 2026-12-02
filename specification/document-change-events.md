@@ -12,8 +12,8 @@
 >
 > Siehe auch: cluster-project-management |
 > [engine-message-routing](engine-message-routing.md) |
-> [server-tools](public/server-tools.md) | [scheduler](public/scheduler.md) |
-> [ursahooks](public/ursahooks.md)
+> [server-tools](server-tools.md) | [scheduler](scheduler.md) |
+> [ursahooks](ursahooks.md)
 
 ---
 

@@ -1,7 +1,7 @@
 # Hactar Agent-Identity (Session Mode, v2.1)
 
 > Implementierung des Plans `planning/archive/hactar-agent-identity.md`
-> (Entscheidungen F1–F4 dort und in `specification/public/hactar-engine.md` §8).
+> (Entscheidungen F1–F4 dort und in `specification/hactar-engine.md` §8).
 > Build: `mvn install` grün, Tests in `vance-brain`.
 
 ## Was gebaut wurde

@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * even weak models get an explicit parameter list instead of relying
  * on prose in the skill body.
  *
- * <p>See {@code specification/public/skills.md} §13.7. Declaring params is
+ * <p>See {@code specification/skills.md} §13.7. Declaring params is
  * optional: a script with no {@code params} keeps the free-form v1
  * behaviour (empty schema, {@code additionalProperties: true}).
  */

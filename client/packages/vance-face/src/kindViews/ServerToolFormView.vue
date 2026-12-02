@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Form view for `vance-server-tool` documents — one server tool under
- * `_vance/server-tools/<name>.yaml` (spec `specification/public/server-tools.md`).
+ * `_vance/server-tools/<name>.yaml` (spec `specification/server-tools.md`).
  *
  * The model is the whole YAML map (see `serverToolCodec.ts`): the form owns
  * type, description, flags, parameters, labels and prompt hint; every other

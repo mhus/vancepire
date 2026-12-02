@@ -127,7 +127,7 @@ public class EngineMessageDocument {
      * Engines pull this through to the Pebble render context as
      * {@code voiceMode}. {@code null} on pre-voice-mode rows and
      * non-USER_CHAT_INPUT entries; consumers coerce null → false.
-     * See {@code specification/public/voice-mode.md}.
+     * See {@code specification/voice-mode.md}.
      */
     private @Nullable Boolean voiceMode;
     /**

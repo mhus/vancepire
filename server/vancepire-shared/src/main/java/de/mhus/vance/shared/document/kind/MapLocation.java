@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  *   <li>Neither present → invalid, dropped during parse.</li>
  * </ul>
  *
- * <p>Spec: {@code specification/public/doc-kind-map.md} §2.
+ * <p>Spec: {@code specification/doc-kind-map.md} §2.
  */
 public record MapLocation(
         @Nullable String place,

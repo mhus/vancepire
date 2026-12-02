@@ -1,7 +1,7 @@
 # Foot Remote Control — den laufenden CLI-Client von unterwegs bedienen
 
 Status: **Gebaut** (2026-08-23), im Browser noch nicht verifiziert. Produkt-Wahrheit:
-`specification/public/foot-remote-control.md`.
+`specification/foot-remote-control.md`.
 
 > Dieses Dokument ist die Herleitung inklusive der verworfenen Wege. Was am Ende
 > anders gebaut wurde als hier zunächst geplant, steht in §12.

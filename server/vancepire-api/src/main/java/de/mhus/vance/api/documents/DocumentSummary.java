@@ -83,7 +83,7 @@ public class DocumentSummary {
     /**
      * Review state for the list marker (who last wrote the content, whether a
      * person approved it). A document from before the feature reads as
-     * {@code UNKNOWN}. See {@code specification/public/document-review.md}.
+     * {@code UNKNOWN}. See {@code specification/document-review.md}.
      */
     @Builder.Default
     private ReviewState reviewState = ReviewState.UNKNOWN;

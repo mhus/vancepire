@@ -42,7 +42,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Pre-fills from a fresh {@code session-list} fetch and sends one
  * {@code session-metadata-patch} on Save. Esc / Cancel discards. See
- * {@code specification/public/session-lifecycle.md} §14.
+ * {@code specification/session-lifecycle.md} §14.
  */
 @Component
 public class SessionMetaCommand implements SlashCommand {

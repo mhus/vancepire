@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Engines must never hand-construct {@code vance:} URIs — this
  * tool (and the shared {@link DocumentLinkBuilder}) is the canonical
- * builder. See specification/public/inline-and-embedded-content.md §3.1
+ * builder. See specification/inline-and-embedded-content.md §3.1
  * and §10.1.
  */
 @Component

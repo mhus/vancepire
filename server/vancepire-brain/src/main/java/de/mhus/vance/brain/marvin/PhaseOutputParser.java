@@ -29,7 +29,7 @@ import tools.jackson.databind.ObjectMapper;
  * (carrying a human-readable error suitable for a correction
  * re-prompt — same UX as v1's {@code MarvinWorkerOutputParser}).
  *
- * <p>See {@code specification/public/marvin-engine.md} §4 for the schemas.
+ * <p>See {@code specification/marvin-engine.md} §4 for the schemas.
  */
 @Component
 public class PhaseOutputParser {

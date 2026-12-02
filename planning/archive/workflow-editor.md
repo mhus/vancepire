@@ -1,7 +1,7 @@
 # Workflow-Editor — WYSIWYG im Cortex
 
-Stand 2026-11-06. Phasen 1–9 umgesetzt (Beschreibung: `specification/public/workflows.md` §13.1);
-abweichend vom Entwurf und noch offen siehe §4. Ausgangspunkt: `specification/public/workflows.md` §13
+Stand 2026-11-06. Phasen 1–9 umgesetzt (Beschreibung: `specification/workflows.md` §13.1);
+abweichend vom Entwurf und noch offen siehe §4. Ausgangspunkt: `specification/workflows.md` §13
 (Flow-Ansicht ist read-only, "später ein Graph-Editor") und
 `planning/integrations-catalog-trigger.md` (Katalog liefert Aktionen und Quellen; die API ist fertig).
 

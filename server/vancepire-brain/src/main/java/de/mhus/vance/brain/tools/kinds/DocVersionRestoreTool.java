@@ -31,7 +31,7 @@ import org.springframework.stereotype.Component;
  * and the {@code DocumentService} chokepoint; a lineage mismatch is rejected.
  *
  * <p>Sibling tools: {@code doc_version_snapshot}, {@code doc_version_list}.
- * See {@code specification/public/document-versioning.md} §3.2/§11.
+ * See {@code specification/document-versioning.md} §3.2/§11.
  */
 @Component
 @RequiredArgsConstructor

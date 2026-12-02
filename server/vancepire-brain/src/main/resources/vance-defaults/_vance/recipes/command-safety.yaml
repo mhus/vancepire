@@ -1,6 +1,6 @@
 # Zem profile: is an engine command safe to run? One noul question —
 # the shape the Shooty COMMAND guard needs (fail-closed: a decision
-# failure must deny, see specification/public/shooty.md §4.3).
+# failure must deny, see specification/shooty.md §4.3).
 #
 # The model is pinned, not an alias: the guard compares p(unsafe)
 # against a threshold, and thresholds do not carry over between

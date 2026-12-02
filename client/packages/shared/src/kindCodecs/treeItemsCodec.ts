@@ -3,7 +3,7 @@
 // it back. Mirrors the design of {@link ./listItemsCodec} but adds
 // recursive `children` per item.
 //
-// See `specification/public/doc-kind-tree.md` for the schema and the
+// See `specification/doc-kind-tree.md` for the schema and the
 // markdown indent-nesting rules.
 //
 // Parity harness: this codec and its Java twin

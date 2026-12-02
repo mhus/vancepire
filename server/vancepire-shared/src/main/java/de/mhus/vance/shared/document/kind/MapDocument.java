@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  * @param routes  polyline features.
  * @param extra   unknown top-level fields, passthrough.
  *
- * <p>Spec: {@code specification/public/doc-kind-map.md}.
+ * <p>Spec: {@code specification/doc-kind-map.md}.
  */
 public record MapDocument(
         String kind,

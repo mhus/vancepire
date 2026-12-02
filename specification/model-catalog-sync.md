@@ -15,7 +15,7 @@
 >
 > Code: `scripts/models/` (Workbench-Root), Einstieg `.wb/models.sh`.
 > Katalog-Felder: `ModelCatalog.KNOWN_MODEL_FIELDS`,
-> [`public/llm-resource-management.md`](public/llm-resource-management.md).
+> [`public/llm-resource-management.md`](llm-resource-management.md).
 
 ## 1. Aufruf
 

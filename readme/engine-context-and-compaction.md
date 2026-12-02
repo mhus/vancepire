@@ -3,9 +3,9 @@
 Wie das Context-Fenster für LLM-Calls in den Think-Engines zusammengebaut wird, und wie Memory-Compaction in diesen Aufbau eingreift. Schwerpunkt: was ist **fix** über den Process-Lifetime, was wird **pro Turn** neu zusammengebaut, und wie passt das MongoDB-Schema dazu.
 
 Quellen:
-- `specification/public/memory-compaction.md`
-- `specification/public/recipes.md`
-- `specification/public/prompts-and-manuals.md`
+- `specification/memory-compaction.md`
+- `specification/recipes.md`
+- `specification/prompts-and-manuals.md`
 - Code: `vance-brain/.../memory/`, `vance-brain/.../thinkengine/`, `vance-shared/.../chat/`, `vance-shared/.../memory/`
 
 ## Zwei Schichten: Fix vs. Loop

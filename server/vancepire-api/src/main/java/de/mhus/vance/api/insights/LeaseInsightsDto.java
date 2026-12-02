@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
  * Resource-lease view of one tenant: the held leases and the funnel
  * counters that count only this tenant. The global level sums up every
  * tenant and is deliberately absent — see
- * {@code specification/public/lease-system.md} §9.
+ * {@code specification/lease-system.md} §9.
  */
 @Data
 @Builder

@@ -4,7 +4,7 @@
 > 2026-09-16 nach dem ersten Live-Run. Design-Plan und -Historie:
 > `planning/archive/wowbagger-engine.md` (dort stehen alle Entscheidungen mit
 > Begründungen — diese Datei beschreibt, *wie* es gebaut ist).
-> Produkt-Spec: `specification/public/wowbagger-engine.md`.
+> Produkt-Spec: `specification/wowbagger-engine.md`.
 
 Wowbagger verarbeitet große uniforme Record-Mengen (LINES/JSONL im
 Projekt-Workspace) parallel durch tool-lose LightLm-Worker. Keine

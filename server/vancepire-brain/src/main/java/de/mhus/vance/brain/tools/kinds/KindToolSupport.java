@@ -418,7 +418,7 @@ public class KindToolSupport {
      * Schema fragment for the optional {@code expectedContentHash} write
      * param, shared by the doc_* write tools so the guard reads identically
      * everywhere it is declared. Same contract as the file_* side — see the
-     * If-Match protocol in {@code specification/public/work-target.md}.
+     * If-Match protocol in {@code specification/work-target.md}.
      */
     public static Map<String, Object> expectedContentHashProperty() {
         return Map.of(

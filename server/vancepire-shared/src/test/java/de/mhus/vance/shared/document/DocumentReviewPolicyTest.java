@@ -6,7 +6,7 @@ import de.mhus.vance.api.documents.ReviewState;
 import de.mhus.vance.api.documents.WriterRole;
 import org.junit.jupiter.api.Test;
 
-/** Pins the transition table of {@code specification/public/document-review.md} §4. */
+/** Pins the transition table of {@code specification/document-review.md} §4. */
 class DocumentReviewPolicyTest {
 
     @Test

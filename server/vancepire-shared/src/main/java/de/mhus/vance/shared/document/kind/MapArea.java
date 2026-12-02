@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * (city boundary, region, zone). Each point may be a named place or
  * explicit coords; renderers geocode the named ones before drawing.
  *
- * <p>Spec: {@code specification/public/doc-kind-map.md} §2.2.
+ * <p>Spec: {@code specification/doc-kind-map.md} §2.2.
  */
 public record MapArea(
         String name,

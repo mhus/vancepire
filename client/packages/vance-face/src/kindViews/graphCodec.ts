@@ -1,7 +1,7 @@
 // Codec for `kind: graph` documents — parses an on-disk body into a
 // typed GraphDocument and serializes it back. JSON and YAML only;
 // markdown is intentionally not supported (see
-// `specification/public/doc-kind-graph.md` §3.3).
+// `specification/doc-kind-graph.md` §3.3).
 //
 // Data model: top-level `nodes` and `edges` arrays. Edges are
 // first-class entities with their own metadata slot — matches the

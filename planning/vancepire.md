@@ -715,7 +715,7 @@ nicht die geschützte Marke von Vancetope benutzt und unterscheidbar ist.
 - **Nicht ändern:** die Verträge zu den Vancetope-Apps aus §6.1, besonders die
   Produktkennung `vance` in der Runtime-Config. Die Apps selbst zeigen weiter
   das Vancetope-Icon.
-- `specification/public/corporate-design.md` gehört nicht zu den behaltenen
+- `specification/corporate-design.md` gehört nicht zu den behaltenen
   Specs; für Vancepire reicht ein kurzer Abschnitt zu Zeichen, Name und Farbe.
 
 ## 7. Offene Punkte
@@ -737,7 +737,7 @@ es eine Erkenntnis zu Loops, Prompts, Tools oder Memory festhält.
 
 | Quelle | Aktion |
 |---|---|
-| `specification/public/` (178) | 118 behalten (§8.1), 60 raus |
+| `specification/` (178) | 118 behalten (§8.1), 60 raus |
 | `specification/` oberste Ebene | behalten: `README`, `java-cli-modulstruktur`, `addon-system`, `document-change-events`, `engine-message-routing`, `execution-und-persistenz`, `multi-user-sessions`, `schema-migration`, `model-catalog-sync`, `session-groups`; Rest raus |
 | `specification/reference/` | prüfen: Analysen fremder Tools und Chat-Transkripte; nur Eigenes und Zitierfähiges |
 | `specification/deprecated/` | raus |
@@ -766,7 +766,7 @@ beschreiben teils Gestrichenes und müssen überarbeitet werden. `runs-view`,
 `megadodo-system` und `help-system` bleiben mit ihrem Code (§4.2). Die Dokumente bleiben deutsch; englische Fassungen entstehen später
 per Skript und werden nicht aus `vance-docs` übernommen.
 
-### 8.1 Behaltene Specs aus `specification/public/`
+### 8.1 Behaltene Specs aus `specification/`
 
 **Grundlagen:** `vision`, `architektur-scopes-clients`, `project-lifecycle`,
 `settings-system`, `vault-access`, `permission-system`, `password-security`,

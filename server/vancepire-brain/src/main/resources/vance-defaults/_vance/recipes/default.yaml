@@ -4,7 +4,7 @@
 #
 # Recipe `name` is derived from the filename (default.yaml → default).
 # Cascade: project/recipes/<name>.yaml → _vance/recipes/<name>.yaml →
-# classpath vance-defaults/recipes/<name>.yaml. See specification/public/recipes.md.
+# classpath vance-defaults/recipes/<name>.yaml. See specification/recipes.md.
 
 description: |
   General-purpose worker for straightforward tasks — the right choice
@@ -76,7 +76,7 @@ profiles:
   foot:
     params:
       # Splice the foot-uploaded ./agent.md into the conversation
-      # memory block. See specification/public/recipes.md §6a.
+      # memory block. See specification/recipes.md §6a.
       useClientAgentDoc: true
     promptPrefixAppend: |
       ## Client context — local CLI
@@ -95,7 +95,7 @@ profiles:
   # The Facelift desktop app is the foot's GUI peer: same local
   # capabilities (files, shell) through the Electron bridge, sandboxed
   # per account. No useClientAgentDoc here — the desktop app does not
-  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  # upload an agent.md. See specification/desktop-agent-tools.md §3.
   desktop:
     promptPrefixAppend: |
       ## Client context — Facelift desktop app
@@ -115,7 +115,7 @@ profiles:
 
   # Browser clients can't host filesystem / shell / JS tools — strip
   # them from the allowed list so the LLM doesn't propose calls that
-  # would always fail. See specification/public/recipes.md §6a.
+  # would always fail. See specification/recipes.md §6a.
   web:
     allowedToolsRemove:
       # Family selector — covers every client_* tool, current and future.

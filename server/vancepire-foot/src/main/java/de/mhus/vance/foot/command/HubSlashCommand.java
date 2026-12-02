@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
  * session-resume frames. No-op when no previous session is
  * remembered (we're already at the hub).
  *
- * <p>Spec: {@code specification/public/eddie-engine.md} §8.5.4.
+ * <p>Spec: {@code specification/eddie-engine.md} §8.5.4.
  */
 @Component
 @Slf4j

@@ -18,7 +18,7 @@
  * node is drawn as a ghost. Authoritative validation stays on the server —
  * see the `vance-workflow` KindHandler.
  *
- * Spec: `specification/public/workflows.md` §2.5.
+ * Spec: `specification/workflows.md` §2.5.
  */
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';

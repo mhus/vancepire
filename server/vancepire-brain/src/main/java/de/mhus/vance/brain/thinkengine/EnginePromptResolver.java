@@ -130,7 +130,7 @@ public class EnginePromptResolver {
      * {@code EXECUTING} → {@code <base>-executing.md}.
      * {@code NORMAL} returns the base path as-is.
      *
-     * <p>See {@code specification/public/plan-mode.md} §7.
+     * <p>See {@code specification/plan-mode.md} §7.
      */
     public static @Nullable String modeVariantPath(@Nullable String basePath, @Nullable ProcessMode mode) {
         if (basePath == null || mode == null || mode == ProcessMode.NORMAL) {

@@ -120,7 +120,7 @@ nach „beide primary" (echte Upfront-Verwirrung):
     Namen + Descriptions abgrenzen.
   - `doc_import_url` ↔ `web_fetch` — „persistiert als Document vs. einmalig lesen".
 - **Fix-Muster:** Disambiguator-Satz („use X not Y when …") ODER Merge ODER Widerspruch korrigieren.
-  Konvention siehe `specification/public/prompts-and-manuals.md`.
+  Konvention siehe `specification/prompts-and-manuals.md`.
 - **Akzeptanz:** verifizierte Befunde gefixt; A/B-Overlap für die gefixten Paare sinkt sichtbar.
 
 ## ⚠ Alle C-Läufe vor 2026-08-07 sind ungültig — Harness-Artefakt

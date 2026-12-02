@@ -40,7 +40,7 @@ import org.yaml.snakeyaml.Yaml;
  * <p>Entries carry an optional {@code title} map (language code → text).
  * The server never resolves a locale; clients pick by their UI language
  * and fall back to a humanised category id. See
- * {@code specification/public/recipes.md} §6e.
+ * {@code specification/recipes.md} §6e.
  */
 @Service
 @RequiredArgsConstructor

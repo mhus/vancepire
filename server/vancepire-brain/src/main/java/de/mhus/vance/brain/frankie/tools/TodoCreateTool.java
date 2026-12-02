@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Status is always {@code PENDING} on create; transitions go
  * through {@code todo_update}. CRUD-clean — see
- * {@code specification/public/frankie-engine.md §9}.
+ * {@code specification/frankie-engine.md §9}.
  */
 @Component
 @RequiredArgsConstructor
@@ -183,7 +183,7 @@ public class TodoCreateTool implements Tool {
         // plan-proposed: that frame carries Arthur/Eddie Plan-Mode approval
         // semantics (Foot renders an "answer ok to approve" banner on it,
         // unconditionally), which is wrong for Frankie's CRUD-style TodoList
-        // where no approval exists. See specification/public/frankie-engine.md §9.
+        // where no approval exists. See specification/frankie-engine.md §9.
         thinkProcessService
                 .findById(processId)
                 .ifPresent(refreshed -> planModeEventEmitter.emitTodosUpdated(refreshed, refreshed.getTodos()));

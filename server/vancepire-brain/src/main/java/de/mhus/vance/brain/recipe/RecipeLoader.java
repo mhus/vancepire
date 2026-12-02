@@ -323,7 +323,7 @@ public class RecipeLoader {
      * each with optional {@code trigger} / {@code maxRounds} /
      * {@code params}. Scripts fire at exactly one point (default
      * {@code stop}); handlers default to <b>all</b> points and rely on
-     * their no-op hooks. See {@code specification/public/shooty.md} §2/§3.
+     * their no-op hooks. See {@code specification/shooty.md} §2/§3.
      */
     @SuppressWarnings("unchecked")
     private static List<GuardConfig> parseGuards(@Nullable Object raw) {

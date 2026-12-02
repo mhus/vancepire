@@ -11,7 +11,7 @@
  * one tool name, multiple sources, recipe-configured per engine and
  * per connection profile.
  *
- * <p>See {@code specification/public/recipes.md} §6a (Profiles) for how
+ * <p>See {@code specification/recipes.md} §6a (Profiles) for how
  * {@code manualPaths} interacts with profile-blocks.
  */
 @NullMarked

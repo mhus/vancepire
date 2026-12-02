@@ -14,7 +14,7 @@
  * <p>Architecturally a template is "a wizard whose output is a file":
  * the same form-engine ({@code FormFieldDto}, {@code FormValidator}) and
  * the same {@code PromptTemplateRenderer} — see
- * {@code specification/public/document-templates.md}.
+ * {@code specification/document-templates.md}.
  */
 @NullMarked
 package de.mhus.vance.brain.template;

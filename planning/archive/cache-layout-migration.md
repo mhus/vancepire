@@ -5,7 +5,7 @@
 > System-Blöcke mit Cache-Marker auf dem letzten **statischen** Block.
 > Gesamt-Aufwand ~3,5 Tage, davon einiges parallelisierbar.
 >
-> Spec: `specification/public/prompt-caching.md`
+> Spec: `specification/prompt-caching.md`
 > Audit: `planning/archive/cache-layout-audit.md`
 >
 > **Status (2026-05-06):** Schritte 1–4 sind erledigt. Architektur-
@@ -84,7 +84,7 @@ Code in `EddieEngine.buildPromptMessages()`. Reihenfolge unverändert.
 
 **Aufwand:** 0,5 Tage.
 
-**Status:** ✅ erledigt — `specification/public/prompt-caching.md` §5a ergänzt:
+**Status:** ✅ erledigt — `specification/prompt-caching.md` §5a ergänzt:
 SystemBlockKind-Mechanik, Marker-Tabelle, Engine-Statustabelle.
 
 ---
@@ -448,7 +448,7 @@ Aufwand-Erwartung: 1 Tag.
 
 ## Aufgabe
 
-Update specification/public/prompt-caching.md um den neuen Stand: Cache-Marker
+Update specification/prompt-caching.md um den neuen Stand: Cache-Marker
 sitzt nicht zwingend auf der absolut letzten System-Message, sondern auf
 der letzten STATISCHEN — gesteuert über SystemBlockKind-Tag.
 

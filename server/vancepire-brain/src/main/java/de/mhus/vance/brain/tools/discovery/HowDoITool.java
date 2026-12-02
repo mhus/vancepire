@@ -43,7 +43,7 @@ import org.springframework.stereotype.Component;
  *   <li>{@code hint} — no match or refinement needed.</li>
  * </ul>
  *
- * <p>See {@code specification/public/how-do-i.md} for the full design.
+ * <p>See {@code specification/how-do-i.md} for the full design.
  */
 @Component
 @Slf4j

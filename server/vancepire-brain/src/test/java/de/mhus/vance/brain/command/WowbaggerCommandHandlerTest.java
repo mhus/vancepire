@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The {@code //wowbagger info} diagnostic: read-only, no lane, the full
- * run picture without waking the agent (specification/public/wowbagger-engine.md §7).
+ * run picture without waking the agent (specification/wowbagger-engine.md §7).
  */
 class WowbaggerCommandHandlerTest {
 

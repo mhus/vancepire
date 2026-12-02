@@ -36,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Deterministic (no-LLM) enforcement probe for the document soft-lock
  * ({@code lockedFor}). The happy path — writing an unlocked document — is
  * covered everywhere; this test exercises the <b>rejection</b> paths across
- * all three write surfaces the spec names ({@code specification/public/document-lock.md}):
+ * all three write surfaces the spec names ({@code specification/document-lock.md}):
  *
  * <ol>
  *   <li><b>Service / LLM-write</b> — {@link DocumentService#update} funnels

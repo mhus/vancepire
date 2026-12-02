@@ -533,8 +533,8 @@ wäre eine Regression, die niemand akzeptieren würde.
 | `manuals/slartibartfast{.md,/vogon-architect/SHAPE.md}` | I |
 | `vance-defaults/_vance/strategies/waterfall.yaml` | neu unter `_vance/workflows/` (J) |
 | `vance-defaults/_vance/recipes/waterfall-feature.yaml` | `strategy:` → `workflow:` (J) |
-| `specification/public/vogon-engine.md` | ausdünnen (J) |
-| `specification/public/workflows.md` | Task-Typen aufnehmen, Abschnitt „Prozess-gebundener Betrieb" (J) |
+| `specification/vogon-engine.md` | ausdünnen (J) |
+| `specification/workflows.md` | Task-Typen aufnehmen, Abschnitt „Prozess-gebundener Betrieb" (J) |
 | `qa/ai-test/VogonInlinePlanTest.java` | J |
 
 ## 12. Was bewusst nicht passiert

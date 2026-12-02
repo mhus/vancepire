@@ -2,7 +2,7 @@ import * as yaml from 'js-yaml';
 
 /**
  * Codec for the `kind: vance-scheduler` document — a Ursa scheduler
- * definition (spec `specification/public/scheduler.md`).
+ * definition (spec `specification/scheduler.md`).
  *
  * The parsed model is the **whole YAML map**, not a typed subset: the
  * form view owns only the fields it renders (description, trigger,

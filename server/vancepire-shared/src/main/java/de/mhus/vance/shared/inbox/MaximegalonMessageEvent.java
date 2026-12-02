@@ -14,6 +14,6 @@ package de.mhus.vance.shared.inbox;
  * human. Deliberately without effect on the notification dispatcher: a
  * message in a thread is not, by itself, a notification — who has to hear
  * about it is a decision each listener makes (see
- * {@code specification/public/maximegalon-system.md} §10).
+ * {@code specification/maximegalon-system.md} §10).
  */
 public record MaximegalonMessageEvent(MaximegalonDocument item, MaximegalonMessage message) {}

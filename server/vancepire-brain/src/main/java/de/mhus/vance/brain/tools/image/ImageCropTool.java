@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
  * {@code image_crop} — rectangular crop of an existing image document.
  * Wraps {@link ImageManipulationService#crop(CropRequest)} and turns
  * the {@link ImageOpResult} into the uniform success-shape from
- * {@code specification/public/image-manipulation.md} §4 (or the structured
+ * {@code specification/image-manipulation.md} §4 (or the structured
  * failure-shape on {@link ImageManipulationException}).
  */
 @Component

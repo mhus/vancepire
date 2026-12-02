@@ -11,5 +11,5 @@
 - **Trademark:** Jira is a trademark of Atlassian. The mark is shown only to identify the Jira service whose tools a
   workflow calls ("this step talks to Jira"); it is not a mark of Vancepire and does not imply endorsement.
 
-Served by `GET …/projects/{project}/webui/icons/jira.svg` (`specification/public/webui-assets.md`). A tenant or a
+Served by `GET …/projects/{project}/webui/icons/jira.svg` (`specification/webui-assets.md`). A tenant or a
 project can replace it by a file of the same path.

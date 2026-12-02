@@ -7,7 +7,7 @@ import VBadge from './VBadge.vue';
 // the right. Each tab renders the named slot matching its id; all panels
 // are mounted and toggled with v-show so form drafts survive tab switches
 // (no remount). On small screens the rail collapses to a horizontal,
-// scrollable row. See specification/public/web-ui.md §7.
+// scrollable row. See specification/web-ui.md §7.
 //
 // Content is provided per tab via a named slot keyed by the tab id:
 //   <VSideTabs :tabs="tabs" v-model="active" sync-hash>

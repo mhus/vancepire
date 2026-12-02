@@ -16,7 +16,7 @@
 # backticks (the newline no longer follows the tag), and block values get
 # an extra blank line so one survives the trim.
 #
-# See specification/public/trillian-engine.md §10c.
+# See specification/trillian-engine.md §10c.
 
 description: |
   Internal config profile for the reflexion pass of Trillian Nature-A

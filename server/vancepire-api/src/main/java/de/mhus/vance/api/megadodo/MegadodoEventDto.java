@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * One row of the project activity feed — see
- * {@code specification/public/megadodo-system.md}.
+ * {@code specification/megadodo-system.md}.
  *
  * <p>Two identifiers, and they answer different questions:
  *

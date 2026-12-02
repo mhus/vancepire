@@ -392,7 +392,7 @@ import { ThinkProcessDto, EngineStatus, HandshakeMessage } from '@vance/api';
 - REST API bleibt identisch
 - MongoDB Schema bleibt identisch
 - Alle Spec-Dokumente zu Brain-Interna bleiben gültig
-- Das Client-Protokoll in [client-protokoll-erweiterbarkeit](public/client-protokoll-erweiterbarkeit.md) bleibt die Referenz
+- Das Client-Protokoll in [client-protokoll-erweiterbarkeit](client-protokoll-erweiterbarkeit.md) bleibt die Referenz
 
 ---
 
@@ -517,4 +517,4 @@ Später:
 
 ---
 
-*Siehe auch: [vision](public/vision.md) | [architektur-scopes-clients](public/architektur-scopes-clients.md) | [client-protokoll-erweiterbarkeit](public/client-protokoll-erweiterbarkeit.md) | [llm-resource-management](public/llm-resource-management.md)*
+*Siehe auch: [vision](vision.md) | [architektur-scopes-clients](architektur-scopes-clients.md) | [client-protokoll-erweiterbarkeit](client-protokoll-erweiterbarkeit.md) | [llm-resource-management](llm-resource-management.md)*

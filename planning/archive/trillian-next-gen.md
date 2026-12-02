@@ -2,7 +2,7 @@
 
 > Status: **UMGESETZT** (P1–P8 am 2026-10-04, Validierung und Nacharbeit am
 > 2026-10-08). Verbindliche Produktreferenz ist
-> `specification/public/trillian-engine.md` (§6c Termine/Ziele, §6d
+> `specification/trillian-engine.md` (§6c Termine/Ziele, §6d
 > Sessions, §6e operator, §8 Bootstrap, §9 Lebensende, §10b Pods); dieses
 > Dokument ist ab hier Design-Historie. Implementierungsstand und
 > Abweichungen: `readme/trillian-next-gen.md`.
@@ -218,7 +218,7 @@ spurlos … nicht für eine stehende Agenda über Tage“).
 **Umsetzung über den Self-Check** (Korrektur 2026-10-04): Die Termine
 leben als Dokumente und werden **im Self-Check des User-Loops gescannt**
 — **nicht** als eigene Runs über den Ursa-Scheduler. Ursa
-(`specification/public/scheduler.md`) feuert *Prozesse* (Recipe-/Workflow-
+(`specification/scheduler.md`) feuert *Prozesse* (Recipe-/Workflow-
 Runs in `_ursascheduler_*`-System-Sessions); Trillian braucht Events
 **in seinen eigenen Turns**. Träger-Mechanik ist die vorhandene:
 `TrillianHeartbeatTick` + `selfCheckFindings(loop)` → `<self-check>`-Block
@@ -490,12 +490,12 @@ Muster `<worker-reply …>` / persistierte ProcessEvents (trillian-engine.md §1
 
 ## 7. Auswirkungen auf Bestehendes (Karte)
 
-- `specification/public/trillian-engine.md`: §3 (Paar → Identität/Kanäle),
+- `specification/trillian-engine.md`: §3 (Paar → Identität/Kanäle),
   §7 (Cross-Projekt: Worker-Prozess → ggf. Projekt-Session), §8 (Bootstrap:
   Hub-Provisioning statt Grant aufs Control-Projekt), §9/§9a (Lifecycle-Dauer),
   §10a (Attribute → Home statt Peer-Lookup-Doppelrender), §10b (Pod-Pinning
   via Home), §13 (Punkt „Eigenes Home-Projekt" streichen).
-- `specification/public/trillian-nature-adam.md` §3: Attribut-/Journal-Lagerung
+- `specification/trillian-nature-adam.md` §3: Attribut-/Journal-Lagerung
   wandert vom Control-Projekt ins Home.
 - Placement/Cluster: `isPodless`-Semantik (D2), `LifecycleType.HOMELESS` nicht
   mehr hard-wired auf SYSTEM; `ProjectPlacementService.isPlaced`,

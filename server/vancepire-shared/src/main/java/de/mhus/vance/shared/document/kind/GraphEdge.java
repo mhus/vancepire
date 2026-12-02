@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * synthesises {@code <source>-><target>} for selection / lookup; the
  * synthetic id never gets written back to disk.
  *
- * <p>Spec: {@code specification/public/doc-kind-graph.md} §2.2.
+ * <p>Spec: {@code specification/doc-kind-graph.md} §2.2.
  */
 public record GraphEdge(
         @Nullable String id,

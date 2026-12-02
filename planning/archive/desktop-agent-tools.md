@@ -4,7 +4,7 @@
 > das Design für `client_file_*`/`client_exec_*` in der Facelift-Desktop-App
 > (Electron, macOS/Windows/Linux), bevor es gebaut ist. Wenn die Stufen
 > umgesetzt sind, wandern die verbindlichen Anteile als
-> `specification/public/desktop-agent-tools.md` in die Spec — mit den Fakten,
+> `specification/desktop-agent-tools.md` in die Spec — mit den Fakten,
 > die wirklich gebaut wurden — und die Feature-Beschreibung nach `readme/`.
 > Bis dahin beschreibt diese Datei den Zielzustand, nicht das Ist.
 >
@@ -469,7 +469,7 @@ gebaut und getestet ist, mit den Fakten aus der Implementierung:
 - **CLAUDE.md** — Referenz-Eintrag in der Spec-Tabelle.
 - **server-tools.md §14** — Budget-Check: 13 zusätzliche Tools auf der
   Desktop-Session-Surface; Familien-Demotion beachten.
-- **Neu: `specification/public/desktop-agent-tools.md`** — die verbindlichen
+- **Neu: `specification/desktop-agent-tools.md`** — die verbindlichen
   Anteile dieses Planungsdokuments, gekürzt auf das, was wirklich gebaut
   wurde. Feature-Beschreibung nach `readme/`.
 

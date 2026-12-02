@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * Turns a project into a kit source <em>from scratch</em> — the third way an
  * authoring manifest can come to exist, next to {@code writeManifest} at
  * install time and promote from an install record
- * (specification/public/kits.md §4.3).
+ * (specification/kits.md §4.3).
  *
  * <p>For a project that never installed the kit it is about to develop:
  * the author writes the kit's content as ordinary project documents, then

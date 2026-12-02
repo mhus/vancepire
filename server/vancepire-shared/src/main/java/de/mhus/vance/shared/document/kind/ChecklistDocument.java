@@ -17,7 +17,7 @@ import java.util.Map;
  * @param extra unknown top-level fields. Re-emitted verbatim on
  *              serialise.
  *
- * <p>Spec: {@code specification/public/doc-kind-checklist.md}.
+ * <p>Spec: {@code specification/doc-kind-checklist.md}.
  */
 public record ChecklistDocument(String kind, List<ChecklistItem> items, Map<String, Object> extra) {
 

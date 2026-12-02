@@ -67,7 +67,7 @@ public record ResolvedSkill(
          * new state. Injected into the process's pending queue plus a scheduled
          * lane turn (never inline) to avoid lane re-entrancy — the same path the
          * completion guard uses. See {@code planning/archive/engine-commands.md} §4 and
-         * {@code specification/public/skills.md} §2a.
+         * {@code specification/skills.md} §2a.
          */
         @Nullable String action,
         /**
@@ -322,7 +322,7 @@ public record ResolvedSkill(
      * with its body loaded from a sibling file on the same cascade
      * tier as the SKILL.md itself (no cross-tier reads).
      *
-     * <p>Per {@code specification/public/skills.md} §13, scripts get mounted
+     * <p>Per {@code specification/skills.md} §13, scripts get mounted
      * as virtual tools named {@code skill_<skillname>__<name>} in the
      * active turn's tool-loop when the skill is active.
      */

@@ -2,7 +2,7 @@ package de.mhus.vance.api.zaphod;
 
 /**
  * Lifecycle state of a single head within a Zaphod council.
- * See {@code specification/public/zaphod-engine.md} §3.
+ * See {@code specification/zaphod-engine.md} §3.
  */
 public enum HeadStatus {
     /** Not started yet — Zaphod hasn't reached this head in the

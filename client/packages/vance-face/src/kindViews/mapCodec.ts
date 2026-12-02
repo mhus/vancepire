@@ -4,7 +4,7 @@
 //
 // Mirrors the Java MapCodec under
 // `server/vancepire-shared/src/main/java/de/mhus/vance/shared/document/kind/MapCodec.java`.
-// On-disk format is documented in `specification/public/doc-kind-map.md`.
+// On-disk format is documented in `specification/doc-kind-map.md`.
 //
 // Position is carried flat on markers: `place` / `lat` / `lon` at
 // the marker level, not nested under a `location:` sub-object. Area

@@ -375,7 +375,7 @@ unverändert. Kein Framework-Refactor.
 - ToolPermission-Wiring (File-/Exec-Tools auf `coding`-Recipe einschränken)
 - E2E-Tests in `qa/ai-test/`
 - Foot-Sandbox-Verification (siehe [coding-recipe.md](coding-recipe.md) §5.1)
-- Spec `specification/public/frankie-engine.md` schreiben sobald Engine läuft
+- Spec `specification/frankie-engine.md` schreiben sobald Engine läuft
 
 ### Danach — spätere Varianten on demand
 Weitere Recipes (`frankie-fook-upstream`, `frankie-repair`, …) sind
@@ -479,7 +479,7 @@ diesem Plan.
 | Wallclock + Idle-Stuck Safety-Nets (intern) | 1 Tag |
 | Engine-Manuals `frankie-loop`, `frankie-task-complete`, `frankie-spawn` | 1 Tag |
 | `coding.yaml` + Coding-Manuals | 3-5 Tage (siehe coding-recipe.md §9) |
-| Spec-Update (`specification/public/frankie-engine.md`) | 1-2 Tage |
+| Spec-Update (`specification/frankie-engine.md`) | 1-2 Tage |
 | E2E-Tests | 2-3 Tage |
 | **Summe für Coding-Use-Case produktiv** | **15-22 Tage** |
 
@@ -502,9 +502,9 @@ bei zweitem Konsumenten.
 - `planning/archive/agent-stop-conditions.md` — Stop-Pfad-Katalog
 - `planning/rejected/tool-output-truncation-modes.md` — Output-Polish (orthogonal)
 - `planning/archive/llm-stream-idle-timeout.md` — Stream-Safety
-- `specification/public/think-engines.md` §7 — Service-Engine-Pattern (Frankie war hier schon vorgesehen)
+- `specification/think-engines.md` §7 — Service-Engine-Pattern (Frankie war hier schon vorgesehen)
 - `specification/fook-upstream.md` — bestehender Frankie-Mention
-- `specification/public/arthur-engine.md` — Vergleichs-Engine („Gastgeber")
-- `specification/public/marvin-engine.md` — Vergleichs-Engine („Plan-Tree")
-- `specification/public/ford-engine.md` (falls existent) — Vergleichs-Engine
+- `specification/arthur-engine.md` — Vergleichs-Engine („Gastgeber")
+- `specification/marvin-engine.md` — Vergleichs-Engine („Plan-Tree")
+- `specification/ford-engine.md` (falls existent) — Vergleichs-Engine
   („Strukturierter Single-Shot")

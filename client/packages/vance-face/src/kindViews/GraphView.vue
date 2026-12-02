@@ -35,7 +35,7 @@ const NODE_H = 44;
  * carry positions, so we render a clean DAG rather than the grid
  * fallback you'd get otherwise.
  *
- * Spec: `specification/public/doc-kind-graph.md`.
+ * Spec: `specification/doc-kind-graph.md`.
  */
 defineOptions({ name: 'GraphView' });
 

@@ -3,7 +3,7 @@
 > Entwurf für ein Kit-Bauprinzip, das das Push-Modell der Skill-Aktivierung
 > mit dem Pull-Modell der Manuals kombiniert — orientiert an Claude Code
 > (Skill-Listing + Body-on-Invoke), aber bewusst Engine-driven für die
-> Aktivierung. Aufbauend auf `specification/public/kits.md`, `specification/public/skills.md`,
+> Aktivierung. Aufbauend auf `specification/kits.md`, `specification/skills.md`,
 > `repos/vance/server/vance-brain/.../skill/SkillPromptComposer.java` und
 > dem bestehenden `manual_read` / `manual_list`-Tool-Paar.
 
@@ -39,7 +39,7 @@ Was bereits steht und nicht angefasst werden muss:
   durch dieselbe Document-Cascade
   (`vance-brain/.../tools/manual/ManualReadTool.java`).
 - KitService persistiert `documents/<pfad>` 1:1 in die Cascade
-  (`specification/public/kits.md` §2). Skill-Folder, Manual-Files und Recipes
+  (`specification/kits.md` §2). Skill-Folder, Manual-Files und Recipes
   liegen alle unter `documents/`.
 - `process.allowedSkillsOverride` als Recipe-Whitelist und
   `ResolvedSkill.tools` für Tool-Whitelist-Beitrag — beides aktiv.
@@ -397,7 +397,7 @@ testet, nicht auf einer Krücke.
    ON_DEMAND erscheint als „On-demand references — load via
    `manual_read`:" mit Title + optionalem Summary. Kein Body im
    System-Prompt. Neuer `SkillPromptComposerTest` (5 Tests).
-3. ✅ **Doku** — `specification/public/skills.md` §2 + Help-File
+3. ✅ **Doku** — `specification/skills.md` §2 + Help-File
    `skill-field-docs.md` aktualisiert (`manualPaths`-Eintrag,
    `summary`-Eintrag, ON_DEMAND-Bedeutung neu beschrieben).
 4. ✅ **Beispiel-Kit `basic`** unter `repos/vance-kits/kits/basic/`
@@ -409,7 +409,7 @@ testet, nicht auf einer Krücke.
    eigenen Manual-Folder, Body listet Manuals als Klartext-
    Speisekarte (nicht über `referenceDocs` — das ON_DEMAND-Listing-
    Feature ist verfügbar, dieses Kit nutzt es bewusst nicht).
-5. ⏳ **Convention-Doc-Ergänzung** in `specification/public/skills.md` —
+5. ⏳ **Convention-Doc-Ergänzung** in `specification/skills.md` —
    Skill-Body-Pattern als „empfohlen für neue Skills" festschreiben,
    Verweis auf `basic` als Reference-Kit. Nicht enforcement, nur
    Konvention.
@@ -470,7 +470,7 @@ Damit ein zukünftiger Wiedereinstieg orientiert ist. Geordnet nach
 
 ### Wenn das Pattern bestätigt
 
-3. **Convention-Doc-Update** `specification/public/skills.md`. Eigener
+3. **Convention-Doc-Update** `specification/skills.md`. Eigener
    Unterabschnitt unter §2 oder §9 zum Body-Stil:
    - Body ≤ ~70 Zeilen Empfehlung.
    - Manuals als Klartext-Speisekarte oder via `loadMode: ON_DEMAND`.
@@ -508,8 +508,8 @@ Damit ein zukünftiger Wiedereinstieg orientiert ist. Geordnet nach
    Zwei Meta-Skills (`recipe-author`, `skill-author`),
    6 Manuals (3 pro Skill). Self-applying: der `skill-author`-
    Skill dokumentiert das Format, das er selbst nutzt. Greift
-   auf Brain-Spec zurück (`specification/public/recipes.md`,
-   `specification/public/skills.md`, `vance-defaults`) — Manuals
+   auf Brain-Spec zurück (`specification/recipes.md`,
+   `specification/skills.md`, `vance-defaults`) — Manuals
    müssen bei Brain-Changes mit-updaten.
 8. ✅ **`writing`-Kit** unter
    `repos/vance-kits/kits/writing/`, `inherits: basic`.

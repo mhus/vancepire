@@ -2,7 +2,7 @@
 
 > Wie der Creator ein Projekt zur Kit-Quelle macht, den Zustand validiert
 > und den Kit exportiert. Konzept und alle Regeln:
-> [`specification/public/kits.md`](../specification/public/kits.md) §4.3/§6.6.
+> [`specification/kits.md`](../specification/kits.md) §4.3/§6.6.
 > Die Tools sind **Creator-exklusiv** — kein anderes Recipe führt sie, die
 > Default-Chats exkludieren die Familie (`_destructive_excludes` in
 > arthur/discuss/eddie), das Manual liegt nur im Creator-Manual-Pfad

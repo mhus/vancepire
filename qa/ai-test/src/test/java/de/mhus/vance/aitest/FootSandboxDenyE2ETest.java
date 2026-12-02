@@ -25,7 +25,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Deterministic (no-LLM) probe for the foot sandbox deny path
- * ({@code specification/public/foot-sandbox.md}): a brain-driven
+ * ({@code specification/foot-sandbox.md}): a brain-driven
  * {@code client_exec_run} / {@code client_file_*} that has no matching allow
  * rule must be DENIED, not run. With the sandbox ON and the foot headless
  * ({@code --no-ui}), an ASK decision auto-denies — so an arbitrary command

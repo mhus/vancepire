@@ -3,7 +3,7 @@
 Status: **gebaut und im Browser verifiziert** (2026-08-23). Entstanden aus der Frage, wie weit
 Vancetope ein Kommunikationswerkzeug ist (siehe §7).
 
-**Die Produkt-Spec ist `specification/public/maximegalon-system.md`**
+**Die Produkt-Spec ist `specification/maximegalon-system.md`**
 — was gilt, steht dort. Dieses Dokument ist die Herleitung: welche Entwürfe verworfen wurden und
 warum, inklusive der Irrwege.
 

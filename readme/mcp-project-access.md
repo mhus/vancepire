@@ -1,9 +1,9 @@
 # MCP Project Access — projektscharfer, reglementierter MCP-Zugang
 
 > Implementations-Doku (2026-10-08) für die projektscharfe MCP-Fläche.
-> Verbindliche Spec: [`specification/public/mcp-project-access.md`](../specification/public/mcp-project-access.md).
+> Verbindliche Spec: [`specification/mcp-project-access.md`](../specification/mcp-project-access.md).
 > Planung + Design-Entscheidungen: `planning/archive/mcp-project-access.md`.
-> Gegenstück (globaler MCP-Server): [`specification/public/mcp-server.md`](../specification/public/mcp-server.md),
+> Gegenstück (globaler MCP-Server): [`specification/mcp-server.md`](../specification/mcp-server.md),
 > Setup-How-to: `mcp-server-setup.md`.
 
 ## 1. Was gebaut ist

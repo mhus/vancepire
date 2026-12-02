@@ -3,7 +3,7 @@
  * subsystem. The runtime side (Spring {@code TaskScheduler}, executor,
  * overlap policy) lives in {@code vancepire-brain/ursascheduler}.
  *
- * <p>See {@code specification/public/scheduler.md}.
+ * <p>See {@code specification/scheduler.md}.
  */
 @NullMarked
 package de.mhus.vance.shared.ursascheduler;

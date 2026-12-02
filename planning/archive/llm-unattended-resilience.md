@@ -2,7 +2,7 @@
 
 > Stand 2026-11-18. Teil A ist umgesetzt, Teil C ist Planung (Entscheidung nach der zweiten Messrunde).
 > Herkunft: Loadtest-Befund B3 (`readme/loadtest/findings.md`), Maßnahme F6 in `planning/archive/scheduler-wakeup.md`.
-> Betroffene Spec: `specification/public/llm-resource-management.md`, `specification/public/scheduler.md` §4.
+> Betroffene Spec: `specification/llm-resource-management.md`, `specification/scheduler.md` §4.
 
 ## 1. Befund
 

@@ -18,7 +18,7 @@ import java.util.TreeMap;
 import org.springframework.stereotype.Service;
 
 /**
- * The tenant admin's view of the resource leases ({@code specification/public/lease-system.md}
+ * The tenant admin's view of the resource leases ({@code specification/lease-system.md}
  * §9). A revoke here is a reap on a person's decision and therefore runs the same
  * {@link LeaseRevocationDispatcher} as the sweeper: freeing only the slot would leave the resource
  * running (§5).

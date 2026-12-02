@@ -11,8 +11,8 @@
 > (siehe §2). Die größeren Migrations + Hooks-Integration sind als
 > separate Iteration eingeplant.
 >
-> Siehe: `specification/public/scheduler.md`, `specification/hooks.md`,
-> `specification/public/trigger-actions.md`, `planning/archive/script-architect-executor-split.md`.
+> Siehe: `specification/scheduler.md`, `specification/hooks.md`,
+> `specification/trigger-actions.md`, `planning/archive/script-architect-executor-split.md`.
 
 ## 1. Audit-Ergebnis
 
@@ -39,7 +39,7 @@
 | 3d | `SessionBootstrapHandler` spawnt session-startup direct | **✅ done** | high (Login-kritisch) |
 | 4 | `TriggerContext.parentSessionId` nullable im Type, aber required vom SpawnActionExecutor (Contract leakt) | **✅ done** (sealed split → `Standalone` / `Sessioned`) | low |
 | 5 | Naming-Asymmetrie Ursa: `UrsaScheduler`/`UrsaEvent` haben Prefix, Action-Layer (generic) nicht | dokumentiert | cosmetic |
-| 6 | Spec-Promotion `specification/public/trigger-actions.md` → `specification/public/trigger-actions.md` (Events sind bereits durch `specification/public/events.md` abgedeckt) | **✅ done** | low |
+| 6 | Spec-Promotion `specification/trigger-actions.md` → `specification/trigger-actions.md` (Events sind bereits durch `specification/events.md` abgedeckt) | **✅ done** | low |
 | 7 | Hooks haben eigenen Dispatcher (`HookDispatcher`) und eigene Action-Surface (`HookType.JS/LLM`) — nicht durch `ActionExecutorRegistry` | **✅ done** (`planning/archive/hook-trigger-unification.md`) | medium |
 
 ### 1.3 Bewusst nicht-migrierbar (Engine-interne Child-Spawns)
@@ -215,7 +215,7 @@ c) **Status quo bleibt** — Runtime-Check ist OK, der Cost-Benefit
 
 **Prio 1 (kann sofort):**
 - Item #6: Spec-Aufräumarbeiten (`specification/ursaevents.md`,
-  `specification/public/trigger-actions.md` aus `planning/` promovieren) —
+  `specification/trigger-actions.md` aus `planning/` promovieren) —
   pure Doku-Arbeit, kein Code-Risk
 
 **Prio 2 (nächste Iteration mit klarem Kopf):**

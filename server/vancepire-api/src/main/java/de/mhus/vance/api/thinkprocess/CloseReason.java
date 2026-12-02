@@ -6,7 +6,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * Reason a think-process reached the terminal {@link ThinkProcessStatus#CLOSED}
  * state. Audit/UI metadata only — drives no lifecycle behaviour.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §3.
+ * <p>See {@code specification/session-lifecycle.md} §3.
  *
  * <ul>
  *   <li>{@link #DONE} — goal reached, task tree finished. Batch-style

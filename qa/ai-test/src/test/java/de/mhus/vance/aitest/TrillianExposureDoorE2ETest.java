@@ -49,7 +49,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * End-to-end of the agents door {@code POST /brain/{tenant}/agents}
- * ({@code specification/public/trillian-exposure.md}): a real HTTP client
+ * ({@code specification/trillian-exposure.md}): a real HTTP client
  * with a real integration token of profile {@code agents}, through the real
  * filter chain, against an exposed colin whose head answers through the
  * scripted model.

@@ -35,7 +35,7 @@ Ein Tool **`process_spawn`**:
   (arthur/coding/discuss/trillian-*).
 - [x] **S4 Kits** — vance-kits (vance-author-manuals, school-essay-script-loop kit.yaml+
   SKILL.md+write.js, essay-pipeline) + qa/kits Spiegel.
-- [x] **S5 Specs** — specification/public/*.md (Referenzen aktualisieren).
+- [x] **S5 Specs** — specification/*.md (Referenzen aktualisieren).
 - [x] **S6 Tests** — ProcessCreateDelegate*Test, ProcessRunTool-Refs, SpawnActionExecutorTest,
   AllSpawnToolsAnnotatedTest, RecipeSkillComposition, School-Essay-Loop-Script-Unit +
   qa-Fixtures; neuer/angepasster Unit-Test für wait=true/false + task-seeds-run.

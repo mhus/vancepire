@@ -81,4 +81,4 @@ Typical request: "in this project, code should run on coding-proxy" →
 - `manual_read('ai-model')` (creator workers only — registering the provider instance an alias points at)
 - `manual_read('settings-tools')` — the read/write rules of setting_set
   and setting_get.
-- Spec: `specification/public/llm-resource-management.md` §Model-Alias-Resolution.
+- Spec: `specification/llm-resource-management.md` §Model-Alias-Resolution.

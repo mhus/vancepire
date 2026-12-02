@@ -216,7 +216,7 @@ Die `cortex_*`-Familie zerfällt in **redundant** (→ raus) und **UI-State**
    sind client-registriert, nicht engine-allowed im klassischen Sinn).
 3. Recipes, die `cortex_*` explizit defern oder listen: prüfen und
    bereinigen.
-4. Spec `specification/public/cortex.md` §7: Liste reduzieren auf die drei
+4. Spec `specification/cortex.md` §7: Liste reduzieren auf die drei
    UI-State-Tools, Begründung für den Wegfall der Write-Tools mit Verweis
    auf diesen Plan.
 
@@ -275,7 +275,7 @@ sonst verliert die Deprecation Funktionalität ohne Mapping-Ziel.
 1. **WS-Frame-Type definieren.** Neue Message-Class `DocumentInvalidate`
    in `vance-api/.../websocket/` mit `@GenerateTypeScript`. Beschreibung im
    `WebSocketEnvelope`-Union ergänzen. Spec-Update in
-   `specification/public/websocket-protokoll.md`.
+   `specification/websocket-protokoll.md`.
 2. **`doc_write` + `doc_append` bauen.** Body-Mutations-Symmetrie zur
    `cortex_*`-Familie herstellen (siehe §3.4.1). Je 30-40 Zeilen plus
    Unit-Test. Feuern `DocumentChangedEvent` automatisch über

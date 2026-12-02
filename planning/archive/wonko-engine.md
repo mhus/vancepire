@@ -11,20 +11,20 @@
 > Antworten einarbeitet und sich merkt, was geklärt ist.
 >
 > Anknüpfung:
-> [`user-interaction.md`](../../specification/public/user-interaction.md)
+> [`user-interaction.md`](../../specification/user-interaction.md)
 > (Item-Types §4, AnswerPayload §6, Antwort-Routing §10.2),
-> [`maximegalon-system.md`](../../specification/public/maximegalon-system.md)
+> [`maximegalon-system.md`](../../specification/maximegalon-system.md)
 > (Thread-Modell, kein Antwort-Tool §8),
-> [`arthur-engine.md`](../../specification/public/arthur-engine.md) (ASK_USER),
-> [`benjy-engine.md`](../../specification/public/benjy-engine.md)
+> [`arthur-engine.md`](../../specification/arthur-engine.md) (ASK_USER),
+> [`benjy-engine.md`](../../specification/benjy-engine.md)
 > (`openQuestions` → `parkOnQuestion` → `reset`, `ask_parent`),
-> [`slartibartfast-engine.md`](../../specification/public/slartibartfast-engine.md)
+> [`slartibartfast-engine.md`](../../specification/slartibartfast-engine.md)
 > (CONFIRMING: N Annahmen in einem APPROVAL — alles-oder-nichts),
-> [`frankie-engine.md`](../../specification/public/frankie-engine.md)
-> (Abgrenzung §1.2), [`work-target.md`](../../specification/public/work-target.md)
+> [`frankie-engine.md`](../../specification/frankie-engine.md)
+> (Abgrenzung §1.2), [`work-target.md`](../../specification/work-target.md)
 > (Code-Zugriff), `app-designer.md`
-> (Design-Gegenstand), [`think-engines.md`](../../specification/public/think-engines.md),
-> [`recipes.md`](../../specification/public/recipes.md).
+> (Design-Gegenstand), [`think-engines.md`](../../specification/think-engines.md),
+> [`recipes.md`](../../specification/recipes.md).
 
 ---
 

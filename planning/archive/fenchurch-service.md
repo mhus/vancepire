@@ -1,7 +1,7 @@
 # Fenchurch — Image-Generation als LightLlm-Pattern-Service
 
 > **Implementiert (2026-06-10). Source of truth ist
-> `specification/public/fenchurch-service.md`.**
+> `specification/fenchurch-service.md`.**
 > Diese Planning-Doc bleibt als historischer Design-Trail erhalten —
 > Vor-Gespräch-Entscheidungen (Worker vs. Tool, Sync vs. Async, Style-
 > Cascade-Cut, Quality-Achse nur über Alias, `kind`-Discriminator
@@ -118,11 +118,11 @@ Bausteine, die wir nutzen oder erweitern:
   `costPerImage`, `maxPromptChars`). Bestehende Einträge brauchen
   kein `kind`-Feld (Default `chat`).
 - **`LightLlmService`**
-  (`specification/public/light-llm-service.md`): Single-Shot LLM-Call-
+  (`specification/light-llm-service.md`): Single-Shot LLM-Call-
   Helper mit Recipe als Config-Profil. Fenchurch ist ein neuer
   Konsument (für Title-Generation via Recipe `image-title`)
   neben Discovery (`how_do_i`), Follow-Up, Fook.
-- **Recipe-System** (`specification/public/recipes.md`): Recipes mit
+- **Recipe-System** (`specification/recipes.md`): Recipes mit
   `internal: true` werden vom Standard-Selektor ignoriert und
   ausschließlich von `LightLlmService` konsumiert. Recipe
   `image-title` ist `internal: true` (gleiches Muster wie
@@ -138,12 +138,12 @@ Bausteine, die wir nutzen oder erweitern:
   Byte-Storage mit `storageId`. Image-Bytes landen dort. **Keine
   Änderungen nötig.**
 - **`PROCESS_PROGRESS`-Side-Channel**
-  (`specification/public/user-progress-channel.md`): drei Varianten
+  (`specification/user-progress-channel.md`): drei Varianten
   `metrics` / `plan` / `status`, flüchtig (nicht in
   Conversation-History). Fenchurch nutzt `status`-Variante für
   Heartbeats während Provider-Call. **Keine Änderungen am Channel.**
 - **`SettingService`** + Scope-Cascade
-  (`specification/public/settings-system.md`): bestehend, wird genutzt
+  (`specification/settings-system.md`): bestehend, wird genutzt
   für `ai.fenchurch.style_prefix`-Layer und alle anderen
   Fenchurch-Settings. Cross-Scope-Read (Session+Project+User+Tenant)
   ist Standard-Funktion.
@@ -595,7 +595,7 @@ Eine PR pro Schritt, jeweils mit Unit-Tests.
 
 ### Phase 5 — Spec + E2E
 
-16. **`specification/public/fenchurch-service.md`** — vollständige Spec.
+16. **`specification/fenchurch-service.md`** — vollständige Spec.
 17. **`qa/ai-test/FenchurchImageGenTest`** — echter Provider-Call (opt-in), Mock-Provider-Variante als Standard-Test in `vance-brain`.
 18. Diese Planning-Doc auf "implementiert, source-of-truth = spec" umstellen.
 

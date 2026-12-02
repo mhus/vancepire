@@ -14,7 +14,7 @@ import { useI18n } from 'vue-i18n';
  *
  * Opened from the session list menu; works on any session (not just the
  * one currently open in a chat tab). See
- * {@code specification/public/session-crop.md}.
+ * {@code specification/session-crop.md}.
  */
 const props = defineProps<{
   modelValue: boolean;

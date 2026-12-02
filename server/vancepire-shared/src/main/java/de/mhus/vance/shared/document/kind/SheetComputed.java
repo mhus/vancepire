@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * cells that actually compute (formulas) carry a {@link Value}; plain
  * literals are read straight from {@code data} by the client.
  *
- * <p>Spec: {@code specification/public/doc-kind-sheet.md} §6 (v2).
+ * <p>Spec: {@code specification/doc-kind-sheet.md} §6 (v2).
  */
 public record SheetComputed(@Nullable String computedAt, List<Value> values) {
 

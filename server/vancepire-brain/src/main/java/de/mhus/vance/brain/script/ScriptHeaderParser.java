@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Parses the first JSDoc-block header of a script source into a
  * {@link ScriptHeader}. Implements the rules from
- * {@code specification/public/script-engine.md} §3.5:
+ * {@code specification/script-engine.md} §3.5:
  *
  * <ul>
  *   <li>First {@code /** … *​/}-block above the first executable

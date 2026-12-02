@@ -38,7 +38,7 @@ import org.springframework.stereotype.Component;
  * to be is a document, editable by hand, gone only when deleted.
  *
  * <p>Nature-A's remaining promises from
- * {@code specification/public/trillian-engine.md} §13 — reflexion after
+ * {@code specification/trillian-engine.md} §13 — reflexion after
  * task completion, personality as a typed schema, mode switching, token
  * budgets — are not here yet. They overlay onto the same hooks and,
  * notably, onto the same document: a Nature that reflects needs

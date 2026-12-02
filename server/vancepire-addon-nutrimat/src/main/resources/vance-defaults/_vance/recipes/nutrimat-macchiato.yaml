@@ -12,7 +12,7 @@
 #                 tool-less round; the cheap workerModel executes it and
 #                 its answer is the reply.
 # A missing workerModel / answerModel leaves that role on `model`. See
-# specification/public/nutrimat-engine.md.
+# specification/nutrimat-engine.md.
 title: "Nutrimat macchiato — a cheap worker, a strong answer"
 listed: true
 surface: expert
@@ -28,7 +28,7 @@ engine: nutrimat-macchiato
 # Chat look for sessions on this recipe: warm red transcript with the
 # exclamation-mark frieze (_vance/chat-themes/nutrimat.css) — the shared
 # "this is an experiment" signal. Pure UI metadata, never read by spawn
-# or engine logic. See specification/public/chat-themes.md.
+# or engine logic. See specification/chat-themes.md.
 webTheme: nutrimat
 params:
   # Primary — the role a missing workerModel / answerModel falls back to.

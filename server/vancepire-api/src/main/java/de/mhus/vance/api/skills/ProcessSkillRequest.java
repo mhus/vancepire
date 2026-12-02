@@ -62,7 +62,7 @@ public class ProcessSkillRequest {
      * any other skill gets it injected as a plain user message. Clients
      * must therefore send it here and <b>not</b> additionally as a chat
      * message — otherwise a declaring skill would receive it twice. See
-     * {@code specification/public/skills.md} §6.
+     * {@code specification/skills.md} §6.
      */
     private @Nullable String args;
 }

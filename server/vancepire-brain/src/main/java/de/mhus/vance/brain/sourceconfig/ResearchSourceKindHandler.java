@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 /**
  * {@link KindHandler} for the {@code vance-research-source} kind — one search
  * source of the Zarniwoop dispatcher ({@code _vance/config/research/<id>.yaml},
- * spec {@code specification/public/zarniwoop-service.md} §8).
+ * spec {@code specification/zarniwoop-service.md} §8).
  *
  * <p><b>Kind and location are independent</b>, same rule as the scheduler: a
  * document carrying this kind is a source definition wherever it lives and

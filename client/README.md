@@ -2,7 +2,7 @@
 
 TypeScript / Vue 3 / Vite / Tailwind / DaisyUI client for the Vancepire Brain.
 
-Spec: [`specification/public/web-ui.md`](../../../specification/web-ui.md) in the workbench root.
+Spec: [`specification/web-ui.md`](../../../specification/web-ui.md) in the workbench root.
 
 ## Layout
 

@@ -1,9 +1,9 @@
 # Empty-Response-Detection — Implementierung
 
 > Gebaut 2026-09-14. Specs:
-> [`specification/public/server-tools.md` §13.2](../specification/public/server-tools.md),
-> [`specification/public/megadodo-system.md` §3.2](../specification/public/megadodo-system.md),
-> `specification/public/fook-service.md` §8.1.
+> [`specification/server-tools.md` §13.2](../specification/server-tools.md),
+> [`specification/megadodo-system.md` §3.2](../specification/megadodo-system.md),
+> `specification/fook-service.md` §8.1.
 > Design und Entscheidungen: `planning/archive/empty-response-detection.md`.
 > Wire-Evidence-Strecke ergänzt 2026-10-06 (s. eigener Abschnitt).
 
@@ -60,7 +60,7 @@ EmptyResponseDiagnosticService          drainRecent(modelLabel) hängt das
 | `vance-brain/.../ai/openai/ToolCallContentHttpClientBuilder.java` | optionale `evidenceRecording(EvidenceSpec)`-Leg; `build()` wickelt den Recorder außen um den Content-Stripper
 | `vance-brain/.../ai/EmptyResponseDiagnosticService.java` | Erweiterung: `drainRecent` pro Report; Transcript geht ins Fook-Ticket (Phantom-Fall) **und** als WARN ins Brain-Log (auch Blank-Fall, der kein Ticket filed) |
 
-Daneben meldet jede Schicht, die eine leere Antwort ersetzt, diese an die `DiscardedResponseSink` (`AiChatOptions.discardedResponseSink`). Das ist keine Diagnose, sondern Zählung: der Fortschritts-Zähler nimmt die verworfenen Tokens auf ([user-progress-channel](../specification/public/user-progress-channel.md)); das Usage-Ledger bucht ohnehin jeden Versuch.
+Daneben meldet jede Schicht, die eine leere Antwort ersetzt, diese an die `DiscardedResponseSink` (`AiChatOptions.discardedResponseSink`). Das ist keine Diagnose, sondern Zählung: der Fortschritts-Zähler nimmt die verworfenen Tokens auf ([user-progress-channel](../specification/user-progress-channel.md)); das Usage-Ledger bucht ohnehin jeden Versuch.
 
 ## Kandidaten-Diff (der Kern)
 

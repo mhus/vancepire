@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * include a {@code markdownLink} field in their result so the LLM
  * can embed the link without a second tool round-trip.
  *
- * <p>Spec: specification/public/inline-and-embedded-content.md §3.1 + §10.1.
+ * <p>Spec: specification/inline-and-embedded-content.md §3.1 + §10.1.
  */
 @Component
 public class DocumentLinkBuilder {

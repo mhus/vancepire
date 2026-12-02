@@ -1,7 +1,7 @@
 # Nutrimat loop-lab experiment: nature `salitos` — the stop is a decision
 # the loop makes itself: at every stop the model answers a JSON
 # {done, reason, answer}. Endless by design. See
-# specification/public/nutrimat-engine.md.
+# specification/nutrimat-engine.md.
 title: "Nutrimat salitos — the loop decides when it is done"
 listed: true
 surface: expert
@@ -20,7 +20,7 @@ engine: nutrimat-salitos
 # "this is an experiment" signal. Applies when this recipe runs as the
 # session chat; worker echoes in other sessions inherit that session's
 # theme. Pure UI metadata, never read by spawn or engine logic. See
-# specification/public/chat-themes.md.
+# specification/chat-themes.md.
 webTheme: nutrimat
 params:
   # Primary on the analyze tier. The comma form is an alias-resolution

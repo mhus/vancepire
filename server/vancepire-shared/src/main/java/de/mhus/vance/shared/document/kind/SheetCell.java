@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  * a border, additive to column/row borders). All sparse — only
  * non-default values are stored.
  *
- * <p>Spec: {@code specification/public/doc-kind-sheet.md} §2.1.
+ * <p>Spec: {@code specification/doc-kind-sheet.md} §2.1.
  */
 public record SheetCell(
         String field,

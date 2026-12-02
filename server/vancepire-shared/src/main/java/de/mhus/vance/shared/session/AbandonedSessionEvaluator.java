@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
  * Predicate service: is this session a candidate for hard-close on
  * suspend-sweep, instead of going through the archive? Three
  * conditions must all hold (see
- * {@code specification/public/session-lifecycle.md} §9.1):
+ * {@code specification/session-lifecycle.md} §9.1):
  *
  * <ol>
  *   <li>No complete Q&amp;A pair — message counts show fewer than

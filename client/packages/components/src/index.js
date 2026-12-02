@@ -1,7 +1,7 @@
 // Vance UI primitives — the V* family. The only workspace package
 // allowed to use DaisyUI utility classes (btn, input, alert, card,
 // dialog, ...) directly. Editors and addons compose their views from
-// these components. See specification/public/web-ui.md §7.3.
+// these components. See specification/web-ui.md §7.3.
 export { default as VAlert } from './VAlert.vue';
 export { default as VBackButton } from './VBackButton.vue';
 export { default as VButton } from './VButton.vue';

@@ -10,7 +10,7 @@
  * silently tolerated, see the coverage probe in {@link
  * de.mhus.vance.shared.project.maintenance.ProjectMaintenanceService}.
  *
- * <p>Spec: {@code specification/public/project-maintenance.md}.
+ * <p>Spec: {@code specification/project-maintenance.md}.
  */
 @NullMarked
 package de.mhus.vance.shared.project.maintenance;

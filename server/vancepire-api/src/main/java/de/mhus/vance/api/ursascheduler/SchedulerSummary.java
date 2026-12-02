@@ -41,7 +41,7 @@ public class SchedulerSummary {
 
     private SchedulerSource source;
 
-    /** Default {@link LockMode#FULL} — see {@code specification/public/scheduler.md} §10b. */
+    /** Default {@link LockMode#FULL} — see {@code specification/scheduler.md} §10b. */
     private @Nullable LockMode lockMode;
     /** The scheduler's tags; a scheduler made from a catalog trigger carries {@code catalog} and the trigger's {@code <service>/<trigger>}. */
     private @Nullable List<String> tags;

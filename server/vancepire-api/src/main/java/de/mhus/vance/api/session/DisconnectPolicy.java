@@ -8,7 +8,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * from the resolved bootstrap-recipe's {@code profiles.{profile}.session}
  * block.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §5 + §8.
+ * <p>See {@code specification/session-lifecycle.md} §5 + §8.
  *
  * <ul>
  *   <li>{@link #SUSPEND} — session → {@code SUSPENDED}, all engines

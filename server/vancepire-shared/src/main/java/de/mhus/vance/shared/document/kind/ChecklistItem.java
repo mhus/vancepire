@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  * (preserves custom single-char status markers like {@code [Z]}) and
  * any tag injected as a trailing {@code #prio:*} marker.
  *
- * <p>Spec: {@code specification/public/doc-kind-checklist.md} §2.
+ * <p>Spec: {@code specification/doc-kind-checklist.md} §2.
  */
 public record ChecklistItem(
         String text, ChecklistStatus status, @Nullable ChecklistPriority priority, Map<String, Object> extra) {

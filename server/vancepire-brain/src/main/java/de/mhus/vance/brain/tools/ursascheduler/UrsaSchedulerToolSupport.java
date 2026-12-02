@@ -99,7 +99,7 @@ class UrsaSchedulerToolSupport {
      * Refuse the call when an existing scheduler with this name (in the
      * cascade) is locked against LLM mutation. Called by every mutating
      * tool ({@code create}/{@code update}/{@code delete}) before any
-     * write. See {@code specification/public/scheduler.md} §10b.
+     * write. See {@code specification/scheduler.md} §10b.
      *
      * <p>The check intentionally operates on the cascade-resolved
      * scheduler, not on a project-local row, so the LLM cannot bypass a

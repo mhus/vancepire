@@ -27,7 +27,7 @@ import org.springframework.stereotype.Service;
  * <p>Stays out of the way of working calls — invoked only on
  * {@link ToolInvocationContext}-bearing failures.
  *
- * <p>See {@code specification/public/agrajag-engine.md} §4.
+ * <p>See {@code specification/agrajag-engine.md} §4.
  */
 @Service
 @RequiredArgsConstructor

@@ -3,7 +3,7 @@
  * subsystem. The REST endpoint and runtime auth/spawn logic lives in
  * {@code vancepire-brain/events}.
  *
- * <p>See {@code specification/public/events.md}.
+ * <p>See {@code specification/events.md}.
  */
 @NullMarked
 package de.mhus.vance.shared.ursaevents;

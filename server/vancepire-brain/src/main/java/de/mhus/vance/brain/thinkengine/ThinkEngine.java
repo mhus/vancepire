@@ -20,8 +20,8 @@ import org.slf4j.LoggerFactory;
  * fields.
  *
  * <p>Lifecycle semantics and the full status set are documented in
- * {@code specification/public/arthur-engine.md §2} and
- * {@code specification/public/think-engines.md §3}.
+ * {@code specification/arthur-engine.md §2} and
+ * {@code specification/think-engines.md §3}.
  */
 public interface ThinkEngine {
 
@@ -65,8 +65,8 @@ public interface ThinkEngine {
      * {@code requiresEngineRoles} gate (e.g. the health-writer tools
      * exposed only to Agrajag).
      *
-     * <p>See {@code specification/public/think-engines.md} §7b and
-     * {@code specification/public/agrajag-engine.md} §8.
+     * <p>See {@code specification/think-engines.md} §7b and
+     * {@code specification/agrajag-engine.md} §8.
      */
     default Set<String> roles() {
         return Set.of();
@@ -124,7 +124,7 @@ public interface ThinkEngine {
      * <p>Default empty: no pool. The worker engines return
      * {@link de.mhus.vance.toolpack.ToolLabels#WORKER} — a tool author
      * releases a tool for workers once, by label, instead of every engine
-     * naming it. See {@code specification/public/server-tools.md} §15.
+     * naming it. See {@code specification/server-tools.md} §15.
      */
     default Set<String> toolPoolLabels() {
         return Set.of();

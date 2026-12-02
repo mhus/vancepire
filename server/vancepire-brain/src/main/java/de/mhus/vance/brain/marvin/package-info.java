@@ -4,7 +4,7 @@
  * synchronous PLAN / AGGREGATE LLM-calls and asynchronous WORKER /
  * USER_INPUT external wait-points.
  *
- * <p>See {@code specification/public/marvin-engine.md} for the full subsystem
+ * <p>See {@code specification/marvin-engine.md} for the full subsystem
  * spec; tree storage and traversal helpers live in
  * {@code de.mhus.vance.shared.marvin}.
  */

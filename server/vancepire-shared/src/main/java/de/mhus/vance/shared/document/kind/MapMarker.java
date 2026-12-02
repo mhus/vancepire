@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * That keeps the LLM-emitted YAML compact and matches how the model
  * naturally writes "marker with coords".
  *
- * <p>Spec: {@code specification/public/doc-kind-map.md} §2.1.
+ * <p>Spec: {@code specification/doc-kind-map.md} §2.1.
  */
 public record MapMarker(
         String name,

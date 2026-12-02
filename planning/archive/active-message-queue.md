@@ -3,10 +3,10 @@
 > Status: **implementiert** — Phasen 1–3 am 2026-10-04 gebaut und getestet
 > (Details, Abweichungen und offene Punkte in §9). Feature-Beschreibung:
 > `readme/active-message-queue.md`. Die Produkt-Wahrheit landet weiterhin
-> in: `specification/public/think-engines.md` §3 (steer-Kontrakt),
-> `specification/public/arthur-engine.md` §2.4 + §3.8/§3.9 (Aufnahme-Kadenz),
-> `specification/public/websocket-protokoll.md` + `live-ws.md` (Ack- und
-> Event-Vertrag), `specification/public/web-ui.md` (Composer-Zustände) —
+> in: `specification/think-engines.md` §3 (steer-Kontrakt),
+> `specification/arthur-engine.md` §2.4 + §3.8/§3.9 (Aufnahme-Kadenz),
+> `specification/websocket-protokoll.md` + `live-ws.md` (Ack- und
+> Event-Vertrag), `specification/web-ui.md` (Composer-Zustände) —
 > **diese Spec-Edits stehen noch aus** (§9). Dieses Dokument bleibt Design-
 > Plan und Design-Historie (warum, verworfene Wege, Phasen).
 >

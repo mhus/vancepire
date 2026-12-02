@@ -8,7 +8,7 @@ import type {
 
 /**
  * Read + admin-trigger events for one project. Mirrors {@link useSchedulers}
- * for the events subsystem — see {@code specification/public/events.md}.
+ * for the events subsystem — see {@code specification/events.md}.
  *
  * <p>The admin-trigger path here is intentionally separate from the
  * public {@code /brain/{tenant}/event/{project}/{event}} REST endpoint:

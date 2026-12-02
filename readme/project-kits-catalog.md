@@ -40,7 +40,7 @@ kits:
 
 Der `name` ist der Lookup-Key (frei wählbarer String, `/` erlaubt).
 `source` ist ein `KitInheritDto` — dieselbe Form wie beim
-`kit install`-Pfad ([`specification/public/kits.md`](../specification/public/kits.md) §6.1).
+`kit install`-Pfad ([`specification/kits.md`](../specification/kits.md) §6.1).
 
 ## 3. Source-Repo-Konvention
 

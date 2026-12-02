@@ -38,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
  *       to the terminal so the user knows where they ended up.</li>
  * </ol>
  *
- * <p>Spec: {@code specification/public/eddie-engine.md} §8.5,
+ * <p>Spec: {@code specification/eddie-engine.md} §8.5,
  * {@code specification/engine-message-routing.md} §4.1.2.
  */
 @Component

@@ -3,7 +3,7 @@
 > Gebaut 2026-10-03/04 als Addon `vance-addon-brain-nutrimat`. Design-Plan
 > und -Historie: `planning/archive/nutrimat-engine.md` (dort stehen die
 > Entscheidungen mit Begründungen — diese Datei beschreibt, *wie* es gebaut
-> ist). Produkt-Spec: `specification/public/nutrimat-engine.md`.
+> ist). Produkt-Spec: `specification/nutrimat-engine.md`.
 
 Nutrimat ist die experimentelle Think Engine zum Vergleich von Loop-Typen.
 Die Turn-Schale steckt in `AbstractNutrimat`, die Loop-Typen in
@@ -173,5 +173,5 @@ für Loop-Experiment-Recipes.
 4. Testklasse + eine Subklasse `Nutrimat<Name>Benchmark` in der
    Vergleichs-Lane.
 
-Details und Verträge: `specification/public/nutrimat-engine.md` (§3
+Details und Verträge: `specification/nutrimat-engine.md` (§3
 Außenvertrag, §4 Loop-Taxonomie).

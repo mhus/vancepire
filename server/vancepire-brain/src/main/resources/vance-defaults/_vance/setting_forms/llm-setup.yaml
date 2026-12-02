@@ -13,7 +13,7 @@ fields:
   # ─── Aliases — referenced by recipes as `default:<key>` ────────────
   # AiModelResolver looks each `default:<key>` up via this setting first;
   # only when an alias is unset does it fall back to the default-pair below.
-  # See CLAUDE.md "Model-Aliase" and specification/public/llm-resource-management.md §3a.
+  # See CLAUDE.md "Model-Aliase" and specification/llm-resource-management.md §3a.
 
   - name: aliasAnalyze
     type: select
@@ -81,7 +81,7 @@ fields:
       key: "ai.alias.default.code"
 
   # ─── Fill-In-the-Middle alias (Follow-Up Edit-Mode) ───────────
-  # See specification/public/follow-up.md §5. Unset = chat path
+  # See specification/follow-up.md §5. Unset = chat path
   # (default); set = completion-trained model fills the cursor hole.
   # The picker only lists models with a `fimTemplate` — a chat model
   # here would fail closed at call time.
@@ -100,7 +100,7 @@ fields:
       key: "ai.alias.default.fim"
 
   # ─── Image-generation aliases (Fenchurch) ──────────────────────────
-  # See specification/public/fenchurch-service.md. The choices come from a
+  # See specification/fenchurch-service.md. The choices come from a
   # separate ai-models.yaml view that only lists `kind: image` entries,
   # so the picker doesn't mix chat models in.
 

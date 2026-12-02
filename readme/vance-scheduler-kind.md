@@ -1,7 +1,7 @@
 # Scheduler-Dokument-Kind `vance-scheduler` — Implementierung
 
-> Gebaut 2026-09-17. Spec: [`specification/public/scheduler.md`](../specification/public/scheduler.md) §2a
-> (Kind-Abschnitt neu). Familien-Kontext: [`workflows.md`](../specification/public/workflows.md) §2.5.
+> Gebaut 2026-09-17. Spec: [`specification/scheduler.md`](../specification/scheduler.md) §2a
+> (Kind-Abschnitt neu). Familien-Kontext: [`workflows.md`](../specification/workflows.md) §2.5.
 
 Scheduler-Definitionen sind jetzt **typisierte Dokumente**: sie tragen den
 Document-Kind `vance-scheduler` im reservierten `$meta`-Header — zweites
@@ -95,6 +95,6 @@ Workflow-Flow-View.
 
 ## Verwandt
 
-- [`specification/public/scheduler.md`](../specification/public/scheduler.md) — Produkt-Referenz
-- [`specification/public/workflows.md`](../specification/public/workflows.md) §2.5 — das Vorbild des Kind-Abschnitts
+- [`specification/scheduler.md`](../specification/scheduler.md) — Produkt-Referenz
+- [`specification/workflows.md`](../specification/workflows.md) §2.5 — das Vorbild des Kind-Abschnitts
 - `readme/addon-development.md` — wie Addons eigene Kinds beitragen

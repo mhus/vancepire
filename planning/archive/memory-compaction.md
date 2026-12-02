@@ -217,7 +217,7 @@ TodoList sitzt. Folge: Summary-Wechsel bricht den Cache. Das ist
 hinnehmbar — Compaction passiert nicht jeden Turn; pro Compaction ein
 Cache-Reset ist OK. Falls das später relevant wird, kann der Replay-
 Block auf eine eigene `VanceSystemMessage.dynamic(...)` umgezogen werden
-(Anthropic-Cache-Cut wandert davor — siehe `specification/public/
+(Anthropic-Cache-Cut wandert davor — siehe `specification/
 prompt-caching.md`).
 
 ### Tests
@@ -504,8 +504,8 @@ Step 3a  Trillian-Compaction-Anschluss — composeBlock + compactIfNeeded
 
 Step 4   Strecke 3 (Worker-Spawn-Kontext) — separat, weil sie ein
          neues Recipe-Param (worker.inheritParentContext) braucht und
-         spec-relevant ist (specification/public/frankie-engine.md +
-         specification/public/trillian-engine.md anfassen).
+         spec-relevant ist (specification/frankie-engine.md +
+         specification/trillian-engine.md anfassen).
 
 Step 5   Strecke 4b (Pinned-Audit) — Auto-Pin original task + Prak-
          Trigger verifizieren. /pin-Commands optional / Folge-planning.
@@ -565,17 +565,17 @@ Jeder Schritt ein PR, eigener AI-Test, eigener Spec-Eintrag (siehe
 Dieses Planning landet sich selbst als `planning/archive/memory-compaction.md`.
 Nach Umsetzung pro Schritt:
 
-- **Step 1 (Replay)**: neue Spec-Datei `specification/public/memory-compaction.md`
+- **Step 1 (Replay)**: neue Spec-Datei `specification/memory-compaction.md`
   mit den drei Replay-Regeln (Variante A, Position im Memory-Block,
   Hierarchie via supersede). Verlinkt aus `specification/frankie-
   engine.md` und `CLAUDE.md`.
-- **Step 2 (Elision)**: ergänzt `specification/public/memory-compaction.md`
+- **Step 2 (Elision)**: ergänzt `specification/memory-compaction.md`
   um Tool-Result-Elision-Sektion + Defaults in `PrakProperties`.
 - **Step 3 (Worker-Spawn)**: ergänzt sowohl
-  `specification/public/frankie-engine.md` (Default-Verhalten) als auch
-  `specification/public/trillian-engine.md` (Cross-Project-Sonderfall) und
-  `specification/public/recipes.md` (neuer Recipe-Param).
-- **Step 4 (Pinned)**: ergänzt `specification/public/memory-compaction.md`
+  `specification/frankie-engine.md` (Default-Verhalten) als auch
+  `specification/trillian-engine.md` (Cross-Project-Sonderfall) und
+  `specification/recipes.md` (neuer Recipe-Param).
+- **Step 4 (Pinned)**: ergänzt `specification/memory-compaction.md`
   um Auto-Pin-Regel + Tag-Konvention; ggf. eigene
   `specification/message-pinning.md` wenn /pin-Commands dazukommen.
 

@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
  * single-char marker in the Markdown form (`- [<char>] text`) and to
  * a stable enum-name in JSON/YAML form.
  *
- * <p>Spec: {@code specification/public/doc-kind-checklist.md} §2.2 (status
+ * <p>Spec: {@code specification/doc-kind-checklist.md} §2.2 (status
  * char mapping table).
  */
 public enum ChecklistStatus {

@@ -138,7 +138,7 @@ public class ProcessSteerTool implements Tool {
         // (Arthur) must explicitly call process_resume first if it
         // wants the worker to act on the new content. Steering a
         // CLOSED target is meaningless. See
-        // specification/public/session-lifecycle.md §11.2.
+        // specification/session-lifecycle.md §11.2.
         ThinkProcessStatus targetStatus = target.getStatus();
         if (targetStatus == ThinkProcessStatus.CLOSED) {
             throw new ToolException(

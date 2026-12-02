@@ -1,7 +1,7 @@
 # LLM-Verbrauch an einer Naht erfassen statt an jeder Aufrufstelle
 
 Status: **gebaut** (2026-08-23), `./wb build` grün, IT-Lane grün.
-Produkt-Wahrheit: `specification/public/llm-resource-management.md` §9.
+Produkt-Wahrheit: `specification/llm-resource-management.md` §9.
 
 **Zwei Stellen, an denen der Code den Entwurf widerlegt hat** — beide unten im Text korrigiert:
 

@@ -34,7 +34,7 @@ adressierbar:
 - **Cortex bricht beim Chat-Fehler:** Die WS-Verbindung ist chat-getrieben.
   Stirbt die Session, stirbt auch jede Live-Funktion im Tab.
 - **`documents.html` hat keine WS:** Document-Tabs laden nur als REST-Snapshot
-  (`specification/public/web-ui.md` §3-§4); Server-seitige Änderungen sind unsichtbar.
+  (`specification/web-ui.md` §3-§4); Server-seitige Änderungen sind unsichtbar.
 - **AI-Co-Editing nur chat-bound:** Die heutigen Client-Tools (`cortex_edit`,
   `cortex_append`, `cortex_write` in
   `repos/vance/client/packages/vance-face/src/cortex/clientToolService.ts:192`)
@@ -211,13 +211,13 @@ User-bound Inbox-/Notification-Push. Sessionübergreifend — wenn ein Process
 in einer fremden Session eine NOTIFY auslöst, kommt sie auch in einem
 `documents.html`-Tab ohne aktive Chat-Session an.
 
-Bedient die Use-Cases aus `specification/public/user-notification-channel.md`
+Bedient die Use-Cases aus `specification/user-notification-channel.md`
 (Aufmerksamkeits-Channel) — heute session-bound am Chat-WS, neu auf
 Connection-/User-Ebene.
 
 ### 6.4 `progress`
 
-`PROCESS_PROGRESS`-Side-Channel (`specification/public/user-progress-channel.md`):
+`PROCESS_PROGRESS`-Side-Channel (`specification/user-progress-channel.md`):
 flüchtige Status/Metric/Plan-Updates für sichtbare Engine-Aktivität. Bleibt
 session-bound (Progress *gehört* zu einem Think-Process in einer Session),
 fließt aber wie Chat über den Tunnel zum Face-Pod, falls Home-Pod ≠ Face-Pod.
@@ -340,7 +340,7 @@ Releaseable Schritte, jeder eigenständig deploybar:
 ### Schritt 0 — Vorbereitung
 - `WebSocketConfig` so umbauen, dass `VanceBrainProperties.path` durch
   mehrere konfigurierbare Pfade ersetzt wird (für Phase-Übergang).
-- Doku in `CLAUDE.md` und `specification/public/web-ui.md` als Kommentar markieren,
+- Doku in `CLAUDE.md` und `specification/web-ui.md` als Kommentar markieren,
   dass eine Architekturänderung in Arbeit ist.
 
 ### Schritt 1 — Rename Legacy
@@ -378,7 +378,7 @@ Releaseable Schritte, jeder eigenständig deploybar:
 Der React-Native-Mobile-Client `@vance/vance-fingers` wird **nicht** auf
 `/ws/live` umgestellt. Er ist ohnehin mittelfristig durch
 `@vance/facelift-bridge` abgelöst (siehe `CLAUDE.md` „Client-Workspace" und
-`specification/public/vance-facelift.md`).
+`specification/vance-facelift.md`).
 
 Vorgehen:
 - Repository-/Package-Status auf „archiviert" setzen (README-Hinweis, ggf.
@@ -403,7 +403,7 @@ Vorgehen:
 Die finale Spec entsteht **erst jetzt**, basierend auf dem, was tatsächlich
 gebaut und im Betrieb beobachtet wurde — nicht vorher als Vorhersage. Dieses
 Planungsdokument bleibt als Pfad-Dokumentation erhalten, die Spec
-(`specification/public/live-ws.md` o.ä.) wird unabhängig davon neu geschrieben und
+(`specification/live-ws.md` o.ä.) wird unabhängig davon neu geschrieben und
 referenziert nur das End-Verhalten, keine Migrationsschritte mehr.
 
 ## 11. Nicht im Scope (Folge-Refactors)
@@ -467,14 +467,14 @@ Vor Spec-Finalisierung zu klären:
 
 ## 13. Referenzen
 
-- `specification/public/web-ui.md` — heutige Web-UI-Connection-Layer-Konventionen
-- `specification/public/cortex.md` — Cortex Client-Tool-Protokoll, Soft-Lock
+- `specification/web-ui.md` — heutige Web-UI-Connection-Layer-Konventionen
+- `specification/cortex.md` — Cortex Client-Tool-Protokoll, Soft-Lock
 - `specification/document-change-events.md` — `DocumentChangeRouter`,
   `/internal/document/changed`
-- `specification/public/user-notification-channel.md` — NOTIFY-Side-Channel
-- `specification/public/user-progress-channel.md` — PROCESS_PROGRESS-Side-Channel
-- `specification/public/websocket-protokoll.md` — bestehendes Chat-WS-Frame-Format
-- `specification/public/architektur-scopes-clients.md` — Scope-/Session-/Client-Modell
+- `specification/user-notification-channel.md` — NOTIFY-Side-Channel
+- `specification/user-progress-channel.md` — PROCESS_PROGRESS-Side-Channel
+- `specification/websocket-protokoll.md` — bestehendes Chat-WS-Frame-Format
+- `specification/architektur-scopes-clients.md` — Scope-/Session-/Client-Modell
 - Code: `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/ws/`
   (`WebSocketConfig.java`, `VanceWebSocketHandler.java`,
   `VanceBrainProperties.java`)

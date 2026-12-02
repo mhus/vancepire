@@ -48,7 +48,7 @@ Die Capability-Schicht für Caching steht. Nicht anfassen:
   ist. Bewusste Entscheidung, kein Hack.
 - `AnthropicRequestMapper.applyCacheMarkers()` setzt `cache_control` auf
   System- und Tool-Blocks gemäß `CacheBoundary`. Layout-Konvention aus
-  `specification/public/prompt-caching.md` §5.
+  `specification/prompt-caching.md` §5.
 - `EngineChatFactory.applyDefaults()` zieht zwei Konfigurations-Quellen
   auf die Options:
   - Recipe-Param `disableCache: true` → `CacheBoundary.NONE`

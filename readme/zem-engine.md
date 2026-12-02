@@ -1,6 +1,6 @@
 # Zem — Entscheidungsmodelle (System One)
 
-> Implementiert nach [specification/public/zem-engine.md](../specification/public/zem-engine.md)
+> Implementiert nach [specification/zem-engine.md](../specification/zem-engine.md)
 > (Spec) und planning/archive/zem-engine.md
 > (Plan, Live-Messungen Z0, Abweichungen pro Phase). How-to für Agenten:
 > gebündeltes Manual `_vance/manuals/zem.md` (`manual_read('zem')`).

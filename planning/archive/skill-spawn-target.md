@@ -2,7 +2,7 @@
 
 > **Status:** Implementiert (2026-08-10), `./wb build` grün. Phasen A–D umgesetzt.
 > **Betrifft:** ausschließlich `vance-brain/.../skill/` (`SkillRun`, `SkillSpawnRunner`, `SkillSpawnException`, `ResolvedSkill`, `SkillLoader`, `SkillSteerProcessor`) — die Prozess-Schicht blieb unberührt.
-> **Doku:** `specification/public/skills.md` §2c (+ Feld-Tabelle §2, Achsen-Hinweis §2a), Manual `_vance/manuals/skill-authoring.md`.
+> **Doku:** `specification/skills.md` §2c (+ Feld-Tabelle §2, Achsen-Hinweis §2a), Manual `_vance/manuals/skill-authoring.md`.
 > **Vorgänger:** `planning/archive/skill-arguments-and-shot-prompt.md` (`lifecycle: shot` + `arguments:`), `planning/archive/frankie-post-completion-hook.md` (derselbe Spawn-Pfad, andere Auslösung).
 
 ---
@@ -176,7 +176,7 @@ Validierung im `SkillLoader`:
 | **A** | `run:`-Block im Schema: `ResolvedSkill.Run`, `SkillLoader.parseRun` + Validierungen aus §3 | brain |
 | **B** | Spawn-Zweig in `SkillSteerProcessor.activate` nach §2.3: `TriggerAction.Recipe` bauen (recipe / processName aus Skill+Zähler / goal / inheritContextLevel, **kein** `initialMessage`) → `actionRegistry.execute` → Child-Id aus dem Output → `laneScheduler.submit(childId, …)` mit dem regulären `activate`; Loop-Guard §2.7 | brain |
 | **C** | Tests: Loader-Parse + Validierungen, Steer-Processor (spawnt statt zu injizieren; Parent bleibt skill-frei; Child trägt Skill **und** `args`), `allowedSkills`-Verweigerung am Child; E2E `SkillSpawnTargetE2ETest` (`@Tag("it")`, `ScriptedAiProvider`) über die ganze Kette Skill-Document → Cascade → Spawn → Child-Lane → Turn | brain, qa |
-| **D** | Doku: `specification/public/skills.md` §2c + Lifecycle-Tabelle §2a, Manual `_vance/manuals/skill-authoring.md` | docs |
+| **D** | Doku: `specification/skills.md` §2c + Lifecycle-Tabelle §2a, Manual `_vance/manuals/skill-authoring.md` | docs |
 
 Kein Modul außer `brain/skill/` (plus Tests und Doku) wird angefasst — `vance-api`, `SpawnActionExecutor` und die übrigen Spawn-Call-Sites bleiben unberührt.
 

@@ -9,7 +9,7 @@
 // editor refuses to round-trip a markdown body whose items carry
 // extra fields (see `parseListMarkdown` notes).
 //
-// See `specification/public/doc-kind-items.md` for the schema.
+// See `specification/doc-kind-items.md` for the schema.
 //
 // Parity harness: this codec and its Java twin
 // `server/vancepire-shared/src/main/java/de/mhus/vance/shared/document/kind/ListCodec.java` must agree on the

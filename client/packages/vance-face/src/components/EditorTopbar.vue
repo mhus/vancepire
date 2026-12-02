@@ -38,7 +38,7 @@ interface Props {
   breadcrumbs?: Crumb[];
   /**
    * Connection-state dot. Only WS editors set this; REST-only editors
-   * omit the prop and the dot is hidden. See `specification/public/web-ui.md`
+   * omit the prop and the dot is hidden. See `specification/web-ui.md`
    * §6.4 for the state semantics.
    */
   connectionState?: 'connected' | 'idle' | 'occupied';

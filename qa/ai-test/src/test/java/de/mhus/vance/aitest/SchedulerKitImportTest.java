@@ -46,7 +46,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * End-to-end test for the scheduler subsystem (see
- * {@code specification/public/scheduler.md}). Imports a static kit fixture under
+ * {@code specification/scheduler.md}). Imports a static kit fixture under
  * {@code qa/kits/scheduler-kit/} that contributes one scheduler document
  * (cron every 20 seconds), refreshes the scheduler registry, then polls
  * the {@code event_log} collection for the {@code TRIGGERED} entry the

@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * Response of {@code POST /{tenant}/access/{username}} — a freshly minted JWT.
  *
  * <p>{@link #getExpiresAtTimestamp()} is Unix-millis (matching the convention used
- * in the WebSocket wire protocol, see {@code specification/public/websocket-protokoll.md} §1).
+ * in the WebSocket wire protocol, see {@code specification/websocket-protokoll.md} §1).
  *
  * <p>{@link #refreshToken} and {@link #refreshTokenExpiresAtTimestamp}
  * are populated only when the request set {@code requestRefreshToken=true}.

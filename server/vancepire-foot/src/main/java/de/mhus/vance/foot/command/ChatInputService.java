@@ -397,7 +397,7 @@ public class ChatInputService {
      * must stay visible but should not be spoken). Per-message, not
      * session state; the next call without {@code voiceMode=true}
      * reverts to text-mode for that turn. See {@code
-     * specification/public/voice-mode.md}.
+     * specification/voice-mode.md}.
      */
     public InputResult sendChat(String line, Duration timeout, boolean voiceMode) {
         if (line == null || line.isEmpty()) {

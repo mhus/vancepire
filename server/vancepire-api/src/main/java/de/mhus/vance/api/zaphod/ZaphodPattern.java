@@ -3,7 +3,7 @@ package de.mhus.vance.api.zaphod;
 /**
  * Multi-head orchestration patterns. V1 implements only
  * {@link #COUNCIL}; the rest are documented for forward-compatibility
- * (see {@code specification/public/zaphod-engine.md} §2).
+ * (see {@code specification/zaphod-engine.md} §2).
  */
 public enum ZaphodPattern {
     /**

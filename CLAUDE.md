@@ -1,7 +1,7 @@
 # Vancepire — CLAUDE.md
 
 Schlanke Open-Source-Variante (AGPL) von Vancetope für die Forschung an agentischen Loops. Ziel und Aufbau:
-`specification/public/vision.md`. Plan der Abtrennung: `planning/vancepire.md`.
+`specification/vision.md`. Plan der Abtrennung: `planning/vancepire.md`.
 
 ## Verzeichnisse
 

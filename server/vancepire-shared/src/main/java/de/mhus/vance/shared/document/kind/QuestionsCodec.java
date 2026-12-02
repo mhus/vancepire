@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Parser and serialiser for {@code kind: questions} — several questions to
  * the user at once, each answered separately (spec
- * {@code specification/public/doc-kind-questions.md}). Mirrors
+ * {@code specification/doc-kind-questions.md}). Mirrors
  * {@code questionsCodec.ts}; the shared fixture corpus
  * {@code test-fixtures/kind-codecs/questions/} pins the agreement.
  *

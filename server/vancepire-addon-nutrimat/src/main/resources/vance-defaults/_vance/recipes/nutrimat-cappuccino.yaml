@@ -1,6 +1,6 @@
 # Nutrimat loop-lab experiment: nature `cappuccino` — redbull's hard
 # budget, made visible: every round the model sees its remaining rounds
-# and the elapsed time. See specification/public/nutrimat-engine.md.
+# and the elapsed time. See specification/nutrimat-engine.md.
 title: "Nutrimat cappuccino — hard budget, visible every round"
 listed: true
 surface: expert
@@ -16,7 +16,7 @@ engine: nutrimat-cappuccino
 # Chat look for sessions on this recipe: warm red transcript with the
 # exclamation-mark frieze (_vance/chat-themes/nutrimat.css) — the shared
 # "this is an experiment" signal. Pure UI metadata, never read by spawn or
-# engine logic. See specification/public/chat-themes.md.
+# engine logic. See specification/chat-themes.md.
 webTheme: nutrimat
 params:
   # Primary on the analyze tier. The comma form is an alias-resolution

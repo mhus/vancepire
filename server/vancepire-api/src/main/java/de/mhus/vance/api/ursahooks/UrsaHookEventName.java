@@ -7,7 +7,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * values are also the path component under
  * {@code _vance/hooks/<event>/<name>.yaml}.
  *
- * <p>See {@code specification/public/ursahooks.md} §3 for the catalog.
+ * <p>See {@code specification/ursahooks.md} §3 for the catalog.
  */
 @GenerateTypeScript("ursahooks")
 public enum UrsaHookEventName {

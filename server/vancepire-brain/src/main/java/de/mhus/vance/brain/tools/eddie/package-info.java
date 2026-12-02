@@ -4,7 +4,7 @@
  * {@code manuals/} folder by the recipe-configured
  * {@code params.manualPaths} (see Eddie's bundled config); the LLM
  * reaches them through the general {@code manual_list} /
- * {@code manual_read} tools. See {@code specification/public/eddie-engine.md}.
+ * {@code manual_read} tools. See {@code specification/eddie-engine.md}.
  */
 @NullMarked
 package de.mhus.vance.brain.tools.eddie;

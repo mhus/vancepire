@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * other fields default to {@code null} / empty.
  *
  * <p>Mirrors the JSON shapes the {@code how-do-i} recipe instructs
- * the LLM to emit. See {@code specification/public/how-do-i.md} §5.
+ * the LLM to emit. See {@code specification/how-do-i.md} §5.
  */
 @Value
 @Builder

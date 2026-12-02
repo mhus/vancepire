@@ -48,7 +48,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * for {@code essay/final-essay.md}.
  *
  * <p>This demonstrates the orchestration model documented in
- * specification/public/slartibartfast-engine.md: Slart plans, a parent
+ * specification/slartibartfast-engine.md: Slart plans, a parent
  * dispatches. The test plays the parent role today; in production
  * Eddie/Arthur would do this via {@code process_spawn} on
  * Slart-DONE, or a wrapper Vogon strategy would chain the two.

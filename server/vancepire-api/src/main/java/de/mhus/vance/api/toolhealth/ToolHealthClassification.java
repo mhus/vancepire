@@ -8,7 +8,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * cascade) or by the asynchronous Agrajag engine after probing.
  *
  * <p>Drives the health-document write decision — see
- * {@code specification/public/tool-availability.md} §3.2.
+ * {@code specification/tool-availability.md} §3.2.
  */
 @GenerateTypeScript("toolhealth")
 public enum ToolHealthClassification {

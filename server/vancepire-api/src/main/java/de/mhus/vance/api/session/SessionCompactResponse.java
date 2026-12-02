@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
  * lane (a turn was running / the lane was busy) and will run between turns;
  * the concrete result is not yet known to the caller.
  *
- * <p>See {@code specification/public/session-compact.md}.
+ * <p>See {@code specification/session-compact.md}.
  */
 @Data
 @Builder

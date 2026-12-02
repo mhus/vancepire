@@ -369,7 +369,7 @@ grün lassen. Nicht in einem großen Commit.
 - `readme/server-tools-config.md` schreibt das neue Layout
 - `specification/`-Stelle, die ServerTool beschreibt (falls existent)
   aktualisieren
-- `specification/public/kits.md` Tool-Sektion aktualisieren: Tools sind
+- `specification/kits.md` Tool-Sektion aktualisieren: Tools sind
   Documents unter `server-tools/<name>.yaml`, kein eigener `tools/`-
   Ordner mehr
 
@@ -436,7 +436,7 @@ Grobe Schätzung:
 - Schritt D (Kit-Code entrümpeln + Test-Fixtures + KitImportTest /
   ScriptedToolKitTest umstellen): ~½ Tag
 - Schritt E (Altcode löschen + dev-Mongo droppen): ~½ h
-- Schritt F (Doku, inkl. `specification/public/kits.md`-Update): ~1 h
+- Schritt F (Doku, inkl. `specification/kits.md`-Update): ~1 h
 
 Summe: ~1,5–2 Tage. Größter Aufwand sitzt in der MCP-Pool-Release-
 Sauberkeit, im Cascade-Test und im Kit-Test-Fixture-Umbau.

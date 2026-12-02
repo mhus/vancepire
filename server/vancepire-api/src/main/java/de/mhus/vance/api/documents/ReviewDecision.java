@@ -6,7 +6,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * A person's decision on the content of a document, sent with
  * {@link DocumentReviewRequest}. Only people decide; no agent tool offers this.
  *
- * <p>See {@code specification/public/document-review.md}.
+ * <p>See {@code specification/document-review.md}.
  */
 @GenerateTypeScript("documents")
 public enum ReviewDecision {

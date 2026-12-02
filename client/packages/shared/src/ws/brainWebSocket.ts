@@ -45,7 +45,7 @@ export interface BrainWebSocketOptions {
    * canonical values are `'foot' | 'web' | 'mobile' | 'daemon'` (see
    * `de.mhus.vance.api.ws.Profiles`). For browser-based UI always
    * `'web'`. Drives the recipe-profile-block selection on the brain
-   * side (see specification/public/recipes.md §6a).
+   * side (see specification/recipes.md §6a).
    */
   profile: string;
   clientVersion: string;
@@ -80,7 +80,7 @@ interface PendingRequest {
  * (`?token=&profile=&clientVersion=`). The server's
  * {@code BrainAccessFilter} and {@code VanceHandshakeInterceptor}
  * accept those for the WS upgrade route — see
- * `specification/public/websocket-protokoll.md` §2.
+ * `specification/websocket-protokoll.md` §2.
  *
  * Lifecycle expectations:
  *  - {@link connect} returns a fresh, ready instance once `welcome` arrives.

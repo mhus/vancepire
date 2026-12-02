@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 const pkgDir = import.meta.dirname;
 
 // One Rollup input per top-level HTML file. Add new editor HTMLs here as they
-// are implemented — see specification/public/web-ui.md §3 for the full list.
+// are implemented — see specification/web-ui.md §3 for the full list.
 //
 // `index` is the workspace SHELL: cortex, chat, inbox, documents and the
 // launcher are routes inside it (src/shell/router.ts), not entries of their

@@ -7,7 +7,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * non-{@link SuspendCause#FORCED} cause. {@code FORCED} ignores this
  * and always uses the system-wide {@code FORCED_FLOOR} keep duration.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §5 + §9.
+ * <p>See {@code specification/session-lifecycle.md} §5 + §9.
  *
  * <ul>
  *   <li>{@link #KEEP} — {@code transitionAt} is set to

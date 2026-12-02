@@ -17,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
  * <p>One discriminator ({@link ChartType}) covers all chart kinds; the
  * per-type data-point shape is validated on read, with malformed
  * points silently dropped and empty series elided (see
- * {@code specification/public/doc-kind-chart.md} §2.5 + §3.1).
+ * {@code specification/doc-kind-chart.md} §2.5 + §3.1).
  *
  * <p>Each data point survives round-trip in the form it arrived in —
  * an object-form point ({@code {x: …, y: …}}) is re-emitted as an

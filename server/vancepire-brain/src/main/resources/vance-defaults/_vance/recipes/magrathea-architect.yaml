@@ -34,7 +34,7 @@ tags:
   - workflow
   - engine-default
 # Trigger keywords for the deterministic recipe-router pre-check
-# (see specification/public/recipe-routing.md §5). Claims workflow / state-
+# (see specification/recipe-routing.md §5). Claims workflow / state-
 # machine shaped intents.
 triggers:
   keywords:

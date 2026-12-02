@@ -14,7 +14,7 @@ import java.util.Objects;
  * node); {@code extra} carries unknown per-item fields, round-trip
  * stable in JSON/YAML and dropped in markdown.
  *
- * <p>Spec: {@code specification/public/doc-kind-tree.md} §2.
+ * <p>Spec: {@code specification/doc-kind-tree.md} §2.
  */
 public record TreeItem(String text, List<TreeItem> children, Map<String, Object> extra) {
 

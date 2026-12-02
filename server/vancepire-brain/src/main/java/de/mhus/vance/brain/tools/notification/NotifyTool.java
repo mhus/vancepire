@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
  * it fires, it is dropped. Persistence is the inbox's job
  * ({@code inbox_post}).
  *
- * <p>Spec: {@code specification/public/user-notification-channel.md}.
+ * <p>Spec: {@code specification/user-notification-channel.md}.
  */
 @Component
 @RequiredArgsConstructor

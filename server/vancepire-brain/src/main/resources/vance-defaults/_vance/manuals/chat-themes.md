@@ -12,7 +12,7 @@ the transcript.
 
 This is the operator / author guide. For the architecture contract
 (cascade, fail-open policy, scoping, dark mode) see the
-[chat-themes spec](../../../../../../../../../../specification/public/chat-themes.md).
+[chat-themes spec](../../../../../../../../../../specification/chat-themes.md).
 For the PDF/markdown styling system — a *different* vocabulary, not
 interchangeable with this one — see
 [report-themes](report-themes.md).

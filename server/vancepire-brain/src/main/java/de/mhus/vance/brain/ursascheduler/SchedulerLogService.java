@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Writes a human-readable per-run summary document for every scheduler
- * fire — see {@code specification/public/scheduler.md} (Scheduler-Log Documents).
+ * fire — see {@code specification/scheduler.md} (Scheduler-Log Documents).
  *
  * <p>The document lives at
  * {@code _vance/logs/scheduler/<schedulerName>/<isoStamp>-<correlationId>.md}
@@ -175,7 +175,7 @@ public class SchedulerLogService {
      * Otherwise the path the client receives can diverge from the path
      * the writer chose whenever the two {@code Instant.now()} calls
      * fall in different seconds (see the bug fix in
-     * {@code specification/public/scheduler.md} §9a).
+     * {@code specification/scheduler.md} §9a).
      */
     public void onTriggered(
             String tenantId,

@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * stranded: the worker session is just a regular session whose
  * lifecycle is unrelated to whether someone "switched to" it.
  *
- * <p>Spec: {@code specification/public/eddie-engine.md} §8.5,
+ * <p>Spec: {@code specification/eddie-engine.md} §8.5,
  * {@code specification/engine-message-routing.md} §4.1.2.
  */
 @Data

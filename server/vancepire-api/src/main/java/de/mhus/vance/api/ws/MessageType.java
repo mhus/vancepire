@@ -3,7 +3,7 @@ package de.mhus.vance.api.ws;
 /**
  * Canonical {@code type} values for the {@link WebSocketEnvelope}.
  *
- * See {@code specification/public/websocket-protokoll.md} §6 for the catalog.
+ * See {@code specification/websocket-protokoll.md} §6 for the catalog.
  */
 public final class MessageType {
 
@@ -25,7 +25,7 @@ public final class MessageType {
      * {@code PATCH /sessions/{id}/metadata} endpoint — exposed over
      * WS so that {@code foot} (WS-only) can edit metadata too.
      * Reply: {@code SessionMetadataDto} carrying the post-patch state.
-     * See {@code specification/public/session-lifecycle.md} §14.2.
+     * See {@code specification/session-lifecycle.md} §14.2.
      */
     public static final String SESSION_METADATA_PATCH = "session-metadata-patch";
 
@@ -131,7 +131,7 @@ public final class MessageType {
      *
      * <p>Resume happens through the orchestrator (Arthur via
      * {@code process_resume} tool) once the user has clarified.
-     * See {@code specification/public/session-lifecycle.md} §11.2.
+     * See {@code specification/session-lifecycle.md} §11.2.
      */
     public static final String PROCESS_PAUSE = "process-pause";
 
@@ -150,7 +150,7 @@ public final class MessageType {
      * Activate / deactivate / list skills on a think-process.
      * Out-of-band steering signal — does not trigger an LLM turn,
      * only mutates the process's {@code activeSkills} list (or returns
-     * a list view). See {@code specification/public/skills.md} §6.
+     * a list view). See {@code specification/skills.md} §6.
      */
     public static final String PROCESS_SKILL = "process-skill";
 
@@ -266,7 +266,7 @@ public final class MessageType {
      * with three payload variants (metrics / plan / status) discriminated
      * by {@code kind}. Side-channel — never enters conversation history.
      *
-     * See {@code specification/public/user-progress-channel.md}.
+     * See {@code specification/user-progress-channel.md}.
      */
     public static final String PROCESS_PROGRESS = "process-progress";
 
@@ -301,7 +301,7 @@ public final class MessageType {
      * <p>Distinct from {@link #PROCESS_PROGRESS} (live status without
      * audio) and from inbox items (persistent, with answer lifecycle).
      *
-     * <p>See {@code specification/public/user-notification-channel.md}.
+     * <p>See {@code specification/user-notification-channel.md}.
      */
     public static final String NOTIFY = "notify";
 
@@ -339,7 +339,7 @@ public final class MessageType {
      */
     public static final String PLAN_PROPOSED = "plan-proposed";
 
-    // ─── Session switch (specification/public/eddie-engine.md §8.5) ───
+    // ─── Session switch (specification/eddie-engine.md §8.5) ───
 
     /**
      * Server → client: instructs the client to drop its current WS and

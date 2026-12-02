@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
  * {@link SuspendSweeper} carries them on to {@code ARCHIVED}/{@code CLOSED}
  * per {@code onSuspend}.
  *
- * <p>Spec: {@code specification/public/session-lifecycle.md} §7. A session
+ * <p>Spec: {@code specification/session-lifecycle.md} §7. A session
  * counts as idle when no engine is in {@code RUNNING}, {@code BLOCKED}
  * or {@code PAUSED} — otherwise the user is "dran" or work is in flight.
  *

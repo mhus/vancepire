@@ -33,7 +33,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * The service half of {@code specification/public/document-review.md} §5: which write paths
+ * The service half of {@code specification/document-review.md} §5: which write paths
  * move {@link ReviewState} and which leave it alone. The transition table itself
  * is pinned in {@link DocumentReviewPolicyTest}.
  */

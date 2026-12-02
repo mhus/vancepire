@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The brain-side reaper round (§5 of
- * {@code specification/public/lease-system.md}): idle reap, gone-instance reap
+ * {@code specification/lease-system.md}): idle reap, gone-instance reap
  * and counter reconcile run in the shared {@link ResourceLeaseService};
  * this component drives them and hands every reaped holder to the
  * {@link LeaseRevocationDispatcher} (the {@code instanceBound} matrix).

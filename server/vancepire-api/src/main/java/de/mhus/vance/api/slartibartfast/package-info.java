@@ -6,7 +6,7 @@
  *
  * <p>The {@link ArchitectState} aggregates the full audit chain
  * persisted on {@code ThinkProcessDocument.engineParams.architectState}.
- * See {@code specification/public/slartibartfast-engine.md} for the full spec.
+ * See {@code specification/slartibartfast-engine.md} for the full spec.
  */
 @NullMarked
 package de.mhus.vance.api.slartibartfast;

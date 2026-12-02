@@ -1,6 +1,6 @@
 # Age — Client-seitige Dokument-Verschlüsselung
 
-Status: **Fertig gebaut, E2E-getestet** (2026-09-07). Produkt-Wahrheit: `specification/public/document-encryption.md`;
+Status: **Fertig gebaut, E2E-getestet** (2026-09-07). Produkt-Wahrheit: `specification/document-encryption.md`;
 dieser Track hält Herleitung, Begründungen und verworfene Wege.
 
 Ziel: Dokumente, deren Inhalt der Server **nie im Klartext sieht**. Ver- und Entschlüsselung
@@ -271,7 +271,7 @@ das ist genau die Lücke, die das v2-Key-Verzeichnis schließt.
 5. **Foot**: jagged-Deps + View-Decrypt + Unit-Tests.
 6. **Agenten-Tool `doc_encrypt`** (§7b) — Encrypt auf Brain-Seite über das zentrale `vance-age`-
    Modul; Recipients statt Participants (§9).
-7. **qa-E2E**; danach Produkt-Wahrheit `specification/public/document-encryption.md` schreiben,
+7. **qa-E2E**; danach Produkt-Wahrheit `specification/document-encryption.md` schreiben,
    `readme/`-Eintrag, `agent/subsystems.md` + Referenzlisten ergänzen.
 
 ## 11. Baustand
@@ -451,6 +451,6 @@ produziert Ciphertext-Export — nutzlos, aber weder LLM-Kontext noch destruktiv
   als 500 statt 400 — das `AgeContentException`-Mapping stand nur in den Upload-/Create-Handlern
   des `DocumentController`. Fix: benannter Catch im `replaceContent`-Handler. Lernregel: benannte
   Exceptions brauchen den Mapping-Catch pro Handler, nicht nur dort, wo sie zuerst gebaut wurden.
-- **Produkt-Wahrheit** `specification/public/document-encryption.md` geschrieben (Stil
+- **Produkt-Wahrheit** `specification/document-encryption.md` geschrieben (Stil
   document-lock.md); `readme/age-encryption.md` (Impl-Doku), `agent/subsystems.md` (Kurz-Invariante
   + Dokumente-Eintrag), CLAUDE.md-Referenzliste ergänzt. Statuskopf oben aktualisiert.

@@ -7,7 +7,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins the parser rules from {@code specification/public/script-engine.md}
+ * Pins the parser rules from {@code specification/script-engine.md}
  * §3.5. Pure parse — no GraalJS-Context involved, no clamping (that
  * lives in {@link GraaljsScriptExecutor}).
  */

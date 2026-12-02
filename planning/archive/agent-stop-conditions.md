@@ -228,6 +228,6 @@ In `qa/ai-test/`:
 - `planning/archive/llm-stream-idle-timeout.md` — verwandtes Safety-Net
   (Stream-Idle ≠ Loop-Idle)
 - `vance-shared/.../LlmTraceDocument.java` — existierendes Token-Tracking
-- `specification/public/architektur-scopes-clients.md` — Status-Cascade
+- `specification/architektur-scopes-clients.md` — Status-Cascade
   (Session-Suspend → Process-Suspend)
 - `instructions/pi-analyse.md` — Vergleichsnotizen

@@ -28,7 +28,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * {@code expiresAt == null} means keep forever — Mongo's TTL monitor skips
  * documents whose indexed field is absent.
  *
- * <p>See {@code specification/public/megadodo-system.md}.
+ * <p>See {@code specification/megadodo-system.md}.
  */
 @Document(collection = "megadodo_events")
 // A shipped index name is effectively immutable: Mongo rejects re-creating an

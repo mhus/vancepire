@@ -7,7 +7,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * {@code bound}/{@code unbound} state (whether a client connection
  * is currently attached).
  *
- * <p>See {@code specification/public/session-lifecycle.md} §2 + §4.
+ * <p>See {@code specification/session-lifecycle.md} §2 + §4.
  *
  * <ul>
  *   <li>{@link #INIT} — session created, bootstrap (chat-process spawn,

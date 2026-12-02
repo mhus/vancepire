@@ -7,7 +7,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * {@code RUNNING}, {@code BLOCKED}, or {@code PAUSED}) for at least
  * {@code idleTimeoutMs}.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §5 + §7.
+ * <p>See {@code specification/session-lifecycle.md} §5 + §7.
  *
  * <ul>
  *   <li>{@link #SUSPEND} — session → {@code SUSPENDED} via the

@@ -7,7 +7,7 @@ import type { NotificationDto, NotificationSeverity } from '@vance/generated';
  * {@code notify} WebSocket message). Toasts auto-dismiss; severity
  * drives the pitch of the WebAudio beep and the toast color.
  *
- * <p>Spec: specification/public/user-notification-channel.md
+ * <p>Spec: specification/user-notification-channel.md
  *
  * <p>Implemented as a module-level reactive singleton — not a Pinia
  * store. The toast component is mounted globally inside EditorShell,

@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
  * read-shape used by both the tool layer and (eventually) any new REST
  * controllers.
  *
- * <p>Events have no lockMode field today — see {@code specification/public/events.md}.
+ * <p>Events have no lockMode field today — see {@code specification/events.md}.
  * The bearer-token / Setting-Cascade is the protection surface; tool
  * mutations are not gated separately.
  */

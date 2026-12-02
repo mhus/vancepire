@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * deterministic actions (e.g. document writes) once VALIDATE
  * passes.
  *
- * <p>See {@code specification/public/marvin-engine.md} §4.4.
+ * <p>See {@code specification/marvin-engine.md} §4.4.
  */
 public record ConcludeOutput(
         String result,

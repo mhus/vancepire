@@ -89,7 +89,7 @@ class ArthurFordRecipeTest extends AbstractAiTest {
         // — correct UX but bypasses the spawn we want to test.
         // The recipe-name "web-research" in the prompt also pins the
         // deterministic recipe-router match (see
-        // specification/public/recipe-routing.md §4.1) so a NONE-default
+        // specification/recipe-routing.md §4.1) so a NONE-default
         // fall-through can't accidentally satisfy the assertion.
         FootProcess.InputResult chat = foot.chat(
                 "Please use the web-research recipe to look up what "

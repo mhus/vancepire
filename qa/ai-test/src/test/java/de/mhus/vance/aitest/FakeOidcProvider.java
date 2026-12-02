@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A minimal OpenID provider that speaks Google's dialect, for the SSO E2E test
- * ({@code specification/public/sso-login.md}). Discovery, token endpoint and
+ * ({@code specification/sso-login.md}). Discovery, token endpoint and
  * key set are real HTTP; the authorization step is played by the test itself:
  * it reads {@code state}, {@code nonce} and the PKCE challenge from the
  * redirect Vance produced, registers a code with the identity it wants

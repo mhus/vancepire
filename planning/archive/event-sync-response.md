@@ -2,7 +2,7 @@
 
 > Status: **implementiert 2026-08-19.** Output-Durchreichung, `async`,
 > Auth-Pflicht (§8b), `outputToAgents` (§8c) und `event_fire`-Output (§8a)
-> stehen; Spec `specification/public/events.md` nachgezogen. Zwei
+> stehen; Spec `specification/events.md` nachgezogen. Zwei
 > Abweichungen vom Entwurf sind in §13 begründet.
 >
 > Auslöser: die Anbindung von Fremdsoftware über vance-ode.
@@ -25,7 +25,7 @@
 
 ## 1. Ausgangslage
 
-Events sind der externe Trigger-Pfad (`specification/public/events.md`):
+Events sind der externe Trigger-Pfad (`specification/events.md`):
 `GET|POST /brain/{tenant}/event/{project}/{event}`, JWT-frei, Bearer-Token
 aus der Event-YAML (inline oder als Setting-Referenz), POST-Body landet
 unausgepackt unter `params.payload`.
@@ -589,7 +589,7 @@ nichts kosten.
 
 ## 11. Doku-Folgen
 
-`specification/public/events.md` ist an vier Stellen zu korrigieren, weil sie
+`specification/events.md` ist an vier Stellen zu korrigieren, weil sie
 den heutigen Zustand als Designaussage formulieren:
 
 | Stelle | heute | danach |
@@ -612,11 +612,11 @@ Zwei weitere Stellen, die durch §8b/§8c inhaltlich falsch werden:
 Die Auth-Umkehr ist ein **Breaking Change** und gehört zusätzlich in die
 Release-Notiz, nicht nur in die Spec.
 
-`specification/public/trigger-actions.md` bleibt unberührt — die Hierarchie
+`specification/trigger-actions.md` bleibt unberührt — die Hierarchie
 ändert sich nicht.
 
 Nach Umsetzung: Eintrag in `CLAUDE.md` unter Referenz bei
-`specification/public/events.md` ergänzen (synchroner Modus + `async`).
+`specification/events.md` ergänzen (synchroner Modus + `async`).
 
 ---
 
@@ -627,9 +627,9 @@ brauchbar, und zwar für mehr als Übersetzung: **jede Single-Shot-Fähigkeit,
 die ein Script berechnen kann, wird damit als reine Konfiguration von außen
 erreichbar** — Klassifikation, Zusammenfassung, Titel-Generierung,
 Intent-Erkennung. Das ist genau die Konsumenten-Liste aus
-`specification/public/light-llm-service.md`, nur eben auch für Fremdsoftware.
+`specification/light-llm-service.md`, nur eben auch für Fremdsoftware.
 
-Der Vorteil gegenüber dem MCP-Weg (`specification/public/mcp-server.md`):
+Der Vorteil gegenüber dem MCP-Weg (`specification/mcp-server.md`):
 kein Service-Account, keine JWT-Refresh-Kette im Fremdsystem, Auth pro
 Fähigkeit statt pro Konto — und der Prompt bleibt ein editierbares Dokument.
 

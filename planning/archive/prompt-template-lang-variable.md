@@ -89,7 +89,7 @@ public PromptContextBuilder contentLanguage(@Nullable String lang) {
 
 ### 3. Dokumentation
 
-- `specification/public/recipes.md` §5 (Pebble-Templating): Variable `lang` /
+- `specification/recipes.md` §5 (Pebble-Templating): Variable `lang` /
   `chatLang` / `contentLang` in der Liste der Render-Variablen erwähnen.
 - `planning/archive/prompt-template-migration.md` §1 listet `lang` schon als
   Soll-Variable — der Eintrag stimmt dann erstmals.

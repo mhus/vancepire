@@ -18,8 +18,8 @@ package de.mhus.vance.shared.trillian;
  * the behaviour is. The bootstrapper's constants delegate to these, so there is
  * one authority for the strings and not two that can drift.
  *
- * <p>Spec: {@code specification/public/trillian-engine.md},
- * {@code specification/public/project-maintenance.md} §7a.
+ * <p>Spec: {@code specification/trillian-engine.md},
+ * {@code specification/project-maintenance.md} §7a.
  */
 public final class TrillianProcessKeys {
 

@@ -6,7 +6,7 @@ date: 2026-08-23
 # Megadodo — Aktivitäts-Feed pro Projekt
 
 Status: **Abgeschlossen (2026-08-23).** Alle drei Phasen gebaut und im
-Browser verifiziert; `event_log` existiert nicht mehr. Spec: `specification/public/megadodo-system.md`. Dieses Dokument
+Browser verifiziert; `event_log` existiert nicht mehr. Spec: `specification/megadodo-system.md`. Dieses Dokument
 hält den Befund der Bestandsaufnahme und die Entscheidungen fest, die vor der
 Implementierung gefallen sind.
 

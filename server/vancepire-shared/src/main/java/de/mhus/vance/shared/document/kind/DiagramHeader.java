@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * config options ride through round-trip-stable without a codec
  * change.
  *
- * <p>Spec: {@code specification/public/doc-kind-diagram.md} §2.2.
+ * <p>Spec: {@code specification/doc-kind-diagram.md} §2.2.
  */
 public record DiagramHeader(
         DiagramTheme theme, DiagramLook look, @Nullable String fontFamily, Map<String, Object> extra) {

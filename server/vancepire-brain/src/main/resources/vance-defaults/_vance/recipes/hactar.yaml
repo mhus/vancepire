@@ -26,7 +26,7 @@ tags:
   - script-executor
   - engine-default
 # Trigger keywords for the deterministic recipe-router pre-check
-# (see specification/public/recipe-routing.md §5). Hactar v2 is the
+# (see specification/recipe-routing.md §5). Hactar v2 is the
 # *executor* — when a user says "run this script", route here.
 # For "generate a script" the router uses `slart-and-run` (Phase 4
 # of the architect/executor split).

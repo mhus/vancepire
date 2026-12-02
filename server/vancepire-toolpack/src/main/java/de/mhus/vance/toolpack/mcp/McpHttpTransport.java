@@ -130,7 +130,7 @@ public final class McpHttpTransport implements McpTransport {
      * {@code DELETE} with the {@code Mcp-Session-Id} header tells the server
      * to drop the session. Without it every close left the server-side
      * session to its own expiry (leaked browser sessions on Playwright-MCP
-     * style servers, see {@code specification/public/lease-system.md}).
+     * style servers, see {@code specification/lease-system.md}).
      */
     private void terminateServerSession() {
         String sid = sessionId.get();

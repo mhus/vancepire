@@ -1,6 +1,6 @@
 # Shooty (Guard-System) — Implementierung
 
-> Gebaut 2026-09-10. Spec: [`specification/public/shooty.md`](../specification/public/shooty.md).
+> Gebaut 2026-09-10. Spec: [`specification/shooty.md`](../specification/shooty.md).
 > Design-Historie und die mit dem User abgestimmten Entscheidungen:
 > `planning/archive/shooty.md`. Hervorgegangen aus dem
 > Completion Guard v2 — der Umbau war bewusst additiv: ohne `guard:`-Config

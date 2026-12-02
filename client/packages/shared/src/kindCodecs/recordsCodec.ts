@@ -4,7 +4,7 @@
 // shape, same Bullet-pro-Item-Form in markdown, but each item carries
 // values for every schema field instead of a single `text` string.
 //
-// See `specification/public/doc-kind-records.md` for the schema, the
+// See `specification/doc-kind-records.md` for the schema, the
 // schema-declaration semantics, the resilience rules (missing field
 // → empty), and the markdown CSV-light grammar.
 //

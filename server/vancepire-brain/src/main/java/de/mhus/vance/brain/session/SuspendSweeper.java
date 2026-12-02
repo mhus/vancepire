@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
  * to {@code CLOSED} with {@link CloseReason#ABANDONED} so the archive
  * stays free of empty stubs.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §9 + §9.1.
+ * <p>See {@code specification/session-lifecycle.md} §9 + §9.1.
  */
 @Component
 @RequiredArgsConstructor

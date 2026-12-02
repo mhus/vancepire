@@ -10,7 +10,7 @@
  * component is intentionally generic so unknown-kind fallback cards
  * and ad-hoc test scaffolds can reuse it.
  *
- * Spec: specification/public/inline-and-embedded-content.md §11.6.
+ * Spec: specification/inline-and-embedded-content.md §11.6.
  */
 interface Props {
   /** Kind name (lowercase). Drives icon/label lookup if not given. */

@@ -1,7 +1,7 @@
 # Nutrimat Engine — Loop-Labor mit Naturen
 
 > Status: **DRAFT / Planung** — noch nichts gebaut. Produkt-Wahrheit wird später
-> `specification/public/nutrimat-engine.md`; dieses Dokument ist Design-Plan,
+> `specification/nutrimat-engine.md`; dieses Dokument ist Design-Plan,
 > Erkenntnis-Sammlung und Design-Historie (warum, verworfene Wege, Phasen).
 >
 > Codename nach Repo-Konvention: **Nutrimat** — im H2G2-Universum die
@@ -83,13 +83,13 @@ mit ihnen gekoppelt**:
 
 | Vorhanden | Fundstelle | Verhältnis zu Nutrimat |
 |---|---|---|
-| `ThinkEngine`-Vertrag: Registry (`ThinkEngineService` autowired beans), Lifecycle `start/resume/suspend/steer/stop`, Flags `asyncSteer`, `roles`, `allowedTools`, `planShaped`, `producesUserFacingOutput`, `bundledConfig`, `allowsCrossProjectSpawn` | `vance-brain/.../thinkengine/ThinkEngine.java`, `specification/public/think-engines.md` | **wird implementiert** — das ist die Außen-Schnittstelle |
-| **Mechanismus B — Natural-Stop** (Ford): Tool-Loop, erste Assistant-Message ohne Tool-Call ist die Reply, `maxIterations` 100 als Runaway-Netz, Worker→`IDLE` / Primary→`BLOCKED`, Best-Free-Text-Recovery bei LLM-Collapse | `vance-brain/.../ford/Ford.java`, `specification/public/ford-engine.md`, `specification/public/structured-engine-output.md` §3 | **Vorbild für Nature `janx`** — Verhalten wird nachgebaut, Code nicht verlinkt |
+| `ThinkEngine`-Vertrag: Registry (`ThinkEngineService` autowired beans), Lifecycle `start/resume/suspend/steer/stop`, Flags `asyncSteer`, `roles`, `allowedTools`, `planShaped`, `producesUserFacingOutput`, `bundledConfig`, `allowsCrossProjectSpawn` | `vance-brain/.../thinkengine/ThinkEngine.java`, `specification/think-engines.md` | **wird implementiert** — das ist die Außen-Schnittstelle |
+| **Mechanismus B — Natural-Stop** (Ford): Tool-Loop, erste Assistant-Message ohne Tool-Call ist die Reply, `maxIterations` 100 als Runaway-Netz, Worker→`IDLE` / Primary→`BLOCKED`, Best-Free-Text-Recovery bei LLM-Collapse | `vance-brain/.../ford/Ford.java`, `specification/ford-engine.md`, `specification/structured-engine-output.md` §3 | **Vorbild für Nature `janx`** — Verhalten wird nachgebaut, Code nicht verlinkt |
 | **Mechanismus A — Strukturierte Action** (Arthur/Eddie über `StructuredActionEngine`): pro Iteration genau eine typisierte Action (`ANSWER` = fertig vs. weiterarbeitend), Korrektur-Budget, Wallclock-Netz 30 min, Mid-Loop-ESC | `vance-brain/.../thinkengine/action/StructuredActionEngine.java`, `arthur-engine.md` §3.4 | **Vorbild für Nature `salitos`** (fertig/weiter-Entscheidung) |
 | **Action-Loop-Judge** („exhausted + judge"): feuert wenn die Action-Loop ihr `maxIters`-Budget erschöpft; LightLlm-Recipe `action-loop-judge`, Urteile `extend` (ohne Ceiling) / `synthesize`, Fallback synthesize; `lockSampling`-Sub-Caller | `vance-brain/.../thinkengine/action/ActionLoopJudgeService.java`, `recipes.md` §9/`engine-commands.md` §9 | **Vorbild für `mate`** — Mechanik als Blaupause, eigene Implementierung in Nutrimat (Prinzip 2) |
-| Trillian-Nature-Muster: `TrillianNature`-SPI + `TrillianNatureBase` + Registry mit ID-Validierung (`[a-z0-9]+`, Boot-Abbruch bei Bindestrich/Reserviertwort), unbekannte ID = WARN + Fallback statt Engine-Tod, Recipes pro Nature, **kein gleitender Alias** | `vance-brain/.../trillian/nature/`, `specification/public/trillian-engine.md` | **Muster-Vorbild**, aber bewusste Abweichung bei der Registrierung (§3.2) |
-| Recipe-Vertrag: Pflichtfeld `engine:`, `params` → `engineParams`, `promptPrefix` (Pebble), `allowedToolsAdd/Remove`, `locked`, `category` (Picker-Gruppierung) | `specification/public/recipes.md` | **wird genutzt** — Nutrimat-Natures sind über Recipes spawn- und konfigurierbar |
-| Status-/Terminal-Vokabular: `ThinkProcessStatus` (INIT/RUNNING/IDLE/BLOCKED/PAUSED/SUSPENDED/CLOSED), `CloseReason` (DONE/**INCOMPLETE**/STOPPED/STALE/…); INCOMPLETE = „hat aufgegeben", mapped auf FAILED-ProcessEvent | `vance-api`, `specification/public/structured-engine-output.md` §3 | **wird eingehalten** — u.a. Mapping für den `exhausted`-Zustand (§5.2) |
+| Trillian-Nature-Muster: `TrillianNature`-SPI + `TrillianNatureBase` + Registry mit ID-Validierung (`[a-z0-9]+`, Boot-Abbruch bei Bindestrich/Reserviertwort), unbekannte ID = WARN + Fallback statt Engine-Tod, Recipes pro Nature, **kein gleitender Alias** | `vance-brain/.../trillian/nature/`, `specification/trillian-engine.md` | **Muster-Vorbild**, aber bewusste Abweichung bei der Registrierung (§3.2) |
+| Recipe-Vertrag: Pflichtfeld `engine:`, `params` → `engineParams`, `promptPrefix` (Pebble), `allowedToolsAdd/Remove`, `locked`, `category` (Picker-Gruppierung) | `specification/recipes.md` | **wird genutzt** — Nutrimat-Natures sind über Recipes spawn- und konfigurierbar |
+| Status-/Terminal-Vokabular: `ThinkProcessStatus` (INIT/RUNNING/IDLE/BLOCKED/PAUSED/SUSPENDED/CLOSED), `CloseReason` (DONE/**INCOMPLETE**/STOPPED/STALE/…); INCOMPLETE = „hat aufgegeben", mapped auf FAILED-ProcessEvent | `vance-api`, `specification/structured-engine-output.md` §3 | **wird eingehalten** — u.a. Mapping für den `exhausted`-Zustand (§5.2) |
 | Engine-Commands, Shooty-Guards (`guard:`-Recipe-Block, `llm-judge.js`-Guard), Tool-Surface-Budget, Engine-Role-Gate | `engine-commands.md`, `shooty.md`, `server-tools.md` §14 | **gilt für jede Nature** (§7) |
 
 **Nicht geteilt (Prinzip 2):** `Ford.java` (1252 Zeilen), `StructuredActionEngine`
@@ -405,7 +405,7 @@ fertig vs. weiterarbeitende Action). Für `salitos` gilt:
 | M6 | Vergleichs-/Mess-Lane über alle Natures | offen |
 
 Am Ende jeder Phase: `./wb build` (Log-Datei, greppen). Produkt-Spec
-(`specification/public/nutrimat-engine.md`) entsteht **nach** M1 aus dem
+(`specification/nutrimat-engine.md`) entsteht **nach** M1 aus dem
 Gebauten + diesem Plan; README-Eintrag in `readme/` nach der Implementierung.
 
 ---

@@ -42,7 +42,7 @@
               Generates TypeScript interfaces from @GenerateTypeScript-annotated DTOs in
               this module and writes them straight into the Web-UI workspace at
               repos/vance/client/packages/generated/src/. The hand-maintained index.ts
-              there re-exports them. See specification/public/web-ui.md §8.1.
+              there re-exports them. See specification/web-ui.md §8.1.
             -->
             <plugin>
                 <groupId>de.mhus.vance</groupId>

@@ -119,7 +119,7 @@ selector and used by future filter UIs. Examples: `code`, `review`,
 *list of script objects, optional* — JavaScript snippets bundled with
 the skill. Phase 1 (current) **persists and edits** scripts only; the
 runtime that turns them into LLM-callable tools is a later phase
-(see `specification/public/skills.md` §13).
+(see `specification/skills.md` §13).
 
 Each script has:
 

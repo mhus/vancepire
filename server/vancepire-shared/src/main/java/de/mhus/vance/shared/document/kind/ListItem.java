@@ -12,7 +12,7 @@ import java.util.Objects;
  * know — they round-trip losslessly through JSON and YAML, but get
  * dropped in markdown (which can only express the bullet text).
  *
- * <p>Spec: {@code specification/public/doc-kind-items.md} §2.
+ * <p>Spec: {@code specification/doc-kind-items.md} §2.
  */
 public record ListItem(String text, Map<String, Object> extra) {
 

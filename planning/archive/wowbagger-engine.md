@@ -1,7 +1,7 @@
 # Wowbagger Engine — Bulk-Verarbeitung über LightLlm-Worker
 
 > Status: **DRAFT / Planung** — noch nichts gebaut. Produkt-Wahrheit wird
-> später `specification/public/wowbagger-engine.md` (alle Fragen in §12
+> später `specification/wowbagger-engine.md` (alle Fragen in §12
 entschieden); dieses Dokument ist Design-Plan und
 > Design-Historie (warum, verworfene Wege, Phasen).
 >
@@ -486,7 +486,7 @@ den Bau-Plan, bevor die Spec sie glättet:
 > `wb qa WowbaggerBulkAiTest`. Bewusst nicht gebaut: der lange
 > QA-Dauerlauf (Stresstest über Stunden — auf Aufforderung) und die
 > Record-Hash-Keys (§6.2 — Variantenpunkt, Idempotenzsgrenze ist der Chunk).
-> Doku-Stand: Spec `specification/public/wowbagger-engine.md`, Delegations-
+> Doku-Stand: Spec `specification/wowbagger-engine.md`, Delegations-
 > Manual `_vance/manuals/wowbagger-delegation.md` (how_do_i-Discovery),
 > Implementierung `readme/wowbagger-engine.md`.
 
@@ -524,16 +524,16 @@ Modul-Umbauten.
 
 ## 13. Referenzen
 
-- Muster: `specification/public/benjy-engine.md` (Loop-Kontrolle in der
+- Muster: `specification/benjy-engine.md` (Loop-Kontrolle in der
   Engine, LightLm-Ränder, Safety-Nets messen Fortschritt nicht Volumen),
   `planning/archive/benjy-engine.md` (Design-Historie)
-- Worker-Infrastruktur: `specification/public/light-llm-service.md`
+- Worker-Infrastruktur: `specification/light-llm-service.md`
   (Recipe als Config-Profil, `internal: true`, Schema-Loop, 90s-Deadline)
-- Lifecycle: `specification/public/think-engines.md` (Engine-Kontrakt, §7a
+- Lifecycle: `specification/think-engines.md` (Engine-Kontrakt, §7a
   Hierarchie-Rolle beim Recipe)
-- Targets/Workspace: `specification/public/work-target.md` (Symmetrie-Regel
+- Targets/Workspace: `specification/work-target.md` (Symmetrie-Regel
   als Grund gegen `PROJECT`-Kind), `WorkspaceService` (benannte RootDirs)
 - DocumentService-Befund: §8, `vance-shared/.../document/DocumentService.java`,
   `vance-brain/.../tools/document/DocReadTool.java`
-- Progress: `specification/public/user-progress-channel.md`;
+- Progress: `specification/user-progress-channel.md`;
   Chat-Interims: Zaphod `KIND_INTERIM`-Muster

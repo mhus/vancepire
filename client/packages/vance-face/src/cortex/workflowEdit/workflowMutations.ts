@@ -15,7 +15,7 @@
  * two states of one name); whether the result is a workflow the server will
  * run stays the server's call — see the {@code vance-workflow} kind handler.
  *
- * Spec: {@code specification/public/workflows.md} §2, §3.6, §4.
+ * Spec: {@code specification/workflows.md} §2, §3.6, §4.
  */
 import {
   type Document,

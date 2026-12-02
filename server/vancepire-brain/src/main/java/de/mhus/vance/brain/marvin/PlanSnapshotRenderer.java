@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
  * summary while the current node's path, siblings and own children
  * stay fully visible.
  *
- * <p>See {@code specification/public/marvin-engine.md} §5.
+ * <p>See {@code specification/marvin-engine.md} §5.
  */
 @Component
 public class PlanSnapshotRenderer {

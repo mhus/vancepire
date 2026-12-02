@@ -24,7 +24,7 @@ tags:
   - council
   - engine-default
 # Trigger keywords for the deterministic recipe-router pre-check
-# (see specification/public/recipe-routing.md §5). The plain Slart recipe
+# (see specification/recipe-routing.md §5). The plain Slart recipe
 # claims the generic "plan-architect" keywords; this one claims
 # council-shaped intents.
 triggers:

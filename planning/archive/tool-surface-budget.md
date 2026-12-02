@@ -3,7 +3,7 @@
 > **Status: P0 gebaut (2026-08-12).** Auslöser ist ein reproduzierter
 > Produktionsfehler vom selben Tag (`vance-brain1.log`). Budget + Triage +
 > Selbstkorrektur + Zählung sind implementiert und unit-getestet; Spec:
-> `specification/public/server-tools.md` §14,
+> `specification/server-tools.md` §14,
 > Implementierungs-Doku: `readme/tool-surface-budget.md`. Offen bleiben P1
 > (Instrumentierungs-Auswertung) und P2 (Feinsortierung anhand echter Zahlen).
 > Verwandt, aber **nicht** dasselbe: `planning/archive/arthur-tool-manifest-slimming.md`

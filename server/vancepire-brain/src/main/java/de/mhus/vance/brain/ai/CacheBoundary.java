@@ -9,7 +9,7 @@ package de.mhus.vance.brain.ai;
  * reads at ~10% on subsequent calls within TTL. Up to 4 markers per
  * request are supported.
  *
- * <p>Layout convention (see {@code specification/public/prompt-caching.md}):
+ * <p>Layout convention (see {@code specification/prompt-caching.md}):
  *
  * <pre>
  *   [static system blocks]         ← marker 1 (boundary >= SYSTEM)

@@ -1,6 +1,6 @@
 # Doc-Tool-Parität — If-Match, Scan-Budget, `doc_head_tail`, `doc_count`, `doc_find`-Filter
 
-> Gebaut 2026-09-16. Spec: [`specification/public/work-target.md` §5.7](../specification/public/work-target.md).
+> Gebaut 2026-09-16. Spec: [`specification/work-target.md` §5.7](../specification/work-target.md).
 > Planung + Kostenabschätzung: `planning/archive/doc-file-tool-parity.md`.
 
 Schließt die Lücken der `doc_*`-Familie gegenüber der `file_*`-Familie. Die

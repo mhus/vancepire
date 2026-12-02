@@ -24,7 +24,7 @@ relevantSkills:
 
 # Chat look for sessions on this recipe: soft pastel blue transcript
 # (_vance/chat-themes/eddie.css). Pure UI metadata — never read by spawn
-# or engine logic. See specification/public/chat-themes.md.
+# or engine logic. See specification/chat-themes.md.
 webTheme: eddie
 params:
   # Degradation ladder, first configured wins: engine-specific eddie →
@@ -119,7 +119,7 @@ modes:
 
 # Eddie's persona / proactivity stance — repeated across profiles
 # below because promptPrefixAppend lives per-profile (there is no
-# recipe-level append slot today; see specification/public/recipes.md
+# recipe-level append slot today; see specification/recipes.md
 # "Stance / Proactivity"). YAML anchor would only help if no profile
 # carried its own client-context text — which two of them do, so the
 # whole block is inlined per profile.
@@ -187,7 +187,7 @@ profiles:
   # The Facelift desktop app is the foot's GUI peer: same local
   # capabilities (files, shell) through the Electron bridge, sandboxed
   # per account. No useClientAgentDoc here — the desktop app does not
-  # upload an agent.md. See specification/public/desktop-agent-tools.md §3.
+  # upload an agent.md. See specification/desktop-agent-tools.md §3.
   desktop:
     session:
       onDisconnect: KEEP_OPEN

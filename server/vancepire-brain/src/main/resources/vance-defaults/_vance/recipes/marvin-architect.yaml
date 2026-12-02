@@ -30,7 +30,7 @@ tags:
   - deep-think
   - engine-default
 # Trigger keywords for the deterministic recipe-router pre-check
-# (see specification/public/recipe-routing.md §5). Claims intents that
+# (see specification/recipe-routing.md §5). Claims intents that
 # imply recursive decomposition, deep-research-style pipelines,
 # or user-in-the-loop dynamic planning.
 triggers:

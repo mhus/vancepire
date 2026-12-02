@@ -63,7 +63,7 @@ public class SessionResumeResponse {
      * bound client cannot yet correlate {@code todos-updated} /
      * {@code process-mode-changed} frames — it learns its chat-process
      * pointer only after the bind completes — so the restore rides the
-     * reply itself. See {@code specification/public/live-ws.md} §5.2b.
+     * reply itself. See {@code specification/live-ws.md} §5.2b.
      */
     @Builder.Default
     private java.util.List<de.mhus.vance.api.thinkprocess.ProcessPlanState> planStates = new java.util.ArrayList<>();

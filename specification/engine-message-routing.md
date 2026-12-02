@@ -2,7 +2,7 @@
 
 > Wie Engines untereinander und mit Clients kommunizieren: über **Working WebSockets** mit Mongo-basierter Persistenz für At-Least-Once-Garantien. Vereinheitlicht Client→Engine und Engine→Engine zu einem Pattern.
 >
-> Siehe auch: [execution-und-persistenz](execution-und-persistenz.md) | [eddie-engine](public/eddie-engine.md) | [arthur-engine](public/arthur-engine.md) | [user-progress-channel](public/user-progress-channel.md)
+> Siehe auch: [execution-und-persistenz](execution-und-persistenz.md) | [eddie-engine](eddie-engine.md) | [arthur-engine](arthur-engine.md) | [user-progress-channel](user-progress-channel.md)
 
 ---
 
@@ -112,9 +112,9 @@ Pro Profile gibt es ein Capability-Bundle, das Tool-Filter und Feature-Gating zu
 
 | Capability | `foot` | `web` | `mobile` | `eddie` |
 |---|---|---|---|---|
-| `clientToolsEnabled` | ja (lokales FS, Exec, JS) | nein (Browser hat kein lokales FS) | ja (RN-eigene Tool-Sphere) | **nein** (Routing-Mehrdeutigkeit, siehe [eddie-engine §8.4](public/eddie-engine.md)) |
-| `canMediate` | **ja** (`/hub`-Slash-Command als Rückweg, siehe §4.1.2 + [eddie-engine §8.5](public/eddie-engine.md)) | **ja** (Slash-Commands + UI-Button) | **nein** (Voice-only — kein Trigger für Rückweg) | n/a (Eddie ist nicht Empfänger einer Mediation) |
-| `forwardingTagsExpected` | nein | nein | nein | ja (`forwardedBy`-Tag bei Side-Channel-Frames, siehe [eddie-engine §7.3](public/eddie-engine.md)) |
+| `clientToolsEnabled` | ja (lokales FS, Exec, JS) | nein (Browser hat kein lokales FS) | ja (RN-eigene Tool-Sphere) | **nein** (Routing-Mehrdeutigkeit, siehe [eddie-engine §8.4](eddie-engine.md)) |
+| `canMediate` | **ja** (`/hub`-Slash-Command als Rückweg, siehe §4.1.2 + [eddie-engine §8.5](eddie-engine.md)) | **ja** (Slash-Commands + UI-Button) | **nein** (Voice-only — kein Trigger für Rückweg) | n/a (Eddie ist nicht Empfänger einer Mediation) |
+| `forwardingTagsExpected` | nein | nein | nein | ja (`forwardedBy`-Tag bei Side-Channel-Frames, siehe [eddie-engine §7.3](eddie-engine.md)) |
 
 **Tool-Filter-Mechanismus**: `Tool.allowedForProfile()` liefert pro Tool den erlaubten Profile-Satz; leeres Set = unrestricted. Client-Tools (`vance-foot/tools/`) überschreiben den Default auf `Set.of(Profiles.FOOT, Profiles.MOBILE)`. `ContextToolsApi.classify(..., profile)` schneidet das Tool-Set vor dem LLM-Call entsprechend zu. Engine-getriebene Features (z.B. Mediation) prüfen die jeweilige Capability direkt vor der Action-Ausführung.
 
@@ -122,7 +122,7 @@ Pro Profile gibt es ein Capability-Bundle, das Tool-Filter und Feature-Gating zu
 
 ### 4.1.2 Session-Switch (Server-getriebener WS-Wechsel)
 
-Wenn eine Engine (typisch: Eddie's `MEDIATE`-Action, siehe [eddie-engine §8.5](public/eddie-engine.md)) den Client auf eine andere Session umlenken will, pusht der Server eine `switch-to`-Notification:
+Wenn eine Engine (typisch: Eddie's `MEDIATE`-Action, siehe [eddie-engine §8.5](eddie-engine.md)) den Client auf eine andere Session umlenken will, pusht der Server eine `switch-to`-Notification:
 
 ```json
 {
@@ -212,7 +212,7 @@ Wenn Eddie eine Message von einem Worker auf der Working WS empfängt, klassifiz
 | `CHAT_RESPONSE` (Arthur antwortet auf Eddies Frage) | Eddie verarbeitet selbst, integriert in ihre Antwort an den User |
 | `INBOX_ITEM` (Approval-Request o.ä.) | Eddie entscheidet — selbst antworten oder an User eskalieren |
 
-Die exakte Type-Taxonomie wird im Zusammenspiel mit den existierenden Message-Strukturen aus [user-progress-channel](public/user-progress-channel.md) und [user-interaction](public/user-interaction.md) festgelegt.
+Die exakte Type-Taxonomie wird im Zusammenspiel mit den existierenden Message-Strukturen aus [user-progress-channel](user-progress-channel.md) und [user-interaction](user-interaction.md) festgelegt.
 
 ---
 
@@ -272,10 +272,10 @@ TTL-Index auf `drainedAt` (§3) entfernt verarbeitete Messages automatisch nach 
 ## 9. Bezug zu anderen Specs
 
 - [execution-und-persistenz §3.1](execution-und-persistenz.md) — diese Spec konkretisiert die WS-Mechanik.
-- [eddie-engine](public/eddie-engine.md) — Refactor-Ziel: heutige `project_chat_send`-Mechanik (Mongo-Push in `pendingMessages`) und `ParentNotificationListener`-Spiegelung werden durch Working WS + EngineMessage ersetzt. `parentProcessId`-Verkettung Cross-Project entfällt (Eddie ist Client zu Arthur, nicht Parent).
-- [arthur-engine](public/arthur-engine.md) — Arthur ist Server-Side im Working-WS-Pattern; `pendingMessages.drainPending()` liest aus EngineMessage-Collection statt Embedded-Array.
-- [user-progress-channel](public/user-progress-channel.md) — definiert die `PROGRESS`-Message-Variante, die Eddie zur User-WS durchreicht (§6).
-- [recipes](public/recipes.md) — Worker-Bootstrap (Standard-Chat-Process des Projekts) wird durch das Recipe des Projekts gesteuert.
+- [eddie-engine](eddie-engine.md) — Refactor-Ziel: heutige `project_chat_send`-Mechanik (Mongo-Push in `pendingMessages`) und `ParentNotificationListener`-Spiegelung werden durch Working WS + EngineMessage ersetzt. `parentProcessId`-Verkettung Cross-Project entfällt (Eddie ist Client zu Arthur, nicht Parent).
+- [arthur-engine](arthur-engine.md) — Arthur ist Server-Side im Working-WS-Pattern; `pendingMessages.drainPending()` liest aus EngineMessage-Collection statt Embedded-Array.
+- [user-progress-channel](user-progress-channel.md) — definiert die `PROGRESS`-Message-Variante, die Eddie zur User-WS durchreicht (§6).
+- [recipes](recipes.md) — Worker-Bootstrap (Standard-Chat-Process des Projekts) wird durch das Recipe des Projekts gesteuert.
 
 ---
 

@@ -8,7 +8,7 @@
  * last resort, and an opt-in {@code maxIterations} for recipes whose bound
  * is intentional. What an engine does with a {@link
  * de.mhus.vance.brain.thinkengine.loop.SafetyStop} (close a worker, park a
- * chat) stays the engine's call. See {@code specification/public/ford-engine.md} §4a.
+ * chat) stays the engine's call. See {@code specification/ford-engine.md} §4a.
  */
 @NullMarked
 package de.mhus.vance.brain.thinkengine.loop;

@@ -10,7 +10,7 @@
 > blieben Löcher. Ein Sicherheitsnetz mit bekannten Löchern ist keins.
 > **Konsequenz (User-Entscheidung):** Statt den Guard vollständig zu bauen,
 > wird der **auslösende Risiko-Pfad nicht gebaut** — siehe
-> `specification/public/ursahooks.md`
+> `specification/ursahooks.md`
 > §3: ein `document.*`-Change-Hook wird **bewusst nicht** eingeführt, weil die
 > Flip-Flop-Gefahr besteht und sich kein praktikabler Gegenmechanismus
 > (Stack-Trace / Cascade-Guard) sinnvoll über alle Träger umsetzen lässt.
@@ -249,4 +249,4 @@ die haben eigene Limits. `frames` sammelt nur hook-getriggerte Kanten.
 - `../../instructions/archive/process-stacktrace.md` — Original-Idee-Skizze
 - `planning/archive/brain-hooks.md`, `planning/archive/hook-trigger-unification.md` — Hook-System-Kontext
 - `specification/document-change-events.md` — `DocumentChangedEvent` / Router / Dispatcher
-- `specification/public/app-workbook.md`, `specification/public/doc-kind-workpage.md` — der Use-Case-Kontext (Workbook-Dynamik)
+- `specification/app-workbook.md`, `specification/doc-kind-workpage.md` — der Use-Case-Kontext (Workbook-Dynamik)

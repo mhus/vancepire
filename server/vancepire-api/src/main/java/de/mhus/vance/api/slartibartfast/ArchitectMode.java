@@ -41,6 +41,6 @@ public enum ArchitectMode {
      *  action, …) decides whether to copy it over the original
      *  or keep it as a variant. v1: SCRIPT_JS only; recipe-UPDATE
      *  is the open point in
-     *  {@code specification/public/slartibartfast-engine.md} §11. */
+     *  {@code specification/slartibartfast-engine.md} §11. */
     UPDATE,
 }

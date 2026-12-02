@@ -46,7 +46,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Run with {@code scripts/qa.sh -Dtest=ArthurPetClinicRefactorTest}.
  *
- * <p>See {@code specification/public/plan-mode.md} for the full Plan-Mode
+ * <p>See {@code specification/plan-mode.md} for the full Plan-Mode
  * mechanics.
  */
 @Tag("llm")

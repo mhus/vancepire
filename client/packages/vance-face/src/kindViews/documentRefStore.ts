@@ -21,7 +21,7 @@ const CURRENT_PROJECT_WAIT_MS = 5_000;
  * links with {@code vance:} URI). Same {@code (projectId, path)} key is
  * resolved exactly once per session — page reload drops the cache.
  *
- * Spec: specification/public/inline-and-embedded-content.md §11.8.
+ * Spec: specification/inline-and-embedded-content.md §11.8.
  */
 
 type CacheKey = string; // `${projectId ?? ""}::${path}`

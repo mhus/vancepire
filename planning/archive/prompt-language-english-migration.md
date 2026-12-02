@@ -4,7 +4,7 @@
 > für Prompt-Sprache im `vance-brain` und sammelt die konkreten Stellen, die auf
 > Englisch umzustellen sind. Die Migration passiert danach schrittweise (ein
 > Prompt/Bereich pro PR — siehe Prompt-Disziplin in
-> `specification/public/prompts-and-manuals.md`), **nicht** in einem Sammel-Sweep.
+> `specification/prompts-and-manuals.md`), **nicht** in einem Sammel-Sweep.
 
 ## 0. Leitprinzip
 
@@ -226,5 +226,5 @@ Bereich pro PR, VOLL-Prompts mit E2E-Test in `qa/ai-test/`.
 - **C1-DB-Format & -Ort:** `_vance/keywords/markers.<lang>.yaml` via Document-Cascade? Welche Sprachen zum Start (EN+DE, oder gleich FR/ES)?
 - **C2:** Manual-`triggers:` englisch-only wagen und Recall messen — oder von Anfang an zweisprachig? (Empfehlung: englisch + messen.)
 - **Kategorie B / echte i18n:** hart englisch als Baseline (einfach) — oder gleich Message-Bundle-i18n aufsetzen? (Empfehlung: englisch als Baseline, i18n später als eigenes Thema.)
-- **Default-Sprache — entschieden:** Code-Default `en` ist ok, Nutzer setzen ihre Sprache via `chat.language`. Zusätzlich konfigurierbarer installationsweiter Fallback über die Property **`vance.language.default`** (`application.yml`) für lokale Installationen — wird gerade eingebaut (`LanguageResolver`, siehe `specification/public/settings-system.md` §3).
+- **Default-Sprache — entschieden:** Code-Default `en` ist ok, Nutzer setzen ihre Sprache via `chat.language`. Zusätzlich konfigurierbarer installationsweiter Fallback über die Property **`vance.language.default`** (`application.yml`) für lokale Installationen — wird gerade eingebaut (`LanguageResolver`, siehe `specification/settings-system.md` §3).
 - **Sequencing — `formatLanguageBlock` emit-default:** Aktuell bleibt der `## Languages`-Block bei fehlendem Scope-Setting leer („no opinion"); der `vance.language.default`-Fallback erreicht damit den **Engine-Sprachblock noch nicht**, nur die Rendering-Defaults. Sobald die Engine-Prompts englisch sind, brauchen sie ein explizites Sprachsignal — dann `formatLanguageBlock` so umstellen, dass es den (konfigurierbaren) Default emittiert statt leer zu bleiben. **Nicht vorher** (würde mit den noch deutschen Prompts kollidieren). Gehört als eigener Schritt in Reihenfolge §5 direkt nach den ersten VOLL-Engine-Prompts.

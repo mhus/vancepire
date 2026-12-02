@@ -4,7 +4,7 @@
 // pins the agreement (`questionsCodec.parity.test.ts` here,
 // `QuestionsCodecParityTest.java` there). Edit codec + corpus together.
 //
-// Spec: specification/public/doc-kind-questions.md
+// Spec: specification/doc-kind-questions.md
 
 import {
   QuestionKind,

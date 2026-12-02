@@ -35,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * End-to-end test for the capabilities of the project-scoped MCP door
- * ({@code POST /brain/{tenant}/mcp/{project}}, {@code specification/public/mcp-project-access.md}).
+ * ({@code POST /brain/{tenant}/mcp/{project}}, {@code specification/mcp-project-access.md}).
  *
  * <p>What it proves that the unit tests cannot: that an {@code mcp-access.yaml} written as a
  * document is what actually gates the tools of a booted Brain, and that an external agent can debug

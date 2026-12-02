@@ -4,7 +4,7 @@
  * under {@code _vance/workflows/<name>.yaml}.
  *
  * <p>See {@code planning/archive/workflow-service.md} for the full design;
- * {@code specification/public/workflows.md} will be authored from the plan in
+ * {@code specification/workflows.md} will be authored from the plan in
  * etappe W15.
  *
  * <p>User-facing term is "workflow"; internal Java types carry the

@@ -1,6 +1,6 @@
 // Codec for `kind: sheet` documents — sparse 2D-grid with A1 cell
 // addresses (Excel-standard). JSON and YAML only; markdown is not
-// supported (see `specification/public/doc-kind-sheet.md` §3.3).
+// supported (see `specification/doc-kind-sheet.md` §3.3).
 //
 // Cells are stored as a sparse list — only cells with content or
 // formatting appear on disk. Formulas live as plain strings (lead

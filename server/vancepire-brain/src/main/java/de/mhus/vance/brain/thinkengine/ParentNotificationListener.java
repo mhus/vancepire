@@ -85,7 +85,7 @@ public class ParentNotificationListener {
             return;
         }
         // Eddie holds a Working WS to every worker she delegates to —
-        // see {@code specification/public/eddie-engine.md} §6/§7. When the
+        // see {@code specification/eddie-engine.md} §6/§7. When the
         // parent is registered as the WS-holder for this child (via
         // {@code workerLinks}), the lifecycle event must ride that WS,
         // not the engine-bind / Mongo-inbox detour the router does.

@@ -21,7 +21,7 @@ import java.util.Map;
  *             a top-level object so the {@code $meta} slot has no
  *             home.
  *
- * <p>Spec: {@code specification/public/doc-kind-data.md}.
+ * <p>Spec: {@code specification/doc-kind-data.md}.
  */
 public record DataDocument(String kind, Object body, Map<String, Object> meta) {
 

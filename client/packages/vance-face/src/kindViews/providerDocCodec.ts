@@ -4,7 +4,7 @@ import * as yaml from 'js-yaml';
  * Codec for `kind: vance-model-provider` documents — the
  * {@code _provider.yaml} sidecar of one provider instance in the
  * {@code ModelCatalog} tree (`_vance/model/<provider>/_provider.yaml`, spec
- * {@code specification/public/llm-resource-management.md} §3a). The sidecar
+ * {@code specification/llm-resource-management.md} §3a). The sidecar
  * is what makes a provider instance usable: it declares the wire protocol
  * once, so {@code provider:<model>} resolves without a per-name setting.
  *

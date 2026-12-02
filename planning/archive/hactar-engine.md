@@ -7,8 +7,8 @@
 > the same execution path can run via `SkillScriptTool` /
 > `execute_javascript` / the planned Script Cortex editor.
 >
-> See: `specification/public/slartibartfast-engine.md` (lifecycle pattern
-> we mirror), `specification/public/script-engine.md` (the runtime our
+> See: `specification/slartibartfast-engine.md` (lifecycle pattern
+> we mirror), `specification/script-engine.md` (the runtime our
 > output targets), `planning/kit-scripts.md` (Phase-2 skill-script
 > mount that we lean on at execute time).
 
@@ -62,7 +62,7 @@ What's new:
 ## Header convention
 
 **Every script Hactar emits carries a first-block JSDoc header**
-per the convention defined in `specification/public/script-engine.md` §3.5:
+per the convention defined in `specification/script-engine.md` §3.5:
 
 ```js
 /**
@@ -392,7 +392,7 @@ cost of an actual execution. UI can turn either off when the user
 ## Spec/readme handoff
 
 When Phase 0 lands:
-- New `specification/public/hactar-engine.md` — verbindliche Spec
+- New `specification/hactar-engine.md` — verbindliche Spec
   (analog zu slartibartfast-engine.md). Documents the phase set,
   recipe params, output convention, what the engine refuses.
 - `readme/skill-scripts.md` grows a section "How to ask Hactar

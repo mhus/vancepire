@@ -15,7 +15,7 @@ import org.yaml.snakeyaml.Yaml;
  * {@link KindHandler} for the {@code vance-model} kind — the operator-managed
  * model + provider documents of the {@link ModelCatalog} under
  * {@code _vance/model/<providerInstance>/…} (spec
- * {@code specification/public/llm-resource-management.md} §3a).
+ * {@code specification/llm-resource-management.md} §3a).
  *
  * <p><b>Location, not body, is the marker</b> — same rule as the three
  * source-config kinds, and for the same reason: a provider sidecar

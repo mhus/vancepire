@@ -1,11 +1,11 @@
 # Shooty — Guard-System (Completion Guard wird zum Common Guard)
 
 Status: **in Arbeit**. Entwurf, mit dem User abgestimmt (2026-09-10).
-Produkt-Wahrheit wird `specification/public/shooty.md` (aus
+Produkt-Wahrheit wird `specification/shooty.md` (aus
 `completion-guard.md` hervorgehend); dieses Dokument ist die Design-Historie.
 
 Der bisherige **Completion Guard** (v2, produktiv — siehe
-`specification/public/completion-guard.md` bzw. `planning/archive/completion-guard.md`)
+`specification/completion-guard.md` bzw. `planning/archive/completion-guard.md`)
 läuft nur am Yield-Punkt einer Engine: „bist du wirklich fertig?". Seine Mechanik
 ist aber schon generisch — Skript-Lauf über den geteilten `ScriptExecutor`,
 Scratch-Stores, opt-in No-op, additive Konfiguration, cap-aware Host. **Shooty**

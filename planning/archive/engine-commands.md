@@ -246,12 +246,12 @@ action: |                # optional: sofortiger Turn nach activate
 
 ## 7. Spec-Split — ✅ gebaut (2026-08-05)
 
-- `specification/public/engine-commands.md` — Channel (Envelope, `//` vs `/`, Funnel, Dispatch,
+- `specification/engine-commands.md` — Channel (Envelope, `//` vs `/`, Funnel, Dispatch,
   Lane, permanente Verben, Metriken); Status-Feld als geplant markiert (Phase 2 noch offen).
-- `specification/public/completion-guard.md` — die erste generische Verb-Familie als eigene Spec.
-- `specification/public/skills.md` §2a — Skill-Zutaten (`activate:`/`deactivate:`/body/`action:`) +
+- `specification/completion-guard.md` — die erste generische Verb-Familie als eigene Spec.
+- `specification/skills.md` §2a — Skill-Zutaten (`activate:`/`deactivate:`/body/`action:`) +
   Lifecycle (sticky/oneShot/shot); `action:`-Sofort-Turn dokumentiert (C2 gebaut 2026-08-05).
-- `specification/public/recipes.md` §6d + Schema-Tabelle — `guard:`-Block.
+- `specification/recipes.md` §6d + Schema-Tabelle — `guard:`-Block.
 
 ## Referenzen (Ist-Zustand)
 

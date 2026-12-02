@@ -69,7 +69,7 @@ public class UrsaSchedulerListTool implements Tool {
             // Hidden entries are invisible to LLM list — protected
             // entries stay listed so the agent can reason about them
             // ("there is already a nightly-cleanup running, no need to
-            // spawn one"). See specification/public/scheduler.md §10b.
+            // spawn one"). See specification/scheduler.md §10b.
             if (r.isLlmHidden()) continue;
             Map<String, Object> shape =
                     new java.util.LinkedHashMap<>(support.shape(ctx.tenantId(), ctx.projectId(), r));

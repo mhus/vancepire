@@ -402,7 +402,7 @@ public class DocumentSummaryDriver {
 ```
 
 **Lifecycle-Annahme:** Jeltz schließt im `start()` zur `DONE`-Transition
-(siehe `specification/public/jeltz-engine.md` §5: „führt den Validator-Loop direkt
+(siehe `specification/jeltz-engine.md` §5: „führt den Validator-Loop direkt
 aus und schließt am Ende mit `closeProcess(DONE)`"). Das `laneScheduler.submit`
 ist hier nur Synchronisation auf andere parallele Lane-Operationen, kein
 zweiter Steer-Roundtrip — anders als Vogon, das eine `UserChatInput` reinpipet.
@@ -430,7 +430,7 @@ Token-Explosion bei großen Markdown-Docs. Wert konfigurierbar via
 ## 6. Recipe `jeltz` für Auto-Summary?
 
 **Nein — keine eigene Recipe-Variante.** Wir nutzen das Bundled-Recipe
-`jeltz` (siehe `specification/public/jeltz-engine.md` §7) direkt mit den
+`jeltz` (siehe `specification/jeltz-engine.md` §7) direkt mit den
 Spawn-Params `prompt`, `schema`, `maxAttempts`. Recipe-Cascade greift
 automatisch — Tenants können das `jeltz`-Recipe in ihrem `_tenant`-Projekt
 überschreiben (z.B. anderes Default-Model), das wirkt sich auch auf

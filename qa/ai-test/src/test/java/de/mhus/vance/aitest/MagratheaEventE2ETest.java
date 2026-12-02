@@ -41,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * End-to-end test for the events subsystem (see
- * {@code specification/public/events.md}). Imports a static kit fixture under
+ * {@code specification/events.md}). Imports a static kit fixture under
  * {@code qa/kits/event-kit/} that contributes one event YAML plus the
  * trivial workflow it spawns, then exercises the {@code /brain/{tenant}/event/{project}/{event}}
  * endpoint along the full flow:
@@ -189,7 +189,7 @@ class MagratheaEventE2ETest {
 
         // Params must carry both the static event-yaml params (source)
         // AND the POST body under the payload key — that's the contract
-        // from specification/public/events.md §4.
+        // from specification/events.md §4.
         assertThat(dto.getParams())
                 .as("event's static params must reach the workflow run")
                 .containsEntry("source", "event-kit");

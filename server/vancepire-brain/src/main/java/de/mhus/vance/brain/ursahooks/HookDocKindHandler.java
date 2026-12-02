@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 /**
  * {@link KindHandler} for the {@code vance-hook} kind — one event hook of
  * the UrsaHooks system ({@code _vance/hooks/<event>/<name>.yaml}, spec
- * {@code specification/public/ursahooks.md}). The event is a path segment, not a
+ * {@code specification/ursahooks.md}). The event is a path segment, not a
  * body field: the loader lists per event and hands the wire name to the
  * parser, so the path <em>is</em> part of the hook's identity.
  *

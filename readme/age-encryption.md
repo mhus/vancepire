@@ -1,7 +1,7 @@
 # Dokument-Verschlüsselung (age) — Implementierung
 
 > Gebaut 2026-09-07 (Track über sieben Commits). Spec:
-> [`specification/public/document-encryption.md`](../specification/public/document-encryption.md).
+> [`specification/document-encryption.md`](../specification/document-encryption.md).
 > Herleitung, Begründungen, verworfene Wege: `planning/archive/age-encryption.md`.
 
 Dokumente, deren Inhalt der Server nie im Klartext sieht: `bericht.md.age` speichert

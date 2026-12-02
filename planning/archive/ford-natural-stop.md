@@ -59,4 +59,4 @@ Feststecken, und köpfte lange gesunde Aufgaben. Ford trägt jetzt die
 Frankie-Netze (Idle-Stuck, leere Antwort, LLM-Fehler, Wallclock pro Turn),
 `maxIterations` ist nur noch opt-in pro Recipe. Ausgang pro Rolle: Worker
 `INCOMPLETE` mit Stop-Text, Chat fortsetzbar `BLOCKED`. Aktueller Stand:
-[ford-engine.md §4/§4a](../../specification/public/ford-engine.md).
+[ford-engine.md §4/§4a](../../specification/ford-engine.md).

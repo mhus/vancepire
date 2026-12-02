@@ -1,6 +1,6 @@
 # File-If-Match — `contentHash` / `expectedContentHash`
 
-> Gebaut 2026-09. Spec: [`specification/public/work-target.md` §5.6](../specification/public/work-target.md).
+> Gebaut 2026-09. Spec: [`specification/work-target.md` §5.6](../specification/work-target.md).
 
 Schließt die „silent stale edit“-Lücke der File-Tools: `file_edit` matchte
 blind auf dem aktuellen Dateiinhalt — änderte jemand (User im Editor, zweiter

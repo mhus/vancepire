@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Top-level alias of {@code /skill clear [name]} — kept separate to
  * match the {@code verb-noun} naming convention. See
- * {@code specification/public/skills.md} §6.
+ * {@code specification/skills.md} §6.
  */
 @Component
 public class SkillClearSlashCommand implements SlashCommand {

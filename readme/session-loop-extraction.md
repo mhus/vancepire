@@ -49,7 +49,7 @@ Status-Interrupt (SUSPENDED — keine Antwort, Tag-Sink discarded,
 kein Exit-Status-Write), Halt-Interrupt (forcePause) — mit einer
 gescripteten Streaming-Chat-Model-Fassade (Trillian-Test-Muster).
 Seit 2026-10 (gemeinsame Safety-Nets aus `thinkengine/loop`, siehe
-`specification/public/ford-engine.md` §4a) statt Best-Free-Text-Recovery
+`specification/ford-engine.md` §4a) statt Best-Free-Text-Recovery
 und maxIters-Backstop: kein Runden-Cap (50-Runden-Turn läuft durch),
 Idle-Stuck parkt auch die Worker-Form BLOCKED und schließt nie, LLM-Fehler
 und leere Antwort enden immer mit fortsetzbarem Stop-Text, opt-in

@@ -39,15 +39,15 @@ public record ResolvedUrsaScheduler(
         String description,
         /** Quartz-cron expression for recurring triggers; {@code null} when {@link #at} is set. */
         @Nullable String cron,
-        /** One-shot fire instant; {@code null} when {@link #cron} is set. See {@code specification/public/scheduler.md} §10a. */
+        /** One-shot fire instant; {@code null} when {@link #cron} is set. See {@code specification/scheduler.md} §10a. */
         @Nullable Instant at,
         @Nullable String timezone,
         boolean enabled,
         /** Recipe name to spawn — mutually exclusive with {@link #workflow} and {@link #script}. */
         @Nullable String recipe,
-        /** Workflow name to spawn — mutually exclusive with {@link #recipe} and {@link #script}. See {@code specification/public/workflows.md}. */
+        /** Workflow name to spawn — mutually exclusive with {@link #recipe} and {@link #script}. See {@code specification/workflows.md}. */
         @Nullable String workflow,
-        /** Script spec — mutually exclusive with {@link #recipe} and {@link #workflow}. See {@code specification/public/trigger-actions.md}. */
+        /** Script spec — mutually exclusive with {@link #recipe} and {@link #workflow}. See {@code specification/trigger-actions.md}. */
         @Nullable ScriptSpec script,
         Map<String, Object> params,
         @Nullable String initialMessage,

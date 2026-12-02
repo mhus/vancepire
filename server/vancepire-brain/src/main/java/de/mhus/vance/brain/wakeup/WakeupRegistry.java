@@ -46,7 +46,7 @@ import org.springframework.stereotype.Service;
  * <p><b>Cross-process note.</b> The registry runs on the server that owns the
  * scheduling tool call. If the process migrates to another server before
  * the timer fires (currently only possible for the per-user "_user_*"
- * hub project — {@code specification/public/eddie-engine.md} §6 / memory
+ * hub project — {@code specification/eddie-engine.md} §6 / memory
  * {@code user_projects_no_home_pod.md}), the dispatch still goes
  * through the router and will be pushed cross-process via WS. If the
  * target process is already gone, the router logs and drops it.

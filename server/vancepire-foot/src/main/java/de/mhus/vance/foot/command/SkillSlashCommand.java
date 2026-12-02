@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
  *       project/tenant tier when named</li>
  * </ul>
  *
- * <p>See {@code specification/public/skills.md} §6.
+ * <p>See {@code specification/skills.md} §6.
  */
 @Component
 public class SkillSlashCommand implements SlashCommand {

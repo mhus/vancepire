@@ -171,7 +171,7 @@ public record ResolvedUrsaEvent(
      * Build the unified {@link TriggerAction} for this event. The
      * {@code mergedParams} should already include the incoming HTTP
      * payload under the {@code payload} key (see
-     * {@code specification/public/events.md} §4).
+     * {@code specification/events.md} §4).
      */
     public TriggerAction toTriggerAction(Map<String, Object> mergedParams) {
         if (recipe != null && !recipe.isBlank()) {

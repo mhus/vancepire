@@ -209,7 +209,7 @@ nur die Drain-Logik wird konfigurierbar.
 - `packages/agent/src/agent-loop.ts:170-266` (Pi: outer Follow-up + inner
   Steering)
 - `vance-shared/.../EngineMessageService.java:137` (heute: strikt FIFO)
-- `specification/public/arthur-engine.md` (Auto-Wakeup-Pattern)
+- `specification/arthur-engine.md` (Auto-Wakeup-Pattern)
 - `instructions/pi-analyse.md` (Vergleichs-Notizen)
 
 ## Was NICHT in dieses Doc gehört

@@ -1,6 +1,6 @@
 # Chat-Engines — Event-Attribution beim Drain & RELAY (Arthur + Eddie)
 
-**Status (2026-06-14):** Bug bestätigt in Live-Session `sess_74370018d45746c0b84232cb465a06bb` (Projekt `vibecoding`, Tenant `acme`, Arthur). Das zugrundeliegende Schema-Pattern existiert identisch in Eddie — siehe Abschnitt „Eddie-Symmetrie" unten. Trace-Material und MongoDB-Dumps unter `analysis/sess_74370018/`. Spec-Referenzen: `specification/public/arthur-engine.md`, Eddie-Pendant in `instructions/eddie-engine.md`. Diese Datei sammelt zusammenhängende Hardening-Punkte rund um den Umgang von Parent-Engines mit parallelen Worker-Replies; weitere Punkte werden unten ergänzt.
+**Status (2026-06-14):** Bug bestätigt in Live-Session `sess_74370018d45746c0b84232cb465a06bb` (Projekt `vibecoding`, Tenant `acme`, Arthur). Das zugrundeliegende Schema-Pattern existiert identisch in Eddie — siehe Abschnitt „Eddie-Symmetrie" unten. Trace-Material und MongoDB-Dumps unter `analysis/sess_74370018/`. Spec-Referenzen: `specification/arthur-engine.md`, Eddie-Pendant in `instructions/eddie-engine.md`. Diese Datei sammelt zusammenhängende Hardening-Punkte rund um den Umgang von Parent-Engines mit parallelen Worker-Replies; weitere Punkte werden unten ergänzt.
 
 ## Symptom
 
@@ -147,7 +147,7 @@ Eddie hat zusätzlich `RELAY_INBOX`-spezifische Felder (`itemTitle`, `spokenAnno
 ## Referenzen
 
 - Session-Analyse: `analysis/sess_74370018/` (chat_messages, llm_traces, engine_messages_sender/target, think_processes)
-- Spec: `specification/public/arthur-engine.md`; Eddie-Doku siehe `instructions/eddie-engine.md`
+- Spec: `specification/arthur-engine.md`; Eddie-Doku siehe `instructions/eddie-engine.md`
 - Code:
   - `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/arthur/ArthurActionSchema.java`
   - `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/arthur/ArthurEngine.java` (Drain um Z. 2122)

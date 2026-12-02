@@ -15,8 +15,8 @@ import org.jspecify.annotations.Nullable;
  * <p>A hook fires when its {@link #event} is published in the brain.
  * The hook's {@link #action} is dispatched through the central
  * {@code ActionExecutorRegistry} — same pipeline as schedulers and
- * webhooks. See {@code specification/public/ursahooks.md} and
- * {@code specification/public/trigger-actions.md}.
+ * webhooks. See {@code specification/ursahooks.md} and
+ * {@code specification/trigger-actions.md}.
  *
  * <p>{@link #rateLimitPerMinute} and {@link #maxConcurrent} bound how often and how many at once this hook may
  * run; {@code null} means "use the system default", {@code 0} switches that limit off for this hook.

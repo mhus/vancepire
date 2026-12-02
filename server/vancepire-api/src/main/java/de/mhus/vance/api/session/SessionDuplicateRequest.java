@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * Body for the session-duplicate call. All fields optional — an empty
  * body duplicates with the source title carried over verbatim.
  *
- * <p>See {@code specification/public/session-duplicate.md}.
+ * <p>See {@code specification/session-duplicate.md}.
  */
 @Data
 @Builder

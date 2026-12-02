@@ -26,7 +26,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
  * Persistent inbox item — answers AND outputs ({@link MaximegalonType}).
- * See {@code specification/public/user-interaction.md} §3 for the full shape.
+ * See {@code specification/user-interaction.md} §3 for the full shape.
  */
 @Document(collection = MaximegalonDocument.COLLECTION)
 @CompoundIndexes({

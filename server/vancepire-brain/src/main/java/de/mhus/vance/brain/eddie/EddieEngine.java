@@ -85,7 +85,7 @@ import tools.jackson.databind.ObjectMapper;
  * ({@code project_create}, {@code project_chat_send}, …) when
  * Eddie's action handlers invoke them — no separate wiring needed.
  *
- * <p>See {@code specification/public/eddie-engine.md}.
+ * <p>See {@code specification/eddie-engine.md}.
  */
 @Component
 @Slf4j
@@ -216,7 +216,7 @@ public class EddieEngine extends StructuredActionEngine {
      * Active-skill resolution + prompt composition + tool contribution.
      * Eddie shares the skill surface with Arthur — a skill activated in
      * the hub session has to reach the model there too. See
-     * {@code specification/public/skills.md} §5.
+     * {@code specification/skills.md} §5.
      */
     private final de.mhus.vance.brain.skill.SkillTurnSupport skillTurnSupport;
 
@@ -2082,7 +2082,7 @@ public class EddieEngine extends StructuredActionEngine {
 
     /**
      * Hands the user-WS over to a worker session — see
-     * {@code specification/public/eddie-engine.md} §8.5.
+     * {@code specification/eddie-engine.md} §8.5.
      *
      * <p>Choreography on Eddie's side:
      * <ol>
@@ -2436,7 +2436,7 @@ public class EddieEngine extends StructuredActionEngine {
         // Engine default + recipe-prompt overlay. The user-context
         // block (displayName / userId) is session-stable too, so it
         // joins the static prefix; the cache marker lands on the
-        // last static block. See specification/public/prompt-caching.md §5.
+        // last static block. See specification/prompt-caching.md §5.
         de.mhus.vance.brain.prompt.PromptContextBuilder ctxBuilder =
                 de.mhus.vance.brain.prompt.PromptContextBuilder.forProcess(process, modelInfo)
                         .tier(modelSize)
@@ -2446,7 +2446,7 @@ public class EddieEngine extends StructuredActionEngine {
         // the chat, collab participants. Eddie is the hub assistant — if
         // a Cortex client is bound to her session she's the one fielding
         // "welche datei?" before any worker delegation. See
-        // ClientTurnContextResolver, specification/public/voice-mode.md §6 and
+        // ClientTurnContextResolver, specification/voice-mode.md §6 and
         // planning/archive/multi-user-sessions.md §5 / §6.
         de.mhus.vance.brain.prompt.ClientTurnContextResolver.ClientTurnContext client =
                 clientTurnContextResolver.resolve(process, inbox);

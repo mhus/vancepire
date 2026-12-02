@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Read-only REST view of the caller's tenant projects, used by the Web-UI's
  * project selector. The same data is also available over WebSocket via
  * {@code project-list} / {@code projectgroup-list} — REST is the convenience
- * channel, see {@code specification/public/web-ui.md} §4.
+ * channel, see {@code specification/web-ui.md} §4.
  *
  * <p>Tenant in the path is validated by {@link
  * de.mhus.vance.brain.access.BrainAccessFilter} against the JWT's

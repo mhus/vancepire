@@ -505,7 +505,7 @@ run_checks:
     timeout:         escalate
 ```
 
-Backend: `script-engine` (existiert, siehe `specification/public/script-engine.md`).
+Backend: `script-engine` (existiert, siehe `specification/script-engine.md`).
 Outcome-Mapping:
 
 | Exit-Code / Error | Outcome |
@@ -1045,7 +1045,7 @@ allowedTools(workflowRun, tool) :=
 
 **Tenant-Layer:** `_vance/settings/tools.allowed: [...]` per Setting,
 existierende `ToolPermissionService`-Mechanik (siehe
-`specification/public/llm-resource-management.md`).
+`specification/llm-resource-management.md`).
 
 **Projekt-Layer** (neu — schärfere Eingrenzung pro Projekt):
 
@@ -1134,7 +1134,7 @@ sein (Forward-Compat), produziert aber nur einen Log-WARN.
 ## 9. Inbox-Integration
 
 Wiederverwendung der existierenden Inbox-Infrastruktur
-(`specification/public/user-interaction.md`). Workflow-Runs sind **bewusst keine
+(`specification/user-interaction.md`). Workflow-Runs sind **bewusst keine
 ThinkProcesses** — `InboxItem.originProcessId` ist hier semantisch falsch.
 Stattdessen wird das InboxItem-Schema **erweitert**:
 
@@ -1276,7 +1276,7 @@ läuft) — Task auf FAILED, escalate.
 
 `MagratheaWorkflowResolver` löst Workflow-Namen über die übliche Vance-Cascade
 auf — **gleiche Mechanik wie Scheduler-Docs** (siehe
-`specification/public/scheduler.md`), **nicht** wie Recipes (Recipes haben
+`specification/scheduler.md`), **nicht** wie Recipes (Recipes haben
 zusätzlich Bundled-Defaults in `classpath:/vance-defaults/recipes/`).
 
 ```
@@ -1304,7 +1304,7 @@ spätere Document-Edits beeinflussen laufende Runs nicht.
 ### 12.1 Kit-Distribution
 
 Workflows können in Kits verteilt werden — das Kit-System (siehe
-`specification/public/kits.md`) packt beliebige Document-Pfade, und
+`specification/kits.md`) packt beliebige Document-Pfade, und
 `_vance/workflows/<name>.yaml` ist ein normaler Pfad. **Keine
 Kit-Side-Special-Casing nötig** — derselbe Pfad, den der Resolver liest,
 wird vom Kit-Installer geschrieben.
@@ -1435,7 +1435,7 @@ Pod-Crashs konsistent.
   wird, laufen alle aktiven Runs auf ihrem Frozen-Snapshot weiter. Eine
   Re-Migration auf eine neue Definition ist nicht vorgesehen.
 - **Cost-Aggregation pro Run.** `bounds.maxTotalCostUsd` braucht
-  LLM-Resource-Management-Integration (`specification/public/llm-resource-management.md`
+  LLM-Resource-Management-Integration (`specification/llm-resource-management.md`
   §3). Hard-Cap in v1 erst nach dieser Integration, bis dahin nur Bookkeeping.
 
 ## 15. Implementation-Etappen
@@ -1457,7 +1457,7 @@ Pod-Crashs konsistent.
 | **W12** ✅ | Agent-Tool `WorkflowStartTool` (`@Component` mit `vance-brain/tools/magrathea/`, `Tool`-Interface, schema mit `name` + optionalem `params`, deferred=true, labels [write,workflow,side-effect]) — propagates `MagratheaWorkflowException` und `MagratheaWorkflowParseException` als `ToolException`. WS-Variante: neuer `MessageType.WORKFLOW_START` Konstant; `MagratheaWorkflowStartRequest`/`MagratheaWorkflowStartResponse` Wire-DTOs (vance-api, mit `@GenerateTypeScript`); `WorkflowStartHandler` (WsHandler in `ws/handlers/`, validiert payload + bound session, ruft service, sendet Response oder typed-Error). REST-Erweiterung: `GET /workflows/runs/{runId}` (projection-Snapshot mit Tenant/Project-Cross-Check für Leak-Schutz) + `GET /workflows/runs?workflow=<name>` (newest-first Listing via journal StartRecord-Index, max 100, optionaler workflow-Filter). 8 Unit-Tests (`WorkflowStartToolTest`): happy path, params forwarding, missing project, missing name, non-map params, unknown workflow, YAML parse failure, metadata. Magrathea-Test-Stand 165 (126 vance-brain + 39 vance-shared). | W11 |
 | **W13** ✅ | Kit-Fixture `qa/kits/workflow-kit/` mit `kit.yaml` + `documents/_vance/workflows/heartbeat-workflow.yaml` (condition_task → 2× terminal mit Branch-Result). Ai-Test `MagratheaKitImportTest` mit zwei `@Order`-Methoden: (1) REST-Kit-Install via `/admin/kits/{project}/install`, assertet `documentsAdded` enthält den Workflow-Pfad, dann ruft `workflow_start`-Tool in-process mit `tier=pro`, pollt Projector bis DONE, assertet `currentState=paid` + `result.branch=paid` + Journal-Sanity (StartRecord enthält frozen YAML, StatusRecord(DONE) vorhanden); (2) REST-Call auf `POST .../workflows/heartbeat-workflow/start` mit `tier=free`, dann `GET .../workflows/runs/{runId}` und assertet `status=DONE` + `currentState=free` + `result.branch=free` — beweist sowohl Kit→Resolver→Loader-Pfad als auch alle drei Trigger-Surfaces (Tool, REST POST, REST GET) gegen denselben kit-installierten Workflow. Bestätigt: keine Magrathea-spezifische Kit-Refresh-Mechanik nötig — Resolver liest pro `start()` aus Mongo. | W12 |
 | **W14** ✅ | `workflow-author`-Skill im `vance-author`-Kit (`repos/vance-kits/kits/vance-author/documents/skills/workflow-author/SKILL.md`) mit KEYWORDS-Trigger (workflow, magrathea, state machine, gate task, condition task, retry block, bounds block, …), Tools `manual_list`+`manual_read`, manualPaths auf `manuals/workflow` + `manuals/shared`. Body in Markdown nach skill-author/recipe-author-Konvention: Default-Protocol (use case → states → task-types → transitions → retries/bounds → test), On-Demand-Manuals-Menü, Hard-Rules. Vier Manuals unter `documents/manuals/workflow/`: `workflow-anatomy.md` (top-level YAML, parameters, bounds, cascade, frozen snapshot, YAML-1.2-resolver), `task-types.md` (alle 8 Task-Types mit Beispielen, Sync/Async, Outcome-Tabelle), `transition-patterns.md` (Resolver-Reihenfolge, Outcome-Vokabular pro Type, retry × catch × condition, Pitfall-Patterns), `gate-design.md` (3 inbox-kinds, assignedTo-Fallback, criticality, timeout-Race-Semantik, payload-Schema, Pitfalls). | W13 |
-| **W15** ✅ | `specification/public/workflows.md` (669 Zeilen) **ersetzt** die alte Marvin-Task-Tree-Template-Spec — die historische Idee ist in Marvin-Engine aufgegangen, der Begriff "Workflow" gehört jetzt dem Magrathea-State-Machine. 17 Sektionen: Begriffe, YAML-Schema (vollständiges PR-Review-Beispiel + Top-Level + Common-State-Felder + YAML-1.2-Boolean-Hinweis), Task-Types (alle 8 mit Beispiel + Outcome-Tabelle pro Typ), State-Übergänge (Resolver-Reihenfolge, ErrorKind-Vokabular, Retry-Mechanik), Lifecycle, Cascade, Frozen Snapshot, Trigger-Pfade (Tool/REST/WS + geplante Erweiterungen), Bounds, Tool-Permission-Cascade, Pod-Lane-Serialisierung, Reclaim&Heartbeat, Web-UI, Implementation-Hinweise (Mongo-Collections + Magrathea-Naming), Was-v1-nicht-macht, Offene Punkte, Vorgänger-Konzept (historischer Verweis auf Marvin-Templates). Header-Cross-Links auf kits, scheduler, recipes, jeltz, vogon, user-interaction. User-facing durchgehend "Workflow"; "Magrathea" nur in §14 (Implementation) und referenziert auf `planning/archive/workflow-service.md` für volle Implementations-Details. | W14 |
+| **W15** ✅ | `specification/workflows.md` (669 Zeilen) **ersetzt** die alte Marvin-Task-Tree-Template-Spec — die historische Idee ist in Marvin-Engine aufgegangen, der Begriff "Workflow" gehört jetzt dem Magrathea-State-Machine. 17 Sektionen: Begriffe, YAML-Schema (vollständiges PR-Review-Beispiel + Top-Level + Common-State-Felder + YAML-1.2-Boolean-Hinweis), Task-Types (alle 8 mit Beispiel + Outcome-Tabelle pro Typ), State-Übergänge (Resolver-Reihenfolge, ErrorKind-Vokabular, Retry-Mechanik), Lifecycle, Cascade, Frozen Snapshot, Trigger-Pfade (Tool/REST/WS + geplante Erweiterungen), Bounds, Tool-Permission-Cascade, Pod-Lane-Serialisierung, Reclaim&Heartbeat, Web-UI, Implementation-Hinweise (Mongo-Collections + Magrathea-Naming), Was-v1-nicht-macht, Offene Punkte, Vorgänger-Konzept (historischer Verweis auf Marvin-Templates). Header-Cross-Links auf kits, scheduler, recipes, jeltz, vogon, user-interaction. User-facing durchgehend "Workflow"; "Magrathea" nur in §14 (Implementation) und referenziert auf `planning/archive/workflow-service.md` für volle Implementations-Details. | W14 |
 
 | **W16** ✅ | **Scheduler+Hook-Trigger nachgezogen** (auf User-Wunsch aus §8.4-Plan vorgezogen, Webhooks bleiben Aus-Scope mangels Event-Subsystem). Scheduler: `ResolvedScheduler.recipe` nullable + neues `workflow`-Feld, mutually exclusive im SchedulerLoader-Parser (`SchedulerParseException` bei beidem-oder-keinem); `SchedulerService.spawn` verzweigt via `cfg.isWorkflowTrigger()` auf neuen `spawnWorkflow`-Pfad, der `MagratheaWorkflowService.start` ruft, runId+name ins Event-Log payload schreibt und One-Shot-Trash-after-Fire respektiert; `ObjectProvider<MagratheaWorkflowService>` ist optional (graceful WARN wenn Magrathea inaktiv). Hooks: neuer `HookWorkflowClient` als Host-API-Channel, in `HookHostApi` als `workflows`-Feld exposed (JS: `workflows.start(name, params)`); `HookDispatcher` injiziert via `ObjectProvider`, baut Client beim Run-Setup; `LlmHookRunner` kennt neue Action-Verb `workflow.start`. Specs aktualisiert: `scheduler.md` §4 jetzt mit 4.1 Recipe-Pfad + 4.2 Workflow-Pfad, YAML-Schema-Block mit `recipe:`/`workflow:`-Alternative; `workflows.md` §8.4 + §8.5 mit konkreten Scheduler-/Hook-Trigger-Beispielen, §15 entfernt die Aus-Scope-Punkte. 12 neue Unit-Tests (8 `HookWorkflowClientTest` + 4 `SchedulerLoaderTriggerTest`), Mockito-Konstruktor-Fix in `JsHookRunnerTest`. **Aus Scope bleibt:** Webhooks (Event-Subsystem fehlt), parallele Branches.
 

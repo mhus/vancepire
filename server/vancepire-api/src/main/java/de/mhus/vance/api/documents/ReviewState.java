@@ -12,7 +12,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * the release of unapproved documents. A document without a stored state counts
  * as {@link #UNKNOWN}.
  *
- * <p>See {@code specification/public/document-review.md}.
+ * <p>See {@code specification/document-review.md}.
  */
 @GenerateTypeScript("documents")
 public enum ReviewState {

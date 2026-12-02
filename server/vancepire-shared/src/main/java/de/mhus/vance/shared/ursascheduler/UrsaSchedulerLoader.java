@@ -33,7 +33,7 @@ import org.yaml.snakeyaml.Yaml;
  * {@link DocumentService#listByPrefixCascade} / {@link DocumentService#lookupCascade}:
  * {@code project → _vance/scheduler/<name>.yaml}. Unlike recipes there
  * is intentionally no resource tier — schedulers are always
- * project- or tenant-specific (see {@code specification/public/scheduler.md} §3).
+ * project- or tenant-specific (see {@code specification/scheduler.md} §3).
  *
  * <p>Parse errors on individual entries are surfaced to the caller via
  * {@link SchedulerParseException}; bulk listings ({@link #listAll}) log
@@ -365,7 +365,7 @@ public class UrsaSchedulerLoader implements RunAsReader {
         // CANCEL_PREVIOUS would silently no-op (every tick spawns a fresh
         // overlapping run). Reject the combination at parse time instead of
         // accepting misleading config; SKIP (the default) is allowed as
-        // best-effort. See specification/public/scheduler.md.
+        // best-effort. See specification/scheduler.md.
         if (recipe == null && (overlap == OverlapPolicy.QUEUE || overlap == OverlapPolicy.CANCEL_PREVIOUS)) {
             throw new IllegalStateException("overlap: " + overlap + " is only supported for 'recipe' triggers — "
                     + "workflow/script runs are not overlap-tracked. Use overlap: SKIP "
@@ -467,7 +467,7 @@ public class UrsaSchedulerLoader implements RunAsReader {
 
     /**
      * Parses the optional {@code at:} field. Accepted forms — see
-     * {@code specification/public/scheduler.md} §10a:
+     * {@code specification/scheduler.md} §10a:
      *
      * <ul>
      *   <li>SnakeYAML-native {@link Date} (unquoted ISO timestamps).</li>

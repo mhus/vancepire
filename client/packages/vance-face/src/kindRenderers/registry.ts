@@ -3,7 +3,7 @@
  * (inline/embedded). Extension: add a View component + an entry
  * here + `mvn install`. No plugin system, no runtime discovery.
  *
- * Spec: specification/public/inline-and-embedded-content.md §4 / §11.4.
+ * Spec: specification/inline-and-embedded-content.md §4 / §11.4.
  */
 import { defineAsyncComponent, type Component } from 'vue';
 
@@ -54,7 +54,7 @@ const QuestionsView = defineAsyncComponent(() => import('@/kindViews/QuestionsVi
  * noise than value in chat, and amplifies misbehaving LLM outputs
  * that wrap whole action JSON in {@code ```json} fences.
  *
- * Spec: specification/public/inline-and-embedded-content.md §4 + §8.
+ * Spec: specification/inline-and-embedded-content.md §4 + §8.
  */
 export const kindRegistry: Record<string, KindRenderer> = {
   // Vance structured kinds — share their full View across the three

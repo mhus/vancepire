@@ -5,7 +5,7 @@ package de.mhus.vance.api.marvin;
  * walks SCOPE → optionally CALL_RECIPE/REFLECT loop → optionally
  * POST_CHILDREN → CONCLUDE → VALIDATE → terminal DONE/FAILED.
  *
- * <p>See {@code specification/public/marvin-engine.md} for the full
+ * <p>See {@code specification/marvin-engine.md} for the full
  * transition diagram and caps.
  */
 public enum WorkerPhase {

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
  * The {@code encoding:} line of {@code settings/<key>.yaml} — how a kit says
  * whether its credential is a vault blob or the credential itself.
  *
- * <p>See {@code specification/public/kits.md} §9.
+ * <p>See {@code specification/kits.md} §9.
  */
 class KitSettingEncodingTest {
 

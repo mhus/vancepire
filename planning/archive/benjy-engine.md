@@ -2,7 +2,7 @@
 
 > Status: **UMGESETZT** — v1 produktiv (Engine, Recipes, E2E mit
 > LLM-Judge grün). Produkt-Wahrheit ist jetzt
-> `specification/public/benjy-engine.md`; Implementierungsdoku:
+> `specification/benjy-engine.md`; Implementierungsdoku:
 > `readme/benjy-engine.md`; Delegations-Manual für Orchestratoren:
 > `_vance/manuals/benjy-delegation.md`. Diese Datei bleibt Design-Plan
 > und Design-Historie (warum, verworfene Wege, v2-Punkte).
@@ -1241,34 +1241,34 @@ bei Implementierung möglich (Check im Do-Handler statt eigenem
 Task-Typ; Eval nur bei nicht-mechanisierbaren Kriterien).
 
 **Nächster Schritt:** Implementierungs-Phasierung oder
-Übergang in `specification/public/benjy-engine.md` — die
+Übergang in `specification/benjy-engine.md` — die
 restlichen offenen Punkte (§12.6–§12.10) sind Tendenzen mit
 Resolve-Fahrplan, keine Design-Risiken mehr.
 
 ## 13. Verwandte Dokumente
 
-- `specification/public/arthur-engine.md` — nächster Verwandter:
+- `specification/arthur-engine.md` — nächster Verwandter:
   strukturierte Action-Loop, Ford-Delegation, Action-Loop-Judge
   (LightLm-Meta-Call als Präzedenzfall); Abgrenzung §3a
 - `planning/archive/action-loop-judge.md` — Judge-Design-Historie
   (Bremse am Rand — Benjy verallgemeinert das Muster)
-- `specification/public/frankie-engine.md` — Geschwister-Engine,
+- `specification/frankie-engine.md` — Geschwister-Engine,
   Stop-Pfad-Katalog, Safety-Net-Semantik
-- `specification/public/light-llm-service.md` — Controller/Eval-
+- `specification/light-llm-service.md` — Controller/Eval-
   Calls, `callForJson`, Fallback-Kette
-- `specification/public/ford-engine.md` — Doing-Worker
-- `specification/public/think-engines.md` — Registry, Lifecycle,
+- `specification/ford-engine.md` — Doing-Worker
+- `specification/think-engines.md` — Registry, Lifecycle,
   Hierarchie-Rollen (§7a), Service-Engine-Topologie (§7b)
-- `specification/public/jeltz-engine.md` — Ursprung des Schema-
+- `specification/jeltz-engine.md` — Ursprung des Schema-
   Retry-Patterns (Benjy nutzt das Pattern via LightLm, nicht die
   Engine)
-- `specification/public/trillian-engine.md` — `trillian_ask`
+- `specification/trillian-engine.md` — `trillian_ask`
   (parken statt schließen) als ask_parent-Präzedenz im Worker-Mode
-- `specification/public/vogon-engine.md` — Abgrenzung §3b („Vogon
+- `specification/vogon-engine.md` — Abgrenzung §3b („Vogon
   denkt nicht selbst" vs. Benjys LightLm-Übergänge; Plan-Snapshot
   vs. Laufzeit-Items; Kombination als agent_task-Recipe)
-- `specification/public/server-tools.md` §14 — Tool-Surface-Budget
-- `specification/public/shooty.md` — Stop-Guards
+- `specification/server-tools.md` §14 — Tool-Surface-Budget
+- `specification/shooty.md` — Stop-Guards
 - `instructions/general/engines.md` — Engine-Portfolio, Benjy-TODO
 - Analyse-Grundlage: arXiv 2506.02153 (Belcak et al., NVIDIA
   Research 2025)

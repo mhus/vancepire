@@ -33,7 +33,7 @@ export type { Crumb };
  * The four-zone layout's focus state. Drives column/row sizing,
  * background highlighting, and reclaim handle visibility when
  * {@link Props.focusModel} is {@code 'auto'}. See
- * `specification/public/web-ui.md` §7.2.1.
+ * `specification/web-ui.md` §7.2.1.
  */
 export type FocusZone = 'main' | 'sidebar' | 'right' | 'footer';
 
@@ -46,7 +46,7 @@ interface Props {
    * Connection-state dot in the topbar. Only WS editors set this; REST-only
    * editors omit the prop and the dot is hidden.
    *
-   * Three states (see `specification/public/web-ui.md` §6.4):
+   * Three states (see `specification/web-ui.md` §6.4):
    *  - `connected` (green) — WS bound to a session, live stream active
    *  - `idle`      (grey)  — picker mode, or transient reconnect
    *  - `occupied`  (red)   — last bind attempt was rejected with 409
@@ -112,7 +112,7 @@ interface Props {
    * an den Rändern bleiben klickbar, auch wenn eine Zone auf 0
    * kollabiert ist.
    *
-   * <p>See `specification/public/web-ui.md` §7.2.1 for the full model.
+   * <p>See `specification/web-ui.md` §7.2.1 for the full model.
    */
   focusModel?: 'off' | 'auto';
   /**
@@ -213,7 +213,7 @@ function toggleHelp(): void {
  * <p>Actual track widths live in CSS variables in the scoped
  * {@code <style>} block below — driven by the {@code data-focus} /
  * {@code data-wide-right} / {@code data-help-open} attributes set on
- * the grid container. See `specification/public/web-ui.md` §7.2.1.
+ * the grid container. See `specification/web-ui.md` §7.2.1.
  */
 const slots = useSlots();
 
@@ -549,7 +549,7 @@ onBeforeUnmount(() => {
  * handle stays clickable because it's anchored to the grid container,
  * not the zone itself.
  *
- * Spec: `specification/public/web-ui.md` §7.2.1.
+ * Spec: `specification/web-ui.md` §7.2.1.
  */
 
 .editor-shell-grid {

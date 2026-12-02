@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * UI or admin REST consumer sees. The script body itself is not
  * carried here; only the descriptor.
  *
- * <p>See {@code specification/public/skills.md} §13.1 for the on-disk
+ * <p>See {@code specification/skills.md} §13.1 for the on-disk
  * representation (frontmatter list + sibling files).
  */
 @Data

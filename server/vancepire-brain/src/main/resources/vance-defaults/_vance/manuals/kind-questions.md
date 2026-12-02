@@ -75,4 +75,4 @@ questions:
     text: First question?
 ```
 
-Spec: `specification/public/doc-kind-questions.md`.
+Spec: `specification/doc-kind-questions.md`.

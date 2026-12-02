@@ -19,7 +19,7 @@
  * Question texts are Markdown. In the editor and embedded modes it is a
  * read-only list.
  *
- * Spec: specification/public/doc-kind-questions.md.
+ * Spec: specification/doc-kind-questions.md.
  */
 import { computed, inject, ref } from 'vue';
 import { VAlert, VButton, VIcon, VTextarea, useT } from '@vance/components';

@@ -9,7 +9,7 @@
  * as the final assistant message. The process is always closed with
  * {@code CloseReason.DONE} after start, regardless of validation outcome.
  *
- * <p>Spec: {@code specification/public/jeltz-engine.md}.
+ * <p>Spec: {@code specification/jeltz-engine.md}.
  */
 @NullMarked
 package de.mhus.vance.brain.jeltz;

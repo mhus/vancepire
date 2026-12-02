@@ -12,7 +12,7 @@
  * notifications through the existing
  * {@link de.mhus.vance.brain.arthur.PlanModeEventEmitter}. No Mode
  * switch, no Approval pipeline — see
- * {@code specification/public/frankie-engine.md §9} for the reduced
+ * {@code specification/frankie-engine.md §9} for the reduced
  * variant Frankie uses.
  */
 @NullMarked

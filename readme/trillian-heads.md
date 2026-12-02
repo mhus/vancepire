@@ -3,7 +3,7 @@
 Stand 2026-10-13 (überarbeitet: Kopf als Frankie-Fork statt control-Engine;
 danach Review-Runde, siehe „Review-Fixes").
 Plan: `../planning/archive/trillian-exposure.md`, Spec:
-`specification/public/trillian-engine.md` §6f.
+`specification/trillian-engine.md` §6f.
 
 Phase 1 des Exposure-Plans: die MultiHead-Mechanik. Eine MultiHead-Nature
 (`colin`) beantwortet jeden Diskussions-Thread an ihrem Account mit einem

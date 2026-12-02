@@ -1,7 +1,7 @@
-/* Vancepire Corporate Design — tokens (specification/public/corporate-design.md
+/* Vancepire Corporate Design — tokens (specification/corporate-design.md
    §3–§7, workbench repo). Prefixed --v- because DaisyUI owns --border,
    --depth …; the DaisyUI themes in app.css map onto these.
-   Identical copy of specification/public/corporate-design/tokens.css, the one
+   Identical copy of specification/corporate-design/tokens.css, the one
    the sample pages use — change both together. Shared by every surface:
    vance-face (themeWeb.ts sets data-theme="dark" on <html>) and the
    facelift shell. */

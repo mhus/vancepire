@@ -18,7 +18,7 @@
  *       {@code /brain/{tenant}/setting-forms}.</li>
  * </ul>
  *
- * <p>See {@code specification/public/setting-forms.md} for the user-facing
+ * <p>See {@code specification/setting-forms.md} for the user-facing
  * contract.
  */
 @NullMarked

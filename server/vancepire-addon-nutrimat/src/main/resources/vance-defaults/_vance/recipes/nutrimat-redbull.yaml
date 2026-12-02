@@ -1,7 +1,7 @@
 # Nutrimat loop-lab experiment: nature `redbull` — the hard-budget loop.
 # Exhaustion is an error (the `exhausted` exception), nothing else: no
 # judge, no continuation, no partial-work rescue. Exactly one axis away
-# from `janx`. See specification/public/nutrimat-engine.md.
+# from `janx`. See specification/nutrimat-engine.md.
 title: "Nutrimat redbull — hard budget, exhausted is an error"
 listed: true
 surface: expert
@@ -20,7 +20,7 @@ engine: nutrimat-redbull
 # "this is an experiment" signal. Applies when this recipe runs as the
 # session chat; worker echoes in other sessions inherit that session's
 # theme. Pure UI metadata, never read by spawn or engine logic. See
-# specification/public/chat-themes.md.
+# specification/chat-themes.md.
 webTheme: nutrimat
 params:
   # Primary on the analyze tier. The comma form is an alias-resolution

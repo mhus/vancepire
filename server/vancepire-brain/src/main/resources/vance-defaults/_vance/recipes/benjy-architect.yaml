@@ -37,7 +37,7 @@ tags:
   - benjy
   - engine-default
 # Trigger keywords for the deterministic recipe-router pre-check
-# (see specification/public/recipe-routing.md §5). Claims benjy-recipe
+# (see specification/recipe-routing.md §5). Claims benjy-recipe
 # authoring intents — deliberately narrow: "benjy" alone is the worker
 # itself, not the authoring ask.
 triggers:

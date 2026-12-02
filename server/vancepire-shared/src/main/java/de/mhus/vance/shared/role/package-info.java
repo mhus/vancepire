@@ -10,7 +10,7 @@
  * assignment rules (nobody assigns above their own role, the last tenant admin
  * stays, tenant roles only for persons). {@link
  * de.mhus.vance.shared.role.RoleBootstrap} seeds initial roles from trusted
- * code. See {@code specification/public/permission-system.md}.
+ * code. See {@code specification/permission-system.md}.
  */
 @NullMarked
 package de.mhus.vance.shared.role;

@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * source is set: {@link #scriptPath} (document cascade) or inline
  * {@link #scriptBody}. The script decides judge + action imperatively
  * through the {@code vance.guard.*} surface — see
- * {@code specification/public/shooty.md}.
+ * {@code specification/shooty.md}.
  *
  * @param scriptPath guard-script document-cascade path (null in inline shape)
  * @param scriptBody inline guard-script body (null in path shape)

@@ -7,7 +7,7 @@
 >
 > **§3.5-Oberflächen gebaut (2026-10-16, Folgerunde):** REST `POST /brain/{tenant}/skills/{name}/activation` (`SkillModeController`, `SkillActivationService.setMode` — Merge-Write ins Override-Doc, F1-Enforcement am Document-Source, unbekannte Skill-Name = 400), foot `/skill mode <name> <mode> [scope]` (reserviertes Subcommand-Wort neben `list`/`clear`), Web-UI `/skill mode`-Parsing in `skillCommand.ts` (REST via `brainFetch`, beide Composer-Hosts mit projectId) **plus** Mode-Dropdown im Skill-Panel-Detail-Modal (schreibt den USER-Tier-Override). Neues DTO-Set `SkillModeRequest/Response/Scope` (@GenerateTypeScript, Barrel hand-ergänzt).
 > **Betrifft (geplant):** `vance-brain/.../skill/` (Advertising, Mode-Auflösung), `vance-brain/.../ai/light/` (Skill-Komposition in LightLlm), `vance-brain/.../benjy/` (Stage-Funnel, Spawner-Fix), `vance-brain/.../magrathea/` (Spawner-Fix `AgentTaskExecutor`), `vance-api` (DTOs, Mode-Request), Web-UI Skill-Panel, foot `/skill`, `vance-addon-brain-designer` (Migration `design-blueprint` + Manual).
-> **Spec-Ziele bei Umsetzung:** `specification/public/skills.md` (Mode + Advertising + Override-Doc), `specification/public/light-llm-service.md` (Skill-Komposition), `specification/public/benjy-engine.md` (Stage-Anbindung).
+> **Spec-Ziele bei Umsetzung:** `specification/skills.md` (Mode + Advertising + Override-Doc), `specification/light-llm-service.md` (Skill-Komposition), `specification/benjy-engine.md` (Stage-Anbindung).
 > **Vorgänger:** `planning/archive/skill-spawn-target.md` (`run:`-Achse), `planning/archive/skill-arguments-and-shot-prompt.md` (`lifecycle`/`arguments`), `planning/archive/benjy-engine.md` (Stage-Modell).
 
 ---
@@ -202,13 +202,13 @@ Phase A ist bewusst zuerst: sie ist ein **Bug-Fix**, unabhängig vom gesamten De
 
 ## 6. Verwandte Dokumente
 
-- `specification/public/skills.md` — Skill-System (§2 Schema, §4 Aktivierungspfade, §5 Loading, §7 Recipes, §15 Offene Punkte — `activatedBy` bleibt dort offen)
-- `specification/public/light-llm-service.md` — LightLlm-Vertrag (Skill-Komposition ist die erste Prompt-Erweiterung neben `promptPrefix`)
-- `specification/public/benjy-engine.md` — Stage-Modell, Modell-Strategie (§8), LightLlm-Controller-Calls, `features`-Config
+- `specification/skills.md` — Skill-System (§2 Schema, §4 Aktivierungspfade, §5 Loading, §7 Recipes, §15 Offene Punkte — `activatedBy` bleibt dort offen)
+- `specification/light-llm-service.md` — LightLlm-Vertrag (Skill-Komposition ist die erste Prompt-Erweiterung neben `promptPrefix`)
+- `specification/benjy-engine.md` — Stage-Modell, Modell-Strategie (§8), LightLlm-Controller-Calls, `features`-Config
 - `planning/archive/benjy-engine.md` — Plan/Historie der Engine (Stage-Recipes als Config-Einheit)
 - `planning/archive/skill-spawn-target.md` — `run:`-Achse (Vorbild für „neue Achse ohne alte brechen")
-- `specification/public/how-do-i.md` — Discovery (bleibt Pull-Ergänzung; Advertising ersetzt sie nicht, sondern macht sie für den häufigsten Fall überflüssig)
-- `specification/public/server-tools.md` §14 — Tool-Surface-Budget (Advertising fügt kein Tool hinzu; `skill_activate` existiert schon)
+- `specification/how-do-i.md` — Discovery (bleibt Pull-Ergänzung; Advertising ersetzt sie nicht, sondern macht sie für den häufigsten Fall überflüssig)
+- `specification/server-tools.md` §14 — Tool-Surface-Budget (Advertising fügt kein Tool hinzu; `skill_activate` existiert schon)
 - `vance-addon-brain-designer/.../manuals/app-designer.md` — Migrationsziel (Design-Skills via Advertising statt Manual-Aufforderung)
 
 ---

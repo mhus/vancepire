@@ -4,7 +4,7 @@
  * process-lifecycle hooks. YAML parsing and the document-layer cascade
  * live in {@code vancepire-shared/ursascheduler}.
  *
- * <p>See {@code specification/public/scheduler.md}.
+ * <p>See {@code specification/scheduler.md}.
  */
 @NullMarked
 package de.mhus.vance.brain.ursascheduler;

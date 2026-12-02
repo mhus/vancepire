@@ -1121,7 +1121,7 @@ async function send(): Promise<void> {
       // closed socket cannot send.
       throw new WebSocketClosedError('Connection closed');
     }
-    // Per-turn voice-mode signal — see specification/public/voice-mode.md.
+    // Per-turn voice-mode signal — see specification/voice-mode.md.
     const voiceMode = speakerEnabled.value || talkMode.value;
     await props.socket.send<ProcessSteerRequest, ProcessSteerResponse>('process-steer', {
       processName: props.chatProcessName,

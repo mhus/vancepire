@@ -1,7 +1,7 @@
 # Cache-Layout-Audit: Recipes, Prompts, Engine-Code
 
 > Audit zur Stufe 5 von `planning/archive/prompt-caching.md` /
-> `specification/public/prompt-caching.md` §5. Zweck: prüfen, ob die in
+> `specification/prompt-caching.md` §5. Zweck: prüfen, ob die in
 > `vance-defaults/` gebundenen Recipes und Prompts plus die
 > Engine-Code-Pfade die Layout-Konvention einhalten — alles vor dem
 > Cache-Marker bit-stabil, dynamische Inhalte dahinter.
@@ -359,7 +359,7 @@ void cacheHit_persistsAcrossTurnsWithChangingMemory() {
 
 ### Schritt 5 — Spec-Update (0,5 Tage)
 
-`specification/public/prompt-caching.md` §5 erweitern: Cache-Marker sitzt nicht
+`specification/prompt-caching.md` §5 erweitern: Cache-Marker sitzt nicht
 zwingend auf der letzten System-Message, sondern auf der letzten
 **statischen** — gesteuert über `SystemBlockKind`-Tag. Layout-
 Konvention bleibt: statisch oben, dynamisch unten — aber jetzt sauber

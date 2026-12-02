@@ -141,7 +141,7 @@ public class BootstrapBrainService {
         // see + can edit the rules through the regular document editor.
         // The resolver still falls back to the classpath version when
         // the doc is missing — this is just for discoverability and
-        // tenant-level overrides. See specification/public/agrajag-engine.md §4.2.
+        // tenant-level overrides. See specification/agrajag-engine.md §4.2.
         ensureAgrajagErrorPatternDocument(ACME_TENANT);
 
         // LLM keys, provider/model defaults, etc. — loaded from a

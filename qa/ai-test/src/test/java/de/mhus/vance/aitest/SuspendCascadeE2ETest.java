@@ -25,7 +25,7 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * Deterministic (no-LLM) probe for the suspend-cascade invariant:
  * <em>a suspended session drags all its non-terminal think-processes into
- * SUSPENDED</em> (CLAUDE.md / {@code specification/public/architektur-scopes-clients.md}:
+ * SUSPENDED</em> (CLAUDE.md / {@code specification/architektur-scopes-clients.md}:
  * "Session suspended ⇒ alle ihre Think-Processes suspended. Pauschal.").
  *
  * <p>A running process outside a SUSPENDED session would be a correctness +

@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
  * sketch style introduced in Mermaid 10. Unknown wire values are
  * clamped to {@link #CLASSIC} by the codec.
  *
- * <p>Spec: {@code specification/public/doc-kind-diagram.md} §2.2.
+ * <p>Spec: {@code specification/doc-kind-diagram.md} §2.2.
  */
 public enum DiagramLook {
     CLASSIC("classic"),

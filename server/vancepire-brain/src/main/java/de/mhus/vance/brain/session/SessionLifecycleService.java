@@ -34,7 +34,7 @@ import org.springframework.stereotype.Service;
  * cascade, archive cascade, close cascade, disconnect dispatch,
  * forced suspend handling.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §3, §6, §8, §11.
+ * <p>See {@code specification/session-lifecycle.md} §3, §6, §8, §11.
  *
  * <p>The service is the only allowed entry point for transitioning a
  * session to {@code SUSPENDED}, {@code ARCHIVED} or {@code CLOSED}.
@@ -78,7 +78,7 @@ public class SessionLifecycleService {
      * System-wide minimum keep-duration after a {@link SuspendCause#FORCED}
      * suspend. Recipe-author cannot lower this — it's a safety floor that
      * gives an operator a chance to intervene after server-shutdown / lease-loss
-     * during running work. See {@code specification/public/session-lifecycle.md} §9.
+     * during running work. See {@code specification/session-lifecycle.md} §9.
      */
     @Value("${vance.session.forced-floor-ms:604800000}") // 7 days default
     private long forcedFloorMs;
@@ -119,7 +119,7 @@ public class SessionLifecycleService {
      * <p>{@code FORCED} is the override case — {@code transitionAt} is
      * computed from {@code forcedFloorMs} regardless of the session's
      * {@code onSuspend} policy, see
-     * {@code specification/public/session-lifecycle.md} §9.
+     * {@code specification/session-lifecycle.md} §9.
      */
     public void suspendCascade(String sessionId, SuspendCause cause) {
         suspendCascade(sessionId, cause, Set.of());
@@ -313,7 +313,7 @@ public class SessionLifecycleService {
      * the archive.
      *
      * <p>Idempotent — re-archiving a session already in ARCHIVED is a
-     * no-op. See {@code specification/public/session-lifecycle.md} §11.1.
+     * no-op. See {@code specification/session-lifecycle.md} §11.1.
      */
     public void archiveWithCascade(String sessionId) {
         SessionDocument session = sessionService.findBySessionId(sessionId).orElse(null);
@@ -352,7 +352,7 @@ public class SessionLifecycleService {
      * chat-process via the bootstrapper. The new engine sees an empty
      * conversation context by default — engine-specific replay of the
      * archived {@code ChatMessageDocument} history is the engine's
-     * concern (see {@code specification/public/session-lifecycle.md} §11.2).
+     * concern (see {@code specification/session-lifecycle.md} §11.2).
      *
      * <p>Throws {@link IllegalStateException} when called on a session
      * that is not {@code ARCHIVED}.
@@ -582,7 +582,7 @@ public class SessionLifecycleService {
      *
      * <p>Generic over the suspend cause — handles {@code IDLE},
      * {@code DISCONNECT}, and {@code FORCED} suspends from a single
-     * code path, per {@code specification/public/session-lifecycle.md} §10.2.
+     * code path, per {@code specification/session-lifecycle.md} §10.2.
      *
      * <p>Callers — the WS {@code session-resume} handler (on
      * reconnect) and the REST {@code POST /sessions/{id}/resume}

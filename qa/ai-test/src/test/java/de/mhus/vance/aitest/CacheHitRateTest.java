@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
  * hash). After turn 1 writes the prefix, turns 2–5 should read from
  * cache, pushing the aggregate hit-rate well above 70%.
  *
- * <p>Spec: {@code specification/public/prompt-caching.md} §10.4 — drives the
+ * <p>Spec: {@code specification/prompt-caching.md} §10.4 — drives the
  * regression-safety net for the layout migration.
  *
  * <p>Requires a real {@code ANTHROPIC_API_KEY} (configured via the

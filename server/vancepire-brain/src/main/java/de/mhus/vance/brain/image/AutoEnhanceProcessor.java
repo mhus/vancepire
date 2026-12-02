@@ -9,7 +9,7 @@ import java.io.IOException;
 /**
  * Pure-function "magic wand" enhancer: histogram percentile clip →
  * linear per-channel stretch → gamma correction → light saturation
- * boost. See {@code specification/public/image-manipulation.md} §5.
+ * boost. See {@code specification/image-manipulation.md} §5.
  *
  * <p>No external calls, no model — deterministic on the same input +
  * settings. Tuning lives in {@link Config}, which the service builds

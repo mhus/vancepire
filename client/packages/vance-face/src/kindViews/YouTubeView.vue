@@ -21,7 +21,7 @@
  * cookies fire until the user actually presses play. No autoplay,
  * no rel-videos.
  *
- * Spec: specification/public/inline-and-embedded-content.md §8.
+ * Spec: specification/inline-and-embedded-content.md §8.
  */
 import { computed } from 'vue';
 import type { FenceMeta } from '@/kindRenderers/parseFenceLang';

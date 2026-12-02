@@ -38,7 +38,7 @@ import org.jspecify.annotations.Nullable;
  * </ul>
  *
  * <p>LLM-driven; tune the user message or the recipe description if Arthur
- * picks the wrong path. See specification/public/marvin-engine.md §1, §2.
+ * picks the wrong path. See specification/marvin-engine.md §1, §2.
  */
 @Tag("llm")
 class ArthurMarvinRecipeTest extends AbstractAiTest {

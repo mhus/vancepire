@@ -7,7 +7,7 @@ import java.util.Map;
  * {@code GuardHandler} bean ({@link HandlerGuard}), plus the hook points
  * it fires at and its loop cap. Config-level: the recipe
  * {@code guard:} block or a per-process runtime override (scripts
- * only). See {@code specification/public/shooty.md}.
+ * only). See {@code specification/shooty.md}.
  *
  * <p>Both shapes share the evaluation machinery of the
  * {@code ShootyGuardService} — points, fail strategies, scratch

@@ -4,7 +4,7 @@
 > Design-Historie. **Phase 0 und Phase 1 sind umgesetzt** (Nature-Achse §3.3
 > am 2026-10-13; MultiHead-Mechanik ebenda — Umsetzungsdetails und
 > Abweichungen: `../../readme/trillian-heads.md`). **Phase 2 ist umgesetzt**
-> (die Tür: `specification/public/trillian-exposure.md`,
+> (die Tür: `specification/trillian-exposure.md`,
 > `readme/trillian-exposure-door.md`). Phase 3 ist ungebaut.
 >
 > **Name.** Codename **„exposure"** (Config `exposure.yaml`, Endpoint
@@ -15,20 +15,20 @@
 > `planning/trillian-a2a.md`.
 >
 > Anknüpfung:
-> [`trillian-engine.md`](../../specification/public/trillian-engine.md)
+> [`trillian-engine.md`](../../specification/trillian-engine.md)
 > (Hub, Nature-Schicht §2, `enqueueTask`-Naht §6a, Cleanup §9),
-> [`trillian-nature-adam.md`](../../specification/public/trillian-nature-adam.md)
+> [`trillian-nature-adam.md`](../../specification/trillian-nature-adam.md)
 > (Thread-Tools am Recipe, `inbox_unread`, §7),
-> [`maximegalon-system.md`](../../specification/public/maximegalon-system.md)
+> [`maximegalon-system.md`](../../specification/maximegalon-system.md)
 > (Teilnehmer §5, kein Antwort-Tool §8, Grenzen §9, Offen §10),
-> [`user-interaction.md`](../../specification/public/user-interaction.md)
+> [`user-interaction.md`](../../specification/user-interaction.md)
 > (Lifecycle, Cross-Tenant §15),
-> [`permission-system.md`](../../specification/public/permission-system.md)
+> [`permission-system.md`](../../specification/permission-system.md)
 > (R4/R5/R7, §5a Authoring-Muster),
-> [`integration-tokens.md`](../../specification/public/integration-tokens.md)
+> [`integration-tokens.md`](../../specification/integration-tokens.md)
 > (Scope-Profile, WS-Sperre §8),
-> [`mcp-server.md`](../../specification/public/mcp-server.md) und
-> [`mcp-project-access.md`](../../specification/public/mcp-project-access.md)
+> [`mcp-server.md`](../../specification/mcp-server.md) und
+> [`mcp-project-access.md`](../../specification/mcp-project-access.md)
 > (Türen, Config-Gate-Muster).
 
 ---
@@ -329,7 +329,7 @@ Gespräche anlegt, Beiträge schreibt und wartet. Darüber dünne Schalen:
    `agent_send` mit Long-Poll, `agent_read` mit Cursor) aus Extras für genau
    diesen Zweck — keine echten Brain-Tools, nicht im ServerToolRegistry. Der
    Trillian wird als Call-Argument gewählt, nicht als Routen-Segment. Details:
-   [`../../specification/public/trillian-exposure.md`](../../specification/public/trillian-exposure.md).
+   [`../../specification/trillian-exposure.md`](../../specification/trillian-exposure.md).
 2. **REST** — für eigenes Tooling und Skripte (nach Bedarf; der Eingang ist
    REST-fähig, nur die Schale fehlt).
 3. **A2A-Adapter — optional, später (§7)**, für A2A-native Frameworks.
@@ -451,7 +451,7 @@ Mini-Katalog (`agent_list`/`agent_send`/`agent_read`, seit 2026-10-14
 `agent_close`; keine Brain-Tools);
 Integration-Token-Profil `agents` (Surface exakt die Tür,
 `requiresProject() = false`); Directory; Spec
-`../../specification/public/trillian-exposure.md`. **Noch offen:** REST-Schale,
+`../../specification/trillian-exposure.md`. **Noch offen:** REST-Schale,
 Authoring-Tool, MCP-OAuth-Login an der Tür (Authorization-Server-Rolle mit
 Consent-UI; bis dahin Integration-Token in der Client-Config). Der E2E-Test
 der Tür steht (`TrillianExposureDoorE2ETest`). Review-Nachzug (2026-10-13):

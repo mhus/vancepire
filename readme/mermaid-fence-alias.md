@@ -1,9 +1,9 @@
 # Mermaid-Fence-Alias — Implementierungsdoku
 
 > Feature: **```mermaid-Fences rendern in Markdown-Views** (2026-09-15).
-> Produkt-Wahrheit: `specification/public/doc-kind-diagram.md`,
-> `specification/public/inline-and-embedded-content.md` §2,
-> `specification/public/bistromath-system.md` (Kind-Namensregel „Fence heißt
+> Produkt-Wahrheit: `specification/doc-kind-diagram.md`,
+> `specification/inline-and-embedded-content.md` §2,
+> `specification/bistromath-system.md` (Kind-Namensregel „Fence heißt
 > nach dem Kind: `diagram`, nicht `mermaid`"). Diese Datei beschreibt, **wie
 > es gebaut ist** — und warum ein Alias statt eines Renames.
 

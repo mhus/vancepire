@@ -1,6 +1,6 @@
 # Zarniwoop — Suchquellen Exa, Firecrawl, SearXNG + Exhaustion & Defaults
 
-> Gebaut 2026-10-05. Spec: [`specification/public/zarniwoop-service.md`](../specification/public/zarniwoop-service.md)
+> Gebaut 2026-10-05. Spec: [`specification/zarniwoop-service.md`](../specification/zarniwoop-service.md)
 > (§5 Katalog, §8.1/§8.2 Defaults, §9.3 Exhaustion). Entscheidungs-Historie,
 > Live-Probes beider MCP-Endpunkte und die Free-Tier-Rechnung:
 > `planning/archive/zarniwoop-exa-firecrawl-searxng.md`.

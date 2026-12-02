@@ -5,7 +5,7 @@ Tools dem Agenten als Client-Tools durch — Parität zur Foot
 (`foot-tool-packs.md`), aber mit **einer gemeinsamen Konfigurationsdatei**
 für alle Clients: `~/.vancetope/mcp.json`.
 
-Spec: `specification/public/desktop-agent-tools.md` §12.
+Spec: `specification/desktop-agent-tools.md` §12.
 Planung: `planning/archive/desktop-tool-packs.md` (Stufe 1 gebaut; HTTP-Transport,
 REST-Packs, Verwaltungs-UI und die Foot-Migration auf die gemeinsame
 Datei sind dort als Stufen 2–5 geplant).

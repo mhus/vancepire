@@ -15,7 +15,7 @@ import java.util.Map;
  * @param items the top-level items.
  * @param extra unknown top-level fields, re-emitted on save.
  *
- * <p>Spec: {@code specification/public/doc-kind-tree.md}.
+ * <p>Spec: {@code specification/doc-kind-tree.md}.
  */
 public record TreeDocument(String kind, List<TreeItem> items, Map<String, Object> extra) {
 

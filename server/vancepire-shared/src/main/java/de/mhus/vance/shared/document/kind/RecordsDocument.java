@@ -16,7 +16,7 @@ import java.util.Map;
  * @param items  the ordered records.
  * @param extra  unknown top-level fields, re-emitted on save.
  *
- * <p>Spec: {@code specification/public/doc-kind-records.md}.
+ * <p>Spec: {@code specification/doc-kind-records.md}.
  */
 public record RecordsDocument(String kind, List<String> schema, List<RecordsItem> items, Map<String, Object> extra) {
 

@@ -5,7 +5,7 @@
  * {@code process-progress} stream (live status, no audio) and the inbox
  * (persistent items with answer lifecycle).
  *
- * <p>See {@code specification/public/user-notification-channel.md}.
+ * <p>See {@code specification/user-notification-channel.md}.
  */
 @NullMarked
 package de.mhus.vance.api.notification;

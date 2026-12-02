@@ -208,7 +208,7 @@ public class MarvinNodeService {
     // ────────────────── Traversal ──────────────────
 
     /**
-     * Pre-order DFS — see {@code specification/public/marvin-engine.md} §6.
+     * Pre-order DFS — see {@code specification/marvin-engine.md} §6.
      * Visits the root first, then children in {@code position} order;
      * recurses into a child before moving to the next sibling.
      *

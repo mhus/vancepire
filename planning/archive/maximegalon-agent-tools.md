@@ -2,7 +2,7 @@
 
 > **Status:** Entwurf, kein Code. Ziel ist eine LLM-Tool-Familie, mit der Agenten
 > Maximegalon-Threads **lesen** und **beitragen** können, ohne die Invarianten aus
-> `specification/public/maximegalon-system.md`
+> `specification/maximegalon-system.md`
 > zu brechen.
 >
 > **Maßstab (Nutzer-Vorgabe):** *„hier wäre eine saubere Recherche und Definition der
@@ -869,7 +869,7 @@ Tool-Entscheidung, und dieses Dokument trifft sie nicht.
 ## 8. Die Fallen für ein Modell — mit der Formulierung, die sie abfängt
 
 Die Lehre, an der sich das hier orientiert, steht in
-`specification/public/app-links.md` §7a
+`specification/app-links.md` §7a
 („Das Wort *selection* ist verbrannt"): Die erste Fassung schrieb *„the reader has
 this link selected"*, und die Engine lieferte die **richtigen Daten unter
 Dementi** aus — „ich kann deine Auswahl nicht auslesen" —, weil *selection* für
@@ -1063,9 +1063,9 @@ nicht aus dem Code.
 
 ---
 
-*Grundlage: `specification/public/maximegalon-system.md`,
-`specification/public/permission-system.md` (R5),
-`specification/public/server-tools.md` §13–14,
-`specification/public/prompts-and-manuals.md` §3–5,
-`specification/public/app-links.md` §7a.
+*Grundlage: `specification/maximegalon-system.md`,
+`specification/permission-system.md` (R5),
+`specification/server-tools.md` §13–14,
+`specification/prompts-and-manuals.md` §3–5,
+`specification/app-links.md` §7a.
 Herleitung des Thread-Modells: `planning/archive/maximegalon.md`.*

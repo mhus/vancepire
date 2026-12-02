@@ -188,7 +188,7 @@ public class SkillCommandHelper {
      * its prompt template, any other skill gets them injected as a plain
      * user message server-side. Sending a follow-up chat message here as
      * well would deliver the text twice to a declaring skill. See
-     * {@code specification/public/skills.md} §6.
+     * {@code specification/skills.md} §6.
      */
     public void activate(String processName, String skillName, boolean oneShot, List<String> trailingMessageTokens)
             throws Exception {

@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * so the disk form of each point survives the round-trip (object-form
  * stays object-form, tuple-form stays tuple-form).
  *
- * <p>Spec: {@code specification/public/doc-kind-chart.md} §2.4.
+ * <p>Spec: {@code specification/doc-kind-chart.md} §2.4.
  */
 public record ChartSeries(String name, @Nullable String color, List<Object> data, Map<String, Object> extra) {
 

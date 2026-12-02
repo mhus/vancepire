@@ -9,7 +9,7 @@ import type {
 
 /**
  * Read + write ursahooks for one project. Mirrors {@link useSchedulers}
- * for the ursahook subsystem — see {@code specification/public/ursahooks.md} §10.
+ * for the ursahook subsystem — see {@code specification/ursahooks.md} §10.
  *
  * <p>Wire paths still use {@code /hooks/...} for backward compatibility
  * with existing clients (Brain controller URL paths were not renamed

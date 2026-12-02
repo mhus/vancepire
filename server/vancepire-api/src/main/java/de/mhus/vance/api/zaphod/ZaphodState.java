@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * verbatim on resume so a Brain restart picks up the next pending
  * head without losing the already-collected replies.
  *
- * <p>See {@code specification/public/zaphod-engine.md} §3.
+ * <p>See {@code specification/zaphod-engine.md} §3.
  */
 @Data
 @Builder

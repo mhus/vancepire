@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * One script entry on an active skill, surfaced as a virtual tool
  * into the engine's tool-loop. Tool-name is composed as
  * {@code skill_<skillName>__<scriptName>} per
- * {@code specification/public/skills.md} §13.2.
+ * {@code specification/skills.md} §13.2.
  *
  * <p>Stateless per instance — created on demand by
  * {@link SkillScriptToolSource} every time the engine queries the

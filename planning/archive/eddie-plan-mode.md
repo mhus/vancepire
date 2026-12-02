@@ -1,7 +1,7 @@
 # Eddie Plan-Mode + Worker-Plan-Forwarding
 
 > Entwurf für eine spätere Implementierung. Erweiterung von
-> `specification/public/plan-mode.md` (heute Arthur-only) auf Eddie, plus
+> `specification/plan-mode.md` (heute Arthur-only) auf Eddie, plus
 > Eddie-spezifischer Mechanismus zum **Mirroring und Fusionieren** von
 > Worker-Plänen Richtung User-Client.
 >

@@ -105,7 +105,7 @@ public class SessionService {
     /** Hard cap for the denormalised preview / topic strings. */
     public static final int PREVIEW_MAX_CHARS = 250;
 
-    /** Caps for user-facing metadata — see specification/public/session-lifecycle.md §14. */
+    /** Caps for user-facing metadata — see specification/session-lifecycle.md §14. */
     public static final int TITLE_MAX_CHARS = 200;
 
     public static final int ICON_MAX_CHARS = 8;
@@ -369,7 +369,7 @@ public class SessionService {
     /**
      * Variant that allows marking a session as {@link SessionDocument#isSystem()
      * system-owned} (e.g. scheduler-created sessions — see
-     * {@code specification/public/scheduler.md} §6). System sessions are
+     * {@code specification/scheduler.md} §6). System sessions are
      * persisted with the same lifecycle defaults as user sessions; the
      * flag is purely advisory for UI filtering and metadata behaviour.
      */
@@ -1099,7 +1099,7 @@ public class SessionService {
      * is older than {@code coarseCutoff}. This is the cheap pre-filter for
      * the idle-sweeper using the {@code status_activity_idx} index; the
      * caller must still verify each session's own {@code idleTimeoutMs}.
-     * See {@code specification/public/session-lifecycle.md} §7.
+     * See {@code specification/session-lifecycle.md} §7.
      */
     public List<SessionDocument> findIdleCandidates(Instant coarseCutoff) {
         Query query = new Query(Criteria.where(F_STATUS)

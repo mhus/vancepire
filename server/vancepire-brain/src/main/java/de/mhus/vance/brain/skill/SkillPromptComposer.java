@@ -179,7 +179,7 @@ public class SkillPromptComposer {
      *       tools the skill wants to whitelist (e.g. {@code manual_read}).
      *   <li>Implicit {@code skill_<skill>__<script>} entries for every
      *       {@code scripts:} frontmatter declaration — per
-     *       {@code specification/public/skills.md} §13.2 each script gets
+     *       {@code specification/skills.md} §13.2 each script gets
      *       mounted as a virtual tool when the skill is active. Without
      *       this union, the {@code SkillScriptToolSource} would emit
      *       the tool but the engine's allow-filter would drop it before

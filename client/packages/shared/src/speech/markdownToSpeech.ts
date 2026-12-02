@@ -2,7 +2,7 @@
  * Strip Markdown formatting for text-to-speech rendering — TS port of
  * {@code de.mhus.vance.shared.voice.MarkdownToSpeech}.
  *
- * Spec: specification/public/inline-and-embedded-content.md §10.3.
+ * Spec: specification/inline-and-embedded-content.md §10.3.
  *
  * Voice clients (mobile-voice, foot-with-TTS, future web-voice) call
  * this on the engine's raw Markdown before handing it to the system

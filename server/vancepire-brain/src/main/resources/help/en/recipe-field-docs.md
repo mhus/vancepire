@@ -83,4 +83,4 @@ validator message (fires when tools returned a lot of data but the
 reply is brief, indicating the engine swallowed the tool result).
 `null` keeps the engine's hard-coded default. The intent-without-
 action heuristic was retired in favour of the structured `respond`
-tool — see `specification/public/structured-engine-output.md`.
+tool — see `specification/structured-engine-output.md`.

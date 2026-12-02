@@ -127,7 +127,7 @@ sobald die Aufgabe als Slot-Schreiben formuliert ist. Die Messung bleibt sinnvol
 - `arthur-prompt.md:831` nutzt *„Set the scratchpad 'todo' to 'rebuild brain'"* als Beispielzeile
   in der Routing-Tabelle (Kategorie „trivial state op").
 - `eddie-prompt.md:91` und `:610` nennen `scratchpad_*` in Capability-Aufzählungen.
-- `specification/public/plan-mode.md:255/266` ordnet `scratchpad_get/_list` als lesend und
+- `specification/plan-mode.md:255/266` ordnet `scratchpad_get/_list` als lesend und
   `scratchpad_set/_delete` als schreibend ein (Plan-Mode-Filter).
 - `agrajag-engine.md:225` nennt `scratchpad_get` als typischen Kandidaten für eine
   `*-not-found`-Regel.
@@ -207,7 +207,7 @@ Arthur, Eddie, Frankie, Ford, TrillianControl, TrillianUser — jeweils direkt n
 kein Session-Hop zu liften ist: die Slots hängen am Prozess. Kosten: eine indizierte Query pro Turn
 (`tenant_process_kind_time_idx` deckt `(tenantId, thinkProcessId, kind)` exakt). Tests:
 `ScratchpadPromptBlockTest` (9), `ScratchpadPromptContributorTest` (3). Spec-Eintrag:
-`specification/public/prompt-caching.md` §5c.
+`specification/prompt-caching.md` §5c.
 
 *Nachgezogen im selben Zug:* Engine-Command `//scratchpad` (`ScratchpadCommandHandler`,
 `ScratchpadCommandHandlerTest` mit 11 Tests, Spec in `engine-commands.md` §9) — `list`,

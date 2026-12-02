@@ -405,7 +405,7 @@ public class InsightsAdminController {
      * the labeled estimate for unitemized caches, a hit-rate fraction, and a
      * per-wire slice answering "which provider produced these numbers?".
      * Drives the Insights "is caching paying off here?" view. See
-     * {@code specification/public/prompt-caching.md} §10.4.
+     * {@code specification/prompt-caching.md} §10.4.
      */
     @GetMapping("/processes/{processId}/cache-stats")
     public CacheStatsDto getCacheStats(
@@ -811,7 +811,7 @@ public class InsightsAdminController {
      * is the key the counters are written under — a coding worker's
      * {@code file_read} flood says nothing about the chat orchestrator's
      * needs, and the tool-surface budget reads them per role for exactly
-     * that reason. See {@code specification/public/server-tools.md} §14.4.
+     * that reason. See {@code specification/server-tools.md} §14.4.
      *
      * <p>Read-only and nothing to configure here: the numbers are a
      * consequence of what the agents did. An empty list means no tool has

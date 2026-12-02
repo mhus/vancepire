@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
  * loses the back-stack along with the rest of the live state; the
  * server has no concept of "which session was previous" either.
  *
- * <p>Spec: {@code specification/public/eddie-engine.md} §8.5.4.
+ * <p>Spec: {@code specification/eddie-engine.md} §8.5.4.
  */
 @Service
 public class SessionSwitchTracker {

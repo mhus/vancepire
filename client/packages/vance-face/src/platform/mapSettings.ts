@@ -10,7 +10,7 @@
 // viewing; large or commercial deployments should set
 // `maps.tile.url` to a MapTiler / Stadia / self-hosted endpoint.
 //
-// See `specification/public/doc-kind-map.md` §5.4 / §5.5.
+// See `specification/doc-kind-map.md` §5.4 / §5.5.
 
 import { loadProjectCascadeSettings } from './projectSettings';
 

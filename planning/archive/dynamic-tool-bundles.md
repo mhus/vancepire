@@ -437,6 +437,6 @@ verfügbar/weg ist, später nachziehen.
   als Cache-Boundary (§4)
 - `planning/archive/topic-recompaction.md` — Compaction als Decay-Trigger
 - `planning/archive/arthur-plan-mode.md` — Mode-Switch als Decay-Trigger
-- `specification/public/server-tools.md` §6 — Tool-Labels und Selektor-Syntax
+- `specification/server-tools.md` §6 — Tool-Labels und Selektor-Syntax
 - Memory: `mongo_map_keys.md` — Punkte in Map-Keys vermeiden
   (`sanitize(label)` in §5.2)

@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>No I/O, no Spring — fully unit-testable. The engine wraps
  * this with side effects (LLM calls, sub-process spawns, Mongo
- * writes). See {@code specification/public/marvin-engine.md} §3-§5.
+ * writes). See {@code specification/marvin-engine.md} §3-§5.
  */
 public final class MarvinNodeStateMachine {
 

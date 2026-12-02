@@ -68,11 +68,11 @@ import org.springframework.stereotype.Service;
  * creates the child and the very same {@code activate} runs again on the
  * child's lane, with route {@link ActivationRoute#WORKER}, where the skill
  * is an ordinary sticky one. See
- * {@code specification/public/skills.md} §2c.
+ * {@code specification/skills.md} §2c.
  *
  * <p>Recipe-bound skills (those activated by the spawning recipe with
  * {@code fromRecipe=true}) cannot be cleared by the user when the
- * recipe is locked — see {@code specification/public/skills.md} §7a.
+ * recipe is locked — see {@code specification/skills.md} §7a.
  */
 @Service
 @RequiredArgsConstructor
@@ -217,7 +217,7 @@ public class SkillSteerProcessor {
             // deactivate. With a body (or action:) it is a prompt macro —
             // fireAction below turns that into one scheduled turn; with an
             // empty body it stays a pure configuration macro. See
-            // specification/public/skills.md §2a.
+            // specification/skills.md §2a.
             skillCommandRunner.run(process, skill.activate(), "activate", skill.name());
             log.info(
                     "Skill activate id='{}' name='{}' lifecycle=shot " + "(fired {} command(s), not persisted)",

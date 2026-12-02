@@ -427,7 +427,7 @@ public class ShootyGuardService {
      * The combined turn-start anchor: resets the per-process guard budget
      * and loop scratch when {@code inbox} carries genuine user input, then
      * runs the START guards — in exactly this order, per
-     * {@code specification/public/shooty.md} §2.2 ("erst Budget-Reset +
+     * {@code specification/shooty.md} §2.2 ("erst Budget-Reset +
      * Loop-Scratch-Wipe, dann Start-Guards" — das Skript startet auf
      * sauberer Tafel). Engines call this instead of the two steps
      * separately so the ordering cannot drift per engine.

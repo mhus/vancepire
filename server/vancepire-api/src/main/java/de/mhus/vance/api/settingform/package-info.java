@@ -1,6 +1,6 @@
 /**
  * Wire DTOs for the Setting Form subsystem (see
- * {@code specification/public/setting-forms.md}).
+ * {@code specification/setting-forms.md}).
  *
  * <p>Setting Forms are named YAML forms — analogous to prompt
  * wizards — that target the {@code settings} collection instead of

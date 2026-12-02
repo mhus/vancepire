@@ -18,7 +18,7 @@
  *       dispatches them to the triage / plan-mirror handlers.</li>
  * </ul>
  *
- * <p>See {@code specification/public/eddie-engine.md} §8 +
+ * <p>See {@code specification/eddie-engine.md} §8 +
  * {@code specification/engine-message-routing.md} §5.
  */
 @NullMarked

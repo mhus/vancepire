@@ -7,7 +7,7 @@
 > in Insights, (3) Trillian-Sicht + Kill-Switch gegen neue User-Loops.
 >
 > **Vorgehen:** erst Umsetzung, danach Spec. Die betroffenen Specs
-> (`specification/public/trillian-engine.md`, `session-lifecycle.md`,
+> (`specification/trillian-engine.md`, `session-lifecycle.md`,
 > `think-engines.md`) werden **nach** der Implementierung anhand des
 > tatsächlich gebauten Stands ergänzt — nicht vorher mit Absichten gefüllt.
 > Design-Entscheidungen und Fallstricke landen in `agent/subsystems.md`.
@@ -20,9 +20,9 @@
 | Server seitet Status-Filter | akzeptiert schon einen **einzelnen** `SessionStatus`-Namen (`?status=RUNNING`), `all`, oder blank | `InsightsAdminController.listSessions`, `SessionService.listForInsights` |
 | Session-Status-Enum | `INIT`, `RUNNING`, `IDLE`, `SUSPENDED`, `ARCHIVED`, `CLOSED`; `RUNNING`/`IDLE` sind derived rollups über die Engine-Status | `vance-api` `SessionStatus` |
 | Prozess-Stop im Web | `ProcessPanel.vue` hat pause/resume/stop → WS `process-stop` | `vance-face` `ProcessPanel.vue`, `ProcessStopHandler` |
-| Stop-Semantik | `engine.stop(process, ctx)` → `CLOSED` + `closeReason=STOPPED`, final; prompter Abbruchkanal ist das out-of-band `requestHalt`-Flag; Lane-Opt-out (`bypassesLane`) verhindert, dass ein Stop hinter dem zu stoppenden Turn ansteht | `specification/public/think-engines.md`, `engine-commands.md` §5 |
+| Stop-Semantik | `engine.stop(process, ctx)` → `CLOSED` + `closeReason=STOPPED`, final; prompter Abbruchkanal ist das out-of-band `requestHalt`-Flag; Lane-Opt-out (`bypassesLane`) verhindert, dass ein Stop hinter dem zu stoppenden Turn ansteht | `specification/think-engines.md`, `engine-commands.md` §5 |
 | Escape in foot | feuert fire-and-forget `process-stop` (derselbe Pfad wie der Stop-Knopf, **nicht** härter) | `ChatInputService` |
-| Trillian-Steuerung | `//trillian stop` (Worker → `PAUSED`), `info`/`queue`/`task`/`continue`/`clear`/`attr`; `TrillianInternalApi` liefert Inbox-Tiefe, Attribute, Task-Worker | `specification/public/trillian-engine.md` §6a |
+| Trillian-Steuerung | `//trillian stop` (Worker → `PAUSED`), `info`/`queue`/`task`/`continue`/`clear`/`attr`; `TrillianInternalApi` liefert Inbox-Tiefe, Attribute, Task-Worker | `specification/trillian-engine.md` §6a |
 | Trillian-Erkennung | Control-/User-Session-Paar, `system=true`, `_trillian-<nature>-<n>`-Service-Accounts | `TrillianSessionBootstrapper` |
 | Trillian-Modell-Gate | `trillian.allowed-models` — Loop startet nicht, Chat sagt warum (self-healing) | `TrillianModelGate` |
 | Kill-Switch „keine neuen Loops" | **fehlt** | — |

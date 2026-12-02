@@ -59,7 +59,7 @@ public sealed interface SteerMessage
      *                        (speaker or talk-mode on). Engines render
      *                        a voice-block in their system prompt
      *                        when this is set. See
-     *                        {@code specification/public/voice-mode.md}.
+     *                        {@code specification/voice-mode.md}.
      * @param activeInbox     which inbox thread (and contribution) the reader
      *                        had open beside the chat when they hit send, or
      *                        {@code null}. Ids only — the content is fetched
@@ -332,7 +332,7 @@ public sealed interface SteerMessage
      * A peer hub-process of the same user reports a relevant action
      * (project created, worker spawned, status changed). Hub-only —
      * regular worker engines never receive this. See
-     * {@code specification/public/eddie-engine.md} §5.3.
+     * {@code specification/eddie-engine.md} §5.3.
      *
      * @param sourceEddieProcessId Mongo id of the emitting hub-process
      * @param userId               {@code UserDocument.name} that owns

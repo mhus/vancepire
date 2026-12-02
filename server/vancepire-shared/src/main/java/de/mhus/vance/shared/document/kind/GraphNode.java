@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * optional visual metadata; {@code extra} preserves unknown fields
  * across round-trip.
  *
- * <p>Spec: {@code specification/public/doc-kind-graph.md} §2.1.
+ * <p>Spec: {@code specification/doc-kind-graph.md} §2.1.
  */
 public record GraphNode(
         String id,

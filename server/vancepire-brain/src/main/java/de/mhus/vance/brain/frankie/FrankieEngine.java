@@ -152,7 +152,7 @@ public class FrankieEngine implements ThinkEngine {
         java.util.LinkedHashSet<String> base =
                 new java.util.LinkedHashSet<>(de.mhus.vance.brain.thinkengine.WorkerEngineTools.CORE);
         // Plan-tracking (reduced Plan-Mode variant — see
-        // specification/public/frankie-engine.md §9). CRUD over
+        // specification/frankie-engine.md §9). CRUD over
         // ThinkProcessDocument.todos: server-assigned IDs on create,
         // per-item partial mutate on update (auto-clears when every
         // item is COMPLETED), id-list on remove. All three emit
@@ -395,7 +395,7 @@ public class FrankieEngine implements ThinkEngine {
             // both a prompt block (composed by SkillPromptComposer) and
             // tool entries (merged into the per-turn allow-set). No
             // auto-trigger was matched above, before this resolve. See
-            // specification/public/skills.md §4g.
+            // specification/skills.md §4g.
             List<ResolvedSkill> activeSkills = resolveActiveSkills(process);
             ContextToolsApi tools = ctx.tools().withAdditional(skillTurnSupport.turnTools(process, activeSkills));
             List<ToolSpecification> toolSpecs = tools.primaryAsLc4j();
@@ -1063,7 +1063,7 @@ public class FrankieEngine implements ThinkEngine {
         // invalidate the cached system+skills prefix. The mapper lifts
         // it into the top-level system array; other providers see it
         // as a plain SystemMessage. See
-        // specification/public/prompt-caching.md §5a.
+        // specification/prompt-caching.md §5a.
         String todoBlock = buildTodoListBlock(process);
         if (!todoBlock.isBlank()) {
             messages.add(VanceSystemMessage.dynamic(todoBlock));
@@ -1120,7 +1120,7 @@ public class FrankieEngine implements ThinkEngine {
      * <p>Status markers: {@code [ ]} PENDING, {@code [~]} IN_PROGRESS.
      * {@code COMPLETED} items are hidden — the plan shrinks visibly as
      * the worker progresses, which is the whole point of the reduced
-     * variant. See {@code specification/public/frankie-engine.md §9}.
+     * variant. See {@code specification/frankie-engine.md §9}.
      */
     String buildTodoListBlock(ThinkProcessDocument process) {
         List<TodoItem> todos = process.getTodos();

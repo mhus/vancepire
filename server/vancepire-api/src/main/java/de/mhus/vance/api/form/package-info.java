@@ -15,7 +15,7 @@
  * <p>See {@code specification/wizards.md §3} for the field-type
  * catalog and full schema.
  *
- * <p>Setting Forms (see {@code specification/public/setting-forms.md}) reuse
+ * <p>Setting Forms (see {@code specification/setting-forms.md}) reuse
  * {@link FormFieldDto} verbatim and pull in three optional extras —
  * {@code bindsTo} (direct 1:1 mapping to a setting key, see
  * {@link BindsToDto}), {@code showIf}/{@code writeIf} (Pebble

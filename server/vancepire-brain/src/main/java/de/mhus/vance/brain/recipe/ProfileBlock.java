@@ -8,8 +8,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Per-Connection-Profile override block on a recipe. Applied on top of the
  * recipe-base values during {@link RecipeResolver#apply}. See
- * {@code specification/public/recipes.md} §6a and
- * {@code specification/public/session-lifecycle.md} §6 for the schema and the
+ * {@code specification/recipes.md} §6a and
+ * {@code specification/session-lifecycle.md} §6 for the schema and the
  * merge rules.
  *
  * <p>Lookup cascade: exact-match key → {@code default} key → empty (no overlay).

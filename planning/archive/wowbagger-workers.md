@@ -1,7 +1,7 @@
 # Wowbagger — beliebige Worker (Worker-SPI) — Planung
 
 > Status: **umgesetzt (W0–W3)** bis auf den Live-Lauf von `WowbaggerWorkersLiveTest`. Entscheidungen F1–F4 getroffen (2026-10-12, User folgt den Empfehlungen: F1 `engine: hactar` + `internal: true`, F2 `maxCallsPerRecord` = 3, F3 Reihenfolge W0 → W1 → W2 → W2b → W3, F4 Pool-Lock). Produkt-Wahrheit bleibt
-> `specification/public/wowbagger-engine.md`, bis die Umsetzung steht.
+> `specification/wowbagger-engine.md`, bis die Umsetzung steht.
 > Ersetzt den Zem-spezifischen Teil von `planning/archive/zem-engine.md` §9: Zem wird
 > **ein** Worker-Typ unter mehreren, keine Sonderfunktion.
 

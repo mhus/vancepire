@@ -1,7 +1,7 @@
 /**
  * Follow-up — context-based suggestion subsystem behind the
  * follow-up REST endpoint. See {@code specification/follow-up.md} for
- * the design, {@code specification/public/light-llm-service.md} for the
+ * the design, {@code specification/light-llm-service.md} for the
  * LLM-call helper this service builds on.
  *
  * <p>The service receives a text fragment plus a cursor position

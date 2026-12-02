@@ -1,7 +1,7 @@
 # Skill-Aktivierungs-Level — Stufe, Recipe-Relevanz, Override-Doc, Stage-Skills
 
 > Implementierungsdoku zu `planning/archive/skill-activation-levels.md`
-> (Design + Historie) und `specification/public/skills.md` §4g
+> (Design + Historie) und `specification/skills.md` §4g
 > (Produkt-Wahrheit). Abgerundet 2026-10-16 nach Code-Review: Per-Eintrag-
 > Merge der Override-Tiers, Tier-Cache mit Event-Invalidierung, strikter
 > Schreibpfad, Benjy-Start-Preflight. **v2 (2026-10-13, Plan §7):** Recipe

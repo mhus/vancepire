@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonAlias;
  * produce. Determines the validator wired into VALIDATING and the
  * shape of the YAML written in PERSISTING.
  *
- * <p>See {@code specification/public/slartibartfast-engine.md} §4.
+ * <p>See {@code specification/slartibartfast-engine.md} §4.
  */
 public enum OutputSchemaType {
     /**

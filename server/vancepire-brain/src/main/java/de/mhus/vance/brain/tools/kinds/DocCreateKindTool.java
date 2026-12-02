@@ -198,7 +198,7 @@ public class DocCreateKindTool implements Tool {
         if (created.getMimeType() != null) out.put("mimeType", created.getMimeType());
         // Pre-built Markdown link so the LLM can embed the new doc
         // into its reply without a second tool round-trip. See
-        // specification/public/inline-and-embedded-content.md §10.1.
+        // specification/inline-and-embedded-content.md §10.1.
         out.put("markdownLink", linkBuilder.linkFor(created, ctx.projectId()));
         return out;
     }

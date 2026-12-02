@@ -139,7 +139,7 @@ public final class ContextToolsApi implements ToolBus {
      * folding it into the static block would invalidate the whole cached
      * prefix — the very cost the alphabetical tool array is sorted to
      * avoid. See {@link #demotedDiscoveryBlockMarkdown()} and
-     * {@code specification/public/server-tools.md} §14.
+     * {@code specification/server-tools.md} §14.
      */
     private final Set<String> demoted;
 
@@ -350,7 +350,7 @@ public final class ContextToolsApi implements ToolBus {
      * 12-arg constructor — adds the optional {@link ToolHealthService}
      * so the LLM manifest can annotate {@code DOWN} / {@code DEGRADED}
      * tools with a description suffix. See spec
-     * {@code specification/public/tool-availability.md} §9.
+     * {@code specification/tool-availability.md} §9.
      */
     public ContextToolsApi(
             ToolDispatcher dispatcher,
@@ -1378,7 +1378,7 @@ public final class ContextToolsApi implements ToolBus {
 
     /**
      * Variant with explicit {@code engineRoles} gate (see
-     * {@code specification/public/think-engines.md} §7b). Tools whose
+     * {@code specification/think-engines.md} §7b). Tools whose
      * {@code requiresEngineRoles()} set is non-empty drop out of
      * {@code base} unless every required role is carried by
      * {@code engineRoles}. {@code null} or empty engineRoles disables

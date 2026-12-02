@@ -154,7 +154,7 @@ public class ProcessEventEmitter {
         // pending messages have piled up. Resume/Stop is the explicit path
         // back to running. The pending queue itself is still appended to —
         // callers don't lose data, the engine just doesn't drain until
-        // resumed. See specification/public/session-lifecycle.md §3.
+        // resumed. See specification/session-lifecycle.md §3.
         de.mhus.vance.api.thinkprocess.ThinkProcessStatus s = process.getStatus();
         if (s == de.mhus.vance.api.thinkprocess.ThinkProcessStatus.PAUSED
                 || s == de.mhus.vance.api.thinkprocess.ThinkProcessStatus.SUSPENDED

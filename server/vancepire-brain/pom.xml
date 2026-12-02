@@ -229,7 +229,7 @@
              scrimage-filters — scrimage-webp pulls libwebp as a JNI
              native binary, which would tie the server image to glibc.
              WebP support (and HEIC/TIFF) are out of scope until a
-             concrete need shows up; see specification/public/image-manipulation.md
+             concrete need shows up; see specification/image-manipulation.md
              §3 for the rationale. -->
         <dependency>
             <groupId>com.sksamuel.scrimage</groupId>

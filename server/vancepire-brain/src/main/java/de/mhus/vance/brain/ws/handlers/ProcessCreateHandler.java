@@ -29,7 +29,7 @@ import tools.jackson.databind.ObjectMapper;
  * Creates a think-process in the caller's bound session and kicks off its
  * lifecycle via {@link ThinkEngine#start}. Recipe-driven only — engine is
  * always derived from the resolved recipe (cascade: caller recipe → bundled
- * {@code "default"}). See {@code specification/public/recipes.md}. Any chat
+ * {@code "default"}). See {@code specification/recipes.md}. Any chat
  * messages the engine produced during startup (typically a greeting) are
  * pushed to the client as {@link MessageType#CHAT_MESSAGE_APPENDED}
  * notifications before the ack.

@@ -1,7 +1,7 @@
 # Regeln — Web-UI (`vance-face`) und der Client-Workspace
 
 > Gilt bei jeder Arbeit unter `client/` (= `client/`).
-> Vollständige Produkt-Spec: `specification/public/web-ui.md`. Hier stehen nur
+> Vollständige Produkt-Spec: `specification/web-ui.md`. Hier stehen nur
 > die Regeln, nicht die Beschreibung der Oberfläche.
 >
 > Geteilte Regeldatei: von `CLAUDE.md` und `AGENT.md` referenziert.
@@ -65,7 +65,7 @@ haben. Er ist ein pnpm-Workspace, dessen Root `` ist (**nicht**
 
 ## Arbeitsbereich vs. Einzelseiten
 
-`vance-face` zerfällt in **zwei Klassen** (`specification/public/web-ui.md` §3):
+`vance-face` zerfällt in **zwei Klassen** (`specification/web-ui.md` §3):
 
 - **Arbeitsbereich** — *eine* Anwendung mit Routen: `index.html` bedient `/`
   (Landing), `/cortex`, `/chat`, `/inbox`, `/documents`. Ein Wechsel dazwischen
@@ -111,8 +111,8 @@ seinen eigenen Header baute), gilt hart:
   Templates nutzen die Primitives plus reine Tailwind-Layout-Klassen (`flex`,
   `grid`, `gap-*`, `p-*`).
 - **Code-Review-Block:** ein PR mit DaisyUI-Klassen außerhalb der zwei
-  Verzeichnisse wird nicht gemerged. Style-Guide: `specification/public/web-ui.md` §7.
-- **Aussehen nach `specification/public/corporate-design.md`** — vor jeder
+  Verzeichnisse wird nicht gemerged. Style-Guide: `specification/web-ui.md` §7.
+- **Aussehen nach `specification/corporate-design.md`** — vor jeder
   UI-Arbeit lesen. Kurzform: Grau ist die Oberfläche, Navy der einzige Akzent;
   höchstens ein Primär-Button pro Ansicht; Icons nur aus Lucide (über `VIcon`),
   **keine Emojis oder Unicode-Pfeile als Icons**; Werkzeugleisten = Icon-Buttons
@@ -160,8 +160,8 @@ Funktionalität additiv duplizieren, ist aber Convenience für die Web-UI.
 Web-UI v1: **Live-Updates ausschließlich im Chat-Editor** plus die explizit
 gebauten Kanäle (`documents`, `pointers`, `signals`); alle anderen Editoren
 laden REST-Snapshots und werden manuell refresht.
-Details: `specification/public/web-ui.md` §3–§4, Kanal-Topologie
-`specification/public/live-ws.md`.
+Details: `specification/web-ui.md` §3–§4, Kanal-Topologie
+`specification/live-ws.md`.
 
 ## DTO-Generierung
 

@@ -22,7 +22,7 @@
  * overlay personality, reflexion phases, mode-switching, token
  * budgets — strictly through the {@link TrillianNature} interface.
  *
- * <p>See {@code specification/public/trillian-engine.md} §2 + §4.
+ * <p>See {@code specification/trillian-engine.md} §2 + §4.
  */
 @org.jspecify.annotations.NullMarked
 package de.mhus.vance.brain.trillian.nature;

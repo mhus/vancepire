@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
  * rules. Hactar-generated scripts that {@code require()}
  * external libraries point at one of these via the
  * {@code @workspaceRoot} script-header tag (see
- * {@code specification/public/script-engine.md} §3.6).
+ * {@code specification/script-engine.md} §3.6).
  *
  * <h2>Security notes</h2>
  *

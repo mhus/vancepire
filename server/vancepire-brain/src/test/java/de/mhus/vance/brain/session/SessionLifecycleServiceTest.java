@@ -246,7 +246,7 @@ class SessionLifecycleServiceTest {
 
         // After the cascade the per-process lane bookkeeping is gone —
         // a SUSPENDED session must not retain in-memory state. See
-        // specification/public/session-lifecycle.md §7.
+        // specification/session-lifecycle.md §7.
         assertThat(laneScheduler.laneCount()).isZero();
     }
 

@@ -63,7 +63,7 @@ export default defineConfigWithVueTs(
     },
     pluginVue.configs['flat/recommended'],
     vueTsConfigs.recommended,
-    // Corporate design (specification/public/corporate-design.md, agent/face.md):
+    // Corporate design (specification/corporate-design.md, agent/face.md):
     // what the CI forbids in templates is forbidden here too, so it cannot
     // creep back. Emoji / Unicode symbols are not icons (§5 — use VIcon or
     // VIconButton), Tailwind palette colours are not colours (§3 — use the

@@ -2,14 +2,14 @@
 
 > Planungsdokument (2026-10-14). Konzept, entschiedene Vorgaben, Design-
 > Historie. **Umgesetzt am 2026-10-14** — verbindliche Referenz:
-> [`../../specification/public/lease-system.md`](../../specification/public/lease-system.md),
+> [`../../specification/lease-system.md`](../../specification/lease-system.md),
 > Implementierungsdoku: `../../readme/lease-system.md`. Abweichungen vom Plan
 > unten in der Historie (Eintrag 4).
 >
 > Anknüpfung:
-> [`server-tools.md`](../../specification/public/server-tools.md)
+> [`server-tools.md`](../../specification/server-tools.md)
 > (MCP-Server-Tools, Tool-Release-Labels, Cascade §4),
-> [`mcp-tool-routing.md`](../../specification/public/mcp-tool-routing.md)
+> [`mcp-tool-routing.md`](../../specification/mcp-tool-routing.md)
 > (Server-Runtime als Heimat brain-erreichbarer MCP-Server),
 > [`document-change-events.md`](../../specification/document-change-events.md)
 > (Cache-Invalidierung + Muster für den Cross-Pod-POST),

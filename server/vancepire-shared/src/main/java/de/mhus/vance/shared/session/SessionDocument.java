@@ -46,7 +46,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * name (set from the connection context at create time and used by
  * engines like Eddie for the prompt salutation); the former is the
  * session's editable title and is set by the user or the LLM
- * auto-suggester. See {@code specification/public/session-lifecycle.md} §14.
+ * auto-suggester. See {@code specification/session-lifecycle.md} §14.
  */
 @Document(collection = "sessions")
 @CompoundIndexes({
@@ -129,7 +129,7 @@ public class SessionDocument {
 
     private SessionStatus status = SessionStatus.INIT;
 
-    // ─── Lifecycle policy (immutable after create) — see specification/public/session-lifecycle.md §5 ───
+    // ─── Lifecycle policy (immutable after create) — see specification/session-lifecycle.md §5 ───
 
     /** What happens on client-disconnect. Resolved from the bootstrap-recipe's profile/session block. */
     private DisconnectPolicy onDisconnect = DisconnectPolicy.KEEP_OPEN;
@@ -211,7 +211,7 @@ public class SessionDocument {
     /** When the {@link #lastMessagePreview} message was created. */
     private @Nullable Instant lastMessageAt;
 
-    // ─── User-facing metadata — see specification/public/session-lifecycle.md §14 ───
+    // ─── User-facing metadata — see specification/session-lifecycle.md §14 ───
 
     /**
      * Editable session title. Either set by the user or filled by the
@@ -281,7 +281,7 @@ public class SessionDocument {
 
     /**
      * {@code true} for sessions owned by a system-level component
-     * (e.g. a scheduler — see {@code specification/public/scheduler.md} §6).
+     * (e.g. a scheduler — see {@code specification/scheduler.md} §6).
      * System sessions are hidden from the default Web-UI session list,
      * skip auto-titling, and do not count as "user-touched". The flag
      * is set at create-time and never changes.

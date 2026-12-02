@@ -1,7 +1,7 @@
 // The chat side of a `questions` fence: the provide/inject key a chat bubble
 // uses to tell the wizard whether it may still send, the DOM event the wizard
 // dispatches with its answers, and the readable short form that travels as the
-// message text. Spec: specification/public/doc-kind-questions.md §4.
+// message text. Spec: specification/doc-kind-questions.md §4.
 import type { InjectionKey, Ref } from 'vue';
 import {
   QuestionKind,

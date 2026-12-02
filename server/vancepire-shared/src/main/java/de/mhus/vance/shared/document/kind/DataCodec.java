@@ -24,7 +24,7 @@ import tools.jackson.databind.ObjectMapper;
  * {@code kind = "data"} on read but the server-side
  * {@code HeaderStrategy} pipeline won't see it.
  *
- * <p>Spec: {@code specification/public/doc-kind-data.md}.
+ * <p>Spec: {@code specification/doc-kind-data.md}.
  */
 public final class DataCodec {
 

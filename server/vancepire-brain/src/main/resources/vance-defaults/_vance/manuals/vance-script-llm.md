@@ -143,5 +143,5 @@ into worker territory.
   `vance.context`, `vance.log`, `vance.process`, `vance.documents`).
 - `manual_read('inbox-post')` — how to drop an LLM classification to
   the user as an inbox item.
-- Spec: `specification/public/light-llm-service.md` — recipe schema,
+- Spec: `specification/light-llm-service.md` — recipe schema,
   Pebble render context, schema-loop mechanics.

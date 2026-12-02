@@ -1,6 +1,6 @@
 # Hotblack — Audio (TTS, STT, Musik, Analyse)
 
-> Implementiert nach [specification/public/hotblack-service.md](../specification/public/hotblack-service.md)
+> Implementiert nach [specification/hotblack-service.md](../specification/hotblack-service.md)
 > (Spec) und planning/archive/hotblack-audio.md
 > (Plan + Design-Historie). Operator/Author-How-to: gebündeltes Manual
 > `_vance/manuals/audio-generation.md` (im Brain, über die Manual-Suche

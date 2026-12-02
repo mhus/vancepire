@@ -45,7 +45,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Arthur — the reactive session-chat engine and reference
  * implementation of the orchestrator pattern. Listens, delegates,
- * synthesises. See {@code specification/public/arthur-engine.md}.
+ * synthesises. See {@code specification/arthur-engine.md}.
  *
  * <p><b>Reactive.</b> Arthur never reaches {@code DONE}. Each turn
  * starts when something hits the inbox (user input, sibling
@@ -186,7 +186,7 @@ public class ArthurEngine extends de.mhus.vance.brain.thinkengine.action.Structu
      * Active-skill resolution + prompt composition + tool contribution.
      * Without it an activated skill would be invisible in Arthur: the
      * trigger matcher would flip it on, and nothing would ever read its
-     * body. See {@code specification/public/skills.md} §5.
+     * body. See {@code specification/skills.md} §5.
      */
     private final de.mhus.vance.brain.skill.SkillTurnSupport skillTurnSupport;
 
@@ -2332,7 +2332,7 @@ public class ArthurEngine extends de.mhus.vance.brain.thinkengine.action.Structu
         // Engine default + recipe-prompt overlay + deferred-tool
         // discovery block. Stable per recipe + mode; the dynamic blocks
         // below ride outside the cache hash. See
-        // specification/public/prompt-caching.md §5 and
+        // specification/prompt-caching.md §5 and
         // planning/rejected/tool-schema-deferral.md §4.5 / §7.
         de.mhus.vance.brain.prompt.PromptContextBuilder ctxBuilder =
                 de.mhus.vance.brain.prompt.PromptContextBuilder.forProcess(process, modelInfo)
@@ -2342,7 +2342,7 @@ public class ArthurEngine extends de.mhus.vance.brain.thinkengine.action.Structu
         // open, the bound document + selection, the inbox thread beside
         // the chat, collab participants. Last UserChatInput in the drain
         // batch wins; never persisted on the process. See
-        // ClientTurnContextResolver, specification/public/voice-mode.md §6 and
+        // ClientTurnContextResolver, specification/voice-mode.md §6 and
         // planning/archive/multi-user-sessions.md §5 / §6.
         de.mhus.vance.brain.prompt.ClientTurnContextResolver.ClientTurnContext client =
                 clientTurnContextResolver.resolve(process, inbox);
@@ -2411,7 +2411,7 @@ public class ArthurEngine extends de.mhus.vance.brain.thinkengine.action.Structu
         // rides inside this block — MemoryContextLoader splices the
         // top-K hits in for any engine that hands it a userQuery.
         // Silent no-op when off / no RAG / empty user text. See
-        // specification/public/rag.md §5.
+        // specification/rag.md §5.
         String memoryBlock = memoryContextLoader.composeBlock(process, latestUserInputText(inbox));
         if (memoryBlock != null && !memoryBlock.isBlank()) {
             messages.add(VanceSystemMessage.dynamic(memoryBlock));

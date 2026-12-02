@@ -84,9 +84,9 @@ import org.springframework.stereotype.Component;
  * nothing for it to bind to. Registering anyway would turn a switched-off
  * subsystem into a failure to boot.
  *
- * <p>See {@code specification/public/vogon-engine.md},
+ * <p>See {@code specification/vogon-engine.md},
  * {@code readme/vogon-agent-identity.md} and
- * {@code specification/public/workflows.md}.
+ * {@code specification/workflows.md}.
  */
 @Component
 @ConditionalOnProperty(value = "vance.services.magrathea", havingValue = "true", matchIfMissing = false)

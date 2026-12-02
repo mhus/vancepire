@@ -6,7 +6,7 @@ unter ihrer Session die `client_file_*`- und `client_exec_*`-Familien (14
 Tools, Foot-Parität), die Ausführung läuft im **Electron-Main-Process** mit
 Permission-Gate — inklusive nativem Rückfrage-Dialog.
 
-Spec: `specification/public/desktop-agent-tools.md`.
+Spec: `specification/desktop-agent-tools.md`.
 Planungshistorie: `planning/archive/desktop-agent-tools.md` (Stufe 1+2 umgesetzt).
 
 ## In Kürze

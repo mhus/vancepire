@@ -34,7 +34,7 @@ import org.springframework.stereotype.Component;
  * separate concern — alias resolution + capability gating) or
  * {@code disableCache}. The reasoning level has its own ergonomic alias
  * {@code //thinking}, which writes the same overlay under key
- * {@code thinking}. See {@code specification/public/engine-commands.md} §9.
+ * {@code thinking}. See {@code specification/engine-commands.md} §9.
  */
 @Component
 @RequiredArgsConstructor

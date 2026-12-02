@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * dynamic system message} so the date string doesn't bust the static
  * prompt-cache prefix when it changes (Anthropic) and the engines that
  * use it stay coherent with the cache layout in
- * {@code specification/public/prompt-caching.md} §5.
+ * {@code specification/prompt-caching.md} §5.
  *
  * <h2>Granularity</h2>
  *

@@ -1,7 +1,7 @@
 # Shooty Guard-Handler (Java) — Implementierung
 
 > Gebaut 2026-10-14, TOOL-Point (v3.2) ergänzt 2026-10-07. Spec:
-> [`specification/public/shooty.md`](../specification/public/shooty.md)
+> [`specification/shooty.md`](../specification/shooty.md)
 > (§1, §2.4, §3.3, §4.1, §10). Design und Entscheidungen:
 > `planning/archive/shooty-handlers.md`.
 

@@ -3,7 +3,7 @@
  * Everything else a state may carry stays reachable as a YAML fragment, so the
  * form never has to know every field the engine ever learns.
  *
- * Spec: {@code specification/public/workflows.md} §2.2, §3.
+ * Spec: {@code specification/workflows.md} §2.2, §3.
  */
 
 export type FieldKind =

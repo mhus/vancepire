@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Output of a worker's VALIDATE-phase LLM call. Bounded loop
- * (max 2 iterations); see {@code specification/public/marvin-engine.md}
+ * (max 2 iterations); see {@code specification/marvin-engine.md}
  * §4.5 for verdict routing.
  */
 public record ValidateOutput(

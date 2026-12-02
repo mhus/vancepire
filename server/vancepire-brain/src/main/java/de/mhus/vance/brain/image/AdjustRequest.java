@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * with {@link ImageManipulationException.Reason#PARAMETER_INVALID}.
  *
  * <p>Apply order is fixed: {@code gamma → brightness → contrast →
- * saturation} (see {@code specification/public/image-manipulation.md} §4.5).
+ * saturation} (see {@code specification/image-manipulation.md} §4.5).
  */
 @Value
 @Builder

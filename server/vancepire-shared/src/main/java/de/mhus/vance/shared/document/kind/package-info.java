@@ -14,14 +14,14 @@
  *
  * <p>Specs (one per kind):
  * <ul>
- *   <li>{@code specification/public/doc-kind-items.md} — {@code kind: list}</li>
- *   <li>{@code specification/public/doc-kind-tree.md} — {@code kind: tree}</li>
- *   <li>{@code specification/public/doc-kind-records.md} — {@code kind: records}</li>
- *   <li>{@code specification/public/doc-kind-sheet.md} — {@code kind: sheet}</li>
- *   <li>{@code specification/public/doc-kind-mindmap.md} — {@code kind: mindmap}</li>
- *   <li>{@code specification/public/doc-kind-graph.md} — {@code kind: graph}</li>
- *   <li>{@code specification/public/doc-kind-chart.md} — {@code kind: chart}</li>
- *   <li>{@code specification/public/doc-kind-diagram.md} — {@code kind: diagram}</li>
+ *   <li>{@code specification/doc-kind-items.md} — {@code kind: list}</li>
+ *   <li>{@code specification/doc-kind-tree.md} — {@code kind: tree}</li>
+ *   <li>{@code specification/doc-kind-records.md} — {@code kind: records}</li>
+ *   <li>{@code specification/doc-kind-sheet.md} — {@code kind: sheet}</li>
+ *   <li>{@code specification/doc-kind-mindmap.md} — {@code kind: mindmap}</li>
+ *   <li>{@code specification/doc-kind-graph.md} — {@code kind: graph}</li>
+ *   <li>{@code specification/doc-kind-chart.md} — {@code kind: chart}</li>
+ *   <li>{@code specification/doc-kind-diagram.md} — {@code kind: diagram}</li>
  *   <li>{@code specification/doc-kind-calendar.md} — {@code kind: calendar}</li>
  *   <li>{@code specification/doc-kind-application.md} — {@code kind: application}</li>
  * </ul>

@@ -17,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
  * <p>Supported mime types: {@code text/markdown}, {@code application/json},
  * {@code application/yaml} (and the {@code text/yaml} / {@code x-} aliases).
  *
- * <p>Round-trip rules — see {@code specification/public/doc-kind-items.md}:
+ * <p>Round-trip rules — see {@code specification/doc-kind-items.md}:
  * <ul>
  *   <li>Markdown front-matter is read as {@code kind:} + flat
  *       {@code key: value} pairs; written canonically with the

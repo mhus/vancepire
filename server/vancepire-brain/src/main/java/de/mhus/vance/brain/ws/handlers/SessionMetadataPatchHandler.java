@@ -26,7 +26,7 @@ import tools.jackson.databind.ObjectMapper;
  * the {@code foot} CLI (WS-only) can edit session title / icon / color
  * / tags / pin.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §14.2.
+ * <p>See {@code specification/session-lifecycle.md} §14.2.
  */
 @Component
 @RequiredArgsConstructor

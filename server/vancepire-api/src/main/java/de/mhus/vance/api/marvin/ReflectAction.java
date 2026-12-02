@@ -2,7 +2,7 @@ package de.mhus.vance.api.marvin;
 
 /**
  * Action the worker selects in the REFLECT phase. See
- * {@code specification/public/marvin-engine.md} §4.2.
+ * {@code specification/marvin-engine.md} §4.2.
  */
 public enum ReflectAction {
     /** Another sub-process call needed. Capped at 3 per node. */

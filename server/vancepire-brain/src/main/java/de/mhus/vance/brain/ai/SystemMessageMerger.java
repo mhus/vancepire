@@ -16,7 +16,7 @@ import java.util.List;
  * {@code AnthropicRequestMapper} place the {@code cache_control} marker
  * on the last STATIC block so the big stable prefix stays cached while
  * the volatile tail rides outside the cache hash (see
- * {@code specification/public/prompt-caching.md} §5a).
+ * {@code specification/prompt-caching.md} §5a).
  *
  * <p>Some endpoints cannot take that shape. Ollama's {@code glimmer}
  * renderer ({@code model/renderers/glimmer.go}, v0.32.11) writes the

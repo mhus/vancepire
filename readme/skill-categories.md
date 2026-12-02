@@ -1,9 +1,9 @@
 # Skill-Kategorien — Gruppierung im Skill-Panel
 
-> Implementiert nach [specification/public/skills.md](../specification/public/skills.md)
+> Implementiert nach [specification/skills.md](../specification/skills.md)
 > §2 (`category:`-Frontmatter) und §4f (Kategorie-Dokument + LIST-Contract).
 > Dasselbe Konzept wie die Recipe-Picker-Kategorien
-> ([specification/public/recipes.md](../specification/public/recipes.md) §6e).
+> ([specification/recipes.md](../specification/recipes.md) §6e).
 
 ## Was es tut
 

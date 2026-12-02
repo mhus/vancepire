@@ -54,7 +54,7 @@ import org.springframework.stereotype.Component;
  * gives us a clean rotation point on long-lived links.
  *
  * <p>See {@code planning/archive/eddie-plan-mode.md} §2 +
- * {@code specification/public/eddie-engine.md} §7.
+ * {@code specification/eddie-engine.md} §7.
  */
 @Component
 @RequiredArgsConstructor

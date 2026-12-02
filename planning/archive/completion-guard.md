@@ -396,7 +396,7 @@ Das Struktur-Arg-Problem (zwei Textfelder, ein `text`-Arg) verschwindet.
    Generischer cross-script `vance.state`-Store (Scope × Persistenz, subsumiert Guard- + Damogran-
    State) bewusst als **separater Track** offen gelassen.
 4. **Migration + Spec** — ✅ **gebaut** (2026-08-05): kein bundled Recipe nutzte `guard:` (nichts zu
-   migrieren). Spec `specification/public/completion-guard.md` komplett auf v2 (skript-basiert)
+   migrieren). Spec `specification/completion-guard.md` komplett auf v2 (skript-basiert)
    umgeschrieben; `recipes.md` §6d + Tabellenzeile auf `script`/`scriptBody`/`params`/`allowTools`;
    `script-document-api.md` §7a `vance.guard.*` neu; CLAUDE.md-Referenz-Bullet nachgezogen.
 5. **E2E** — ✅ **gebaut** (2026-08-05): `GuardScriptExecutionTest` (vance-brain, 6 Tests) fährt ein

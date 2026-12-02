@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  *   <li>{@link ScopeAction#BLOCKED_BY_PROBLEM} — {@link #problem} required.</li>
  * </ul>
  *
- * See {@code specification/public/marvin-engine.md} §4.1.
+ * See {@code specification/marvin-engine.md} §4.1.
  */
 public record ScopeOutput(
         ScopeAction action,

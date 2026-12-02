@@ -18,8 +18,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Hook actions follow the unified {@code TriggerAction} schema:
  * exactly one of {@link #recipe}, {@link #script}, {@link #workflow}
- * is non-null. See {@code specification/public/ursahooks.md} and
- * {@code specification/public/trigger-actions.md} for the YAML schema.
+ * is non-null. See {@code specification/ursahooks.md} and
+ * {@code specification/trigger-actions.md} for the YAML schema.
  */
 @Data
 @Builder

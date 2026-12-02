@@ -141,7 +141,7 @@ public class FormFieldDto {
     private @Nullable List<FormFieldDto> item;
 
     // ──────────────── Setting-Form extensions ────────────────
-    // Optional fields used only by Setting Forms (see specification/public/setting-forms.md).
+    // Optional fields used only by Setting Forms (see specification/setting-forms.md).
     // Wizards and kit-tool-templates leave them null; with @JsonInclude(NON_NULL)
     // they are omitted from the wire there.
 

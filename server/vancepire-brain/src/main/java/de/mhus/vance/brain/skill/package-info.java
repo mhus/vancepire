@@ -5,7 +5,7 @@
  * tool whitelist + reference docs) that compose with recipes; this
  * package owns the BUNDLED tier and the cascade layer that sits on top
  * of {@code SkillService} from {@code vance-shared}. See
- * {@code specification/public/skills.md}.
+ * {@code specification/skills.md}.
  */
 @NullMarked
 package de.mhus.vance.brain.skill;

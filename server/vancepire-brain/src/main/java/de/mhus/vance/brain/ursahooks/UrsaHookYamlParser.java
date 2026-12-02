@@ -26,8 +26,8 @@ import org.yaml.snakeyaml.Yaml;
  * adds the hook-specific bits and rejects the obsolete pre-unification
  * shape ({@code type: js|llm}) with a clear migration hint.
  *
- * <p>See {@code specification/public/ursahooks.md} and
- * {@code specification/public/trigger-actions.md}.
+ * <p>See {@code specification/ursahooks.md} and
+ * {@code specification/trigger-actions.md}.
  */
 @Component
 public class UrsaHookYamlParser {
@@ -88,12 +88,12 @@ public class UrsaHookYamlParser {
                     + "JS-hook scripts move to a script document referenced via "
                     + "'script: { source: document, path: ... }'. LLM-hooks "
                     + "become a script that calls 'vance.lightllm.call(...)'. "
-                    + "See specification/public/ursahooks.md and specification/public/trigger-actions.md.");
+                    + "See specification/ursahooks.md and specification/trigger-actions.md.");
         }
         if (spec.containsKey("prompt") || spec.containsKey("model") || spec.containsKey("maxTokens")) {
             throw new UrsaHookParseException("Hook schema changed: 'prompt' / 'model' / 'maxTokens' are no longer "
                     + "supported. LLM hooks become a script that calls "
-                    + "vance.lightllm.call(...) — see specification/public/ursahooks.md.");
+                    + "vance.lightllm.call(...) — see specification/ursahooks.md.");
         }
 
         boolean enabled = !(spec.get("enabled") instanceof Boolean b) || b;

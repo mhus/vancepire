@@ -2,7 +2,7 @@
 
 > Wie das LLM selbst Skills steuert — und warum Aktivieren und Anstoßen
 > am Agent-Pfad zwei Werkzeuge sind. Foundation:
-> `specification/public/skills.md` §4e (dort steht die verbindliche
+> `specification/skills.md` §4e (dort steht die verbindliche
 > Fassung), §2a (`action:`-Regeln), §2c (`run: spawn`).
 
 ## Die drei Werkzeuge
@@ -82,7 +82,7 @@ das Child bekommt sein `action:` über die Worker-Route.
 ## Aktivierungs-Modus und die Liste „Available skills"
 
 Der Aktivierungs-Modus (`planning/archive/skill-activation-levels.md` §3.9, Spec
-[skills](../specification/public/skills.md) §4g/§7e) regelt nur, **wo** eine
+[skills](../specification/skills.md) §4g/§7e) regelt nur, **wo** eine
 Skill angeboten wird — kein Recht. `skill_activate`/`skill_fire` aktivieren
 jede enabled Skill, auch eine `manual`-Skill, die der Agent über `how_do_i`
 gefunden hat; gesperrt sind nur `disabled` und Skills außerhalb von

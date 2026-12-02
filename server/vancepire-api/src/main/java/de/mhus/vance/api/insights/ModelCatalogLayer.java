@@ -6,7 +6,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * One layer of the model catalog cascade, outermost first. Within a scope
  * the discovery-written {@code _AUTO} layer sits below the operator-written
  * one, so a hand-set field beats an observed one. See
- * {@code specification/public/llm-resource-management.md} (model catalog).
+ * {@code specification/llm-resource-management.md} (model catalog).
  */
 @GenerateTypeScript("insights")
 public enum ModelCatalogLayer {

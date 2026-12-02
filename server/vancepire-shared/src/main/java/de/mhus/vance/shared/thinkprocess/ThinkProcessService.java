@@ -1363,7 +1363,7 @@ public class ThinkProcessService {
     // Per-worker snapshot bookkeeping (workerLinks array on the parent
     // ThinkProcessDocument). Used by Eddie (full snapshot — Working-WS
     // pool + plan-mirror + triage working-memory) and Arthur (identity
-    // + status only). See specification/public/eddie-engine.md §8 and
+    // + status only). See specification/eddie-engine.md §8 and
     // planning/archive/process-engine-reply-channel.md §9.
     // ─────────────────────────────────────────────────────────────────
 
@@ -1442,7 +1442,7 @@ public class ThinkProcessService {
     // Eddie's working-project pointer ("spot"). The home project lives
     // on {@link ThinkProcessDocument#getProjectId()} and never moves;
     // this field is the currently-coordinated foreign project.
-    // See specification/public/eddie-engine.md (working-project concept).
+    // See specification/eddie-engine.md (working-project concept).
     // ─────────────────────────────────────────────────────────────────
 
     /**
@@ -1522,7 +1522,7 @@ public class ThinkProcessService {
      * status} is forced to {@code PENDING}; {@code id} is ignored.
      *
      * <p>Used by Frankie's {@code todo_create} tool (CRUD shape — see
-     * {@code specification/public/frankie-engine.md §9}).
+     * {@code specification/frankie-engine.md §9}).
      *
      * <p>Optimistic-lock retry pattern mirrors {@link #updateTodoStatuses}.
      *

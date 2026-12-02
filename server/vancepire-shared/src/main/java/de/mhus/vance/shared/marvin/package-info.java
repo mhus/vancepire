@@ -3,7 +3,7 @@
  * node documents, repository, service. Engine-side runtime lives
  * under {@code de.mhus.vance.brain.marvin}.
  *
- * <p>See {@code specification/public/marvin-engine.md} for the full
+ * <p>See {@code specification/marvin-engine.md} for the full
  * subsystem spec.
  */
 @NullMarked

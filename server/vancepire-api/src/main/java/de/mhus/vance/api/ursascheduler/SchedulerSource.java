@@ -4,7 +4,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
 
 /**
  * Cascade tier a scheduler doc was resolved from — see
- * {@code specification/public/scheduler.md} §3. No {@code RESOURCE} layer:
+ * {@code specification/scheduler.md} §3. No {@code RESOURCE} layer:
  * schedulers are by definition project- or tenant-specific.
  */
 @GenerateTypeScript("scheduler")

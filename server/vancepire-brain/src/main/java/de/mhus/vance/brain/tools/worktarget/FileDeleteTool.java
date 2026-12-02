@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * <p>On {@code WorkTarget.kind == CLIENT} this reaches a file on the
  * user's own machine, gated by the foot sandbox's dedicated
  * {@code delete} rule domain — a path the user allowed for reading does
- * not thereby become deletable ({@code specification/public/foot-sandbox.md}).
+ * not thereby become deletable ({@code specification/foot-sandbox.md}).
  */
 @Component("workTargetFileDeleteTool")
 public class FileDeleteTool extends AbstractWorkTargetTool {

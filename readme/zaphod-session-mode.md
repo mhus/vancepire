@@ -1,7 +1,7 @@
 # Zaphod Session-Mode — Implementierungsdoku
 
 > Feature: **reaktiver Council-Chat** (2026-09-11). Produkt-Wahrheit:
-> `specification/public/zaphod-engine.md` §15; Design-Plan + Entscheidungsweg:
+> `specification/zaphod-engine.md` §15; Design-Plan + Entscheidungsweg:
 > `planning/archive/zaphod-session-mode.md`. Diese Datei beschreibt, **wie es gebaut
 > ist** — Klassen, Mechanismen, und was beim nächsten Anfassen auffällt.
 

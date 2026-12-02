@@ -2,7 +2,7 @@
 
 > The editor-style document picker in the Cortex File menu: one search field
 > over the whole project, arrow keys to move, Enter to open. Implemented
-> October 2026; spec section `specification/public/cortex.md` §10a.
+> October 2026; spec section `specification/cortex.md` §10a.
 
 ## Surface
 
@@ -47,4 +47,4 @@ sequence comparison says so once.
   map self-cleans.
 - The dialog height is bounded: `VModal` grew a `height` prop for it (the
   fixed-height quick-open dialog where the list scrolls, not the page).
-- Spec: `specification/public/cortex.md` §10a.
+- Spec: `specification/cortex.md` §10a.

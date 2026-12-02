@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for the {@code scripted}-type ToolFactory — spec:
- * {@code specification/public/server-tools.md} §3.1.
+ * {@code specification/server-tools.md} §3.1.
  *
  * <p>Validation tests use a stubbed executor; the end-to-end invoke
  * tests run against a real {@link GraaljsScriptExecutor} so that

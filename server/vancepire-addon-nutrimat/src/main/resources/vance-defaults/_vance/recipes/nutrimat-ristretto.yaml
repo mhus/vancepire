@@ -1,6 +1,6 @@
 # Nutrimat loop-lab experiment: nature `ristretto` — the janx loop with a
 # mandatory tool-less reflection round every n tool rounds.
-# See specification/public/nutrimat-engine.md.
+# See specification/nutrimat-engine.md.
 title: "Nutrimat ristretto — reflect every few rounds"
 listed: true
 surface: expert
@@ -18,7 +18,7 @@ engine: nutrimat-ristretto
 # Chat look for sessions on this recipe: the shared "this is an
 # experiment" theme (_vance/chat-themes/nutrimat.css). Pure UI metadata,
 # never read by spawn or engine logic. See
-# specification/public/chat-themes.md.
+# specification/chat-themes.md.
 webTheme: nutrimat
 params:
   # Primary on the analyze tier. The comma form is an alias-resolution

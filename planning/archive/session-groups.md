@@ -261,7 +261,7 @@ dieselben Group-Docs.
 - Kein Scope, keine Rechte, keine Memory-/Suspend-Kaskade.
 - Keine Live-WS-Sync (v1). Gruppen-Änderungen werden wie andere Picker-Daten
   per REST-Reload sichtbar (konsistent mit „Live-Updates nur im Chat-Editor",
-  `specification/public/web-ui.md` §3-§4).
+  `specification/web-ui.md` §3-§4).
 - Keine automatische Regel-basierte Zuordnung (z.B. „nach Tag gruppieren") —
   rein manuell.
 

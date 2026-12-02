@@ -2,7 +2,7 @@ import * as yaml from 'js-yaml';
 
 /**
  * Codec for `kind: vance-research-source` documents — one search source of
- * the Zarniwoop research dispatcher (spec `specification/public/zarniwoop-service.md`,
+ * the Zarniwoop research dispatcher (spec `specification/zarniwoop-service.md`,
  * config as documents: `planning/archive/source-config-documents.md`).
  *
  * The parsed model is the **whole YAML map**, not a typed subset: the form

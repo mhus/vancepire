@@ -1,6 +1,6 @@
 # Recipe-Kategorien im Session-Start-Picker
 
-> Implementiert: 2026-09. Spec: `specification/public/recipes.md` §2 (`category`) + §6e.
+> Implementiert: 2026-09. Spec: `specification/recipes.md` §2 (`category`) + §6e.
 
 ## Was es ist
 

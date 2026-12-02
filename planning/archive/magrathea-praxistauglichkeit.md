@@ -1,6 +1,6 @@
 # Magrathea — Praxistauglichkeit gegen n8n / Langdock
 
-Stand 2026-11-04. Prüfung der Spec (`specification/public/workflows.md`) **gegen den
+Stand 2026-11-04. Prüfung der Spec (`specification/workflows.md`) **gegen den
 Quellcode** (`repos/vance/server/vance-brain/.../magrathea/`, `vance-shared/.../magrathea/`,
 `ursaeventtrigger/`, `runs/`, Web-UI `insights/WorkflowsTab.vue`,
 `kindViews/WorkflowFlowView.vue`). Ausgangsfrage: Taugt Magrathea als Workflow-Backbone
@@ -121,7 +121,7 @@ Event-Log mit Outcome-Zählern, `async: true` für Script-Events mit
 `vance.events.async.max-concurrent`-Ceiling, Schutz gegen `auth.public` + `runAs`
 ohne sichtbare Ausgabe.
 
-**Gebaut am 2026-11-06** (`specification/public/events.md` §5.3a–c): Provider-Signatur `auth.signature` (HMAC-SHA256 über die
+**Gebaut am 2026-11-06** (`specification/events.md` §5.3a–c): Provider-Signatur `auth.signature` (HMAC-SHA256 über die
 rohen Body-Bytes, hex/base64, Prefix, optional Zeitstempel mit Toleranz = Replay-Schutz), Rate-Limit je Event (Token-Bucket,
 `rateLimit.perMinute` oder `vance.events.rate-limit-per-minute`, 429 + `Retry-After`) und Idempotenz über eine Lieferungs-ID
 (`idempotencyHeader`). Gezählt wird am annehmenden und am Besitzer-Pod: pro Event exakt, wo es einen Besitzer gibt; nur beim heimatlosen

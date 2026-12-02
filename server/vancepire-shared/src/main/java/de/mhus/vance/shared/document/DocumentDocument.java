@@ -206,7 +206,7 @@ public class DocumentDocument {
      * User-override for project-RAG indexing. {@code null} (default) means
      * "auto" — the indexer applies the rule "path starts with documents/ AND
      * mime-type is textual". {@code true} forces indexing, {@code false}
-     * excludes the document. See {@code specification/public/rag.md}.
+     * excludes the document. See {@code specification/rag.md}.
      */
     private @Nullable Boolean ragEnabled;
 
@@ -317,7 +317,7 @@ public class DocumentDocument {
      * {@link DocumentReviewPolicy}), independent of any review settings.
      * {@code null} on documents from before the feature; read as
      * {@link ReviewState#UNKNOWN} via {@link #effectiveReviewState()}.
-     * See {@code specification/public/document-review.md}.
+     * See {@code specification/document-review.md}.
      */
     private @Nullable ReviewState reviewState;
 

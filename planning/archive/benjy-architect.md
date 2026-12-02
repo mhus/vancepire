@@ -3,8 +3,8 @@
 > Status: **UMGESETZT** — `BenjyArchitect` (production),
 > `OutputSchemaType.BENJY_RECIPE`, gebündelte Recipes `benjy-architect`,
 > `benjy-research`, `benjy-do-research`, `benjy-batch`. Produkt-Wahrheit
-> ist `specification/public/slartibartfast-engine.md` §4 (BENJY_RECIPE)
-> und `specification/public/benjy-engine.md` §4 (Varianten-Bullet).
+> ist `specification/slartibartfast-engine.md` §4 (BENJY_RECIPE)
+> und `specification/benjy-engine.md` §4 (Varianten-Bullet).
 > Diese Datei ist Design-Plan und -Historie (warum, verworfene Wege).
 
 ## 0. Auslöser

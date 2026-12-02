@@ -11,7 +11,7 @@ case; documents pick it up by name via a single front-matter line.
 
 This is the operator / author guide. For the architecture contract
 (cascade, fail-open policy, why PDF-only) see the
-[report-themes spec](../../../../../../../../../../specification/public/report-themes.md).
+[report-themes spec](../../../../../../../../../../specification/report-themes.md).
 For the LLM tool that triggers the export, see
 [report-export](report-export.md).
 

@@ -1,7 +1,7 @@
 # Marvin Agent-Identity (Session Mode, v2.1)
 
 > Implementierung des Plans `planning/archive/marvin-agent-identity.md`
-> (Entscheidungen F1–F8 dort und in `specification/public/marvin-engine.md` §20).
+> (Entscheidungen F1–F8 dort und in `specification/marvin-engine.md` §20).
 > Build: `mvn install` grün, Tests in `vance-brain`.
 
 ## Was gebaut wurde

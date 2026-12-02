@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
  * gets a permission error, no snapshot.
  *
  * <p>Sibling tools: {@code doc_version_list}, {@code doc_version_restore}.
- * See {@code specification/public/document-versioning.md} §4/§11.
+ * See {@code specification/document-versioning.md} §4/§11.
  */
 @Component
 @RequiredArgsConstructor

@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
  * {@link KindHandler} for the {@code vance-server-tool} kind — one server
  * tool under {@code _vance/server-tools/<name>.yaml}, cascade
  * {@code project → _tenant → classpath} (spec
- * {@code specification/public/server-tools.md}). Path-based marker: the
+ * {@code specification/server-tools.md}). Path-based marker: the
  * tool tree is the identity, the loader never looks at kind tags.
  *
  * <p><b>Validation delegates to the canonical parser.</b> The admin REST

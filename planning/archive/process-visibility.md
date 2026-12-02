@@ -417,9 +417,9 @@ je weh tut — dann als eigene Anforderung mit Messung, nicht prophylaktisch.
 
 ## 8. Referenzen
 
-- `specification/public/think-engines.md` §5 (Session als Owner), §7a (Top-Level vs. Sub), §7b
+- `specification/think-engines.md` §5 (Session als Owner), §7a (Top-Level vs. Sub), §7b
   (Service-Topologie)
-- `specification/public/frankie-engine.md` §2 (Worker vs. Session-Primary)
-- `specification/public/user-progress-channel.md` (flüchtiger Status-Side-Channel)
-- `specification/public/engine-commands.md` (`//verb`-Kanal, geplantes `statusLabel`)
-- `specification/public/user-interaction.md` (Inbox — Vorbild für Summary+Delta-Push)
+- `specification/frankie-engine.md` §2 (Worker vs. Session-Primary)
+- `specification/user-progress-channel.md` (flüchtiger Status-Side-Channel)
+- `specification/engine-commands.md` (`//verb`-Kanal, geplantes `statusLabel`)
+- `specification/user-interaction.md` (Inbox — Vorbild für Summary+Delta-Push)

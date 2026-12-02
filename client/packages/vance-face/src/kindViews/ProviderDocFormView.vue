@@ -3,7 +3,7 @@
  * Form view for `kind: vance-model-provider` documents — the
  * `_provider.yaml` sidecar of one provider instance in the ModelCatalog
  * (`_vance/model/<provider>/_provider.yaml`, spec
- * `specification/public/llm-resource-management.md` §3a).
+ * `specification/llm-resource-management.md` §3a).
  *
  * The model is the whole YAML map (see `providerDocCodec.ts`): the form owns
  * exactly the fields it renders — display name, wire protocol, credential

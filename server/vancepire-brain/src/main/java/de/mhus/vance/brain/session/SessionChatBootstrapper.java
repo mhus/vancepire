@@ -282,7 +282,7 @@ public class SessionChatBootstrapper {
 
         // Apply the lifecycle config from the bootstrap-recipe's
         // profile.session block, before engines start. Worker spawns
-        // ignore their session block (see specification/public/session-lifecycle.md §6).
+        // ignore their session block (see specification/session-lifecycle.md §6).
         if (applied != null && applied.sessionLifecycleConfig() != null) {
             sessionService.applyLifecycleConfig(session.getSessionId(), applied.sessionLifecycleConfig());
         }

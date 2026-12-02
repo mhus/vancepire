@@ -203,7 +203,7 @@ Gesamt ~4.5 Tage.
 
 ## Referenzen
 
-- `specification/public/script-engine.md` — Script-Header, @timeout, Validation-Pipeline
-- `specification/public/web-ui.md` — MPA-Pattern, EditorShell, REST/WS-Aufteilung
+- `specification/script-engine.md` — Script-Header, @timeout, Validation-Pipeline
+- `specification/web-ui.md` — MPA-Pattern, EditorShell, REST/WS-Aufteilung
 - `planning/archive/hactar-engine.md` — DT-State-Maschine, engineParams, executeOnDone
 - `planning/hactar-engine-script-generation.md` (wenn vorhanden) — Script-Generation-Details

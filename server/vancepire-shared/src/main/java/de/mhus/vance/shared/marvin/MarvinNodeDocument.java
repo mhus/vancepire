@@ -24,7 +24,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 /**
  * Persistent task-tree node owned by a Marvin think-process.
- * See {@code specification/public/marvin-engine.md} §2 for the full
+ * See {@code specification/marvin-engine.md} §2 for the full
  * data-model and {@code §3} for the status transitions.
  *
  * <p>Per Marvin process there are potentially hundreds of nodes —

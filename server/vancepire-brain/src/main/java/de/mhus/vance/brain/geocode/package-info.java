@@ -11,7 +11,7 @@
  * documents have at most a handful of unique places and every
  * subsequent lookup is a cache hit across the whole brain instance.
  *
- * <p>Spec: {@code specification/public/doc-kind-map.md}.
+ * <p>Spec: {@code specification/doc-kind-map.md}.
  */
 @NullMarked
 package de.mhus.vance.brain.geocode;

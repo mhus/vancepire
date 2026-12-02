@@ -2,7 +2,7 @@ package de.mhus.vance.api.marvin;
 
 /**
  * Verdict of the VALIDATE phase. See
- * {@code specification/public/marvin-engine.md} §4.5.
+ * {@code specification/marvin-engine.md} §4.5.
  */
 public enum ValidateVerdict {
     /** Candidate result accepted — node DONE. */

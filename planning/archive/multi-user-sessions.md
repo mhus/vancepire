@@ -180,7 +180,7 @@ und sieht Background-Turns automatisch im Context.
 
 Wenn der Agent geweckt wird, sieht er **alle** seit dem letzten Agent-Turn
 aufgelaufenen Background-Turns im LLM-Context — keine Vorfilterung. Memory-
-Compaction (siehe `specification/public/memory-compaction.md`) läuft heute schon
+Compaction (siehe `specification/memory-compaction.md`) läuft heute schon
 über die volle History und übernimmt die Größenkontrolle wenn Token-Budget
 knapp wird.
 
@@ -188,7 +188,7 @@ Bewusste YAGNI-Entscheidung: ein Background-Limit + Lazy-Pull-Tool wäre eine
 Optimierung für einen Fall, den wir nicht gemessen haben. Falls in der
 Praxis lange Background-Phasen das initiale Wake teuer machen, kann später
 ein Cut-Off + `history_read`-Fallback ergänzt werden — beides existiert
-schon (siehe `specification/public/prompts-and-manuals.md` für Lazy-Pull-Pattern;
+schon (siehe `specification/prompts-and-manuals.md` für Lazy-Pull-Pattern;
 ein `history_read`-artiges Tool ist heute bereits verfügbar).
 
 ### 3.5 Broadcast an alle Session-Clients + Sender-Identity
@@ -231,7 +231,7 @@ Server-seitig nach Persistierung (§3.2/3.3) sendet der Inbound-Handler
 abonnierten Clients. Voraussetzung dafür ist der Multi-Connection-Refactor
 von `SessionConnectionRegistry` (Schritt 1b) — heute hält die Registry
 genau eine Connection pro Session. Reuse der existierenden Channel-
-Subscription-Mechanik aus `specification/public/live-ws.md`:
+Subscription-Mechanik aus `specification/live-ws.md`:
 
 - Channel `session` (oder ein dedizierter `chat`-Subchannel — siehe §9.2)
 - Subscribe-Key: `sessionId`
@@ -241,7 +241,7 @@ Subscription-Mechanik aus `specification/public/live-ws.md`:
 
 #### Cross-Pod-Broadcast
 
-`specification/public/live-ws.md` hat schon Cross-Pod-Topologie: Chat-Streaming
+`specification/live-ws.md` hat schon Cross-Pod-Topologie: Chat-Streaming
 geht über den internen Tunnel `/internal/{tenant}/ws/chat`. Für
 Multi-User-Sessions, in denen Alice auf Pod-A und Bob auf Pod-B sitzt:
 
@@ -341,7 +341,7 @@ Recipes können ihn übernehmen oder weglassen.
 
 ### 6.1 Reuse Documents-Channel-Mechanik
 
-`specification/public/documents-channel.md` hat bereits Redis-HASH-Roster mit
+`specification/documents-channel.md` hat bereits Redis-HASH-Roster mit
 Heartbeat-TTL und Cross-Pod-Pub/Sub-Fan-Out. Realer Code lebt in
 `DocumentSubscriberRegistry` (vance-brain/ws/documents) mit:
 
@@ -399,7 +399,7 @@ sieht den Worker". Das wäre Spec-Overhead für einen unklaren Use-Case.
 
 ### 7.2 Voice-Mode + Multi-User
 
-Voice-Mode (`specification/public/voice-mode.md`) wird heute **per-Turn** auf
+Voice-Mode (`specification/voice-mode.md`) wird heute **per-Turn** auf
 `PendingMessageDocument.voiceMode` mitgegeben und vom `PromptContextBuilder`
 als `voiceMode`-Pebble-Variable in den Render-Context gelegt — Doc-String:
 „flag for the current turn — true when the client expected a TTS-friendly
@@ -736,15 +736,15 @@ Jeder Schritt war ein eigener Commit. **Nicht** als Sammel-Refactor.
 
 ## 11. Abgrenzung zu existierenden Specs
 
-- `specification/public/architektur-scopes-clients.md` — Scope-Hierarchie unverändert.
+- `specification/architektur-scopes-clients.md` — Scope-Hierarchie unverändert.
   CollabMode ist eine Session-Property, keine neue Scope-Ebene.
-- `specification/public/documents-channel.md` — Presence-Mechanik wird wiederverwendet.
-- `specification/public/memory-compaction.md` — Background-Turns landen in der
+- `specification/documents-channel.md` — Presence-Mechanik wird wiederverwendet.
+- `specification/memory-compaction.md` — Background-Turns landen in der
   normalen Compaction. Kein Sonder-Pfad v1.
-- `specification/public/think-engines.md` — Engine-Lifecycle unverändert.
-- `specification/public/voice-mode.md` — `voiceMode` bleibt per-Client. CollabMode
+- `specification/think-engines.md` — Engine-Lifecycle unverändert.
+- `specification/voice-mode.md` — `voiceMode` bleibt per-Client. CollabMode
   ändert daran nichts; gemischte Voice/Text-Teilnehmer akzeptiert (siehe §7.2).
-- `specification/public/arthur-engine.md`, `eddie-engine.md`, …— Default-Prompts
+- `specification/arthur-engine.md`, `eddie-engine.md`, …— Default-Prompts
   bekommen den CollabMode-Pebble-Block. Engine-Code unangetastet.
 
 ## 12. Nach v1 — was als nächstes naheliegt

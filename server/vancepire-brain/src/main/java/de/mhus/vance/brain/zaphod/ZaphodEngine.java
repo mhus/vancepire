@@ -59,7 +59,7 @@ import tools.jackson.databind.ObjectMapper;
  * action (drive next head, or run synthesis), then yields and
  * schedules the next turn — same lane-discipline as Vogon and Marvin.
  *
- * <p>See {@code specification/public/zaphod-engine.md} for the full design.
+ * <p>See {@code specification/zaphod-engine.md} for the full design.
  */
 @Component
 @RequiredArgsConstructor

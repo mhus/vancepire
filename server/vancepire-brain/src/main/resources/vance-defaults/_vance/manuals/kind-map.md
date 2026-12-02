@@ -204,7 +204,7 @@ content=<raw YAML, NO fence>)` and embed the returned
 
 ## Related
 
-- Spec: `specification/public/doc-kind-map.md`
+- Spec: `specification/doc-kind-map.md`
 - `manual_read('kind-mindmap')` — radial bullet hierarchy (the other "map")
 - `manual_read('kind-graph')` — abstract node/edge networks (no geography)
 - `manual_read('tools')` — generic document CRUD tools

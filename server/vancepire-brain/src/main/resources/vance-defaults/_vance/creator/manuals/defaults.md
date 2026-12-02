@@ -78,5 +78,5 @@ read-only — to *write* configuration I use `doc_write` / `doc_edit`
 - `manual_read('ai-model')` — writing model definitions (the sidecar
   these tools can show as a template).
 - `manual_read('settings-tools')` — writing the settings a setup needs.
-- Spec: `specification/public/llm-resource-management.md` §Model Catalog
+- Spec: `specification/llm-resource-management.md` §Model Catalog
   for how the model tree is loaded and cached.

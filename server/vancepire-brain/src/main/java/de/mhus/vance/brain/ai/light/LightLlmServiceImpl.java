@@ -51,7 +51,7 @@ import tools.jackson.databind.ObjectMapper;
  * for {@link #callForJson} — runs the Jeltz-style schema-retry loop.
  *
  * <p>No process spawn, no lane lock, no chat-history mongo writes.
- * See {@code specification/public/light-llm-service.md} for the design.
+ * See {@code specification/light-llm-service.md} for the design.
  */
 @Service
 @RequiredArgsConstructor

@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
  * Filter dispatcher catalogue for the {@code image_filter} tool. Each
  * enum value corresponds to one Scrimage filter that can be applied with
  * the parameters documented next to the entry in
- * {@code specification/public/image-manipulation.md} §4.6.
+ * {@code specification/image-manipulation.md} §4.6.
  */
 public enum FilterName {
     BLUR_GAUSSIAN,

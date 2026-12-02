@@ -347,7 +347,7 @@ Läufe gebaut, wurde aber nur in `handleCompletion` ausgewertet. Ein Lauf, in de
 prüft seine Wallclock-Grenze nie. Die einzige Schranke gegen ewige Läufe war für ewige Läufe
 unerreichbar.
 
-Gebaut (siehe `specification/public/workflows.md` §12a):
+Gebaut (siehe `specification/workflows.md` §12a):
 
 1. **Default-Deadline pro Typ** in `MagratheaTimeoutScheduler` — ein fehlendes `timeoutSeconds:` ist
    keine fehlende Frist mehr, sondern die konfigurierte. Getrennt nach wartender Partei (Agent 2h,

@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Binding is <b>positional</b> — the shell convention every user
  * already knows, and the same choice the {@code //}-command surface made
  * for its raw {@code text} argument (see
- * {@code specification/public/engine-commands.md} §42). Structured
+ * {@code specification/engine-commands.md} §42). Structured
  * {@code k=v} parsing is deliberately out of scope for v1.
  *
  * <p>Rules:

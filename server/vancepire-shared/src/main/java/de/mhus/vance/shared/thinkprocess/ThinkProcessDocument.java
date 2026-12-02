@@ -243,7 +243,7 @@ public class ThinkProcessDocument {
      * commands via {@code /skill <name>}. Sticky by default;
      * {@code oneShot} entries are removed after the next lane-turn.
      *
-     * <p>See {@code specification/public/skills.md}.
+     * <p>See {@code specification/skills.md}.
      */
     @Builder.Default
     private List<ActiveSkillRefEmbedded> activeSkills = new ArrayList<>();
@@ -317,7 +317,7 @@ public class ThinkProcessDocument {
      * children via their own structures (Marvin tree-nodes, Vogon
      * workerProcessIds map, Zaphod heads-state) leave it empty.
      *
-     * <p>See {@code specification/public/eddie-engine.md} §8 and
+     * <p>See {@code specification/eddie-engine.md} §8 and
      * {@code planning/archive/process-engine-reply-channel.md} §9.
      */
     @Builder.Default
@@ -472,7 +472,7 @@ public class ThinkProcessDocument {
      * a present key wins over the recipe on every subsequent turn, an
      * absent key falls back to the recipe default. Merged in front of
      * {@code engineParams} by {@code EngineChatFactory.effectiveParams}.
-     * See {@code specification/public/engine-commands.md} §9.
+     * See {@code specification/engine-commands.md} §9.
      */
     private @Nullable Map<String, Object> engineParamOverrides;
 

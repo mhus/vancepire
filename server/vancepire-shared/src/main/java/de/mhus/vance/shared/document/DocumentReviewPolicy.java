@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * recipient would see.
  *
  * <p>Only content-relevant writes consult it. Colour, notes, locks, summaries,
- * RAG flags and lifecycle changes never do. See {@code specification/public/document-review.md}
+ * RAG flags and lifecycle changes never do. See {@code specification/document-review.md}
  * §4 and §5.
  */
 public final class DocumentReviewPolicy {

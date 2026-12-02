@@ -3,7 +3,7 @@
  * {@code ./markdownToSpeech} instead. The old stripper here keeps
  * fenced-code-block bodies in the output and the TTS engine reads
  * them out loud — which defeats the "speak-but-show" pattern voice
- * mode relies on (see specification/public/voice-mode.md §5). The new
+ * mode relies on (see specification/voice-mode.md §5). The new
  * `markdownToSpeech` is a faithful TS port of the Java
  * {@code MarkdownToSpeech} and replaces fences / tables with short
  * hints ("Code-Block mit N Zeilen").

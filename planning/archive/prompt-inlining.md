@@ -105,7 +105,7 @@ Alternativ überlegt und verworfen:
 - `PromptContextBuilder` — neuer Setter `profileAppend(String)`
 - Alle Spawn-Pfade (5: ProcessCreateTool, ProcessCreateHandler, SessionBootstrapHandler, SessionChatBootstrapper, ZaphodEngine, VogonEngine, MarvinEngine, SlartibartfastFallback) — `applied.promptOverrideAppend()` weiterreichen
 - Tests: `RecipeResolverTest`, `SystemPromptsTest` — Cases für referenzierte vs. nicht-referenzierte Variable
-- Spec: `specification/public/recipes.md` §5 — Variable-Tabelle ergänzen, Auto-Append-Fallback dokumentieren
+- Spec: `specification/recipes.md` §5 — Variable-Tabelle ergänzen, Auto-Append-Fallback dokumentieren
 
 ### 3.6 Aufwand
 

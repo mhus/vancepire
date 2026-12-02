@@ -310,7 +310,7 @@ public final class FootProcess {
      * so the brain renders the engine prompt with the voice-block
      * active. Used by {@code VoiceStyleBenchmark} to assert TTS-friendly
      * output without running an actual TTS pipeline. See
-     * {@code specification/public/voice-mode.md}.
+     * {@code specification/voice-mode.md}.
      */
     public InputResult chat(String line, Duration timeout, boolean voiceMode) throws IOException, InterruptedException {
         Duration httpWait = timeout.plus(Duration.ofSeconds(15));

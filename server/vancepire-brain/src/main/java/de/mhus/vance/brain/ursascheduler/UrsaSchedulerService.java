@@ -55,7 +55,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Runtime owner of the scheduler subsystem — see
- * {@code specification/public/scheduler.md}.
+ * {@code specification/scheduler.md}.
  *
  * <p>Holds the in-memory map of registered cron triggers per active
  * project, fires the executor on every tick, and re-fires the pending
@@ -538,7 +538,7 @@ public class UrsaSchedulerService {
      * won't re-fire on restart. Past-due at-values fire immediately
      * (catch-up); future ones go through Spring's
      * {@code schedule(Runnable, Instant)} which is automatically a
-     * one-shot. See {@code specification/public/scheduler.md} §10a.
+     * one-shot. See {@code specification/scheduler.md} §10a.
      */
     private boolean registerOneShot(String tenantId, String projectId, ResolvedUrsaScheduler config, ZoneId zone) {
         Instant at = config.at();
@@ -1063,7 +1063,7 @@ public class UrsaSchedulerService {
             // deleted recipe-name in the YAML) would otherwise repeat at
             // every cron tick. Disable the scheduler and notify the
             // runAs user via the inbox — they need to fix the recipe
-            // reference before re-enabling. See specification/public/scheduler.md.
+            // reference before re-enabling. See specification/scheduler.md.
             if (isRecipeResolutionFailure(result.errorMessage())) {
                 autoDisableScheduler(
                         reg, correlationId, result.errorMessage() == null ? "recipe missing" : result.errorMessage());
@@ -1134,7 +1134,7 @@ public class UrsaSchedulerService {
     /**
      * Move a fired one-shot's YAML into the project trash via
      * {@link DocumentService#trash} — see
-     * {@code specification/public/scheduler.md} §10a.
+     * {@code specification/scheduler.md} §10a.
      *
      * <p>Trash (not hard-delete) keeps the YAML restorable from
      * {@code _vance/trash/} for audit and re-arming use cases, and matches the

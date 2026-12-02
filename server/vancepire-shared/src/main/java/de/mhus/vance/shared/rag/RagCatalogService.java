@@ -24,7 +24,7 @@ public class RagCatalogService {
      * fills with all documents under {@code documents/**}. Owned by
      * {@code ProjectRagService} — user tools (rag_create, rag_delete)
      * refuse to touch RAGs whose name starts with this prefix.
-     * See {@code specification/public/rag.md}.
+     * See {@code specification/rag.md}.
      */
     public static final String DEFAULT_RAG_NAME = "_documents";
 

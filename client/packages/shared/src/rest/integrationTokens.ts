@@ -13,7 +13,7 @@ import { brainFetch } from './restClient';
  * The links app is the first caller; a general "my tokens" list in the profile
  * page is the obvious second, and it must not have to reimplement this.
  *
- * See `specification/public/integration-tokens.md`.
+ * See `specification/integration-tokens.md`.
  */
 
 /** Profiles this brain can mint for. The mint form's only source of truth. */

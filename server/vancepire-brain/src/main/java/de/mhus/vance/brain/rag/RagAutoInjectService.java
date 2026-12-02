@@ -43,7 +43,7 @@ import org.springframework.stereotype.Service;
  * writing it at a scope shadows an outer {@code ON}/{@code OFF} back to
  * the default.
  *
- * <p>Other recipe-param defaults (see {@code specification/public/rag.md} §5):
+ * <p>Other recipe-param defaults (see {@code specification/rag.md} §5):
  * <ul>
  *   <li>{@code rag.topK} — default {@code 5}</li>
  *   <li>{@code rag.minScore} — default {@code 0.65}</li>

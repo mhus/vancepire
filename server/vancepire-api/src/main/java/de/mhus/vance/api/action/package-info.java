@@ -4,8 +4,8 @@
  * manual REST call) is supposed to spawn or execute. Same shape across
  * all triggers, parsed once, dispatched by an executor.
  *
- * <p>See {@code specification/public/trigger-actions.md} for the design rationale
- * and {@code specification/public/trigger-actions.md} (TODO) for the
+ * <p>See {@code specification/trigger-actions.md} for the design rationale
+ * and {@code specification/trigger-actions.md} (TODO) for the
  * normative spec.
  */
 @NullMarked

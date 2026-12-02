@@ -7,7 +7,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * operator decision ({@code vance.scheduler.granularity}), not a
  * per-scheduler field: the YAML a user writes stays accepted as written,
  * the registration normalises it to what the installation allows. See
- * {@code specification/public/scheduler.md} §10d.
+ * {@code specification/scheduler.md} §10d.
  */
 @GenerateTypeScript("scheduler")
 public enum SchedulerGranularity {

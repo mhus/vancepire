@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
  * otherwise silently fall back at render time, leaving the on-disk
  * value out of sync with what the user actually sees.
  *
- * <p>Spec: {@code specification/public/doc-kind-diagram.md} §2.2.
+ * <p>Spec: {@code specification/doc-kind-diagram.md} §2.2.
  */
 public enum DiagramTheme {
     DEFAULT("default"),

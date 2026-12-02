@@ -7,7 +7,7 @@
  * NodeView) so they can render embeds without depending on
  * vance-face's parser at compile time.
  *
- * Spec: specification/public/inline-and-embedded-content.md §11.
+ * Spec: specification/inline-and-embedded-content.md §11.
  */
 import { computed } from 'vue';
 import EmbeddedKindBox from './EmbeddedKindBox.vue';

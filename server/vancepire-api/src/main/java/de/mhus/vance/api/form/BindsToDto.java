@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Direct-mapping descriptor on a {@link FormFieldDto}. Specifies the
  * setting that the field reads/writes 1:1 (see
- * specification/public/setting-forms.md §4).
+ * specification/setting-forms.md §4).
  *
  * <p>{@link #scope} is one of {@code project} / {@code user} /
  * {@code tenant}. When {@code null}, the enclosing form's

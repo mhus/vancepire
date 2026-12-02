@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Guards the hook side of the prompt/manual convention
- * ({@code specification/public/prompts-and-manuals.md} §8).
+ * ({@code specification/prompts-and-manuals.md} §8).
  *
  * <p>A manual is only lazy-loading if something tells the model when to load
  * it. A <em>negation</em> manual — one written to stop the model saying "there

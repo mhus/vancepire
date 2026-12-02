@@ -1,10 +1,10 @@
 # Exec-Guards — die Schichtenkette um `exec_*`
 
 > Stand 2026-10-07. Specs:
-> [`specification/public/shooty.md`](../specification/public/shooty.md) §2.4 (TOOL-Point),
-> [`specification/public/foot-sandbox.md`](../specification/public/foot-sandbox.md) (Foot-Sandbox),
-> [`specification/public/work-target.md`](../specification/public/work-target.md) (Runner-Confinement),
-> [`specification/public/permission-system.md`](../specification/public/permission-system.md).
+> [`specification/shooty.md`](../specification/shooty.md) §2.4 (TOOL-Point),
+> [`specification/foot-sandbox.md`](../specification/foot-sandbox.md) (Foot-Sandbox),
+> [`specification/work-target.md`](../specification/work-target.md) (Runner-Confinement),
+> [`specification/permission-system.md`](../specification/permission-system.md).
 > Implementierung des TOOL-Points: [`shooty-guard-handlers.md`](shooty-guard-handlers.md).
 
 Ein Exec-Call des Agenten durchläuft mehrere Schichten — jede hat eigene

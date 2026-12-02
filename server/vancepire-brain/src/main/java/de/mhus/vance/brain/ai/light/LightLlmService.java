@@ -4,7 +4,7 @@ import java.util.Map;
 
 /**
  * Single-shot LLM-call helper with a Recipe as config profile. See
- * {@code specification/public/light-llm-service.md}.
+ * {@code specification/light-llm-service.md}.
  *
  * <p>Two entry points:
  *

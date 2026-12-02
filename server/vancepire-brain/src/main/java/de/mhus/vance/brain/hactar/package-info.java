@@ -6,7 +6,7 @@
  * {@code doc_write}.
  *
  * <p>See {@code planning/archive/hactar-engine.md} for the lifecycle
- * and {@code specification/public/script-engine.md} §3.5 for the surrounding
+ * and {@code specification/script-engine.md} §3.5 for the surrounding
  * header convention the generated scripts conform to.
  */
 @NullMarked

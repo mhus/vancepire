@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Probes the engine prompt's voice-block (see
- * {@code specification/public/voice-mode.md}) by sending chat input with
+ * {@code specification/voice-mode.md}) by sending chat input with
  * {@code voiceMode=true} on the WS-frame and asserting that the
  * assistant reply follows the Markdown convention for
  * speak-vs-show split:

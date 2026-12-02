@@ -1,7 +1,7 @@
 /**
  * Central helper for single-shot LLM calls with a Recipe as config
  * profile — no process spawn, no lane lock, no chat history. See
- * {@code specification/public/light-llm-service.md} for the full design.
+ * {@code specification/light-llm-service.md} for the full design.
  *
  * <p>First consumer: {@code DiscoveryService} (the backend of the
  * {@code how_do_i} discovery tool). Additional future consumers

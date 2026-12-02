@@ -129,7 +129,7 @@ Arthur web-Profile (`arthur.yaml`) hat `idleTimeoutMs: 1800000` = 30 Min. Beim S
 
 ## Verweise
 
-- Spec: `specification/public/session-lifecycle.md` §10.1 (Auto-Restart), §10.2 (Manual-Resume), §3 (Engine-Status `SUSPENDED`)
+- Spec: `specification/session-lifecycle.md` §10.1 (Auto-Restart), §10.2 (Manual-Resume), §3 (Engine-Status `SUSPENDED`)
 - Code: `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/session/SessionLifecycleService.java` (suspendCascade als Symmetrie-Anker, resumeProcess als Pro-Process-Vorlage)
 - Code: `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/session/SessionLifecycleController.java` (Endpunkt-Layout)
 - Code: `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/ws/handlers/SessionResumeHandler.java` (WS-Bind ohne Cascade)

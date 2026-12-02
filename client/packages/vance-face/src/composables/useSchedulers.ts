@@ -9,7 +9,7 @@ import type {
 
 /**
  * Read + write schedulers at one project. Mirrors {@code useAdminServerTools}
- * for the scheduler subsystem — see {@code specification/public/scheduler.md} §10.
+ * for the scheduler subsystem — see {@code specification/scheduler.md} §10.
  */
 /** Server response of {@code POST /scheduler/{name}/fire}. */
 export interface FireResult {

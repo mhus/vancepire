@@ -35,7 +35,7 @@ import org.springframework.stereotype.Component;
  * an echo of the args so the caller can extract them, but that's not
  * the supported path.
  *
- * <p>See {@code specification/public/structured-engine-output.md}.
+ * <p>See {@code specification/structured-engine-output.md}.
  */
 @Component
 public class RespondTool implements Tool {

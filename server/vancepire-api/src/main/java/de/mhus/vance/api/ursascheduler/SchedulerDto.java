@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
  * verbatim, including comments); parsed fields are convenience for the
  * UI to render the form without re-parsing.
  *
- * <p>See {@code specification/public/scheduler.md} §2 for the YAML schema.
+ * <p>See {@code specification/scheduler.md} §2 for the YAML schema.
  */
 @Data
 @Builder
@@ -57,7 +57,7 @@ public class SchedulerDto {
     private @Nullable String runAs;
     private @Nullable OverlapPolicy overlap;
 
-    /** Default {@link LockMode#FULL} — see {@code specification/public/scheduler.md} §10b. */
+    /** Default {@link LockMode#FULL} — see {@code specification/scheduler.md} §10b. */
     private @Nullable LockMode lockMode;
 
     private @Nullable List<String> tags;

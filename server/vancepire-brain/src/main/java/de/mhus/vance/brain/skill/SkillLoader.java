@@ -487,7 +487,7 @@ public class SkillLoader {
      * plain user message, so exactly one side gets it.
      *
      * <p>Field shape mirrors {@code scripts[].params} (see
-     * {@code specification/public/skills.md} §13.7) — one schema for
+     * {@code specification/skills.md} §13.7) — one schema for
      * both, rather than a second dialect.
      */
     private static ParsedArguments parseArguments(Object raw, String stem) {
@@ -745,7 +745,7 @@ public class SkillLoader {
      * Parses the {@code scripts} frontmatter list — declarative
      * descriptors that resolve to virtual tools in the active turn's
      * tool-loop when the skill is active (see
-     * {@code specification/public/skills.md} §13). Each entry has a
+     * {@code specification/skills.md} §13). Each entry has a
      * required {@code name} (used to compose the tool-name
      * {@code skill_<skillname>__<scriptname>}), a {@code target}
      * (BRAIN or FOOT), and a {@code file} relative to the skill

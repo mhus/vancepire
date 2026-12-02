@@ -2,7 +2,7 @@ import * as yaml from 'js-yaml';
 
 /**
  * Codec for the `vance-server-tool` document — one server tool under
- * `_vance/server-tools/<name>.yaml` (spec `specification/public/server-tools.md`).
+ * `_vance/server-tools/<name>.yaml` (spec `specification/server-tools.md`).
  * The server's `ServerToolLoader` is the authority on the grammar: `type`
  * and `description` are required, `name` (if present) must match the file
  * name, everything else has a default.

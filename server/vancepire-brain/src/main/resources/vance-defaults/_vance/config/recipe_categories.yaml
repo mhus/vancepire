@@ -1,6 +1,6 @@
 # Recipe-picker category groups: order and localised labels.
 #
-# A sort help, not a registry — see specification/public/recipes.md §6e:
+# A sort help, not a registry — see specification/recipes.md §6e:
 #   - neither complete: a recipe `category:` not named here still appears,
 #     appended after the documented categories (alphabetical);
 #   - nor mandatory: without this document the picker shows plain

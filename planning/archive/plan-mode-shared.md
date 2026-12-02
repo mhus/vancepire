@@ -31,7 +31,7 @@
 | `recipe.planMode` Setting (`auto`/`required`/`disabled`) | `vance-brain.recipe` | **Bleibt.** Verbleibt auf der Recipe-Ebene, Service liest sie aus den Engine-Params. |
 | Plan-Mode-Tool-Filter (read-only-Cascade in EXPLORING/PLANNING) | Recipe-driven via `allowedToolsRemove: ["@write","@executive","@side-effect"]` | **Bleibt.** Mechanik ist schon recipe-getrieben, nicht engine-spezifisch. |
 
-Vance-Plan-Mode-Spec (`specification/public/plan-mode.md`) bleibt inhaltlich unverändert; nur die Umsetzungs-Anker (Klassennamen) werden aktualisiert.
+Vance-Plan-Mode-Spec (`specification/plan-mode.md`) bleibt inhaltlich unverändert; nur die Umsetzungs-Anker (Klassennamen) werden aktualisiert.
 
 ---
 

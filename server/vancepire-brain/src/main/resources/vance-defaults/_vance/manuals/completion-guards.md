@@ -201,6 +201,6 @@ root, `//project/foo` = another project.
 
 - `manual_read('scripts')` — the general `vance.*` script surface.
 - `manual_read('vance-script-llm')` — `vance.llm` for the LLM-judge pattern.
-- Spec: `specification/public/shooty.md` (full mechanism),
-  `specification/public/script-document-api.md` §7a (`vance.guard.*` reference),
-  `specification/public/document-refs.md` (the `script:` path grammar).
+- Spec: `specification/shooty.md` (full mechanism),
+  `specification/script-document-api.md` §7a (`vance.guard.*` reference),
+  `specification/document-refs.md` (the `script:` path grammar).

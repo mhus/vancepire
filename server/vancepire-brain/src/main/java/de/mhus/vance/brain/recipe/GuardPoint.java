@@ -6,7 +6,7 @@ package de.mhus.vance.brain.recipe;
  * yield points (engine produced its output / explicit terminate);
  * {@code START} fires once per genuine user turn, {@code COMMAND} gates
  * engine-command dispatch, {@code TOOL} gates exec-run tool calls before
- * they execute. See {@code specification/public/shooty.md} §2.
+ * they execute. See {@code specification/shooty.md} §2.
  */
 public enum GuardPoint {
 

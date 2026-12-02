@@ -1,6 +1,6 @@
 # Nutrimat loop-lab experiment: nature `espresso` — plan first: a
 # tool-less planning round, then step-by-step execution against the plan.
-# See specification/public/nutrimat-engine.md.
+# See specification/nutrimat-engine.md.
 title: "Nutrimat espresso — plan first, then execute"
 listed: true
 surface: expert
@@ -18,7 +18,7 @@ engine: nutrimat-espresso
 # Chat look for sessions on this recipe: the shared "this is an
 # experiment" theme (_vance/chat-themes/nutrimat.css). Pure UI metadata,
 # never read by spawn or engine logic. See
-# specification/public/chat-themes.md.
+# specification/chat-themes.md.
 webTheme: nutrimat
 params:
   # Primary on the analyze tier. The comma form is an alias-resolution

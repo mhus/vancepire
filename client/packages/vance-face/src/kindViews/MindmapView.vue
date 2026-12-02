@@ -21,7 +21,7 @@ import type { FenceMeta } from '@/kindRenderers/parseFenceLang';
  *   - `embedded`— compact render from a loaded Document in `document`.
  *
  * Edit happens in the sibling {@code <TreeView>} tab — the spec
- * (`specification/public/doc-kind-mindmap.md` §5) keeps the v1 mindmap as
+ * (`specification/doc-kind-mindmap.md` §5) keeps the v1 mindmap as
  * a viewer to ship the renderer without the in-place-editing
  * complexity that {@code mind-elixir} would unlock later.
  */

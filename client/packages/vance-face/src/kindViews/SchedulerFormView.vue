@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Form view for `kind: vance-scheduler` documents — a Ursa scheduler
- * definition (spec `specification/public/scheduler.md`).
+ * definition (spec `specification/scheduler.md`).
  *
  * The model is the whole YAML map (see `schedulerFormCodec.ts`): the form
  * owns exactly the fields it renders — trigger, target, identity — and
@@ -15,7 +15,7 @@
  * switches to the `other` mode with the raw expression in a free-form
  * input — editable exactly as written.
  *
- * Spec: `specification/public/scheduler.md` §2 / kind `vance-scheduler`.
+ * Spec: `specification/scheduler.md` §2 / kind `vance-scheduler`.
  */
 import { computed, nextTick, reactive, watch } from 'vue';
 import { useI18n } from 'vue-i18n';

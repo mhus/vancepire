@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * state. Read-side projection over the matching fields on the
  * persisted session document.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §14.
+ * <p>See {@code specification/session-lifecycle.md} §14.
  */
 @Data
 @Builder

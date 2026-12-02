@@ -8,7 +8,7 @@
 > Wording, Dokumentation und zwei Auswertungs-Lücken sind liegengeblieben —
 > und der **größte Sparhebel** (Cache der Message-History) fehlt komplett.
 >
-> Spec: `specification/public/prompt-caching.md`
+> Spec: `specification/prompt-caching.md`
 > Verwandt: `planning/archive/tool-surface-stability.md` (OpenAI-Präfix-Cache),
 > `planning/archive/cache-layout-migration.md` (STATIC/DYNAMIC-System-Blöcke)
 >
@@ -90,7 +90,7 @@ Texte behaupten das Gegenteil:
 | `vance-shared/.../llmtrace/LlmTraceService.java` | `cacheStatsByProcess` | „Aggregate Anthropic cache-token counters" |
 | `vance-brain/.../insights/InsightsAdminController.java` | `getCacheStats` | „Aggregated Anthropic cache statistics" |
 | `client/.../insights/InsightsApp.vue:1478` | Template-Kommentar | „aggregated Anthropic prompt-cache hit rate" |
-| `specification/public/prompt-caching.md` | Intro + §7.2 | „Andere Provider (Gemini, Embedding) ignorieren die Cache-Konfiguration heute", „Andere Provider lassen sie `null`" |
+| `specification/prompt-caching.md` | Intro + §7.2 | „Andere Provider (Gemini, Embedding) ignorieren die Cache-Konfiguration heute", „Andere Provider lassen sie `null`" |
 
 Das ist die Beobachtung des Users: der Tab *liest* sich Anthropic-only.
 Ironie am Rande: §7.3 derselben Spec ist korrekt („Anthropic direkt,
@@ -252,7 +252,7 @@ Aufwand: 0,5 Tag. Voraussetzung: keine.
 - Javdocs: `CacheStatsDto`, `LlmTraceDocument` (Feldkommentare),
   `LlmTraceService.cacheStatsByProcess`, `InsightsAdminController.getCacheStats`
 - Template-Kommentar `InsightsApp.vue:1478`
-- Spec `specification/public/prompt-caching.md`: Intro (Management vs.
+- Spec `specification/prompt-caching.md`: Intro (Management vs.
   Messung trennen), §7.2 („andere Provider lassen sie `null`" → „nur wenn der
   Provider keine Counter meldet; OpenAI/Gemini werden über
   `CacheAwareTokenUsageAdapter` normalisiert"), §10.4 (UI existiert inzwischen).
@@ -398,6 +398,6 @@ schützt den OpenAI-Präfix-Cache.
   https://particula.tech/blog/anthropic-prompt-cache-ttl-5-minute-regression-debugging
 - Preis-Multiplikatoren (Stand 2026-10): Write 5m = 1,25×, Write 1h = 2×,
   Read = 0,1× (Opus 5.5: 0,05×; Fable/Mythos 5.1: 0,025×).
-- Intern: `specification/public/prompt-caching.md` §2/§3/§5/§7/§10,
+- Intern: `specification/prompt-caching.md` §2/§3/§5/§7/§10,
   `planning/archive/tool-surface-stability.md`,
   `planning/archive/cache-layout-migration.md`.

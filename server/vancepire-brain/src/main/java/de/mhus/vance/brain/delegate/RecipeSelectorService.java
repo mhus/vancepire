@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
  * a recipe explicitly via {@code preset}, in which case the selector is
  * never consulted. When it doesn't, this service decides.
  *
- * <p>See {@code specification/public/recipe-routing.md} for the full design.
+ * <p>See {@code specification/recipe-routing.md} for the full design.
  *
  * <h2>Stages</h2>
  * <ol>

@@ -19,7 +19,7 @@ import dev.langchain4j.data.message.SystemMessage;
  * the last static block — the dynamic tail is included in the request
  * but lives outside the cache hash.
  *
- * <p>See {@code specification/public/prompt-caching.md} §5 / §10.2 and
+ * <p>See {@code specification/prompt-caching.md} §5 / §10.2 and
  * {@code planning/archive/cache-layout-audit.md} §5 Option A for the layout
  * rationale.
  */

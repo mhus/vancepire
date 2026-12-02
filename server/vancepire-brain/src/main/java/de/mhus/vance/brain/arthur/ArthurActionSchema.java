@@ -252,7 +252,7 @@ public final class ArthurActionSchema {
      * question — UIs can render the same as a picker; voice channels
      * read each option aloud. Empty / null → free-text question.
      * Mirrors the same field in {@code EddieActionSchema} (see
-     * specification/public/eddie-engine.md §5.6 / §5.8).
+     * specification/eddie-engine.md §5.6 / §5.8).
      */
     public static final String PARAM_OPTIONS = "options";
 

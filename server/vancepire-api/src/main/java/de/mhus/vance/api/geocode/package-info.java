@@ -3,7 +3,7 @@
  * Resolves free-form place names to WGS84 coordinates for
  * {@code kind: map} documents.
  *
- * <p>Spec: {@code specification/public/doc-kind-map.md}.
+ * <p>Spec: {@code specification/doc-kind-map.md}.
  */
 @NullMarked
 package de.mhus.vance.api.geocode;

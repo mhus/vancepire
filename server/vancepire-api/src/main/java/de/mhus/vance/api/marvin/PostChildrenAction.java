@@ -2,7 +2,7 @@ package de.mhus.vance.api.marvin;
 
 /**
  * Action the worker selects in the POST_CHILDREN phase. See
- * {@code specification/public/marvin-engine.md} §4.3.
+ * {@code specification/marvin-engine.md} §4.3.
  */
 public enum PostChildrenAction {
     /** Children's results suffice — jump to CONCLUDE. */

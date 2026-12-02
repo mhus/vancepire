@@ -2,7 +2,7 @@
 
 > **Status: erledigt (2026-08-05).** `find_tools`/`describe_tool` sind
 > durch `tool_list`/`tool_description` **ersetzt** (keine Aliase, kein
-> Deprecation-Fenster). Spec: `specification/public/server-tools.md` §13.
+> Deprecation-Fenster). Spec: `specification/server-tools.md` §13.
 
 ## Ausgangslage
 

@@ -22,7 +22,7 @@ tags:
   - multi-head
   - engine-default
 # Trigger keywords for the deterministic recipe-router pre-check
-# (see specification/public/recipe-routing.md §5). Zaphod itself is a
+# (see specification/recipe-routing.md §5). Zaphod itself is a
 # bare engine-default — real use-cases hit council-* recipes via
 # their own names. These triggers cover the engine-name reference
 # only.

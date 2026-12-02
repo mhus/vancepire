@@ -219,7 +219,7 @@ public class ChatMessageService {
      * the user can see and restore them), but <em>excluding</em> interim
      * working-log noise the user shouldn't manage. Removed messages carry
      * {@code meta.kind=removed}, which the DTO exposes so the UI can render
-     * their state. See {@code specification/public/session-crop.md}.
+     * their state. See {@code specification/session-crop.md}.
      */
     public List<ChatMessageDocument> historyForCrop(String tenantId, String sessionId, String thinkProcessId) {
         List<ChatMessageDocument> raw =
@@ -260,7 +260,7 @@ public class ChatMessageService {
      * replay / scrollback / search path. Idempotent; returns the number
      * of rows actually modified.
      *
-     * <p>See {@code specification/public/session-crop.md}.
+     * <p>See {@code specification/session-crop.md}.
      */
     public long markRemoved(String tenantId, String sessionId, Collection<String> messageIds) {
         if (messageIds == null || messageIds.isEmpty()) return 0;
@@ -830,7 +830,7 @@ public class ChatMessageService {
      * which is harmless — both messages survive compaction.
      *
      * <p>See {@code planning/archive/memory-compaction.md} §7 and
-     * {@code specification/public/memory-knowledge-management.md} §10.
+     * {@code specification/memory-knowledge-management.md} §10.
      */
     void maybeAutoPinOriginalTask(ChatMessageDocument message) {
         if (message == null) return;

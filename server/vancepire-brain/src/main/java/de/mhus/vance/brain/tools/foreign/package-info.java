@@ -9,7 +9,7 @@
  * ({@code READ} on the source, {@code CREATE}/{@code DELETE} on any
  * mutation target) — not the tool selection: a caller that is only
  * {@code READER} on a foreign project can read and copy-out but cannot
- * write into it. See {@code specification/public/foreign-document-access.md}.
+ * write into it. See {@code specification/foreign-document-access.md}.
  */
 @org.jspecify.annotations.NullMarked
 package de.mhus.vance.brain.tools.foreign;

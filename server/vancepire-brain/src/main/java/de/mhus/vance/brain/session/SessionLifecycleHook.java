@@ -20,7 +20,7 @@ import de.mhus.vance.shared.session.SessionDocument;
  * lifetime transitions and belong here. Pause, halt and suspend are
  * steering: they stop at the session boundary on purpose, because a
  * headless worker is meant to keep running while nobody is watching.
- * See {@code specification/public/trillian-engine.md} §6a.
+ * See {@code specification/trillian-engine.md} §6a.
  *
  * <p>Implementations are Spring beans, must be idempotent (a session
  * that is closed and later deleted runs two of these), and must not

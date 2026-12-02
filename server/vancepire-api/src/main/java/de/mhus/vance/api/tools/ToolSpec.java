@@ -144,7 +144,7 @@ public class ToolSpec {
      *
      * <p>Used for the tool-health-writer / tool-prober / repair-actor
      * audience gates introduced with Agrajag. See
-     * {@code specification/public/agrajag-engine.md} §8.
+     * {@code specification/agrajag-engine.md} §8.
      */
     @Builder.Default
     private Set<String> requiresEngineRoles = new LinkedHashSet<>();

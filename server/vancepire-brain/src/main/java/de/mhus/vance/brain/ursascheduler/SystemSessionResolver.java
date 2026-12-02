@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 /**
  * Looks up (or lazily creates) the dedicated {@code _scheduler_<name>}
  * system session for a scheduler — see
- * {@code specification/public/scheduler.md} §6.
+ * {@code specification/scheduler.md} §6.
  *
  * <p>The session is reused across runs and across brain restarts: the
  * deterministic {@code (project, displayName, system=true)} key lets a

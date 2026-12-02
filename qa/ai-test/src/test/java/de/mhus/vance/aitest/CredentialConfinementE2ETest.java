@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * End-to-end proof that workflows cannot be used to act with more authority than the caller has
- * ({@code specification/public/workflows.md} §10a, {@code permission-system.md} §3).
+ * ({@code specification/workflows.md} §10a, {@code permission-system.md} §3).
  *
  * <ul>
  *   <li>a {@code startedBy} in the start request is ignored — the run belongs to the authenticated

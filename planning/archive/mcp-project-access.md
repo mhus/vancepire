@@ -1,8 +1,8 @@
 # MCP Project Access — projektscharfer, reglementierter MCP-Zugang
 
 > Planungsdokument (2026-10-08). Das hier beschreibt das Konzept, die entschiedenen Vorgaben und die Phasen.
-> Status: **Phase 1 umgesetzt** (2026-10-08) — Route, Config-Doc mit Cascade + Event-Invalidierung, Integration-Token-Profil `mcp-project`, `ro`/`rw` + Pfad-Präfixe, feste Allow-List, 34 Unit-Tests grün (`./wb build`). Implementations-Doku: `readme/mcp-project-access.md`. Die verbindliche Spec ist inzwischen `specification/public/mcp-project-access.md` (Code-Review 20, Abtrag). Dies hier bleibt Design-Plan und Design-Historie.
-> Anknüpfung: `specification/public/mcp-server.md`
+> Status: **Phase 1 umgesetzt** (2026-10-08) — Route, Config-Doc mit Cascade + Event-Invalidierung, Integration-Token-Profil `mcp-project`, `ro`/`rw` + Pfad-Präfixe, feste Allow-List, 34 Unit-Tests grün (`./wb build`). Implementations-Doku: `readme/mcp-project-access.md`. Die verbindliche Spec ist inzwischen `specification/mcp-project-access.md` (Code-Review 20, Abtrag). Dies hier bleibt Design-Plan und Design-Historie.
+> Anknüpfung: `specification/mcp-server.md`
 > (globaler MCP-Server, v1 gebaut),
 > `integration-tokens.md`,
 > `document-lock.md`,

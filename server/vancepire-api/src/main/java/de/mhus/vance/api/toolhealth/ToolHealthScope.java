@@ -4,7 +4,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
 
 /**
  * Reach of a tool-health entry. Lookup cascade picks the narrowest
- * available entry first — see {@code specification/public/tool-availability.md} §4.
+ * available entry first — see {@code specification/tool-availability.md} §4.
  */
 @GenerateTypeScript("toolhealth")
 public enum ToolHealthScope {

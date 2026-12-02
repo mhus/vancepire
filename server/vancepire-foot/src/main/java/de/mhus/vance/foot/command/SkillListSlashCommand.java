@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Top-level alias of {@code /skill list} — kept separate to match
  * the {@code verb-noun} naming convention used by {@code /process-list},
- * {@code /session-list}, etc. See {@code specification/public/skills.md} §6.
+ * {@code /session-list}, etc. See {@code specification/skills.md} §6.
  */
 @Component
 public class SkillListSlashCommand implements SlashCommand {

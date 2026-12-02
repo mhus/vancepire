@@ -2,7 +2,7 @@ package de.mhus.vance.api.marvin;
 
 /**
  * Lifecycle states for a {@link MarvinNodeDocument MarvinNode}.
- * See {@code specification/public/marvin-engine.md} §3 for the transition
+ * See {@code specification/marvin-engine.md} §3 for the transition
  * table.
  */
 public enum NodeStatus {

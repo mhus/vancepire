@@ -1,7 +1,7 @@
 # Lease-System (Resource Leases) — Implementierung
 
 > Implementiert 2026-10-14. Verbindliche Referenz:
-> [`specification/public/lease-system.md`](../specification/public/lease-system.md),
+> [`specification/lease-system.md`](../specification/lease-system.md),
 > Planung + Design-Historie (inkl. verworfener Wege):
 > [`../planning/archive/lease-system.md`](../planning/archive/lease-system.md).
 

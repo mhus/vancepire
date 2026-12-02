@@ -48,7 +48,7 @@ Keine Spec-Diskussion nötig.
 
 ## 2. Strategy-YAML: expliziter `result:`-Block
 
-> **Spec-Stand:** Spezifiziert in `specification/public/vogon-engine.md` §3.2
+> **Spec-Stand:** Spezifiziert in `specification/vogon-engine.md` §3.2
 > (Stand 2026-06-18). Dieser Plan-Doc-Abschnitt bleibt als
 > Implementierungs-Hinweis bestehen; verbindlich ist die Spec.
 
@@ -116,7 +116,7 @@ die `fields` zuerst (top-down), dann `text` mit Zugriff auf
   Oder reicht ein Pebble-Conditional?
 
 Diese Fragen sind nicht trivial — eigener Spec-Refresh in
-`specification/public/vogon-engine.md` nötig.
+`specification/vogon-engine.md` nötig.
 
 **Aufwand:** Konzept-Diskussion + Spec-Update (~1 Tag), Implementierung
 ~2-3 Tage (Pebble-Renderer-Integration, Schema-Validation, Tests).
@@ -165,7 +165,7 @@ Wenn (2) lange offen bleibt: (1) trägt den Nutzen für sich alleine
 
 - `planning/archive/process-engine-reply-channel.md` — § "Was NICHT in diesem
   Refactor" listet Vogon-REPLY als bewusst übersprungen.
-- `specification/public/vogon-engine.md` — wäre der Ort wo `result:`-Block
+- `specification/vogon-engine.md` — wäre der Ort wo `result:`-Block
   spezifiziert werden müsste.
 - `repos/vance/server/vance-api/src/main/java/de/mhus/vance/api/vogon/StrategyState.java`
   — die State-Klasse, bekommt `replyEmitted` für (3) sobald gemacht.

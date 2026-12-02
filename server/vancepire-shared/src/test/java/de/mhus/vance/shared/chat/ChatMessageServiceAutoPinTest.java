@@ -23,7 +23,7 @@ import org.springframework.data.mongodb.core.query.Query;
  * opening task is the mission and must survive compaction in every
  * mode (including EMERGENCY) — see
  * {@code planning/archive/memory-compaction.md} §7 and
- * {@code specification/public/memory-knowledge-management.md} §10.
+ * {@code specification/memory-knowledge-management.md} §10.
  *
  * <p>Mongo is mocked; we verify the tag set that {@code ChatMessageService}
  * mutated on {@link ChatMessageDocument#tags} before {@code repository.save}

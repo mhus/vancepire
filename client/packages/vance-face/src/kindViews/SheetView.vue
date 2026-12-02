@@ -21,7 +21,7 @@ import {
  * and `rows`. Click a cell to edit, Tab/Enter to navigate, Esc to
  * cancel. Side-panel exposes color and background per cell.
  *
- * Spec: `specification/public/doc-kind-sheet.md`.
+ * Spec: `specification/doc-kind-sheet.md`.
  */
 defineOptions({ name: 'SheetView' });
 

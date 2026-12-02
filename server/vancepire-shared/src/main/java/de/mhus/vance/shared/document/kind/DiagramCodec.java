@@ -31,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
  * needs {@code kind:} for routing — it reads the nested lines as flat
  * pass-through values, which is harmless.
  *
- * <p>Spec: {@code specification/public/doc-kind-diagram.md}.
+ * <p>Spec: {@code specification/doc-kind-diagram.md}.
  *
  * <p><b>Parity harness.</b> This codec and its TS twin
  * {@code client/packages/vance-face/src/kindViews/diagramCodec.ts} must agree on the wire

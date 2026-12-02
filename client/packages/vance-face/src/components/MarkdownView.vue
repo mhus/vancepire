@@ -14,7 +14,7 @@
  * (component instances + sanitized-HTML chunks), which Vue templates
  * can't iterate over via `<component :is="vnode">` directly.
  *
- * Spec: specification/public/inline-and-embedded-content.md §11.7.
+ * Spec: specification/inline-and-embedded-content.md §11.7.
  */
 import { computed, defineComponent, h, inject, ref, type PropType, type VNode } from 'vue';
 import { marked, type Tokens } from 'marked';

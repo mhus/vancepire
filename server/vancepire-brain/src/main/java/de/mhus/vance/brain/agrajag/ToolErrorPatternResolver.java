@@ -26,7 +26,7 @@ import org.yaml.snakeyaml.Yaml;
  * (project → tenant → bundled) and exposes the merged ordered list to
  * the {@code AgrajagChecker}.
  *
- * <p>Per spec {@code specification/public/agrajag-engine.md} §4.2: rules in a
+ * <p>Per spec {@code specification/agrajag-engine.md} §4.2: rules in a
  * closer scope completely replace bundled entries with the same
  * {@code id} (no field-merge); new ids in the closer scope are
  * prepended in front of the catch-all fallback.

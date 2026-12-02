@@ -3,7 +3,7 @@
  *
  * <p>Consumed by callers that need a model to fill the gap at a cursor
  * position — the follow-up suggestion endpoint's edit mode being the
- * first. See {@code specification/public/follow-up.md} for the
+ * first. See {@code specification/follow-up.md} for the
  * contract.
  */
 package de.mhus.vance.brain.ai.fim;

@@ -13,16 +13,16 @@
 > Vorschlag: **Slart wird Script-Architect**, **Hactar wird reiner
 > Executor**. Damit fällt der heutige „Trennung Hactar = Verhalten /
 > Slart = Architektur"-Satz aus
-> `specification/public/slartibartfast-engine.md` §1 weg — es bleibt nur
+> `specification/slartibartfast-engine.md` §1 weg — es bleibt nur
 > noch *eine* LLM-getriebene Authoring-Engine (Slart) und *eine*
 > Skript-Laufzeit-Engine (Hactar).
 >
-> Siehe: `specification/public/slartibartfast-engine.md`,
-> `specification/public/script-engine.md`,
-> `specification/public/script-document-api.md`,
-> `specification/public/cortex.md`,
-> `specification/public/scheduler.md`,
-> `specification/public/recipe-routing.md`.
+> Siehe: `specification/slartibartfast-engine.md`,
+> `specification/script-engine.md`,
+> `specification/script-document-api.md`,
+> `specification/cortex.md`,
+> `specification/scheduler.md`,
+> `specification/recipe-routing.md`.
 
 ## 1. Motivation
 
@@ -40,7 +40,7 @@ Drei beobachtete Schmerzen:
    FRAMING/DRAFTING-Phasen — auch wenn das Script unverändert
    wiederlaufen soll.
 3. **Python-Support hat keinen sauberen Platz.** GraalPy in v2 ist im
-   `specification/public/script-engine.md` §8 als „separater Spec-Punkt"
+   `specification/script-engine.md` §8 als „separater Spec-Punkt"
    geparkt. Heute müsste Hactar als JS-getriebene Engine entweder
    einen zweiten DRAFTING-Branch für Python bekommen, oder Python-
    Scripts wären keine „Hactar-Scripts" — beides ist unsauber.
@@ -70,7 +70,7 @@ Eine klare Zweiteilung:
 | Script triggern | Hactar-Spawn als Subprocess; Cortex `POST /scripts/generate`; Recipe-Routing-Fallback | Scheduler (Recipe → Hactar), Tool (`hactar_run('script-ref')`), Recipe-Routing-Fallback (auf Slart umgebogen), Inbox-Action, Engine→Engine-Spawn |
 
 Daraus folgt eine **vierte Aussage** für die Architektur-
-Konventionen, die als Kontrakt in `specification/public/think-engines.md`
+Konventionen, die als Kontrakt in `specification/think-engines.md`
 verankert wird:
 
 > Es gibt **eine** LLM-getriebene Authoring-Engine in Vance:
@@ -83,7 +83,7 @@ verankert wird:
 ## 3. Nicht-Ziele
 
 - **Eine `ScriptExecutor`-Mega-API.** Bleibt wie in
-  `specification/public/script-engine.md` §5 definiert: Brain-Side
+  `specification/script-engine.md` §5 definiert: Brain-Side
   `ScriptExecutor`, Foot-Side `ClientScriptExecutor`. Hactar wird
   ein **Konsument** dieses Executors, nicht sein Ersatz.
 - **Live-Edit eines bestehenden Scripts ohne erneutes Slart.**
@@ -142,7 +142,7 @@ Bereits implementiert mit drei Output-Schemas:
 
 ### 4.3 Script-Persistenz heute
 
-`specification/public/script-document-api.md` definiert
+`specification/script-document-api.md` definiert
 `vance.documents.{read,write,…}` und SCRIPT_RUN-JWT-Lifecycle.
 Cortex spawned heute über `ExecJob`; `LLM-execute_python` /
 `python_run` haben den Vertrag noch nicht.
@@ -165,7 +165,7 @@ Konvention für Skript-Pfade ist heute nicht hart fixiert —
 Schema-Typ heißt: neue Bean unter
 `de.mhus.vance.brain.slartibartfast.architect.JsScriptArchitect`,
 neuer Enum-Eintrag, neue Output-Form-Sektion in
-`specification/public/slartibartfast-engine.md` §4. Die Bean enthält
+`specification/slartibartfast-engine.md` §4. Die Bean enthält
 **keine** eigene Parse/Header-Logik — die Validations-Mechanik
 gehört Hactar (siehe §5.6), Slart ruft sie nur auf.
 
@@ -610,7 +610,7 @@ eigene Spec-Erweiterung wenn Bedarf entsteht — kein
 - **Live-Edit-Modus** für bestehende Scripts (in-place patch ohne
   neuen `_slart/<runId>/`-Bucket) — siehe Slart §8 Garantie.
 - **Mehr-Datei-Scripts** (mehrere `.js`-Dateien mit Import). Slart
-  schreibt Single-File-Scripts; Multi-File ist `specification/public/skills.md`-Territory.
+  schreibt Single-File-Scripts; Multi-File ist `specification/skills.md`-Territory.
 - **JS-Module-Loading.** Bleibt bei `script-engine.md` §8 — flache
   Source, kein `require`/`import`.
 - **Hactar als Foot-side-Executor.** Foot hat
@@ -646,7 +646,7 @@ Nicht mehr offen:
    nötig (Scheduler + Tool + Inbox + Engine-Spawn decken den Bedarf).
 
 Nach Klärung: Übersetzung der Ziel-Architektur in
-`specification/public/slartibartfast-engine.md` (neuer Schema-Eintrag),
-`specification/public/hactar-engine.md` (neue Datei — heute existiert
-keine, nur die archivierte Planung), `specification/public/recipe-routing.md`
-(Fallback umgebogen), `specification/public/cortex.md` (Hactar-Dialog-Pfad).
+`specification/slartibartfast-engine.md` (neuer Schema-Eintrag),
+`specification/hactar-engine.md` (neue Datei — heute existiert
+keine, nur die archivierte Planung), `specification/recipe-routing.md`
+(Fallback umgebogen), `specification/cortex.md` (Hactar-Dialog-Pfad).

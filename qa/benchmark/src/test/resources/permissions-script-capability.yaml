@@ -43,7 +43,7 @@
 #
 # If real containment is wanted, the lever is OS-level and already specified:
 # `permissions.exec.isolation` with a `mode: custom` wrapper
-# (bwrap / sandbox-exec / container) — see specification/public/foot-sandbox.md.
+# (bwrap / sandbox-exec / container) — see specification/foot-sandbox.md.
 # Until that is configured here, treat a benchmark run as code execution on
 # this machine, because that is what it is.
 permissions:

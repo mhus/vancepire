@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * A person opening a discussion about a document.
  *
  * <p><b>Not a second share dialog.</b> Pointing somebody at a document already
- * exists ([Milliways](../../../../../../../../specification/public/milliways-system.md)
+ * exists ([Milliways](../../../../../../../../specification/milliways-system.md)
  * {@code inbox} handler), and it produces a thread in the same place. What that
  * cannot do is the two cases this request is for: a thread addressed to
  * <em>yourself</em> — a place to collect a thought about a document that

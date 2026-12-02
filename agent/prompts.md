@@ -27,15 +27,15 @@
 - Intrinsische Capabilities (UI rendert X, Tool-Familie macht Y) → Engine-Manual unter `vance-defaults/_vance/manuals/`.
 - Domain-Methoden (Synthese, Threat-Modeling) → Skill-Manual im Kit.
 
-**Anti-Patterns** (nicht mehr machen): 30 Zeilen Capability-Erklärung im Prompt, Manual-Listing ohne Trigger, monolithische Manuals >200 Zeilen, Capability-Listen pro Engine duplizieren. **Manual-Header** (`--- key: value ---`-Block am Dateianfang, kein YAML) ist erlaubt und für neue Manuals erwartet — siehe `specification/public/prompts-and-manuals.md` §3.
+**Anti-Patterns** (nicht mehr machen): 30 Zeilen Capability-Erklärung im Prompt, Manual-Listing ohne Trigger, monolithische Manuals >200 Zeilen, Capability-Listen pro Engine duplizieren. **Manual-Header** (`--- key: value ---`-Block am Dateianfang, kein YAML) ist erlaubt und für neue Manuals erwartet — siehe `specification/prompts-and-manuals.md` §3.
 
 **Migration:** Bestehende Engine-Prompts iterativ. Ein Prompt pro PR, keine Sammel-Refactorings. Pro Migration einen E2E-Test in `qa/ai-test/`.
 
-Vollständige Konvention inklusive Tool-Kontrakt, Verzeichnis-Layout, Anti-Pattern-Liste und Migrationsplan: `specification/public/prompts-and-manuals.md`.
+Vollständige Konvention inklusive Tool-Kontrakt, Verzeichnis-Layout, Anti-Pattern-Liste und Migrationsplan: `specification/prompts-and-manuals.md`.
 
-**Discovery (`how_do_i`, v1 produktiv seit 2026-05-26):** ergänzt das `manual_read`-Pattern um semantische Suche. Backend ist ein interner `DiscoveryService`, der den zentralen [`LightLlmService`](specification/public/light-llm-service.md) nutzt (Single-Shot LLM-Call mit Recipe als Config-Profil + Jeltz-style Schema-Loop, **kein** Process-Spawn). Source-Catalog (Engine-Manuals + Skills + Tool-Descriptions) wird per Pebble-Variable `{{ sources }}` in den System-Prompt injiziert; Anthropic-Prompt-Caching macht das kosteneffektiv. LLM antwortet mit `{ loaded }` / `{ alternatives }` / `{ hint }`. Spec: `specification/public/how-do-i.md`. Coexistenz mit bestehenden Manual-Hooks (parallel, keine Migration v1). v1-Cache ist in-memory.
+**Discovery (`how_do_i`, v1 produktiv seit 2026-05-26):** ergänzt das `manual_read`-Pattern um semantische Suche. Backend ist ein interner `DiscoveryService`, der den zentralen [`LightLlmService`](specification/light-llm-service.md) nutzt (Single-Shot LLM-Call mit Recipe als Config-Profil + Jeltz-style Schema-Loop, **kein** Process-Spawn). Source-Catalog (Engine-Manuals + Skills + Tool-Descriptions) wird per Pebble-Variable `{{ sources }}` in den System-Prompt injiziert; Anthropic-Prompt-Caching macht das kosteneffektiv. LLM antwortet mit `{ loaded }` / `{ alternatives }` / `{ hint }`. Spec: `specification/how-do-i.md`. Coexistenz mit bestehenden Manual-Hooks (parallel, keine Migration v1). v1-Cache ist in-memory.
 
-**Light LLM Service:** Generischer Helper für Single-Shot-LLM-Calls mit Recipe als Config (Modell-Alias + Pebble-Template + Schema-Retry-Budget) — keine eigene `ThinkEngine`, kein Spawn, kein Lane-Lock. Erster Konsument: Discovery. Weitere absehbare Use-Cases: Title-Generation, Intent-Classification, Anti-Halluzinations-Check, Inbox-Summary. Recipes für LightLlm-Calls sind mit `internal: true` markiert und werden vom Standard-Selector ignoriert. Spec: `specification/public/light-llm-service.md`.
+**Light LLM Service:** Generischer Helper für Single-Shot-LLM-Calls mit Recipe als Config (Modell-Alias + Pebble-Template + Schema-Retry-Budget) — keine eigene `ThinkEngine`, kein Spawn, kein Lane-Lock. Erster Konsument: Discovery. Weitere absehbare Use-Cases: Title-Generation, Intent-Classification, Anti-Halluzinations-Check, Inbox-Summary. Recipes für LightLlm-Calls sind mit `internal: true` markiert und werden vom Standard-Selector ignoriert. Spec: `specification/light-llm-service.md`.
 
 ## Modell-Aliase und -Katalog
 
@@ -56,5 +56,5 @@ Vollständige Konvention inklusive Tool-Kontrakt, Verzeichnis-Layout, Anti-Patte
   `_provider.yaml`-Sidecar; **Credentials und Base-URL bleiben Settings**
   (`ai.provider.<instance>.*`), nie im Sidecar.
 
-Details: `specification/public/llm-resource-management.md`,
-`specification/public/recipes.md`.
+Details: `specification/llm-resource-management.md`,
+`specification/recipes.md`.

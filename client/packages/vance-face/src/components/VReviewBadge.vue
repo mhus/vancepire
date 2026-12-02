@@ -7,7 +7,7 @@
  * <p>Renders nothing only when no state came with the DTO (an older brain). The
  * origin states ({@code UNKNOWN}, {@code HUMAN}, {@code AI_EDITED}) are always
  * shown, whatever the review mode says; the mode only governs the approval
- * process. See specification/public/document-review.md §10.
+ * process. See specification/document-review.md §10.
  */
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';

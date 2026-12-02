@@ -214,7 +214,7 @@ public class UrsaEventService {
      * </ol>
      *
      * <p>{@code payload} is nested under {@link #PAYLOAD_PARAM_KEY} in
-     * the params handed to the workflow — see {@code specification/public/events.md} §4.
+     * the params handed to the workflow — see {@code specification/events.md} §4.
      */
     public UrsaEventTriggerResult trigger(
             String tenantId,
@@ -521,7 +521,7 @@ public class UrsaEventService {
             // Same rule as triggerAdmin, same reason: the caller did not authenticate. `auth.public: true` plus
             // `runAs:` is exactly that combination on the webhook surface — withholding from the agent in the
             // project while handing the privileged script's return value to an anonymous caller would have the
-            // control backwards. An authenticated webhook is unaffected, as specification/public/events.md §8b
+            // control backwards. An authenticated webhook is unaffected, as specification/events.md §8b
             // states. Redacted before it is remembered, so a repeated delivery gets the same answer, not more.
             UrsaEventTriggerResult answer = !event.authenticated() && !event.outputVisibleToAgents()
                     ? new UrsaEventTriggerResult(

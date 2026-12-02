@@ -20,7 +20,7 @@ package de.mhus.vance.api.zaphod;
  * </ul>
  *
  * <p>See {@code planning/archive/zaphod-session-mode.md} and
- * {@code specification/public/zaphod-engine.md} §Session-Mode.
+ * {@code specification/zaphod-engine.md} §Session-Mode.
  */
 public enum ZaphodMode {
 

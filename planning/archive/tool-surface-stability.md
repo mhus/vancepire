@@ -3,7 +3,7 @@
 > **Status:** offen / nicht begonnen. Hervorgegangen aus der Prompt-Cache-
 > Analyse vom **2026-09-17** (Session `sess_72e645f6fdeb499694fbc5c1ac0fa694`,
 > Arthur auf `deepseek-v4-pro` über Cortecs). Ergänzt
-> `readme/tool-surface-budget.md` und `specification/public/server-tools.md`
+> `readme/tool-surface-budget.md` und `specification/server-tools.md`
 > §14 — das Budget funktioniert wie designt, aber die **Turn-zu-Turn-
 > Stabilität** der Fläche ist nirgends garantiert, und genau die braucht der
 > implizite Präfix-Cache des OpenAI-Wire.
@@ -147,7 +147,7 @@ Beschreibungen mit Health-Status (`toolHealthService`) — ein Health-Flip
 bzw. in den dynamischen Discovery-Block verschoben werden; dann ist der
 Token-Strom vollständig turn-stabil.
 
-**P3 — Doku syncen.** `specification/public/server-tools.md` §14
+**P3 — Doku syncen.** `specification/server-tools.md` §14
 (Turn-Stabilität als Vertragskante ergänzen — Mitgliedschaft ist
 pro Process konstant, Ranking nur im Schnitt-Moment),
 `readme/tool-surface-budget.md`, `agent/subsystems.md`-Eintrag aktualisieren.
@@ -202,7 +202,7 @@ Messung behebbar; gelöst als generische, klar gekennzeichnete **Schätzung**:
 `ImplicitCacheEstimator` (Lücke zwischen Request-Volumen und gemeldetem
 Input, keine `CacheAwareTokenUsage`, 50%-Schwelle + 1000-Token-Floor) →
 `implicitCacheReadTokens` durch den Ledger bis ins Usage-Tab, ohne
-Kostenanteil. Spezifikation: `specification/public/prompt-caching.md` §7.3.
+Kostenanteil. Spezifikation: `specification/prompt-caching.md` §7.3.
 ## Testing
 
 - P0: Trace-Feld pro Request sichtbar (Tool-Count, Schema-Bytes).

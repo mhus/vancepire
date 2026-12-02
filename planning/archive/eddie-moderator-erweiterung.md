@@ -1,7 +1,7 @@
 # Eddie als Moderator: Output-Triage + Working-Memory
 
 > Entwurf für eine spätere Implementierung. Aufbauend auf der Eddie-Hub-
-> Mechanik (`specification/public/eddie-engine.md` §6 Channel-Adapter, §7 Working
+> Mechanik (`specification/eddie-engine.md` §6 Channel-Adapter, §7 Working
 > WS) und dem Plan-Mode-Forwarding aus `planning/archive/eddie-plan-mode.md`
 > (geteilte Datenstruktur `WorkerLinkSnapshot`).
 >

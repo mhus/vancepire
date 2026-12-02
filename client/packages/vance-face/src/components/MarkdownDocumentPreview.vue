@@ -25,7 +25,7 @@
  * VNodes for embedded kinds ({@link InlineKindBox}, {@link
  * EmbeddedKindBox}) which break in a shadow root.
  * Scoping the CSS server-side is the compromise that keeps the kinds
- * working. See {@code specification/public/report-themes.md} §9.3.
+ * working. See {@code specification/report-themes.md} §9.3.
  *
  * <p><b>Fail-open.</b> A failed theme-css fetch (404, 403, network)
  * logs a warning and renders the document with no theme — the default

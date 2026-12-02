@@ -18,7 +18,7 @@ import org.yaml.snakeyaml.Yaml;
  * {@link KindHandler} for the {@code vance-recipe} kind — one named
  * configuration bundle of the recipe system
  * ({@code _vance/recipes/<name>.yaml}, spec
- * {@code specification/public/recipes.md}). The Slart architect's working
+ * {@code specification/recipes.md}). The Slart architect's working
  * trees ({@code _vance/recipes/_user/}, {@code _vance/recipes/_slart/}) are
  * recipe-shaped documents under the same prefix and are claimed with it.
  *

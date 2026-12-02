@@ -7,7 +7,7 @@
   themes: light --default, dark --prefersdark;
 }
 
-/* Corporate design (specification/public/corporate-design.md): the values
+/* Corporate design (specification/corporate-design.md): the values
    live in tokens.css; the two DaisyUI themes below are overridden to point at
    them, so every btn/alert/badge/input already speaks the CI. Theme names stay
    "light" / "dark" — themeWeb.ts writes them to <html data-theme>, and chat

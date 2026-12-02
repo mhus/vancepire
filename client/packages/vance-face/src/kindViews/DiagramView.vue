@@ -22,7 +22,7 @@ import type { EmbedRef } from '@/kindRenderers/parseVanceUri';
  * and inline event handlers in the source. LLM-generated diagrams
  * must not be able to execute code via this renderer.
  *
- * Spec: `specification/public/doc-kind-diagram.md` §5.
+ * Spec: `specification/doc-kind-diagram.md` §5.
  */
 defineOptions({ name: 'DiagramView' });
 

@@ -6,7 +6,7 @@ import org.springframework.util.unit.DataSize;
 
 /**
  * Spring-binding for {@code vance.script.*} application properties.
- * See {@code specification/public/script-engine.md} §3.5.7 for the canonical
+ * See {@code specification/script-engine.md} §3.5.7 for the canonical
  * key list + defaults.
  *
  * <p>Per-tenant overrides go through the {@code SettingService}

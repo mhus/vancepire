@@ -13,7 +13,7 @@
 > (`de.mhus.vance.brain.zarniwoop`), nicht als Addon. Die vier offenen Punkte aus §9 sind am
 > **2026-10-05 entschieden** (§9, jeweils mit Antwort notiert) — der Plan ist umsetzungsbereit.
 >
-> **Vorgehen:** erst Umsetzung, danach Spec. `specification/public/zarniwoop-service.md`,
+> **Vorgehen:** erst Umsetzung, danach Spec. `specification/zarniwoop-service.md`,
 > `agent/subsystems.md` und `readme/` werden **nach** der Implementierung am tatsächlich gebauten
 > Stand ergänzt — nicht vorher mit Absichten gefüllt.
 ## 1. Ziel & Abgrenzung
@@ -279,7 +279,7 @@ SearXNG-Betrieb; Re-Rank/Deepen/Refine (Spec §12).
    instances die"), Spec §5 führt „ENCYCLOPEDIA, WEB (fallback)".
 ## Referenzen
 
-- Spec (wird nachgezogen): `specification/public/zarniwoop-service.md`
+- Spec (wird nachgezogen): `specification/zarniwoop-service.md`
 - Regeln: `agent/subsystems.md` (Zarniwoop-Eintrag), `agent/brain.md`, `agent/java.md`,
   `agent/build-test.md`
 - Implementierung: `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/zarniwoop/`

@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
  * is expressed by the client as a {@code remove} list of every message from
  * the chosen point onward.
  *
- * <p>See {@code specification/public/session-crop.md}.
+ * <p>See {@code specification/session-crop.md}.
  */
 @Data
 @Builder

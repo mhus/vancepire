@@ -227,7 +227,7 @@ export const ICONS = {
   'error': CircleX,
   'loading': Loader,
   'minus': Minus,
-  // document review state (specification/public/document-review.md): who last wrote the
+  // document review state (specification/document-review.md): who last wrote the
   // content and whether a person approved it
   'review-unknown': CircleHelp,
   'review-human': User,

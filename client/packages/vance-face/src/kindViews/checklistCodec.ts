@@ -2,12 +2,12 @@
 // (markdown, JSON or YAML) into a typed ChecklistDocument and
 // serializes it back. Mirrors the Java ChecklistCodec byte-for-byte.
 //
-// Status chars in markdown follow `specification/public/doc-kind-checklist.md`
+// Status chars in markdown follow `specification/doc-kind-checklist.md`
 // §2.2. Unknown chars round-trip via `extra._statusChar`. Priority
 // lives as a trailing `#prio:high|low` tag in markdown, as a typed
 // `priority` field in JSON/YAML.
 //
-// See `specification/public/doc-kind-checklist.md` for the schema.
+// See `specification/doc-kind-checklist.md` for the schema.
 //
 // Parity harness: this codec and its Java twin
 // `server/vancepire-shared/src/main/java/de/mhus/vance/shared/document/kind/ChecklistCodec.java` must agree on the

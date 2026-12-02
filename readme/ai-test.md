@@ -74,7 +74,7 @@ Ohne `VANCE_MODEL_PROBE=1` überspringt der Test sich selbst, damit die normale
 LLM-Lane keine Tokens dafür verbrennt. Was er findet, gehört anschließend in
 den Modell-Katalog (`outputTokenParam`, `unsupportedParams`,
 `reasoningEffortWhenOff` — siehe
-`specification/public/llm-resource-management.md` §4.1.2), **nicht** in einen
+`specification/llm-resource-management.md` §4.1.2), **nicht** in einen
 Workaround an der Aufrufstelle.
 
 Der Probe sieht nur die Parameter-Ebene. Konflikte, die erst mit einem
@@ -289,7 +289,7 @@ nicht mit Keyword-/Längen-Heuristiken (`LlmReplyAssertions`) sauber
 prüfen — sie sind zu grob. Statt darauf einen brüchigen String-Match zu
 bauen, kann ein `@Tag("llm")`-Test das Ergebnis von einem **LLM-Judge**
 bewerten lassen. Das ist kein neues Framework, sondern der bestehende
-[`LightLlmService`](../specification/public/light-llm-service.md) mit einem
+[`LightLlmService`](../specification/light-llm-service.md) mit einem
 Judge-Recipe als Config-Profil (Single-Shot, Jeltz-Schema-Loop, **kein**
 Process-Spawn, kein Lane-Lock).
 

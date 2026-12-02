@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
  * iteration-bounded by {@code params.reflectMaxIterations}
  * (default 3).
  *
- * <p>See {@code specification/public/marvin-engine.md} §4.2.
+ * <p>See {@code specification/marvin-engine.md} §4.2.
  */
 public record ReflectOutput(
         ReflectAction action,

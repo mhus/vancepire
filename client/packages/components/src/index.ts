@@ -1,8 +1,8 @@
 // Vance UI primitives — the V* family. The only workspace package
 // allowed to use DaisyUI utility classes (btn, input, alert, card,
 // dialog, ...) directly. Editors and addons compose their views from
-// these components. See specification/public/web-ui.md §7.3; how they look:
-// specification/public/corporate-design.md.
+// these components. See specification/web-ui.md §7.3; how they look:
+// specification/corporate-design.md.
 
 import { defineAsyncComponent } from 'vue';
 
@@ -49,7 +49,7 @@ export { default as VAlert } from './VAlert.vue';
 export { default as VBackButton } from './VBackButton.vue';
 export { default as VBadge } from './VBadge.vue';
 export { default as VButton } from './VButton.vue';
-// Corporate-design building blocks (specification/public/corporate-design.md):
+// Corporate-design building blocks (specification/corporate-design.md):
 // the icon vocabulary, icon-only buttons, the toolbar, inset-grouped lists.
 export { ICONS, isIconName } from './icons';
 export type { IconName } from './icons';

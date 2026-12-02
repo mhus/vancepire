@@ -10,7 +10,7 @@ import { useNotificationStore } from './notificationStore';
  * the subscription follows reconnects (the socket can be swapped
  * for a fresh instance on reconnect / session-rebind).
  *
- * <p>Spec: specification/public/user-notification-channel.md
+ * <p>Spec: specification/user-notification-channel.md
  */
 export function useNotificationSubscription(
   socketRef: Ref<BrainWsApi | null>,

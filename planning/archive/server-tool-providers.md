@@ -785,7 +785,7 @@ bis konkretes Beispiel auftaucht.
 
 ## 14. Referenz
 
-- Spec-Schicht: `specification/public/server-tools.md` (existierend; muss
+- Spec-Schicht: `specification/server-tools.md` (existierend; muss
   Multi-Tool um Erwähnung erweitert werden)
 - Cache-Layout: `planning/archive/cache-layout-audit.md` (Update einplanen)
 - Recipe-Mode-Cascade: `planning/rejected/tool-schema-deferral.md` §14

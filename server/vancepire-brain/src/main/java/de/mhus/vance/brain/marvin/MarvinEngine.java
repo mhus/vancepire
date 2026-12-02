@@ -86,7 +86,7 @@ import tools.jackson.databind.ObjectMapper;
  * recipe runs in its native mode without the Marvin output
  * contract being forced on it.
  *
- * <p>See {@code specification/public/marvin-engine.md} for the full design.
+ * <p>See {@code specification/marvin-engine.md} for the full design.
  *
  * <p><b>Session mode</b> (planning/archive/marvin-agent-identity.md): with
  * {@code engineParams.sessionMode} the tree walk stays exactly as it

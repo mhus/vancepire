@@ -1,7 +1,7 @@
 # vance-brain — Document Auto-Summary
 
 > Pod-lokaler Scheduler, der dirty markierte Text-Dokumente in
-> regelmäßigem Abstand durch die [Jeltz-Engine](../specification/public/jeltz-engine.md)
+> regelmäßigem Abstand durch die [Jeltz-Engine](../specification/jeltz-engine.md)
 > schickt und die Antwort als `summary` + `tags` zurück ans Dokument
 > schreibt. Konzept und Architektur: [`planning/archive/auto-summary.md`](../planning/archive/auto-summary.md).
 
@@ -44,7 +44,7 @@
 | `autoSummary.enabled` | `true` | Ausschalten pro Projekt (oder tenantweit über das `_tenant`-Projekt). Setze auf `false`, um das Feature abzuschalten. |
 
 Die Cascade ist `think-process → project → _tenant` (siehe
-[`specification/public/settings-system.md`](../specification/public/settings-system.md)).
+[`specification/settings-system.md`](../specification/settings-system.md)).
 
 ### Pro Dokument
 
@@ -117,5 +117,5 @@ Scheduler tickt weiter, sieht aber bei jedem Projekt das `false` und
 ## Bezug
 
 - [`planning/archive/auto-summary.md`](../planning/archive/auto-summary.md) — Architektur, offene Punkte.
-- [`specification/public/jeltz-engine.md`](../specification/public/jeltz-engine.md) — strukturierte Single-Shot-Engine, wird hier ohne Recipe-Wrapper direkt benutzt.
-- [`specification/public/settings-system.md`](../specification/public/settings-system.md) — Cascade-Lookup, Setter.
+- [`specification/jeltz-engine.md`](../specification/jeltz-engine.md) — strukturierte Single-Shot-Engine, wird hier ohne Recipe-Wrapper direkt benutzt.
+- [`specification/settings-system.md`](../specification/settings-system.md) — Cascade-Lookup, Setter.

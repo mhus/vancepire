@@ -133,7 +133,7 @@ select additional stylesheets — **PDF only**, DOCX/ODT ignore them
 (they render via a programmatic AST visitor, no CSS path). See the
 [`report-themes` manual](report-themes.md) for the operator guide
 (how to author and place a theme) and the
-[report-themes spec](../../../../../../../../../../specification/public/report-themes.md)
+[report-themes spec](../../../../../../../../../../specification/report-themes.md)
 for the architecture contract. Summary below.
 
 ```markdown

@@ -34,7 +34,7 @@ tags:
   - architect
   - engine-default
 # Trigger keywords for the deterministic recipe-router pre-check
-# (see specification/public/recipe-routing.md §5). Slart is no longer
+# (see specification/recipe-routing.md §5). Slart is no longer
 # the auto-fallback for unmatched goals — these triggers are the
 # explicit opt-in path for plan-architect generation. `vogon` is
 # included here because Vogon has no engine-default recipe of its

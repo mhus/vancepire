@@ -6,8 +6,8 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  * Lifecycle status of a think-process. Seven values; terminal state
  * carries an additional {@link CloseReason}.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §3 for the
- * full taxonomy and {@code specification/public/think-engines.md} §5 for
+ * <p>See {@code specification/session-lifecycle.md} §3 for the
+ * full taxonomy and {@code specification/think-engines.md} §5 for
  * the engine-side contract.
  *
  * <ul>

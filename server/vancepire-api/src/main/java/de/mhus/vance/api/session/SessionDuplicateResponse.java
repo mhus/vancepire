@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * uses {@code sessionId} to optionally open the copy and reloads its
  * session list to surface it.
  *
- * <p>See {@code specification/public/session-duplicate.md}.
+ * <p>See {@code specification/session-duplicate.md}.
  */
 @Data
 @Builder

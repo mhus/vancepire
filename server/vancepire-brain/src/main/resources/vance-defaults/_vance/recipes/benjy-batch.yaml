@@ -1,5 +1,5 @@
 # Benjy batch recipe — the mechanical cheap mode ("Vogon-light for
-# dynamic item lists", specification/public/benjy-engine.md §4):
+# dynamic item lists", specification/benjy-engine.md §4):
 # route stays OFF, so no controller LLM call fires at branch points.
 # The engine runs the purely mechanical fallback policy — retry to the
 # item cap, then escalation, then BLOCKED.

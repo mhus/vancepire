@@ -2,7 +2,7 @@
 
 > Status: **IMPLEMENTIERT (Session 2026-10)** — gebaut nach diesem Plan;
 > Implementierungs-Beschreibung: `readme/hactar-agent-identity.md`,
-> Produkt-Spec: `specification/public/hactar-engine.md` §8 (v2.1). Dieses
+> Produkt-Spec: `specification/hactar-engine.md` §8 (v2.1). Dieses
 > Dokument bleibt Design-Plan und Design-Historie; zwei bewusste
 > Umsetzungsdetails weichen von der ursprünglichen Tabelle ab (§3.1:
 > Kick-Wakeup; §2: Gruß-Turn).
@@ -322,16 +322,16 @@ unberührt.
 
 ## 11. Bezüge
 
-- Blaupause Agent/Mechanik: `specification/public/wowbagger-engine.md`,
+- Blaupause Agent/Mechanik: `specification/wowbagger-engine.md`,
   `planning/archive/wowbagger-engine.md` (§4a Pivot), Implementierung
   `readme/wowbagger-engine.md`
-- Dual-Mode-Präzedenz: `specification/public/zaphod-engine.md` (SESSION-Mode,
+- Dual-Mode-Präzedenz: `specification/zaphod-engine.md` (SESSION-Mode,
   re-arm statt close, Jackson-3-Legacy-Lektion),
   `planning/archive/zaphod-session-mode.md`
 - Bestehender Hactar-Designkontext: `planning/archive/script-architect-executor-split.md`
   (Authoring/Executor-Split bleibt die Grenzlinie),
-  `specification/public/hactar-engine.md`,
-  `specification/public/script-engine.md`
-- Framework: `specification/public/think-engines.md`,
-  `specification/public/recipes.md`,
-  `specification/public/engine-commands.md` (`//`-Verben, `runsOnLane=false`)
+  `specification/hactar-engine.md`,
+  `specification/script-engine.md`
+- Framework: `specification/think-engines.md`,
+  `specification/recipes.md`,
+  `specification/engine-commands.md` (`//`-Verben, `runsOnLane=false`)

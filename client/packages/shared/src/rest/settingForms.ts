@@ -9,7 +9,7 @@ import type { FormValue } from './wizards';
 /**
  * Setting Forms REST client — wraps the
  * {@code /brain/{tenant}/setting-forms} endpoint surface (see
- * {@code specification/public/setting-forms.md §8}).
+ * {@code specification/setting-forms.md §8}).
  *
  * <p>All endpoints accept an optional {@code projectId}: when omitted
  * the brain treats the request as tenant-scoped (system-project

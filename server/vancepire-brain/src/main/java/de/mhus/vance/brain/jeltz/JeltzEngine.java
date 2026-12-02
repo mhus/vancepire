@@ -49,7 +49,7 @@ import tools.jackson.databind.ObjectMapper;
  * loop, no tool use, no inbox handling, and no streaming. The lane
  * runs Jeltz exactly once.
  *
- * <p>Spec: {@code specification/public/jeltz-engine.md}.
+ * <p>Spec: {@code specification/jeltz-engine.md}.
  */
 @Component
 @RequiredArgsConstructor

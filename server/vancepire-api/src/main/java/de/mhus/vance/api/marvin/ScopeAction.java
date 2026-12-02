@@ -2,7 +2,7 @@ package de.mhus.vance.api.marvin;
 
 /**
  * Action the worker selects in the SCOPE phase. See
- * {@code specification/public/marvin-engine.md} §4.1.
+ * {@code specification/marvin-engine.md} §4.1.
  */
 public enum ScopeAction {
     /** Spawn a sub-process synchronously; reply lands in REFLECT. */

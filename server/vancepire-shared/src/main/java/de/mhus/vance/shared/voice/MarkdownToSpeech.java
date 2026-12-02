@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 /**
  * Strip Markdown formatting for text-to-speech rendering.
  *
- * <p>Spec: specification/public/inline-and-embedded-content.md §10.3.
+ * <p>Spec: specification/inline-and-embedded-content.md §10.3.
  *
  * <p>Voice clients (mobile-voice, foot-with-TTS, future web-voice)
  * call {@link #strip(String)} on the engine's raw Markdown message

@@ -2,7 +2,7 @@
 
 > Status: **PRODUKTIV 2026-06-20.** Recipe lebt unter
 > `vance-brain/src/main/resources/vance-defaults/_vance/recipes/coding.yaml`.
-> Engine: Frankie (siehe specification/public/frankie-engine.md).
+> Engine: Frankie (siehe specification/frankie-engine.md).
 > Generic-Dispatch via WorkTarget (siehe
 > [work-target-and-tool-rename.md](work-target-and-tool-rename.md)) —
 > kein direktes `client_file_*`-Listing im Recipe mehr, das
@@ -171,7 +171,7 @@ Recipe-übergreifend nutzbar — `frankie-repair` und
 mit eigenen, recipe-spezifischen Hooks im Prompt.
 
 Initial-Set für `coding` (jeweils <100 Zeilen Markdown, keine
-Frontmatter — vgl. `specification/public/prompts-and-manuals.md`):
+Frontmatter — vgl. `specification/prompts-and-manuals.md`):
 
 | Manual | Trigger im Prompt | Inhalt |
 |---|---|---|
@@ -327,8 +327,8 @@ intern mit (siehe [agent-stop-conditions.md](agent-stop-conditions.md)).
 ## Bezug
 
 - `instructions/pi-analyse.md` — Vergleichsnotizen
-- `specification/public/recipes.md` — Recipe-Konzept
-- `specification/public/prompts-and-manuals.md` — Manual-Konvention
+- `specification/recipes.md` — Recipe-Konzept
+- `specification/prompts-and-manuals.md` — Manual-Konvention
 - `planning/archive/frankie-engine.md` — Ziel-Engine für dieses Recipe (Voraussetzung)
 - `planning/archive/agent-stop-conditions.md` — Stop-Pfad-Katalog
 - `planning/rejected/tool-output-truncation-modes.md` — Output-Polish (orthogonal)

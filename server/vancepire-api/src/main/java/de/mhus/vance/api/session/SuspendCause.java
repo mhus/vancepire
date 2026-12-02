@@ -5,7 +5,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
 /**
  * Why a session entered {@link SessionStatus#SUSPENDED}. Stamped on
  * the session at suspend-time; drives the computation of
- * {@code transitionAt} (see {@code specification/public/session-lifecycle.md} §9).
+ * {@code transitionAt} (see {@code specification/session-lifecycle.md} §9).
  *
  * <ul>
  *   <li>{@link #IDLE} — idle-detection sweep: session was quiet long

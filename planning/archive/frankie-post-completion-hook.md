@@ -215,7 +215,7 @@ if (postCompletionHookConfig != null
 ## 5. Pebble-Variablen für `goalTemplate`
 
 Analog zur Recipe-`promptPrefix`-Rendering (siehe
-`specification/public/recipes.md` §5). Verfügbar:
+`specification/recipes.md` §5). Verfügbar:
 
 | Variable | Quelle |
 |---|---|
@@ -437,7 +437,7 @@ Mehrere Schichten gegen Endlosrekursion:
 | Default-Recipe `code-review.yaml` + Prompt | mittel | hauptsächlich Prompt-Design |
 | Manual für Code-Review-Hook (`frankie/manuals/code-review.md`) | klein | unter `_vance/frankie/manuals/` |
 | E2E-Test in `qa/ai-test/` | mittel | braucht LLM-Credentials, **opt-in** |
-| Spec-Doc `specification/public/frankie-engine.md` Update | klein | §X "Post-Completion Hook" |
+| Spec-Doc `specification/frankie-engine.md` Update | klein | §X "Post-Completion Hook" |
 
 **Gesamtsumme grob:** 1–2 Tage fokussierte Arbeit für Engine + erste
 Anwendung (Code-Review); E2E-Test separat. Weitere Anwendungen
@@ -467,9 +467,9 @@ Anwendung (Code-Review); E2E-Test separat. Weitere Anwendungen
 
 ## Referenz
 
-- `specification/public/frankie-engine.md` — bestehende Stop-Pfade, Engine-Vertrag
-- `specification/public/recipes.md` §5 — Pebble-Templating für Recipe-Felder
-- `specification/public/prompts-and-manuals.md` — Manual-Konvention für Hook-Recipes
+- `specification/frankie-engine.md` — bestehende Stop-Pfade, Engine-Vertrag
+- `specification/recipes.md` §5 — Pebble-Templating für Recipe-Felder
+- `specification/prompts-and-manuals.md` — Manual-Konvention für Hook-Recipes
 - `planning/archive/frankie-engine.md` — Engine-Design-Doku
 - `planning/archive/brain-hooks.md` — generisches Hook-System (das hier ist Lite-Variante)
 - `planning/archive/coding-recipe.md` — `coding`-Recipe als erster Konsument

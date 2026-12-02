@@ -3,9 +3,9 @@
 Drei LLM-getriebene Think-Engines, drei unterschiedliche Loop-Charaktere. Alle teilen denselben **inneren Tool-Loop** (LLM-Call → Tool-Calls → LLM-Call → …), unterscheiden sich aber darin, **wie der Loop stoppt**, **wann der Process stirbt** und **wer den Re-Entry triggert**.
 
 Quellen:
-- `specification/public/arthur-engine.md`
-- `specification/public/ford-engine.md`
-- `specification/public/frankie-engine.md`
+- `specification/arthur-engine.md`
+- `specification/ford-engine.md`
+- `specification/frankie-engine.md`
 
 ## Gegenüberstellung
 
@@ -47,7 +47,7 @@ drainPending
 
 Stop ist **strukturell erzwungen**: das LLM muss `respond(message, awaiting_user_input)` aufrufen, sonst beendet sich der Turn nicht. Damit kann Arthur den Status sauber zwischen `READY` und `BLOCKED` trennen, ohne aus Freitext zu raten.
 
-Quelle: `specification/public/arthur-engine.md:255-283`.
+Quelle: `specification/arthur-engine.md:255-283`.
 
 ### Ford (`runTurn` → `runToolLoop`)
 
@@ -81,7 +81,7 @@ Safety-Stop:   Worker → Reply „⚠️ TASK FAILED …“ + CLOSED/INCOMPLETE
 
 Klassischer ReAct-Loop: think → act → observe → think → … → answer. Kein Runden-Limit per Default: die Netze messen Feststecken, nicht Volumen (gemeinsame Komponente `thinkengine/loop/ToolLoopSafetyNet`, auch von Wowbagger und `AbstractEngineSessionLoop` genutzt). `BLOCKED` heißt Hindernis, nicht „fertig" — eine Antwort lässt Ford `IDLE`. Der Worker schließt nach einem Safety-Stop, statt fortsetzbar zu parken — ein BLOCKED-Worker würde von Arthur als fragend behandelt (Auto-Forward), von synchronen Treibern als Ergebnis gelesen und vom Delegation-Watchdog abgeräumt.
 
-Quelle: `specification/public/ford-engine.md` §4/§4a.
+Quelle: `specification/ford-engine.md` §4/§4a.
 
 ### Frankie (`runTurn`)
 
@@ -121,7 +121,7 @@ while (true) {
 
 Vier hartcodierte Stop-Pfade, **kein** Recipe-Feld zur Stop-Konfiguration. Endless-by-design durch Wallclock + Idle-Stuck abgesichert.
 
-Quelle: `specification/public/frankie-engine.md:142-211`.
+Quelle: `specification/frankie-engine.md:142-211`.
 
 ## LLM-Call ist immer atomar (alle drei)
 
@@ -156,8 +156,8 @@ Das ist **nicht** Engine-spezifisch, sondern Framework-Mechanik. Was Engine-spez
 
 ## Bezug
 
-- `specification/public/think-engines.md` — Engine-Framework-Vertrag, Lifecycle
-- `specification/public/arthur-engine.md` — Arthur im Detail, RELAY-Resolution, Spawn-Mechanik
-- `specification/public/ford-engine.md` — Ford als Walking Skeleton und Worker
-- `specification/public/frankie-engine.md` — Frankie-Loop, Stop-Pfade, Plan-Tracking, Post-Completion-Hook
-- `specification/public/marvin-engine.md`, `vogon-engine.md`, `frankie-engine.md` — weitere Engine-Charaktere zum Vergleich
+- `specification/think-engines.md` — Engine-Framework-Vertrag, Lifecycle
+- `specification/arthur-engine.md` — Arthur im Detail, RELAY-Resolution, Spawn-Mechanik
+- `specification/ford-engine.md` — Ford als Walking Skeleton und Worker
+- `specification/frankie-engine.md` — Frankie-Loop, Stop-Pfade, Plan-Tracking, Post-Completion-Hook
+- `specification/marvin-engine.md`, `vogon-engine.md`, `frankie-engine.md` — weitere Engine-Charaktere zum Vergleich

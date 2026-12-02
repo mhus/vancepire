@@ -6,7 +6,7 @@ import { WORKFLOW_TASK_TYPES, type WorkflowTaskType } from '@/workflowGraph/work
  * for the server to load the workflow; nothing here is a default the server
  * would apply on its own.
  *
- * Spec: {@code specification/public/workflows.md} §3.
+ * Spec: {@code specification/workflows.md} §3.
  */
 const TEMPLATES: Record<WorkflowTaskType, Record<string, unknown>> = {
   agent_task: { type: 'agent_task', recipe: 'ford', params: { prompt: 'Describe the task.' } },

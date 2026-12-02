@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
  * process's owning session id and reaches every WS connection currently
  * bound to that session. No active client → notification is dropped on
  * the floor (intentional — see
- * {@code specification/public/user-notification-channel.md} §4).
+ * {@code specification/user-notification-channel.md} §4).
  *
  * <p>Unlike {@code ProgressEmitter}, this service has no verbosity
  * filter: a notification is always explicit, never optional engine

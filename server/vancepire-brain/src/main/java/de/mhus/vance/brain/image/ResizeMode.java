@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Resize strategy for {@link ResizeRequest}. See
- * {@code specification/public/image-manipulation.md} §4.2.
+ * {@code specification/image-manipulation.md} §4.2.
  */
 public enum ResizeMode {
     /** Force exact {@code width × height} — may distort the aspect ratio. */

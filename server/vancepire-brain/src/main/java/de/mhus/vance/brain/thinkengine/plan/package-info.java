@@ -6,7 +6,7 @@
  * of duplicating handler code per engine.
  *
  * <p>See {@code planning/archive/plan-mode-shared.md} for the extraction
- * design and {@code specification/public/plan-mode.md} for the user-facing
+ * design and {@code specification/plan-mode.md} for the user-facing
  * spec.
  */
 @NullMarked

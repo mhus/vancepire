@@ -32,7 +32,7 @@ import org.springframework.stereotype.Service;
  *       and attaches a snippet around the match position.</li>
  * </ul>
  *
- * <p>See {@code specification/public/session-lifecycle.md} §15.
+ * <p>See {@code specification/session-lifecycle.md} §15.
  */
 @Service
 @RequiredArgsConstructor

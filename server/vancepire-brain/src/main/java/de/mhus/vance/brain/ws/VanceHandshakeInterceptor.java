@@ -41,7 +41,7 @@ import tools.jackson.databind.ObjectMapper;
  * or resume a session via {@code session.create} / {@code session.resume}
  * WebSocket messages.
  *
- * <p>Error mapping (see {@code specification/public/client-protokoll-erweiterbarkeit.md}
+ * <p>Error mapping (see {@code specification/client-protokoll-erweiterbarkeit.md}
  * §2.1a):
  * <ul>
  *   <li>missing or invalid JWT → 401</li>

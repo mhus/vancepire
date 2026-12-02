@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Lookup is by {@link #id()} from {@link TrillianNatureRegistry};
  * recipes pin the Nature via {@code params.nature: '<id>'}.
  *
- * <p>See {@code specification/public/trillian-engine.md} §2 + §4.
+ * <p>See {@code specification/trillian-engine.md} §2 + §4.
  */
 public interface TrillianNature {
 

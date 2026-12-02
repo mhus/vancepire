@@ -5,7 +5,7 @@ package de.mhus.vance.brain.ursascheduler;
  * Kept in one place so producers and consumers (lifecycle listener,
  * REST controller, agent tools) agree on the same format.
  *
- * <p>See {@code specification/public/scheduler.md} §7.
+ * <p>See {@code specification/scheduler.md} §7.
  */
 public final class UrsaSchedulerSourceKeys {
 

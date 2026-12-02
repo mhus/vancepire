@@ -8,7 +8,7 @@
 // in `extra._preamble`, after in `extra._postamble`, additional fences
 // in `extra._unparsedBody`. All three round-trip verbatim.
 //
-// See `specification/public/doc-kind-diagram.md` for the schema. Mirrors the
+// See `specification/doc-kind-diagram.md` for the schema. Mirrors the
 // server-side `DiagramCodec` in `vance-shared`.
 //
 // Parity harness: this codec and its Java twin

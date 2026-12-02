@@ -224,6 +224,6 @@ mitliefern (vance-brain). QA (`wb qa`) nur auf Aufforderung.
   Chunked Storage, 512-KB-Default (`vance.storage.chunk-size`)
 - `repos/vance/server/vance-api/.../tools/FileWalkDefaults.java` — Depth- und
   Exclude-Defaults der file-Familie
-- Specs: `specification/public/work-target.md` (§194 Wrapper-Lehre, §220
+- Specs: `specification/work-target.md` (§194 Wrapper-Lehre, §220
   Kanonische Parameternamen, §359ff contentHash-Protokoll),
-  `specification/public/documents-channel.md` (ETag/If-Match der Web-UI)
+  `specification/documents-channel.md` (ETag/If-Match der Web-UI)

@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Markdown form: trailing {@code #prio:high} / {@code #prio:low}
  * tag. JSON/YAML form: {@code "priority": "high"} / {@code "low"}.
  *
- * <p>Spec: {@code specification/public/doc-kind-checklist.md} §2.3.
+ * <p>Spec: {@code specification/doc-kind-checklist.md} §2.3.
  */
 public enum ChecklistPriority {
     HIGH("high"),

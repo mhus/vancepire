@@ -5,7 +5,7 @@
 > `POST /brain/{tenant}/agents` — eine eigene, dünne MCP-Oberfläche mit genau
 > drei Tools. Spiegelt den Stand vom 2026-10-13.
 >
-> Feature-Doku: [`specification/public/trillian-exposure.md`](../specification/public/trillian-exposure.md) ·
+> Feature-Doku: [`specification/trillian-exposure.md`](../specification/trillian-exposure.md) ·
 > Planung: [`../planning/archive/trillian-exposure.md`](../planning/archive/trillian-exposure.md) ·
 > Köpfe: [`readme/trillian-heads.md`](trillian-heads.md)
 

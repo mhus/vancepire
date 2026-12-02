@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Input for {@link ImageManipulationService#resize(ResizeRequest)}.
  * The exact set of required dimension fields depends on {@code mode}:
- * see {@code specification/public/image-manipulation.md} §4.2.
+ * see {@code specification/image-manipulation.md} §4.2.
  */
 @Value
 @Builder

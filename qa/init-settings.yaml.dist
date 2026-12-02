@@ -106,7 +106,7 @@ acme:
 
   # ─── Fill-In-the-Middle completion (Follow-Up Edit-Mode) ──────
   # Optional — deliberately NOT set here: unset keeps the follow-up
-  # endpoint on the chat path (specification/public/follow-up.md §5).
+  # endpoint on the chat path (specification/follow-up.md §5).
   # Only enable for a completion-trained model with a known FIM
   # template (model-quirks.yaml family or per-model `fimTemplate`
   # YAML); pointing it at a chat model fails closed at call time.
@@ -127,7 +127,7 @@ acme:
   # set through the *Vault* setting-form (Profile / Workspace), not here —
   # a binding on an inner scope wins over this tenant-wide one as a whole.
   # Provider v1: infisical (self-hostable). Auth = machine identity
-  # (Universal Auth). See specification/public/vault-access.md.
+  # (Universal Auth). See specification/vault-access.md.
   vault.type:
     type: STRING
     value: ""

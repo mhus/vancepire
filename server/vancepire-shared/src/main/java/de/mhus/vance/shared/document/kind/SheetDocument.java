@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  *                   column / cell borders).
  * @param extra      unknown top-level fields, passthrough.
  *
- * <p>Spec: {@code specification/public/doc-kind-sheet.md}.
+ * <p>Spec: {@code specification/doc-kind-sheet.md}.
  */
 public record SheetDocument(
         String kind,

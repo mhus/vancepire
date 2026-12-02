@@ -7,7 +7,7 @@
 > als Plan beschrieben. Ziel:
 > Die Desktop-App lädt Tool Packs (MCP-Server, später REST-APIs) und bietet
 > deren Tools dem Agenten als Client-Tools an — **Parität zu
-> `vance-foot`** (`specification/public/foot-tool-packs.md`). Zwei Ebenen,
+> `vance-foot`** (`specification/foot-tool-packs.md`). Zwei Ebenen,
 > Auswahl, Trust-Gate — dieselbe Idee, derselbe Nutzervertrag, dieselben
 > Dateiformate; neu sind **Ort** (Electron-Main statt JVM), **Ablage**
 > (per Account) und **Host-Runtime** (TypeScript-MCP-Client statt
@@ -16,7 +16,7 @@
 > Baut auf `planning/archive/desktop-agent-tools.md` (gebaut: Bridge, Gate, 14 Tools,
 > Registrierung mit `source: "desktop"`-Merge, Workdir, Policy-Verwaltung,
 > Confinement, Master-Schalter). Spec nach dem Bauen:
-> `specification/public/foot-tool-packs.md` erweitern (zweiter Pack-Host)
+> `specification/foot-tool-packs.md` erweitern (zweiter Pack-Host)
 > + `desktop-agent-tools.md` §4.
 
 ---

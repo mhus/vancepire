@@ -1,6 +1,6 @@
 # Kit-Subsystem testen
 
-> Praxis-Anleitung zum Testen der Kit-Funktionalität (Install/Update/Apply/Export). Konzept und Schema-Details: [`specification/public/kits.md`](../specification/public/kits.md). Was implementiert ist: REST-Controller, KitService + Resolver/Installer/Exporter, fünf LLM-Tools, UI im Scopes-Editor.
+> Praxis-Anleitung zum Testen der Kit-Funktionalität (Install/Update/Apply/Export). Konzept und Schema-Details: [`specification/kits.md`](../specification/kits.md). Was implementiert ist: REST-Controller, KitService + Resolver/Installer/Exporter, fünf LLM-Tools, UI im Scopes-Editor.
 
 ## TL;DR
 
@@ -365,7 +365,7 @@ encoding: plain
 value: "sk-live-abc"
 ```
 
-Der Server verschlüsselt es beim Ankommen mit dem Server-Key; kein Vault-PW im Spiel. **Nur aus ODE-Quellen** — aus einem Git- oder Folder-Kit bricht der Install mit `kit source '…' is of type GIT and may not deliver a credential in the clear`. Der Grund steht in [kits.md §8.1](../specification/public/kits.md): ein ODE-Bundle wird pro Anfrage gebaut, es gibt keine liegende Kopie, die ein Vault-PW schützen könnte.
+Der Server verschlüsselt es beim Ankommen mit dem Server-Key; kein Vault-PW im Spiel. **Nur aus ODE-Quellen** — aus einem Git- oder Folder-Kit bricht der Install mit `kit source '…' is of type GIT and may not deliver a credential in the clear`. Der Grund steht in [kits.md §8.1](../specification/kits.md): ein ODE-Bundle wird pro Anfrage gebaut, es gibt keine liegende Kopie, die ein Vault-PW schützen könnte.
 
 Zum Testen der abgelehnten Richtung reicht ein Folder-Kit mit der Zeile — die erlaubte Richtung braucht einen ODE-Host (`vance-ode-kit`), lokal am einfachsten hrafnagud.
 
@@ -405,9 +405,9 @@ Bei Erfolg räumt der `KitService` selbst auf.
 
 ## Referenzen
 
-- [`specification/public/kits.md`](../specification/public/kits.md) — vollständige Spec (Konzept, Schema, Operationen, Crypto, UI-Form, Nicht-Features)
-- [`specification/public/settings-system.md`](../specification/public/settings-system.md) — Setting-Scopes & Cascade
-- [`specification/public/server-tools.md`](../specification/public/server-tools.md) — Tool-Schema (für `tools/<name>.tool.yaml`)
+- [`specification/kits.md`](../specification/kits.md) — vollständige Spec (Konzept, Schema, Operationen, Crypto, UI-Form, Nicht-Features)
+- [`specification/settings-system.md`](../specification/settings-system.md) — Setting-Scopes & Cascade
+- [`specification/server-tools.md`](../specification/server-tools.md) — Tool-Schema (für `tools/<name>.tool.yaml`)
 - `vance-brain/.../kit/KitService.java` — public API
 - `vance-brain/.../kit/KitAdminController.java` — REST
 - `vance-brain/.../tools/kit/Kit*Tool.java` — fünf LLM-Tools

@@ -86,7 +86,7 @@ public class PendingMessageDocument {
      * primitive so Spring Data MongoDB persists the field even when
      * the value is {@code false} (primitive defaults are otherwise
      * skipped by some mapping paths).
-     * See {@code specification/public/voice-mode.md}.
+     * See {@code specification/voice-mode.md}.
      */
     private @Nullable Boolean voiceMode;
 

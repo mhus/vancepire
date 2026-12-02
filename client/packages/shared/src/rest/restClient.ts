@@ -456,7 +456,7 @@ export function documentContentUrl(documentId: string, download = false): string
 
 /**
  * Build the URL of a web UI asset — a file of {@code _vance/webui/} such as a service logo
- * (`GET /brain/{tenant}/projects/{project}/webui/{path}`, `specification/public/webui-assets.md`). The project is part
+ * (`GET /brain/{tenant}/projects/{project}/webui/{path}`, `specification/webui-assets.md`). The project is part
  * of the address because the cascade begins in the project. Same `<img src>` contract as {@link documentContentUrl}.
  * An empty string means there is no session yet, or no project to ask.
  */

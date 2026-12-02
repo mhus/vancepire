@@ -46,7 +46,7 @@ import org.springframework.web.server.ResponseStatusException;
  * metadata patch. WebSocket-style chat flow is unaffected — these are
  * out-of-band REST operations that the Web/Mobile UIs reach for.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §11, §12.2, §14.2.
+ * <p>See {@code specification/session-lifecycle.md} §11, §12.2, §14.2.
  *
  * <p>Tenant in the path is validated by
  * {@link de.mhus.vance.brain.access.BrainAccessFilter} against the JWT's
@@ -97,7 +97,7 @@ public class SessionLifecycleController {
      * Resume a SUSPENDED session — generic over all suspend causes
      * (IDLE, DISCONNECT, FORCED). Engines transition back to
      * {@code IDLE}, runtime-suspend fields are cleared, pending
-     * messages get drained. See {@code specification/public/session-lifecycle.md}
+     * messages get drained. See {@code specification/session-lifecycle.md}
      * §10.2.
      *
      * <p>Idempotent: 204 for an already-active session too. Use
@@ -147,7 +147,7 @@ public class SessionLifecycleController {
      * Duplicate a session together with its chat memory — the copy is a
      * fresh, resumable session in the same project. Returns the new
      * session's business id + resolved title. Owner-only. See
-     * {@code specification/public/session-duplicate.md}.
+     * {@code specification/session-duplicate.md}.
      */
     @PostMapping("/{sessionId}/duplicate")
     public SessionDuplicateResponse duplicate(
@@ -218,7 +218,7 @@ public class SessionLifecycleController {
      * on the chat process's lane so it serializes with turns and can never
      * corrupt an in-flight prompt. A no-op (nothing left to compact) is a
      * normal outcome carried in the response {@code reason}, not an error.
-     * Owner-only. See {@code specification/public/session-compact.md}.
+     * Owner-only. See {@code specification/session-compact.md}.
      */
     @PostMapping("/{sessionId}/compact")
     public SessionCompactResponse compact(

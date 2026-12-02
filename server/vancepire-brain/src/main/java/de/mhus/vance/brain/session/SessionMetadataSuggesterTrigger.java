@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
  * not touched the session metadata. Suggester runs asynchronously so
  * the chat hot path is unaffected.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §14.1.
+ * <p>See {@code specification/session-lifecycle.md} §14.1.
  */
 @Component
 @RequiredArgsConstructor

@@ -1,6 +1,6 @@
 # Zem — System-One-Engine (Decision-Modelle) — Planung
 
-> Status: **UMGESETZT (v1)** — Z0–Z5 erledigt (2026-10-12). Produkt-Wahrheit ist jetzt `specification/public/zem-engine.md`, Implementierung `readme/zem-engine.md`; dieses Dokument bleibt Design-Plan und -Historie. Offen: v2 (Wowbagger auf Zem, §9).
+> Status: **UMGESETZT (v1)** — Z0–Z5 erledigt (2026-10-12). Produkt-Wahrheit ist jetzt `specification/zem-engine.md`, Implementierung `readme/zem-engine.md`; dieses Dokument bleibt Design-Plan und -Historie. Offen: v2 (Wowbagger auf Zem, §9).
 >
 > Codename: **Zem** — die Matratze aus *Life, the Universe and Everything*,
 > die im Sumpf liegt, „flollopt" und gegenüber Marvin genau eine Sache gut
@@ -599,7 +599,7 @@ Serialisierung `ZemDecisionJson.toLine(decision)` fest:
 | **Z2** | `brain/zem/`: `ZemService` (Profil-Auflösung, Validierung, Confidence-Nachrechnung, Retry, Drossel, `stateSelect`), `DecisionCallRecord` + Tracker, `PER_CALL`/`AGGREGATED`, Settings, Alias `default:decision`, LLM-Setup-Form-Feld. Unit-Tests inkl. `AGGREGATED` und Drossel. | **erledigt 2026-10-12** (`repos/vance` 14df6092d) — Abweichungen §10c |
 | **Z3** | `ZemEngine` + Recipe `zem` (listed) + Beispielprofil `command-safety` (internal). | **erledigt 2026-10-12** (`repos/vance` 410f27ebf) — Abweichungen §10d |
 | **Z4** | Tool `zem_decide` + Manual `zem.md`; `vance.zem` in `VanceScriptApi`. | **erledigt 2026-10-12** (`repos/vance` 604bde8f7) — Abweichungen §10e |
-| **Z5** | QA: `qa/ai-test` Live-Lane (manual-Tag) gegen OpenRouter; Spec `specification/public/zem-engine.md`, `agent/subsystems.md`-Eintrag, `readme/zem-engine.md`, CLAUDE.md-Referenz. | **erledigt 2026-10-12** — Live-Lane: `ZemOpenRouterLiveTest` (`manual`+`openrouter`, 6/6 grün), `ZemOllamaLiveTest` (`manual`, 2/2 grün), Tag `openrouter` + `./wb qa openrouter`; Spec, Readme, `agent/subsystems.md`, CLAUDE.md |
+| **Z5** | QA: `qa/ai-test` Live-Lane (manual-Tag) gegen OpenRouter; Spec `specification/zem-engine.md`, `agent/subsystems.md`-Eintrag, `readme/zem-engine.md`, CLAUDE.md-Referenz. | **erledigt 2026-10-12** — Live-Lane: `ZemOpenRouterLiveTest` (`manual`+`openrouter`, 6/6 grün), `ZemOllamaLiveTest` (`manual`, 2/2 grün), Tag `openrouter` + `./wb qa openrouter`; Spec, Readme, `agent/subsystems.md`, CLAUDE.md |
 
 v2 (eigener Plan, wenn es so weit ist): Wowbagger-Zem-Modus nach §9.
 

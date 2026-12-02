@@ -250,10 +250,10 @@ symmetrisch zu `mode == "EXPLORING"`. Kein paralleler `isSmall`-Bool
 
 ### Phase 8 — Spec + Doku (0,5 Tag)
 
-- `specification/public/recipes.md` §5.x: `promptPrefixSmall` raus, Pebble-
+- `specification/recipes.md` §5.x: `promptPrefixSmall` raus, Pebble-
   Syntax-Block, verfügbare Variablen-Tabelle (Spiegelung von §3 oben),
   Liste der erlaubten Sprach-Features (kein Loop, kein Include).
-- `specification/public/think-engines.md`: Prompt-Resolution-Kapitel
+- `specification/think-engines.md`: Prompt-Resolution-Kapitel
   überarbeiten — neue Resolution-Order, Mode-Files bleiben.
 - `CLAUDE.md`: §"Recipes — User-Facing Worker-Configuration"-Block
   aktualisieren (kein `promptPrefixSmall` mehr erwähnen).

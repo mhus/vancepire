@@ -34,7 +34,7 @@ import org.springframework.stereotype.Component;
  * the person answers, the answer is not applied and the document goes back to
  * {@code AI_EDITED} — an agent that keeps writing has to ask again.
  *
- * <p>See {@code specification/public/document-review.md}.
+ * <p>See {@code specification/document-review.md}.
  */
 @Component
 @Slf4j

@@ -1,7 +1,7 @@
 # Foot Sandbox — Permission-Gate für `file_*` / `exec_*`
 
 > Status: **UMGESETZT.** Alle fünf Milestones (M1–M5) erledigt; Foot-Suite
-> 240 grün. Produktive Spec: `specification/public/foot-sandbox.md`.
+> 240 grün. Produktive Spec: `specification/foot-sandbox.md`.
 > Dieses Dokument bleibt als Design-Notiz / Implementierungs-Log.
 >
 > Ziel: Brain-getriebene File- und Exec-Tool-Calls auf dem Foot-Host
@@ -230,7 +230,7 @@ breitere Regeln schreibt der User von Hand in `~/.vance/permissions.yaml`.
      ihn heute schon bis 15 s). Bei langsamer Antwort *und* langsamem Tool
      kann das Brain-Tool-Timeout (~30 s) überschritten werden; das Tool
      läuft lokal trotzdem. Kein „pending"-Heartbeat in v1.
-5. **Spec schreiben.** ✅ **erledigt** — `specification/public/foot-sandbox.md`.
+5. **Spec schreiben.** ✅ **erledigt** — `specification/foot-sandbox.md`.
 6. **Exec-Isolation (opt-in).** ✅ **erledigt** — Design siehe §8.
    - `PermissionConfig.Exec/Isolation` (nullable `exec`), `ExecIsolation`
      (pures Value-Objekt mit `wrap()`), `effectiveConfig`-Merge (zentral
@@ -250,7 +250,7 @@ breitere Regeln schreibt der User von Hand in `~/.vance/permissions.yaml`.
   **exakter Match**.
 - **Default-Deny-Floor** wird in v1 mitgeliefert (nicht überschreibbar).
 - **Frage-Timeout** 25 s → Deny; kein Brain-Heartbeat in v1.
-- **Spec** (`specification/public/foot-sandbox.md`) wird **am Ende der
+- **Spec** (`specification/foot-sandbox.md`) wird **am Ende der
   Implementierung** geschrieben (Milestone 5), nicht vorab.
 
 ## 8. Exec-Isolation (opt-in) — geplant
@@ -298,7 +298,7 @@ Fehlermeldung wenn das Wrapper-Binary fehlt.
 brauchen — das ist der Sinn, aber Reibung. Env-Expansion/Subshells löst
 erst der Kernel/Container, nicht das Gate. Bestehende Alternative für
 „Scratch-confined exec": WorkTarget **WORK** (server-seitig, anderes
-Trust-Modell — siehe `specification/public/work-target.md`).
+Trust-Modell — siehe `specification/work-target.md`).
 
 **Tests (geplant).** argv-Bau aus Template (Platzhalter-Substitution,
 `{cmd}`-Escaping), `mode: none` unverändert, Local darf nur verschärfen.
@@ -308,7 +308,7 @@ Trust-Modell — siehe `specification/public/work-target.md`).
 Pendant zur Foot-Sandbox für die brain-seitigen WORK-Tools (`work_file_*` /
 `work_exec_run`), aber **headless → keine Rückfrage**. Regel: alles außerhalb
 des Workspace-Folders (RootDir) ist verboten. Produktive Spec:
-`specification/public/work-target.md` §8.
+`specification/work-target.md` §8.
 
 - **`WorkspaceRootService`** (vance-shared) — zentraler Containment-Gate.
   `resolveWithin(base, path)`: blank/NUL-Check, `normalize()`+`startsWith`

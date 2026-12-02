@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * The chart-type discriminator carried on the {@code chart.chartType}
  * field. Every type's data-point shape is documented in
- * {@code specification/public/doc-kind-chart.md} §2.5.
+ * {@code specification/doc-kind-chart.md} §2.5.
  *
  * <p>Wire form is lowercase ({@code "line"}, {@code "candlestick"}); the
  * enum stores the same and exposes {@link #fromWire} for parsing.

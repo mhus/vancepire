@@ -5,7 +5,7 @@
  * notification dispatcher live in {@code de.mhus.vance.brain.inbox}
  * and {@code de.mhus.vance.brain.notifications}.
  *
- * <p>See {@code specification/public/user-interaction.md}.
+ * <p>See {@code specification/user-interaction.md}.
  */
 @NullMarked
 package de.mhus.vance.shared.inbox;

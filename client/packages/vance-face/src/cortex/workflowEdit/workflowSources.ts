@@ -13,7 +13,7 @@ import {
  * target and schedulers that start it. Pure functions over the lists the
  * server already serves — nothing here talks to the server.
  *
- * Spec: {@code specification/public/workflows.md} §8.4, §8.6.
+ * Spec: {@code specification/workflows.md} §8.4, §8.6.
  */
 
 export interface WorkflowSource {

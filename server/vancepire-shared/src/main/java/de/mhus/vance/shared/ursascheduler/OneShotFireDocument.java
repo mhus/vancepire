@@ -18,7 +18,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * handover window, this marker has to outlive the scheduler. It keeps an
  * {@code at:} scheduler from firing a second time when the brain crashed
  * between the fire and the trash step — see
- * {@code specification/public/scheduler.md} §10a.
+ * {@code specification/scheduler.md} §10a.
  *
  * <p>{@code scheduledFor} carries the {@code at:} value that was consumed.
  * The marker only counts against a registration with the <em>same</em>

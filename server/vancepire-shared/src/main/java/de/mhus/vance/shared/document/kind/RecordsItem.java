@@ -12,7 +12,7 @@ import java.util.Map;
  * round-trip, {@code overflow} preserves surplus markdown values
  * that exceeded the schema length.
  *
- * <p>Spec: {@code specification/public/doc-kind-records.md} §2.2.
+ * <p>Spec: {@code specification/doc-kind-records.md} §2.2.
  */
 public record RecordsItem(Map<String, String> values, Map<String, Object> extra, List<String> overflow) {
 

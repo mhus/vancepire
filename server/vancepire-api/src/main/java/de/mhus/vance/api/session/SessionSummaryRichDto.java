@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  * {@code de.mhus.vance.api.ws.SessionSummary} for REST list/search
  * paths; the WS summary stays around for the legacy WS list handler.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §11, §14, §15.
+ * <p>See {@code specification/session-lifecycle.md} §11, §14, §15.
  */
 @Data
 @Builder

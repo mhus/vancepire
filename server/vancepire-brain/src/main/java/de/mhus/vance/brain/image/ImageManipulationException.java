@@ -6,7 +6,7 @@ package de.mhus.vance.brain.image;
  * ({@code {"error": "...", "message": "...", "retryable": ...}}).
  *
  * <p>The {@link Reason} vocabulary is fixed — see
- * {@code specification/public/image-manipulation.md} §8.
+ * {@code specification/image-manipulation.md} §8.
  */
 public class ImageManipulationException extends RuntimeException {
 

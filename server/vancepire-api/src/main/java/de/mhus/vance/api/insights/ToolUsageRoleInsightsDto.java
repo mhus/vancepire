@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  * orchestrator in the same project needs. The tool-surface budget uses
  * these counters to order candidates <em>inside</em> a priority class,
  * and a shared pool would let the busiest worker train everyone else's
- * ranking. See {@code specification/public/server-tools.md} §14.4.
+ * ranking. See {@code specification/server-tools.md} §14.4.
  */
 @Data
 @Builder

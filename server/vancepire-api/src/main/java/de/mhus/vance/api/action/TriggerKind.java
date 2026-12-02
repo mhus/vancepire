@@ -6,7 +6,7 @@ package de.mhus.vance.api.action;
  * tag event-log entries, and — persisted as part of a spawned process's
  * trigger origin — to answer "who started this?" long after the spawn.
  *
- * <p>See {@code specification/public/trigger-actions.md} §8.
+ * <p>See {@code specification/trigger-actions.md} §8.
  */
 public enum TriggerKind {
 
@@ -39,7 +39,7 @@ public enum TriggerKind {
      * the same as {@link #SCHEDULER} / {@link #EVENT}: a trigger anlass
      * that fires a configured {@link TriggerAction}. No enclosing Process
      * — the {@code createdByUserId} of the hook document provides the
-     * identity. See {@code specification/public/ursahooks.md}.
+     * identity. See {@code specification/ursahooks.md}.
      */
     HOOK;
 

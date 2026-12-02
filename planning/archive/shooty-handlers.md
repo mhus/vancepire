@@ -1,7 +1,7 @@
 # Shooty Guard-Handler (Java-Defaults) — Design
 
 > Gebaut 2026-10-14, TOOL-Point (v3.2) ergänzt 2026-10-07. Spec:
-> `specification/public/shooty.md`
+> `specification/shooty.md`
 > (§1 „Guard = Skript oder Java-Handler", §2.4, §3.3, §10). Vorgänger-Design:
 > `planning/archive/shooty.md`.
 

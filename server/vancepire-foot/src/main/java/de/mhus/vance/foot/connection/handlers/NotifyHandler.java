@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
  * always rendered (no verbosity gate), since they exist precisely to
  * grab the user's attention.
  *
- * <p>Spec: {@code specification/public/user-notification-channel.md}.
+ * <p>Spec: {@code specification/user-notification-channel.md}.
  */
 @Component
 public class NotifyHandler implements MessageHandler {

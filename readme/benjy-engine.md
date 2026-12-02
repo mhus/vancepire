@@ -160,7 +160,7 @@ ein Cap von 40 köpfte legitime 8-Item-Arbeit).
 
 Controller-Stages sind LightLm-Single-Shots ohne Tool-Loop — konfigurierte
 Skills werden dort **komponiert** (Body + INLINE-Docs in den Stage-Prompt,
-Spec [light-llm-service](../specification/public/light-llm-service.md) §2a),
+Spec [light-llm-service](../specification/light-llm-service.md) §2a),
 nicht aktiviert. Die Auswahl steht im Benjy-Recipe (nicht in den geteilten
 internen Profilen — eine Evaluate-only-Skill würde sonst `benjy-evaluate`
 für den ganzen Scope überschreiben), der Aktivierungs-Modus des Skills ist

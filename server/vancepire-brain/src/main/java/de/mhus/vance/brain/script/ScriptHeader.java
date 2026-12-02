@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Parsed first-block JSDoc header of a script. Carries the v1
- * tags from {@code specification/public/script-engine.md} §3.5. Every
+ * tags from {@code specification/script-engine.md} §3.5. Every
  * field is optional — a script without a header yields the
  * {@link #empty()} instance and the executor falls back to
  * caller-supplied / setting-default / code-default in order.

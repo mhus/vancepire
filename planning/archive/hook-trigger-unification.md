@@ -116,10 +116,10 @@ params:
 
 - `specification/hooks.md` — grundlegend umschreiben:
   - §1: "Hooks sind dasselbe wie Scheduler/Event, nur mit Brain-internem Trigger-Anlass"
-  - §3: Action-Variants statt `type: js|llm` (Verweis auf `specification/public/trigger-actions.md`)
+  - §3: Action-Variants statt `type: js|llm` (Verweis auf `specification/trigger-actions.md`)
   - §4 Side-Effect-Channel: entfällt — `VanceScriptApi` aus `script-engine.md`
   - "Hooks dürfen keine Processes spawnen"-Regel: **entfällt** (arbiträre Beschränkung)
-- `specification/public/trigger-actions.md` §11.2: aktualisieren — Hook-Vereinheitlichung ist nicht mehr "eigenes Item", sondern done
+- `specification/trigger-actions.md` §11.2: aktualisieren — Hook-Vereinheitlichung ist nicht mehr "eigenes Item", sondern done
 
 ### 2.3 TypeScript-Generation
 
@@ -420,7 +420,7 @@ löschen** (groß-aber-mechanisch)
 - Hook-YAML akzeptiert die drei TriggerAction-Variants (script/recipe/workflow)
 - Existierende `type: js/llm`-Hook-Docs schlagen beim Load fehl mit klarem Migrations-Hinweis
 - Lifecycle-Event → ActionExecutorRegistry-Dispatch wird im EventLog mit `source = hook:<event>:<name>` aufgezeichnet
-- `specification/hooks.md` und `specification/public/trigger-actions.md` §11.2 sind konsistent (Hook = vollwertige TriggerAction-Source)
+- `specification/hooks.md` und `specification/trigger-actions.md` §11.2 sind konsistent (Hook = vollwertige TriggerAction-Source)
 - 2738+ Brain-Unit-Tests grün
 - (optional) ai-test mit echtem Lifecycle-Event → Hook-Action-Dispatch
 
@@ -471,7 +471,7 @@ löschen** (groß-aber-mechanisch)
 | 2 | `HookDef.action: TriggerAction`-Feld; `HookYamlParser` delegiert an `TriggerActionParser`; legacy-`type`/`prompt`/`model`-Migration-Guard mit klarem Hint; `HookDto`/`HookSummary`/`HookScriptSpec` Wire-Schema | ✅ |
 | 3 | `HookDispatcher` schrumpft auf 200 Zeilen Adapter — Lifecycle-Event → `actionExecutorRegistry.execute(TriggerKind.HOOK)`; Event-Payload als `params.event` Merge; EventLog-Mapping `SCHEDULED|SUCCESS → COMPLETED`, alles andere → `FAILED` | ✅ |
 | 4 | `JsHookRunner`/`LlmHookRunner`/`HookHostApi`/`HookHttpClient`/`HookInboxClient`/`HookWorkflowClient`/`HookLog`/`HookSettingsView`/`HookRunner`/`HookRunResult`/`HookContext` + zugehörige Tests gelöscht (~1500 Zeilen) | ✅ |
-| 5 | `specification/hooks.md` §1+§4+§5+§7 umgeschrieben (TriggerAction-basiert, drei Beispiele Recipe/Script/Workflow); `specification/public/trigger-actions.md` §11.2 aktualisiert (done) | ✅ |
+| 5 | `specification/hooks.md` §1+§4+§5+§7 umgeschrieben (TriggerAction-basiert, drei Beispiele Recipe/Script/Workflow); `specification/trigger-actions.md` §11.2 aktualisiert (done) | ✅ |
 | 6 | 2722 Brain-Unit-Tests grün; ai-test `HelloAiTest` grün (Brain bootet mit neuem `HookDispatcher`-Adapter) | ✅ |
 
 ### 9.2 Linien-Stand
@@ -497,7 +497,7 @@ to a TriggerAction — set one of 'recipe:', 'script:' (with
 source/path), or 'workflow:'. JS-hook scripts move to a script
 document referenced via 'script: { source: document, path: ... }'.
 LLM-hooks become a script that calls 'vance.lightllm.call(...)'.
-See specification/hooks.md and specification/public/trigger-actions.md.
+See specification/hooks.md and specification/trigger-actions.md.
 ```
 
 Kein Auto-Rewrite. Bundled-Hooks gibt es nicht; QA-Fixtures gibt es

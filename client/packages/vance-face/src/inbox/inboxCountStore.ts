@@ -13,7 +13,7 @@ import { brainFetch, getTenantId } from '@vance/shared';
  * {@link inboxPending} is the stock of open matters and lives in the tooltip.
  *
  * <p>REST-pulled, not pushed: web-ui v1 keeps live updates inside the
- * chat editor (see specification/public/web-ui.md §3-§4), and the brain's
+ * chat editor (see specification/web-ui.md §3-§4), and the brain's
  * {@code inbox-item-added} push only reaches a socket bound to a chat
  * session. The badge therefore refreshes when a page mounts, when the
  * tab regains focus, and after every inbox mutation the user performs

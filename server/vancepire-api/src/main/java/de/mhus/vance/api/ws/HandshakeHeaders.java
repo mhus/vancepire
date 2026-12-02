@@ -3,7 +3,7 @@ package de.mhus.vance.api.ws;
 /**
  * HTTP header names exchanged during the WebSocket handshake.
  *
- * See {@code specification/public/websocket-protokoll.md} §2 for the full handshake contract.
+ * See {@code specification/websocket-protokoll.md} §2 for the full handshake contract.
  */
 public final class HandshakeHeaders {
 

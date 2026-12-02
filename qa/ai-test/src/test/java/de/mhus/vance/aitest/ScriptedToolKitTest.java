@@ -51,7 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>{@code qa_no_inputs} — empty {@code inputs[]}, fixed marker output.</li>
  * </ul>
  *
- * <p>Spec: {@code specification/public/server-tools.md} §3.1. Companion
+ * <p>Spec: {@code specification/server-tools.md} §3.1. Companion
  * factory unit tests:
  * {@code de.mhus.vance.brain.tools.types.ScriptedToolFactoryTest}.
  */

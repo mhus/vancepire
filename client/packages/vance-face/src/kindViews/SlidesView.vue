@@ -22,7 +22,7 @@ import { VButton, VIcon, VIconButton } from '@/components';
  *   - {@code embedded} — compact render from a loaded {@link DocumentDto}.
  *
  * No {@code inline} mode — slides are embedded-only per
- * {@link specification/public/inline-and-embedded-content.md} §8.
+ * {@link specification/inline-and-embedded-content.md} §8.
  */
 defineOptions({ name: 'SlidesView' });
 

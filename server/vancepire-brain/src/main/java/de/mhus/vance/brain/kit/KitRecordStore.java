@@ -417,7 +417,7 @@ public class KitRecordStore {
      * </ul>
      *
      * <p>Harmless for a kit a colleague shares, not harmless for one that was
-     * bought. Spec: {@code specification/public/kits.md} §12a.5.
+     * bought. Spec: {@code specification/kits.md} §12a.5.
      */
     public static boolean isReservedPath(String documentPath) {
         String normalized = documentPath.startsWith("/") ? documentPath.substring(1) : documentPath;

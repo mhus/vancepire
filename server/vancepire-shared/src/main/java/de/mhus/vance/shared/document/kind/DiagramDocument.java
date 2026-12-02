@@ -22,7 +22,7 @@ import java.util.Map;
  *                 markdown-roundtrip keys ({@code _preamble},
  *                 {@code _postamble}, {@code _unparsedBody}).
  *
- * <p>Spec: {@code specification/public/doc-kind-diagram.md}.
+ * <p>Spec: {@code specification/doc-kind-diagram.md}.
  */
 public record DiagramDocument(
         String kind, String dialect, DiagramHeader diagram, String source, Map<String, Object> extra) {

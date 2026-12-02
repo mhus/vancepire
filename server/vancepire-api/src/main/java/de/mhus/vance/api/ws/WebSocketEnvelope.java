@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  * expected DTO using {@code ObjectMapper.convertValue(...)}.
  *
  * Exactly one of {@link #getId()} or {@link #getReplyTo()} is set on any given
- * message — never both. See {@code specification/public/websocket-protokoll.md} §1 for
+ * message — never both. See {@code specification/websocket-protokoll.md} §1 for
  * the rules.
  */
 @Data

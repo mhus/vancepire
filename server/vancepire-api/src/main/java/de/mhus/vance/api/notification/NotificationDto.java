@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  * reconnect. If the user has no live client when a notification fires,
  * it's gone. Use the inbox if persistence is required.
  *
- * <p>See {@code specification/public/user-notification-channel.md}.
+ * <p>See {@code specification/user-notification-channel.md}.
  */
 @Data
 @Builder

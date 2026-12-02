@@ -1,6 +1,6 @@
 // Adapter from `kind: mindmap` documents to markmap-flavoured
 // markdown. Mindmap reuses the tree codec untouched — see
-// `specification/public/doc-kind-mindmap.md` §3.4 (Codec-Auswirkung).
+// `specification/doc-kind-mindmap.md` §3.4 (Codec-Auswirkung).
 //
 // The adapter pulls mindmap-specific per-node fields (`icon`,
 // `link`) out of `TreeItem.extra`, because the tree codec parses

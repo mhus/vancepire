@@ -27,7 +27,7 @@ import org.springframework.stereotype.Service;
  * {@code internal: true}). Tenants override the recipe to change the
  * colour palette or swap the model without a Java change.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §14.1.
+ * <p>See {@code specification/session-lifecycle.md} §14.1.
  */
 @Service
 @RequiredArgsConstructor

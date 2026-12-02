@@ -26,7 +26,7 @@ import { VButton, VIcon, VIconButton } from '@/components';
  * fresh {@link TreeDocument}; the parent re-serializes into the raw
  * body so the existing Save button writes the canonical form back.
  *
- * Spec: `specification/public/doc-kind-tree.md` (especially §5).
+ * Spec: `specification/doc-kind-tree.md` (especially §5).
  */
 defineOptions({ name: 'TreeView' });
 

@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * End-to-end: Ford's tool loop with a real LLM, in both modes
- * (specification/public/ford-engine.md §4/§4a).
+ * (specification/ford-engine.md §4/§4a).
  *
  * <ul>
  *   <li><b>Chat</b> — a tool-using turn ends by natural stop: a real answer,

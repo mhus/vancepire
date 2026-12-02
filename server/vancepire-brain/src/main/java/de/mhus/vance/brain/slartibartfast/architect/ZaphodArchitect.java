@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
  * own start-up validation, so a recipe that passes here will
  * also pass {@code ZaphodEngine.buildInitialState}.
  *
- * <p>See {@code specification/public/zaphod-engine.md} for the engine
+ * <p>See {@code specification/zaphod-engine.md} for the engine
  * lifecycle and the council vs. debate distinction.
  */
 @Component

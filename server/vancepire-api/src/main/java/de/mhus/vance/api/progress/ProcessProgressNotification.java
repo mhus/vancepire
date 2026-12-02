@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Side-channel only — these messages do <strong>not</strong> enter
  * conversation history, are not persisted server-side, and do not feed
- * back into the LLM context. See {@code specification/public/user-progress-channel.md}.
+ * back into the LLM context. See {@code specification/user-progress-channel.md}.
  */
 @Data
 @Builder

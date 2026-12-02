@@ -562,7 +562,7 @@ Kein `@SpringBootTest`, kein Testcontainer für die `vance-shared`-Tests — `@D
 - `planning/archive/brain-context-assembler.md` — bleibt unverändert. ReadStateService dort kümmert sich um **Read-Dedup** (gleiche Datei nicht zweimal injizieren). Wir kümmern uns um **History-Search** (alte Turns wiederfinden). Orthogonal.
 - `planning/archive/arthur-plan-mode.md` — wird im Implementations-Schritt 6 berührt (Plan-Step-Hooks), aber inhaltlich nicht widersprochen.
 - `planning/rejected/tool-schema-deferral.md` — `HistorySearchTool` / `HistoryRecallTool` sind die ersten Tools, die das Deferred-Pattern für „selten genutzt, aber wichtig" exemplarisch nutzen. Gute Validierung der Deferred-Mechanik.
-- `specification/public/knowledge-graph.md` — der spätere `INSIGHT`-Marker wird hier andocken; aber das ist v2.
+- `specification/knowledge-graph.md` — der spätere `INSIGHT`-Marker wird hier andocken; aber das ist v2.
 
 ---
 

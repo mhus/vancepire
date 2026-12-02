@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
  * <p>{@link #writeIf} also stays backend-only; the wire just flags
  * whether one is present, via {@link #conditional}.
  *
- * <p>See {@code specification/public/setting-forms.md §5.2}.
+ * <p>See {@code specification/setting-forms.md §5.2}.
  */
 @Data
 @Builder

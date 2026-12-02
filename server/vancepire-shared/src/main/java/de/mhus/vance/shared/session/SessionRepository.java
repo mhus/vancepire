@@ -27,7 +27,7 @@ interface SessionRepository extends MongoRepository<SessionDocument, String> {
      * Lookup for system-owned sessions by their stable {@code displayName}.
      * The scheduler uses this to find (or recognise) its dedicated
      * {@code _scheduler_<name>} session — see
-     * {@code specification/public/scheduler.md} §6.
+     * {@code specification/scheduler.md} §6.
      */
     Optional<SessionDocument> findFirstByTenantIdAndProjectIdAndDisplayNameAndSystem(
             String tenantId, String projectId, String displayName, boolean system);

@@ -149,7 +149,7 @@ Es gibt keinen Namen in der zweiten Kategorie, der „beide Endpunkte fest" sign
 agent-facing Tool in einem per Konvention non-primary Namensraum ein Widerspruch in sich.
 
 Blast-Radius (ohne `target/`, `dist/`, Benchmark-Logs): 6 / 5 / 4 / 4 Dateien — im Kern die
-Tool-Klasse, `transfer/package-info.java`, `specification/public/file-transfer.md` und das
+Tool-Klasse, `transfer/package-info.java`, `specification/file-transfer.md` und das
 Eddie-Manual `_vance/manuals/storage-surfaces.md`. **Keine Recipe-YAML, kein Test.**
 
 ## 4. Tier B — dieselbe Systematik, unabhängig von Attachments
@@ -164,7 +164,7 @@ Eddie-Manual `_vance/manuals/storage-surfaces.md`. **Keine Recipe-YAML, kein Tes
 | `script_run_workspace` | `script_run_work` | `workspace` ausgeschrieben statt `work` | 6 |
 
 Die vier `document_*` sind die einzigen Ausreißer im gesamten Doc-Namensraum (36:4). `document_link`
-sieht mit 14 Dateien teuer aus, aber vier davon sind die auto-generierten `specification/public/en/`,
+sieht mit 14 Dateien teuer aus, aber vier davon sind die auto-generierten `specification/en/`,
 die ohnehin aus der deutschen Quelle regeneriert werden — bleiben 10, davon 2 Java
 (`DocumentLinkTool`, `Ford.java`). Suchen-Ersetzen, keine Abwägung.
 
@@ -225,7 +225,7 @@ Vorschlag — dritte Rule-Domain, symmetrisch zur bestehenden Struktur (`Permiss
 Damit ist der Default „Löschen fragt nach", ohne dass Löschen unmöglich wird — und ohne eine
 Sonderlocke im Code: es ist dieselbe Mechanik wie PATHS/COMMANDS, nur eine dritte Instanz.
 
-`specification/public/foot-sandbox.md` ist entsprechend zu erweitern (Domain-Tabelle +
+`specification/foot-sandbox.md` ist entsprechend zu erweitern (Domain-Tabelle +
 Auswertungsreihenfolge), ebenso die `permissions.yaml`-Vorlage.
 
 ## 7. Reihenfolge und Risiko

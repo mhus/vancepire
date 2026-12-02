@@ -6,7 +6,7 @@ methods: [POST]
 
 auth:
   # Inline token — testfriendly. Production events should use
-  # auth.tokenSetting instead (see specification/public/events.md §5.2).
+  # auth.tokenSetting instead (see specification/events.md §5.2).
   token: event-kit-secret
 
 params:

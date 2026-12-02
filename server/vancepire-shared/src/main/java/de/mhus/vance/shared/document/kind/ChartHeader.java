@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
  * {@code stacked} is only meaningful for bar / area / line; {@code smooth}
  * only for line / area.
  *
- * <p>Spec: {@code specification/public/doc-kind-chart.md} §2.2.
+ * <p>Spec: {@code specification/doc-kind-chart.md} §2.2.
  */
 public record ChartHeader(
         ChartType chartType,

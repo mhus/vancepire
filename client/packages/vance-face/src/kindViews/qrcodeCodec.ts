@@ -16,7 +16,7 @@
  * there is no structural codec to mirror, so no parity harness — this
  * module is the single place the on-disk shape is interpreted.
  *
- * Spec: `specification/public/doc-kind-qrcode.md`.
+ * Spec: `specification/doc-kind-qrcode.md`.
  */
 import { parseYamlBody, unwrapJsonMeta } from '@vance/shared';
 

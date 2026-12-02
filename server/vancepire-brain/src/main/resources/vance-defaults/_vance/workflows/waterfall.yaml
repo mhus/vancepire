@@ -9,7 +9,7 @@ description: |
 
 version: "2"
 
-# Required (specification/public/workflows.md §2): name of the initial
+# Required (specification/workflows.md §2): name of the initial
 # state — must exist in states:. Without it the parser rejects the
 # whole document, which silently killed every waterfall-feature
 # spawn once the schema made 'start' mandatory.

@@ -2,7 +2,7 @@
 
 > Pro-Nutzer-Gruppierung der Sessions eines Projekts — reine UI-Ordnung, analog zu Projekt-Gruppen. Keine fachliche Funktion: kein Scope-Level, keine Rechte, keine Kaskade, kein Einfluss auf Think-Processes, Memory oder Orchestrierung. Jeder Nutzer organisiert seine eigene Session-Liste; die Gruppierung ist eine per-User-View-Tatsache und hängt daher **nicht** am (evtl. geteilten) Session-Dokument, sondern die Gruppe hält die Mitglieder-Liste.
 >
-> Siehe auch: [architektur-scopes-clients](public/architektur-scopes-clients.md) | [multi-user-sessions](multi-user-sessions.md) | [web-ui](public/web-ui.md)
+> Siehe auch: [architektur-scopes-clients](architektur-scopes-clients.md) | [multi-user-sessions](multi-user-sessions.md) | [web-ui](web-ui.md)
 
 ---
 
@@ -10,7 +10,7 @@
 
 Sessions eines Projekts wachsen mit der Zeit zu einer flachen Liste, sortiert nur nach `pinned` + `lastActivityAt` (plus Text-Filter und Tags). Session-Groups geben dem Nutzer eine grobe visuelle Klammer darüber — wie **Projekt-Gruppen** Projekte im Scope-Tree bündeln.
 
-Session-Groups sind **kein neuer Scope-Level**. Der Scope-Baum (Tenant → Projekt-Gruppe → Projekt → Session → Think-Process, siehe [architektur-scopes-clients](public/architektur-scopes-clients.md)) bleibt unberührt. Sie sind eine Sicht-Ebene zwischen Projekt und Session-Liste und existieren ausschließlich zur UI-Organisation.
+Session-Groups sind **kein neuer Scope-Level**. Der Scope-Baum (Tenant → Projekt-Gruppe → Projekt → Session → Think-Process, siehe [architektur-scopes-clients](architektur-scopes-clients.md)) bleibt unberührt. Sie sind eine Sicht-Ebene zwischen Projekt und Session-Liste und existieren ausschließlich zur UI-Organisation.
 
 ## 2. Scope — pro Nutzer, pro Projekt
 
@@ -116,7 +116,7 @@ Gleiche gruppierte Darstellung wie chat, aber **ohne** Drag / Create / Reorder /
 
 ### 7.4 Live-Updates & Persistenz
 
-Keine Live-WS-Sync (konsistent mit „Live-Updates nur im Chat-Editor", siehe [web-ui](public/web-ui.md) §3–§4). Gruppen-Änderungen werden per REST-Reload sichtbar.
+Keine Live-WS-Sync (konsistent mit „Live-Updates nur im Chat-Editor", siehe [web-ui](web-ui.md) §3–§4). Gruppen-Änderungen werden per REST-Reload sichtbar.
 
 **Collapse-State** wird per-User/per-Projekt persistiert — analog zur Projekt-Sidebar (`ProjectListSidebar`). Endpoint `GET`/`PUT /brain/{tenant}/me/ui-state/session-groups` (`SessionGroupsUiStateDto {collapsedKeys}`), Storage-Key `webui.sessionGroups.collapsed` auf dem `_user_<login>`-Projekt. Keys sind client-namespaced als `<projectId>::<key>`, damit gleichnamige Gruppen verschiedener Projekte nicht denselben State teilen. Bewusst **getrennt** vom Projekt-Sidebar-`SidebarUiStateDto`, damit die beiden unabhängigen Komponenten sich nicht gegenseitig überschreiben. Chat- und Cortex-Picker teilen sich den State (Composable `useSessionGroupCollapse`, debounced Save).
 

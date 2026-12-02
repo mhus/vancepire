@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
  * <p>Lifecycle code reads only this config; it does <em>not</em>
  * branch on the session's profile string.
  *
- * <p>See {@code specification/public/session-lifecycle.md} §5.
+ * <p>See {@code specification/session-lifecycle.md} §5.
  */
 @Data
 @Builder(toBuilder = true)

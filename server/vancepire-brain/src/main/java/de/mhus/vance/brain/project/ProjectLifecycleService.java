@@ -29,7 +29,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Orchestrator for the project lifecycle (see {@code
- * specification/public/project-lifecycle.md}). Wraps these steps:
+ * specification/project-lifecycle.md}). Wraps these steps:
  *
  * <ul>
  *   <li>{@link #bring} — mark RUNNING and request the engines to start.</li>

@@ -6,7 +6,7 @@ import type { WorkflowEdge, WorkflowStateNode } from './workflowGraphCodec';
  * tests that run the same workflows through both. The editor needs it to say which loop an `end` state ends, and to
  * flag an `end` that sits in no body.
  *
- * Spec: `specification/public/workflows.md` §3.9.
+ * Spec: `specification/workflows.md` §3.9.
  */
 export function loopBody(
   states: readonly WorkflowStateNode[],

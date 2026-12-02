@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  * tree document defaults to {@code "tree"} when {@code kind} is
  * missing on disk, a mindmap document to {@code "mindmap"}.
  *
- * <p>Spec: {@code specification/public/doc-kind-mindmap.md} §3.4 — codec
+ * <p>Spec: {@code specification/doc-kind-mindmap.md} §3.4 — codec
  * deliberately not duplicated.
  */
 public final class MindmapCodec {

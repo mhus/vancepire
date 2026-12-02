@@ -76,7 +76,7 @@ public class SessionBootstrapResponse {
      * process is showing a plan. Same carrier rationale as the resume
      * reply's {@code activeProcesses}: the client cannot correlate plan
      * frames until the bind completes, so the restore rides the reply.
-     * See {@code specification/public/live-ws.md} §5.2b.
+     * See {@code specification/live-ws.md} §5.2b.
      */
     @Builder.Default
     private List<ProcessPlanState> planStates = new ArrayList<>();

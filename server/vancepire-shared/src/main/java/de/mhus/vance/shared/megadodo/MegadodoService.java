@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 /**
  * Megadodo — the coarse activity feed a project owner reads to see what
  * happened in their project, and above all what went wrong. See
- * {@code specification/public/megadodo-system.md}.
+ * {@code specification/megadodo-system.md}.
  *
  * <h2>Emitting</h2>
  *

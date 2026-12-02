@@ -5,7 +5,7 @@
 > 5-arg-Variante von `DiscoveryService.discover(...)`. `HowDoITool`
 > liest `ContextToolsApi.allowed()` aus dem ToolBus und reicht es
 > durch. Manuals tragen optional ein `requires-tools`-Header-Feld
-> (siehe `specification/public/prompts-and-manuals.md` §3). Tests:
+> (siehe `specification/prompts-and-manuals.md` §3). Tests:
 > `CatalogFilterTest` + bestehende `HowDoIToolTest` /
 > `DiscoveryServiceTest`. Dieses Dokument bleibt als Design-Notiz.
 >
@@ -57,7 +57,7 @@ nicht hat, ist genauso schädlich — der LLM lädt das Manual, liest
 "call X", versucht X zu callen, scheitert.
 
 **Vorschlag:** Manual-Header (kein YAML, einfacher Key-Value-Block
-zwischen `---`-Linien, siehe `specification/public/prompts-and-manuals.md`
+zwischen `---`-Linien, siehe `specification/prompts-and-manuals.md`
 §3) um optionales Feld erweitern:
 
 ```markdown
@@ -92,7 +92,7 @@ darf, kann nicht halluzinieren.
 
 ## 3. Manual-Header — Spec-Status
 
-`specification/public/prompts-and-manuals.md` §3 erlaubt schon einen
+`specification/prompts-and-manuals.md` §3 erlaubt schon einen
 optionalen Manual-Header (`audience`, `triggers`, `summary`)
 zwischen `---`-Fences. **Wichtig:** das ist **kein YAML** —
 sondern ein eigenes einfaches Key-Value-Format (eine Zeile pro
@@ -117,7 +117,7 @@ beim nächsten Edit dazu wenn relevant.
 |---|---|
 | `SourceCatalogBuilder.appendManuals` | Manual-Header parsen (sollte schon existieren für `triggers`/`summary`), `requires-tools` extrahieren, an die `CatalogSnapshot` weiterreichen (Manual-Metadata-Map) |
 | `DiscoveryService.invoke` | Vor LLM-Call: Catalog gegen `ContextToolsApi.allowed()` filtern — Tools entfernen, Manuals deren `requires-tools` nicht voll erfüllt sind entfernen |
-| `specification/public/prompts-and-manuals.md` §3 | Neues Header-Feld dokumentiert (erledigt 2026-06-20) |
+| `specification/prompts-and-manuals.md` §3 | Neues Header-Feld dokumentiert (erledigt 2026-06-20) |
 | `CLAUDE.md` | Anti-Pattern-Listen-Eintrag korrigiert (Manual-Header ist erlaubt, nicht verboten) (erledigt 2026-06-20) |
 | Tests: `DiscoveryServiceTest` (sollte existieren) oder neuer Allow-Set-Filter-Test | Mock-Allow-Set + Mock-Catalog → Filter-Verhalten |
 
@@ -144,8 +144,8 @@ beim nächsten Edit dazu wenn relevant.
 
 ## 7. Bezug
 
-- `specification/public/how-do-i.md` — DiscoveryService-Architektur
-- `specification/public/prompts-and-manuals.md` §3 — Manual-Frontmatter
+- `specification/how-do-i.md` — DiscoveryService-Architektur
+- `specification/prompts-and-manuals.md` §3 — Manual-Frontmatter
 - `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/discovery/`
 - Live-Session-Log 2026-06-20 (Frankie + coding mit
   `research_investigate`-Suggestion)

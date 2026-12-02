@@ -21,7 +21,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * scope cascade in {@link ToolHealthService#lookup}; write via the
  * {@code mark*} / {@code setCooldown*} methods.
  *
- * <p>See {@code specification/public/tool-availability.md} §5.
+ * <p>See {@code specification/tool-availability.md} §5.
  */
 @Document(collection = "tool_health")
 @CompoundIndexes({

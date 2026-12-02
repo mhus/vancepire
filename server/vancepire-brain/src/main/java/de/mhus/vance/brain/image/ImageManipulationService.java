@@ -49,7 +49,7 @@ import org.springframework.stereotype.Service;
  * (document-versioning archives the prior fassung) or creating a new
  * document under a caller-supplied target path.
  *
- * <p>Spec: {@code specification/public/image-manipulation.md}. The service is
+ * <p>Spec: {@code specification/image-manipulation.md}. The service is
  * synchronous and blocks the caller's lane; operations on day-1 limits
  * (≤8192 px, ≤20 MB) run in well under a second on a typical server.
  *
@@ -536,7 +536,7 @@ public class ImageManipulationService {
                     ImageManipulationException.Reason.FORMAT_UNSUPPORTED,
                     "Image format '" + mime + "' is not supported on day 1. "
                             + "Supported: png, jpeg, gif, bmp. WebP / HEIC / TIFF are not enabled "
-                            + "(see specification/public/image-manipulation.md §3).");
+                            + "(see specification/image-manipulation.md §3).");
         }
         if (source.getSize() > limits.maxInputBytes()) {
             throw new ImageManipulationException(

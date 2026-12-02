@@ -42,7 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>No foot subprocess, no LLM — pure REST against the endpoint. Uses the
  * bootstrapped {@code marvin.acme} tenant-admin so {@code tools/call}'s
  * {@code Action.EXECUTE} check on the {@code _tenant} project passes.
- * See {@code specification/public/mcp-server.md}.
+ * See {@code specification/mcp-server.md}.
  */
 @SpringBootTest(
         classes = VanceBrainApplication.class,

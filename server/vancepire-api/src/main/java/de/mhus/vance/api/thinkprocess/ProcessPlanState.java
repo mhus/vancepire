@@ -24,7 +24,7 @@ import lombok.NoArgsConstructor;
  * plan steps, Frankie/Benjy TodoList projection). Closed processes are
  * skipped — their todos are a historical record, not a live plan.
  *
- * <p>See {@code specification/public/live-ws.md} §5.2b.
+ * <p>See {@code specification/live-ws.md} §5.2b.
  */
 @Data
 @Builder

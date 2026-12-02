@@ -35,7 +35,7 @@ Der „Surface" ist das, was der LLM sieht — dynamisch pro Scope:
 - **Wiederverwendung:** `DiscoveryService` (`how_do_i`) baut bereits einen vollständigen Source-Catalog
   (Engine-Manuals + Skills + Tool-Descriptions) und injiziert ihn per Pebble `{{ sources }}`. Diese
   Katalog-Assemblierung ist die natürliche Eingabe für Technik B (unten) — nicht neu bauen.
-- Die Description-/Hook-Disziplin ist schon spezifiziert: `specification/public/prompts-and-manuals.md`. Die
+- Die Description-/Hook-Disziplin ist schon spezifiziert: `specification/prompts-and-manuals.md`. Die
   Lint-Regeln (A) sind im Kern die **automatisierte Durchsetzung dieser bestehenden Konvention**.
 
 ## Techniken (nach Hebel für die Ziel-Bug-Klasse)

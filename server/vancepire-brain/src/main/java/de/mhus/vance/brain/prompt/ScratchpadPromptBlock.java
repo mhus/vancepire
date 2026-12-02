@@ -31,7 +31,7 @@ import java.util.Map;
  * {@link PromptEnvironmentBlock}: slot content churns per turn, and the
  * Anthropic mapper places {@code cache_control} before dynamic blocks so
  * that churn does not invalidate the cached system+skills prefix (see
- * {@code specification/public/prompt-caching.md} §5a).
+ * {@code specification/prompt-caching.md} §5a).
  *
  * <p>Bounded by construction — an injected block competes with the
  * conversation for context: short single-line slots are inlined

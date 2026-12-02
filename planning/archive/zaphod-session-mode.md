@@ -6,7 +6,7 @@
 > und **jede** User-Nachricht wird deterministisch durch das Council
 > getrieben — nicht per Arthur-Prompt-Discretion.
 >
-> Produkt-Wahrheit nach Umsetzung: `specification/public/zaphod-engine.md`
+> Produkt-Wahrheit nach Umsetzung: `specification/zaphod-engine.md`
 > (neuer Abschnitt), Implementierungsdoku: `readme/`. Diese Datei bleibt
 > Design-Plan und Design-Historie.
 
@@ -421,7 +421,7 @@ Spätere §14-Verbs (`//zaphod add`, `//zaphod reset`, `//zaphod steer`,
 | 9 | TodoList-Wiring | Turn-Todos setzen/ticken/clearen über `ThinkProcessService.setTodos` + `emitTodosUpdated` (§5); `todos`-Feldkommentar auf `ThinkProcessDocument` („owned by Arthur in PLANNING/EXECUTING“) auf generische Chat-Checklist-Semantik korrigieren — seit Frankie überholt, mit Zaphod endgültig; `PlanStateInitialPusher` greift unverändert (bewusst nicht engine-gefiltert, Resume-Push läuft automatisch mit) |
 | 10 | `ZaphodCommandHandler` (`brain.command`) | Verb `zaphod`, read-only Subcommand `info` (§7a): `runsOnLane()=false`, State aus `engineParams.zaphodState` via ObjectMapper, ACK + message + strukturiertes `value`; ERROR bei unbekanntem Kopf / fremder Engine / fehlendem State |
 | 11 | Unit-Tests | siehe §10 |
-| 12 | Specs/Doku **nach** Umsetzung | `specification/public/zaphod-engine.md` (neuer §Session-Mode + §Command-Verb), `readme/zaphod-*.md`, ggf. `agent/subsystems.md`-Fallstricke |
+| 12 | Specs/Doku **nach** Umsetzung | `specification/zaphod-engine.md` (neuer §Session-Mode + §Command-Verb), `readme/zaphod-*.md`, ggf. `agent/subsystems.md`-Fallstricke |
 
 Nicht angetastet: `SessionChatBootstrapper` (chatRecipe-Pfad passt
 bereits), `ProcessSteerHandler` (PAUSED-Auto-Resume passt), Recipe-Routing

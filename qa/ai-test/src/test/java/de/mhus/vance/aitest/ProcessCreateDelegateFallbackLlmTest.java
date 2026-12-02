@@ -41,7 +41,7 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * E2E test for the {@code process_spawn} selector-routed default
  * path: a goal with no trigger keywords goes through the selector's
- * stage 2 (semantic LLM routing, {@code specification/public/recipe-routing.md})
+ * stage 2 (semantic LLM routing, {@code specification/recipe-routing.md})
  * and must end on the bundled {@code default} recipe (Ford engine) —
  * either as a direct MATCH or via {@code fallbackOnNone=true} after a
  * NONE verdict.

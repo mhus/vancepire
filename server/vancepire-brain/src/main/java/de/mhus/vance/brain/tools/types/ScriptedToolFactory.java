@@ -46,7 +46,7 @@ import org.springframework.stereotype.Component;
  * scriptPath: scripts/add.js     # alternative — looked up via cascade.
  * </pre>
  *
- * <p>Spec: {@code specification/public/server-tools.md} (built-in types).
+ * <p>Spec: {@code specification/server-tools.md} (built-in types).
  */
 @Component
 @RequiredArgsConstructor

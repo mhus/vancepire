@@ -3,7 +3,7 @@
 > Status: **IMPLEMENTIERT (Session 2026-10)** — gebaut nach diesem Plan; alle
 > F-Entscheidungen (§8) wurden abgenickt. Implementierungs-Beschreibung:
 > `readme/marvin-agent-identity.md`, Produkt-Spec:
-> `specification/public/marvin-engine.md` (§-Nachtrag).
+> `specification/marvin-engine.md` (§-Nachtrag).
 >
 > Blaupause: `readme/vogon-agent-identity.md` (implementiert), davor
 > `planning/archive/hactar-agent-identity.md` (implementiert, Commit
@@ -345,16 +345,16 @@ Worker-Prozess, der die Headless-Bahn weiterläuft.
   2026-10 — der direkte Vorläufer mit derselben Struktur),
   `planning/archive/hactar-agent-identity.md` (implementiert, `0ec2bb333`),
   `planning/archive/wowbagger-engine.md` §4a (Ursprung des Musters),
-  `specification/public/zaphod-engine.md` (SESSION-Mode, re-arm statt
+  `specification/zaphod-engine.md` (SESSION-Mode, re-arm statt
   close, TodoList-Muster — §3.5)
-- Marvin selbst: `specification/public/marvin-engine.md` (Spezifikation;
+- Marvin selbst: `specification/marvin-engine.md` (Spezifikation;
   Session-Mode wird nach dem Bau als eigener Abschnitt ergänzt —
   Vogon-§6-Vorbild), `agent/subsystems.md` (Memoryless-Fallstrick,
   Live-Fund #61, `needMoreDataMax`-Livelock-Deckel)
-- Framework: `specification/public/think-engines.md`,
-  `specification/public/recipes.md`,
-  `specification/public/engine-commands.md` (`//`-Verben,
-  `runsOnLane=false`), `specification/public/server-tools.md` §14
+- Framework: `specification/think-engines.md`,
+  `specification/recipes.md`,
+  `specification/engine-commands.md` (`//`-Verben,
+  `runsOnLane=false`), `specification/server-tools.md` §14
   (Tool-Surface-Budget, Discovery),
-  `specification/public/memory-compaction.md` (die Identität bringt
+  `specification/memory-compaction.md` (die Identität bringt
   History mit — der Tree nicht)

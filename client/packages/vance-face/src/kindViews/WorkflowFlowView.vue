@@ -14,7 +14,7 @@
  * parameters and debugging live in the run view — this tab only holds the
  * button that opens it.
  *
- * Spec: `specification/public/workflows.md` §2.5, §13. Plan:
+ * Spec: `specification/workflows.md` §2.5, §13. Plan:
  * `planning/archive/workflow-editor.md`.
  */
 import { computed, ref, watch } from 'vue';

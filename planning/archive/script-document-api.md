@@ -275,7 +275,7 @@ ist davon nicht betroffen.
 
 ### 4.6 Cortex Runs-Panel + Doc-Meta `recentRuns[]`
 
-Im Python-Doc-Editor des Cortex (siehe `specification/public/cortex.md`) kommt ein
+Im Python-Doc-Editor des Cortex (siehe `specification/cortex.md`) kommt ein
 kleines Runs-Panel:
 
 - **Aktiver Run** (falls vorhanden, max 1 sichtbar): Status, Started-At,

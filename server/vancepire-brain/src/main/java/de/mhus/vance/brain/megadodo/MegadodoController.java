@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Read surface of the project activity feed — see
- * {@code specification/public/megadodo-system.md}.
+ * {@code specification/megadodo-system.md}.
  *
  * <p>Authorisation is {@code ADMIN}, deliberately: the feed shows what
  * ran under other people's identities and which tools failed. A project

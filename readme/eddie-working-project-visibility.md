@@ -84,8 +84,8 @@ von `ThinkProcessStatusChangedEvent` → `ProcessCountsPusher`.
 
 ## Verweise
 
-- Spec: `specification/public/eddie-engine.md` §4.1 (Hub-Tools),
-  `specification/public/websocket-protokoll.md` §6 (`project-switch`,
+- Spec: `specification/eddie-engine.md` §4.1 (Hub-Tools),
+  `specification/websocket-protokoll.md` §6 (`project-switch`,
   `working-project-changed`)
 - Implementierung: `repos/vance/server/vance-shared/.../WorkingProjectChangedEvent.java`,
   `repos/vance/server/vance-brain/.../progress/WorkingProjectPusher.java`,

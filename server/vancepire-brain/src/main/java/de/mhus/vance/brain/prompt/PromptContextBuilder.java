@@ -165,7 +165,7 @@ public final class PromptContextBuilder {
      * client expected a TTS-friendly reply for the most recent
      * USER_CHAT_INPUT in the drain-batch (speaker / talk-mode on).
      * Engines render a {@code {% if voiceMode %}} block in their
-     * system prompt accordingly. See {@code specification/public/voice-mode.md}.
+     * system prompt accordingly. See {@code specification/voice-mode.md}.
      *
      * <p>Per-turn, never persisted. Default {@code false} when the
      * setter is not called.
@@ -345,7 +345,7 @@ public final class PromptContextBuilder {
      * <p>When the template references the variable it controls the
      * position; otherwise {@code SystemPrompts.compose} auto-appends the
      * block at the end of the rendered engine default. See
-     * {@code specification/public/prompts-and-manuals.md} for the addon-fragment
+     * {@code specification/prompts-and-manuals.md} for the addon-fragment
      * convention.
      */
     public PromptContextBuilder addonSections(@Nullable String addonSections) {

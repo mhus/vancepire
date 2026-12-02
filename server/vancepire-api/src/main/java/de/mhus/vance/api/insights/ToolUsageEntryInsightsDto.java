@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
  * {@code tool_description} lookups. The second number matters because it
  * measures demand <em>before</em> the deferral hurdle: a tool the budget
  * demoted is harder to reach, so calls alone would keep it demoted
- * forever. See {@code specification/public/server-tools.md} §14.4.
+ * forever. See {@code specification/server-tools.md} §14.4.
  */
 @Data
 @Builder

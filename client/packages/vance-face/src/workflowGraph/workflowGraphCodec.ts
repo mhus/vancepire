@@ -13,7 +13,7 @@
 // a reader can *see* in the drawing, reported so a dangling arrow reads
 // as an error rather than as a missing line.
 //
-// Spec: `specification/public/workflows.md` §2 + §3.
+// Spec: `specification/workflows.md` §2 + §3.
 
 import { parseYamlBody } from '@vance/shared';
 import { enclosingLoop } from './loopBody';

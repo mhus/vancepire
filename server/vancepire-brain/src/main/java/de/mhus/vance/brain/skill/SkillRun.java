@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
  * nowhere in the calling process and sticky in the child, so its body
  * becomes the worker's system prompt and its {@code action:} the kick-off.
  *
- * <p>See {@code specification/public/skills.md} §2c and
+ * <p>See {@code specification/skills.md} §2c and
  * {@code planning/archive/skill-spawn-target.md}.
  */
 public record SkillRun(

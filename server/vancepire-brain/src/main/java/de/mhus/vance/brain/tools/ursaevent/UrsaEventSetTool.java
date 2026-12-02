@@ -50,7 +50,7 @@ public class UrsaEventSetTool implements Tool {
                         "Full YAML body. Must include exactly one of "
                                 + "'recipe', 'workflow', 'script'. Optional fields: "
                                 + "description, enabled, methods, auth, params, "
-                                + "initialMessage, runAs, tags. See specification/public/events.md."));
+                                + "initialMessage, runAs, tags. See specification/events.md."));
         SCHEMA = Map.of("type", "object", "properties", props, "required", List.of("name", "yaml"));
     }
 

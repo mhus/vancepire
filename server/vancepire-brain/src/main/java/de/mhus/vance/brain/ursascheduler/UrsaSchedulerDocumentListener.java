@@ -38,7 +38,7 @@ import org.springframework.stereotype.Component;
  * {@code ScheduledFuture} that spawns processes. Registering one here would
  * give a project two live crons on two servers, which is exactly what the local
  * {@code TaskScheduler} design excludes by assuming one active server per project
- * ({@code specification/public/scheduler.md} §12).
+ * ({@code specification/scheduler.md} §12).
  */
 @Component
 @RequiredArgsConstructor
@@ -61,7 +61,7 @@ public class UrsaSchedulerDocumentListener {
             // a second server's cron on the same project — exactly the
             // double-firing the local TaskScheduler design rules out by
             // assuming one active server per project
-            // ({@code specification/public/scheduler.md} §12).
+            // ({@code specification/scheduler.md} §12).
             log.debug(
                     "UrsaSchedulerDocumentListener: '{}/{}' is not active on this server — "
                             + "ignoring change to '{}'",

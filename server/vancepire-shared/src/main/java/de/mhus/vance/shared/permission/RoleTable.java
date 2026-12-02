@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * function of the subject's roles; it neither looks anything up nor knows where
  * the roles came from.
  *
- * <p>The table (see {@code specification/public/permission-system.md}):
+ * <p>The table (see {@code specification/permission-system.md}):
  *
  * <pre>
  * Resource                READ                 WRITE/CREATE/DELETE/START/EXECUTE   ADMIN/IMPERSONATE

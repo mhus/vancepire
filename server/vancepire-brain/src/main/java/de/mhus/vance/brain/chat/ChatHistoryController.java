@@ -260,7 +260,7 @@ public class ChatHistoryController {
      * Modify/Crop the session's chat memory: remove and/or restore
      * messages. Owner-only. Returns the fresh crop list (all non-archived,
      * non-interim messages incl. removed) so the modal can re-render in one
-     * round-trip. See {@code specification/public/session-crop.md}.
+     * round-trip. See {@code specification/session-crop.md}.
      */
     @PatchMapping("/{sessionId}/messages/crop")
     public List<ChatMessageDto> crop(

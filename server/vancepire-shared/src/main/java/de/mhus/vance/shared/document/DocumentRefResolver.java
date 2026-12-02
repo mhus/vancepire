@@ -37,7 +37,7 @@ import org.springframework.stereotype.Service;
  * imply access. The caller loads the document through its normal path and
  * applies the usual permission check on the resolved project.
  *
- * <p>See {@code specification/public/document-refs.md}.
+ * <p>See {@code specification/document-refs.md}.
  */
 @Service
 public class DocumentRefResolver {

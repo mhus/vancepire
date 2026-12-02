@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * In-memory model of a {@code kind: chart} document. One discriminator
  * ({@link ChartHeader#chartType()}) covers all chart types; the per-type
  * data-point shape is documented in
- * {@code specification/public/doc-kind-chart.md} §2.5.
+ * {@code specification/doc-kind-chart.md} §2.5.
  *
  * @param kind                    always {@code "chart"}.
  * @param chart                   document-level chart metadata.
@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  *                                when the on-disk body has no override.
  * @param extra                   unknown top-level fields, passthrough.
  *
- * <p>Spec: {@code specification/public/doc-kind-chart.md}.
+ * <p>Spec: {@code specification/doc-kind-chart.md}.
  */
 public record ChartDocument(
         String kind,

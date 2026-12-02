@@ -17,7 +17,7 @@
  * Read-only in all modes — editing happens on the raw text; the
  * payload is whatever the user (or the LLM) wrote.
  *
- * Spec: `specification/public/doc-kind-qrcode.md`.
+ * Spec: `specification/doc-kind-qrcode.md`.
  */
 import { computed, ref, watch } from 'vue';
 import QRCode from 'qrcode';

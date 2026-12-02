@@ -29,7 +29,7 @@ import org.springframework.stereotype.Service;
  *
  * <p>Lookup follows the scope cascade SESSION → USER → PROJECT →
  * TENANT → GLOBAL (narrowest first). See
- * {@code specification/public/tool-availability.md} §4.
+ * {@code specification/tool-availability.md} §4.
  */
 @Service
 @RequiredArgsConstructor

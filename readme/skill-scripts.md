@@ -3,8 +3,8 @@
 > JavaScript-Snippets die ein Skill ins Tool-Inventar einbringt. Wenn
 > der Skill aktiv ist, mountet die Engine das Script als virtuelles
 > Tool `skill_<skillname>__<scriptname>`. Der LLM wählt es wie jedes
-> andere Tool. Foundation: `specification/public/skills.md` §13 (Tool-Mount)
-> und `specification/public/script-engine.md` (GraalJS Sandbox + `vance.*`
+> andere Tool. Foundation: `specification/skills.md` §13 (Tool-Mount)
+> und `specification/script-engine.md` (GraalJS Sandbox + `vance.*`
 > Host-API). Diese Anleitung beschreibt das *Schreiben* — die Spec
 > bleibt verbindlich.
 
@@ -118,7 +118,7 @@ Was der Script **nicht** kann (v1):
 
 Brauchst du eine Funktion die nicht in dieser Liste steht: **Tool
 bauen**, nicht die Surface erweitern. Die Schleuse ist absichtlich
-eng (siehe `specification/public/script-engine.md` §4a).
+eng (siehe `specification/script-engine.md` §4a).
 
 ## Andere Engines vom Script aus starten
 
@@ -337,7 +337,7 @@ das curl-Setup.
 ## Sandbox + Resource-Limits
 
 Skripte können ihre Runtime-Parameter selbst deklarieren — siehe
-`specification/public/script-engine.md` §3.5:
+`specification/script-engine.md` §3.5:
 
 ```js
 /**
@@ -430,9 +430,9 @@ kann.
 
 ## Spec-Referenzen
 
-- `specification/public/skills.md` §13 — Phase 1/2/3/4 Roadmap, on-disk
+- `specification/skills.md` §13 — Phase 1/2/3/4 Roadmap, on-disk
   Layout, target-Enum, Tool-Naming-Konvention.
-- `specification/public/script-engine.md` §4a — `vance.*` Surface
+- `specification/script-engine.md` §4a — `vance.*` Surface
   (Brain-side), Sandbox-Policy, Resource-Limits, Fehler-Mapping.
 - `planning/kit-scripts.md` — Phase-0-Plan, offene Punkte.
 

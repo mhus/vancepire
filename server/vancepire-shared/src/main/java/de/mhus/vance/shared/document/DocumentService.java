@@ -4686,7 +4686,7 @@ public class DocumentService {
     // from the editor's perspective: storage migration + summary
     // pipelines simply don't observe it.
     //
-    // See specification/public/documents-channel.md is not the home; notes
+    // See specification/documents-channel.md is not the home; notes
     // have their own (forthcoming) spec — for now the design is captured
     // in DocumentNote's class doc.
 

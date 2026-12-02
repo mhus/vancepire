@@ -5,7 +5,7 @@
  * EditorShell so every editor surface gets the same UI without
  * per-page wiring.
  *
- * <p>Spec: specification/public/user-notification-channel.md
+ * <p>Spec: specification/user-notification-channel.md
  *
  * <p>Severity rendering: solid card on the base-100 color, severity
  * communicated through a 4px left-edge strip + the badge color. Avoid

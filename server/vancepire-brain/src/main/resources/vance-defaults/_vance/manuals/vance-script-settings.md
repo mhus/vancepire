@@ -91,6 +91,6 @@ property 'get' of null`).
 ## See also
 
 - `manual_read('scripts')` — the general script surface.
-- Spec: `specification/public/setting-forms.md` — how a Kit ships a UI form
+- Spec: `specification/setting-forms.md` — how a Kit ships a UI form
   that writes to the same settings the script reads.
-- Spec: `specification/public/kits.md` §3 — Kit `settings/` directory layout.
+- Spec: `specification/kits.md` §3 — Kit `settings/` directory layout.

@@ -53,7 +53,7 @@ export const workflowSettingsProvider: SettingsProvider = {
       // single-state workflow until states grow.
       inlineText:
         '# New workflow — the loader needs start + at least one state; a state without\n'
-        + '# transitions: is terminal. See specification/public/workflows.md.\n'
+        + '# transitions: is terminal. See specification/workflows.md.\n'
         + '$meta:\n  kind: vance-workflow\n'
         + 'description: |\n  What this workflow does.\n'
         + 'version: "1"\n'

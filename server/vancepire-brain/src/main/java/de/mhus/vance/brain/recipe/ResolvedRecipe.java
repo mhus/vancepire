@@ -115,7 +115,7 @@ public record ResolvedRecipe(
          * to {@code false} so that helper/config recipes
          * ({@code internal: true} or otherwise infrastructure-only)
          * stay out of the user-facing list unless their author explicitly
-         * opts in. See {@code specification/public/recipes.md}.
+         * opts in. See {@code specification/recipes.md}.
          */
         boolean listed,
         /**

@@ -291,7 +291,7 @@ public final class EddieActionSchema {
                         + "orchestrator role — usually DELEGATE_PROJECT "
                         + "or STEER_PROJECT to a worker is the better "
                         + "match). PROPOSE_PLAN / START_EXECUTION / "
-                        + "TODO_UPDATE — see specification/public/plan-mode.md.");
+                        + "TODO_UPDATE — see specification/plan-mode.md.");
 
         Map<String, Object> reasonProp = new LinkedHashMap<>();
         reasonProp.put("type", "string");

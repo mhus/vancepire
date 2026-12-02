@@ -358,7 +358,7 @@ Tenant-weite Konsolidierung über alle Projekte hinweg — z.B. wenn ein User
 - Quota-Verbrauch über Tenant-Budget statt Project-Budget
 
 In v1 explizit ausgeschlossen. Mögliche Erweiterung in
-`specification/public/llm-resource-management.md`.
+`specification/llm-resource-management.md`.
 
 ### 7.3 Per-User (nicht geplant)
 
@@ -382,7 +382,7 @@ Alle Settings unter `vance.autodream.*`-Prefix, Cascade Tenant → Project:
 | `vance.autodream.consolidationGoals` | `["recurring-topics", "entity-relationships", "outdated-insights"]` | Soft-Steering für Recipe-Prompt |
 
 Quota-Settings (LLM-Token-Budget) sind orthogonal — sie greifen über die
-existierende Quota-Mechanik (`specification/public/llm-resource-management.md`).
+existierende Quota-Mechanik (`specification/llm-resource-management.md`).
 Wenn der Tenant kein Token-Budget für AutoDream hat, scheitert der Spawn
 mit Quota-Exceeded und der nächste Scheduler-Tick versucht es nicht erneut
 für dieselbe Stunde.
@@ -580,9 +580,9 @@ Nicht-Funktionalität, die manchmal als „autodream" missverstanden wird:
   in Dream-Recipe
 - `planning/archive/process-history-search.md` — `process_history_search`-Tool,
   das der Dream-Worker nutzt
-- `specification/public/recipes.md` — Recipe-Format für `autodream-consolidator`
-- `specification/public/llm-resource-management.md` — Quota-Mechanik
-- `specification/public/architektur-scopes-clients.md` — Project-Scope,
+- `specification/recipes.md` — Recipe-Format für `autodream-consolidator`
+- `specification/llm-resource-management.md` — Quota-Mechanik
+- `specification/architektur-scopes-clients.md` — Project-Scope,
   Spezial-Projekte (`_tenant`, `_user_*`)
 - `instructions/_todo.md` — nicht explizit gelistet, aber thematisch
   verwandt mit „hooks im foot/brain?" und „Topic-Recompaction"

@@ -5,7 +5,7 @@
 > bestätigt am 2026-08-13 (Antrag → Genehmigung → Grant → Cross-Project-
 > Spawn). Auslöser: Diskussion um
 > ein `user_project_grant`-Tool für Trillian
-> (siehe `specification/public/trillian-engine.md` §13), bei der
+> (siehe `specification/trillian-engine.md` §13), bei der
 > auffiel, dass `permission_grant_set` / `permission_grant_remove` das
 > gleiche Problem bereits ungelöst mitbringen.
 
@@ -441,8 +441,8 @@ Eintrag in `TrillianControlEngine.ENGINE_DEFAULT_TOOLS` + Prompt-Hook.
 
 ## 14. Referenzen
 
-- `specification/public/permission-system.md` — Provider-Architektur, R1–R7
-- `specification/public/user-interaction.md` §4, §10 — Item-Types,
+- `specification/permission-system.md` — Provider-Architektur, R1–R7
+- `specification/user-interaction.md` §4, §10 — Item-Types,
   Antwort-Routing
-- `specification/public/trillian-engine.md` §13 — Auslöser, Cross-Project-
+- `specification/trillian-engine.md` §13 — Auslöser, Cross-Project-
   Freigabe

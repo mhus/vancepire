@@ -199,7 +199,7 @@ class SettingTypeEncryptedContractTest {
             + "|(?:\\.equals\\s*\\(\\s*SettingType\\.(?:PASSWORD|HIDDEN)\\s*\\))");
 
     /**
-     * The one rule CLAUDE.md and {@code specification/public/settings-system.md}
+     * The one rule CLAUDE.md and {@code specification/settings-system.md}
      * state literally: no {@code == SettingType.PASSWORD} in the tree outside the
      * enum itself. It is a rule about <em>every future</em> call site, which no
      * behavioural test can express — with two protection levels the predicate and

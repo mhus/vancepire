@@ -14,7 +14,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
  *
  * <p>All three sources answer with real verbs, derived from the run's
  * current state — the per-source matrix is in
- * {@code specification/public/runs-view.md} §6. Performing one is
+ * {@code specification/runs-view.md} §6. Performing one is
  * idempotent everywhere: an action the run does not currently offer is a
  * logged no-op, not an error, because the button was rendered from a
  * snapshot the run may have moved on from.

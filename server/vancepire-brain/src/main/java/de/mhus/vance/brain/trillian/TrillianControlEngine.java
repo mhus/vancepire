@@ -647,7 +647,7 @@ public class TrillianControlEngine implements ThinkEngine {
             // writes ChatRole.SYSTEM rows) would otherwise land behind the
             // date / client-env / scratchpad blocks and pull them inside the
             // cached prefix, so each of their changes re-bills the whole
-            // system prompt. See specification/public/prompt-caching.md §5a.
+            // system prompt. See specification/prompt-caching.md §5a.
             case SYSTEM -> de.mhus.vance.brain.ai.VanceSystemMessage.dynamic(msg.getContent());
         };
     }

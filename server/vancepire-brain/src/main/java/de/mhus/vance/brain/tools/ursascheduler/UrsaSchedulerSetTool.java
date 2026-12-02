@@ -102,7 +102,7 @@ public class UrsaSchedulerSetTool implements Tool {
         // didn't set one explicitly, so recurring crons fire at the user's
         // local wall-clock time (DST-correct via the CronTrigger zone) and
         // one-shot `at:` locals resolve against the right zone. Internal
-        // fire instants stay UTC. See specification/public/scheduler.md.
+        // fire instants stay UTC. See specification/scheduler.md.
         yaml = support.applyDefaultTimezone(ctx.tenantId(), ctx.userId(), yaml);
 
         // Refuse if a cascade-resolved entry with this name is locked —

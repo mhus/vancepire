@@ -5,7 +5,7 @@ import de.mhus.vance.api.annotations.GenerateTypeScript;
 /**
  * How Eddie's Channel-Adapter routes a worker's voice-relevant output
  * to the user's WS. Set per worker-link via the {@code process_observe}
- * tool. See {@code specification/public/eddie-engine.md} §7.
+ * tool. See {@code specification/eddie-engine.md} §7.
  *
  * <ul>
  *   <li>{@link #VERBATIM} — every frame 1:1 to the user (debug or
