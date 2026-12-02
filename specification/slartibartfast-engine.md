@@ -1,192 +1,191 @@
-# Slartibartfast Engine — Plan-Architect
+# Slartibartfast Engine — Plan Architect
 
-> **Status: implementiert (M0–M6).** Diese Spec beschreibt den
-> realen Implementierungsstand. Die ursprüngliche pre-implementation
-> Skizze (Template-Selection + Slot-Filling) wurde verworfen — die
-> reale Implementierung ist ein evidenzbasierter Phasen-Workflow mit
-> harten Validierungs-Gates. Siehe §2.
+> **Status: implemented (M0–M6).** This spec describes the
+> real implementation state. The original pre-implementation
+> sketch (template selection + slot filling) was discarded — the
+> real implementation is an evidence-based phase workflow with
+> hard validation gates. See §2.
 
-> **Naming-Hinweis:** Slartibartfast ist im Adams-Universum der
-> Planet-Designer, der den Award für die norwegischen Fjorde gewann
-> — Architekt mit Liebe zum strukturierten Detail. Genau die Rolle
-> dieser Engine.
+> **Naming note:** In the Adams universe Slartibartfast is the
+> planet designer who won the award for the Norwegian fjords —
+> an architect with a love of structured detail. Exactly the role
+> of this engine.
 
-## 1. Rolle und Einordnung
+## 1. Role and classification
 
-Slartibartfast generiert ausführbare **Pläne** (Recipes) aus einer
-freien User-Beschreibung. Eingabe: Beschreibung + Output-Schema-Typ
-(siehe §4). Ausgabe: ein parser-validiertes Recipe-YAML, persistiert
-als Document, plus eine vollständige Audit-Chain (welche Annahmen,
-welche Evidence, welche Subgoals, welche LLM-Calls).
+Slartibartfast generates executable **plans** (recipes) from a
+free user description. Input: description + output schema type
+(see §4). Output: a parser-validated recipe YAML, persisted
+as a document, plus a complete audit chain (which assumptions,
+which evidence, which subgoals, which LLM calls).
 
-**Default: Slartibartfast plant UND führt aus.** Nach PERSISTING
-spawnt die Engine das generierte Recipe selbst als Child-Process,
-wartet auf dessen `ProcessEvent`, prüft die produzierten Artefakte
-gegen die Acceptance-Criteria (EXECUTION_VALIDATING +
-ContentValidatingPhase) und schließt erst dann mit DONE. Bei
-fehlenden/zu kleinen Artefakten wird ein Recovery-Loop zurück zu
-PROPOSING ausgelöst. Mit `planOnly=true` (Engine-Parameter, siehe
-§6) stoppt Slartibartfast nach PERSISTING und überlässt die
-Execution dem Caller.
+**Default: Slartibartfast plans AND executes.** After PERSISTING
+the engine itself spawns the generated recipe as a child process,
+waits for its `ProcessEvent`, checks the produced artifacts
+against the acceptance criteria (EXECUTION_VALIDATING +
+ContentValidatingPhase) and only then closes with DONE. For
+missing/too small artifacts a recovery loop back to
+PROPOSING is triggered. With `planOnly=true` (engine parameter, see
+§6) Slartibartfast stops after PERSISTING and leaves
+execution to the caller.
 
-**Identitätsmerkmal — einzige LLM-getriebene Schreibspur in die
-Projekt-Konfiguration.** Andere Engines schreiben Outputs *innerhalb*
-eines Projekts (Documents, Tasks, Chat-Replies); sie ändern weder
-Recipes noch Skill-Frontmatter noch Settings. **Kits** schreiben
-ebenfalls in die Projekt-Konfiguration, aber deterministisch aus
-einem Git-Bundle und vom User explizit angestoßen. Slartibartfast
-ist die einzige Stelle, an der die Projekt-Architektur (Recipes,
-Strategien) **durch einen LLM-Dialog** entsteht oder wächst.
-Hactar v2 ist die korrespondierende **Script-Execution-Engine**
-(Phase 3 des Split-Refactors, siehe
-`planning/archive/script-architect-executor-split.md`): kein Authoring,
-nur Loaden + Validieren + Ausführen sandboxed-JS. Damit ist
-Slart die **einzige LLM-getriebene Authoring-Engine** in Vancetope —
-JavaScript-Scripts (`outputSchemaType=SCRIPT_JS`) gehören
-neuerdings zu Slarts Output-Familie, nicht zu Hactars.
+**Identifying trait — the only LLM-driven write trace into the
+project configuration.** Other engines write outputs *within*
+a project (documents, tasks, chat replies); they change neither
+recipes nor skill front matter nor settings. **Kits** also write
+into the project configuration, but deterministically from
+a git bundle and explicitly triggered by the user. Slartibartfast
+is the only place where the project architecture (recipes,
+strategies) arises or grows **through an LLM dialog**.
+Hactar v2 is the corresponding **script execution engine**
+(phase 3 of the split refactor, see
+`planning/archive/script-architect-executor-split.md`): no authoring,
+only loading + validating + executing sandboxed JS. Thereby
+Slart is the **only LLM-driven authoring engine** in Vancetope —
+JavaScript scripts (`outputSchemaType=SCRIPT_JS`) now
+belong to Slart's output family, not to Hactar's.
 
-| Engine | Mentales Modell | Use-Case-Klasse |
+| Engine | Mental model | Use case class |
 |---|---|---|
-| Vogon | Strikter Workflow — Plan vorab, deterministisch fahren | "Mach Feature X nach diesem Vorgehen mit Gates" |
-| Marvin | Task-Decomposition — Baum wächst durch NEEDS_SUBTASKS | "Zerlege das in handhabbare Stücke" |
-| Trillian | Goal-Anchored Refinement — iteratives Annähern | "Ziel = X, finde den Weg dorthin und passe ihn an" |
-| Hactar (v2) | Pure Script-Executor — kein LLM, nur Laden + Validieren + Ausführen | "Run this script with these args" |
-| **Slartibartfast** | **Evidence-Based Authoring: Goal + Manuals + Reasoning → Recipe-YAML ODER Script (+ optional Self-Execute)** | **"Generiere mir den Workflow / das Skript für diese Aufgabe — und führ es idealerweise gleich aus"** |
+| Vogon | Strict workflow — plan upfront, drive deterministically | "Do feature X following this procedure with gates" |
+| Marvin | Task decomposition — the tree grows through NEEDS_SUBTASKS | "Break this into manageable pieces" |
+| Trillian | Goal-anchored refinement — iterative approach | "Goal = X, find the way there and adapt it" |
+| Hactar (v2) | Pure script executor — no LLM, only load + validate + execute | "Run this script with these args" |
+| **Slartibartfast** | **Evidence-based authoring: goal + manuals + reasoning → recipe YAML OR script (+ optional self-execute)** | **"Generate the workflow / the script for this task for me — and ideally execute it right away"** |
 
-**Wann Slartibartfast statt Trillian?** Wenn der Auftrag in eine
-abschließbare Plan-Form passt, die ein nachgelagerter Engine
-(Vogon/Marvin/Zaphod) ausführen kann. Trillian ist die offene Variante für
-langlaufende Refinement-Aufgaben ohne festen Endpunkt.
+**When Slartibartfast instead of Trillian?** When the task fits a
+closable plan form that a downstream engine
+(Vogon/Marvin/Zaphod) can execute. Trillian is the open variant for
+long-running refinement tasks without a fixed endpoint.
 
-## 2. Phased Workflow
+## 2. Phased workflow
 
-Slartibartfast ist eine state-machine-basierte Engine mit 12
-Lifecycle-Phasen (10 Plan-Phasen + 2 Execute-Phasen bei
-`planOnly=false`). Jede Phase ist ein Spring `@Component` unter
+Slartibartfast is a state-machine-based engine with 12
+lifecycle phases (10 plan phases + 2 execute phases with
+`planOnly=false`). Each phase is a Spring `@Component` under
 `vance-brain/src/main/java/de/mhus/vance/brain/slartibartfast/phases/`,
-operiert auf der gemeinsamen `ArchitectState`-Struktur, und legt
-ihre Audit-Spur (PhaseIteration, Rationale, LlmCallRecord) explizit
-ab. **Jede LLM-Phase hat einen harten Re-Prompt-Loop** mit konkreten
-Validation-Hints.
+operates on the common `ArchitectState` structure, and records
+its audit trail (PhaseIteration, rationale, LlmCallRecord) explicitly. **Every LLM phase has a hard re-prompt loop**
+with concrete validation hints.
 
 ```
 READY
   ↓
-FRAMING            LLM: User-Text → FramedGoal mit
+FRAMING            LLM: user text → FramedGoal with
                    statedCriteria (USER_STATED) + assumedCriteria
-                   (INFERRED_CONVENTION/DOMAIN/CONTEXT, mit
+                   (INFERRED_CONVENTION/DOMAIN/CONTEXT, with
                    confidence + rationale).
   ↓
 CONFIRMING         Pure logic: stated + high-conf assumed →
-                   acceptanceCriteria. Low-conf assumed gemäß
+                   acceptanceCriteria. Low-conf assumed per
                    confirmationMode (DROP_LOW_CONF | KEEP_ALL |
-                   ASK_LOW_CONF). Bei ASK_LOW_CONF: Inbox-Dialog,
-                   Engine parkt.
+                   ASK_LOW_CONF). With ASK_LOW_CONF: inbox dialog,
+                   engine parks.
   ↓
-GATHERING          Tool-Aufrufe via DocumentService:
-                   alle manuals/-Documents werden als
-                   EvidenceSources eingelesen, mit
-                   gatheringRationaleId pro Source.
+GATHERING          Tool calls via DocumentService:
+                   all manuals/ documents are read in as
+                   EvidenceSources, with
+                   gatheringRationaleId per source.
   ↓
-CLASSIFYING        Pro EvidenceSource ein LLM-Call: extrahiert
-                   atomare Claims, klassifiziert jede als
+CLASSIFYING        One LLM call per EvidenceSource: extracts
+                   atomic claims, classifies each as
                    FACT / EXAMPLE / OPINION / OUTDATED. Non-FACT
-                   Claims tragen classificationRationaleId.
+                   claims carry classificationRationaleId.
   ↓
-DECOMPOSING        ◄─────────┐  Recovery-Loop bei BINDING-Fail
-                   LLM: Aus  │  (max maxRecoveries, default 5)
-                   acceptanceCriteria + Claims werden Subgoals,
-                   jedes Subgoal evidence-tied (evidenceRefs auf
-                   Claim-IDs) ODER speculative=true mit Rationale.
-                   decompositionRationaleId für die Plan-Form.
+DECOMPOSING        ◄─────────┐  Recovery loop on BINDING fail
+                   LLM: from │  (max maxRecoveries, default 5)
+                   acceptanceCriteria + claims become subgoals,
+                   each subgoal evidence-tied (evidenceRefs on
+                   claim ids) OR speculative=true with rationale.
+                   decompositionRationaleId for the plan form.
   ↓                          │
-BINDING            Hard validator-gate (6 Regeln):              │
-                   - jeder Subgoal hat evidence ODER speculative
-                   - claim-refs resolven                         │
-                   - criterion-refs resolven                     │
-                   - non-speculative cite mind. 1 FACT/EXAMPLE
-                   - jedes acceptanceCriterion ist von ≥1
-                     Subgoal adressiert (Coverage)               │
-                   - speculation-ratio ≤ maxSpeculativeRatio
-                   Bei Fail: pendingRecovery → DECOMPOSING ─────┘
+BINDING            Hard validator gate (6 rules):               │
+                   - every subgoal has evidence OR speculative
+                   - claim refs resolve                          │
+                   - criterion refs resolve
+                   - non-speculative cite at least 1 FACT/EXAMPLE
+                   - every acceptanceCriterion is addressed by ≥1
+                     subgoal (coverage)                          │
+                   - speculation ratio ≤ maxSpeculativeRatio
+                   On fail: pendingRecovery → DECOMPOSING ──────┘
   ↓ (pass)
-PROPOSING          ◄─────────┐  Recovery-Loop bei VALIDATING-Fail
-                   LLM-Call mit System-Prompt switched auf
+PROPOSING          ◄─────────┐  Recovery loop on VALIDATING fail
+                   LLM call with system prompt switched on
                    outputSchemaType:
-                   - VOGON_PLAN: erzeugt Plan-YAML (State-Machine,
-                     `start:` + `states:` — die eine mit Magrathea
-                     geteilte Plan-Grammatik, gerichtet auf Urteile
-                     statt Befehle; VogonArchitect erbt
+                   - VOGON_PLAN: produces plan YAML (state machine,
+                     `start:` + `states:` — the one plan grammar
+                     shared with Magrathea, directed at judgments
+                     instead of commands; VogonArchitect inherits
                      MagratheaArchitect)
-                   - MARVIN_RECIPE: erzeugt Recipe-YAML mit
+                   - MARVIN_RECIPE: produces recipe YAML with
                      engine: marvin + params + promptPrefix
-                   Liefert RecipeDraft mit yaml + justifications-
-                   Map (constraint-key → sg-id) + shapeRationale.
+                   Delivers RecipeDraft with yaml + justifications
+                   map (constraint key → sg-id) + shapeRationale.
   ↓                          │
-VALIDATING         Hard validator-gate (6 Regeln):              │
-                   - YAML parses + ist Mapping                  │
-                   - recipe.name + recipe.engine vorhanden      │
-                   - VOGON_PLAN: Plan-YAML parses via
-                     MagratheaWorkflowLoader (State-Machine-Parse)
-                     + agent_task.recipe-Existenz (VogonArchitect
-                     erbt MagratheaArchitect — eine Grammatik, ein
-                     Parser)
+VALIDATING         Hard validator gate (6 rules):               │
+                   - YAML parses + is a mapping                 │
+                   - recipe.name + recipe.engine present
+                   - VOGON_PLAN: plan YAML parses via
+                     MagratheaWorkflowLoader (state machine parse)
+                     + agent_task.recipe existence (VogonArchitect
+                     inherits MagratheaArchitect — one grammar, one
+                     parser)
                    - MARVIN_RECIPE: promptPrefix non-blank +
-                     params block vorhanden
-                   - justification refs resolven auf subgoal-IDs│
-                   Bei Fail: pendingRecovery → PROPOSING ───────┘
+                     params block present
+                   - justification refs resolve to subgoal ids  │
+                   On fail: pendingRecovery → PROPOSING ────────┘
   ↓ (pass)
 PERSISTING         DocumentService writes
                    recipes/_slart/<runId>/<recipe-name>.yaml
-                   (siehe §8) + sibling audit.json mit komplettem
-                   ArchitectState. Baut TerminationRationale.
+                   (see §8) + sibling audit.json with the complete
+                   ArchitectState. Builds TerminationRationale.
   ↓
-                   (planOnly=true: → DONE; sonst → EXECUTING)
+                   (planOnly=true: → DONE; otherwise → EXECUTING)
   ↓
-EXECUTING          ◄─────────┐  Recovery-Loop bei
-                   RecipeResolver lädt das in PERSISTING
-                   geschriebene Recipe, ThinkEngineService
-                   spawnt ein Child mit der Ziel-Engine (Vogon /
-                   Marvin / …). Slart's Process parkt BLOCKED
-                   bis das ProcessEvent des Childs ankommt.
-                   Auf Child-DONE → EXECUTION_VALIDATING. Auf
-                   Child-FAILED/STOPPED → FAILED.
-  ↓                          │   EXECUTION_VALIDATING-Fail
+EXECUTING          ◄─────────┐  Recovery loop on
+                   RecipeResolver loads the recipe written in
+                   PERSISTING, ThinkEngineService
+                   spawns a child with the target engine (Vogon /
+                   Marvin / …). Slart's process parks BLOCKED
+                   until the child's ProcessEvent arrives.
+                   On child DONE → EXECUTION_VALIDATING. On
+                   child FAILED/STOPPED → FAILED.
+  ↓                          │   EXECUTION_VALIDATING fail
 EXECUTION_VALIDATING          │
-                   Pure logic (regex auf Subgoal-Texte): zieht
-                   erwartete File-Pfade aus non-speculative
-                   Subgoals, prüft via DocumentService.findByPath
-                   ob jeder Pfad existiert + ≥200 Zeichen hat.
-                   Anschließend optional ContentValidatingPhase
-                   (LLM-Judge gegen User-Criteria), wenn welche
-                   gesetzt sind.
-                   Bei Fail: pendingRecovery → PROPOSING ───────┘
-                   mit detailliertem Hint (was fehlt, was
-                   bleibt, Phase-Add/Phase-Extend-Vorschläge).
+                   Pure logic (regex on subgoal texts): pulls
+                   expected file paths from non-speculative
+                   subgoals, checks via DocumentService.findByPath
+                   whether every path exists + has ≥200 characters.
+                   Afterwards optionally ContentValidatingPhase
+                   (LLM judge against user criteria), if any
+                   are set.
+                   On fail: pendingRecovery → PROPOSING ────────┘
+                   with a detailed hint (what is missing, what
+                   remains, phase-add/phase-extend suggestions).
   ↓ (pass)
 DONE
 ```
 
-Recovery-Branches an BINDING, VALIDATING und EXECUTION_VALIDATING
-zählen kollektiv gegen `maxRecoveries`. Bei Erschöpfung: gemäß
-`escalationMode` entweder direkt `ESCALATED` oder über `ESCALATING`
-→ Inbox-Dialog → User entscheidet.
+Recovery branches at BINDING, VALIDATING and EXECUTION_VALIDATING
+count collectively against `maxRecoveries`. On exhaustion: per
+`escalationMode` either directly `ESCALATED` or via `ESCALATING`
+→ inbox dialog → user decides.
 
-**LLM-Härtung pro Phase (Pattern):** SystemPrompt mit "GENAU ein
-JSON-Objekt", "kein Markdown-Wrapper". Output-Schema strikt
-geprüft. Bei Schema-Violation: Re-Prompt mit konkretem
-Validator-Output als Hint. Max 2 Korrekturen pro LLM-Call.
+**LLM hardening per phase (pattern):** system prompt with "EXACTLY one
+JSON object", "no markdown wrapper". Output schema strictly
+checked. On schema violation: re-prompt with the concrete
+validator output as a hint. Max 2 corrections per LLM call.
 
 ## 3. ArchitectState
 
-Persistiert auf
+Persisted on
 `ThinkProcessDocument.engineParams.architectState`. Single source
-of truth für die Audit-Chain. Wichtigste Felder:
+of truth for the audit chain. Most important fields:
 
 ```
-runId                      "3a4f7c91"  — 8-hex UUIDv4-prefix, einmal
-                                        beim Spawn vergeben, Storage-
-                                        Bucket-Schlüssel
+runId                      "3a4f7c91"  — 8-hex UUIDv4 prefix, assigned once
+                                        at spawn, storage
+                                        bucket key
 userDescription            verbatim user text
 outputSchemaType           VOGON_PLAN | MARVIN_RECIPE | ZAPHOD_RECIPE | SCRIPT_JS | MAGRATHEA_WORKFLOW | BENJY_RECIPE
 mode                       CREATE | EDIT | UPDATE — drives the
@@ -202,52 +201,52 @@ priorFailureReason         String — UPDATE-mode optional context from
 status                     ArchitectStatus enum
 goal                       FramedGoal { framed, sourceUserText,
                                         statedCriteria[], assumedCriteria[] }
-acceptanceCriteria         Criterion[] — Output von CONFIRMING
-evidenceSources            EvidenceSource[] — Output von GATHERING
-evidenceClaims             Claim[] — Output von CLASSIFYING
-subgoals                   Subgoal[] — Output von DECOMPOSING
-decompositionRationaleId   Rationale-Ref für die Plan-Form
-proposedRecipe             RecipeDraft — Output von PROPOSING
-rationales                 Rationale[] — append-only Pool, jede
-                                        Phase fügt ihre Begründungen an
-iterations                 PhaseIteration[] — pro Phase-Lauf ein
-                                        Eintrag, Audit-History
-llmCallRecords             LlmCallRecord[] — pro LLM-Aufruf ein
-                                        Eintrag (auditLlmCalls=true)
-validationReport           ValidationCheck[] — letzte Gate-Resultate
-pendingRecovery            RecoveryRequest — gesetzt durch
-                                        BINDING/VALIDATING bei Fail
-recoveryCount              int — gesamt-recoveries (BINDING +
-                                        VALIDATING zusammen)
+acceptanceCriteria         Criterion[] — output of CONFIRMING
+evidenceSources            EvidenceSource[] — output of GATHERING
+evidenceClaims             Claim[] — output of CLASSIFYING
+subgoals                   Subgoal[] — output of DECOMPOSING
+decompositionRationaleId   rationale ref for the plan form
+proposedRecipe             RecipeDraft — output of PROPOSING
+rationales                 Rationale[] — append-only pool, every
+                                        phase appends its justifications
+iterations                 PhaseIteration[] — one entry per phase
+                                        run, audit history
+llmCallRecords             LlmCallRecord[] — one entry per LLM
+                                        call (auditLlmCalls=true)
+validationReport           ValidationCheck[] — last gate results
+pendingRecovery            RecoveryRequest — set by
+                                        BINDING/VALIDATING on fail
+recoveryCount              int — total recoveries (BINDING +
+                                        VALIDATING together)
 maxRecoveries              int (default 5)
 confirmationThreshold      double (default 0.85)
 maxSpeculativeRatio        double (default 0.30)
 auditLlmCalls              boolean (default true)
-confirmationMode           ConfirmationMode (siehe §6)
-escalationMode             EscalationMode (siehe §6)
-pendingInboxItemId         String — InboxItem-ID auf den die Engine
-                                        gerade wartet (siehe §7)
+confirmationMode           ConfirmationMode (see §6)
+escalationMode             EscalationMode (see §6)
+pendingInboxItemId         String — InboxItem id the engine is
+                                        currently waiting on (see §7)
 pendingInboxKind           CONFIRMATION | ESCALATION | NONE
-terminationRationale       TerminationRationale — gesetzt von
+terminationRationale       TerminationRationale — set by
                                         PERSISTING
 persistedRecipePath        recipes/_slart/<runId>/<name>.yaml
-failureReason              String bei FAILED
+failureReason              String on FAILED
 ```
 
-Strukturen alle in `vance-api/.../slartibartfast/`, Lombok-Builder,
+Structures all in `vance-api/.../slartibartfast/`, Lombok builders,
 Jackson-roundtrip-stable.
 
-> **`VOGON_PLAN` hieß `VOGON_STRATEGY`, und der `@JsonAlias` dafür bleibt.**
-> Er ist kein Aufräum-Rest, sondern das, was die Umbenennung überlebbar
-> gemacht hat: ein Slart-Process, der zur Deploy-Zeit lief, trägt den alten
-> Namen persistiert in seinen `engineParams`, und `loadState` deserialisiert
-> diesen State bei **jedem** weiteren Turn. Ohne den Alias lehnt Jackson ihn
-> ab und der Process ist endgültig festgefahren — der lenient Fallback für
-> Spawn-Parameter sieht den persistierten State nie.
+> **`VOGON_PLAN` used to be called `VOGON_STRATEGY`, and the `@JsonAlias` for it stays.**
+> It is no cleanup remnant, but what made the renaming survivable:
+> a Slart process that was running at deploy time carries the old
+> name persisted in its `engineParams`, and `loadState` deserializes
+> this state on **every** further turn. Without the alias Jackson rejects it
+> and the process is stuck for good — the lenient fallback for
+> spawn parameters never sees the persisted state.
 
-### Audit-Chain-Invariante
+### Audit chain invariant
 
-Jedes nicht-triviale Artefakt referenziert per ID ein anderes:
+Every non-trivial artifact references another by ID:
 
 ```
 EvidenceSource.gatheringRationaleId        → Rationale.id
@@ -262,64 +261,64 @@ PhaseIteration.llmCallRecordId             → LlmCallRecord.id
 TerminationRationale.criterionCoverage[c]  → Subgoal.id[]
 ```
 
-Validators (BINDING, VALIDATING) prüfen referenzielle Integrität
-und fordern Re-Generierung bei dangling refs.
+Validators (BINDING, VALIDATING) check referential integrity
+and demand regeneration on dangling refs.
 
-## 4. Output-Schema-Typen
+## 4. Output schema types
 
-Welche Schema-Typen Slartibartfast generieren kann. Das Set ist
-**additiv erweiterbar** — jeder Schema-Typ trägt einen
-schema-spezifischen System-Prompt (für PROPOSING) und einen
-schema-spezifischen Parser (für VALIDATING); der Rest des Lifecycles
+Which schema types Slartibartfast can generate. The set is
+**additively extensible** — every schema type carries a
+schema-specific system prompt (for PROPOSING) and a
+schema-specific parser (for VALIDATING); the rest of the lifecycle
 (FRAMING, GATHERING, CLASSIFYING, DECOMPOSING, BINDING, PERSISTING,
-EXECUTING, EXECUTION_VALIDATING) ist schema-agnostisch.
+EXECUTING, EXECUTION_VALIDATING) is schema-agnostic.
 
-| Schema-Typ | Status | Validator (in VALIDATING) | Spawn-Engine |
+| Schema type | Status | Validator (in VALIDATING) | Spawn engine |
 |---|---|---|---|
-| `vogon-plan` (Alias `vogon-strategy`) | **production** | `VogonArchitect` — erbt `MagratheaArchitect`: `MagratheaWorkflowLoader.validateYaml(...)` (State-Machine-Parse) + `agent_task.recipe`-Existenz-Check | keine (author-only — persistiert flach nach `_vance/workflows/`; Start via Vogon-Recipe/`workflow_start`) |
-| `marvin-recipe` | **production** | `MarvinArchitect` — promptPrefix non-blank + Pebble-Template-Compile + `params`-Map + `allowedSubTaskRecipes`/`recipesOnlyViaExpand` resolve via `RecipeLoader` | Marvin |
-| `zaphod-recipe` | **production** | `ZaphodArchitect` — `ZaphodHeadsParser.parseRecipe` (mirrors `ZaphodEngine.buildInitialState`-Validierung) | Zaphod |
-| `script-js` | **production** | `JsScriptArchitect` — delegiert an `HactarService.validate(...)` (parse + JSDoc-Header + Tool-Allowlist) | Hactar (via `DirectExecutionSpawn`) |
-| `magrathea-workflow` | **production** | `MagratheaArchitect` — delegiert an `MagratheaWorkflowLoader.validateYaml(...)` (State-Machine-Parse) + `agent_task.recipe`-Existenz-Check | keine (author-only, `planOnly`) |
-| `benjy-recipe` | **production** | `BenjyArchitect` — delegiert die Params-Shape an das Fail-Fast der Engine selbst (`BenjyFeatureConfig.fromParams`, kein paralleles Validator-Schema) + RecipeLoader-Resolve jeder Referenz (Doer, Controller-Profile, Eskalation) + Kind-Check (Controller = `internal: true`-LightLm-Profile, Doer/Eskalation = spawnbare Worker) | Beny (author-only — das gebündelte `benjy-architect`-Recipe setzt `planOnly: true`) |
+| `vogon-plan` (alias `vogon-strategy`) | **production** | `VogonArchitect` — inherits `MagratheaArchitect`: `MagratheaWorkflowLoader.validateYaml(...)` (state machine parse) + `agent_task.recipe` existence check | none (author-only — persists flat to `_vance/workflows/`; start via Vogon recipe/`workflow_start`) |
+| `marvin-recipe` | **production** | `MarvinArchitect` — promptPrefix non-blank + Pebble template compile + `params` map + `allowedSubTaskRecipes`/`recipesOnlyViaExpand` resolve via `RecipeLoader` | Marvin |
+| `zaphod-recipe` | **production** | `ZaphodArchitect` — `ZaphodHeadsParser.parseRecipe` (mirrors the `ZaphodEngine.buildInitialState` validation) | Zaphod |
+| `script-js` | **production** | `JsScriptArchitect` — delegates to `HactarService.validate(...)` (parse + JSDoc header + tool allowlist) | Hactar (via `DirectExecutionSpawn`) |
+| `magrathea-workflow` | **production** | `MagratheaArchitect` — delegates to `MagratheaWorkflowLoader.validateYaml(...)` (state machine parse) + `agent_task.recipe` existence check | none (author-only, `planOnly`) |
+| `benjy-recipe` | **production** | `BenjyArchitect` — delegates the params shape to the engine's own fail-fast (`BenjyFeatureConfig.fromParams`, no parallel validator schema) + RecipeLoader resolve of every reference (doer, controller profiles, escalation) + kind check (controller = `internal: true` LightLlm profile, doer/escalation = spawnable workers) | Benjy (author-only — the bundled `benjy-architect` recipe sets `planOnly: true`) |
 
-Schema-spezifisches Wissen lebt in `SchemaArchitect`-Beans unter
-`de.mhus.vance.brain.slartibartfast.architect.*`. Die Lifecycle-
-Phasen (`ProposingPhase`, `ValidatingPhase`, `PersistingPhase`) sind
-schema-agnostisch und resolved den Architekt über
-`Map<OutputSchemaType, SchemaArchitect>`. Neuer Schema-Typ ⇒
-neue Bean, keine Edits in den Phasen-Klassen.
+Schema-specific knowledge lives in `SchemaArchitect` beans under
+`de.mhus.vance.brain.slartibartfast.architect.*`. The lifecycle
+phases (`ProposingPhase`, `ValidatingPhase`, `PersistingPhase`) are
+schema-agnostic and resolve the architect via
+`Map<OutputSchemaType, SchemaArchitect>`. New schema type ⇒
+new bean, no edits in the phase classes.
 
-**Recipe-Schemas vs. Script-Schemas:** `vogon-strategy`,
-`marvin-recipe`, `zaphod-recipe`, `benjy-recipe` produzieren
-Recipe-YAML
-(persistiert unter `_vance/recipes/_slart/<runId>/<name>.yaml`,
-EXECUTING geht durch den `RecipeResolver`).
-`script-js` produziert JavaScript (persistiert unter
-`_vance/scripts/_slart/<runId>/<name>.js`, EXECUTING spawnt
-Hactar direkt via `architect.directExecutionSpawn(...)` — siehe
-`SchemaArchitect.DirectExecutionSpawn`). VALIDATING überspringt
-für `script-js` die recipe-spezifischen YAML-Parse + `engine:`-
-Field-Checks (gesteuert durch `architect.isRecipeOutput()`).
+**Recipe schemas vs. script schemas:** `vogon-strategy`,
+`marvin-recipe`, `zaphod-recipe`, `benjy-recipe` produce
+recipe YAML
+(persisted under `_vance/recipes/_slart/<runId>/<name>.yaml`,
+EXECUTING goes through the `RecipeResolver`).
+`script-js` produces JavaScript (persisted under
+`_vance/scripts/_slart/<runId>/<name>.js`, EXECUTING spawns
+Hactar directly via `architect.directExecutionSpawn(...)` — see
+`SchemaArchitect.DirectExecutionSpawn`). For `script-js` VALIDATING skips
+the recipe-specific YAML parse + `engine:` field checks (controlled
+by `architect.isRecipeOutput()`).
 
-`magrathea-workflow` produziert ein Workflow-Dokument (State-
-Machine, KEIN Recipe — kein `engine:`-Feld). Magrathea ist ein
-Workflow-Orchestrierungs-Subsystem, keine `ThinkEngine`, die
-Slart als Child spawnen und auf ein terminales `ProcessEvent`
-warten könnte. Der `MagratheaArchitect` ist deshalb **author-only**:
-`isRecipeOutput()=false` (VALIDATING überspringt die recipe-
-spezifischen Checks), `persistsAtFlatPath()=true` (PERSISTING
-schreibt **direkt** nach `_vance/workflows/<name>.yaml` — den Pfad,
-den der `MagratheaWorkflowLoader` auflöst, also sofort per
-`workflow_start` startbar, statt in den `_slart`-Sandbox-Bucket).
-Das gebündelte `magrathea-architect`-Recipe setzt
-`params.planOnly: true` — der Lauf endet nach PERSISTING mit DONE,
-ohne EXECUTING/EXECUTION_VALIDATING. Das Ausführen des Workflows
-ist ein separater Schritt (`workflow_start`-Tool, Scheduler oder
-REST). Der Architect ist nur eine Bean bei
-`vance.services.magrathea=true` (wie der Loader).
+`magrathea-workflow` produces a workflow document (state
+machine, NOT a recipe — no `engine:` field). Magrathea is a
+workflow orchestration subsystem, no `ThinkEngine` that
+Slart could spawn as a child and wait on a terminal `ProcessEvent` for.
+The `MagratheaArchitect` is therefore **author-only**:
+`isRecipeOutput()=false` (VALIDATING skips the recipe-specific
+checks), `persistsAtFlatPath()=true` (PERSISTING
+writes **directly** to `_vance/workflows/<name>.yaml` — the path
+that the `MagratheaWorkflowLoader` resolves, so immediately startable
+via `workflow_start`, instead of into the `_slart` sandbox bucket).
+The bundled `magrathea-architect` recipe sets
+`params.planOnly: true` — the run ends after PERSISTING with DONE,
+without EXECUTING/EXECUTION_VALIDATING. Executing the workflow
+is a separate step (`workflow_start` tool, scheduler or
+REST). The architect is only a bean with
+`vance.services.magrathea=true` (like the loader).
 
-**MARVIN_RECIPE Output-Form:**
+**MARVIN_RECIPE output form:**
 ```yaml
 name:        <recipe-name>
 description: |
@@ -328,7 +327,7 @@ engine: marvin
 params:
   rootTaskKind: PLAN
   maxPlanCorrections: 2
-  # optional Marvin-Constraints (aus Phase M-Q)
+  # optional Marvin constraints (from phase M-Q)
   allowedSubTaskRecipes: [...]
   recipesOnlyViaExpand: [...]
   allowedExpandDocumentRefPaths: [...]
@@ -336,20 +335,20 @@ params:
   disallowedTaskKinds: [AGGREGATE]
   defaultExecutionMode: SEQUENTIAL | PARALLEL
 promptPrefix: |
-  Du bist der <name>-PLAN-Knoten.
-  Erzeuge GENAU N Children: ...
+  You are the <name> PLAN node.
+  Create EXACTLY N children: ...
 ```
 
-Slartibartfast trifft Shape **plus** Sub-Recipe-Existenz: jeder
-Name in `allowedSubTaskRecipes` / `recipesOnlyViaExpand` muss
-über den Projekt-`RecipeLoader` auflösen, sonst rejected
-`MarvinArchitect`-VALIDATING das Recipe und treibt Re-PROPOSE.
+Slartibartfast decides shape **plus** sub-recipe existence: every
+name in `allowedSubTaskRecipes` / `recipesOnlyViaExpand` must
+resolve via the project `RecipeLoader`, otherwise `MarvinArchitect`
+VALIDATING rejects the recipe and drives a re-PROPOSE.
 
-**VOGON_PLAN Output-Form** (seit dem Vogon/Magrathea-Merge: eine Plan-
-Grammatik — dieselbe wie ein Workflow, siehe
-`specification/workflows.md` §2; der Unterschied zum
-`MAGRATHEA_WORKFLOW`-Output ist der Rat des `VogonArchitect` —
-Urteile und Iteration statt Befehle —, nicht das Format):
+**VOGON_PLAN output form** (since the Vogon/Magrathea merge: one plan
+grammar — the same as a workflow, see
+`specification/workflows.md` §2; the difference from the
+`MAGRATHEA_WORKFLOW` output is the advice of the `VogonArchitect` —
+judgments and iteration instead of commands —, not the format):
 ```yaml
 start: <state-name>
 states:
@@ -362,13 +361,13 @@ states:
   <terminal-state>:
     type: terminal
 ```
-Persistiert flach nach `_vance/workflows/<name>.yaml` (direkt per
-Cascade startbar); Slart startet den Plan nie selbst — der Lauf endet
-nach PERSISTING (planOnly bzw. der author-only-Skip in
-EXECUTION_PLANNING), der Start ist ein separater Schritt (Vogon-
-Recipe, `workflow_start`, Scheduler).
+Persisted flat to `_vance/workflows/<name>.yaml` (directly startable via
+cascade); Slart never starts the plan itself — the run ends
+after PERSISTING (planOnly or the author-only skip in
+EXECUTION_PLANNING), starting is a separate step (Vogon
+recipe, `workflow_start`, scheduler).
 
-**ZAPHOD_RECIPE Output-Form:**
+**ZAPHOD_RECIPE output form:**
 ```yaml
 name:        <recipe-name>
 description: ...
@@ -385,15 +384,15 @@ params:
     <instruction for the synthesizer turn>
 ```
 
-Council-Shape-Regeln (validated von `ZaphodHeadsParser`):
-2-5 Heads sweet-spot, harter Cap bei
-`ZaphodEngine.MAX_HEADS`, eindeutige Head-Namen, jeder Head
-referenziert ein Projekt-Recipe. Die `appendProposingContext`
-des Architekten liefert dem Slart-LLM die Projekt-Recipe-Liste,
-damit Head-Recipes nicht halluziniert werden.
+Council shape rules (validated by `ZaphodHeadsParser`):
+2-5 heads sweet spot, hard cap at
+`ZaphodEngine.MAX_HEADS`, unique head names, every head
+references a project recipe. The architect's `appendProposingContext`
+delivers the project recipe list to the Slart LLM,
+so that head recipes are not hallucinated.
 
-**SCRIPT_JS Output-Form** (JavaScript-Orchestrator-Skript, KEIN
-Recipe-YAML):
+**SCRIPT_JS output form** (JavaScript orchestrator script, NOT
+recipe YAML):
 ```js
 /**
  * @description <one-liner>
@@ -403,153 +402,150 @@ Recipe-YAML):
  * @allowTools imap_fetch, light_llm_call, inbox_create, mail_move
  */
 (function () {
-    // …Orchestrator-Logik, vance.tools.call(...), vance.process.spawn(...)…
+    // …orchestrator logic, vance.tools.call(...), vance.process.spawn(...)…
 })();
 ```
 
-`JsScriptArchitect` ist eine Schema-Architect-Bean wie die
-anderen, aber mit drei wesentlichen Unterschieden:
+`JsScriptArchitect` is a schema architect bean like the
+others, but with three essential differences:
 
-1. `isRecipeOutput()` returns `false` — VALIDATING überspringt
-   YAML-Parse, `engine:`-Field-Check und path-persistence-Check.
-2. `outputPathSegment()` / `outputExtension()` returnen `"scripts"`
-   / `".js"` — PERSISTING schreibt unter
+1. `isRecipeOutput()` returns `false` — VALIDATING skips
+   YAML parse, `engine:` field check and path persistence check.
+2. `outputPathSegment()` / `outputExtension()` return `"scripts"`
+   / `".js"` — PERSISTING writes under
    `_vance/scripts/_slart/<runId>/<name>.js`.
-3. `directExecutionSpawn(state)` returned einen
+3. `directExecutionSpawn(state)` returns a
    `DirectExecutionSpawn(engineName="hactar", engineParams={scriptRef,
-   language})` — EXECUTING umgeht den `RecipeResolver` und spawnt
-   Hactar direkt mit dem persistierten Script.
+   language})` — EXECUTING bypasses the `RecipeResolver` and spawns
+   Hactar directly with the persisted script.
 
-Validation: `JsScriptArchitect.validateDraftShape` delegiert an
-`HactarService.validate(...)` — parse + JSDoc-Header + Tool-
-Allowlist-Intersect (single owner aus
+Validation: `JsScriptArchitect.validateDraftShape` delegates to
+`HactarService.validate(...)` — parse + JSDoc header + tool
+allowlist intersect (single owner from
 `planning/archive/script-architect-executor-split.md` §5.6).
 
-**Mode CREATE/UPDATE für SCRIPT_JS** (Engine-Param
+**Mode CREATE/UPDATE for SCRIPT_JS** (engine param
 `mode`, default `CREATE`):
-- `CREATE` — Script von Grund auf aus Goal + Manuals erzeugen.
-- `UPDATE` — Caller liefert `existingScriptRef` (+ optional
-  `failureReason`). `LoadingExistingPhase` lädt das Body in
+- `CREATE` — create the script from scratch from goal + manuals.
+- `UPDATE` — the caller supplies `existingScriptRef` (+ optional
+  `failureReason`). `LoadingExistingPhase` loads the body into
   `state.existingScriptCode`; `JsScriptArchitect.appendProposingContext`
-  injects es als „EXISTING SCRIPT"-Block in den User-Prompt.
-  PERSISTING schreibt eine neue Version im `_slart/<newRunId>/`-
-  Bucket — kein In-Place-Edit der Originaldatei (analog zur
-  EDIT-Garantie in §8 für Recipes).
+  injects it as an "EXISTING SCRIPT" block into the user prompt.
+  PERSISTING writes a new version into the `_slart/<newRunId>/`
+  bucket — no in-place edit of the original file (analogous to the
+  EDIT guarantee in §8 for recipes).
 
-**MAGRATHEA_WORKFLOW Output-Form** (Workflow-State-Machine, KEIN
-Recipe-YAML — kein `engine:`-Feld):
+**MAGRATHEA_WORKFLOW output form** (workflow state machine, NOT
+recipe YAML — no `engine:` field):
 ```yaml
 description: |
   <description>
 version: "1"                  # optional
-parameters:                   # optional — validated beim workflow_start
+parameters:                   # optional — validated at workflow_start
   <key>: { type: string, required: true, default: <value> }
-bounds:                       # optional — HARTER Stop
+bounds:                       # optional — HARD stop
   maxTotalCostUsd: <number>
   maxWallclockSeconds: <number>
   maxTaskSpawns: <number>
-start: <state-name>           # MANDATORY — muss in states existieren
-states:                       # MANDATORY — mind. ein State
+start: <state-name>           # MANDATORY — must exist in states
+states:                       # MANDATORY — at least one state
   <state-name>:
     type: agent_task          # agent_task | tool_task | shell_task |
                               # script_task | gate_task | timer_task |
                               # condition_task | workflow_task | terminal
-    recipe: <recipe-name>     # agent_task: muss ein bekanntes Recipe sein
+    recipe: <recipe-name>     # agent_task: must be a known recipe
     params: { prompt: "...", schema: { ... } }
-    on: { success: <state> }  # Outcome → Folge-State (Exact-Match)
+    on: { success: <state> }  # outcome → next state (exact match)
     catch: { technical_error: <state> }
     retry: { maxAttempts: 3, on: [technical_error, timeout], backoffSeconds: 30 }
 ```
 
-`MagratheaArchitect` unterscheidet sich von den Recipe-Architekten:
+`MagratheaArchitect` differs from the recipe architects:
 
-1. `isRecipeOutput()` returns `false` — VALIDATING überspringt
-   YAML-`engine:`-Field-Check, justifications-resolve und
-   path-persistence-Check; `validateDraftShape` ist der einzige
-   Shape-Validierungs-Einstieg.
-2. `persistsAtFlatPath()` returns `true` — PERSISTING schreibt nach
-   `_vance/workflows/<draft-name>.yaml` (flach, direkt startbar),
-   nicht in den `_slart`-Sandbox. Ein existierendes Dokument dort
-   wird überschrieben (die Document-Version-Schicht hält Historie).
-3. `wantsExecutionValidation()` returns `false` und das Recipe
-   setzt `planOnly: true` — kein EXECUTING/EXECUTION_VALIDATING.
+1. `isRecipeOutput()` returns `false` — VALIDATING skips the
+   YAML `engine:` field check, justifications resolve and
+   path persistence check; `validateDraftShape` is the only
+   shape validation entry.
+2. `persistsAtFlatPath()` returns `true` — PERSISTING writes to
+   `_vance/workflows/<draft-name>.yaml` (flat, directly startable),
+   not into the `_slart` sandbox. An existing document there
+   is overwritten (the document version layer keeps history).
+3. `wantsExecutionValidation()` returns `false` and the recipe
+   sets `planOnly: true` — no EXECUTING/EXECUTION_VALIDATING.
 
-Validation: `MagratheaArchitect.validateDraftShape` delegiert an
-`MagratheaWorkflowLoader.validateYaml(...)` (derselbe Parser, den
-die Runtime beim Start in `StartRecord` einfriert — prüft
-`start`/`states`, Transition-Targets, Task-Typen) und prüft
-danach, dass jede `agent_task.recipe` über den Projekt-
-`RecipeLoader` auflöst (Analog zu Vogons Worker-Check). Die
-`appendProposingContext` liefert dem Slart-LLM die Projekt-
-Recipe-Liste, damit `agent_task`-Recipes nicht halluziniert
-werden.
+Validation: `MagratheaArchitect.validateDraftShape` delegates to
+`MagratheaWorkflowLoader.validateYaml(...)` (the same parser that
+the runtime freezes into `StartRecord` at start — checks
+`start`/`states`, transition targets, task types) and then checks
+that every `agent_task.recipe` resolves via the project
+`RecipeLoader` (analogous to Vogon's worker check). The
+`appendProposingContext` delivers the project recipe list to the Slart LLM, so that `agent_task` recipes are not hallucinated.
 
-**Tools.** Dasselbe gilt für `tool_task.tool`: der Architect listet dem
-LLM die **Integrations-Tools** des Projekts (die mit `service`, also REST-
-und MCP-Packs) mit Parametern (`*` = Pflicht) und den Schlüsseln des
-`json` im Ergebnis, damit ein späterer State `${state.x.json.key}` lesen
-kann — gelesen aus demselben Dispatcher wie der Endpoint `workflow-tools`
-(`workflows.md` §3.3). Die ~450 eingebauten Tools stehen **nicht** im
-Prompt. Die Prüfregel `magrathea-tool-task-tools-exist` lehnt ein
-`tool_task` ab, dessen Tool-Name es im Projekt nicht gibt, und nennt in der
-Korrektur die nächstliegenden Namen (gleiches Wort); Namen mit `${…}` werden
-nicht geprüft, und kann der Bestand nicht gelesen werden, scheitert der
-Entwurf nicht daran. `VogonArchitect` erbt beides. Details zum
-Workflow-Datenmodell: `specification/workflows.md`.
+**Tools.** The same applies to `tool_task.tool`: the architect lists for the
+LLM the **integration tools** of the project (those with `service`, i.e. REST
+and MCP packs) with parameters (`*` = required) and the keys of the
+`json` in the result, so that a later state can read `${state.x.json.key}` —
+read from the same dispatcher as the endpoint `workflow-tools`
+(`workflows.md` §3.3). The ~450 built-in tools are **not** in the
+prompt. The check rule `magrathea-tool-task-tools-exist` rejects a
+`tool_task` whose tool name does not exist in the project, and names in the
+correction the closest names (same word); names with `${…}` are
+not checked, and if the inventory cannot be read, the
+draft does not fail because of it. `VogonArchitect` inherits both. Details on the
+workflow data model: `specification/workflows.md`.
 
-**BENJY_RECIPE Output-Form** (Outer-Recipe des Benjy-Orchestrierungs-
-Workers — Engine + Params, kein `promptPrefix`):
+**BENJY_RECIPE output form** (outer recipe of the Benjy orchestration
+worker — engine + params, no `promptPrefix`):
 ```yaml
 description: ...
 engine: benjy
 params:
-  doRecipe: <recipe-name>                       # Pflicht — Ford-Doer, ein Spawn pro Item
-  taskTypes: [info, coding, planning, analysis]   # Teilmenge; Default: alle vier
+  doRecipe: <recipe-name>                       # mandatory — Ford doer, one spawn per item
+  taskTypes: [info, coding, planning, analysis]   # subset; default: all four
   features:
-    interpret:  { recipe: <light-llm-profile> }  # Pflicht
-    route:      { recipe: <light-llm-profile> }  # optional — false = mechanische Fallback-Politik
-    check:      { command: "<build/test-cmd>" }  # optional — mechanische Verifikation (Coding-Items)
+    interpret:  { recipe: <light-llm-profile> }  # mandatory
+    route:      { recipe: <light-llm-profile> }  # optional — false = mechanical fallback policy
+    check:      { command: "<build/test-cmd>" }  # optional — mechanical verification (coding items)
     evaluate:   { recipe: <light-llm-profile> }  # optional
     reflect:    { recipe: <light-llm-profile> }  # optional
-    escalation: { recipe: <spawnbares Recipe> }  # optional — stärkerer Worker für hängende Items
-  maxInitialItems: 5                              # Safety-net-Caps, s. benjy-engine.md §4/§6
+    escalation: { recipe: <spawnable recipe> }   # optional — stronger worker for stuck items
+  maxInitialItems: 5                              # safety-net caps, see benjy-engine.md §4/§6
   workTarget: { kind: RUNNER }
 ```
 
-Der Architect erzeugt bewusst **nur das Outer-Recipe**: eine
-Benjy-Konfiguration ist eine Suite (Outer + Doer + 4 Controller-
-Profile), Slart emittiert aber ein Artefakt pro Lauf. Referenzen
-werden validiert (Resolve über den Projekt-`RecipeLoader` + Kind-
-Check); fehlende Sub-Recipes treiben Re-PROPOSE mit Inventar-Hint —
-derselbe offene Punkt wie bei MARVIN_RECIPE (§11, rekursiver Spawn).
-Die gebündelten `benjy-*`-Profile und `benjy-do-*`-Doer decken den
-Common Case; Shape-Validierung delegiert an `BenjyFeatureConfig.
-fromParams` (das Fail-Fast, das die Engine beim ersten Loop-Eintritt
-selbst fährt — kein paralleles Validator-Schema, keine Drift).
+The architect deliberately produces **only the outer recipe**: a
+Benjy configuration is a suite (outer + doer + 4 controller
+profiles), but Slart emits one artifact per run. References
+are validated (resolve via the project `RecipeLoader` + kind
+check); missing sub-recipes drive a re-PROPOSE with an inventory hint —
+the same open point as with MARVIN_RECIPE (§11, recursive spawn).
+The bundled `benjy-*` profiles and `benjy-do-*` doers cover the
+common case; shape validation delegates to `BenjyFeatureConfig.
+fromParams` (the fail-fast that the engine itself runs on first loop entry — no parallel validator schema, no drift).
 
-**Author-only** wie `magrathea-workflow`: das gebündelte
-`benjy-architect`-Recipe setzt `params.planOnly: true` — der Lauf
-endet nach PERSISTING mit DONE, das generierte Recipe wird danach als
-eigener Schritt gespawnt (DONE-Payload trägt den Pfad). Ein Benjy-Lauf
-ist ein langlaufender iterativer Worker mit eigenen Doer-Spawns und
-Controller-Calls; sein Kostenprofil hat in einem Authoring-Lauf
-nichts verloren, und EXECUTION_VALIDATINGs Datei-Pfad-Heuristik
-passt auf ein params-only-Recipe nicht. `wantsExecutionValidation()`
-und `wantsPathPersistenceCheck()` sind defensiv `false`
-(Zaphod-/Magrathea-Präzedenzfall).
+**Author-only** like `magrathea-workflow`: the bundled
+`benjy-architect` recipe sets `params.planOnly: true` — the run
+ends after PERSISTING with DONE, the generated recipe is then spawned as
+a separate step (the DONE payload carries the path). A Benjy run
+is a long-running iterative worker with doer spawns and
+controller calls of its own; its cost profile has no place
+in an authoring run, and EXECUTION_VALIDATING's file path heuristic
+does not fit a params-only recipe. `wantsExecutionValidation()`
+and `wantsPathPersistenceCheck()` are defensively `false`
+(Zaphod/Magrathea precedent).
 
-**Output-Form additiv erweiterbar.** Eine neue
-`SchemaArchitect`-Bean ⇒ neuer Enum-Wert in `OutputSchemaType` ⇒
-neue Output-Form-Sektion hier. `ProposingPhase`,
-`ValidatingPhase` und `PersistingPhase` werden NICHT geändert
-(letztere liest `outputPathSegment`, `outputExtension`,
-`persistsAtFlatPath` + `artefactNoun` vom Architekten).
+**Output form additively extensible.** A new
+`SchemaArchitect` bean ⇒ new enum value in `OutputSchemaType` ⇒
+new output form section here. `ProposingPhase`,
+`ValidatingPhase` and `PersistingPhase` are NOT changed
+(the latter reads `outputPathSegment`, `outputExtension`,
+`persistsAtFlatPath` + `artefactNoun` from the architect).
 
-## 5. Lifecycle und Recovery
+## 5. Lifecycle and recovery
 
 ### Engine.runTurn
 
-Lane-getriggert wie alle Engines. Pseudocode:
+Lane-triggered like all engines. Pseudocode:
 
 ```
 runTurnInner:
@@ -563,14 +559,14 @@ runTurnInner:
   for msg in ctx.drainPending():
     if msg is InboxAnswer:
       handleInboxAnswer(state, msg)
-        // Matcht state.pendingInboxItemId; je nach
-        // pendingInboxKind ruft applyConfirmationAnswer oder
+        // Matches state.pendingInboxItemId; depending on
+        // pendingInboxKind calls applyConfirmationAnswer or
         // applyEscalationAnswer.
 
   advanceOnePhase(state)
   persistState(state)
 
-  // Park check: Inbox-Dialog laufend?
+  // Park check: inbox dialog running?
   if state.pendingInboxItemId != null:
     process.status := BLOCKED
     return
@@ -583,11 +579,11 @@ runTurnInner:
   scheduleTurn
 ```
 
-### Recovery-Mechanik
+### Recovery mechanics
 
 ```
 advanceOnePhase:
-  // 1. Recovery-Konsum FIRST.
+  // 1. Recovery consumption FIRST.
   if state.pendingRecovery != null:
     recoveryCount++
     if recoveryCount > maxRecoveries:
@@ -597,14 +593,14 @@ advanceOnePhase:
       pendingRecovery := null
       return
     state.status := pendingRecovery.toPhase
-    // pendingRecovery bleibt erst mal gesetzt — die Ziel-Phase
-    // liest den hint ab, setzt es zurück nach Acting.
+    // pendingRecovery stays set for now — the target phase
+    // reads the hint, resets it after acting.
 
   // 2. Phase dispatch.
   switch state.status:
     case READY:        → FRAMING
     case FRAMING:      framingPhase.execute() → CONFIRMING
-    case CONFIRMING:   confirmingPhase.execute() → GATHERING (außer parked)
+    case CONFIRMING:   confirmingPhase.execute() → GATHERING (unless parked)
     case GATHERING:    gatheringPhase.execute() → CLASSIFYING
     case CLASSIFYING:  classifyingPhase.execute() → DECOMPOSING
     case DECOMPOSING:  decomposingPhase.execute() → BINDING
@@ -619,299 +615,295 @@ advanceOnePhase:
                        if planOnly: → DONE
                        else:        → EXECUTING
     case EXECUTING:    executeChildIfNeeded() (idempotent spawn);
-                       Process parkt BLOCKED bis ProcessEvent
-                       des Childs via drainPending eintrifft.
-                       Child-DONE     → EXECUTION_VALIDATING
-                       Child-FAILED   → FAILED
+                       process parks BLOCKED until the ProcessEvent
+                       of the child arrives via drainPending.
+                       Child DONE     → EXECUTION_VALIDATING
+                       Child FAILED   → FAILED
     case EXECUTION_VALIDATING:
                        executionValidatingPhase.execute()
-                       + ContentValidatingPhase (wenn User-Criteria)
-                       if pendingRecovery: → PROPOSING (Recovery-Loop)
+                       + ContentValidatingPhase (if user criteria)
+                       if pendingRecovery: → PROPOSING (recovery loop)
                        else: → DONE
     case ESCALATING:   no-op (parked, drainPending wakes us)
 
-  // 3. Safety-net: clear stale recovery if phase didn't.
+  // 3. Safety net: clear stale recovery if phase didn't.
   if pendingRecovery == consumedRecovery:
     pendingRecovery := null
 ```
 
-Re-Entry nach Recovery: die Ziel-Phase (DECOMPOSING bzw. PROPOSING)
-liest `state.pendingRecovery.hint` als ersten Schritt und packt ihn
-in den nächsten LLM-Prompt — dann clears sie pendingRecovery.
-Engine's safety-net clear ist nur für stub/no-op-Phasen relevant.
+Re-entry after recovery: the target phase (DECOMPOSING or PROPOSING)
+reads `state.pendingRecovery.hint` as its first step and puts it
+into the next LLM prompt — then it clears pendingRecovery.
+The engine's safety-net clear is relevant only for stub/no-op phases.
 
-## 6. Engine-Parameter (Steuerung)
+## 6. Engine parameters (control)
 
-Recipe-Author oder Spawn-Caller setzt diese auf `engineParams`:
+The recipe author or spawn caller sets these on `engineParams`:
 
-| Param | Werte | Default | Wirkung |
+| Param | Values | Default | Effect |
 |---|---|---|---|
-| `userDescription` | string | (fallback auf `process.goal`) | Free-text User-Auftrag |
-| `outputSchemaType` | siehe §4 | `vogon-strategy` | Welche Recipe-Form generiert wird |
-| `planOnly` | boolean | `false` | `true` ⇒ Engine stoppt nach PERSISTING mit DONE; `false` ⇒ Engine spawnt das generierte Recipe als Child und validiert dessen Outputs (EXECUTING + EXECUTION_VALIDATING, siehe §2) |
-| `proposingHints` | string | (leer) | Free-text-Append an den PROPOSING-System-Prompt — von Kits/Wrapper-Recipes genutzt, um Recipe-Shape-Konventionen einzuschleusen, ohne die Engine-Prompts zu ändern |
-| `confirmationMode` | `DROP_LOW_CONF` \| `KEEP_ALL` \| `ASK_LOW_CONF` | `DROP_LOW_CONF` | Wie low-conf assumed criteria behandelt werden — siehe §7 |
-| `escalationMode` | `FAIL` \| `ASK_USER` | `FAIL` | Was passiert bei Recovery-Budget-Erschöpfung — siehe §7 |
-| `confirmationThreshold` | double 0..1 | 0.85 | Confidence-Grenze für „high-conf assumed" |
-| `maxSpeculativeRatio` | double 0..1 | 0.30 | Max-Anteil speculativer Subgoals |
-| `maxRecoveries` | int | 5 | Gesamt-Budget für BINDING+VALIDATING-Recoveries |
-| `auditLlmCalls` | boolean | true | LlmCallRecord pro LLM-Call appendieren |
-| `mode` | `CREATE` \| `EDIT` \| `UPDATE` | inferred | Explizite Mode-Wahl. Default-Ableitung: `existingScriptRef` gesetzt → UPDATE; `targetRecipeName` gesetzt → EDIT; sonst CREATE. EDIT ist recipe-only (in-place overwrite in `_user/`); UPDATE schreibt in einen neuen `_slart/<runId>/`-Bucket |
-| `existingScriptRef` | string | (leer) | UPDATE-mode für SCRIPT_JS: Document-Pfad zum existierenden Script. Pflicht bei UPDATE; LOADING_EXISTING liest das Body und stashed es auf `state.existingScriptCode` |
-| `failureReason` | string | (leer) | UPDATE-mode optional: Hactar-`TerminationRationale.failureReason` aus einem prior FAILED-Lauf. Surface im PROPOSING-Prompt als „what went wrong last time"-Kontext. Wird intern auf `state.priorFailureReason` gemapped |
-| `targetRecipeName` | string | (leer) | EDIT-mode: existing recipe to patch in `_vance/recipes/_user/<name>.yaml`. FRAMING-LLM kann auch aus User-Beschreibung extrahieren |
+| `userDescription` | string | (falls back to `process.goal`) | Free-text user order |
+| `outputSchemaType` | see §4 | `vogon-strategy` | Which recipe form is generated |
+| `planOnly` | boolean | `false` | `true` ⇒ the engine stops after PERSISTING with DONE; `false` ⇒ the engine spawns the generated recipe as a child and validates its outputs (EXECUTING + EXECUTION_VALIDATING, see §2) |
+| `proposingHints` | string | (empty) | Free-text append to the PROPOSING system prompt — used by kits/wrapper recipes to smuggle recipe shape conventions in without changing the engine prompts |
+| `confirmationMode` | `DROP_LOW_CONF` \| `KEEP_ALL` \| `ASK_LOW_CONF` | `DROP_LOW_CONF` | How low-conf assumed criteria are treated — see §7 |
+| `escalationMode` | `FAIL` \| `ASK_USER` | `FAIL` | What happens on recovery budget exhaustion — see §7 |
+| `confirmationThreshold` | double 0..1 | 0.85 | Confidence boundary for "high-conf assumed" |
+| `maxSpeculativeRatio` | double 0..1 | 0.30 | Max share of speculative subgoals |
+| `maxRecoveries` | int | 5 | Total budget for BINDING+VALIDATING recoveries |
+| `auditLlmCalls` | boolean | true | Append an LlmCallRecord per LLM call |
+| `mode` | `CREATE` \| `EDIT` \| `UPDATE` | inferred | Explicit mode choice. Default derivation: `existingScriptRef` set → UPDATE; `targetRecipeName` set → EDIT; otherwise CREATE. EDIT is recipe-only (in-place overwrite in `_user/`); UPDATE writes into a new `_slart/<runId>/` bucket |
+| `existingScriptRef` | string | (empty) | UPDATE mode for SCRIPT_JS: document path to the existing script. Mandatory for UPDATE; LOADING_EXISTING reads the body and stashes it on `state.existingScriptCode` |
+| `failureReason` | string | (empty) | UPDATE mode optional: Hactar `TerminationRationale.failureReason` from a prior FAILED run. Surfaced in the PROPOSING prompt as "what went wrong last time" context. Mapped internally to `state.priorFailureReason` |
+| `targetRecipeName` | string | (empty) | EDIT mode: existing recipe to patch in `_vance/recipes/_user/<name>.yaml`. The FRAMING LLM can also extract it from the user description |
 
-Werte sind case-insensitive und tolerant ggü. Dash↔Underscore.
-Unbekannte Werte → Default mit WARN-Log.
+Values are case-insensitive and tolerant of dash↔underscore.
+Unknown values → default with a WARN log.
 
-## 7. Inbox-Dialog (M6.2)
+## 7. Inbox dialog (M6.2)
 
-Zwei Stellen können den Engine auf User-Antwort warten lassen:
+Two places can make the engine wait for a user answer:
 
 ### CONFIRMATION (mode=ASK_LOW_CONF)
 
-**Trigger:** Mind. ein assumed Criterion hat
+**Trigger:** at least one assumed criterion has
 `confidence < confirmationThreshold`.
 
-**Mechanik:**
-1. ConfirmingPhase postet einen `MaximegalonType.APPROVAL` mit:
-   - `title`: "Slartibartfast: N Annahme(n) bestätigen?"
-   - `body`: Liste der low-conf Criteria mit text + confidence
+**Mechanics:**
+1. ConfirmingPhase posts a `MaximegalonType.APPROVAL` with:
+   - `title`: "Slartibartfast: confirm N assumption(s)?"
+   - `body`: list of the low-conf criteria with text + confidence
    - `payload.kind = "slartibartfast.confirmation"`,
      `payload.criteria = [{id, text, origin, confidence, rationaleId}]`
-2. Phase setzt `pendingInboxItemId` + `pendingInboxKind=CONFIRMATION`,
-   gibt zurück ohne `acceptanceCriteria` zu setzen.
-3. Engine sieht pendingInboxItemId, setzt process status `BLOCKED`.
-4. User antwortet via Inbox: `{approved: true|false}`.
-5. Engine.drainPending matcht inboxItemId, ruft
+2. The phase sets `pendingInboxItemId` + `pendingInboxKind=CONFIRMATION`,
+   returns without setting `acceptanceCriteria`.
+3. The engine sees pendingInboxItemId, sets process status `BLOCKED`.
+4. The user answers via inbox: `{approved: true|false}`.
+5. Engine.drainPending matches the inboxItemId, calls
    `applyConfirmationAnswer`:
-   - `approved=true`: jeder low-conf assumed Criterion bekommt
-     `origin → USER_CONFIRMED` (passt anschließend durch).
-   - `approved=false`: kein Update (passive Abbruch — die
-     Originale bleiben low-conf INFERRED_* und werden in der
-     nächsten ConfirmingPhase-Runde gedroppt).
-6. ConfirmingPhase läuft erneut, sieht pendingInboxItemId=null,
-   keine low-conf-mehr (entweder USER_CONFIRMED oder gleich)
-   → normale Partition → status → GATHERING.
+   - `approved=true`: every low-conf assumed criterion gets
+     `origin → USER_CONFIRMED` (passes afterwards).
+   - `approved=false`: no update (passive abort — the
+     originals stay low-conf INFERRED_* and are dropped in the
+     next ConfirmingPhase round).
+6. ConfirmingPhase runs again, sees pendingInboxItemId=null,
+   no low-conf any more (either USER_CONFIRMED or equal)
+   → normal partition → status → GATHERING.
 
 ### ESCALATION (mode=ASK_USER)
 
 **Trigger:** `recoveryCount > maxRecoveries`.
 
-**Mechanik:**
-1. Engine recovery-handler postet `MaximegalonType.APPROVAL` mit:
-   - `title`: "Slartibartfast: Recovery-Budget erschöpft — retry?"
-   - `body`: Letzter Recovery-Reason + Hint
+**Mechanics:**
+1. The engine's recovery handler posts a `MaximegalonType.APPROVAL` with:
+   - `title`: "Slartibartfast: recovery budget exhausted — retry?"
+   - `body`: last recovery reason + hint
    - `payload.kind = "slartibartfast.escalation"`,
      `payload.validationReport`, `payload.recipeDraft`.
-2. Engine setzt `pendingInboxItemId` +
+2. The engine sets `pendingInboxItemId` +
    `pendingInboxKind=ESCALATION`, status `ESCALATING`.
 3. Process status → BLOCKED.
-4. User antwortet `{approved: true|false}`.
+4. The user answers `{approved: true|false}`.
 5. drainPending → `applyEscalationAnswer`:
    - `approved=true`: `recoveryCount=0`, status → PROPOSING
-     (frischer Versuch).
+     (fresh attempt).
    - `approved=false`: status → ESCALATED (terminal close).
 
-### Antwort-Granularität (v1)
+### Answer granularity (v1)
 
-Beide Dialoge sind binär (yes/no für die ganze Batch). Per-
-Criterion-Decisions wären über `MaximegalonType.STRUCTURE_EDIT`
-machbar — wenn Praxis zeigt dass die binäre Antwort zu grob ist.
+Both dialogs are binary (yes/no for the whole batch). Per-
+criterion decisions would be feasible via `MaximegalonType.STRUCTURE_EDIT`
+— if practice shows that the binary answer is too coarse.
 
-## 8. Storage-Konvention für generierte Artefakte
+## 8. Storage convention for generated artifacts
 
-Slartibartfast persistiert Recipes als Documents unter dem
-Standard-Pfad `recipes/<name>.yaml`. Damit generierte Recipes nicht
-mit hand-authored oder kit-installierten Recipes kollidieren, läuft
-jeder Slartibartfast-Spawn in einem eigenen **Run-Bucket**:
+Slartibartfast persists recipes as documents under the
+standard path `recipes/<name>.yaml`. So that generated recipes do not
+collide with hand-authored or kit-installed recipes, every
+Slartibartfast spawn runs in its own **run bucket**:
 
 ```
 recipes/_slart/<runId>/<recipe-name>.yaml
 recipes/_slart/<runId>/audit.json
 ```
 
-| Komponente | Bedeutung |
+| Component | Meaning |
 |---|---|
-| `_slart/` | Namespace-Prefix; matched die Konvention von `_tenant` für System-Projekte |
-| `<runId>` | 8-Hex-Char-Prefix einer UUIDv4, einmal beim Spawn vergeben (`architectState.runId`) |
-| `<recipe-name>` | Name aus `RecipeDraft.name` (LLM-generiert, kebab-case) |
-| `audit.json` | Pretty-printed Jackson-Dump des kompletten ArchitectState — Audit + Reproduzierbarkeit |
+| `_slart/` | Namespace prefix; matches the convention of `_tenant` for system projects |
+| `<runId>` | 8-hex-char prefix of a UUIDv4, assigned once at spawn (`architectState.runId`) |
+| `<recipe-name>` | Name from `RecipeDraft.name` (LLM-generated, kebab-case) |
+| `audit.json` | Pretty-printed Jackson dump of the complete ArchitectState — audit + reproducibility |
 
-Recipe-Schemas (`marvin`/`zaphod`) sind mit `process_spawn(
-recipe="_slart/<runId>/<recipe-name>")` direkt spawnbar —
-`RecipeLoader` liest Subdirs unter `recipes/` transparent.
-VOGON_PLAN und MAGRATHEA_WORKFLOW schreiben stattdessen flach nach
-`_vance/workflows/<name>.yaml` (kein Spawn-Target, sondern ein
-Dokument, das über die Workflow-Cascade bzw. `workflowPath` startet);
-SCRIPT_JS bleibt im `_slart/<runId>/`-Bucket.
+Recipe schemas (`marvin`/`zaphod`) are directly spawnable with `process_spawn(
+recipe="_slart/<runId>/<recipe-name>")` —
+`RecipeLoader` reads subdirs under `recipes/` transparently.
+VOGON_PLAN and MAGRATHEA_WORKFLOW write flat to
+`_vance/workflows/<name>.yaml` instead (no spawn target, but a
+document that starts via the workflow cascade or `workflowPath`);
+SCRIPT_JS stays in the `_slart/<runId>/` bucket.
 
-PERSISTING ist idempotent (find-or-update). Audit-Write-Failure ist
-non-fatal — wenn das Recipe geschrieben ist, gilt der Lauf als
-erfolgreich.
+PERSISTING is idempotent (find-or-update). Audit write failure is
+non-fatal — if the recipe is written, the run counts as
+successful.
 
-**Garantie der Bucket-Trennung.** Solange Slartibartfast
-ausschließlich in `recipes/_slart/<runId>/` schreibt, können sich
-seine Outputs und Kit-installierte Recipes (`recipes/<name>.yaml`
-auf gleicher Ebene) **physikalisch nicht überschreiben**. Diese
-Garantie ist die Basis dafür, dass die zwei Schreibpfade in die
-Projekt-Konfiguration (deterministischer Kit-Import, LLM-getriebener
-Slart-Lauf) heute konfliktfrei nebeneinander existieren. Jede
-spätere Erweiterung, die Slartibartfast erlauben würde, bestehende
-Recipes außerhalb des `_slart/`-Buckets zu patchen (Edit-Modus),
-muss diese Garantie explizit neu verhandeln — sonst überschreibt
-ein `kit update` stillschweigend ein Slart-Patch oder umgekehrt.
+**Guarantee of bucket separation.** As long as Slartibartfast
+writes exclusively into `recipes/_slart/<runId>/`, its outputs and kit-installed recipes (`recipes/<name>.yaml`
+on the same level) **physically cannot overwrite each other**. This
+guarantee is the basis for the two write paths into the
+project configuration (deterministic kit import, LLM-driven
+Slart run) existing side by side without conflict today. Any
+later extension that would allow Slartibartfast to patch existing
+recipes outside the `_slart/` bucket (edit mode)
+must renegotiate this guarantee explicitly — otherwise
+a `kit update` silently overwrites a Slart patch or vice versa.
 
-## 9. DONE-Payload (Vertrag)
+## 9. DONE payload (contract)
 
-Wenn der Lauf DONE erreicht, emittiert die Engine ein ProcessEvent
-mit dem ArchitectState als Payload. Schlüssel-Felder für den
-Caller:
+When the run reaches DONE, the engine emits a ProcessEvent
+with the ArchitectState as payload. Key fields for the
+caller:
 
-| Feld | Inhalt |
+| Field | Content |
 |---|---|
 | `runId` | 8-hex bucket id |
-| `outputSchemaType` | siehe §4 |
+| `outputSchemaType` | see §4 |
 | `persistedRecipePath` | `recipes/_slart/<runId>/<name>.yaml` |
-| `proposedRecipe.name` | Recipe-Name (Resolver-Form: `_slart/<runId>/<name>`) |
+| `proposedRecipe.name` | recipe name (resolver form: `_slart/<runId>/<name>`) |
 | `proposedRecipe.confidence` | 0..1 |
-| `childExecutionProcessId` | (nur bei `planOnly=false`) ID des Child-Execution-Process, der das generierte Recipe ausgeführt hat |
-| `childExecutionOutcome` | (nur bei `planOnly=false`) `DONE` \| `FAILED` \| `STOPPED` des Child-Lauf |
-| `terminationRationale.statedCriteriaSatisfied` | IDs adressierter stated Criteria |
-| `terminationRationale.assumedCriteriaTakenForGranted` | high-conf inferred Annahmen |
-| `terminationRationale.assumedCriteriaUserConfirmed` | per Inbox bestätigt (M6.2) |
-| `terminationRationale.evidenceCoverage` | 1.0 - speculative-ratio |
-| `terminationRationale.iterationCount` | wie viele PhaseIterations |
-| `terminationRationale.recoveryEvents` | wie viele Recoveries durchlaufen |
+| `childExecutionProcessId` | (only with `planOnly=false`) ID of the child execution process that executed the generated recipe |
+| `childExecutionOutcome` | (only with `planOnly=false`) `DONE` \| `FAILED` \| `STOPPED` of the child run |
+| `terminationRationale.statedCriteriaSatisfied` | IDs of addressed stated criteria |
+| `terminationRationale.assumedCriteriaTakenForGranted` | high-conf inferred assumptions |
+| `terminationRationale.assumedCriteriaUserConfirmed` | confirmed via inbox (M6.2) |
+| `terminationRationale.evidenceCoverage` | 1.0 - speculative ratio |
+| `terminationRationale.iterationCount` | how many PhaseIterations |
+| `terminationRationale.recoveryEvents` | how many recoveries were run through |
 | `terminationRationale.finalConfidence` | RecipeDraft.confidence |
 
-Bei `planOnly=true` liest der Caller (typischerweise Arthur) den
-Payload und macht entweder:
-- direkter Spawn: `process_spawn(recipe="_slart/<runId>/<name>")`
-- User-Approval: zeigt Recipe + TerminationRationale im Chat,
-  bittet um Bestätigung, dann Spawn.
+With `planOnly=true` the caller (typically Arthur) reads the
+payload and either:
+- spawns directly: `process_spawn(recipe="_slart/<runId>/<name>")`
+- user approval: shows recipe + TerminationRationale in the chat,
+  asks for confirmation, then spawns.
 
-Bei `planOnly=false` ist das Recipe bereits ausgeführt — der Caller
-zeigt das Ergebnis (`childExecutionOutcome` plus die in
-EXECUTION_VALIDATING geprüften Output-Dokumente) und hat in der
-Regel nichts mehr zu spawnen.
+With `planOnly=false` the recipe has already been executed — the caller
+shows the result (`childExecutionOutcome` plus the output documents checked in
+EXECUTION_VALIDATING) and usually has
+nothing more to spawn.
 
-## 10. Verhältnis zu Trillian
+## 10. Relation to Trillian
 
-Trillian (noch nicht implementiert) wäre **die offene Variante** —
-Goal ohne festen Endpunkt, iterative Skelett-Bildung mit
-Reflection. Wann was?
+Trillian (not yet implemented) would be **the open variant** —
+goal without a fixed endpoint, iterative skeleton building with
+reflection. When which?
 
-| Aspekt | Slartibartfast | Trillian |
+| Aspect | Slartibartfast | Trillian |
 |---|---|---|
-| Eingabe | Beschreibung + Schema-Typ | Goal (free text) |
-| Vorlauf | Phased-Workflow (10 Stages) | Goal-Internalisierung |
-| Output | Persistiertes Recipe-YAML | Live-Run mit Skelett+Detail |
-| Adaptiv | Nein (fertig nach DONE) | Ja (Skelett kann mid-run mutieren) |
-| Latenz | Klein (~30-90s typisch, 6-8 LLM-Calls) | Hoch (Reflection pro Step) |
-| Determinismus | Hoch | Mittel |
-| Wann | Aufgabe in Recipe-Form passt | Echt offene, langlaufende Aufgabe |
+| Input | Description + schema type | Goal (free text) |
+| Preamble | Phased workflow (10 stages) | Goal internalization |
+| Output | Persisted recipe YAML | Live run with skeleton+detail |
+| Adaptive | No (finished after DONE) | Yes (skeleton can mutate mid-run) |
+| Latency | Low (~30-90s typical, 6-8 LLM calls) | High (reflection per step) |
+| Determinism | High | Medium |
+| When | Task fits recipe form | Truly open, long-running task |
 
-Sie schließen sich nicht aus: Trillian könnte für die
-Skelett-Generierung intern Slartibartfast aufrufen, und sonst
-frei generieren.
+They are not mutually exclusive: Trillian could call Slartibartfast internally for
+skeleton generation, and otherwise generate
+freely.
 
-## 11. Open Points
+## 11. Open points
 
-- **Self-Execute greift nur für spawnbare Schemas.** EXECUTING +
-  EXECUTION_VALIDATING (+ ContentValidatingPhase + Recovery-Loop
-  zurück zu PROPOSING, siehe §2 + §5) laufen für Recipe-Schemas
-  (Marvin, Zaphod) und SCRIPT_JS (direkter Hactar-Spawn). VOGON_PLAN
-  und MAGRATHEA_WORKFLOW sind **author-only**: `SchemaArchitect.
-  supportsChildExecution()` ist false, EXECUTION_PLANNING entscheidet
-  ohne LLM-Call SKIP, und der Start des Artefakts ist ein separater
-  Schritt (Vogon-Recipe, `workflow_start`, Scheduler). Vor dem Skip-Fix
-  routete die Decision-LLM eine konkrete Mission in ein EXECUTING, das
-  am Pfad-Shape scheiterte — der Plan war geschrieben, der Lauf FAILED.
-- **Sub-recipe-Generation für MARVIN_RECIPE-Output**: heute
-  prüft `MarvinArchitect.validateDraftShape` per `RecipeLoader`,
-  dass jeder Name in `allowedSubTaskRecipes` /
-  `recipesOnlyViaExpand` ein existierendes Projekt-Recipe ist;
-  fehlende Namen schlagen VALIDATING fehl und treiben Re-PROPOSE
-  mit konkretem Recipe-Inventar-Hint. Was offen bleibt: wenn der
-  LLM eine wirklich neue Sub-Recipe braucht, muss heute der User
-  ein erweitertes Kit einspielen — ein rekursiver
-  Slartibartfast-Spawn pro fehlendem Sub-Recipe könnte das
-  automatisieren.
-  Gilt genauso für **BENJY_RECIPE**: der `BenjyArchitect` erzeugt
-  nur das Outer-Recipe und referenziert Doer + Controller-Profile —
-  fehlende Sub-Recipes sind derselbe offene Punkt, nicht ein neuer.
-- **Per-Criterion-Decisions im Inbox-Dialog** (Erweiterung von M6.2):
-  Statt binär für die Batch — `MaximegalonType.STRUCTURE_EDIT` mit
-  einem Bool pro Criterion. Wartet auf konkretes UX-Feedback.
-- **Cost-Caps** (`maxLlmCallsPerSpawn`): Aktuell unbegrenzt. Mit
-  6-15 Calls pro Lauf (FRAMING + N×CLASSIFYING + DECOMPOSING +
-  PROPOSING + Recoveries) ~$0.005-0.02 pro Run — vertretbar, aber
-  ein Hard-Cap für entgleiste Recovery-Loops wäre sinnvoll.
-- **Constraint-Recursion** (informational): Wenn Slartibartfast
-  selbst per `marvin-recipe`-Output ein Marvin-Recipe spawnt, ist
-  sein eigenes steuerndes Recipe ebenfalls ein Marvin-Recipe. Das
-  ist die Stufe-3-Rekursion aus `instructions/engines.md` §"Level
-  drei". Mechanik unverändert — jede Schicht ist ein normaler Lauf.
-- **Edit-Modus für bestehende Recipes (Zukunft):** „Tausche in
-  Recipe X den Persona-Head Y durch Z" — heute architektonisch
-  ausgeschlossen, weil PERSISTING ausschließlich in
-  `recipes/_slart/<runId>/` schreibt (siehe §8 Garantie). Wenn
-  eingebaut, muss die Bucket-Trennung gegen `kit update` neu
-  verhandelt werden.
-- **UPDATE-Mode für Pläne (VOGON_PLAN / MAGRATHEA_WORKFLOW):**
-  `ArchitectMode.UPDATE` ist v1 bewusst SCRIPT_JS-only (neue Version im
-  `_slart/<runId>/`-Bucket, kein In-place-Overwrite). Für Pläne läuft er
-  mechanisch, aber das Persisting-Ziel wäre flach
-  `_vance/workflows/<llm-name>.yaml` — ein Rename fork still, der
-  gleiche Name **überschreibt** den kanonischen Plan, und ein Plan unter
-  beliebigem Pfad (`workflowPath`) landet am Ende woanders. Bis das
-  geklärt ist (Varianten-Bucket wie bei Scripts oder bewusster
-  Caller-gewählter Zielpfad), gilt für Agenten die Prompt-Regel: eine
-  Plan-Änderung ist ein Slart-CREATE einer neuen Version (Original
-  unangetastet), gestartet über den `recipePath` aus dem DONE-Event.
-  Gehört mit dem Recipe-Edit-Modus oben in eine Design-Runde.
+- **Self-execute applies only to spawnable schemas.** EXECUTING +
+  EXECUTION_VALIDATING (+ ContentValidatingPhase + recovery loop
+  back to PROPOSING, see §2 + §5) run for recipe schemas
+  (Marvin, Zaphod) and SCRIPT_JS (direct Hactar spawn). VOGON_PLAN
+  and MAGRATHEA_WORKFLOW are **author-only**: `SchemaArchitect.
+  supportsChildExecution()` is false, EXECUTION_PLANNING decides
+  SKIP without an LLM call, and starting the artifact is a separate
+  step (Vogon recipe, `workflow_start`, scheduler). Before the skip fix
+  the decision LLM routed a concrete mission into an EXECUTING that
+  failed on the path shape — the plan was written, the run FAILED.
+- **Sub-recipe generation for MARVIN_RECIPE output**: today
+  `MarvinArchitect.validateDraftShape` checks via `RecipeLoader`
+  that every name in `allowedSubTaskRecipes` /
+  `recipesOnlyViaExpand` is an existing project recipe;
+  missing names fail VALIDATING and drive a re-PROPOSE
+  with a concrete recipe inventory hint. What remains open: if the
+  LLM needs a truly new sub-recipe, today the user has to import an extended kit — a recursive
+  Slartibartfast spawn per missing sub-recipe could automate that.
+  Applies equally to **BENJY_RECIPE**: the `BenjyArchitect` produces
+  only the outer recipe and references doer + controller profiles —
+  missing sub-recipes are the same open point, not a new one.
+- **Per-criterion decisions in the inbox dialog** (extension of M6.2):
+  instead of binary for the batch — `MaximegalonType.STRUCTURE_EDIT` with
+  one bool per criterion. Waiting for concrete UX feedback.
+- **Cost caps** (`maxLlmCallsPerSpawn`): currently unbounded. With
+  6-15 calls per run (FRAMING + N×CLASSIFYING + DECOMPOSING +
+  PROPOSING + recoveries) ~$0.005-0.02 per run — acceptable, but
+  a hard cap for derailed recovery loops would be sensible.
+- **Constraint recursion** (informational): if Slartibartfast
+  itself spawns a Marvin recipe via `marvin-recipe` output, its
+  own controlling recipe is also a Marvin recipe. That is the
+  level-three recursion from `instructions/engines.md` §"Level
+  three". Mechanics unchanged — every layer is a normal run.
+- **Edit mode for existing recipes (future):** "In
+  recipe X replace persona head Y with Z" — today architecturally
+  excluded, because PERSISTING writes exclusively into
+  `recipes/_slart/<runId>/` (see §8 guarantee). If
+  built in, the bucket separation must be renegotiated against `kit update`.
+- **UPDATE mode for plans (VOGON_PLAN / MAGRATHEA_WORKFLOW):**
+  `ArchitectMode.UPDATE` is deliberately SCRIPT_JS-only in v1 (new version in the
+  `_slart/<runId>/` bucket, no in-place overwrite). For plans it runs
+  mechanically, but the persisting target would be flat
+  `_vance/workflows/<llm-name>.yaml` — a rename forks silently, the
+  same name **overwrites** the canonical plan, and a plan under an
+  arbitrary path (`workflowPath`) ends up somewhere else. Until that is
+  clarified (variant bucket as with scripts or a deliberate
+  caller-chosen target path), the prompt rule applies for agents: a
+  plan change is a Slart CREATE of a new version (original
+  untouched), started via the `recipePath` from the DONE event.
+  Belongs with the recipe edit mode above in a design round.
 
-## 12. Implementation-Stand
+## 12. Implementation state
 
-**Stand: implementiert (M0–M6).** Alle Phasen real, alle Engine-
-Parameter steuerbar, Inbox-Dialog funktional.
+**State: implemented (M0–M6).** All phases real, all engine
+parameters controllable, inbox dialog functional.
 
-| Milestone | Was | Tests |
+| Milestone | What | Tests |
 |---|---|---|
-| M0 | Daten-Modell (DTOs, Enums) | Roundtrip-Test grün |
-| M1 | Engine-Skelett mit Stub-Phasen | Lifecycle-Test grün |
+| M0 | Data model (DTOs, enums) | Roundtrip test green |
+| M1 | Engine skeleton with stub phases | Lifecycle test green |
 | M2 | FRAMING (real LLM) | + ai-test |
 | M3.1 | CONFIRMING (pure logic) | unit |
 | M3.2 | GATHERING (DocumentService) | unit |
 | M3.3 | CLASSIFYING (real LLM) | unit |
-| M4.1 | DECOMPOSING + BINDING + Recovery | unit |
+| M4.1 | DECOMPOSING + BINDING + recovery | unit |
 | M4.2 | PROPOSING + VALIDATING | unit |
 | M4.3 | PERSISTING + TerminationRationale | unit + ai-test (full pipeline) |
-| M5 | MARVIN_RECIPE Output — production über `MarvinArchitect` (System-Prompt + 4 Shape-Validatoren inkl. `allowedSubTaskRecipes`-Resolve). | unit + ai-test (`SlartibartfastMarvinRecipeLlmTest`) |
+| M5 | MARVIN_RECIPE output — production via `MarvinArchitect` (system prompt + 4 shape validators incl. `allowedSubTaskRecipes` resolve). | unit + ai-test (`SlartibartfastMarvinRecipeLlmTest`) |
 | EX | EXECUTING + EXECUTION_VALIDATING + ContentValidatingPhase | unit + ai-test (FullPipeline) |
-| AR | Schema-Architects-Refactor — `SchemaArchitect`-Interface + `VogonArchitect` / `MarvinArchitect` / `ZaphodArchitect`-Beans; `ProposingPhase` + `ValidatingPhase` schema-agnostisch. Plus ZAPHOD_RECIPE als drittes Output-Schema produktionsreif. | unit (`ZaphodHeadsParserTest`) + ai-test (`ZaphodArchitectRecipeShapeLlmTest`) |
+| AR | Schema architects refactor — `SchemaArchitect` interface + `VogonArchitect` / `MarvinArchitect` / `ZaphodArchitect` beans; `ProposingPhase` + `ValidatingPhase` schema-agnostic. Plus ZAPHOD_RECIPE as the third output schema, production-ready. | unit (`ZaphodHeadsParserTest`) + ai-test (`ZaphodArchitectRecipeShapeLlmTest`) |
 | M6.1 | confirmationMode + escalationMode (DROP/KEEP/FAIL) | unit |
-| M6.2 | ASK_LOW_CONF + ASK_USER (Inbox-Dialog) | (Tests-Lücke; siehe §11) |
-| MW | MAGRATHEA_WORKFLOW Output — author-only `MagratheaArchitect` (`MagratheaWorkflowLoader.validateYaml` + `agent_task.recipe`-Check, `persistsAtFlatPath` nach `_vance/workflows/<name>.yaml`, `planOnly`). SPI um `persistsAtFlatPath()` + `artefactNoun()` erweitert. | unit (`MagratheaArchitectTest`) |
-| BA | BENJY_RECIPE Output — author-only `BenyArchitect` (Shape-Delegation an `BenjyFeatureConfig.fromParams` + Referenz-Resolve/Kind-Check, gebündeltes `benjy-architect`-Wrapper-Recipe mit `planOnly`). Dazu die gebündelten Benjy-Varianten `benjy-research` (Research-Doer), `benjy-batch` (route-aus-Billig-Modus) und `benjy-do-research`. | unit (`BenjyArchitectTest` + erweitertes `BenjyRecipeConsistencyTest`) + ai-test (`BenjyArchitectRecipeShapeLlmTest` — kit-los, Evidence aus dem gebündelten SHAPE-Manual; Recovery-Loop empirisch: VALIDATING-Recovery → Re-PROPOSE → PASS) |
+| M6.2 | ASK_LOW_CONF + ASK_USER (inbox dialog) | (test gap; see §11) |
+| MW | MAGRATHEA_WORKFLOW output — author-only `MagratheaArchitect` (`MagratheaWorkflowLoader.validateYaml` + `agent_task.recipe` check, `persistsAtFlatPath` to `_vance/workflows/<name>.yaml`, `planOnly`). SPI extended by `persistsAtFlatPath()` + `artefactNoun()`. | unit (`MagratheaArchitectTest`) |
+| BA | BENJY_RECIPE output — author-only `BenyArchitect` (shape delegation to `BenjyFeatureConfig.fromParams` + reference resolve/kind check, bundled `benjy-architect` wrapper recipe with `planOnly`). Plus the bundled Benjy variants `benjy-research` (research doer), `benjy-batch` (route-off cheap mode) and `benjy-do-research`. | unit (`BenjyArchitectTest` + extended `BenjyRecipeConsistencyTest`) + ai-test (`BenjyArchitectRecipeShapeLlmTest` — kit-less, evidence from the bundled SHAPE manual; recovery loop empirically: VALIDATING recovery → re-PROPOSE → PASS) |
 
-Voraussetzungen — alle erfüllt:
-- Phase F (Vogon-Inline-strategyPlanYaml; **Historie** — seit dem
-  Vogon/Magrathea-Merge erzeugt VOGON_PLAN eine Plan-YAML, siehe §5)
-- §2.5/§2.6 Vogon-Branch-Actions — interne Decider/JSON-Output-
-  Patterns als Vorlage für die Phase-System-Prompts.
-- Phase M/L/O/Q (Marvin-Constraint-Params) — die Konfigurations-
-  Knöpfe, die Slartibartfast bei MARVIN_RECIPE setzt.
-- Phase N (Marvin-Sequencing) + Phase P (idempotente postActions) —
-  damit ein generiertes Marvin-Recipe end-to-end durchläuft.
+Prerequisites — all met:
+- Phase F (Vogon inline strategyPlanYaml; **history** — since the
+  Vogon/Magrathea merge VOGON_PLAN produces a plan YAML, see §5)
+- §2.5/§2.6 Vogon branch actions — internal decider/JSON output
+  patterns as a template for the phase system prompts.
+- Phase M/L/O/Q (Marvin constraint params) — the configuration
+  knobs that Slartibartfast sets for MARVIN_RECIPE.
+- Phase N (Marvin sequencing) + phase P (idempotent postActions) —
+  so that a generated Marvin recipe runs end-to-end.
 
-**Empirisch verifiziert (M5+M4.3 ai-tests):**
-- VOGON_PLAN-Output mit komplett parser-validem Plan (Historie: zum
-  Zeitpunkt der M5-Verifikation noch als Recipe inkl. inline
-  strategyPlanYaml, 4-6 Phasen; heute Plan-YAML, siehe §5)
-- MARVIN_RECIPE-Output mit engine: marvin, params (autom.
+**Empirically verified (M5+M4.3 ai-tests):**
+- VOGON_PLAN output with a completely parser-valid plan (history: at the
+  time of the M5 verification still as a recipe incl. inline
+  strategyPlanYaml, 4-6 phases; today plan YAML, see §5)
+- MARVIN_RECIPE output with engine: marvin, params (automatically
   defaultExecutionMode + disallowedTaskKinds + allowedExpandDocumentRefPaths
-  passend zu Manuals), strukturiertem promptPrefix
-- Recovery-Loop greift live (VALIDATING #1 → PROPOSING #2 → VALIDATING #2)
-- 0 Halluzinationen bei den getesteten Runs gegen das essay-slart Kit
+  matching manuals), structured promptPrefix
+- Recovery loop takes effect live (VALIDATING #1 → PROPOSING #2 → VALIDATING #2)
+- 0 hallucinations in the tested runs against the essay-slart kit

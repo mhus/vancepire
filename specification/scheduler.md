@@ -1,89 +1,90 @@
 # Vancetope — Scheduler
 
-> Ein **Scheduler** ist eine zeitgesteuerte Trigger-Definition, die einen Think-Process via Recipe spawnt. Scheduler liegen als YAML-Dokumente unter `_vance/scheduler/<name>.yaml` im Document-Layer, werden beim Projekt-Bootstrap geladen und über einen `scheduler_refresh`-Trigger erneut eingelesen. Jeder Lauf läuft in einer dedizierten System-Session des Schedulers, mit konfigurierter `runAs`-Identität.
+> A **scheduler** is a time-controlled trigger definition that spawns a think process via recipe. Schedulers lie as YAML documents under `_vance/scheduler/<name>.yaml` in the document layer, are loaded at project bootstrap and re-read via a `scheduler_refresh` trigger. Every run runs in a dedicated system session of the scheduler, with a configured `runAs` identity.
 >
-> Der einzige Trigger-Pfad ist `processCreate(recipe, params, initialMessage)`. Determinismus vs. LLM-Steuerung entscheidet das Recipe — Scheduler kennt diesen Unterschied nicht.
+> The only trigger path is `processCreate(recipe, params, initialMessage)`. Determinism vs. LLM control is decided by the recipe — the scheduler does not know this difference.
 >
-> Lifecycle-Ereignisse landen im **Aktivitäts-Feed** ([Megadodo](megadodo-system.md)) und als lesbares Protokoll pro Lauf unter `_vance/logs/scheduler/`. Es gibt kein separates `SchedulerStateDocument`.
+> Lifecycle events land in the **activity feed** ([Megadodo](megadodo-system.md)) and as a readable log per run under `_vance/logs/scheduler/`. There is no separate `SchedulerStateDocument`.
 >
-> Siehe auch: [recipes](recipes.md) | [execution-modes-trigger](execution-modes-trigger.md) | [session-lifecycle](session-lifecycle.md) | [user-interaction](user-interaction.md) | [architecture-scopes-clients](architecture-scopes-clients.md)
+> See also: [recipes](recipes.md) | [execution-modes-trigger](execution-modes-trigger.md) | [session-lifecycle](session-lifecycle.md) | [user-interaction](user-interaction.md) | [architecture-scopes-clients](architecture-scopes-clients.md)
 
 ---
 
-## 1. Begriffe
+## 1. Terms
 
-| Begriff | Was es ist |
+| Term | What it is |
 |---|---|
-| **Scheduler-Doc** | YAML-Document unter `_vance/scheduler/<name>.yaml` im Projekt. Dateiname (ohne `.yaml`) ist der Scheduler-Name. |
-| **Scheduler-Run** | Ein einzelnes Feuern: erzeugt (oder reused) die System-Session und spawnt einen Process via Recipe. |
-| **System-Session** | Pro Scheduler eine dedizierte Session, Flag `system=true`. Sammelt die Lauf-Historie und ist Owner aller von diesem Scheduler erzeugten Processes. |
-| **Aktivitäts-Feed** | [Megadodo](megadodo-system.md) — eine `START`- und eine `END`-Zeile pro Lauf, geklammert über `traceId`. Quelle für „wann lief das letzte Mal" und für die Lauf-Historie in der UI. |
-| **Run-Log** | Das lesbare Protokoll eines einzelnen Laufs unter `_vance/logs/scheduler/<name>/…` (§9). Der Feed verlinkt es. |
-| **Source** | Auslöser-Identifier `ursascheduler:<name>`, wie er auf `ThinkProcessDocument.triggerOrigin.source` steht. |
+| **Scheduler doc** | YAML document under `_vance/scheduler/<name>.yaml` in the project. The file name (without `.yaml`) is the scheduler name. |
+| **Scheduler run** | A single firing: creates (or reuses) the system session and spawns a process via recipe. |
+| **System session** | One dedicated session per scheduler, flag `system=true`. Collects the run history and is owner of all processes created by this scheduler. |
+| **Activity feed** | [Megadodo](megadodo-system.md) — one `START` and one `END` row per run, bracketed via `traceId`. Source for "when did it last run" and for the run history in the UI. |
+| **Run log** | The readable log of a single run under `_vance/logs/scheduler/<name>/…` (§9). The feed links to it. |
+| **Source** | Trigger identifier `ursascheduler:<name>`, as it stands on `ThinkProcessDocument.triggerOrigin.source`. |
 
-**Engine ↔ Recipe ↔ Scheduler:** Engines sind Code. Recipes sind benannte Process-Konfigurationen. Scheduler ist nur ein zeitlicher Auslöser für ein Recipe. Ein Scheduler liefert keine eigene Logik — er reicht nur Parameter weiter.
+**Engine ↔ recipe ↔ scheduler:** engines are code. Recipes are named process configurations. The scheduler is only a timed trigger for a recipe. A scheduler delivers no logic of its own — it only passes on parameters.
 
 ---
 
-## 2. Scheduler-YAML-Schema
+## 2. Scheduler YAML schema
 
 ```yaml
 # _vance/scheduler/morning-briefing.yaml
 
-description: "Spawnt jeden Morgen einen Briefing-Process mit dem analyze-Recipe."
+description: "Spawns a briefing process with the analyze recipe every morning."
 
-# --- Zeitplan ---
-# Genau eines von beiden muss gesetzt sein:
-cron: "0 0 8 * * MON-FRI"          # wiederkehrend, Quartz-Cron (mit Sekunden-Feld)
-# at: "2026-05-14T08:00:00"        # ODER: einmaliger Lauf zu konkretem Zeitpunkt (§13)
-timezone: "Europe/Berlin"          # IANA-TZ-ID, optional. Fehlt sie, füllt scheduler_set beim Anlegen die Display-Timezone des Users ein (§10c)
-enabled: true                      # default true — false hält den Scheduler an, ohne ihn zu löschen
+# --- Schedule ---
+# Exactly one of the two must be set:
+cron: "0 0 8 * * MON-FRI"          # recurring, Quartz cron (with seconds field)
+# at: "2026-05-14T08:00:00"        # OR: one-time run at a concrete time (§13)
+timezone: "Europe/Berlin"          # IANA TZ id, optional. If missing, scheduler_set fills in the user's display timezone on creation (§10c)
+enabled: true                      # default true — false stops the scheduler without deleting it
 
-# --- Trigger-Ziel (genau eines von beiden) ---
-recipe: "analyze"                  # Recipe-Name (Cascade-Lookup wie überall) — spawnt einen ThinkProcess
-# workflow: "daily-audit"          # ODER: Workflow-Name — spawnt einen Magrathea-Workflow-Run (siehe [workflows](workflows.md))
-params:                            # optional — bei recipe-Trigger: mit Recipe-Defaults gemerged.
-  model: "default:fast"            # Bei workflow-Trigger: direkt an workflow.parameters durchgereicht.
+# --- Trigger target (exactly one of the two) ---
+recipe: "analyze"                  # recipe name (cascade lookup as everywhere) — spawns a ThinkProcess
+# workflow: "daily-audit"          # OR: workflow name — spawns a Magrathea workflow run (see [workflows](workflows.md))
+params:                            # optional — for recipe trigger: merged with recipe defaults.
+  model: "default:fast"            # For workflow trigger: passed directly to workflow.parameters.
   validation: false
-initialMessage: |                  # optional — erste User-Nachricht an den Process.
-  Erstelle das Daily-Briefing mit dem Stand von 07:55 Uhr.
-                                   # Nur für recipe-Trigger relevant; bei workflow-Trigger ignoriert.
+initialMessage: |                  # optional — first user message to the process.
+  Create the daily briefing with the status as of 07:55.
+                                   # Relevant only for recipe trigger; ignored for workflow trigger.
 
-# --- Identität ---
-runAs: "wile"                      # User-Name. Default: `createdBy` des Scheduler-Docs.
-                                   # Inbox-Items und Notifications gehen an diesen User.
+# --- Identity ---
+runAs: "wile"                      # user name. Default: `createdBy` of the scheduler doc.
+                                   # Inbox items and notifications go to this user.
 
-# --- Overlap-Policy ---
+# --- Overlap policy ---
 overlap: skip                      # skip | queue | cancelPrevious — default skip
-                                   # - skip:           neuer Run wird verworfen, wenn vorheriger noch läuft
-                                   # - queue:          neuer Run wird angehängt, läuft nach Abschluss
-                                   # - cancelPrevious: vorheriger Process wird gestoppt, neuer startet
+                                   # - skip:           new run is discarded if the previous one is still running
+                                   # - queue:          new run is appended, runs after completion
+                                   # - cancelPrevious: previous process is stopped, new one starts
 
-# --- Frei für Discovery ---
+# --- Free for discovery ---
 tags: [daily, briefing]
 ```
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| `description` | `String` | ja | Eine Zeile — gerendert im Web-Editor und in `scheduler_list` |
-| `cron` | `String` | s. u. | Quartz-Cron-Expression (Spring `CronExpression`-Format, **mit** Sekunden-Feld). Mutually exclusive mit `at` |
-| `at` | `String` (ISO-8601 datetime) | s. u. | Einmaliger Lauf zu konkretem Zeitpunkt (§13). Mutually exclusive mit `cron` |
-| `timezone` | `String` | nein | IANA-TZ. Fehlt sie im YAML, schreibt `scheduler_set` die Display-Timezone des Users (`display.timezone`, Cascade User → Tenant → `UTC`) beim Anlegen hinein (§10c). Nur wenn nirgends eine Zone gesetzt ist, bleibt es beim `UTC`-Fallback der Ausführung. |
-| `enabled` | `boolean` | default `true` | Pausieren ohne Löschen |
-| `recipe` | `String` | ja | Recipe-Name, aufgelöst über die normale Cascade (Project → `_tenant` → Resource) |
-| `params` | `Map<String,Object>` | nein | Override für Recipe-Defaults — selbe Semantik wie `process_spawn` |
-| `initialMessage` | `String` | nein | Erste User-Nachricht. Ohne diese läuft der Process gemäß Recipe-Default (Engine-abhängig) |
-| `runAs` | `String` | nein | User-Name. Default: `createdBy` des Scheduler-Docs |
+| `description` | `String` | yes | One line — rendered in the web editor and in `scheduler_list` |
+| `cron` | `String` | see below | Quartz cron expression (Spring `CronExpression` format, **with** seconds field). Mutually exclusive with `at` |
+| `at` | `String` (ISO-8601 datetime) | see below | One-time run at a concrete time (§13). Mutually exclusive with `cron` |
+| `timezone` | `String` | no | IANA TZ. If missing in the YAML, `scheduler_set` writes the user's display timezone (`display.timezone`, cascade user → tenant → `UTC`) into it on creation (§10c). Only if no zone is set anywhere does the `UTC` fallback of the execution remain. |
+| `enabled` | `boolean` | default `true` | Pause without deleting |
+| `recipe` | `String` | yes | Recipe name, resolved via the normal cascade (project → `_tenant` → resource) |
+| `params` | `Map<String,Object>` | no | Override for recipe defaults — the same semantics as `process_spawn` |
+| `initialMessage` | `String` | no | First user message. Without it the process runs according to the recipe default (engine-dependent) |
+| `runAs` | `String` | no | User name. Default: `createdBy` of the scheduler doc |
 | `overlap` | `enum` | default `skip` | `skip` \| `queue` \| `cancelPrevious` |
-| `lockMode` | `enum` | default `full` | `full` \| `protected` \| `hidden` — wie weit der LLM auf diesen Scheduler zugreifen darf, siehe §11a |
-| `tags` | `List<String>` | nein | Frei für Discovery |
+| `lockMode` | `enum` | default `full` | `full` \| `protected` \| `hidden` — how far the LLM may access this scheduler, see §10b |
+| `tags` | `List<String>` | no | Free for discovery |
 
-**Pflichtfelder:** `description`, `recipe` und genau eines von `cron` / `at`. Sind beide gesetzt oder fehlen beide, scheitert der Load.
+**Mandatory fields:** `description`, `recipe` and exactly one of `cron` / `at`. If both are set or both are missing, the load fails.
 
-**Es gibt keine eigene Mongo-Collection für Scheduler.** Persistenz, Audit, Soft-Delete kommen vom Document-Layer.
-## 2a. Dokument-Kind `vance-scheduler`
+**There is no Mongo collection of its own for schedulers.** Persistence, audit, soft delete come from the document layer.
 
-Ein Scheduler-Doc trägt den Document-Kind **`vance-scheduler`** — zweites Mitglied der `vance-*`-Kind-Familie nach `vance-workflow` ([workflows](workflows.md) §2.5), die Vance-eigene Konfigurationsdokumente typisiert. Gesetzt wird er wie bei jedem YAML-Dokument über den reservierten `$meta`-Block am Dateianfang; der Scheduler-Parser ignoriert `$meta`:
+## 2a. Document kind `vance-scheduler`
+
+A scheduler doc carries the document kind **`vance-scheduler`** — the second member of the `vance-*` kind family after `vance-workflow` ([workflows](workflows.md) §2.5), which types Vance's own configuration documents. It is set as with every YAML document via the reserved `$meta` block at the start of the file; the scheduler parser ignores `$meta`:
 
 ```yaml
 $meta:
@@ -93,183 +94,184 @@ cron: "…"
 recipe: "…"
 ```
 
-**Gesetzt wird der Kind vom System, nicht vom Autor.** Beide Schreibpfade stanzen ihn vor dem Persistieren: `UrsaSchedulerToolSupport.upsert` (Tool `scheduler_set`) und der REST-Controller (`PUT …/scheduler/{name}`) rufen `UrsaSchedulerLoader.ensureKindMeta(yaml)` — ein typisierter SnakeYAML-Roundtrip, der ein vorhandenes `$meta` erhält und nur `kind` ergänzt. Legacy-Docs ohne Kind werden beim nächsten Überschreiben nachgezogen; bestehende Docs ohne Kind funktionieren unverändert weiter, nur eben untypisiert.
-Der dritte Schreibpfad ist `doc_write` ohne `kind`: er stanzt nichts, sondern fällt auf die Ortserkennung — `UrsaSchedulerKindHandler.detectsPath` beansprucht genau die Pfade, die der Lader liest (`<prefix><name>.yaml`), sodass ein ungetypter Write als `vance-scheduler` landet und die Validierung läuft, statt als `text` untypisiert zu bleiben.
+**The kind is set by the system, not by the author.** Both write paths stamp it before persisting: `UrsaSchedulerToolSupport.upsert` (tool `scheduler_set`) and the REST controller (`PUT …/scheduler/{name}`) call `UrsaSchedulerLoader.ensureKindMeta(yaml)` — a typed SnakeYAML roundtrip that preserves an existing `$meta` and only adds `kind`. Legacy docs without a kind are brought up to date on the next overwrite; existing docs without a kind continue to work unchanged, just untyped.
+The third write path is `doc_write` without `kind`: it stamps nothing, but falls back to location detection — `UrsaSchedulerKindHandler.detectsPath` claims exactly the paths that the loader reads (`<prefix><name>.yaml`), so that an untyped write lands as `vance-scheduler` and validation runs, instead of staying untyped as `text`.
 
-**Kind ≠ Ort.** Ein Dokument mit `kind: vance-scheduler` ist überall im Projekt eine Scheduler-Definition — als Entwurf, Vorlage, archivierte Kopie — und wird überall gleich validiert. **Aktiv** (registriert und feuernd) ist es nur unter `_vance/scheduler/<name>.yaml`. Damit gilt dieselbe Trennung wie bei Workflows: der Typ ist nicht der Pfad.
-Nicht umgekehrt: ein *untypisierter* Write wird durchaus vom Ort her typisiert (vorheriger Absatz) — die Unabhängigkeit heißt, dass der Typ dem Dokument folgt, nicht dass der Ort irrelevant wäre.
+**Kind ≠ location.** A document with `kind: vance-scheduler` is a scheduler definition anywhere in the project — as a draft, template, archived copy — and is validated the same everywhere. It is **active** (registered and firing) only under `_vance/scheduler/<name>.yaml`. Thereby the same separation applies as with workflows: the type is not the path.
+Not the other way round: an *untyped* write is indeed typed from the location (previous paragraph) — independence means that the type follows the document, not that the location were irrelevant.
 
-**Validierung:** `UrsaSchedulerKindHandler` (vance-shared) delegiert an den kanonischen Parser (`UrsaSchedulerLoader.parseValidated`, statisch — auch ohne Scheduler-Betrieb checkbar). Ein Finding dort heißt exakt das, was Bootstrap oder `scheduler_set` ablehnen würde: fehlender/ambivalenter Trigger, ungültiger Cron, fehlendes Trigger-Ziel.
+**Validation:** `UrsaSchedulerKindHandler` (vance-shared) delegates to the canonical parser (`UrsaSchedulerLoader.parseValidated`, static — checkable even without scheduler operation). A finding there means exactly what bootstrap or `scheduler_set` would reject: missing/ambiguous trigger, invalid cron, missing trigger target.
 
-**Web-UI:** der Kind ist der Dispatch-Punkt für die Scheduler-Form-Ansicht (`SchedulerFormView`, registriert in `builtInKinds.ts`): stündlich/täglich/wöchentlich/monatlich/einmalig als Formular, nicht ausdrückbare Cron-Ausdrücke als freie Text-Eingabe. Der View speichert über den normalen Dokument-Pfad (reservierter Prefix → Project-ADMIN). Siehe auch den Document-Template-Eintrag `scheduler` (document-templates), der neue Scheduler-Docs mit `$meta`, Cadence-Form und Recipe-Prompt anlegt.
+**Web UI:** the kind is the dispatch point for the scheduler form view (`SchedulerFormView`, registered in `builtInKinds.ts`): hourly/daily/weekly/monthly/one-time as a form, cron expressions that cannot be expressed as free text input. The view saves via the normal document path (reserved prefix → project ADMIN). See also the document template entry `scheduler` (document-templates), which creates new scheduler docs with `$meta`, cadence form and recipe prompt.
+
 ---
 
-## 3. Cascade — wie Scheduler aufgelöst werden
+## 3. Cascade — how schedulers are resolved
 
-Anders als Recipes leben Scheduler **nicht** im klassischen `project → _tenant → resource`-Override-Modell. Resource-Default-Scheduler ergeben keinen Sinn — Scheduler sind per Definition projektspezifisch (oder tenantweit administrativ).
+Unlike recipes, schedulers do **not** live in the classic `project → _tenant → resource` override model. Resource default schedulers make no sense — schedulers are by definition project-specific (or tenant-wide administrative).
 
-Lookup für ein konkretes Projekt liefert die Vereinigung aus:
+The lookup for a concrete project delivers the union of:
 
 ```
 load(tenantId, projectId) → List<ScheduledTrigger> :=
   documentService.listByPrefixCascade(tenantId, projectId, "_vance/scheduler/")
     1. Project:  <project>/_vance/scheduler/*.yaml   → source = PROJECT
-    2. _tenant:   _vance/scheduler/*.yaml             → source = TENANT (gilt für alle Projekte des Tenants)
+    2. _tenant:   _vance/scheduler/*.yaml             → source = TENANT (applies to all projects of the tenant)
 ```
 
-**Merge per Name:** Project-Override ersetzt Tenant-Scheduler gleichen Namens vollständig (keine Feld-Merge). Tenant-Scheduler ohne gleichnamigen Project-Override sind in allen Projekten des Tenants aktiv.
+**Merge by name:** a project override replaces a tenant scheduler of the same name completely (no field merge). Tenant schedulers without a same-named project override are active in all projects of the tenant.
 
-> **Ein `_tenant`-Scheduler weckt keine schlafenden Projekte.** Er feuert in jedem Projekt, das **gerade läuft** — und in keinem anderen. Der Grund steht in cluster-project-management.md §2.1: ob ein Projekt auf einem Pod gehalten wird, wird aus seinen **eigenen** Dokumenten abgeleitet, ohne dem Cascade zu folgen. Täte sie das, würde ein einzelnes Dokument in `_tenant` sämtliche Projekte des Mandanten dauerhaft an Pods binden. Wer eine Scheduler-YAML nach `_tenant` schreibt, bekommt deshalb eine WARN-Zeile mit genau diesem Hinweis. Ein Cron, der laufen muss, ob jemand hinschaut oder nicht, gehört in das Projekt, in dem er laufen soll — oder das Projekt wird mit `lifecycleType=PERMANENT` angeheftet.
+> **A `_tenant` scheduler does not wake sleeping projects.** It fires in every project that is **currently running** — and in no other. The reason is in cluster-project-management.md §2.1: whether a project is held on a pod is derived from its **own** documents, without following the cascade. If it did, a single document in `_tenant` would permanently bind all projects of the tenant to pods. Whoever writes a scheduler YAML to `_tenant` therefore gets a WARN line with exactly this hint. A cron that must run whether anyone is looking or not belongs in the project in which it is to run — or the project is pinned with `lifecycleType=PERMANENT`.
 
-**Hot-Reload:** Project- und `_tenant`-Scheduler werden nicht bei jedem Lookup neu geparst (das wäre ein Bootstrap pro Tick). Stattdessen:
+**Hot reload:** project and `_tenant` schedulers are not re-parsed on every lookup (that would be a bootstrap per tick). Instead:
 
-- **Beim Projekt-Bootstrap:** `UrsaSchedulerService` liest alle Scheduler-Docs des Projekts und registriert sie beim Spring `TaskScheduler`.
-- **Refresh-Trigger:** Tool `scheduler_refresh` und WebUI-Button verwerfen die aktuelle Registrierung und lesen neu. Tenant-weite Refresh-Trigger laufen über alle aktiven Projekte des Tenants.
-- **Brain-Restart:** deckt der Bootstrap-Pfad ab — aber nur, weil das Projekt danach überhaupt wieder hochgezogen wird. Das ist die Aufgabe von `ownerRequired` (cluster-project-management.md §2.1): die **Existenz** der Scheduler-YAML ist, was das Projekt nach einem Neustart zurück auf einen Pod holt, ohne dass ein Mensch es öffnet. Bis 2026-08-22 stimmte dieser Satz nicht — es gab keinen Pfad, der ein Projekt von selbst zurückholte, und Scheduler hörten nach jedem Restart still auf zu feuern.
-- **Verpasste Cron-Termine werden nicht nachgeholt.** Nur One-Shots (`at:`) holen nach (§10a). Ein Cron, dessen Zeitpunkt in einer Downtime lag, ist verpasst und wird nirgends vermerkt.
+- **At project bootstrap:** `UrsaSchedulerService` reads all scheduler docs of the project and registers them with the Spring `TaskScheduler`.
+- **Refresh trigger:** tool `scheduler_refresh` and web UI button discard the current registration and re-read. Tenant-wide refresh triggers run over all active projects of the tenant.
+- **Brain restart:** covered by the bootstrap path — but only because the project is brought up again afterwards at all. That is the job of `ownerRequired` (cluster-project-management.md §2.1): the **existence** of the scheduler YAML is what brings the project back onto a pod after a restart, without a human opening it. Until 2026-08-22 this sentence was not true — there was no path that brought a project back by itself, and schedulers silently stopped firing after every restart.
+- **Missed cron dates are not caught up.** Only one-shots (`at:`) catch up (§10a). A cron whose time lay in a downtime is missed and noted nowhere.
 
 ---
 
-## 4. Trigger-Pfad — was bei einem Tick passiert
+## 4. Trigger path — what happens on a tick
 
-**Der Tick läuft nicht auf dem Thread, der tickt.** Der Spring `TaskScheduler` löst nur den Zeitpunkt aus; der Tick-Thread stempelt den Zeitpunkt und reiht den Lauf in den `UrsaFireExecutor` ein, dann ist er wieder frei. Grund: Ein Lauf ist nicht kurz. Single-Shot-Engines (`jeltz`) erledigen ihren gesamten LLM-Aufruf inklusive Wiederholungen schon in `start()`; liefen sie auf dem Scheduler-Thread, hielten ein paar hängende Läufe den ganzen Pool und alle anderen `@Scheduled`-Aufgaben stünden dahinter.
+**The tick does not run on the thread that ticks.** The Spring `TaskScheduler` only triggers the point in time; the tick thread stamps the time and queues the run into the `UrsaFireExecutor`, then it is free again. Reason: a run is not short. Single-shot engines (`jeltz`) do their whole LLM call including retries already in `start()`; if they ran on the scheduler thread, a few hanging runs would hold the whole pool and all other `@Scheduled` tasks would stand behind it.
 
-- **Begrenzt auf beiden Achsen:** `vance.scheduler.fire.pool-size` (Default 128) = gleichzeitig laufende Läufe, `vance.scheduler.fire.queue-capacity` (Default 20 000) = wartende Läufe.
-- **Voll heißt verwerfen, nicht auf dem Tick-Thread laufen.** Der Lauf wird als `rejected` gezählt (`vance.ursascheduler.fire`, Outcome `rejected`) und mit ERROR geloggt; ein manueller Fire (`fireNow`) schlägt mit `IllegalStateException` fehl. Das ist dasselbe Ergebnis, das das System bei Überlast ohnehin hinnimmt (verpasste Cron-Termine werden nicht nachgeholt, §3), nur sichtbar.
-- **Der Slot des Cross-Pod-Claims stammt vom Tick, nicht vom Lauf.** Der Claim ist pro Sekunden-Slot; ein Lauf, der in der Warteschlange stand, muss den Slot seines Ticks beanspruchen, sonst claimen zwei Pods mit unterschiedlicher Wartezeit verschiedene Slots und feuern beide.
-- **Metriken** (ohne Tenant-/Projekt-Tags): `vance.ursascheduler.fire.queue`, `vance.ursascheduler.fire.active`, `vance.ursascheduler.fire.rejected`.
+- **Bounded on both axes:** `vance.scheduler.fire.pool-size` (default 128) = concurrently running runs, `vance.scheduler.fire.queue-capacity` (default 20,000) = waiting runs.
+- **Full means discard, not run on the tick thread.** The run is counted as `rejected` (`vance.ursascheduler.fire`, outcome `rejected`) and logged at ERROR; a manual fire (`fireNow`) fails with `IllegalStateException`. That is the same result the system accepts under overload anyway (missed cron dates are not caught up, §3), only visible.
+- **The slot of the cross-pod claim comes from the tick, not from the run.** The claim is per second slot; a run that stood in the queue must claim the slot of its tick, otherwise two pods with different waiting times claim different slots and both fire.
+- **Metrics** (without tenant/project tags): `vance.ursascheduler.fire.queue`, `vance.ursascheduler.fire.active`, `vance.ursascheduler.fire.rejected`.
 
-Zwei Spawn-Varianten, die anhand des Trigger-Ziel-Felds (`recipe:` oder `workflow:`) verzweigen.
+Two spawn variants that branch on the trigger target field (`recipe:` or `workflow:`).
 
-### 4.1 Recipe-Trigger (Default)
+### 4.1 Recipe trigger (default)
 
 ```
 1. Tick → SchedulerExecutor.fire(tenantId, projectId, name)
-2. Overlap-Check (siehe §5)
-3. System-Session der Form `_ursascheduler_<name>` resolven (oder neu erzeugen, §6)
+2. Overlap check (see §5)
+3. Resolve the system session of the form `_ursascheduler_<name>` (or create anew, §6)
 4. RecipeResolver.applyDefaulting(recipeName, null, params)
 5. processCreate(session=systemSession, recipe=resolved, initialMessage=...)
-   Owner-User der gespawnten Process = `runAs`-User
-6. Event-Log: scheduler:<name> TRIGGERED + STARTED (§7)
-7. Process läuft im Lane des Schedulers (Lane-Key = systemSession-ID)
-8. Engine-Lifecycle terminiert (done | stopped | failed)
-   → ProcessLifecycleListener emittiert COMPLETED | FAILED ins Event-Log
-9. Fehler oder User-Asks landen via Inbox-Service beim `runAs`-User
+   Owner user of the spawned process = `runAs` user
+6. Event log: scheduler:<name> TRIGGERED + STARTED (§7)
+7. The process runs in the scheduler's lane (lane key = systemSession id)
+8. Engine lifecycle terminates (done | stopped | failed)
+   → ProcessLifecycleListener emits COMPLETED | FAILED into the event log
+9. Errors or user asks land via inbox service with the `runAs` user
 ```
 
-Es gibt **keinen** Sonderpfad „Scheduler ist ein Tool" oder „Scheduler ruft Engine direkt". Der Scheduler ist Client wie jeder andere System-Client (vgl. [execution-modes-trigger §2](execution-modes-trigger.md)) — er bringt keine Tools mit, lebt nur kurz, schließt seine Session nicht (siehe §6).
+There is **no** special path "scheduler is a tool" or "scheduler calls the engine directly". The scheduler is a client like any other system client (cf. [execution-modes-trigger §2](execution-modes-trigger.md)) — it brings no tools, lives only briefly, does not close its session (see §6).
 
-### 4.2 Workflow-Trigger
+### 4.2 Workflow trigger
 
 ```
 1. Tick → SchedulerExecutor.fire(tenantId, projectId, name)
-2. Overlap-Check (siehe §5)
+2. Overlap check (see §5)
 3. MagratheaWorkflowService.start(tenantId, projectId, workflowName, params, runAs)
-   → 8-Hex workflowRunId, frozen YAML im StartRecord
-4. Event-Log: scheduler:<name> TRIGGERED + STARTED mit `workflowRunId` im payload (§7)
-5. Workflow-Run läuft eigenständig — TaskClaimer/ProjectLane/Listeners übernehmen
-6. Bei One-Shot (`at:`): Source-Document wird sofort getrasht (analog Recipe-Path)
+   → 8-hex workflowRunId, frozen YAML in the StartRecord
+4. Event log: scheduler:<name> TRIGGERED + STARTED with `workflowRunId` in the payload (§7)
+5. The workflow run runs independently — TaskClaimer/ProjectLane/listeners take over
+6. For one-shot (`at:`): source document is trashed immediately (analogous to the recipe path)
 ```
 
-Workflow-Runs haben **keine** dedizierte Scheduler-System-Session — Workflows leben außerhalb des Session-Konzepts. `agent_task`s innerhalb des Workflows erzeugen sich ihre eigenen `_magrathea_<runId>`-Sessions bei Bedarf. Wenn `vance.services.magrathea=false` ist (Magrathea nicht aktiv), wird der Trigger via Event-Log `FAILED` markiert. Siehe [workflows](workflows.md) §8.4 für die geplanten Workflow-Trigger-Pfade insgesamt.
+Workflow runs have **no** dedicated scheduler system session — workflows live outside the session concept. `agent_task`s within the workflow create their own `_magrathea_<runId>` sessions as needed. If `vance.services.magrathea=false` (Magrathea not active), the trigger is marked `FAILED` via the event log. See [workflows](workflows.md) §8.4 for the planned workflow trigger paths as a whole.
 
 ---
 
-## 5. Overlap-Policy
+## 5. Overlap policy
 
-Pro Scheduler-Doc konfigurierbar; default `skip`.
+Configurable per scheduler doc; default `skip`.
 
-| Policy | Verhalten beim Tick, wenn der letzte Run noch läuft |
+| Policy | Behavior on the tick if the last run is still running |
 |---|---|
-| `skip` | Tick wird verworfen. Event-Log: `SKIPPED` mit `reason: "overlap"`. |
-| `queue` | Tick wird in der internen Queue gehalten. Beim `COMPLETED`/`FAILED` des laufenden Runs feuert der nächste Tick aus der Queue. Mehrere Queue-Einträge werden zu **einem** zusammengefasst (max. 1 wartender Run pro Scheduler). |
-| `cancelPrevious` | Laufender Process wird via `processStop(reason="scheduler-overlap")` terminiert; danach startet der neue Run. |
+| `skip` | The tick is discarded. Event log: `SKIPPED` with `reason: "overlap"`. |
+| `queue` | The tick is held in the internal queue. On `COMPLETED`/`FAILED` of the running run the next tick fires from the queue. Several queue entries are merged into **one** (max. 1 waiting run per scheduler). |
+| `cancelPrevious` | The running process is terminated via `processStop(reason="scheduler-overlap")`; afterwards the new run starts. |
 
-„Läuft noch" heißt: es existiert ein Process unter der System-Session des Schedulers mit Status ∈ `{ready, running, paused, blocked, suspended}`.
-
----
-
-## 6. System-Session pro Scheduler
-
-Jeder Scheduler hat **eine** dedizierte Session mit Namen `_ursascheduler_<scheduler-name>` im Projekt-Scope:
-
-- Erzeugt beim ersten Tick (Lazy), nicht beim Bootstrap.
-- `system=true`-Flag am `SessionDocument` → in der UI per Default ausgeblendet, kein Auto-Title, kein User-Touch-Status (vgl. [session-lifecycle §3](session-lifecycle.md)).
-- `ownerUserId = runAs`. Wechselt `runAs`, wird die existierende Session **nicht** umgehängt — eine neue Session mit dem aktuellen Suffix wird erzeugt (`_ursascheduler_<name>__<runAs>` ist nicht das Schema; stattdessen: alte Session bleibt für Historie, neue Session bekommt denselben Namen mit Suffix-Counter `_ursascheduler_<name>_v2` — Details in der Implementierung, nicht in der Spec).
-- Lifecycle: die Session wird **nicht** zwischen Runs geschlossen. Sie bleibt `IDLE`/`unbound`, sammelt die Lauf-Historie. Erst beim Löschen des Scheduler-Docs (oder via expliziter Admin-Aktion) wird sie archiviert.
-- Lane-Serialisierung läuft pro Session — damit ist Overlap-`queue`/`skip` natürlich abgedeckt: zwei parallele Schedule-Processes derselben Session sind durch die Lane bereits sequenziert (vgl. CLAUDE.md „Think-Process / Scope Besonderheiten").
-
-**Warum eine Session pro Scheduler und nicht eine pro Projekt?** Saubere History pro Scheduler, Inbox-Items routen sich natürlich, Lane-Serialisierung ist genau dort wo wir sie wollen (kein Cross-Scheduler-Blocking). Tradeoff: pro Scheduler ein „technisches" Session-Document — die `system=true`-UI-Filterung macht das beherrschbar.
+"Still running" means: a process exists under the scheduler's system session with status ∈ `{ready, running, paused, blocked, suspended}`.
 
 ---
 
-## 7. Lauf-Historie (Megadodo)
+## 6. System session per scheduler
 
-Statt einer scheduler-spezifischen `lastRun`-Tabelle liegt die Historie im **Aktivitäts-Feed** [Megadodo](megadodo-system.md): pro Lauf eine `START`- und eine `END`-Zeile, geklammert über `traceId = correlationId`, mit `refType: SCHEDULER` und `refId: <name>`.
+Every scheduler has **one** dedicated session with the name `_ursascheduler_<scheduler-name>` in project scope:
 
-Der Scheduler stellt daran genau zwei Fragen:
+- Created at the first tick (lazy), not at bootstrap.
+- `system=true` flag on the `SessionDocument` → hidden in the UI by default, no auto-title, no user touch status (cf. [session-lifecycle §3](session-lifecycle.md)).
+- `ownerUserId = runAs`. If `runAs` changes, the existing session is **not** re-hung — a new session with the current suffix is created (`_ursascheduler_<name>__<runAs>` is not the scheme; instead: the old session stays for history, the new session gets the same name with a suffix counter `_ursascheduler_<name>_v2` — details in the implementation, not in the spec).
+- Lifecycle: the session is **not** closed between runs. It stays `IDLE`/`unbound`, collects the run history. Only on deleting the scheduler doc (or via an explicit admin action) is it archived.
+- Lane serialization runs per session — thereby overlap `queue`/`skip` is naturally covered: two parallel schedule processes of the same session are already sequenced by the lane (cf. CLAUDE.md "Think process / scope peculiarities").
 
-- **Letzter Lauf:** `megadodoService.latestForRef(tenant, project, SCHEDULER, name)` — kein `lastRun`-Cache.
-- **Lauf-Historie für die UI:** `listForRef(...)` hinter `GET /scheduler/{name}/events`, das jetzt `MegadodoEventDto`-Zeilen liefert.
+**Why one session per scheduler and not one per project?** Clean history per scheduler, inbox items route naturally, lane serialization is exactly where we want it (no cross-scheduler blocking). Tradeoff: one "technical" session document per scheduler — the `system=true` UI filtering makes that manageable.
 
-Der **nächste** Lauf wird weiterhin live aus der Cron-Expression berechnet (`CronExpression.next(...)`) und nicht persistiert.
+---
 
-> **Historie.** Bis 2026-08 lag das in einer eigenen Collection `event_log` mit einem Lifecycle-Enum (`TRIGGERED → STARTED → COMPLETED|FAILED|SKIPPED`). Von deren zehn Lesern trugen zwei Korrektheit — der One-Shot-Anker (§10a) und die Prozess→Lauf-Zuordnung —, und beide sind dorthin gezogen, wo der Zustand hingehört (Scheduler-Dokument bzw. `ThinkProcessDocument.triggerOrigin`). Die restlichen acht waren Anzeige und werden von Megadodo bedient; die Collection ist per Schema-Migration `2026-08-23_001` gedroppt. Herleitung: `planning/archive/megadodo.md`.
+## 7. Run history (Megadodo)
+
+Instead of a scheduler-specific `lastRun` table the history lies in the **activity feed** [Megadodo](megadodo-system.md): per run a `START` and an `END` row, bracketed via `traceId = correlationId`, with `refType: SCHEDULER` and `refId: <name>`.
+
+The scheduler asks exactly two questions of it:
+
+- **Last run:** `megadodoService.latestForRef(tenant, project, SCHEDULER, name)` — no `lastRun` cache.
+- **Run history for the UI:** `listForRef(...)` behind `GET /scheduler/{name}/events`, which now delivers `MegadodoEventDto` rows.
+
+The **next** run is still computed live from the cron expression (`CronExpression.next(...)`) and not persisted.
+
+> **History.** Until 2026-08 this lay in a collection of its own, `event_log`, with a lifecycle enum (`TRIGGERED → STARTED → COMPLETED|FAILED|SKIPPED`). Of its ten readers two carried correctness — the one-shot anchor (§10a) and the process→run assignment —, and both have moved to where the state belongs (scheduler document or `ThinkProcessDocument.triggerOrigin`). The remaining eight were display and are served by Megadodo; the collection was dropped by schema migration `2026-08-23_001`. Derivation: `planning/archive/megadodo.md`.
 
 
-## 8. Bootstrap & Refresh
+## 8. Bootstrap & refresh
 
-### Projekt-Bootstrap
+### Project bootstrap
 
-Beim Aktivieren eines Projekts auf einem Brain-Pod (siehe [project-lifecycle](project-lifecycle.md)):
+On activating a project on a brain pod (see [project-lifecycle](project-lifecycle.md)):
 
-1. `UrsaSchedulerService.bootstrapProject(tenantId, projectId)` läuft.
-2. `documentService.listByPrefixCascade(tenantId, projectId, "_vance/scheduler/")` liefert alle Scheduler-Docs.
-3. Pro Doc: YAML parsen, validieren (Cron-Expression, Recipe-Existenz, `runAs`-User-Existenz), bei Erfolg einen `ScheduledFuture` beim Spring `TaskScheduler` registrieren.
-4. Validierungsfehler werden geloggt **und** als Inbox-Item an den `createdBy` des Docs gesendet — keine Bootstrap-Verzögerung durch ein einzelnes kaputtes Doc.
+1. `UrsaSchedulerService.bootstrapProject(tenantId, projectId)` runs.
+2. `documentService.listByPrefixCascade(tenantId, projectId, "_vance/scheduler/")` delivers all scheduler docs.
+3. Per doc: parse YAML, validate (cron expression, recipe existence, `runAs` user existence), on success register a `ScheduledFuture` with the Spring `TaskScheduler`.
+4. Validation errors are logged **and** sent as an inbox item to the `createdBy` of the doc — no bootstrap delay through a single broken doc.
 
-### Projekt-Unload
+### Project unload
 
-Beim Pod-Wechsel oder Projekt-Suspend: alle `ScheduledFuture`s des Projekts werden gecancelt. System-Sessions bleiben in Mongo, werden beim nächsten Bootstrap wieder verwendet.
+On pod switch or project suspend: all `ScheduledFuture`s of the project are cancelled. System sessions stay in Mongo, are reused at the next bootstrap.
 
 ### Refresh
 
-Drei Pfade lösen einen Refresh aus:
+Three paths trigger a refresh:
 
-- **Tool `scheduler_refresh`** — vom Agent aufrufbar (vgl. §9).
-- **WebUI-Button** im Scheduler-Editor („Neu laden").
-- **Automatisch nach `scheduler_set`/`scheduler_delete`** — der jeweilige Tool-Handler ruft Refresh nur für den betroffenen Scheduler-Namen (Delta-Refresh, kein Full-Re-Bootstrap).
+- **Tool `scheduler_refresh`** — callable by the agent (cf. §9).
+- **Web UI button** in the scheduler editor ("Reload").
+- **Automatically after `scheduler_set`/`scheduler_delete`** — the respective tool handler calls refresh only for the affected scheduler name (delta refresh, no full re-bootstrap).
 
 ---
 
-## 9. Agent-Tools
+## 9. Agent tools
 
-Fünf Tools im `scheduler`-Toolset, default verfügbar für Engines mit Worker-Spawn-Recht (Eddie, Arthur). Alle Mutationen gehen vor jeder Schreib-Operation durch den `lockMode`-Gate (§10b) — `protected`/`hidden`-Einträge sind aus Tool-Sicht read-only bzw. unsichtbar.
+Five tools in the `scheduler` toolset, available by default for engines with worker-spawn right (Eddie, Arthur). All mutations go through the `lockMode` gate (§10b) before any write operation — `protected`/`hidden` entries are read-only or invisible from the tool's view.
 
-| Tool | Label | Wirkung |
+| Tool | Label | Effect |
 |---|---|---|
-| `scheduler_list` | `read-only` | Liefert alle nicht-`hidden`-Scheduler des aktuellen Projekts (Name, Beschreibung, Cron oder `at`, enabled, letzter Lauf, `locked: true` bei `protected`). |
-| `scheduler_get(name)` | `read-only` | Liefert das vollständige YAML eines Schedulers. `hidden` antwortet wie eine fehlende Adresse („not found"). |
-| `scheduler_set(name, yaml)` | `write` | Upsert: validiert YAML, stanzt `$meta.kind: vance-scheduler` (§2a), legt das Document an oder ersetzt das Body komplett (vorheriger Stand wird vom Document-Layer auto-archiviert), triggert Delta-Refresh. Antwort trägt `created: true|false`. Abgelehnt wenn ein cascade-resolvierter Eintrag mit dem Namen `lockMode ≠ full` trägt. **Timezone-Auto-Fill:** enthält das YAML kein `timezone:`, wird die Display-Timezone des Callers zum Schreibzeitpunkt fest ins Body geschrieben (§10c). |
-| `scheduler_delete(name)` | `write` | Entfernt das Document und cancelt den `ScheduledFuture`; selber Gate-Check. |
-| `scheduler_refresh` | `admin` | Force-Reload aller Scheduler des Projekts. Im Standard-Engine-Toolset deaktiviert, im `admin`-Toolset enthalten. |
-| `scheduler_fire(name)` | `admin` | Triggert einen registrierten Scheduler sofort, am Cron-Zeitplan vorbei. Geht durch denselben `fire()`-Pfad wie ein Cron-Tick (Overlap-Policy, Event-Log, Scheduler-Log, Metriken) — einziger Unterschied: das Scheduler-Log-Document trägt `trigger: manual` statt `trigger: cron`. Antwort liefert `correlationId` + `logPath` des Lauf-Documents, das die Engine danach via `document_read` einsehen kann. |
+| `scheduler_list` | `read-only` | Delivers all non-`hidden` schedulers of the current project (name, description, cron or `at`, enabled, last run, `locked: true` for `protected`). |
+| `scheduler_get(name)` | `read-only` | Delivers the full YAML of a scheduler. `hidden` answers like a missing address ("not found"). |
+| `scheduler_set(name, yaml)` | `write` | Upsert: validates YAML, stamps `$meta.kind: vance-scheduler` (§2a), creates the document or replaces the body completely (the previous state is auto-archived by the document layer), triggers delta refresh. The answer carries `created: true|false`. Rejected if a cascade-resolved entry with the name carries `lockMode ≠ full`. **Timezone auto-fill:** if the YAML contains no `timezone:`, the caller's display timezone at write time is written firmly into the body (§10c). |
+| `scheduler_delete(name)` | `write` | Removes the document and cancels the `ScheduledFuture`; same gate check. |
+| `scheduler_refresh` | `admin` | Force reload of all schedulers of the project. Deactivated in the standard engine toolset, included in the `admin` toolset. |
+| `scheduler_fire(name)` | `admin` | Triggers a registered scheduler immediately, bypassing the cron schedule. Goes through the same `fire()` path as a cron tick (overlap policy, event log, scheduler log, metrics) — the only difference: the scheduler log document carries `trigger: manual` instead of `trigger: cron`. The answer delivers `correlationId` + `logPath` of the run document, which the engine can afterwards inspect via `document_read`. |
 
 ---
 
-## 9a. Scheduler-Log Documents
+## 9a. Scheduler log documents
 
-Jeder Lauf erzeugt ein **Markdown-Document pro Correlation-ID** unter
+Every run creates a **markdown document per correlation id** under
 
 ```
 _vance/logs/scheduler/<name>/<isoStamp>-<correlationId>.md
 ```
 
-im firenden Projekt. Das ist die LLM-/operator-lesbare Materialisierung des Event-Logs — kein zusätzliches Tool nötig, das Modell findet die Logs über `document_list` / `document_read`.
+in the firing project. That is the LLM/operator-readable materialization of the event log — no additional tool needed, the model finds the logs via `document_list` / `document_read`.
 
-### Inhalt
+### Content
 
-YAML-Front-Matter + Markdown-Body. Beispiel:
+YAML front matter + markdown body. Example:
 
 ```markdown
 ---
@@ -301,200 +303,200 @@ outcome: completed   # pending | completed | failed | cancelled | skipped_overla
 - 2026-06-09T08:15:01.789Z  TERMINATED outcome=completed
 ```
 
-### Schreib-Pattern
+### Write pattern
 
-`SchedulerLogService` upsertet das Document pro Lifecycle-Übergang (TRIGGERED → STARTED → TERMINATED bzw. FAILED / SKIPPED / CANCELLED). Bis zur Termination steht `outcome: pending` — das Modell kann den Lauf so schon mid-flight inspizieren.
+`SchedulerLogService` upserts the document per lifecycle transition (TRIGGERED → STARTED → TERMINATED or FAILED / SKIPPED / CANCELLED). Until termination `outcome: pending` stands — the model can thus already inspect the run mid-flight.
 
 ### TTL
 
-`DocumentDocument.expiresAt` trägt einen MongoDB-TTL-Index (`@Indexed(expireAfterSeconds = 0)`). Der Scheduler-Log-Writer setzt das Feld auf `firedAt + retentionDays`. Reguläre Documents lassen das Feld `null` → keine Expiry.
+`DocumentDocument.expiresAt` carries a MongoDB TTL index (`@Indexed(expireAfterSeconds = 0)`). The scheduler log writer sets the field to `firedAt + retentionDays`. Regular documents leave the field `null` → no expiry.
 
-**Retention-Konfiguration** (Project-Cascade, erstes-Treffer-gewinnt):
+**Retention configuration** (project cascade, first match wins):
 
-1. Setting `scheduler.log.retentionDays` auf `project/<projectId>` — pro Projekt einstellbar (z.B. Compliance-Project will 30 Tage).
-2. Setting `scheduler.log.retentionDays` auf `project/_tenant` — Tenant-weiter Default.
-3. `vance.scheduler.log.retention-days` aus `application.yml` (Operator-Fallback, default **7**).
+1. Setting `scheduler.log.retentionDays` on `project/<projectId>` — adjustable per project (e.g. a compliance project wants 30 days).
+2. Setting `scheduler.log.retentionDays` on `project/_tenant` — tenant-wide default.
+3. `vance.scheduler.log.retention-days` from `application.yml` (operator fallback, default **7**).
 
-**Wertebereich (tri-state):**
-- `> 0` → tatsächliche Retention in Tagen, geklemmt auf `<= 365`.
-- `0` → **Infinite Retention**. Document wird geschrieben, aber `expiresAt` bleibt `null` — Mongo's TTL-Monitor räumt es nie ab. Für Compliance-/Audit-Projekte gedacht, wo Lauf-Logs dauerhaft erhalten bleiben sollen. Manuelle Löschung über das normale Document-API möglich.
-- `< 0` → **Disabled**. Der Service überspringt den Document-Write komplett; Event-Log und Metriken bleiben unverändert. Damit lässt sich der gesamte Materialisierungspfad pro Tenant/Projekt abschalten, ohne den Scheduler selbst zu berühren.
+**Value range (tri-state):**
+- `> 0` → actual retention in days, clamped to `<= 365`.
+- `0` → **infinite retention**. The document is written, but `expiresAt` stays `null` — Mongo's TTL monitor never cleans it up. Intended for compliance/audit projects where run logs are to be kept permanently. Manual deletion via the normal document API is possible.
+- `< 0` → **disabled**. The service skips the document write completely; event log and metrics stay unchanged. Thereby the whole materialization path can be switched off per tenant/project, without touching the scheduler itself.
 
-Wert wird pro Upsert frisch aufgelöst — eine Setting-Änderung greift sofort beim nächsten Lifecycle-Event eines laufenden Schedulers, ohne Brain-Restart.
+The value is resolved freshly per upsert — a setting change takes effect immediately on the next lifecycle event of a running scheduler, without a brain restart.
 
-Wichtig: TTL löscht das Document-Row **endgültig** — kein Archive-, kein Trash-Schritt. Bewusste Wahl, weil diese Dokumente Diagnose sind.
+Important: TTL deletes the document row **permanently** — no archive, no trash step. A deliberate choice, because these documents are diagnostics.
 
-### Verhältnis zum Aktivitäts-Feed
+### Relation to the activity feed
 
-Drei Ebenen mit klaren Rollen (siehe [megadodo-system.md](megadodo-system.md) §1):
+Three levels with clear roles (see [megadodo-system.md](megadodo-system.md) §1):
 
-- **[Megadodo](megadodo-system.md)** ist die Übersicht: eine Zeile pro Lauf mit Outcome, durchsuchbar, und der Link auf das Detail-Dokument.
-- **Scheduler-Log-Document** ist das Protokoll eines einzelnen Laufs, lesbar für Mensch und Agent (`doc_read`).
+- **[Megadodo](megadodo-system.md)** is the overview: one row per run with outcome, searchable, and the link to the detail document.
+- **Scheduler log document** is the log of a single run, readable for human and agent (`doc_read`).
 
-Bei einem Crash zwischen Feed-Zeile und Document-Upsert bleibt das Document auf `outcome: pending` — es wird nach TTL ohnehin gelöscht, und der Feed trägt die Spur.
+In case of a crash between feed row and document upsert the document stays on `outcome: pending` — it is deleted after TTL anyway, and the feed carries the trace.
 
 ---
 
-## 10. WebUI-Editor
+## 10. Web UI editor
 
-In `vance-face` lebt der Scheduler-Editor neben dem Recipe- und Settings-Editor (vgl. [web-ui §7](web-ui.md)):
+In `vance-face` the scheduler editor lives next to the recipe and settings editor (cf. [web-ui §7](web-ui.md)):
 
-- Editor-Entry: `packages/vance-face/scheduler.html`, als eigener HTML-Entry wie die übrigen Einzelseiten.
-- Listing: REST-Snapshot über `GET /brain/{tenant}/project/{project}/scheduler` — kein Live-Update in v1 (vgl. „Live-Updates ausschließlich im Chat-Editor").
-- Editor: CodeMirror 6 mit YAML-Mode, Validierung gegen das §2-Schema vor dem Save.
-- Cron-Helper: kleine UI-Komponente, die Cron-Expression in „nächste 5 Läufe" rendert (rein clientseitig via Cron-Parser-Lib).
-- Lauf-Historie: rechtes Panel listet die letzten 20 Einträge aus dem Event-Log (REST), klickbar zur Run-Detail-View mit Process- und Session-Link.
+- Editor entry: `packages/vance-face/scheduler.html`, as an HTML entry of its own like the other single pages.
+- Listing: REST snapshot via `GET /brain/{tenant}/project/{project}/scheduler` — no live update in v1 (cf. "live updates exclusively in the chat editor").
+- Editor: CodeMirror 6 with YAML mode, validation against the §2 schema before save.
+- Cron helper: small UI component that renders the cron expression as "next 5 runs" (purely client-side via a cron parser lib).
+- Run history: the right panel lists the last 20 entries from the event log (REST), clickable to the run detail view with process and session link.
 
-REST-Endpunkte (alle in `vance-brain`):
+REST endpoints (all in `vance-brain`):
 
 ```
-GET    /brain/{tenant}/project/{project}/scheduler                # Liste
-GET    /brain/{tenant}/project/{project}/scheduler/{name}         # Detail
+GET    /brain/{tenant}/project/{project}/scheduler                # list
+GET    /brain/{tenant}/project/{project}/scheduler/{name}         # detail
 PUT    /brain/{tenant}/project/{project}/scheduler/{name}         # create/update (idempotent)
 DELETE /brain/{tenant}/project/{project}/scheduler/{name}
 POST   /brain/{tenant}/project/{project}/scheduler/refresh        # explicit refresh
 POST   /brain/{tenant}/project/{project}/scheduler/{name}/fire    # manual trigger (returns correlationId + logPath)
-GET    /brain/{tenant}/project/{project}/scheduler/{name}/events  # Event-Log, paginiert
+GET    /brain/{tenant}/project/{project}/scheduler/{name}/events  # event log, paginated
 ```
 
 ---
 
-## 10a. One-Shot-Trigger (`at`)
+## 10a. One-shot trigger (`at`)
 
-Statt `cron:` darf ein Scheduler `at:` setzen — ein ISO-8601-Datum-Zeit, das genau einmal feuert. Der Use Case ist „Eddie/Arthur sagt: starte morgen früh um 8 Uhr das Morgenprogramm" — die Engine schreibt einen Scheduler-Doc mit `at: "2026-05-14T08:00:00"` über das `scheduler_set`-Tool, der Brain feuert genau einmal und disabled sich selbst.
+Instead of `cron:` a scheduler may set `at:` — an ISO-8601 datetime that fires exactly once. The use case is "Eddie/Arthur says: start the morning program tomorrow morning at 8" — the engine writes a scheduler doc with `at: "2026-05-14T08:00:00"` via the `scheduler_set` tool, the brain fires exactly once and disables itself.
 
 ```yaml
-description: "Morgenprogramm — einmalig morgen früh."
-at: "2026-05-14T08:00:00"          # lokale Zeit; resolved gegen `timezone:`
+description: "Morning program — one-time tomorrow morning."
+at: "2026-05-14T08:00:00"          # local time; resolved against `timezone:`
 timezone: "Europe/Berlin"
 recipe: "morning-briefing"
 ```
 
-**Zeitformate** (alle SnakeYAML-tolerant — Strings dürfen unquoted bleiben):
+**Time formats** (all SnakeYAML-tolerant — strings may stay unquoted):
 
-| Form | Beispiel | Zone |
+| Form | Example | Zone |
 |---|---|---|
-| LocalDateTime | `2026-05-14T08:00:00` | `timezone:`-Feld (von `scheduler_set` mit der User-Zone vorbefüllt, §10c) → Fallback UTC |
-| ZonedDateTime | `2026-05-14T08:00:00+02:00` | aus dem Offset |
+| LocalDateTime | `2026-05-14T08:00:00` | `timezone:` field (prefilled by `scheduler_set` with the user zone, §10c) → fallback UTC |
+| ZonedDateTime | `2026-05-14T08:00:00+02:00` | from the offset |
 | Instant (UTC-Z) | `2026-05-14T06:00:00Z` | UTC |
 
-**Registrierung:** statt `CronTrigger` ruft `UrsaSchedulerService` Spring `TaskScheduler.schedule(Runnable, Instant)`. Nach dem einen Fire ist der `ScheduledFuture` automatisch terminiert — keine Folge-Ticks.
+**Registration:** instead of `CronTrigger`, `UrsaSchedulerService` calls Spring `TaskScheduler.schedule(Runnable, Instant)`. After the one fire the `ScheduledFuture` is automatically terminated — no follow-up ticks.
 
-**Source of Truth für „schon gefeuert":** ein eigener Marker in `ursa_oneshot_fires`, gehalten von `UrsaOneShotFireService`, `_id = <tenant>/<project>/<scheduler>` und **ohne TTL**. Der Marker wird nach erfolgreichem Spawn geschrieben — vor dem Trash-Schritt —, wodurch der Pfad crash-sicher ist: ein Brain-Restart genau zwischen Spawn und Doc-Cleanup führt nicht zu einem zweiten Lauf, sondern zur Selbst-Heilung. Ein fehlgeschlagener Spawn setzt keinen Marker und bleibt scharf.
+**Source of truth for "already fired":** a marker of its own in `ursa_oneshot_fires`, held by `UrsaOneShotFireService`, `_id = <tenant>/<project>/<scheduler>` and **without TTL**. The marker is written after a successful spawn — before the trash step —, whereby the path is crash-safe: a brain restart exactly between spawn and doc cleanup does not lead to a second run, but to self-healing. A failed spawn sets no marker and stays armed.
 
-Der Marker trägt den konsumierten `at:`-Wert (`scheduledFor`) und zählt nur gegen eine Registrierung mit **demselben** `at:` — ein unter gleichem Namen neu angelegtes Dokument mit neuem Zeitpunkt wird normal scharf gemacht statt sofort getrasht.
+The marker carries the consumed `at:` value (`scheduledFor`) and counts only against a registration with the **same** `at:` — a document newly created under the same name with a new time is armed normally instead of being trashed immediately.
 
-> Bis 2026-08 lag dieser Zustand als `STARTED`-Zeile im `event_log`. Das war aus zwei Gründen der falsche Ort: die Abfrage war nur tenant-scoped (gleichnamige One-Shots zweier Projekte verdeckten sich gegenseitig), und ein Log, das eine Retention bekommt, hätte den Anker irgendwann weggeräumt — ein `at:`-Scheduler wäre nach einem Neustart erneut gelaufen. Herleitung: `planning/archive/megadodo.md`.
+> Until 2026-08 this state lay as a `STARTED` row in the `event_log`. That was the wrong place for two reasons: the query was only tenant-scoped (same-named one-shots of two projects concealed each other), and a log that gets a retention would at some point have cleaned up the anchor — an `at:` scheduler would have run again after a restart. Derivation: `planning/archive/megadodo.md`.
 
-**Bootstrap-Logik für `at`-Scheduler:**
+**Bootstrap logic for `at` schedulers:**
 
 ```
 register(at-scheduler):
   hasFired = oneShotFireService.hasFired(tenant, project, name, at)
   if hasFired:
-    skip + Doc nachziehen in _bin (Selbst-Heilung)
+    skip + pull the doc into _bin (self-healing)
   elif at < now():
-    fire sofort (catch-up nach Brain-Down-Time)
+    fire immediately (catch-up after brain downtime)
   else:
     taskScheduler.schedule(runnable, at)
 ```
 
-**Nach erfolgreichem Fire:** der Executor verschiebt das Scheduler-Doc via `DocumentService.trash` in den Projekt-Mülleimer (`_vance/trash/<uuid>_<name>.yaml`). Das Doc verschwindet damit aus dem `_vance/scheduler/`-Prefix — kein Re-Register beim nächsten Bootstrap, kein „abgelaufener" Eintrag in der Liste. Die Lauf-Historie bleibt im Event-Log erhalten; der ursprüngliche Inhalt liegt soft-gelöscht im `_vance/trash/` und lässt sich bei Bedarf via `DocumentService.restore` zurückholen.
+**After a successful fire:** the executor moves the scheduler doc via `DocumentService.trash` into the project trash (`_vance/trash/<uuid>_<name>.yaml`). The doc thereby disappears from the `_vance/scheduler/` prefix — no re-register on the next bootstrap, no "expired" entry in the list. The run history stays in the event log; the original content lies soft-deleted in `_vance/trash/` and can be retrieved via `DocumentService.restore` if needed.
 
-**Overlap-Policy** ist für `at`-Scheduler irrelevant (nur ein Fire möglich) — der Wert wird geparst, aber nicht verwendet.
+**Overlap policy** is irrelevant for `at` schedulers (only one fire possible) — the value is parsed, but not used.
 
 ---
 
-## 10b. LLM-Lockdown (`lockMode`)
+## 10b. LLM lockdown (`lockMode`)
 
-Der Agent (Eddie/Arthur) hat im Standardsetup volle CRUD-Rechte am Scheduler über das `scheduler`-Toolset. Für Admin-gepflegte Scheduler (Backups, Sicherheits-Scans, Compliance-Checks) soll der LLM **nichts** anfassen können — weder bearbeiten noch löschen, ggf. nicht einmal sehen. Das regelt `lockMode:` am Scheduler-YAML.
+In the default setup the agent (Eddie/Arthur) has full CRUD rights on the scheduler via the `scheduler` toolset. For admin-maintained schedulers (backups, security scans, compliance checks) the LLM should be able to touch **nothing** — neither edit nor delete, possibly not even see. `lockMode:` on the scheduler YAML regulates that.
 
-| `lockMode` | `scheduler_list` (Tool) | `scheduler_get` (Tool) | create / update / delete (Tool) | WebUI / REST |
+| `lockMode` | `scheduler_list` (tool) | `scheduler_get` (tool) | create / update / delete (tool) | Web UI / REST |
 |---|---|---|---|---|
-| `full` (Default) | sichtbar | sichtbar | erlaubt | sichtbar, editierbar |
-| `protected` | sichtbar, mit `"locked": true`-Marker | sichtbar | **abgelehnt** (`ToolException`) | sichtbar, editierbar |
-| `hidden` | **rausgefiltert** | **„not found"** | **abgelehnt** (`ToolException`) | sichtbar, editierbar |
+| `full` (default) | visible | visible | allowed | visible, editable |
+| `protected` | visible, with `"locked": true` marker | visible | **rejected** (`ToolException`) | visible, editable |
+| `hidden` | **filtered out** | **"not found"** | **rejected** (`ToolException`) | visible, editable |
 
-**Gate-Regel für Mutationen:** Vor jedem `scheduler_set` / `scheduler_delete` lädt der Tool-Layer den Scheduler über die normale Cascade. Existiert ein Eintrag mit dem Namen und ist sein `lockMode` ≠ `full`, wird die Operation abgewiesen. Damit kann der Agent einen geschützten Tenant-Scheduler auch nicht durch einen project-lokalen Override mit gleichem Namen unterlaufen.
+**Gate rule for mutations:** before every `scheduler_set` / `scheduler_delete` the tool layer loads the scheduler via the normal cascade. If an entry with the name exists and its `lockMode` is ≠ `full`, the operation is rejected. Thereby the agent cannot circumvent a protected tenant scheduler with a project-local override of the same name either.
 
 **`hidden` vs. `protected`:**
-- `protected` ist die normale Wahl: der Agent weiß, dass es den Scheduler gibt, kann ihn aber nicht ändern. Listing zeigt ihn als „read-only", was der LLM in seine Entscheidungen einbeziehen kann („es läuft schon ein nightly-cleanup um 03:00, ich muss keinen zweiten anlegen").
-- `hidden` ist für Audit-Schoner / Compliance-Trigger gedacht, deren Existenz dem Agent gar nicht erst bekannt sein soll. Das `scheduler_list` filtert sie raus, `scheduler_get` antwortet wie bei einem gelöschten Eintrag, und Mutationen scheitern mit dem gleichen Lock-Fehler — die *Existenz* leakt also zwangsläufig sobald ein Agent den Namen errät und schreiben will. Wer das umgehen will, gibt dem Eintrag einen schwer ratbaren Namen oder benutzt die zweite Verteidigungslinie: Tools über Recipe-`allowedToolsRemove` ganz aus dem Toolset des Workers entfernen.
+- `protected` is the normal choice: the agent knows that the scheduler exists, but cannot change it. The listing shows it as "read-only", which the LLM can factor into its decisions ("a nightly-cleanup at 03:00 is already running, I do not need to create a second one").
+- `hidden` is intended for audit shielding / compliance triggers whose existence is not to be known to the agent at all. `scheduler_list` filters them out, `scheduler_get` answers like a deleted entry, and mutations fail with the same lock error — the *existence* therefore inevitably leaks as soon as an agent guesses the name and wants to write. Whoever wants to avoid that gives the entry a hard-to-guess name or uses the second line of defense: remove tools entirely from the worker's toolset via recipe `allowedToolsRemove`.
 
-**REST und WebUI** prüfen `lockMode` **nicht** — sie laufen schon hinter der `Resource.Project` + `Action.WRITE/ADMIN`-Authority. Das Lock-Modell ist explizit eine LLM-Schutzschicht, kein RBAC-Ersatz.
+**REST and web UI** do **not** check `lockMode` — they already run behind the `Resource.Project` + `Action.WRITE/ADMIN` authority. The lock model is explicitly an LLM protection layer, no RBAC substitute.
 
-**Setzen über die Tools selbst:** Der Agent kann beim Anlegen eines neuen Schedulers `lockMode: full` setzen (Default) — `protected` oder `hidden` darf er ebenfalls schreiben, denn das wäre Selbstbeschränkung und ist nicht gefährlich. Ein bestehender `full`-Scheduler durch Update auf `protected` zu eskalieren ist aus demselben Grund erlaubt; der Agent verliert dann lediglich künftigen Zugriff darauf.
-
----
-
-## 10c. Timezone-Auto-Fill beim Anlegen
-
-Ein User sagt „erinnere mich täglich um 9 Uhr" — gemeint ist **seine** lokale 9 Uhr, nicht 9 Uhr UTC. Damit das ohne Zutun des LLM stimmt, füllt `scheduler_set` beim Schreiben eine fehlende `timezone:` mit der **Display-Timezone des Callers** (Setting `display.timezone`, Cascade User → Tenant → `UTC` — siehe [settings-system](settings-system.md)).
-
-- **Zeitpunkt: beim Schreiben, nicht beim Ausführen.** Die Zone wird einmal ins Scheduler-YAML geronnen. So bleibt ein „9 Uhr Berlin"-Scheduler stabil, auch wenn der User später seine globale Präferenz auf `Asia/Tokyo` umstellt — die einmal gesetzte Absicht bewegt sich nicht.
-- **Explizit schlägt Auto-Fill.** Trägt das YAML ein nicht-leeres `timezone:`, wird es unverändert übernommen.
-- **DST-korrekt, intern weiter UTC.** Die Zone landet als Interpretations-Zone im `CronTrigger` (`TaskScheduler.schedule(Runnable, CronTrigger)`), nicht als statisch nach UTC verschobener Ausdruck. Dadurch feuert `0 0 9 * * *` in `Europe/Berlin` ganzjährig um 9 Uhr Ortszeit — über die Zeitumstellung hinweg. Speicherung und Vergleich der Fire-Zeitpunkte bleiben `Instant`/UTC.
-- **Implementierung (kein String-Hack):** `UrsaSchedulerLoader.applyDefaultTimezone(yaml, tz)` macht einen typisierten SnakeYAML-Map-Roundtrip (parse → put → dump); nur bei fehlender/leerer `timezone:` und vorhandener User-Zone wird geschrieben, sonst YAML verbatim. Der Tool-Layer (`UrsaSchedulerToolSupport.applyDefaultTimezone`) resolviert die User-Zone über den `TimezoneResolver`.
-
-Quelle der User-Zone: das Web-UI-Profil (Timezone-Selektor, Browser-Default-Seed) bzw. der Foot-Command `/timezone`; ohne aktive Client-Verbindung greift die Cascade auf den Tenant-Default und zuletzt UTC.
+**Setting via the tools themselves:** when creating a new scheduler the agent can set `lockMode: full` (default) — it may also write `protected` or `hidden`, because that would be self-restriction and is not dangerous. Escalating an existing `full` scheduler to `protected` by update is allowed for the same reason; the agent then merely loses future access to it.
 
 ---
 
-## 10d. Cron-Granularität (`vance.scheduler.granularity`)
+## 10c. Timezone auto-fill on creation
 
-Wie fein ein Cron-Scheduler tickt, entscheidet der **Betreiber** der Installation, nicht der Scheduler: Property `vance.scheduler.granularity`, Enum `SchedulerGranularity` (`vance-api`), Default `minutes`.
+A user says "remind me daily at 9" — meant is **their** local 9, not 9 UTC. So that this is right without the LLM doing anything, `scheduler_set` fills a missing `timezone:` on writing with the **display timezone of the caller** (setting `display.timezone`, cascade user → tenant → `UTC` — see [settings-system](settings-system.md)).
 
-| Wert | Wirkung auf den registrierten Trigger |
+- **Time: at writing, not at execution.** The zone is solidified once into the scheduler YAML. This way a "9 o'clock Berlin" scheduler stays stable even if the user later switches their global preference to `Asia/Tokyo` — the intent once set does not move.
+- **Explicit beats auto-fill.** If the YAML carries a non-empty `timezone:`, it is taken over unchanged.
+- **DST-correct, internally still UTC.** The zone lands as the interpretation zone in the `CronTrigger` (`TaskScheduler.schedule(Runnable, CronTrigger)`), not as an expression statically shifted to UTC. Thereby `0 0 9 * * *` in `Europe/Berlin` fires year-round at 9 local time — across the daylight saving switch. Storage and comparison of the fire times stay `Instant`/UTC.
+- **Implementation (no string hack):** `UrsaSchedulerLoader.applyDefaultTimezone(yaml, tz)` does a typed SnakeYAML map roundtrip (parse → put → dump); only with a missing/empty `timezone:` and an existing user zone is written, otherwise YAML verbatim. The tool layer (`UrsaSchedulerToolSupport.applyDefaultTimezone`) resolves the user zone via the `TimezoneResolver`.
+
+Source of the user zone: the web UI profile (timezone selector, browser default seed) or the Foot command `/timezone`; without an active client connection the cascade falls back to the tenant default and finally UTC.
+
+---
+
+## 10d. Cron granularity (`vance.scheduler.granularity`)
+
+How finely a cron scheduler ticks is decided by the **operator** of the installation, not by the scheduler: property `vance.scheduler.granularity`, enum `SchedulerGranularity` (`vance-api`), default `minutes`.
+
+| Value | Effect on the registered trigger |
 |---|---|
-| `seconds` | Cron läuft wie geschrieben, Sekunden-Auflösung (z. B. `*/20 * * * * *`). |
-| `minutes` | Sekunden-Feld wird auf `0` geklemmt → höchstens einmal pro Minute. **Default.** |
-| `hours` | Sekunden `0`, Minute wird durch einen **stabilen Offset 0–59 pro Scheduler** ersetzt → höchstens einmal pro Stunde, aber **nicht zu einer vorhersagbaren Minute**. Für die Cloud gedacht: Lastschutz, die Läufe verteilen sich über die Stunde statt alle auf Minute 0 zu fallen. |
+| `seconds` | Cron runs as written, seconds resolution (e.g. `*/20 * * * * *`). |
+| `minutes` | Seconds field is clamped to `0` → at most once per minute. **Default.** |
+| `hours` | Seconds `0`, minute is replaced by a **stable offset 0–59 per scheduler** → at most once per hour, but **not at a predictable minute**. Intended for the cloud: load protection, the runs spread over the hour instead of all falling on minute 0. |
 
-- **Das YAML bleibt unangetastet.** `scheduler_set` und der Web-Editor akzeptieren jeden gültigen Cron; nur der Trigger, den der Brain registriert, wird normalisiert (`CronGranularityPolicy`). Der Brain loggt die Normalisierung (INFO) mit altem und neuem Ausdruck. `nextRunAt` in der Liste kommt aus dem **effektiven** Cron.
-- **Offset-Berechnung:** `CRC32("<tenant>|<project>|<name>") mod 60` (`CronGranularityPolicy.spreadKey`, eine Definition für Trigger und Termin-Index) — deterministisch, auf jedem Pod und über Restarts gleich; derselbe Scheduler feuert also immer in derselben Minute, verschiedene verteilen sich. Stunde, Tag, Monat und Wochentag des Ausdrucks bleiben erhalten; `0 0 8 * * MON-FRI` feuert bei `hours` werktags um 8:*xx* Uhr, `0 */5 * * * *` stündlich.
-- **Nicht betroffen:** One-Shots (`at:`, §10a) und `scheduler_fire` (manueller Lauf).
-- **Ungültiger Wert** der Property bricht beim ersten Registrieren mit klarer Meldung ab (erlaubt: `seconds|minutes|hours`, case-insensitive).
-- **Abruf für die Oberfläche:** `GET /brain/{tenant}/project/{project}/scheduler-policy` → `SchedulerPolicyDto { granularity }` (Project-READ). Das Web-UI zeigt bei `hours` im Formular (Abschnitt „When it fires“) und im Insights-Scheduler-Tab einen Hinweis, bei `minutes` im Formular nur für einen handgeschriebenen Cron; bei `seconds` nichts. Das Manual `scheduling` sagt dem Agenten dasselbe.
-- **Ersetzt** das frühere boolesche `vance.scheduler.allow-seconds` (`false` ≙ `minutes`, `true` ≙ `seconds`).
+- **The YAML stays untouched.** `scheduler_set` and the web editor accept any valid cron; only the trigger that the brain registers is normalized (`CronGranularityPolicy`). The brain logs the normalization (INFO) with old and new expression. `nextRunAt` in the list comes from the **effective** cron.
+- **Offset computation:** `CRC32("<tenant>|<project>|<name>") mod 60` (`CronGranularityPolicy.spreadKey`, one definition for trigger and appointment index) — deterministic, the same on every pod and across restarts; the same scheduler thus always fires in the same minute, different ones spread. Hour, day, month and weekday of the expression are retained; `0 0 8 * * MON-FRI` fires with `hours` on weekdays at 8:*xx*, `0 */5 * * * *` hourly.
+- **Not affected:** one-shots (`at:`, §10a) and `scheduler_fire` (manual run).
+- **Invalid value** of the property aborts on first registration with a clear message (allowed: `seconds|minutes|hours`, case-insensitive).
+- **Retrieval for the surface:** `GET /brain/{tenant}/project/{project}/scheduler-policy` → `SchedulerPolicyDto { granularity }` (project READ). With `hours` the web UI shows a hint in the form (section "When it fires") and in the insights scheduler tab, with `minutes` in the form only for a hand-written cron; with `seconds` nothing. The manual `scheduling` tells the agent the same.
+- **Replaces** the former boolean `vance.scheduler.allow-seconds` (`false` ≙ `minutes`, `true` ≙ `seconds`).
 
-## 10d-bis. Anzahl aktiver Scheduler (`ursa.quota.scheduler.maxActive`)
+## 10d-bis. Number of active schedulers (`ursa.quota.scheduler.maxActive`)
 
-Wie viele Scheduler ein Projekt gleichzeitig aktiv haben darf, begrenzt der **Mandant** über `ursa.quota.scheduler.maxActive` im `_tenant` (Setting-Form `ursa-quota`; leer oder `0` = unbegrenzt). Zusammen mit der Cron-Granularität (§10d) ergibt das die Maximallast: Anzahl × Läufe pro Scheduler.
+How many schedulers a project may have active at the same time is limited by the **tenant** via `ursa.quota.scheduler.maxActive` in `_tenant` (setting form `ursa-quota`; empty or `0` = unlimited). Together with the cron granularity (§10d) this yields the maximum load: number × runs per scheduler.
 
-Ein Scheduler über der Grenze behält `enabled: true`, wird aber **nicht getickt**: die ältesten bleiben aktiv, der Tick entfällt vor Fire-Claim, Run-Log und Session, der Wakeup-Index rückt trotzdem weiter. Eine gedrosselte Zeile im Aktivitäts-Feed (eine pro Scheduler und Stunde) nennt den Grund. Vom Mandanten geerbte Scheduler zählen nicht; `scheduler_fire` ist ausgenommen. Das Dokument wird nie verändert. Einzelheiten: [trigger-actions §10](trigger-actions.md).
+A scheduler above the limit keeps `enabled: true`, but is **not ticked**: the oldest stay active, the tick is dropped before fire claim, run log and session, the wakeup index advances anyway. A throttled row in the activity feed (one per scheduler and hour) names the reason. Schedulers inherited from the tenant do not count; `scheduler_fire` is excepted. The document is never changed. Details: [trigger-actions §10](trigger-actions.md).
 
-## 10e. Wakeup und Nachholen *(geplant, hinter `vance.cluster.wakeup.enabled`)*
+## 10e. Wakeup and catch-up *(planned, behind `vance.cluster.wakeup.enabled`)*
 
-Mit eingeschaltetem Wakeup (`cluster-project-management.md` §2.2) bleibt ein Projekt mit Schedulern nicht dauerhaft auf einem Pod. Der Scheduler-Teil davon:
+With wakeup switched on (`cluster-project-management.md` §2.2) a project with schedulers does not stay permanently on a pod. The scheduler part of that:
 
-- **Termin-Index `scheduler_wakeups`:** je Scheduler `nextFireAt`, abgeleitet aus dem Dokument (Cron samt Zeitzone und Granularität §10d, oder `at` §10a, solange der One-Shot nicht gefeuert hat). Deaktivierte oder ungültige Scheduler haben keinen Eintrag. Gepflegt aus Dokument-Ereignissen und nach jedem Tick; der Cluster-Master gleicht ihn periodisch gegen die Dokumente ab (`SchedulerWakeupReconcileTick`: `vance.scheduler.wakeup.reconcile.batch-size` Default 2000 Projekte je `…interval` PT60S, `0` schaltet ab; Zähler `vance.scheduler.wakeup.repaired`, Gauge `vance.scheduler.wakeup.pass.seconds`). Der Index läuft immer, auch ohne eingeschalteten Wakeup. Ein `_tenant`-Scheduler hat keinen Eintrag und feuert nur in residenten Projekten (§3).
-- **Registrierung bleibt beim Bootstrap** (§8): das Projekt wird vor dem Termin gebracht, der Cron-Trigger feuert normal.
-- **Nachholen:** liegt beim Registrieren der letzte Termin höchstens `vance.scheduler.catch-up-window` (Default 5 min) zurück, feuert er **einmal** — über denselben Fire-Claim (§4), Slot ist der verpasste Termin, also nie doppelt über Pods. Ältere Termine erscheinen im Scheduler-Log (§9a) als Lauf mit `trigger: missed` und übersprungen, und werden in `vance.ursascheduler.fires{outcome=missed}` gezählt. Grundlage ist der Index: er hält die Zeit, zu der der Scheduler zuletzt fällig war; liegt sie beim Registrieren in der Vergangenheit, ist der Termin ausgefallen. Der Index rückt danach weiter. Das Nachholen ist nur mit eingeschaltetem Wakeup aktiv; ohne gilt wie bisher: ein verpasster Cron wird nicht nachgeholt. Der Lauf trägt `trigger: catch-up`.
+- **Appointment index `scheduler_wakeups`:** per scheduler `nextFireAt`, derived from the document (cron including timezone and granularity §10d, or `at` §10a, as long as the one-shot has not fired). Disabled or invalid schedulers have no entry. Maintained from document events and after every tick; the cluster master reconciles it periodically against the documents (`SchedulerWakeupReconcileTick`: `vance.scheduler.wakeup.reconcile.batch-size` default 2000 projects per `…interval` PT60S, `0` switches off; counter `vance.scheduler.wakeup.repaired`, gauge `vance.scheduler.wakeup.pass.seconds`). The index always runs, even without wakeup switched on. A `_tenant` scheduler has no entry and fires only in resident projects (§3).
+- **Registration stays at bootstrap** (§8): the project is brought up before the appointment, the cron trigger fires normally.
+- **Catch-up:** if on registering the last appointment lies back at most `vance.scheduler.catch-up-window` (default 5 min), it fires **once** — via the same fire claim (§4), slot is the missed appointment, so never twice across pods. Older appointments appear in the scheduler log (§9a) as a run with `trigger: missed` and skipped, and are counted in `vance.ursascheduler.fires{outcome=missed}`. The basis is the index: it holds the time at which the scheduler was last due; if on registering it lies in the past, the appointment was missed. The index advances afterwards. Catch-up is active only with wakeup switched on; without it, as before: a missed cron is not caught up. The run carries `trigger: catch-up`.
 
-## 11. Was v1 NICHT macht
+## 11. What v1 does NOT do
 
-- **Keine Resource-Default-Scheduler.** Scheduler sind immer projekt- oder tenantspezifisch.
-- **Keine Field-Level-Merges** zwischen Tenant- und Project-Scheduler (Override ist all-or-nothing per Name).
-- Webhooks (`POST /brain/.../event/...`) und Ursahooks (lifecycle-event-driven) sind eigene Trigger-Quellen mit eigenen Specs ([events](events.md), [ursahooks](ursahooks.md)) — sie nutzen denselben `ActionExecutorRegistry` wie der Scheduler. Das Event-Log nimmt ihre Rows mit `source = "event:<name>"` bzw. `source = "hook:<event>:<name>"` auf.
-- **Kein „run now"-Button mit Override-Params** — der WebUI-Button feuert genau wie der Cron-Tick, ohne Ad-hoc-Param-Anpassung. Wer Params variieren will, editiert das Doc oder spawnt direkt via `process_spawn`.
-- **Keine Dependency-Ketten** (Scheduler A löst Scheduler B aus). Wer das braucht, schreibt im Recipe einen Spawn-Step.
-- **Keine Kit-Integration.** Scheduler sind nicht Teil der Kit-Inherit-Chain — Kits liefern Recipes/Skills/Settings/Tools (vgl. [kits §2](kits.md)), Scheduler bleibt User-/Agent-Domäne. Falls später ein Bedarf entsteht, „Standard-Scheduler aus einem Kit", wird `scheduler/` als viertes Top-Level-Verzeichnis aufgenommen.
-
----
-
-## 12. Offene Punkte
-
-Folgende Themen sind in der Spec **noch nicht** als verbindlich markiert — die jeweiligen Defaults sind im Text gesetzt, aber das v2-Verhalten ist absichtlich offen:
-
-1. **TTL-Default für das Event-Log** (§7): aktuell 90 Tage als Vorschlag; vielleicht tenant-Setting mit konservativerem Default (z.B. 30 Tage). Cleanup-Job läuft täglich, Mengengerüst entscheidet sich erst nach echtem Betrieb.
-2. **Multi-Pod-Koordination**: das Projekt läuft pro Zeitpunkt auf genau einem Pod (vgl. [project-lifecycle](project-lifecycle.md)), daher reicht der Spring `TaskScheduler` lokal. Falls ein Projekt später auf mehreren Pods aktiv sein soll, brauchen wir Mongo-basierte Lock-Akquise pro Tick — explizit nicht in v1.
-3. **Notification-Hook für `at`-Catch-up** (§10a): ein One-Shot, der wegen Brain-Down-Time mehrere Stunden zu spät startet, läuft heute stillschweigend nach. Sinnvoll wäre ein Inbox-Item an `runAs` mit Hinweis „lief X Minuten zu spät" — kommt nach, wenn der Bedarf konkret wird.
-
-### Entscheidungen seit Spec-Erstellung zementiert
-
-- **`runAs`-Wechsel** (§6): alte System-Session bleibt als Audit-Spur stehen, eine neue wird mit Suffix angelegt (`_ursascheduler_<name>_v2` etc.). Implementiert im `SystemSessionResolver`.
-- **Cron-Syntax**: Quartz mit 6-Feldern (Sekunden im Pflichtfeld) — Spring `CronExpression` ist native, und Sekunden-Auflösung erlaubt die im ai-test genutzten 20-Sekunden-Heartbeats — sofern der Betreiber `granularity: seconds` setzt (§10d; Default ist `minutes`). Web-UI rendert die nächsten Läufe als Helper.
+- **No resource default schedulers.** Schedulers are always project- or tenant-specific.
+- **No field-level merges** between tenant and project scheduler (override is all-or-nothing per name).
+- Webhooks (`POST /brain/.../event/...`) and Ursahooks (lifecycle-event-driven) are trigger sources of their own with specs of their own ([events](events.md), [ursahooks](ursahooks.md)) — they use the same `ActionExecutorRegistry` as the scheduler. The event log takes their rows with `source = "event:<name>"` or `source = "hook:<event>:<name>"`.
+- **No "run now" button with override params** — the web UI button fires exactly like the cron tick, without ad hoc param adjustment. Whoever wants to vary params edits the doc or spawns directly via `process_spawn`.
+- **No dependency chains** (scheduler A triggers scheduler B). Whoever needs that writes a spawn step in the recipe.
+- **No kit integration.** Schedulers are not part of the kit inherit chain — kits deliver recipes/skills/settings/tools (cf. [kits §2](kits.md)), the scheduler stays user/agent domain. If a need later arises, "standard schedulers from a kit", `scheduler/` will be taken up as a fourth top-level directory.
 
 ---
 
-*Siehe auch: [recipes](recipes.md) | [execution-modes-trigger](execution-modes-trigger.md) | [session-lifecycle](session-lifecycle.md) | [user-interaction](user-interaction.md) | [project-lifecycle](project-lifecycle.md) | [web-ui](web-ui.md)*
+## 12. Open points
+
+The following topics are **not yet** marked as binding in the spec — the respective defaults are set in the text, but the v2 behavior is deliberately open:
+
+1. **TTL default for the event log** (§7): currently 90 days as a proposal; perhaps a tenant setting with a more conservative default (e.g. 30 days). The cleanup job runs daily, the volume is decided only after real operation.
+2. **Multi-pod coordination**: the project runs on exactly one pod at a time (cf. [project-lifecycle](project-lifecycle.md)), therefore the Spring `TaskScheduler` suffices locally. If a project is later to be active on several pods, we need Mongo-based lock acquisition per tick — explicitly not in v1.
+3. **Notification hook for `at` catch-up** (§10a): a one-shot that starts several hours too late because of brain downtime runs silently afterwards today. An inbox item to `runAs` with the hint "ran X minutes late" would be sensible — will follow when the need becomes concrete.
+
+### Decisions cemented since spec creation
+
+- **`runAs` change** (§6): the old system session stays as an audit trail, a new one is created with a suffix (`_ursascheduler_<name>_v2` etc.). Implemented in the `SystemSessionResolver`.
+- **Cron syntax**: Quartz with 6 fields (seconds mandatory) — Spring `CronExpression` is native, and seconds resolution allows the 20-second heartbeats used in the ai-test — provided the operator sets `granularity: seconds` (§10d; default is `minutes`). The web UI renders the next runs as a helper.
+
+---
+
+*See also: [recipes](recipes.md) | [execution-modes-trigger](execution-modes-trigger.md) | [session-lifecycle](session-lifecycle.md) | [user-interaction](user-interaction.md) | [project-lifecycle](project-lifecycle.md) | [web-ui](web-ui.md)*
