@@ -1,47 +1,47 @@
 # Structure Tool
 
-> Das **`structure`-Tool** wandelt unstrukturierten Content in ein schema-konformes JSON-Objekt. Eingabe ist ein freier Text-Prompt plus eine Ziel-Struktur; Ausgabe ist validiertes JSON. Das Schema kann direkt mitgegeben werden, aus einer Schema-Registry per Name geladen oder aus einer textuellen Beschreibung inferiert werden. Das Tool ist ein **Built-in Server-Tool** (kein Engine, kein Process) — atomar, synchron aus Caller-Sicht, kein Lifecycle. Bei Schema-Verstoß läuft intern ein Validation-Loop mit Reason-Feedback an das LLM; bei zu wenig Eingabe-Information liefert das Tool ein `need-more-input`-Result, das der Caller (typischerweise eine Chat-Engine) sprachlich an den User weiterreicht.
+> The **`structure` tool** converts unstructured content into a schema-conformant JSON object. Input is a free text prompt plus a target structure; output is validated JSON. The schema can be passed in directly, loaded from a schema registry by name, or inferred from a textual description. The tool is a **built-in server tool** (no engine, no process) — atomic, synchronous from the caller's point of view, no lifecycle. On a schema violation a validation loop with reason feedback to the LLM runs internally; if there is too little input information the tool returns a `need-more-input` result that the caller (typically a chat engine) passes on to the user in natural language.
 >
-> Siehe auch: [server-tools](server-tools.md) | [structured-engine-output](structured-engine-output.md) | [recipes](recipes.md) | [llm-resource-management §3a](llm-resource-management.md) | [knowledge-graph](knowledge-graph.md)
+> See also: [server-tools](server-tools.md) | [structured-engine-output](structured-engine-output.md) | [recipes](recipes.md) | [llm-resource-management §3a](llm-resource-management.md) | [knowledge-graph](knowledge-graph.md)
 
 ---
 
-## 1. Rolle und Use-Cases
+## 1. Role and use cases
 
-Andere Engines, Tools oder Recipes brauchen oft strukturierte Daten aus freier LLM-Konversation:
+Other engines, tools or recipes often need structured data from free LLM conversation:
 
-- **Records aus User-Statements** — „Wile hat heute den Build kaputt gemacht" → `{ "actor": "Wile", "action": "broke_build", "ts": "2026-05-06T..." }`
-- **Form-Filling aus Dokumenten** — PDF-Extract → typisierte Felder
-- **Tool-Argument-Vorbereitung** — Worker-Engine ruft ein Tool, dessen Argumente erst aus Free-Text destilliert werden müssen
-- **Knowledge-Graph-Insertion** — Free-Text-Insight → typisierte Triples
-- **Recipe-/Settings-Builder** — sprachliche Beschreibung „ich brauche eine Engine die X tut" → Recipe-YAML
+- **Records from user statements** — "Wile broke the build today" → `{ "actor": "Wile", "action": "broke_build", "ts": "2026-05-06T..." }`
+- **Form filling from documents** — PDF extract → typed fields
+- **Tool argument preparation** — a worker engine calls a tool whose arguments first have to be distilled from free text
+- **Knowledge graph insertion** — free-text insight → typed triples
+- **Recipe/settings builder** — verbal description "I need an engine that does X" → recipe YAML
 
-Provider-Strict-Output-Modi der LLM-APIs allein reichen nicht: sie haben Subset-Restriktionen (siehe §4), und in vielen Fällen muss das Schema selbst erst gebaut werden.
+The provider strict-output modes of the LLM APIs alone are not enough: they have subset restrictions (see §4), and in many cases the schema itself first has to be built.
 
-### 1.1 Warum Tool und nicht Engine
+### 1.1 Why a tool and not an engine
 
-Frühere Spec-Iterationen hatten `structure` als One-Shot-Engine („Jeltz") modelliert. Dagegen sprechen drei Punkte:
+Earlier spec iterations modeled `structure` as a one-shot engine ("Jeltz"). Three points speak against that:
 
-1. **Atomar.** Input → Output. Keine User-Interaktion außer dem `_need`-Edge-Case — und der wird sauberer vom Caller gehandhabt: Arthur sieht das Tool-Result, fragt selbst beim User nach (in seiner Sprache, mit seinem Domänen-Kontext), retryt das Tool. Ein eigener Engine-Lifecycle dafür wäre Doppelung.
-2. **Sub-Sekunde bis ~10 s Laufzeit.** Klar Tool-Territorium. Restart-Resilienz, Activity-Log-Sichtbarkeit, eigener Process — kein realer Mehrwert.
-3. **Keine eigene Persona.** `structure` hat kein eigenes „Ich" gegenüber dem User. Es ist eine reine Transformation. Engines haben ein Goal, einen Plan, ein Lifecycle; das Tool nicht.
+1. **Atomic.** Input → output. No user interaction apart from the `_need` edge case — and that is handled more cleanly by the caller: Arthur sees the tool result, asks the user himself (in his language, with his domain context), retries the tool. An engine lifecycle of its own for that would be duplication.
+2. **Sub-second to ~10 s runtime.** Clearly tool territory. Restart resilience, activity-log visibility, a process of its own — no real added value.
+3. **No persona of its own.** `structure` has no "I" of its own towards the user. It is a pure transformation. Engines have a goal, a plan, a lifecycle; the tool does not.
 
-Konsequenz: kein Eintrag in der Think-Engine-Registry, kein Recipe `structure`, kein `ThinkProcessDocument`. Stattdessen ein interner Service `StructureService` und ein Built-in Tool, das ihn aufruft.
+Consequence: no entry in the think-engine registry, no recipe `structure`, no `ThinkProcessDocument`. Instead an internal service `StructureService` and a built-in tool that calls it.
 
-### 1.2 Was das Tool NICHT ist
+### 1.2 What the tool is NOT
 
-- **Kein Schema-Validator.** Wer JSON gegen ein bekanntes Schema prüfen will, ruft den Validator (`networknt/json-schema-validator`) direkt auf — das Tool brennt LLM-Tokens und wäre dafür Overkill.
-- **Kein Daten-Extractor mit Fuzzy-Matching.** Wenn Pflichtfelder im Prompt fehlen, signalisiert das Tool `need-more-input`. Kein Halluzinieren von Plausiblem.
-- **Kein Streaming-Output.** Das JSON wird atomar geliefert.
-- **Keine Multi-Record-Pipeline.** Ein Aufruf → ein JSON-Objekt. Wenn ein Caller 100 Records aus einem Text ziehen will, chunkt er selbst.
+- **Not a schema validator.** Whoever wants to check JSON against a known schema calls the validator (`networknt/json-schema-validator`) directly — the tool burns LLM tokens and would be overkill for that.
+- **Not a data extractor with fuzzy matching.** If mandatory fields are missing in the prompt, the tool signals `need-more-input`. No hallucinating of the plausible.
+- **No streaming output.** The JSON is delivered atomically.
+- **No multi-record pipeline.** One call → one JSON object. If a caller wants to pull 100 records out of a text, they chunk themselves.
 
 ---
 
-## 2. Public-Interface
+## 2. Public interface
 
-### 2.1 Tool-Definition
+### 2.1 Tool definition
 
-`structure` ist ein **Built-in Server-Tool** (Spring-Bean, code-only, keine Mongo-Persistenz — siehe [server-tools §1](server-tools.md)):
+`structure` is a **built-in server tool** (Spring bean, code-only, no Mongo persistence — see [server-tools §1](server-tools.md)):
 
 ```yaml
 name: structure
@@ -78,9 +78,9 @@ returns:
   iterations:    { type: integer, description: "Number of content-stage iterations consumed." }
 ```
 
-### 2.2 Service-API (intern)
+### 2.2 Service API (internal)
 
-Das Tool ist ein dünner Wrapper um `StructureService`:
+The tool is a thin wrapper around `StructureService`:
 
 ```java
 public interface StructureService {
@@ -111,40 +111,40 @@ public record StructureResult(
 }
 ```
 
-Der Service kann auch direkt von Brain-Code aufgerufen werden, wenn kein LLM-Caller dazwischen liegt (z.B. ein REST-Endpoint, der einen User-Request strukturiert weiterverarbeitet). Tool und Service sind dieselbe Funktionalität, nur unterschiedliche Zugänge.
+The service can also be called directly from brain code when no LLM caller is in between (e.g. a REST endpoint that processes a user request in a structured way). Tool and service are the same functionality, just different accesses.
 
-### 2.3 Caller-Pattern (Beispiel: Arthur)
+### 2.3 Caller pattern (example: Arthur)
 
 ```
-[Arthur LLM-Turn N]
-  → Tool-Call: structure(prompt="...", schema="user-action-record", schemaMode="named")
+[Arthur LLM turn N]
+  → tool call: structure(prompt="...", schema="user-action-record", schemaMode="named")
 
 [StructureService]
-  → Result: { status: "need-more-input", need: "the timestamp of the action is not in the input" }
+  → result: { status: "need-more-input", need: "the timestamp of the action is not in the input" }
 
-[Arthur LLM-Turn N+1]
-  → Tool-Result eingehängt, LLM sieht den `need`-Text
-  → respond(message: "Ich kann den Eintrag bauen — wann ist das passiert?")
+[Arthur LLM turn N+1]
+  → tool result attached, the LLM sees the `need` text
+  → respond(message: "I can build the entry — when did that happen?")
 
 [User]
-  → "heute um 14:30"
+  → "today at 14:30"
 
-[Arthur LLM-Turn N+2]
-  → Tool-Call: structure(prompt="<original> + heute um 14:30", schema="user-action-record", schemaMode="named")
-  → Result: { status: "ok", data: { ... } }
+[Arthur LLM turn N+2]
+  → tool call: structure(prompt="<original> + today at 14:30", schema="user-action-record", schemaMode="named")
+  → result: { status: "ok", data: { ... } }
 ```
 
-**Wichtig:** Der `need`-Pfad ist eine reine Tool-Result-Form, kein eigener `BLOCKED`-Status. Arthur (oder welche Engine auch immer) entscheidet, ob sie den User fragt, automatisch retryt oder den Call aufgibt. Das Tool selbst ist nach jedem Call abgeschlossen.
+**Important:** the `need` path is a pure tool-result form, not a `BLOCKED` status of its own. Arthur (or whatever engine) decides whether to ask the user, retry automatically or give up the call. The tool itself is finished after every call.
 
 ---
 
-## 3. Schema-Modi
+## 3. Schema modes
 
-Drei Wege, das Schema zu spezifizieren — alle münden vor der Content-Stage in einer kanonischen JSON-Schema-Repräsentation (Draft 2020-12).
+Three ways to specify the schema — all end up, before the content stage, in a canonical JSON schema representation (draft 2020-12).
 
 ### 3.1 `json` — inline
 
-Caller kennt das Schema. Schnellster Pfad — keine LLM-Interaktion in der Schema-Stage.
+The caller knows the schema. Fastest path — no LLM interaction in the schema stage.
 
 ```json
 {
@@ -164,30 +164,30 @@ Caller kennt das Schema. Schnellster Pfad — keine LLM-Interaktion in der Schem
 }
 ```
 
-**Warum JSON Schema und kein Eigenformat:** JSON Schema Draft 2020-12 ist die einzige Schema-Sprache, die alle drei großen LLM-Provider als nativen Structured-Output-Input akzeptieren (Anthropic `tools[].input_schema`, OpenAI `response_format.json_schema`, Gemini `responseSchema`). Ein Eigenformat würde immer eine Übersetzungsschicht erzwingen — und die kostet Korrektheit. Caller, die lieber lesbar formulieren wollen, nutzen `text`-Mode (§3.3).
+**Why JSON Schema and no format of our own:** JSON Schema draft 2020-12 is the only schema language that all three big LLM providers accept as native structured-output input (Anthropic `tools[].input_schema`, OpenAI `response_format.json_schema`, Gemini `responseSchema`). A format of our own would always force a translation layer — and that costs correctness. Callers who prefer to formulate readably use `text` mode (§3.3).
 
-### 3.2 `named` — aus der Schema-Registry
+### 3.2 `named` — from the schema registry
 
-Caller kennt nur einen Namen. Das Tool lädt das Schema aus der **Schema-Registry** (siehe §5). Hier kommt das **Manual** dazu — eine textuelle Beschreibung, die dem LLM in der Content-Stage als zusätzlicher System-Prompt-Block mitgegeben wird (Domänenwissen, das in Schema-Constraints nicht ausdrückbar ist).
+The caller knows only a name. The tool loads the schema from the **schema registry** (see §5). Here comes the **manual** — a textual description that is given to the LLM in the content stage as an additional system prompt block (domain knowledge that cannot be expressed in schema constraints).
 
-Lookup-Cascade entlang Scope-Hierarchie: Project → Tenant → Bundled. Erstes-Treffer-gewinnt, analog zu Recipes.
+Lookup cascade along the scope hierarchy: project → tenant → bundled. First hit wins, analogous to recipes.
 
-### 3.3 `text` — aus Free-Text inferieren
+### 3.3 `text` — infer from free text
 
-Caller liefert eine sprachliche Beschreibung des gewünschten Outputs:
+The caller delivers a verbal description of the desired output:
 
-> „Ich brauche `name` (string), `description` (string) und `priority` (integer 1-5) — alles auf englisch."
+> "I need `name` (string), `description` (string) and `priority` (integer 1-5) — all in English."
 
-Das Tool fährt eine **Schema-Builder-Stage**:
+The tool runs a **schema builder stage**:
 
-1. Eigener LLM-Call mit System-Prompt „Convert the following description to JSON Schema 2020-12. Output only the schema, no prose."
-2. Provider-Structured-Output mit **Meta-Schema** (Schema, das gültiges JSON Schema beschreibt — vereinfachtes Subset, siehe §8.1) erzwingt Form.
-3. Ergebnis wird per `JsonSchemaValidator` gegen das Meta-Schema geprüft.
-4. Bei Erfolg: Schema steht für die Content-Stage bereit. Bei Fehlschlag: Loop-Reason an LLM, max 2 Versuche; danach `stale`.
+1. An LLM call of its own with system prompt "Convert the following description to JSON Schema 2020-12. Output only the schema, no prose."
+2. Provider structured output with a **meta-schema** (a schema that describes valid JSON Schema — simplified subset, see §8.1) enforces the form.
+3. The result is checked via `JsonSchemaValidator` against the meta-schema.
+4. On success: the schema is ready for the content stage. On failure: loop reason to the LLM, max 2 attempts; after that `stale`.
 
-**Caching:** Builder-Output wird unter `Hash(normalized text)` in einer kurzlebigen Mongo-Collection (`structure_schema_cache`, TTL 7 Tage) abgelegt. Wer zweimal „name (string), description (string), priority (integer)" sagt, brennt nicht zweimal LLM-Tokens.
+**Caching:** builder output is stored under `Hash(normalized text)` in a short-lived Mongo collection (`structure_schema_cache`, TTL 7 days). Whoever says "name (string), description (string), priority (integer)" twice does not burn LLM tokens twice.
 
-**Schema-Confidence:** Builder-Output trägt ein `confidence`-Feld plus optionale `clarifyingQuestions`. Bei `confidence < 0.8` oder vorhandenen Rückfragen liefert das Tool `need-more-input` mit der Frage als `need`-Text — ohne in die Content-Stage zu gehen.
+**Schema confidence:** builder output carries a `confidence` field plus optional `clarifyingQuestions`. With `confidence < 0.8` or existing follow-up questions the tool returns `need-more-input` with the question as the `need` text — without going into the content stage.
 
 ---
 
@@ -195,32 +195,32 @@ Das Tool fährt eine **Schema-Builder-Stage**:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│ Schema-Stage                                                            │
+│ Schema stage                                                            │
 │   - json:    passthrough                                                │
-│   - named:   Registry-Lookup → Schema + Manual                          │
-│   - text:    Schema-Builder LLM-Call → Schema                           │
-│ Bei Confidence-Mangel oder Builder-Fail → status=need-more-input/stale  │
+│   - named:   registry lookup → schema + manual                          │
+│   - text:    schema builder LLM call → schema                           │
+│ On lack of confidence or builder fail → status=need-more-input/stale    │
 ├────────────────────────────────────────────────────────────────────────┤
-│ Content-Stage (Loop, max maxLoops Iterationen)                          │
-│   1. LLM-Call mit Provider-Strict-Output, input_schema = Schema'        │
-│      (Schema' = oneOf[Schema, NeedSchema], siehe §4.2).                 │
-│      System-Prompt: Manual (falls vorhanden) + `_need`-Konvention.      │
-│   2. Response parsen.                                                   │
-│      - Hat _need-Feld?      → return need-more-input                    │
-│      - Sonst:                                                           │
-│   3. Lokale Schema-Validierung (networknt/json-schema-validator)        │
-│      gegen Schema (alle Constraints, auch die nicht von Provider-       │
-│      Strict abgedeckten — pattern, minimum, maximum, format, …).        │
-│      - Valid?                → return ok mit data                       │
-│      - Invalid?              → Reason zusammenstellen, Loop fortsetzen  │
-│   4. Loop-Counter inkrementieren. Bei maxLoops überschritten:           │
-│      → return stale mit aggregierten errors                             │
+│ Content stage (loop, max maxLoops iterations)                           │
+│   1. LLM call with provider strict output, input_schema = schema'       │
+│      (schema' = oneOf[schema, NeedSchema], see §4.2).                   │
+│      System prompt: manual (if present) + `_need` convention.           │
+│   2. Parse the response.                                                │
+│      - Has _need field?     → return need-more-input                    │
+│      - Otherwise:                                                       │
+│   3. Local schema validation (networknt/json-schema-validator)          │
+│      against schema (all constraints, also those not covered by         │
+│      provider strict — pattern, minimum, maximum, format, …).           │
+│      - Valid?                → return ok with data                      │
+│      - Invalid?              → compile reason, continue the loop        │
+│   4. Increment the loop counter. If maxLoops exceeded:                  │
+│      → return stale with aggregated errors                              │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 4.1 Reason-Aufbereitung
+### 4.1 Reason preparation
 
-Bei Validator-Fail wird die Validator-Output (Liste von `ValidationMessage` mit JSON-Pointer und Constraint-Type) zu einer LLM-tauglichen Reason umgesetzt:
+On validator fail the validator output (a list of `ValidationMessage` with JSON pointer and constraint type) is turned into an LLM-suitable reason:
 
 ```
 The previous output did not conform to the schema:
@@ -231,17 +231,17 @@ The previous output did not conform to the schema:
 Please correct these and try again. Do not change fields that were valid.
 ```
 
-Reason wird als User-Message in den (tool-internen, kurzlebigen) Conversation-Kontext eingehängt; der frühere LLM-Output bleibt als Assistant-Message stehen, damit das LLM die Fehlerstelle vor seinem Korrektur-Versuch sieht. Dieser Conversation-Kontext lebt nur für die Dauer des Tool-Calls — keine Persistenz.
+The reason is attached as a user message to the (tool-internal, short-lived) conversation context; the earlier LLM output stays as an assistant message so that the LLM sees the error location before its correction attempt. This conversation context lives only for the duration of the tool call — no persistence.
 
-### 4.2 `_need`-Konvention
+### 4.2 `_need` convention
 
-Wenn das LLM erkennt, dass der Prompt die Information für Pflichtfelder nicht hergibt, antwortet es mit:
+If the LLM recognizes that the prompt does not provide the information for mandatory fields, it answers with:
 
 ```json
 { "_need": "the timestamp of the action is not in the input" }
 ```
 
-`_need` ist ein **out-of-band-Feld** — das eigentliche Schema enthält es nicht. Damit Provider-Strict-Output trotzdem aktiv bleibt, wird das an den Provider geschickte Schema zu:
+`_need` is an **out-of-band field** — the actual schema does not contain it. So that provider strict output nevertheless stays active, the schema sent to the provider becomes:
 
 ```json
 {
@@ -252,31 +252,31 @@ Wenn das LLM erkennt, dass der Prompt die Information für Pflichtfelder nicht h
 }
 ```
 
-So ist `_need` ein gültiger Output-Pfad, ohne dass das Target-Schema verwässert wird. Der Service prüft den Output **vor** der Schema-Validation auf `_need`-Existenz; wenn vorhanden, wird `need-more-input` zurückgeliefert.
+So `_need` is a valid output path without watering down the target schema. The service checks the output for `_need` existence **before** schema validation; if present, `need-more-input` is returned.
 
-System-Prompt erzwingt die Konvention explizit:
+The system prompt enforces the convention explicitly:
 
 > If — and only if — the input does not contain enough information for a required field, output `{"_need": "<short description of what's missing>"}` and nothing else. Do not invent values to satisfy the schema.
 
 ---
 
-## 5. Validierung — zwei Stufen
+## 5. Validation — two stages
 
-### 5.1 Provider-Strict-Output (Stufe 1)
+### 5.1 Provider strict output (stage 1)
 
-Das LLM-Provider erzwingt Schema-Konformität auf Top-Level-Struktur:
+The LLM provider enforces schema conformity on the top-level structure:
 
-| Provider | Mechanismus | Restriktionen |
+| Provider | Mechanism | Restrictions |
 |---|---|---|
-| Anthropic | `tools[].input_schema` | Voll JSON-Schema-tauglich, aber Strikturklassifizierung weicher als OpenAI; `pattern`/`minimum` werden vom Model meist befolgt, sind aber nicht hart erzwungen |
-| OpenAI | `response_format: { type: "json_schema", strict: true }` | Subset: kein `pattern`, kein `minimum`/`maximum`, kein `minLength`. Nur Strukturelles + `enum` + `required` |
-| Gemini | `responseSchema` mit `responseMimeType: application/json` | OpenAPI-Subset, eigene Lücken bei `format` und `pattern` |
+| Anthropic | `tools[].input_schema` | Fully JSON-Schema-capable, but strictness classification softer than OpenAI; `pattern`/`minimum` are mostly followed by the model but not hard-enforced |
+| OpenAI | `response_format: { type: "json_schema", strict: true }` | Subset: no `pattern`, no `minimum`/`maximum`, no `minLength`. Only structural + `enum` + `required` |
+| Gemini | `responseSchema` with `responseMimeType: application/json` | OpenAPI subset, own gaps with `format` and `pattern` |
 
-Wirkung: 80-90 % aller Schema-Verstöße werden schon an der Provider-API abgefangen — `type`-Mismatch, fehlende Pflichtfelder, ungültige `enum`-Werte. Konfiguration läuft über die langchain4j-Adapter-Schicht.
+Effect: 80-90 % of all schema violations are already caught at the provider API — `type` mismatch, missing mandatory fields, invalid `enum` values. Configuration runs via the langchain4j adapter layer.
 
-### 5.2 Lokale Vollvalidierung (Stufe 2)
+### 5.2 Local full validation (stage 2)
 
-Nach Provider-Output durchläuft das Ergebnis einen lokalen JSON-Schema-Validator (`networknt/json-schema-validator`, JSON Schema Draft 2020-12). Hier werden auch die Constraints geprüft, die der Provider-Strict-Modus nicht abdeckt:
+After the provider output the result passes through a local JSON schema validator (`networknt/json-schema-validator`, JSON Schema draft 2020-12). Here the constraints are also checked that the provider strict mode does not cover:
 
 - `pattern` (regex)
 - `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`
@@ -284,15 +284,15 @@ Nach Provider-Output durchläuft das Ergebnis einen lokalen JSON-Schema-Validato
 - `minItems`, `maxItems`, `uniqueItems`
 - `format` (`date-time`, `email`, `uri`, …)
 
-Validator-Fail → Loop-Reason (§4.1). Validator-Pass → `ok` mit `data`.
+Validator fail → loop reason (§4.1). Validator pass → `ok` with `data`.
 
-**Beide Stufen sind nötig** und nicht redundant: Stufe 1 garantiert wohlgeformtes JSON in der richtigen Top-Struktur (Stufe 2 müsste sonst Free-Text-Output handlen, was die Reason-Loop-Logik verkompliziert). Stufe 2 schließt die Provider-spezifischen Lücken bei semantischen Constraints.
+**Both stages are needed** and not redundant: stage 1 guarantees well-formed JSON in the right top structure (stage 2 would otherwise have to handle free-text output, which complicates the reason-loop logic). Stage 2 closes the provider-specific gaps in semantic constraints.
 
 ---
 
-## 6. Schema-Registry & Manuals
+## 6. Schema registry & manuals
 
-Schemas mit Wiederverwendungswert leben in einer **Schema-Registry** mit Cascade Project → Tenant → Bundled, analog zu Recipes:
+Schemas with reuse value live in a **schema registry** with cascade project → tenant → bundled, analogous to recipes:
 
 ```
 vance-brain/src/main/resources/schemas/      # bundled
@@ -306,9 +306,9 @@ mongo: structure_schemas (collection)         # tenant + project overrides
   - tenantId, projectId, name, schema, manual, version
 ```
 
-### 6.1 Manual-Datei
+### 6.1 Manual file
 
-Pro Schema gibt es optional eine `<name>.manual.md`-Datei. Inhalt fließt als zusätzlicher System-Prompt-Block in die Content-Stage:
+Per schema there is optionally a `<name>.manual.md` file. Its content flows as an additional system prompt block into the content stage:
 
 ```markdown
 # user-action-record
@@ -323,9 +323,9 @@ A single audit entry of a user-performed action.
 - `timestamp` is the time the action happened, not the time of recording.
 ```
 
-Das Manual ersetzt nicht die Schema-Beschreibungen (`description`-Felder im Schema), sondern liefert **Domänenwissen**, das in Constraints schwer ausdrückbar ist. Schema bleibt die formale Wahrheit, Manual die sprachliche Präzisierung.
+The manual does not replace the schema descriptions (`description` fields in the schema), but delivers **domain knowledge** that is hard to express in constraints. The schema stays the formal truth, the manual the verbal clarification.
 
-### 6.2 Registry-API
+### 6.2 Registry API
 
 ```java
 public interface StructureSchemaRegistry {
@@ -342,23 +342,23 @@ public record RegisteredSchema(
 ) {}
 ```
 
-`origin` wird im Tool-Result (`schemaOrigin`) mitgegeben — bei Konflikten („dachten wir bekommen das bundled-Schema, aber Tenant-Override hat gewonnen") sieht der Caller, welche Stufe greift.
+`origin` is passed along in the tool result (`schemaOrigin`) — on conflicts ("we thought we would get the bundled schema, but a tenant override won") the caller sees which level applies.
 
-### 6.3 Versionierung
+### 6.3 Versioning
 
-Schema-Updates sind Major/Minor:
-- **Minor**: backward-compatible (neue optionale Felder, gelockerte Constraints) — `version` springt von `1.2` auf `1.3`. Bestehende Caller bekommen weiter `1.3`-Output, das ist subset-kompatibel.
-- **Major**: breaking — neuer Schema-Name (`user-action-record-v2`). Alte Schemas bleiben in der Registry. Auto-Migration alter Outputs ist v2 (siehe §8).
+Schema updates are major/minor:
+- **Minor**: backward-compatible (new optional fields, relaxed constraints) — `version` goes from `1.2` to `1.3`. Existing callers keep getting `1.3` output, which is subset-compatible.
+- **Major**: breaking — a new schema name (`user-action-record-v2`). Old schemas stay in the registry. Auto-migration of old outputs is v2 (see §8).
 
 ---
 
-## 7. Recipe- und Tool-Integration
+## 7. Recipe and tool integration
 
-`structure` ist **kein eigenes Recipe** — Tools sind Bausteine in Recipes, nicht eigenständige Konfigurationen.
+`structure` is **not a recipe of its own** — tools are building blocks in recipes, not standalone configurations.
 
-### 7.1 Tool-Pool-Aufnahme
+### 7.1 Tool pool inclusion
 
-Jedes Recipe, das `structure` braucht, listet es im `allowedToolsAdd`:
+Every recipe that needs `structure` lists it in `allowedToolsAdd`:
 
 ```yaml
 - name: arthur
@@ -370,53 +370,53 @@ Jedes Recipe, das `structure` braucht, listet es im `allowedToolsAdd`:
     insight-record, ...
 ```
 
-Ob das Tool Default für eine Engine ist, entscheidet die Engine-Allowed-Tool-Whitelist (siehe [think-engines §2](think-engines.md)).
+Whether the tool is the default for an engine is decided by the engine allowed-tool whitelist (see [think-engines §2](think-engines.md)).
 
-### 7.2 Eigene Modell-Konfiguration
+### 7.2 Own model configuration
 
-Der Service hat zwei Modell-Touchpoints, beide über Settings/Aliase steuerbar (siehe [llm-resource-management §3a](llm-resource-management.md)):
+The service has two model touchpoints, both controllable via settings/aliases (see [llm-resource-management §3a](llm-resource-management.md)):
 
-| Setting | Default | Zweck |
+| Setting | Default | Purpose |
 |---|---|---|
-| `structure.model` | `default:fast` | Content-Stage |
-| `structure.schemaBuilderModel` | `default:fast` | Schema-Builder-Stage (`text`-Mode) |
-| `structure.confidenceThreshold` | `0.8` | Cutoff für `need-more-input` aus dem Builder |
-| `structure.requireProviderStrictOutput` | `true` | Disable nur für Modelle, die das nicht können |
+| `structure.model` | `default:fast` | Content stage |
+| `structure.schemaBuilderModel` | `default:fast` | Schema builder stage (`text` mode) |
+| `structure.confidenceThreshold` | `0.8` | Cutoff for `need-more-input` from the builder |
+| `structure.requireProviderStrictOutput` | `true` | Disable only for models that cannot do that |
 
-Settings folgen der Standard-Cascade Tenant → Project → Session.
-
----
-
-## 8. Was NICHT in v1
-
-- **Cross-field-Constraints aus Manual-Text durchsetzen.** Wenn das Manual sagt „wenn `status=failure`, muss `errorMessage` gesetzt sein", übersetzt das Tool das **nicht** automatisch in Schema-`if/then`-Klauseln. Solche Constraints gehören ins Schema selbst.
-- **Schema-Inferenz aus Beispielen.** Mode `text` ist beschreibungsbasiert. „Hier sind drei JSON-Beispiele, gib mir das Schema" ist v2.
-- **Streaming-Output.** JSON wird atomar geliefert.
-- **Multi-Record-Aggregation.** Ein Aufruf → ein JSON-Objekt. Listen → Caller chunkt.
-- **Auto-Retry mit anderem Modell.** Wenn `default:fast` versagt, wird **nicht** automatisch auf `default:analyze` eskaliert — der Caller entscheidet (z.B. zweiter Tool-Call mit anderem `model`-Override).
-- **Schema-Versions-Migration.** Wenn ein Schema in der Registry ein Major-Bump bekommt, müssen Caller den neuen Namen explizit referenzieren. Auto-Migration alter Outputs ist v2.
-- **Long-Running-Variante als Engine.** Wenn ein Use-Case kommt, der Background-Verarbeitung mit Activity-Log braucht (z.B. „strukturiere mir 10.000 Inbox-Items batchweise"), dann ist das ein eigener Engine-Wrapper — nicht dieses Tool.
+Settings follow the standard cascade tenant → project → session.
 
 ---
 
-## 9. Offene Punkte
+## 8. What is NOT in v1
 
-1. **Meta-Schema für die `text`-Builder-Stage.** Wir brauchen ein JSON-Schema, das gültiges JSON Schema Draft 2020-12 beschreibt, um den Builder-Output strikt zu erzwingen. Ein vereinfachtes Subset reicht (object/array/string/number/integer/boolean + enum/pattern/range/required/additionalProperties). Vollständiges Meta-Schema wäre zu reichhaltig für zuverlässige LLM-Generierung. First-Iteration in `vance-brain/src/main/resources/schemas/_meta-schema.json`.
-2. **Manual-Größenlimit & Prompt-Caching.** Wenn das Manual lang wird (Domain-Definition über mehrere Seiten), bläht es jeden Content-Stage-Call auf. Anthropic-Prompt-Caching für den System-Prompt-Block ist nötig — Cache-Key über Schema-Name+Version.
-3. **Confidence-Threshold der Builder-Stage.** Default `0.8` ist gewählt, nicht gemessen. Sollte nach erstem Einsatz justiert werden.
-4. **Schema-Registry-Editor in der Web-UI.** Aktuell nur File/Mongo-Direct-Edit. Editor unter `vance-face` möglich, aber nicht v1.
-5. **Beobachtbarkeit.** Loop-Counter, durchschnittliche Iterations-Zahl, häufigste Reason-Categories pro Schema-Name — gehört in den Insights-Editor (siehe [knowledge-graph](knowledge-graph.md)).
-6. **Provider-Capability-Detection.** Statt hardgekodet anzunehmen „OpenAI strict kann kein `pattern`", sollte die langchain4j-Adapter-Schicht ein Capability-Bitset pro Provider/Model exponieren, damit das Tool beim Schema-Forwarding automatisch die nicht unterstützten Constraints aus dem Provider-Schema entfernen kann (für Stufe 2 bleiben sie aktiv).
-7. **Idempotency.** Zwei Calls mit identischem `prompt` + `schema` sollten dasselbe `data` liefern (modulo LLM-Stochastik). Caching der Content-Stage analog zur Builder-Stage ist erwogen, aber semantisch heikler — der Prompt enthält oft dynamische Daten, die auch bei kleinem Wording-Unterschied anders strukturiert werden sollen. Erstmal kein Cache auf der Content-Stage.
+- **Enforcing cross-field constraints from manual text.** If the manual says "if `status=failure`, `errorMessage` must be set", the tool does **not** automatically translate that into schema `if/then` clauses. Such constraints belong in the schema itself.
+- **Schema inference from examples.** Mode `text` is description-based. "Here are three JSON examples, give me the schema" is v2.
+- **Streaming output.** JSON is delivered atomically.
+- **Multi-record aggregation.** One call → one JSON object. Lists → the caller chunks.
+- **Auto-retry with another model.** If `default:fast` fails, there is **no** automatic escalation to `default:analyze` — the caller decides (e.g. a second tool call with a different `model` override).
+- **Schema version migration.** If a schema in the registry gets a major bump, callers must reference the new name explicitly. Auto-migration of old outputs is v2.
+- **Long-running variant as an engine.** If a use case comes that needs background processing with an activity log (e.g. "structure 10,000 inbox items for me in batches"), then that is an engine wrapper of its own — not this tool.
 
 ---
 
-## 10. Bezug zu anderen Specs
+## 9. Open points
 
-- [server-tools.md](server-tools.md) — `structure` ist ein Built-in Server-Tool (Spring-Bean, code-only).
-- [structured-engine-output.md](structured-engine-output.md) — `respond`-Konvention; `structure` darf nicht im selben Turn wie `respond` gerufen werden.
-- [recipes.md](recipes.md) — Tool-Pool-Aufnahme via `allowedToolsAdd`.
-- [llm-resource-management §3a](llm-resource-management.md) — Model-Aliase, Prompt-Caching, Per-Call-Client-Instanziierung.
-- [knowledge-graph.md](knowledge-graph.md) — Insight-Records sind ein typischer Konsument; Caller schreibt das `data` selbst in den KG.
-- [user-interaction.md](user-interaction.md) — wenn der Caller das `data` in die User-Inbox stellen will, ist das seine Entscheidung; das Tool selbst liefert nur das JSON.
-- [mcp-tool-routing.md](mcp-tool-routing.md) — Abgrenzung zu Client-Tools; `structure` ist server-side, kein Client-Routing.
+1. **Meta-schema for the `text` builder stage.** We need a JSON schema that describes valid JSON Schema draft 2020-12 in order to enforce the builder output strictly. A simplified subset suffices (object/array/string/number/integer/boolean + enum/pattern/range/required/additionalProperties). A full meta-schema would be too rich for reliable LLM generation. First iteration in `vance-brain/src/main/resources/schemas/_meta-schema.json`.
+2. **Manual size limit & prompt caching.** If the manual gets long (domain definition across several pages), it bloats every content-stage call. Anthropic prompt caching for the system prompt block is necessary — cache key over schema name+version.
+3. **Confidence threshold of the builder stage.** The default `0.8` is chosen, not measured. Should be adjusted after first use.
+4. **Schema registry editor in the web UI.** Currently only file/Mongo direct edit. An editor under `vance-face` is possible, but not v1.
+5. **Observability.** Loop counter, average iteration count, most frequent reason categories per schema name — belongs in the insights editor (see [knowledge-graph](knowledge-graph.md)).
+6. **Provider capability detection.** Instead of hard-coding the assumption "OpenAI strict cannot do `pattern`", the langchain4j adapter layer should expose a capability bitset per provider/model so that the tool can automatically remove the unsupported constraints from the provider schema when forwarding the schema (for stage 2 they stay active).
+7. **Idempotency.** Two calls with identical `prompt` + `schema` should deliver the same `data` (modulo LLM stochastics). Caching of the content stage analogous to the builder stage has been considered, but is semantically trickier — the prompt often contains dynamic data that should be structured differently even with a small wording difference. For now no cache on the content stage.
+
+---
+
+## 10. Relation to other specs
+
+- [server-tools.md](server-tools.md) — `structure` is a built-in server tool (Spring bean, code-only).
+- [structured-engine-output.md](structured-engine-output.md) — `respond` convention; `structure` must not be called in the same turn as `respond`.
+- [recipes.md](recipes.md) — tool pool inclusion via `allowedToolsAdd`.
+- [llm-resource-management §3a](llm-resource-management.md) — model aliases, prompt caching, per-call client instantiation.
+- [knowledge-graph.md](knowledge-graph.md) — insight records are a typical consumer; the caller writes the `data` into the KG itself.
+- [user-interaction.md](user-interaction.md) — if the caller wants to put the `data` into the user inbox, that is their decision; the tool itself delivers only the JSON.
+- [mcp-tool-routing.md](mcp-tool-routing.md) — delineation from client tools; `structure` is server-side, no client routing.
