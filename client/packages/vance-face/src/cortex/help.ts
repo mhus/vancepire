@@ -15,7 +15,7 @@ export const DEFAULT_HELP_PATH = 'cortex.md';
  * values for hand-rolled bindings (e.g. {@code 'list'}, {@code 'sheet'})
  * or {@code 'kind-registry:<id>'} for addon-contributed kinds. Adding
  * a new help file is a one-line entry here; the file itself lands in
- * {@code vancepire-brain/.../help/{lang}/<value>}.
+ * {@code server/vancepire-brain/.../help/{lang}/<value>}.
  */
 const BINDING_HELP: Record<string, string> = {
   tree: 'doc-kind-tree.md',

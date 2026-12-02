@@ -10,7 +10,7 @@
 // means the TS codec changed without the corpus being updated.
 //
 // See the corpus README for the drift-detection contract. Sibling test:
-// vancepire-shared/.../document/kind/RecordsCodecParityTest.java.
+// server/vancepire-shared/.../document/kind/RecordsCodecParityTest.java.
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';

@@ -1,0 +1,360 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.mhus.vance</groupId>
+        <artifactId>vancepire</artifactId>
+        <version>0.7.0-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vancepire-brain</artifactId>
+    <name>vancepire-brain</name>
+    <description>Vance Brain — Engine registry, task trees, memory, LLM orchestration, session management</description>
+    <packaging>jar</packaging>
+
+    <dependencies>
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-exec</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-toolpack</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Central age facade (jagged) — foundation for the agent-facing
+             encrypt tool (created at the end of the age track); the brain
+             itself never decrypts user documents. -->
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-age</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-shared</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Test only: the runner tools are exercised against a real runner. -->
+        <dependency>
+            <groupId>de.mhus.vance</groupId>
+            <artifactId>vancepire-runner</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!--
+            Prometheus exporter — exposes /actuator/prometheus when the
+            actuator endpoint is included in
+            management.endpoints.web.exposure (see application.yml).
+            MetricService in vancepire-shared registers all counters /
+            timers / gauges into the auto-configured registry.
+
+            In Spring Boot 4, MetricsAutoConfiguration +
+            PrometheusMetricsExportAutoConfiguration moved out of
+            spring-boot-actuator-autoconfigure into the new
+            spring-boot-micrometer-metrics module — the starter
+            pulls in both that module and micrometer-registry-prometheus.
+            Without it /actuator/prometheus 404s even with the registry
+            jar on the classpath.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-micrometer-metrics</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j</artifactId>
+        </dependency>
+        <!--
+            Anthropic talks via AnthropicDirectChatModel (anthropic-java SDK)
+            so prompt caching, beta headers and structured outputs are
+            reachable. langchain4j-anthropic is intentionally not pulled in
+            anymore — its model classes don't expose cache_control and we
+            don't need a parallel transport for the same provider.
+        -->
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-google-ai-gemini</artifactId>
+        </dependency>
+        <!--
+            OpenAI SDK via langchain4j. Used by OpenAiProvider and
+            (with custom baseUrl) by LmStudioProvider — LM Studio exposes
+            an OpenAI-compatible /v1 endpoint.
+        -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-open-ai</artifactId>
+        </dependency>
+        <!--
+            JDK implementation of langchain4j's HTTP client SPI — the
+            classpath default behind every provider model. Declared
+            directly because OpenAiProvider and OpenAiExperimentalProvider
+            build a JdkHttpClientBuilder themselves for the per-instance
+            tlsInsecure trust-all policy (see TlsInsecure); version rides
+            the langchain4j BOM.
+        -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-http-client-jdk</artifactId>
+        </dependency>
+        <!--
+            Ollama SDK via langchain4j. Used by OllamaProvider for local
+            Ollama servers and by OllamaCloudProvider for ollama.com
+            (same wire protocol, different baseUrl + Bearer auth header).
+        -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-ollama</artifactId>
+        </dependency>
+        <!--
+            Embedded in-process embedding model (E5-small-v2, 384-dim,
+            ONNX runtime baked into the JAR). Backs the `embedded`
+            provider — used when a tenant wants RAG without an external
+            API key. Bundle ships its own model weights, so the JAR
+            grows by ~120 MB. The langchain4j-embeddings family lives
+            on a separate beta version line from langchain4j-core, so
+            we pin it explicitly instead of riding the BOM.
+        -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-embeddings-e5-small-v2</artifactId>
+            <version>1.22.0-beta32</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bsc.langgraph4j</groupId>
+            <artifactId>langgraph4j-core</artifactId>
+        </dependency>
+
+        <!-- JavaScript tool: GraalJS primary, Rhino fallback. -->
+        <dependency>
+            <groupId>org.graalvm.polyglot</groupId>
+            <artifactId>polyglot</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.graalvm.polyglot</groupId>
+            <artifactId>js-community</artifactId>
+            <type>pom</type>
+        </dependency>
+
+        <!-- Git operations for the kit subsystem. -->
+        <dependency>
+            <groupId>org.eclipse.jgit</groupId>
+            <artifactId>org.eclipse.jgit</artifactId>
+        </dependency>
+
+        <!-- OpenAPI / Swagger spec parsing for REST-API tool packs. -->
+        <dependency>
+            <groupId>io.swagger.parser.v3</groupId>
+            <artifactId>swagger-parser</artifactId>
+        </dependency>
+
+        <!-- HTML → text extraction for WebFetchTool's 'text' flag. -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+        </dependency>
+
+        <!-- PDF → text fallback for providers without native PDF vision
+             (OpenAI lc4j adapter has no PdfFileContent support, Ollama
+             and LM Studio can't ingest PDFs at all). -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+        </dependency>
+
+        <!-- Pebble: Jinja2-style templates for recipe and engine prompts.
+             Drives tier/mode/profile-aware rendering through
+             PromptTemplateRenderer. See planning/archive/prompt-template-migration.md. -->
+        <dependency>
+            <groupId>io.pebbletemplates</groupId>
+            <artifactId>pebble</artifactId>
+        </dependency>
+
+        <!-- Caffeine: high-performance in-memory caching with size +
+             time-based eviction. Backs the FollowUpService cache and
+             is available transitively via Spring Boot for any other
+             internal cache that comes later. -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
+        <!-- YouTube captions extraction for VideoTranscriptTool. Pure
+             Java port of the python youtube-transcript-api: calls
+             YouTube's InnerTube player API, parses the caption tracks,
+             fetches the transcript XML. No external binary, no Python.
+             MIT license. -->
+        <dependency>
+            <groupId>io.github.thoroldvix</groupId>
+            <artifactId>youtube-transcript-api</artifactId>
+            <version>0.4.0</version>
+        </dependency>
+
+        <!-- Scrimage: pure-Java image manipulation (crop, resize, rotate,
+             flip, color adjust, filters, auto-enhance). Reads / writes
+             PNG, JPEG, GIF, BMP via javax.imageio. Drives the
+             ImageManipulationService and the image_* tool family.
+
+             Day 1 is deliberately limited to scrimage-core and
+             scrimage-filters — scrimage-webp pulls libwebp as a JNI
+             native binary, which would tie the server image to glibc.
+             WebP support (and HEIC/TIFF) are out of scope until a
+             concrete need shows up; see specification/public/image-manipulation.md
+             §3 for the rationale. -->
+        <dependency>
+            <groupId>com.sksamuel.scrimage</groupId>
+            <artifactId>scrimage-core</artifactId>
+            <version>4.6.8</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sksamuel.scrimage</groupId>
+            <artifactId>scrimage-filters</artifactId>
+            <version>4.6.8</version>
+        </dependency>
+
+        <!-- Multi-format report export (pdf_from_markdown,
+             docx_from_markdown). Three building blocks share the same
+             commonmark-AST frontend; the Vance-Kind graceful-degradation
+             logic is centralised so all output formats agree on how to
+             render charts/diagrams/mindmaps in print form (= code-block
+             with note). See planning/web-office-suite.md.
+
+             - commonmark + GFM tables ext: MD parser
+             - openhtmltopdf-pdfbox (io.github.* variant, PDFBox-3-
+               compatible to match the brain's existing pdfbox dep):
+               HTML+CSS -> PDF
+             - Apache POI XWPF: DOCX writer. Brings xmlbeans / dom4j /
+               commons-collections4 transitively; POI's surface for
+               documents is large but well-maintained. -->
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark</artifactId>
+            <version>0.30.1</version>
+        </dependency>
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark-ext-gfm-tables</artifactId>
+            <version>0.30.1</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>1.1.97</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.5.1</version>
+        </dependency>
+        <!-- ODT (LibreOffice Native) renderer. Pure Java, Apache
+             2.0, maintained by The Document Foundation (the
+             original Apache project was retired and lives on under
+             org.odftoolkit). Used by OdtReportRenderer to round out
+             the PDF/DOCX/ODT trio in Layer A of
+             planning/web-office-suite.md. -->
+        <dependency>
+            <groupId>org.odftoolkit</groupId>
+            <artifactId>odfdom-java</artifactId>
+            <version>0.13.0</version>
+        </dependency>
+        <!-- POI 5.4 calls BoundedInputStream.builder() which only
+             exists in commons-io 2.17+. The swagger-parser pulls in
+             2.15.1; pin newer here so POI can read its own DOCX
+             output back via XWPFDocument#new(InputStream). -->
+        <dependency>
+            <groupId>commons-io</groupId>
+            <artifactId>commons-io</artifactId>
+            <version>2.22.0</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Embedded MongoDB (flapdoodle) for the context-boot smoke test:
+             an in-process mongod (no Docker, no external server) so the full
+             context boots against a real empty DB. The spring4x variant carries
+             the Spring Boot 4 auto-configuration. -->
+        <dependency>
+            <groupId>de.flapdoodle.embed</groupId>
+            <artifactId>de.flapdoodle.embed.mongo.spring4x</artifactId>
+            <version>4.33.0</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>de.mhus.vance.brain.VanceBrainApplication</mainClass>
+                    <!-- Keep the regular jar as a normal library so other
+                         Maven modules (the workbench-root qa/ai-test) can
+                         depend on brain's classes. The executable jar lands
+                         at vancepire-brain-<v>-exec.jar — `mvn spring-boot:run`
+                         is unaffected. -->
+                    <classifier>exec</classifier>
+                </configuration>
+            </plugin>
+            <!-- Stamps the build's source revision into git.properties on the
+                 classpath. Consumed by BrainBuildInfo (brain_info) so an agent
+                 can check out the exact sources the running jar was built from
+                 (git_checkout commit=…). Deliberately brain-only: the other
+                 modules have no consumer. failOnNoGitDirectory=false — a
+                 tarball build without .git skips the stamp instead of failing. -->
+            <plugin>
+                <groupId>io.github.git-commit-id</groupId>
+                <artifactId>git-commit-id-maven-plugin</artifactId>
+                <version>${git-commit-id.version}</version>
+                <configuration>
+                    <generateGitPropertiesFile>true</generateGitPropertiesFile>
+                    <generateGitPropertiesFilename>${project.build.outputDirectory}/git.properties</generateGitPropertiesFilename>
+                    <failOnNoGitDirectory>false</failOnNoGitDirectory>
+                    <failOnUnableToExtractRepoInfo>false</failOnUnableToExtractRepoInfo>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>revision</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

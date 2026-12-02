@@ -16,7 +16,7 @@
 // and remaining pipe-rows become items.
 //
 // Parity harness: this codec and its Java twin
-// `vancepire-shared/.../document/kind/RecordsCodec.java` must agree
+// `server/vancepire-shared/.../document/kind/RecordsCodec.java` must agree
 // on the wire format. A shared fixture corpus at
 // `test-fixtures/kind-codecs/records/` pins that agreement; it is read
 // by both `recordsCodec.parity.test.ts` (TS) and

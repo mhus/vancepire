@@ -3,7 +3,7 @@
 // markdown is intentionally not supported.
 //
 // Mirrors the Java MapCodec under
-// `vancepire-shared/src/main/java/de/mhus/vance/shared/document/kind/MapCodec.java`.
+// `server/vancepire-shared/src/main/java/de/mhus/vance/shared/document/kind/MapCodec.java`.
 // On-disk format is documented in `specification/public/doc-kind-map.md`.
 //
 // Position is carried flat on markers: `place` / `lat` / `lon` at

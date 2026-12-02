@@ -18,17 +18,7 @@
 
     <modules>
         <module>plugins</module>
-        <module>vancepire-api</module>
-        <module>vancepire-exec</module>
-        <module>vancepire-toolpack</module>
-        <module>vancepire-age</module>
-        <module>vancepire-runner-protocol</module>
-        <module>vancepire-runner</module>
-        <module>vancepire-shared</module>
-        <module>vancepire-brain</module>
-        <module>vancepire-foot</module>
-        <module>vancepire-addon-nutrimat</module>
-        <module>vancepire-distribution</module>
+        <module>server</module>
     </modules>
 
     <properties>
@@ -441,7 +431,7 @@
             </plugin>
             <!--
                 PMD static analysis — bug patterns only, curated in
-                pmd-ruleset.xml at the reactor root (server/, one level up
+                pmd-ruleset.xml at the reactor root (two levels up
                 from each child module — that is what the ../ path below
                 resolves to). The reactor parent itself never runs PMD:
                 packaging `pom` has no classes, so the plugin skips it
@@ -490,9 +480,9 @@
                 </dependencies>
                 <configuration>
                     <rulesets>
-                        <ruleset>${project.basedir}/../pmd-ruleset.xml</ruleset>
+                        <ruleset>${project.basedir}/../../pmd-ruleset.xml</ruleset>
                     </rulesets>
-                    <excludeFromFailureFile>${project.basedir}/../pmd-baseline.properties</excludeFromFailureFile>
+                    <excludeFromFailureFile>${project.basedir}/../../pmd-baseline.properties</excludeFromFailureFile>
                     <linkXRef>false</linkXRef>
                 </configuration>
                 <executions>

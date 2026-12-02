@@ -3,7 +3,7 @@
 A neutral, cross-tree fixture corpus that proves each mirrored
 kind-codec has two implementations agreeing on the wire format:
 
-- **Java** — `vancepire-shared/.../document/kind/<Kind>Codec.java`
+- **Java** — `server/vancepire-shared/.../document/kind/<Kind>Codec.java`
 - **TS**   — `client/packages/vance-face/src/document/<module>Codec.ts`
 
 Every kind here has a directory of `*.json` fixtures read by **both**

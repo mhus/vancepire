@@ -41,7 +41,7 @@ The terminal client:
 
 ```bash
 VANCE_BRAIN_HTTPBASE=http://localhost:9971 VANCE_BRAIN_WSBASE=ws://localhost:9971 \
-  java -jar vancepire-foot/target/vancepire-foot.jar
+  java -jar server/vancepire-foot/target/vancepire-foot.jar
 ```
 
 ## Your own engine
@@ -55,7 +55,7 @@ Engines and tools are added as ordinary Maven dependencies. `vancepire-addon-nut
 3. A Spring bean implementing `ThinkEngine`. It registers itself with the engine registry.
 4. At least one recipe under `src/main/resources/vance-defaults/_vance/recipes/` that names the engine.
 5. Optionally a `VanceAddon` bean, so that the addon shows up in the insights view.
-6. Add the module as a dependency in `vancepire-distribution/pom.xml` and build again.
+6. Add the module as a dependency in `server/vancepire-distribution/pom.xml` and build again.
 
 The intended extension points are `ThinkEngine`, `Tool`, recipes, guards and the runner protocol
 (`vancepire-runner-protocol`). Nothing else comes with a compatibility promise. The Java packages are still named

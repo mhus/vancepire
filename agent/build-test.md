@@ -29,7 +29,7 @@ Neuer Java-Code bekommt Unit-Tests. QA liegt unter `qa/`:
 
 Läufe, die Geld kosten, startet nur ein ausdrücklicher Auftrag. Vor `scripts/qa.sh` einmal `mvn install`.
 Die Tests brauchen Docker; die Runner-Tests zusätzlich das Image `vancepire-runner`
-(`docker build -f vancepire-runner/Dockerfile -t vancepire-runner .`).
+(`docker build -f server/vancepire-runner/Dockerfile -t vancepire-runner .`).
 
 ## CI
 

@@ -72,7 +72,7 @@
         </dependency>
 
         <!-- Plain classes of the same module (the main artefact is a boot fat
-             jar, see vancepire-foot/pom.xml). Needed so the client_* tool schemas
+             jar, see server/vancepire-foot/pom.xml). Needed so the client_* tool schemas
              can be compared against their work_* counterparts in
              WorkTargetToolSymmetryTest — vancepire-brain and vancepire-foot cannot see
              each other, so qa is the only module where that check can live. -->
@@ -160,7 +160,7 @@
                     <forkCount>1</forkCount>
                     <reuseForks>false</reuseForks>
                     <systemPropertyVariables>
-                        <vance.foot.jar>${project.basedir}/../../vancepire-foot/target/vancepire-foot.jar</vance.foot.jar>
+                        <vance.foot.jar>${project.basedir}/../../server/vancepire-foot/target/vancepire-foot.jar</vance.foot.jar>
                         <vance.aitest.workdir>${project.build.directory}/ai-test</vance.aitest.workdir>
                         <vance.confidential.dir>${project.basedir}/../../confidential</vance.confidential.dir>
                     </systemPropertyVariables>

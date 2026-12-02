@@ -1,7 +1,7 @@
 # Agent-Toolbox — Gebackenes vs. Selbst-Installiertes
 
 > **Stand Vancepire:** Das Repository baut kein Brain-Image und kein Deployment. Kommandos laufen auf dem Runner
-> (`vancepire-runner/Dockerfile`); was hier über den „Brain-Container" und Pods steht, beschreibt Vancetope.
+> (`server/vancepire-runner/Dockerfile`); was hier über den „Brain-Container" und Pods steht, beschreibt Vancetope.
 
 > Die Toolchain des Brain-Containers hat zwei Schichten: eine kleine, deterministische Grundausstattung **im Image** (`gh`, Installer-Set, JDK 25 via GraalVM-Basis) und alles Weitere als **Laufzeit-Selbstversorgung des Agenten** — user-space, ohne Root, nach `/app/data/tools`, per `env.sh` boot-zeitig auf `PATH`. Der `VANCE_EXEC_ENV`-Marker sagt dem Agenten, welcher Ausführungskontext gerade gilt (Container vs. Workstation); dieses Dokument ist die Design-Referenz, das LLM-facing Muster (Befehle, Regeln) steht im Manual `self-installed-tools` (`_vance/manuals/`).
 
@@ -87,5 +87,5 @@ Die Regeln sind LLM-facing im Manual `self-installed-tools` festgehalten; die De
 ## 8. Verweise
 
 - Manual: `vance-brain/src/main/resources/vance-defaults/_vance/manuals/self-installed-tools.md`
-- Umsetzung des Runner-Images: `vancepire-runner/Dockerfile`
+- Umsetzung des Runner-Images: `server/vancepire-runner/Dockerfile`
 - Ausführungsorte: work-target.md (CLIENT/RUNNER/DAEMON, §8 Isolation) · foot-Gatter: foot-sandbox.md · Runner: `readme/runner.md`

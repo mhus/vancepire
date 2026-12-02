@@ -5,7 +5,7 @@ import type { BrainWsApi } from '@vance/shared';
 // cortex/clientToolService.ts inlines them: @vance/generated's index.ts is
 // hand-maintained and would have to be rebuilt before this page could import
 // the shapes. Matches the @GenerateTypeScript-annotated Java classes
-// vancepire-api/de.mhus.vance.api.tools.ToolSpec / .ClientToolInvokeRequest /
+// server/vancepire-api/de.mhus.vance.api.tools.ToolSpec / .ClientToolInvokeRequest /
 // .ClientToolInvokeResponse / .ToolSafety.
 
 type ToolSafety = 'SAFE_PROBE' | 'MUTATING';

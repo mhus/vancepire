@@ -12,7 +12,7 @@
 // server-side `DiagramCodec` in `vance-shared`.
 //
 // Parity harness: this codec and its Java twin
-// `vancepire-shared/src/main/java/de/mhus/vance/shared/document/kind/DiagramCodec.java` must agree on the
+// `server/vancepire-shared/src/main/java/de/mhus/vance/shared/document/kind/DiagramCodec.java` must agree on the
 // wire format. A shared fixture corpus at
 // `test-fixtures/kind-codecs/diagram/` pins that agreement; it is read
 // by both `diagramCodec.parity.test.ts` (TS) and

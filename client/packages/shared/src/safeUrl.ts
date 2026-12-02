@@ -9,7 +9,7 @@
  * Plattform-neutral and dependency-free, like the rest of `@vance/shared`: it
  * uses the WHATWG `URL` parser, which exists on web and in React Native.
  *
- * Client-side twin of `vancepire-shared/.../net/SafeLink.java`, which guards the
+ * Client-side twin of `server/vancepire-shared/.../net/SafeLink.java`, which guards the
  * links the *server* hands to a human (mail body, inbox item). Same allow-list,
  * same refusal of control characters — two lists that drift apart are worse
  * than one marginal scheme neither of them needed. The two differ only in how

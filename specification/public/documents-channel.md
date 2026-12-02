@@ -428,7 +428,7 @@ Client-Seite (`console.debug`):
 | Changed-Broadcaster | `vance-brain/.../ws/documents/DocumentChangedBroadcaster.java` |
 | Channel-Handler | `vance-brain/.../ws/documents/DocumentChannelHandler.java` |
 | Wire-DTOs | `vance-api/.../ws/DocumentChangedNotification.java`, `DocumentPresenceNotification.java`, `DocumentSubscribeRequest.java`, `DocumentViewer.java` |
-| Messaging | `vancepire-shared/.../messaging/MessagingService.java` (im Prozess) |
+| Messaging | `server/vancepire-shared/.../messaging/MessagingService.java` (im Prozess) |
 | Client Composable | `vance-face/src/composables/useDocumentChangeReaction.ts` |
 | Client WS-Store | `vance-face/src/ws/wsConnectionStore.ts` |
 | Client Banner/Badge | `vance-face/src/document/DocumentApp.vue`, `vance-face/src/cortex/CortexApp.vue` |

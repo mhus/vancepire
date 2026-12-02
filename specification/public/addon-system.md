@@ -18,7 +18,7 @@ der Kern referenziert Addons nie.
    `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`.
 3. Beans beisteuern: `ThinkEngine`, `Tool`, `KindHandler`, …
 4. Für eine Engine mindestens ein Recipe unter `src/main/resources/vance-defaults/_vance/recipes/`.
-5. Abhängigkeit in `vancepire-distribution/pom.xml` eintragen und neu bauen.
+5. Abhängigkeit in `server/vancepire-distribution/pom.xml` eintragen und neu bauen.
 
 Als Erweiterungspunkte gedacht sind `ThinkEngine`, `Tool`, Recipes, Guards und das Runner-Protokoll. Für alles andere
 gibt es keine Kompatibilitätszusage.

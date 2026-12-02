@@ -1,0 +1,7 @@
+.git
+**/node_modules
+client
+qa
+**/target/*
+!server/vancepire-runner/target/*-exec.jar
+confidential

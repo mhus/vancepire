@@ -10,7 +10,7 @@
 // preserved across round-trip but the renderer skips them.
 //
 // Parity harness: this codec and its Java twin
-// `vancepire-shared/src/main/java/de/mhus/vance/shared/document/kind/GraphCodec.java` must agree on the
+// `server/vancepire-shared/src/main/java/de/mhus/vance/shared/document/kind/GraphCodec.java` must agree on the
 // wire format. A shared fixture corpus at
 // `test-fixtures/kind-codecs/graph/` pins that agreement; it is read
 // by both `graphCodec.parity.test.ts` (TS) and

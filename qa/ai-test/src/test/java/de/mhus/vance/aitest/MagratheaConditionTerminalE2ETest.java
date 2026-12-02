@@ -52,7 +52,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * <p>{@code script_task} is intentionally not exercised end-to-end here
  * — that requires a workspace RootDir setup that pairs naturally with
  * the kit-import test (W13). Unit tests under
- * {@code vancepire-brain/src/test/java/de/mhus/vance/brain/magrathea/ScriptTaskExecutorTest}
+ * {@code server/vancepire-brain/src/test/java/de/mhus/vance/brain/magrathea/ScriptTaskExecutorTest}
  * pin the outcome-mapping for every {@code ExecJob} status.
  */
 @SpringBootTest(

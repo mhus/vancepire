@@ -145,7 +145,7 @@
                     <forkCount>1</forkCount>
                     <reuseForks>false</reuseForks>
                     <systemPropertyVariables>
-                        <vance.foot.jar>${project.basedir}/../../vancepire-foot/target/vancepire-foot.jar</vance.foot.jar>
+                        <vance.foot.jar>${project.basedir}/../../server/vancepire-foot/target/vancepire-foot.jar</vance.foot.jar>
                         <!-- Reuse target/ai-test as the foot workdir so we
                              don't need a second copy of the bootstrap
                              scaffolding. Brain log + foot log stay under

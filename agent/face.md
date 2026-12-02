@@ -165,7 +165,7 @@ Details: `specification/public/web-ui.md` §3–§4, Kanal-Topologie
 
 ## DTO-Generierung
 
-`vancepire-api/pom.xml` aktiviert das `generate-java-to-ts-maven-plugin` in der
+`server/vancepire-api/pom.xml` aktiviert das `generate-java-to-ts-maven-plugin` in der
 `generate-resources`-Phase und schreibt nach
 `client/packages/generated/src/`; jedes `vancepire-addon-*` generiert
 zusätzlich in sein eigenes `client/src/generated/`.

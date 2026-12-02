@@ -2,7 +2,7 @@
 // kind-codec for both JSON and YAML.
 //
 // Server-side strategies live in
-// `vancepire-shared/document/{Json,Yaml,Markdown}HeaderStrategy.java` —
+// `server/vancepire-shared/document/{Json,Yaml,Markdown}HeaderStrategy.java` —
 // these client helpers mirror their on-disk shape so that
 // `DocumentDocument.kind` gets correctly mirrored on save.
 //

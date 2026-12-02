@@ -74,7 +74,7 @@ class CreatorSourceAnalysisLlmTest extends AbstractAiTest {
      * for bundled conventions.
      */
     private static final String RECIPE_PATH =
-            "vancepire-brain/src/main/resources/vance-defaults/_vance/recipes/creator.yaml";
+            "server/vancepire-brain/src/main/resources/vance-defaults/_vance/recipes/creator.yaml";
 
     /** Workspace root of the aitest brain profile (see application-aitest.yaml). */
     private static final Path WORKSPACE_ROOT = Path.of("target", "ai-test", "workspace");

@@ -123,7 +123,7 @@ brain() {
                 return 1
             fi
             local jar
-            jar="$(ls "$root"/vancepire-distribution/target/vancepire-distribution-*-exec.jar 2>/dev/null | head -1 || true)"
+            jar="$(ls "$root"/server/vancepire-distribution/target/vancepire-distribution-*-exec.jar 2>/dev/null | head -1 || true)"
             if [ -z "$jar" ]; then
                 echo "The brain is not built - run scripts/dev.sh build." >&2
                 return 1

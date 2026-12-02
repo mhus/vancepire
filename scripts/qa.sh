@@ -20,7 +20,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$(pwd)"
 
-foot_jar="vancepire-foot/target/vancepire-foot.jar"
+foot_jar="server/vancepire-foot/target/vancepire-foot.jar"
 if [ ! -f "$foot_jar" ]; then
     echo "$foot_jar is missing - run 'mvn install' first." >&2
     exit 1

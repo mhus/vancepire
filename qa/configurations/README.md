@@ -20,8 +20,8 @@ After `mvn install`, start one CLI per terminal to drive the brain as different
 identities:
 
 ```bash
-java -jar vancepire-foot/target/vancepire-foot.jar chat --config qa/configurations/wile.coyote.yaml
-java -jar vancepire-foot/target/vancepire-foot.jar chat --config qa/configurations/road.runner.yaml
+java -jar server/vancepire-foot/target/vancepire-foot.jar chat --config qa/configurations/wile.coyote.yaml
+java -jar server/vancepire-foot/target/vancepire-foot.jar chat --config qa/configurations/road.runner.yaml
 ```
 
 The CLI status bar shows `tenant=… user=…`, so the windows are easy to tell

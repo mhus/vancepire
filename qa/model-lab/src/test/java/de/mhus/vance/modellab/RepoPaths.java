@@ -29,7 +29,7 @@ public final class RepoPaths {
     /** A bundled engine prompt, e.g. {@code arthur-prompt.md}. */
     public static Path enginePrompt(String fileName) {
         Path p = workbenchRoot().resolve(
-                "vancepire-brain/src/main/resources/vance-defaults/_vance/prompts")
+                "server/vancepire-brain/src/main/resources/vance-defaults/_vance/prompts")
                 .resolve(fileName);
         if (!Files.isRegularFile(p)) {
             throw new IllegalStateException("engine prompt not found: " + p);

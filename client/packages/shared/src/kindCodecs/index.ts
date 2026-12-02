@@ -15,7 +15,7 @@
  * `kind: records` document arrives as a wall of markdown.
  *
  * <p><b>Parity is load-bearing.</b> Each of these has a Java twin in
- * `vancepire-shared/.../document/kind/` and a shared fixture corpus under
+ * `server/vancepire-shared/.../document/kind/` and a shared fixture corpus under
  * `test-fixtures/kind-codecs/`. The `*.parity.test.ts` files next to each codec
  * read that corpus, and so do the Java `*CodecParityTest`s. Edit a codec and
  * the corpus together, or the two halves drift and a document written by a tool

@@ -7,7 +7,7 @@ import type { BrainWsApi } from '@vance/shared';
 // index.ts has to be rebuilt (tsc -b) when new re-exports are added, and we
 // don't want the chat page to depend on that build step having run. Shapes
 // match the @GenerateTypeScript-annotated Java classes:
-// vancepire-api/de.mhus.vance.api.tools.ToolSpec / .ClientToolInvokeRequest
+// server/vancepire-api/de.mhus.vance.api.tools.ToolSpec / .ClientToolInvokeRequest
 // / .ClientToolInvokeResponse / .ToolSafety.
 
 type ToolSafety = 'SAFE_PROBE' | 'MUTATING';
