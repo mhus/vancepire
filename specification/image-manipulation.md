@@ -1,54 +1,54 @@
 # Vancetope — Image Manipulation Tools
 
-> Pure-Java Bildbearbeitung auf bereits existierenden Document-Assets. Ergänzt [Fenchurch](fenchurch-service.md): wo Fenchurch ein **neues** Bild erzeugt, manipulieren diese Tools ein **bestehendes**. Implementiert als `ImageManipulationService` + Tool-Set in `vance-brain`, parallel zu Fenchurchs Aufbau, aber ohne LLM-/Provider-Schicht — die gesamte Verarbeitung läuft lokal im Pod über die [Scrimage](https://sksamuel.github.io/scrimage/)-Library.
+> Pure-Java image editing on already existing document assets. Complements [Fenchurch](fenchurch-service.md): where Fenchurch produces a **new** image, these tools manipulate an **existing** one. Implemented as `ImageManipulationService` + a tool set in `vance-brain`, built in parallel to Fenchurch, but without an LLM/provider layer — all processing runs locally in the pod via the [Scrimage](https://sksamuel.github.io/scrimage/) library.
 >
-> Sieben Tools sind im Default-Tool-Inventar jeder Engine: `image_crop`, `image_resize`, `image_rotate`, `image_flip`, `image_adjust`, `image_filter`, `image_auto_enhance`. Schreibziel ist immer ein Document-Pfad — beim Überschreiben greift automatisch das Document-Versioning, so dass jede Manipulation eine wiederherstellbare Vorgängerversion hinterlässt.
+> Seven tools are in the default tool inventory of every engine: `image_crop`, `image_resize`, `image_rotate`, `image_flip`, `image_adjust`, `image_filter`, `image_auto_enhance`. The write target is always a document path — on overwrite document versioning applies automatically, so every manipulation leaves a restorable previous version behind.
 >
-> Siehe auch: [fenchurch-service](fenchurch-service.md) | [document-versioning](document-versioning.md) | [settings-system](settings-system.md) | [user-progress-channel](user-progress-channel.md)
+> See also: [fenchurch-service](fenchurch-service.md) | [document-versioning](document-versioning.md) | [settings-system](settings-system.md) | [user-progress-channel](user-progress-channel.md)
 
 ---
 
-## 1. Zweck & Abgrenzung
+## 1. Purpose & delineation
 
-**Problem.** Fenchurch liefert frische Bilder. Sobald sie im Document-Store liegen, braucht Vancetope einen genauso sauberen Pfad, um sie zu **bearbeiten** — und zwar deterministisch, schnell, ohne externen API-Aufruf und ohne dass der LLM dafür Python-Code schreiben oder ein externes Tool bemühen muss. Typische Cases:
+**Problem.** Fenchurch delivers fresh images. As soon as they lie in the document store, Vancetope needs just as clean a path to **edit** them — deterministically, fast, without an external API call and without the LLM having to write Python code or use an external tool for it. Typical cases:
 
-- Chat-User: "Crop das Bild auf den oberen linken Quadranten", "Mach das schwarz-weiß", "Vergrößer das auf 1920×1080".
-- Magrathea-Workflows: Bild-Asset normalisieren (Thumbnails generieren, einheitliche Aspect-Ratio), bevor es ins finale Dokument geht.
-- Document-Pipelines: Auto-Enhance einlesener Foto-Scans, Rotation per EXIF-Hint, Filter-Pass für Stil-Konsistenz.
+- Chat user: "Crop the image to the upper left quadrant", "Make it black and white", "Enlarge that to 1920×1080".
+- Magrathea workflows: normalize an image asset (generate thumbnails, uniform aspect ratio) before it goes into the final document.
+- Document pipelines: auto-enhance ingested photo scans, rotation by EXIF hint, filter pass for style consistency.
 
-Bildmanipulation ist genau wie Bildgenerierung **ein Single-Shot-Vorgang** ohne Multi-Turn-Reasoning. Worker-Engine wäre Overkill. Das Pattern folgt exakt Fenchurchs Architektur: ein Spring-`@Service`, der von einer Tool-Klasse gerufen wird, sync, blockierend, mit Heartbeats über [PROCESS_PROGRESS](user-progress-channel.md) für längere Operationen.
+Image manipulation, just like image generation, is **a single-shot operation** without multi-turn reasoning. A worker engine would be overkill. The pattern follows Fenchurch's architecture exactly: a Spring `@Service` called by a tool class, sync, blocking, with heartbeats via [PROCESS_PROGRESS](user-progress-channel.md) for longer operations.
 
-**Lösung.** Drei Bausteine:
+**Solution.** Three building blocks:
 
-- `ImageManipulationService` — der eine Einstiegspunkt. Eine Methode pro Tool. Macht Load → Op → Write inkl. Quota-light (Counter), Limit-Check, Format-Inferenz, Heartbeats.
-- `ImageManipulationTools` — sieben Tool-Klassen, jede ein dünner Wrapper um eine Service-Methode (gleicher Stil wie `ImageGenerateTool`).
-- Manuals (folgt nach Implementierung) — erklären dem LLM, *wann* welches Tool greift und *welche* Parameter sich lohnen.
+- `ImageManipulationService` — the one entry point. One method per tool. Does load → op → write incl. quota-light (counter), limit check, format inference, heartbeats.
+- `ImageManipulationTools` — seven tool classes, each a thin wrapper around a service method (same style as `ImageGenerateTool`).
+- Manuals (follow after implementation) — explain to the LLM *when* which tool applies and *which* parameters are worthwhile.
 
-**Was es nicht ist:**
+**What it is not:**
 
-- **Kein neuer Bildgenerator.** Wenn nichts da ist, ruft der LLM `image_generate` (Fenchurch). Diese Tools brauchen einen Document-Pfad als Eingabe.
-- **Kein WebP-/HEIC-Support.** Pure Java über `javax.imageio` — PNG, JPEG, GIF, BMP. WebP würde `scrimage-webp` mit libwebp-JNI bedeuten; das ist Day 1 **explizit ausgeschlossen**, weil es das Pod-Image an glibc bindet und die Build-Komplexität nicht trägt. WebP-Input wird mit einem klaren `format_unsupported`-Fehler abgelehnt.
-- **Kein AI-Enhancement / Upscaling / Restoration.** Auto-Enhance ist klassisch (Histogram-Stretch + Gamma + Sättigung), kein ML. Wenn später echtes AI-Upscaling gewünscht ist, kommt das als separates Tool (`image_enhance_ai`) mit Provider-Call — getrennte Kostenklasse, getrennte Quota.
-- **Kein Inpainting / Outpainting / Variation.** Das gehört konzeptionell zu Fenchurch (siehe dort §1 — als Erweiterungspfad reserviert).
-- **Kein Batch-Tool.** Mehrere Manipulationen in einem Call → mehrere Tool-Calls. Marvin / Magrathea parallelisieren über Lanes, nicht über Sammel-APIs.
-- **Keine Format-Konvertierung als eigenes Tool.** Output-Format folgt Input. Wer JPEG → PNG will, generiert es neu (Fenchurch) oder kopiert über `document_copy`.
-- **Kein Watermark / Annotation v1.** Mit Scrimage einfach nachrüstbar; v1 trotzdem nicht im Inventar.
+- **Not a new image generator.** If nothing is there, the LLM calls `image_generate` (Fenchurch). These tools need a document path as input.
+- **No WebP/HEIC support.** Pure Java via `javax.imageio` — PNG, JPEG, GIF, BMP. WebP would mean `scrimage-webp` with libwebp JNI; that is **explicitly excluded** on day 1, because it binds the pod image to glibc and the build complexity is not worth it. WebP input is rejected with a clear `format_unsupported` error.
+- **No AI enhancement / upscaling / restoration.** Auto-enhance is classical (histogram stretch + gamma + saturation), no ML. If real AI upscaling is wanted later, it comes as a separate tool (`image_enhance_ai`) with a provider call — separate cost class, separate quota.
+- **No inpainting / outpainting / variation.** That conceptually belongs to Fenchurch (see §1 there — reserved as an extension path).
+- **No batch tool.** Several manipulations in one call → several tool calls. Marvin / Magrathea parallelize via lanes, not via collective APIs.
+- **No format conversion as a tool of its own.** Output format follows input. Whoever wants JPEG → PNG regenerates it (Fenchurch) or copies via `document_copy`.
+- **No watermark / annotation in v1.** Easily retrofitted with Scrimage; nevertheless not in the v1 inventory.
 
 ---
 
-## 2. Architektur
+## 2. Architecture
 
 ```
-┌─ Engine (Arthur / Eddie / Marvin-Worker / …) ─────────────────────┐
+┌─ Engine (Arthur / Eddie / Marvin worker / …) ─────────────────────┐
 │                                                                   │
-│  Tool-Call image_crop({path, x, y, width, height})                │
+│  Tool call image_crop({path, x, y, width, height})                │
 │       │                                                           │
 │       ▼                                                           │
 │  ImageCropTool ─── delegate ───┐                                  │
 │                                 │                                 │
 └─────────────────────────────────┼─────────────────────────────────┘
                                   ▼
-┌─ ImageManipulationService (per Pod) ──────────────────────────────┐
+┌─ ImageManipulationService (per pod) ──────────────────────────────┐
 │                                                                   │
 │  1. validate request (path exists, params well-formed)            │
 │  2. resolve source DocumentDocument via DocumentService           │
@@ -72,17 +72,17 @@ Bildmanipulation ist genau wie Bildgenerierung **ein Single-Shot-Vorgang** ohne 
                   DocumentDocument(path, mime, dimensions)
                                   │
                                   ▼
-          Web-/Foot-/Mobile-UI sieht die neue Version sofort,
-          Vorgängerversion liegt in document_archives.
+          Web/foot/mobile UI sees the new version immediately,
+          the previous version lies in document_archives.
 ```
 
-Pure Java, keine Provider-Schicht. Es gibt keinen `ImageManipulationProvider`, weil es keine Anbieter-Wahl gibt — Scrimage ist die einzige Implementierung. Wenn das Feature einmal mehr Filter braucht, kommen sie als Methoden in den Service, nicht als neuer Provider.
+Pure Java, no provider layer. There is no `ImageManipulationProvider`, because there is no choice of vendor — Scrimage is the only implementation. If the feature ever needs more filters, they come as methods in the service, not as a new provider.
 
 ---
 
-## 3. Library & Dependencies
+## 3. Library & dependencies
 
-Genau zwei Artefakte in `vance-brain/pom.xml`:
+Exactly two artifacts in `vance-brain/pom.xml`:
 
 ```xml
 <dependency>
@@ -97,30 +97,30 @@ Genau zwei Artefakte in `vance-brain/pom.xml`:
 </dependency>
 ```
 
-**Explizit ausgeschlossen:**
+**Explicitly excluded:**
 
-- `scrimage-webp` — bringt libwebp als JNI-Binary. Kein Bedarf v1, würde Pod-Build-Image an glibc binden.
-- `scrimage-formats-extra` — bringt zusätzliche Reader, die wir nicht brauchen.
-- `scrimage-scala_*` — Scala-Modul; wir sind Pure-Java.
+- `scrimage-webp` — brings libwebp as a JNI binary. No need in v1, would bind the pod build image to glibc.
+- `scrimage-formats-extra` — brings additional readers that we do not need.
+- `scrimage-scala_*` — Scala module; we are pure Java.
 
-Begründung in einem Satz: **Pod-Images bleiben glibc-frei und Native-lib-frei**. Wenn WebP irgendwann zum Need wird, ist das ein bewusster Schritt mit Diskussion über Base-Image, nicht ein Drive-by.
+Rationale in one sentence: **pod images stay glibc-free and native-lib-free**. If WebP ever becomes a need, that is a deliberate step with a discussion about the base image, not a drive-by.
 
-Scrimage-`core` seit Major-Version 4 ist reines Java, keine Scala-Runtime im Klassenpfad. `ImmutableImage`-API passt zum Vancetope-Pattern *load → transform → write* — jede Operation gibt ein neues `ImmutableImage` zurück, keine versteckte Mutation auf einer geteilten `BufferedImage`-Instanz.
+Scrimage `core` since major version 4 is pure Java, no Scala runtime on the classpath. The `ImmutableImage` API fits the Vancetope pattern *load → transform → write* — every operation returns a new `ImmutableImage`, no hidden mutation on a shared `BufferedImage` instance.
 
 ---
 
-## 4. Tool-API
+## 4. Tool API
 
-Alle sieben Tools sind im Default-Tool-Inventar, ohne Recipe-Whitelist.
+All seven tools are in the default tool inventory, without a recipe whitelist.
 
-Gemeinsame Felder, die jedes Tool hat:
+Common fields that every tool has:
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `path` | string | ✓ | Source-Document-Pfad. Muss existieren, MIME muss ∈ {png, jpeg, gif, bmp} sein. |
-| `targetPath` | string | ✗ | Wenn gesetzt und `≠ path`: Ergebnis wird als **neues** Document unter `targetPath` geschrieben (kein Archive der Source). Wenn `null` oder `== path`: Source wird überschrieben, Document-Versioning archiviert die alte Fassung. |
+| `path` | string | ✓ | Source document path. Must exist, MIME must be ∈ {png, jpeg, gif, bmp}. |
+| `targetPath` | string | ✗ | If set and `≠ path`: the result is written as a **new** document under `targetPath` (no archive of the source). If `null` or `== path`: the source is overwritten, document versioning archives the old version. |
 
-Erfolgs-Response für **jedes** Tool (uniform):
+Success response for **every** tool (uniform):
 
 ```json
 {
@@ -133,98 +133,98 @@ Erfolgs-Response für **jedes** Tool (uniform):
 }
 ```
 
-Fehler-Response (typisierte Map, kein Throw — gleicher Stil wie Fenchurch):
+Error response (typed map, no throw — same style as Fenchurch):
 
 ```json
 {
   "error": "format_unsupported|parameter_invalid|not_an_image|source_not_found|limit_exceeded|target_blocked|processing_error",
-  "message": "User-readable Erklärung",
+  "message": "User-readable explanation",
   "retryable": false
 }
 ```
 
-`retryable` ist fest pro `error`-Wert. `processing_error` ist als einziger `retryable: true` (transiente IO-/Decoder-Glitches).
+`retryable` is fixed per `error` value. `processing_error` is the only one with `retryable: true` (transient IO/decoder glitches).
 
 ### 4.1 `image_crop`
 
-Schneidet einen rechteckigen Bereich aus. Koordinaten in Pixeln, Ursprung oben links.
+Cuts out a rectangular area. Coordinates in pixels, origin top left.
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `x` | int | ✓ | Linke Kante, `0 ≤ x < imageWidth`. |
-| `y` | int | ✓ | Obere Kante, `0 ≤ y < imageHeight`. |
+| `x` | int | ✓ | Left edge, `0 ≤ x < imageWidth`. |
+| `y` | int | ✓ | Top edge, `0 ≤ y < imageHeight`. |
 | `width` | int | ✓ | `> 0`, `x + width ≤ imageWidth`. |
 | `height` | int | ✓ | `> 0`, `y + height ≤ imageHeight`. |
 
-Implementierung: `image.subimage(x, y, width, height)`.
+Implementation: `image.subimage(x, y, width, height)`.
 
 ### 4.2 `image_resize`
 
-Ändert die Dimensionen. Fünf Modi.
+Changes the dimensions. Five modes.
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `mode` | enum | ✗ | `exact` (Default) / `width` / `height` / `cover` / `contain`. |
-| `width` | int | bedingt | Pflicht für `exact`, `width`, `cover`, `contain`. |
-| `height` | int | bedingt | Pflicht für `exact`, `height`, `cover`, `contain`. |
-| `background` | string | ✗ | Nur für `contain`: Hex-Farbe für Padding, z.B. `#ffffff`. Default `#00000000` (transparent für PNG, schwarz für JPEG). |
+| `mode` | enum | ✗ | `exact` (default) / `width` / `height` / `cover` / `contain`. |
+| `width` | int | conditional | Mandatory for `exact`, `width`, `cover`, `contain`. |
+| `height` | int | conditional | Mandatory for `exact`, `height`, `cover`, `contain`. |
+| `background` | string | ✗ | Only for `contain`: hex color for padding, e.g. `#ffffff`. Default `#00000000` (transparent for PNG, black for JPEG). |
 
-Modus-Verhalten:
+Mode behavior:
 
-- `exact` — `image.scaleTo(w, h)`. Verzerrt, wenn Aspect-Ratio nicht passt.
-- `width` — Skaliert auf `width`, Höhe proportional. `image.scaleToWidth(w)`.
-- `height` — Skaliert auf `height`, Breite proportional. `image.scaleToHeight(h)`.
-- `cover` — Füllt die Box, schneidet Überstand. `image.cover(w, h)`.
-- `contain` — Passt in die Box, padded mit `background`. `image.fit(w, h, Color)`.
+- `exact` — `image.scaleTo(w, h)`. Distorts if the aspect ratio does not fit.
+- `width` — scales to `width`, height proportional. `image.scaleToWidth(w)`.
+- `height` — scales to `height`, width proportional. `image.scaleToHeight(h)`.
+- `cover` — fills the box, cuts off the overhang. `image.cover(w, h)`.
+- `contain` — fits into the box, padded with `background`. `image.fit(w, h, Color)`.
 
-Beide Output-Dimensionen werden gegen `image.tools.max_dimension` (Default 8192) geprüft.
+Both output dimensions are checked against `image.tools.max_dimension` (default 8192).
 
 ### 4.3 `image_rotate`
 
-Rotation um beliebigen Winkel.
+Rotation by an arbitrary angle.
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `degrees` | number | ✓ | Drehwinkel im Uhrzeigersinn. Erlaubt: jeder Wert; für `90`/`180`/`270` nutzt der Service `image.rotateLeft()`/`.rotateRight()`/`.flip()`-Kombinationen (verlustfrei), für andere Winkel `image.rotate(Radians.fromDegrees(d), background)`. |
-| `background` | string | ✗ | Hintergrundfarbe für die durch Rotation entstehende Fläche. Default `#00000000` (transparent für PNG, weiß für JPEG). |
+| `degrees` | number | ✓ | Rotation angle clockwise. Allowed: any value; for `90`/`180`/`270` the service uses `image.rotateLeft()`/`.rotateRight()`/`.flip()` combinations (lossless), for other angles `image.rotate(Radians.fromDegrees(d), background)`. |
+| `background` | string | ✗ | Background color for the area that arises from rotation. Default `#00000000` (transparent for PNG, white for JPEG). |
 
 ### 4.4 `image_flip`
 
-Spiegelung.
+Mirroring.
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `axis` | enum | ✓ | `horizontal` (links↔rechts) / `vertical` (oben↔unten). |
+| `axis` | enum | ✓ | `horizontal` (left↔right) / `vertical` (top↔bottom). |
 
-Implementierung: `image.flipX()` / `image.flipY()`.
+Implementation: `image.flipX()` / `image.flipY()`.
 
 ### 4.5 `image_adjust`
 
-Kombinierter Ton-/Farb-Adjust. Nur die explizit gesetzten Felder werden angewandt; nicht gesetzte Felder lassen den Kanal unverändert.
+Combined tone/color adjust. Only the explicitly set fields are applied; fields not set leave the channel unchanged.
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `brightness` | number | ✗ | `-1.0 … +1.0`. `0` = neutral. `+0.2` ≈ deutlich heller. |
+| `brightness` | number | ✗ | `-1.0 … +1.0`. `0` = neutral. `+0.2` ≈ clearly brighter. |
 | `contrast` | number | ✗ | `-1.0 … +1.0`. `0` = neutral. |
-| `saturation` | number | ✗ | `-1.0 … +1.0`. `-1.0` = grayscale, `0` = neutral, `+1.0` = sehr stark gesättigt. |
-| `gamma` | number | ✗ | `0.1 … 5.0`. `1.0` = neutral. Werte `< 1.0` heller (höhere Lichter), `> 1.0` dunkler. |
+| `saturation` | number | ✗ | `-1.0 … +1.0`. `-1.0` = grayscale, `0` = neutral, `+1.0` = very strongly saturated. |
+| `gamma` | number | ✗ | `0.1 … 5.0`. `1.0` = neutral. Values `< 1.0` brighter (higher lights), `> 1.0` darker. |
 
-Mindestens **ein** Feld muss gesetzt sein, sonst `parameter_invalid`.
+At least **one** field must be set, otherwise `parameter_invalid`.
 
-Reihenfolge der Anwendung ist fix: `gamma → brightness → contrast → saturation`. Dokumentiert, damit der LLM weiß, was passiert, wenn er mehrere Werte gleichzeitig setzt.
+The order of application is fixed: `gamma → brightness → contrast → saturation`. Documented so that the LLM knows what happens when it sets several values at once.
 
 ### 4.6 `image_filter`
 
-Dispatcher für Effekt-Filter mit eigenem Parameter-Set pro Filter.
+Dispatcher for effect filters with its own parameter set per filter.
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |------|-----|---------|-----------|
-| `filter` | enum | ✓ | Name aus der unten gelisteten Tabelle. |
-| `params` | object | ✗ | Filter-spezifische Parameter. Ohne Angabe: sinnvolle Defaults. |
+| `filter` | enum | ✓ | Name from the table listed below. |
+| `params` | object | ✗ | Filter-specific parameters. Without it: sensible defaults. |
 
-Verfügbare Filter v1:
+Available filters v1:
 
-| `filter` | Params | Default-Params | Scrimage-Klasse |
+| `filter` | Params | Default params | Scrimage class |
 |----------|--------|----------------|-----------------|
 | `blur_gaussian` | `radius` (1–50) | `radius=5` | `GaussianBlurFilter` |
 | `sharpen` | — | — | `SharpenFilter` |
@@ -237,98 +237,98 @@ Verfügbare Filter v1:
 | `solarize` | — | — | `SolarizeFilter` |
 | `threshold` | `threshold` (0–255) | `threshold=128` | `ThresholdFilter` |
 
-Bewusst ein Dispatcher statt zehn Tools: Skalierung über das Manual, das die Tabelle bringt, statt über die Tool-Liste — sonst zerstören wir die LLM-Kontext-Effizienz. Neue Filter werden hier hinzugefügt, ohne dass neue Tool-Klassen entstehen.
+Deliberately a dispatcher instead of ten tools: scaling via the manual that brings the table, instead of via the tool list — otherwise we destroy LLM context efficiency. New filters are added here without new tool classes arising.
 
-**Day-1-Abgrenzungen am Filter-Set:** kein `blur_box` (Scrimage 4.3.0 hat `BoxBlurFilter` nur im `thirdparty/jhlabs/`-Namespace, nicht in der gepflegten `com.sksamuel.scrimage.filter`-Surface — wir holen es nicht durch die JHLabs-Tür herein); kein `intensity`-Parameter für `sepia` (Scrimage's `SepiaFilter()` ist parameterfrei). Beide Lücken sind v2-Material, wenn ein User danach fragt.
+**Day-1 delineations of the filter set:** no `blur_box` (Scrimage 4.3.0 has `BoxBlurFilter` only in the `thirdparty/jhlabs/` namespace, not in the maintained `com.sksamuel.scrimage.filter` surface — we do not bring it in through the JHLabs door); no `intensity` parameter for `sepia` (Scrimage's `SepiaFilter()` is parameterless). Both gaps are v2 material, if a user asks for them.
 
 ### 4.7 `image_auto_enhance`
 
-Der Zauberstab. Kein Parameter außer Source/Target.
+The magic wand. No parameter apart from source/target.
 
-Implementierung — siehe §5.
+Implementation — see §5.
 
 ---
 
-## 5. Auto-Enhance Algorithmus
+## 5. Auto-enhance algorithm
 
-Klassische Auto-Levels-Kette, deterministisch, ohne externen Call. Schrittfolge:
+A classical auto-levels chain, deterministic, without an external call. Sequence of steps:
 
-1. **Histogramm bauen** über alle drei RGB-Kanäle separat, 256 Bins.
-2. **Perzentil-Clip** — für jeden Kanal das untere und obere `0.5 %` Pixelvolumen finden. Diese Werte sind `low`/`high`.
-3. **Linear stretchen** pro Kanal: `out = clamp((in - low) * 255 / (high - low), 0, 255)`. Wenn `high - low < 8` (extrem flacher Kanal, z.B. monochromer Hintergrund): Skip für diesen Kanal, sonst entstehen Posterisierungs-Artefakte.
-4. **Gamma-Correction** `0.95` — leicht heller in den Mitten, kompensiert die Wahrnehmung nach dem Stretch.
-5. **Sättigung +10 %** über HSB-Konversion. Begrenzt auf `1.0`.
+1. **Build a histogram** over all three RGB channels separately, 256 bins.
+2. **Percentile clip** — for every channel find the lower and upper `0.5 %` of pixel volume. These values are `low`/`high`.
+3. **Stretch linearly** per channel: `out = clamp((in - low) * 255 / (high - low), 0, 255)`. If `high - low < 8` (extremely flat channel, e.g. a monochrome background): skip for this channel, otherwise posterization artifacts arise.
+4. **Gamma correction** `0.95` — slightly brighter in the midtones, compensates the perception after the stretch.
+5. **Saturation +10 %** via HSB conversion. Limited to `1.0`.
 
-Implementierung: nicht Scrimage-Composite (Scrimage hat **kein** Auto-Levels), sondern Histogramm-Code auf `BufferedImage` (über `ImmutableImage.awt()`) + `image.filter(new BrightnessFilter(...))` etc. für die Sub-Steps.
+Implementation: not a Scrimage composite (Scrimage has **no** auto-levels), but histogram code on `BufferedImage` (via `ImmutableImage.awt()`) + `image.filter(new BrightnessFilter(...))` etc. for the sub-steps.
 
-Diese Kette ist absichtlich konservativ — sie macht flaue Bilder besser, lässt gute Bilder weitgehend in Ruhe. Aggressivere Pipelines (auto-WB, auto-exposure) sind v2-Material.
+This chain is deliberately conservative — it improves flat images, leaves good images largely alone. More aggressive pipelines (auto-WB, auto-exposure) are v2 material.
 
-**Settings** (Cascade `tenant → project`, gelesen pro Call):
+**Settings** (cascade `tenant → project`, read per call):
 
-| Setting | Default | Bedeutung |
+| Setting | Default | Meaning |
 |---------|---------|-----------|
-| `image.tools.auto_enhance.percentile_clip` | `0.005` | Perzentil-Wert für Lows/Highs. `0.0` = exakte Min/Max (riskant für Spikes), `0.02` = aggressiv. |
-| `image.tools.auto_enhance.gamma` | `0.95` | Gamma-Faktor nach Stretch. `1.0` deaktiviert effektiv. |
-| `image.tools.auto_enhance.saturation_boost` | `0.10` | Sättigungs-Plus. `0.0` deaktiviert. |
+| `image.tools.auto_enhance.percentile_clip` | `0.005` | Percentile value for lows/highs. `0.0` = exact min/max (risky for spikes), `0.02` = aggressive. |
+| `image.tools.auto_enhance.gamma` | `0.95` | Gamma factor after the stretch. `1.0` effectively deactivates. |
+| `image.tools.auto_enhance.saturation_boost` | `0.10` | Saturation plus. `0.0` deactivates. |
 
-Eine Tenant-Setting `… = 0.0` ist genauso gültig wie eine Override-Pipeline mit aggressiveren Werten.
-
----
-
-## 6. Format & Output
-
-**Output-Format folgt Input-Format.** Eine `cat.png` bleibt PNG, eine `photo.jpeg` bleibt JPEG. Begründung: kein Tool soll als Side-Effect das MIME ändern (Document-Renderer, RAG-Index, RSS-Sniffer etc. hängen am MIME).
-
-JPEG-Qualität: fix `0.92` (Scrimage `JpegWriter().withCompression(92)`). Konfigurierbar v2.
-
-PNG-Encoding: PNG mit Alpha-Erhalt. Scrimage `PngWriter` Default.
-
-GIF/BMP: read+write Roundtrip, keine Optimierung; in der Praxis selten relevant.
-
-**Wenn der Input ein nicht-unterstütztes MIME hat** (z.B. `image/webp`, `image/heic`, `application/pdf`): `format_unsupported`-Fehler, kein Convert-Versuch. Wenn der Document-Pfad gar kein Bild ist (Plaintext, JSON, …): `not_an_image`.
+A tenant setting `… = 0.0` is just as valid as an override pipeline with more aggressive values.
 
 ---
 
-## 7. Limits & Schutz
+## 6. Format & output
 
-Alle Limits sind harte Reject-Grenzen, keine Auto-Downscales.
+**Output format follows input format.** A `cat.png` stays PNG, a `photo.jpeg` stays JPEG. Rationale: no tool should change the MIME as a side effect (document renderers, RAG index, RSS sniffers etc. depend on the MIME).
 
-| Limit | Default | Setting-Key |
+JPEG quality: fixed `0.92` (Scrimage `JpegWriter().withCompression(92)`). Configurable in v2.
+
+PNG encoding: PNG with alpha preservation. Scrimage `PngWriter` default.
+
+GIF/BMP: read+write round trip, no optimization; rarely relevant in practice.
+
+**If the input has an unsupported MIME** (e.g. `image/webp`, `image/heic`, `application/pdf`): `format_unsupported` error, no conversion attempt. If the document path is not an image at all (plain text, JSON, …): `not_an_image`.
+
+---
+
+## 7. Limits & protection
+
+All limits are hard reject boundaries, no auto-downscales.
+
+| Limit | Default | Setting key |
 |-------|---------|-------------|
-| Max Input-Bytes | 20 MB | `image.tools.max_input_bytes` |
-| Max Input-Dimension (Breite oder Höhe) | 8192 px | `image.tools.max_input_dimension` |
-| Max Output-Dimension (Breite oder Höhe) | 8192 px | `image.tools.max_output_dimension` |
-| Max Output-Bytes | 30 MB | `image.tools.max_output_bytes` |
+| Max input bytes | 20 MB | `image.tools.max_input_bytes` |
+| Max input dimension (width or height) | 8192 px | `image.tools.max_input_dimension` |
+| Max output dimension (width or height) | 8192 px | `image.tools.max_output_dimension` |
+| Max output bytes | 30 MB | `image.tools.max_output_bytes` |
 
-Cascade: `tenant → project`. Project-Setting darf strenger sein als Tenant, aber nicht lockerer (`SettingService`-Validierung bei Write).
+Cascade: `tenant → project`. A project setting may be stricter than the tenant, but not looser (`SettingService` validation on write).
 
-Überschreitung → `limit_exceeded`-Fehler mit konkretem Limit in `message`.
+Exceeding → `limit_exceeded` error with the concrete limit in `message`.
 
-Hintergrund: ein einziges 30000×30000-PNG kann mehrere GB als entpackter Pixel-Buffer fressen und den Pod-Heap killen. Die Limits sind nicht zur User-Schikane da, sondern zur Pod-Stabilität.
+Background: a single 30000×30000 PNG can eat several GB as an unpacked pixel buffer and kill the pod heap. The limits are not there to harass users, but for pod stability.
 
 ---
 
-## 8. Fehlerbehandlung
+## 8. Error handling
 
-Fehlerklassen sind fest und in der Tool-Response typisiert (siehe §4):
+Error classes are fixed and typed in the tool response (see §4):
 
-| `error` | retryable | Auslöser |
+| `error` | retryable | Trigger |
 |---------|-----------|----------|
-| `source_not_found` | false | `path` existiert nicht im aktuellen Projekt. |
-| `not_an_image` | false | Document existiert, ist aber nicht als Bild typisiert (`mimeType` startet nicht mit `image/`). |
-| `format_unsupported` | false | MIME ist Bild, aber nicht in {png, jpeg, gif, bmp}. Inkl. WebP, HEIC, SVG, TIFF. |
-| `parameter_invalid` | false | Parameter-Validierung: Crop-Box außerhalb, Resize ohne Dimensionen, `image_adjust` ohne gesetztes Feld, Filter-`filter`-Enum unbekannt, etc. |
-| `limit_exceeded` | false | Input zu groß, Output würde zu groß. `message` benennt das Limit. |
-| `target_blocked` | false | `targetPath` zeigt auf existierendes Document mit anderem Type, oder auf einen geschützten Pfad. |
-| `processing_error` | true | Decoder-Fehler, IO-Glitches, unerwartete `IOException` während Scrimage-Op. Loggen mit Stacktrace, Tool-Result anonymisiert. |
+| `source_not_found` | false | `path` does not exist in the current project. |
+| `not_an_image` | false | The document exists, but is not typed as an image (`mimeType` does not start with `image/`). |
+| `format_unsupported` | false | MIME is an image, but not in {png, jpeg, gif, bmp}. Incl. WebP, HEIC, SVG, TIFF. |
+| `parameter_invalid` | false | Parameter validation: crop box outside, resize without dimensions, `image_adjust` without a set field, filter `filter` enum unknown, etc. |
+| `limit_exceeded` | false | Input too large, output would be too large. `message` names the limit. |
+| `target_blocked` | false | `targetPath` points to an existing document of another type, or to a protected path. |
+| `processing_error` | true | Decoder error, IO glitches, unexpected `IOException` during the Scrimage op. Log with stack trace, tool result anonymized. |
 
-`retryable: true` heißt: der LLM darf ohne Rückfrage einen zweiten Versuch starten. `false` heißt: Plan ändern, nicht stur wiederholen.
+`retryable: true` means: the LLM may start a second attempt without asking back. `false` means: change the plan, do not blindly repeat.
 
 ---
 
-## 9. Service-Architektur
+## 9. Service architecture
 
-`ImageManipulationService` lebt in `vance-brain/src/main/java/de/mhus/vance/brain/image/`. Eine Methode pro Tool, gemeinsame Schritte in einem `executeOp(...)`-Helper:
+`ImageManipulationService` lives in `vance-brain/src/main/java/de/mhus/vance/brain/image/`. One method per tool, common steps in an `executeOp(...)` helper:
 
 ```java
 @Service
@@ -367,7 +367,7 @@ public class ImageManipulationService {
 }
 ```
 
-Die Tool-Klassen sind Dünn-Wrapper:
+The tool classes are thin wrappers:
 
 ```java
 @Component
@@ -379,80 +379,80 @@ public class ImageCropTool implements VanceTool {
 }
 ```
 
-DTOs (`CropRequest`, `ResizeRequest`, …) sind Records im selben Package; sie sind **nicht** in `vance-api`, weil sie nur Tool-internes Argument-Shape sind und nicht über das WS-Protokoll laufen.
+DTOs (`CropRequest`, `ResizeRequest`, …) are records in the same package; they are **not** in `vance-api`, because they are only a tool-internal argument shape and do not run over the WS protocol.
 
-`ImageManipulationService` ruft `DocumentService` (Datenhoheit über Documents) und `StorageService` (über `DocumentService` indirekt). Kein direkter Mongo-Zugriff. Document-Versioning kommt automatisch über den `createOrReplaceBinary`-Pfad — der Service hier braucht davon nichts zu wissen.
+`ImageManipulationService` calls `DocumentService` (data sovereignty over documents) and `StorageService` (indirectly via `DocumentService`). No direct Mongo access. Document versioning comes automatically via the `createOrReplaceBinary` path — the service here need not know anything about it.
 
 ---
 
 ## 10. Heartbeats
 
-Operationen unter ~500 ms sind die Regel (Crop, Flip, Adjust, kleine Resize). Resize auf 8000×8000, Gaussian Blur mit `radius=30`, Rotation um nicht-rechteckige Winkel: bis ~5 s.
+Operations under ~500 ms are the rule (crop, flip, adjust, small resize). Resize to 8000×8000, Gaussian blur with `radius=30`, rotation by non-rectangular angles: up to ~5 s.
 
-Schwelle für Heartbeat-Emission: Operation startet → `ProgressEmitter.emitStatus(WAITING, "<opName> image …")` direkt. Wenn nach 2 s noch nicht fertig: alle 2 s einen weiteren Status-Heartbeat. Genau wie [Fenchurch](fenchurch-service.md) §10 — die Web-UI rendert den Spinner, ohne dass das Tool-Result fertig sein muss.
-
----
-
-## 11. Metriken
-
-Genau zwei Meter (siehe `MetricService` Convention in CLAUDE.md):
-
-- **`vance.image.tools.calls`** — Counter. Tags: `tool` (z.B. `image_crop`, `image_filter:blur_gaussian` — für `image_filter` wird der Filter-Name als Suffix mit `:` angehängt, low-cardinality weil enum), `outcome` (`success`, `format_unsupported`, `parameter_invalid`, `not_an_image`, `source_not_found`, `limit_exceeded`, `target_blocked`, `processing_error`).
-- **`vance.image.tools.duration`** — Timer. Tag: `tool` (gleicher Schema wie oben). Endet bei jedem Outcome, nicht nur Success.
-
-Keine Pfade, keine Document-IDs, keine User-IDs als Tag — Kardinalitätsexplosion. Wenn jemand das Volumen pro Project sehen will, schreibt das Aggregations-Layer (Grafana, eigene Pipeline) das nachträglich an.
+Threshold for heartbeat emission: operation starts → `ProgressEmitter.emitStatus(WAITING, "<opName> image …")` directly. If not finished after 2 s: another status heartbeat every 2 s. Exactly like [Fenchurch](fenchurch-service.md) §10 — the web UI renders the spinner without the tool result having to be finished.
 
 ---
 
-## 12. Settings (Cascade `tenant → project`)
+## 11. Metrics
 
-| Setting-Key | Typ | Default | Bedeutung |
+Exactly two meters (see the `MetricService` convention in CLAUDE.md):
+
+- **`vance.image.tools.calls`** — counter. Tags: `tool` (e.g. `image_crop`, `image_filter:blur_gaussian` — for `image_filter` the filter name is appended as a suffix with `:`, low cardinality because enum), `outcome` (`success`, `format_unsupported`, `parameter_invalid`, `not_an_image`, `source_not_found`, `limit_exceeded`, `target_blocked`, `processing_error`).
+- **`vance.image.tools.duration`** — timer. Tag: `tool` (same scheme as above). Ends at every outcome, not only success.
+
+No paths, no document IDs, no user IDs as a tag — cardinality explosion. If someone wants to see the volume per project, the aggregation layer (Grafana, own pipeline) writes that on afterwards.
+
+---
+
+## 12. Settings (cascade `tenant → project`)
+
+| Setting key | Type | Default | Meaning |
 |-------------|-----|---------|-----------|
-| `image.tools.enabled` | bool | `true` | Master-Switch. `false` → alle sieben Tools antworten mit `disabled`-Outcome (nicht in §8 als Error-Klasse, sondern als Counter-Outcome mit User-Hinweis). |
-| `image.tools.max_input_bytes` | long | `20_000_000` | Siehe §7. |
-| `image.tools.max_input_dimension` | int | `8192` | Siehe §7. |
-| `image.tools.max_output_dimension` | int | `8192` | Siehe §7. |
-| `image.tools.max_output_bytes` | long | `30_000_000` | Siehe §7. |
-| `image.tools.auto_enhance.percentile_clip` | double | `0.005` | Siehe §5. |
-| `image.tools.auto_enhance.gamma` | double | `0.95` | Siehe §5. |
-| `image.tools.auto_enhance.saturation_boost` | double | `0.10` | Siehe §5. |
+| `image.tools.enabled` | bool | `true` | Master switch. `false` → all seven tools answer with a `disabled` outcome (not in §8 as an error class, but as a counter outcome with a user hint). |
+| `image.tools.max_input_bytes` | long | `20_000_000` | See §7. |
+| `image.tools.max_input_dimension` | int | `8192` | See §7. |
+| `image.tools.max_output_dimension` | int | `8192` | See §7. |
+| `image.tools.max_output_bytes` | long | `30_000_000` | See §7. |
+| `image.tools.auto_enhance.percentile_clip` | double | `0.005` | See §5. |
+| `image.tools.auto_enhance.gamma` | double | `0.95` | See §5. |
+| `image.tools.auto_enhance.saturation_boost` | double | `0.10` | See §5. |
 
-Setting-Form unter `_vance/setting_forms/image-tools.yaml` (Form-Engine wie Fenchurch-Settings — gleicher Stil wie [setting-forms](setting-forms.md)).
-
----
-
-## 13. Manuals (folgt nach Implementierung)
-
-Die Tools brauchen Manuals — knappe, geladene Erklärungen, *wann* welcher Aufruf richtig ist und welche Parameter-Größenordnungen Sinn machen. Konvention aus CLAUDE.md → Abschnitt "Prompts und Manuals":
-
-- **Routing-Manual** `vance-brain/src/main/resources/vance-defaults/manuals/image-tools/image-manipulation.md` — listet die sieben Tools mit One-Liner-Triggern, verweist auf die Detail-Manuals.
-- **Detail-Manuals** pro logischer Gruppe:
-  - `image-geometry.md` — `image_crop`, `image_resize`, `image_rotate`, `image_flip`. Mit konkreten Beispielen für Aspect-Ratio-Sorgen, `cover` vs. `contain`, EXIF-Rotation-Caveats.
-  - `image-color.md` — `image_adjust`, `image_auto_enhance`. Mit Hinweisen wann `image_auto_enhance` reicht und wann manueller Adjust besser ist.
-  - `image-filter.md` — `image_filter`. Mit Filter-Tabelle (Wirkung + sinnvolle Parameter-Bereiche) und Anti-Beispielen ("benutze nicht `sepia` für reine Schwarz-Weiß-Konversion — nimm `grayscale`").
-
-Prompt-Hooks in den Engine-Prompts (Arthur, Eddie, Ford) sind dann je einer pro Detail-Manual; Routing-Manual selbst muss nicht im Prompt referenziert werden, weil `manual_read('image-geometry')` direkt ansprechbar ist. Discovery (`how_do_i`) findet die Manuals automatisch.
-
-Manuals werden geschrieben, **nachdem** die Tools implementiert sind — sonst dokumentieren wir Verhalten, das beim Build noch kippen kann.
+Setting form under `_vance/setting_forms/image-tools.yaml` (form engine like the Fenchurch settings — same style as [setting-forms](setting-forms.md)).
 
 ---
 
-## 14. Day-1-Scope-Abgrenzung
+## 13. Manuals (follow after implementation)
 
-Was **nicht** in v1 ist (mit Begründung in einem Satz, damit klar ist, ob es geparkt oder verworfen ist):
+The tools need manuals — concise, loaded explanations of *when* which call is right and which parameter magnitudes make sense. Convention from CLAUDE.md → section "Prompts and manuals":
 
-- **WebP / HEIC / SVG / TIFF Read+Write** — geparkt, kommt erst mit echtem Bedarf und akzeptiertem Native-lib-Footprint.
-- **Watermark / Text-Overlay** — geparkt, einfach mit Scrimage nachrüstbar, aber kein dringender Use-Case.
-- **Composite (mehrere Bilder zusammenfügen)** — geparkt; Vancetope-Workflows produzieren bisher keinen Sammel-Bedarf.
-- **AI-Enhancement / Upscaling / Restoration** — bewusst getrennt; eigene Tool-Familie mit Provider-Call, eigene Quota.
-- **Batch-Operationen in einem Call** — verworfen; mehrere Tool-Calls hintereinander sind die richtige Granularität für LLM-Sicht.
-- **Auto-EXIF-Rotation beim Read** — geparkt; wenn Foot-/Web-User Foto-Uploads anliefern, kann das mal kippen. Aktuell verlassen wir uns auf den Document-Pfad ohne Rotation-Magic.
-- **Format-Convert als eigenes Tool** — verworfen; Output folgt Input, Konvertierung läuft über Regenerate (Fenchurch) oder `document_copy`.
+- **Routing manual** `vance-brain/src/main/resources/vance-defaults/manuals/image-tools/image-manipulation.md` — lists the seven tools with one-liner triggers, refers to the detail manuals.
+- **Detail manuals** per logical group:
+  - `image-geometry.md` — `image_crop`, `image_resize`, `image_rotate`, `image_flip`. With concrete examples for aspect-ratio concerns, `cover` vs. `contain`, EXIF rotation caveats.
+  - `image-color.md` — `image_adjust`, `image_auto_enhance`. With hints on when `image_auto_enhance` suffices and when a manual adjust is better.
+  - `image-filter.md` — `image_filter`. With a filter table (effect + sensible parameter ranges) and anti-examples ("do not use `sepia` for a pure black-and-white conversion — take `grayscale`").
+
+Prompt hooks in the engine prompts (Arthur, Eddie, Ford) are then one per detail manual; the routing manual itself need not be referenced in the prompt, because `manual_read('image-geometry')` can be addressed directly. Discovery (`how_do_i`) finds the manuals automatically.
+
+Manuals are written **after** the tools are implemented — otherwise we document behavior that can still flip during the build.
 
 ---
 
-## 15. Offene Punkte
+## 14. Day-1 scope delineation
 
-- **EXIF-Erhalt.** Scrimage erhält EXIF beim Roundtrip nicht garantiert. Für reine Generated-Images egal, für User-Uploads relevant. Konkrete Entscheidung kommt, wenn das erste User-Foto durch das System läuft.
-- **Animierte GIFs.** Scrimage behandelt nur den ersten Frame. Output ist statisch. Wenn das wehtut: später `scrimage-formats-extra` oder eigene Loop-Logik. Day 1: erster Frame, dokumentiert im Manual.
-- **Color-Space.** Wir gehen von sRGB aus. Adobe-RGB oder ProPhoto-Bilder werden ohne Konversion gerendert (Scrimage-Default). Kein praktisches Problem bisher.
+What is **not** in v1 (with a one-sentence rationale, so that it is clear whether it is parked or rejected):
+
+- **WebP / HEIC / SVG / TIFF read+write** — parked, comes only with real need and an accepted native-lib footprint.
+- **Watermark / text overlay** — parked, easily retrofitted with Scrimage, but no urgent use case.
+- **Composite (joining several images)** — parked; Vancetope workflows so far produce no collective need.
+- **AI enhancement / upscaling / restoration** — deliberately separate; a tool family of its own with a provider call, its own quota.
+- **Batch operations in one call** — rejected; several tool calls in a row are the right granularity from the LLM's view.
+- **Auto-EXIF rotation on read** — parked; when foot/web users deliver photo uploads, that can flip. Currently we rely on the document path without rotation magic.
+- **Format convert as a tool of its own** — rejected; output follows input, conversion runs via regenerate (Fenchurch) or `document_copy`.
+
+---
+
+## 15. Open points
+
+- **EXIF preservation.** Scrimage does not guarantee preserving EXIF on the round trip. Irrelevant for pure generated images, relevant for user uploads. A concrete decision comes when the first user photo runs through the system.
+- **Animated GIFs.** Scrimage handles only the first frame. Output is static. If that hurts: later `scrimage-formats-extra` or loop logic of our own. Day 1: first frame, documented in the manual.
+- **Color space.** We assume sRGB. Adobe RGB or ProPhoto images are rendered without conversion (Scrimage default). No practical problem so far.

@@ -1,412 +1,411 @@
-# Permission-System — Rollen im Kern, Provider als Rollenquelle
+# Permission System — Roles in the Core, Provider as the Role Source
 
-> Vancetope autorisiert jeden Zugriff über ein schmales, abstraktes Interface
-> (`PermissionService.enforce(SecurityContext, Resource, Action)`). Das
-> **Rollenmodell gehört dem Kern**: die Rollen (`TenantRole`, `ProjectRole`),
-> was jede Rolle darf (Rollentabelle) und die strukturellen Regeln
-> (Kern-Vorbedingungen). Ein **Permission-Provider** sagt nur, *wer welche Rolle
-> hat*, und darf zusätzlich verbieten — nie erweitern. Mitgeliefert ist der
-> **lokale Provider** (Rollen in MongoDB, `role_assignments`); ein kommerzieller
-> **Governor** bindet stattdessen ein Firmensystem an. Genau **ein** Provider pro
-> Instanz.
+> Vancetope authorizes every access via a narrow, abstract interface
+> (`PermissionService.enforce(SecurityContext, Resource, Action)`). The
+> **role model belongs to the core**: the roles (`TenantRole`, `ProjectRole`),
+> what each role may do (role table) and the structural rules
+> (core preconditions). A **permission provider** says only *who has which role*,
+> and may additionally forbid — never extend. Shipped is the
+> **local provider** (roles in MongoDB, `role_assignments`); a commercial
+> **governor** binds a company system instead. Exactly **one** provider per
+> instance.
 >
-> **Leitsatz:** wenige Rollen, feste Bedeutung. Vier Tenant-Rollen, drei
-> Projekt-Rollen; alles Tiefere (Session/Process/Document/Inbox) **erbt** vom
-> Projekt. Keine per-Objekt-ACLs.
+> **Guiding principle:** few roles, fixed meaning. Four tenant roles, three
+> project roles; everything deeper (session/process/document/inbox) **inherits** from the
+> project. No per-object ACLs.
 >
-> Status: umgesetzt (2026-10-24). Rollen, Rollentabelle, Kern-Vorbedingungen,
-> lokaler Provider, Rollen-Verwaltung (REST, `/me`, LLM-Tools,
-> Web-UI) und die Regel gegen Rechte-Ausweitung über fremde
-> Identitäten sind gebaut und getestet. Die früheren Simple-Auth-Module
-> (`vance-addon-*-simpleauth`) sind aufgelöst. Plan und Entscheidungen:
+> Status: implemented (2026-10-24). Roles, role table, core preconditions,
+> local provider, role management (REST, `/me`, LLM tools,
+> web UI) and the rule against privilege escalation via foreign
+> identities are built and tested. The former simple-auth modules
+> (`vance-addon-*-simpleauth`) have been dissolved. Plan and decisions:
 > `../../planning/archive/permission-roles.md`;
-> Vorgeschichte: `planning/archive/permission-system-concept.md`.
+> background: `planning/archive/permission-system-concept.md`.
 
-## 1. Architektur
+## 1. Architecture
 
-| Ebene | Kennt | Aufgabe |
+| Layer | Knows | Task |
 |-------|-------|---------|
-| **Enforcement-Punkt** (Controller, WS-Handler, Tools, Loader) | `Resource` + `Action` | fragt `enforce(ctx, Resource, Action)` — „darf das Subjekt das?" |
-| **Kern** (`PermissionService`, `vance-shared`) | Rollen, Rollentabelle, Vorbedingungen | entscheidet |
-| **Provider** (lokal oder Governor-Addon) | wer welche Rolle hat; eigene Verbote | liefert Rollen, darf verbieten |
+| **Enforcement point** (controller, WS handler, tools, loaders) | `Resource` + `Action` | asks `enforce(ctx, Resource, Action)` — "may the subject do that?" |
+| **Core** (`PermissionService`, `vance-shared`) | roles, role table, preconditions | decides |
+| **Provider** (local or governor addon) | who has which role; own prohibitions | delivers roles, may forbid |
 
-**Harte Regel:** Call-Sites sprechen `(Resource, Action)` — kein
-`if (user.isAdmin())`, keine Rollennamen. Rollen direkt abgefragt werden nur an
-den wenigen Stellen, die *von Rollen handeln* (§5).
+**Hard rule:** call sites speak `(Resource, Action)` — no
+`if (user.isAdmin())`, no role names. Roles are queried directly only at
+the few places that are *about roles* (§5).
 
-**Kern-Typen:**
-- `TenantRole`, `ProjectRole`, `RoleScopeType`, `RoleSubjectType` (`vance-api`, `de.mhus.vance.api.roles`) — reine Wire-Enums; die Rangfolge ist die Deklarations-Reihenfolge und wird in `Roles` (`vance-shared`) ausgewertet.
-- `PermissionService` — `check(...)`/`enforce(...)` (wirft `PermissionDeniedException` → REST 403, WS-Error-Frame) und die rollenförmigen Helfer `tenantRoleOf`, `projectRoleOf`, `mayActAs`/`enforceMayActAs`, `storesTenantRoles`.
-- `RoleTable` — was jede Rolle darf (Stufe 4), reine Funktion.
-- `CorePreconditions` — die strukturellen Regeln (Stufe 3), können nur verbieten.
+**Core types:**
+- `TenantRole`, `ProjectRole`, `RoleScopeType`, `RoleSubjectType` (`vance-api`, `de.mhus.vance.api.roles`) — pure wire enums; the ranking is the declaration order and is evaluated in `Roles` (`vance-shared`).
+- `PermissionService` — `check(...)`/`enforce(...)` (throws `PermissionDeniedException` → REST 403, WS error frame) and the role-shaped helpers `tenantRoleOf`, `projectRoleOf`, `mayActAs`/`enforceMayActAs`, `storesTenantRoles`.
+- `RoleTable` — what each role may do (stage 4), a pure function.
+- `CorePreconditions` — the structural rules (stage 3), can only forbid.
 - `PermissionProvider` — SPI: `tenantRole(tenant, user)`, `projectRole(subject, tenant, project)`, `vetoes(subject, resource, action)`, `storesTenantRoles()`.
-- `Resource` (sealed) — `Tenant`, `Project`, `Document`, `Setting`, `Session`, `ThinkProcess`, `Team`, `User`, `InboxItem`. Records tragen die `name`-Foreign-Keys ihrer Eltern, nie Mongo-`id`.
+- `Resource` (sealed) — `Tenant`, `Project`, `Document`, `Setting`, `Session`, `ThinkProcess`, `Team`, `User`, `InboxItem`. Records carry the `name` foreign keys of their parents, never Mongo `id`.
 - `Action` — `READ, WRITE, CREATE, DELETE, START, EXECUTE, ADMIN, IMPERSONATE`.
-- `SecurityContext` — `record(subjectType, subjectId, tenantId, teams[], restrictedToProject)`. `SYSTEM`-Singleton für interne Aufrufer.
+- `SecurityContext` — `record(subjectType, subjectId, tenantId, teams[], restrictedToProject)`. `SYSTEM` singleton for internal callers.
 
-## 2. Rollen
+## 2. Roles
 
-### 2.1 Tenant-Rollen (total geordnet)
+### 2.1 Tenant roles (totally ordered)
 
-| Rolle | Darf (zusätzlich zur Rolle darunter) |
+| Role | May (in addition to the role below) |
 |---|---|
-| `USER` | in Projekten arbeiten, in denen er Mitglied ist |
-| `CREATOR` | Projekte anlegen — wird dabei deren Projekt-ADMIN |
-| `ADMIN` | User und Teams verwalten; volle Rechte in **allen** Projekten des Tenants (auch ohne Mitgliedschaft, auch in fremden `_user_*`-Hubs) — **außer** Schreiben in `_tenant` |
-| `TENANT_ADMIN` | die Tenant-Konfiguration (alles unter `_tenant`: AI-Provider + Secrets, Not-Aus, Kit-Katalog, Tool-Templates, MCP-Server, Lease-Definitionen …); TENANT_ADMIN ernennen |
+| `USER` | work in projects of which he is a member |
+| `CREATOR` | create projects — becomes their project ADMIN in doing so |
+| `ADMIN` | manage users and teams; full rights in **all** projects of the tenant (even without membership, also in foreign `_user_*` hubs) — **except** writing to `_tenant` |
+| `TENANT_ADMIN` | the tenant configuration (everything under `_tenant`: AI providers + secrets, emergency stop, kit catalog, tool templates, MCP servers, lease definitions …); appoint TENANT_ADMIN |
 
-Jeder authentifizierte User eines Tenants hält mindestens `USER` — gespeichert
-werden nur die höheren Rollen. Tenant-Rollen gehen **nur an User**, nie an
-Teams; Service-Accounts (`_`-Präfix) halten nur `USER`.
+Every authenticated user of a tenant holds at least `USER` — only the higher
+roles are stored. Tenant roles go **only to users**, never to
+teams; service accounts (`_` prefix) hold only `USER`.
 
-### 2.2 Projekt-Rollen (total geordnet) — die Mitgliedschaft
+### 2.2 Project roles (totally ordered) — the membership
 
-| Rolle | Darf |
+| Role | May |
 |---|---|
-| `READER` | lesen (Dokumente, Sessions) |
-| `MEMBER` | arbeiten: schreiben, Sessions/Prozesse starten und steuern |
-| `ADMIN` | Projekt konfigurieren (`_vance/`, Mitglieder), archivieren, löschen, umbenennen; `runAs`/`privileged` |
+| `READER` | read (documents, sessions) |
+| `MEMBER` | work: write, start and control sessions/processes |
+| `ADMIN` | configure the project (`_vance/`, members), archive, delete, rename; `runAs`/`privileged` |
 
-Projekt-Rollen gehen an User **und Teams**; die Rolle eines Users ist die
-stärkste aus eigener und Team-Mitgliedschaft. Wer ein Projekt anlegt, wird
-dessen Projekt-ADMIN. System-Projekte (`_tenant`, `_user_*`) haben keine
-Mitglieder — dort gilt die Struktur (§3.1).
+Project roles go to users **and teams**; the role of a user is the
+strongest from own and team membership. Whoever creates a project becomes
+its project ADMIN. System projects (`_tenant`, `_user_*`) have no
+members — there the structure applies (§3.1).
 
-### 2.3 Vertrauensmodell ADMIN
+### 2.3 Trust model ADMIN
 
-ADMIN steht auf derselben **Vertrauensebene** wie ein Systemadministrator:
-rechtlich und organisatorisch muss man ihm vertrauen — oder ihn entlassen.
-Technisch darf er überall im Tenant lesen und schreiben, ausgenommen das
-Schreiben von `_tenant`. Es gibt bewusst keine eigene Action für die Einsicht in
-fremde Sessions — READ auf `Session` reicht. Wer Daten vor dem ADMIN schützen
-muss (z.B. HR), bekommt einen **eigenen Tenant**.
+ADMIN stands on the same **trust level** as a system administrator:
+legally and organizationally one must trust him — or dismiss him.
+Technically he may read and write everywhere in the tenant, except
+writing `_tenant`. There is deliberately no action of its own for looking into
+foreign sessions — READ on `Session` suffices. Whoever has to protect data from the ADMIN
+(e.g. HR) gets a **tenant of their own**.
 
-### 2.4 Offene Projekte über Teams
+### 2.4 Open projects via teams
 
-Es gibt keine tenant-weite Mitgliedschaft. Wer ein Projekt für alle öffnen
-will, trägt ein Team (etwa „alle") als `MEMBER` ein — ein Eintrag statt einer
-zweiten Art Mitgliedschaft, die jede Prüfung mitdenken müsste.
+There is no tenant-wide membership. Whoever wants to open a project for everyone
+enters a team (e.g. "all") as `MEMBER` — one entry instead of a
+second kind of membership that every check would have to think of.
 
-## 3. Prüfablauf in `PermissionService.check`
+## 3. Check flow in `PermissionService.check`
 
 ```
-1. Credential-Verengung   verbietet   ein projekt-gepinnter Token bleibt in seinem Projekt
-2. SYSTEM-Trust (R1)      erlaubt     SYSTEM-Subjekt / WriteReason.SYSTEM
-3. Kern-Vorbedingungen    verbietet   strukturelle Regeln (§3.1)
-4. Rollentabelle          erlaubt     Rollen vom Provider × Tabelle (§3.2)
-5. Provider-Veto          verbietet   PermissionProvider.vetoes
+1. Credential narrowing    forbids   a project-pinned token stays in its project
+2. SYSTEM trust (R1)       allows    SYSTEM subject / WriteReason.SYSTEM
+3. Core preconditions      forbids   structural rules (§3.1)
+4. Role table              allows    roles from the provider × table (§3.2)
+5. Provider veto           forbids   PermissionProvider.vetoes
 ```
 
-Erlaubt ist nur, was Stufe 4 erlaubt und weder 1, 3 noch 5 verbietet (oder was
-Stufe 2 durchlässt). Wirft der Provider, wird verweigert (fail-closed);
-`tenantRoleOf` fällt bei einem Fehler auf `USER` zurück — ein Ausfall des
-Governors macht normale Arbeit nicht von hohen Rechten abhängig, erhöht aber
-auch keine.
+Allowed is only what stage 4 allows and neither 1, 3 nor 5 forbids (or what
+stage 2 lets through). If the provider throws, it is denied (fail-closed);
+`tenantRoleOf` falls back to `USER` on an error — an outage of the
+governor does not make normal work depend on high rights, but
+also raises none.
 
-Stufe 1 liest `SecurityContext.restrictedToProject`. Auf dem Tool-Weg entsteht dieser Kontext nicht aus dem
-Request, sondern aus dem `ToolInvocationContext`: `forToolSubject(ctx)` und `writeActor(ctx, path)` falten
-`confinedToProject` hinein, der `ToolDispatcher` tut dasselbe. Wer einen Tool-Kontext aus `ctx.userId()` allein baut,
-verliert die Verengung — das verbietet `CredentialConfinementGuardTest`. Die Form `forToolSubject(tenantId, user)` bleibt
-für Handeln im Namen einer anderen Person. Workflow-Läufe tragen den Pin im `StartRecord`
+Stage 1 reads `SecurityContext.restrictedToProject`. On the tool path this context does not arise from the
+request, but from the `ToolInvocationContext`: `forToolSubject(ctx)` and `writeActor(ctx, path)` fold
+`confinedToProject` in, the `ToolDispatcher` does the same. Whoever builds a tool context from `ctx.userId()` alone
+loses the narrowing — `CredentialConfinementGuardTest` forbids that. The form `forToolSubject(tenantId, user)` stays
+for acting on behalf of another person. Workflow runs carry the pin in the `StartRecord`
 ([workflows](workflows.md) §10a, [integration-tokens](integration-tokens.md) §3.2).
 
-### 3.1 Kern-Vorbedingungen (Stufe 3)
+### 3.1 Core preconditions (stage 3)
 
-| Ziel | Regel |
+| Target | Rule |
 |---|---|
-| jede Resource | Tenant-Grenze: ein User wirkt nie cross-tenant |
-| Projekt `_tenant` | lesen: **keine** Vorbedingung; alles andere nur `TENANT_ADMIN` |
-| Pfad `_vance/…` in einem anderen Projekt, schreibend | Projekt-ADMIN oder Tenant-ADMIN |
-| eigener Hub `_user_<login>` | Owner hält ihn als Projekt-ADMIN; ein Service-Account nur als MEMBER (kann seine `_vance/`-Konfiguration nicht umschreiben) |
-| fremder Hub `_user_<other>`, jedes andere `_`-Projekt | Tenant-ADMIN |
-| `User`-Resource bzw. user-scoped `Setting` eines anderen, nicht lesend | dessen Tenant-Rolle ≤ eigene (§5.2) |
+| every resource | Tenant boundary: a user never acts cross-tenant |
+| Project `_tenant` | read: **no** precondition; everything else only `TENANT_ADMIN` |
+| Path `_vance/…` in another project, writing | Project ADMIN or Tenant ADMIN |
+| own hub `_user_<login>` | the owner holds it as Project ADMIN; a service account only as MEMBER (cannot rewrite its `_vance/` configuration) |
+| foreign hub `_user_<other>`, every other `_` project | Tenant ADMIN |
+| `User` resource or user-scoped `Setting` of another, not reading | his tenant role ≤ own (§5.2) |
 
-`_vance` ist hier ein **Pfad-Präfix**, kein Projektname; der System-**Tenant**
-`_vance` ist davon unberührt. Die Reservierung greift an den Enforce-Punkten
-(LLM-Tools/REST/WebDAV/Skript-API); interne Dienste schreiben als SYSTEM.
+`_vance` here is a **path prefix**, not a project name; the system **tenant**
+`_vance` is unaffected. The reservation applies at the enforce points
+(LLM tools/REST/WebDAV/script API); internal services write as SYSTEM.
 
-### 3.2 Rollentabelle (Stufe 4)
+### 3.2 Role table (stage 4)
 
-„P-…" = Projekt-Rolle, „T-…" = Tenant-Rolle; eine Zeile ist erfüllt, wenn
-**eine** Angabe zutrifft.
+"P-…" = project role, "T-…" = tenant role; a row is satisfied if
+**one** entry applies.
 
 | Resource | READ | WRITE / CREATE / DELETE / START / EXECUTE | ADMIN / IMPERSONATE |
 |---|---|---|---|
 | `Tenant` | T-USER | CREATE: T-CREATOR · WRITE/DELETE: T-ADMIN · START/EXECUTE: T-USER | T-TENANT_ADMIN |
-| `Project`/`Session`/`ThinkProcess`/`Document` | P-READER, T-ADMIN (`_tenant`: jeder) | P-MEMBER, T-ADMIN | P-ADMIN, T-ADMIN |
-| `Setting` project-scope | wie das Projekt | wie das Projekt | wie das Projekt |
-| `Setting` user-scope | eigener User, T-ADMIN | eigener User, T-ADMIN | eigener User, T-ADMIN |
-| `Setting` tenant-scope | T-USER | T-TENANT_ADMIN | T-TENANT_ADMIN |
+| `Project`/`Session`/`ThinkProcess`/`Document` | P-READER, T-ADMIN (`_tenant`: anyone) | P-MEMBER, T-ADMIN | P-ADMIN, T-ADMIN |
+| `Setting` project scope | like the project | like the project | like the project |
+| `Setting` user scope | own user, T-ADMIN | own user, T-ADMIN | own user, T-ADMIN |
+| `Setting` tenant scope | T-USER | T-TENANT_ADMIN | T-TENANT_ADMIN |
 | `User` / `Team` | T-USER | T-ADMIN | T-ADMIN |
-| `InboxItem` | Assignee oder Team-Kollege des Assignees (R5), jede Action | | |
+| `InboxItem` | assignee or team colleague of the assignee (R5), every action | | |
 
-**Bedeutung der Tenant-Actions an Call-Sites:** `Tenant READ` = Mitglied;
-`Tenant START` = Arbeit anstoßen (Session-Bootstrap, Fook-Meldung);
-`Tenant CREATE` = Projekt anlegen (Projekt-Dialog, `project_create`, Projekt
-kopieren — dazu ADMIN auf der Quelle); `Tenant WRITE` = Mitglieder und Projekte
-des Tenants verwalten (User-/Team-Verwaltung, alle Projekte listen,
-Projekt-Gruppen ändern); `Tenant ADMIN` = Tenant-Konfiguration (Modelle,
-Power, Budgets, Insights, OAuth, Leases, Kit-Katalog, Tool-Templates, Tenant-Daten).
+**Meaning of the tenant actions at call sites:** `Tenant READ` = member;
+`Tenant START` = kick off work (session bootstrap, Fook message);
+`Tenant CREATE` = create a project (project dialog, `project_create`, copy
+project — plus ADMIN on the source); `Tenant WRITE` = manage members and projects
+of the tenant (user/team management, list all projects,
+change project groups); `Tenant ADMIN` = tenant configuration (models,
+power, budgets, insights, OAuth, leases, kit catalog, tool templates, tenant data).
 
-**R5 existiert zweimal** — in `RoleTable` (WS-Gate über `Resource.InboxItem`)
-und in `InboxAuthz#mayDecide` (`vance-brain`, REST). Die Modulgrenze erzwingt
-das; beide oder keine ändern.
+**R5 exists twice** — in `RoleTable` (WS gate via `Resource.InboxItem`)
+and in `InboxAuthz#mayDecide` (`vance-brain`, REST). The module boundary enforces
+that; change both or neither.
 
 ## 4. Provider
 
-`PermissionService` injiziert **genau einen** `PermissionProvider`; 0 oder >1 →
-**Boot-Fail** mit klarer Meldung. Der Guard greift in jedem Context, der
-`vance-shared` scannt — Brain **und** anus.
+`PermissionService` injects **exactly one** `PermissionProvider`; 0 or >1 →
+**boot fail** with a clear message. The guard applies in every context that
+scans `vance-shared` — brain **and** anus.
 
-- **Lokaler Provider** (`LocalPermissionProvider`, Kern) — liest
-  `role_assignments` über `RoleAssignmentService`. Registriert über die
-  Auto-Konfiguration `LocalPermissionProviderConfiguration`
-  (`@ConditionalOnMissingBean(PermissionProvider)`), steht also beiseite, sobald
-  ein Addon einen anderen Provider bringt. `storesTenantRoles() = true`, kein
-  Veto.
-- **Governor** (EE-Addon) — bildet die Rollen eines Firmensystems auf die
-  Vance-Rollen ab und darf zusätzlich verbieten (z.B. Dokumente oder Settings
-  für bestimmte Rollen sperren). Er liefert **nur Tenant-Rollen**;
-  Projekt-Mitgliedschaften bleiben in Vance. `storesTenantRoles() = false` —
-  Vance lehnt dann das Ändern von Tenant-Rollen ab.
-- **Ein Provider pro Instanz.** SaaS-Instanz = lokale Rollen; Enterprise mit
-  Governor = eigene Instanz.
-- **Caching.** Rollen werden mit kurzer TTL gecacht (lokal: 45 s pro Scope über
-  `TtlTenantCache`, lokale Änderungen invalidieren sofort, keine
-  Cross-Pod-Invalidierung). Eine entzogene Rolle wirkt daher erst nach Ablauf
-  der TTL — bei einem Governor nach dessen Cache-Dauer.
-- **Kein eigener Notfallzugang.** Ein falsch eingestellter Governor kann
-  niemanden über anus aussperren: anus handelt als SYSTEM (Stufe 2). Fällt der
-  Governor aus, sind alle `USER`.
+- **Local provider** (`LocalPermissionProvider`, core) — reads
+  `role_assignments` via `RoleAssignmentService`. Registered via the
+  auto-configuration `LocalPermissionProviderConfiguration`
+  (`@ConditionalOnMissingBean(PermissionProvider)`), so it steps aside as soon as
+  an addon brings another provider. `storesTenantRoles() = true`, no
+  veto.
+- **Governor** (EE addon) — maps the roles of a company system onto the
+  Vance roles and may additionally forbid (e.g. block documents or settings
+  for certain roles). It delivers **only tenant roles**;
+  project memberships stay in Vance. `storesTenantRoles() = false` —
+  Vance then rejects changing tenant roles.
+- **One provider per instance.** SaaS instance = local roles; enterprise with
+  governor = instance of its own.
+- **Caching.** Roles are cached with a short TTL (local: 45 s per scope via
+  `TtlTenantCache`, local changes invalidate immediately, no
+  cross-pod invalidation). A revoked role therefore takes effect only after the
+  TTL expires — with a governor after its cache duration.
+- **No emergency access of its own.** A misconfigured governor cannot
+  lock anybody out via anus: anus acts as SYSTEM (stage 2). If the
+  governor fails, everyone is `USER`.
 
-**Test-Ausnahmen:** `RecordingPermissionProvider` (`vance-shared`) macht jeden
-zum TENANT_ADMIN und überlässt das Urteil dem Test über das Veto. In
-`qa/ai-test` registriert `AitestAllowAllPermissionConfig` (nur Test-Classpath,
-vor der lokalen Auto-Konfiguration) einen Provider mit maximalen Rollen;
-`PermissionDenialE2ETest` schließt ihn aus und prüft gegen den echten lokalen
-Provider.
+**Test exceptions:** `RecordingPermissionProvider` (`vance-shared`) makes everyone
+TENANT_ADMIN and leaves the verdict to the test via the veto. In
+`qa/ai-test`, `AitestAllowAllPermissionConfig` (test classpath only,
+before the local auto-configuration) registers a provider with maximum roles;
+`PermissionDenialE2ETest` excludes it and checks against the real local
+provider.
 
-## 5. Wo Rollen direkt abgefragt werden
+## 5. Where roles are queried directly
 
-Abschließend — alles andere geht über `check(Resource, Action)`:
+Exhaustive — everything else goes via `check(Resource, Action)`:
 
-- **Rollenvergabe** (`RoleAdministrationService`, §5.1).
-- **Eigene Rollen für die Web-UI:** Teil von `GET /brain/{tenant}/me[?project=]` (`MeDto.tenantRole`/`projectRole`, [web-ui](web-ui.md)). Admin-Kacheln erscheinen nur bei passender Rolle **und** passendem `WebUiLevel`. `WebUiLevel` ist eine Anzeige-Präferenz, keine Rolle.
+- **Role assignment** (`RoleAdministrationService`, §5.1).
+- **Own roles for the web UI:** part of `GET /brain/{tenant}/me[?project=]` (`MeDto.tenantRole`/`projectRole`, [web-ui](web-ui.md)). Admin tiles appear only with a matching role **and** matching `WebUiLevel`. `WebUiLevel` is a display preference, not a role.
 - **Bootstrap** (`RoleBootstrap`, §8).
-- **Keine Rechte-Ausweitung über fremde Identitäten** (§5.2).
-- Die Stufen 3 und 4 im `PermissionService` selbst.
+- **No privilege escalation via foreign identities** (§5.2).
+- Stages 3 and 4 in the `PermissionService` itself.
 
-### 5.1 Vergaberegeln
+### 5.1 Assignment rules
 
-`RoleAdministrationService` ist die eine Stelle mit den Regeln — REST, das
-Genehmigen von Rollen-Anfragen und anus gehen alle durch sie:
+`RoleAdministrationService` is the one place with the rules — REST, the
+approval of role requests and anus all go through it:
 
-- **Befugnis:** Tenant-Rollen brauchen `Tenant WRITE` (ADMIN), Mitgliedschaften ADMIN auf dem Projekt.
-- **Niemand über sich selbst:** keine Tenant-Rolle über der eigenen vergeben, keine Rolle von jemandem ändern, der über einem steht.
-- **Der letzte TENANT_ADMIN bleibt:** ihn herabzustufen wird abgelehnt — auch für den Betreiber.
-- **Tenant-Rollen nur für Personen:** nicht an Teams, Service-Accounts nur `USER`.
-- **Nur was existiert:** eine Rolle nennt einen existierenden User, ein existierendes Team bzw. Projekt — sonst erbt sie, wer den Namen später bekommt. System-Projekte haben keine Mitglieder. Deshalb räumen Löschen **und** Anlegen eines Users bzw. Teams dessen Rollen und offene Rollen-Anträge ab (`UserLifecycleListener`/`TeamLifecycleListener` → `RoleBootstrap`).
-- **Externe Tenant-Rollen bleiben extern** (`storesTenantRoles() = false`).
+- **Authority:** tenant roles need `Tenant WRITE` (ADMIN), memberships ADMIN on the project.
+- **Nobody above themselves:** assign no tenant role above one's own, change no role of someone who stands above.
+- **The last TENANT_ADMIN stays:** demoting him is rejected — also for the operator.
+- **Tenant roles only for persons:** not to teams, service accounts only `USER`.
+- **Only what exists:** a role names an existing user, an existing team or project — otherwise whoever gets the name later inherits it. System projects have no members. Therefore deleting **and** creating a user or team clears its roles and open role requests (`UserLifecycleListener`/`TeamLifecycleListener` → `RoleBootstrap`).
+- **External tenant roles stay external** (`storesTenantRoles() = false`).
 
-Verstöße werfen `RoleAssignmentException` (REST: 404 für Unbekanntes, 409 für
-Regelbruch); fehlende Befugnis `PermissionDeniedException` (403).
+Violations throw `RoleAssignmentException` (REST: 404 for unknown things, 409 for
+rule breaches); missing authority `PermissionDeniedException` (403).
 
-### 5.2 Keine Rechte-Ausweitung über fremde Identitäten
+### 5.2 No privilege escalation via foreign identities
 
-Die Vergaberegel prüft nur, welche Rolle jemand **trägt**. `_tenant` ist aber
-nur so dicht wie die Wege, auf denen jemand **als ein anderer User handelt**,
-der schon TENANT_ADMIN ist. Regel: **niemand handelt als jemand oder auf
-jemanden, dessen Tenant-Rolle über der eigenen liegt**
+The assignment rule checks only which role someone **holds**. `_tenant` however is
+only as tight as the ways in which someone **acts as another user** who
+is already TENANT_ADMIN. Rule: **nobody acts as or on someone
+whose tenant role lies above one's own**
 (`PermissionService.mayActAs`).
 
-| Weg | Prüfung |
+| Way | Check |
 |---|---|
-| `runAs` in einem privilegierten Scheduler/Hook/Event | beim Schreiben (`DocumentService.enforceExecutionIdentity`): Rolle des alten **und** des neuen `runAs` ≤ eigene |
-| Ausführungs-Identität ohne `runAs` — der Ersteller (`createdBy`) | beim Schreiben eines ausführbaren Dokuments: Rolle des Erstellers ≤ eigene |
-| User-Verwaltung (Passwort, Status, Löschen, user-scoped Settings) | Kern-Vorbedingung auf `User`/`Setting(user)` (§3.1) |
-| fremde Hubs | kein eigener Weg — ein Hook dort läuft als sein Ersteller oder mit `runAs` |
+| `runAs` in a privileged scheduler/hook/event | on writing (`DocumentService.enforceExecutionIdentity`): role of the old **and** the new `runAs` ≤ own |
+| Execution identity without `runAs` — the creator (`createdBy`) | on writing an executable document: role of the creator ≤ own |
+| User management (password, status, deleting, user-scoped settings) | core precondition on `User`/`Setting(user)` (§3.1) |
+| foreign hubs | no way of its own — a hook there runs as its creator or with `runAs` |
 
-Welche Dokumente ausführbar sind und welches `runAs` sie erklären, wissen
-die Loader selbst (`RunAsReader`: `UrsaSchedulerLoader`, `UrsaEventLoader`,
-`UrsaHookLoader`); die Dokumentschicht parst nichts. Geprüft wird unter dem
-echten Subjekt, nie unter `WriteReason.SYSTEM`. Wird ein Autor später
-herabgestuft, läuft sein Dokument weiter — wer herabstuft, kann es löschen.
+Which documents are executable and which `runAs` they declare is known to
+the loaders themselves (`RunAsReader`: `UrsaSchedulerLoader`, `UrsaEventLoader`,
+`UrsaHookLoader`); the document layer parses nothing. Checked under the
+real subject, never under `WriteReason.SYSTEM`. If an author is later
+demoted, his document keeps running — whoever demotes can delete it.
 
-„Beim Schreiben" heißt jeder Weg, auf dem Inhalt oder Ort eines Dokuments
-entsteht: Anlegen, Inhalt ersetzen (Text und Binär), Version wiederherstellen
-(geprüft wird das `runAs` der alten Version), aus dem Papierkorb holen und
-Verschieben. Bei Verschieben und Wiederherstellen zählt der **Zielpfad** —
-`_vance/`-Regel (`CREATE` am Ziel), `privileged`-Gate und Identitätsregel —
-sonst wäre ein harmloser Ort der Umweg in einen ausgeführten.
+"On writing" means every way in which the content or location of a document
+arises: create, replace content (text and binary), restore a version
+(the `runAs` of the old version is checked), fetch from the trash and
+move. For move and restore the **target path** counts —
+`_vance/` rule (`CREATE` at the target), `privileged` gate and identity rule —
+otherwise a harmless location would be the detour into an executed one.
 
-## 5a. Write-Actor-Kontrakt: *Eingabe* vs. *Policy*
+## 5a. Write-actor contract: *input* vs. *policy*
 
-Jeder `DocumentService`-Write nimmt einen `WriteActor` = (`subject`, `reason`).
-Die Autorisierung gehört dem `PermissionService` (§3); der Call-Site hat aber eine
-nicht-delegierbare Pflicht: **eine ehrliche Autorisierungs-*Eingabe* zu
-liefern** — wer handelt (`subject`) und welchen Charakter der Write hat
+Every `DocumentService` write takes a `WriteActor` = (`subject`, `reason`).
+The authorization belongs to the `PermissionService` (§3); the call site however has a
+non-delegable duty: **to deliver an honest authorization *input*** — who acts (`subject`) and
+which character the write has
 (`reason`).
 
-**`reason`-Triage (hart):**
+**`reason` triage (hard):**
 
-- **`WriteReason.SYSTEM`** nur für **echt-internes Plumbing mit code-determiniertem Pfad** — Migration, Bootstrap, Lifecycle-Logs (`_vance/logs/…`), Slart-Recipe-Persist, Kit-Install, Scheduler-/OAuth-Controller. Stufe 2 lässt das durch, bevor Rollen angesehen werden. **Nur Server-Code kann einen SYSTEM-Reason-Actor bauen.**
-- **`WriteReason.USER`** für **jeden Write, dessen Zielpfad vom Aufrufer stammt** — LLM-Tools, REST, WebDAV, Skript-API (`vance.documents.*`), Template-Apply mit user-gewähltem Ziel, Addon-Editoren. Der Actor trägt das **echte Subject** (User + Teams, via `SecurityContextFactory.forToolSubject` → `null userId` ⇒ `SecurityContext.SYSTEM` für headless/Scheduler-Runs).
+- **`WriteReason.SYSTEM`** only for **truly internal plumbing with a code-determined path** — migration, bootstrap, lifecycle logs (`_vance/logs/…`), Slart recipe persist, kit install, scheduler/OAuth controller. Stage 2 lets that through before roles are looked at. **Only server code can build a SYSTEM-reason actor.**
+- **`WriteReason.USER`** for **every write whose target path comes from the caller** — LLM tools, REST, WebDAV, script API (`vance.documents.*`), template apply with a user-chosen target, addon editors. The actor carries the **real subject** (user + teams, via `SecurityContextFactory.forToolSubject` → `null userId` ⇒ `SecurityContext.SYSTEM` for headless/scheduler runs).
 
-**Dediziertes Authoring einer `_vance/`-Namespace (Muster):** die `scheduler_set`/`hook_set`/`event_set`-Tools und die scheduler-/hook-REST-Controller `enforce`n explizit **Project-ADMIN** und schreiben dann `WriteActor.system(subject)` (echtes Subject fürs Audit erhalten). Der `privileged`-Gate und die Identitätsregel (§5.2) prüfen trotzdem unter dem echten Subjekt.
+**Dedicated authoring of a `_vance/` namespace (pattern):** the `scheduler_set`/`hook_set`/`event_set` tools and the scheduler/hook REST controllers explicitly `enforce` **Project ADMIN** and then write `WriteActor.system(subject)` (keeping the real subject for the audit). The `privileged` gate and the identity rule (§5.2) nevertheless check under the real subject.
 
-**Anti-Pattern:** ein user-getriebener Write, der `WriteActor.SYSTEM` **ohne eigene Prüfung** durchreicht, weil es „bequem" ist — das umgeht `_vance/`-Schutz, Lock und `privileged`. Kriterium: *Ist der Zielpfad code-fix oder aufrufer-kontrolliert?* Aufrufer-kontrolliert ⇒ `USER`, außer bei einem dedizierten `_vance/`-Authoring-Tool mit eigener ADMIN-Prüfung.
+**Anti-pattern:** a user-driven write that passes `WriteActor.SYSTEM` through **without a check of its own** because it is "convenient" — that bypasses `_vance/` protection, lock and `privileged`. Criterion: *is the target path code-fixed or caller-controlled?* Caller-controlled ⇒ `USER`, except for a dedicated `_vance/` authoring tool with its own ADMIN check.
 
-## 6. Privilegierte Dokumente & `runAs`
+## 6. Privileged documents & `runAs`
 
-Scheduler-, Hook- und Event-Dokumente können ein `runAs: <user>` tragen, sodass
-der gespawnte Prozess unter fremder Identität läuft — eine Privilege-Escalation
-**über Konfiguration**. Absicherung:
+Scheduler, hook and event documents can carry a `runAs: <user>`, so that
+the spawned process runs under a foreign identity — a privilege escalation
+**via configuration**. Safeguard:
 
-- `$meta.privileged: true` wird beim Anlegen auf `DocumentDocument.privileged` geseedet (analog `$meta.lockedForInitial`).
-- **`runAs` wird nur honoriert, wenn das persistierte Quell-Dokument `privileged` ist.** Die Ursa-Loader droppen ein `runAs` aus einem nicht-privilegierten Dokument still; ohne `runAs` läuft das Dokument als sein Ersteller.
-- **Ein privilegiertes Dokument anlegen oder ändern** braucht `Document ADMIN` (Projekt-ADMIN) — geprüft unter `WriteReason.USER`, auch auf dem SYSTEM-Kanal der Authoring-Tools.
-- **Wer als wen laufen darf**, regelt §5.2.
+- `$meta.privileged: true` is seeded onto `DocumentDocument.privileged` on creation (analogous to `$meta.lockedForInitial`).
+- **`runAs` is honored only if the persisted source document is `privileged`.** The Ursa loaders silently drop a `runAs` from a non-privileged document; without `runAs` the document runs as its creator.
+- **Creating or changing a privileged document** needs `Document ADMIN` (Project ADMIN) — checked under `WriteReason.USER`, also on the SYSTEM channel of the authoring tools.
+- **Who may run as whom** is regulated by §5.2.
 
-Code-internes `runAs` in Java ist der `SecurityContext.SYSTEM`-Mechanismus —
-keine Prüfung, kein Flag. Die Action `IMPERSONATE` ist das abstrakte Verb dafür
-(Tabelle: wie ADMIN); sie steht getrennt, damit ein Governor sie eigenständig
-verbieten kann.
+Code-internal `runAs` in Java is the `SecurityContext.SYSTEM` mechanism —
+no check, no flag. The action `IMPERSONATE` is the abstract verb for it
+(table: like ADMIN); it stands separately so that a governor can forbid it independently.
 
-## 7. Enforcement-Punkte
+## 7. Enforcement points
 
-Inbound-Layer rufen `enforce`, Services vertrauen ihren Aufrufern. Verdrahtet
-sind u.a.: Document-REST (per-Doc READ/WRITE/CREATE), Projekt-/Tenant-Admin
-(§3.2), Damogran-Compose (`Project WRITE/READ`), Office (`Document WRITE` vor
-Token-Ausgabe), Execution (Cross-Project-Scope-Guard im `ExecutionRouter` +
-tail/kill), Cross-Project-Spawn (`Project START`), Trillian-Session-Send
-(`Session EXECUTE`), Kit-Tools (`Project WRITE/READ` auf dem Ziel-Projekt),
-Tool-Template-Apply (`Project ADMIN` auf dem Ziel-Projekt, symmetrisch zum
-REST-Zwilling `ToolTemplatesAdminController`), Inbox
-REST+WS (`InboxItem` READ/WRITE, R5), Rollen-Verwaltung (§8) und der zentrale
-`ToolDispatcher` (`EXECUTE` auf der tiefsten Scope-Resource, mit
-team-aufgelöstem Subjekt). Die Doc-Tools prüfen am Auflösungspunkt:
-Pfad-Zugriffe `Project READ` in `EddieContext.resolveProject`, Zugriffe **per
-Dokument-Id** `Document READ` in `EddieContext.requireReadableById`.
+Inbound layers call `enforce`, services trust their callers. Wired up
+are among others: document REST (per-doc READ/WRITE/CREATE), project/tenant admin
+(§3.2), Damogran compose (`Project WRITE/READ`), Office (`Document WRITE` before
+token issuance), execution (cross-project scope guard in the `ExecutionRouter` +
+tail/kill), cross-project spawn (`Project START`), Trillian session send
+(`Session EXECUTE`), kit tools (`Project WRITE/READ` on the target project),
+tool template apply (`Project ADMIN` on the target project, symmetric to the
+REST twin `ToolTemplatesAdminController`), inbox
+REST+WS (`InboxItem` READ/WRITE, R5), role management (§8) and the central
+`ToolDispatcher` (`EXECUTE` on the deepest scope resource, with a
+team-resolved subject). The doc tools check at the resolution point:
+path accesses `Project READ` in `EddieContext.resolveProject`, accesses **by
+document ID** `Document READ` in `EddieContext.requireReadableById`.
 
-Der Tool-Pfad löst Team-Mitgliedschaften über einen kurz-TTL-Cache auf
-(`ToolDispatcher`), Cross-Scope-Tool-Aktionen über
+The tool path resolves team memberships via a short-TTL cache
+(`ToolDispatcher`), cross-scope tool actions via
 `SecurityContextFactory.forToolSubject(...)`.
 
-## 8. Speicherung, Bootstrap & Verwaltung
+## 8. Storage, bootstrap & management
 
-**Speicherung.** `role_assignments` (`RoleAssignmentDocument`, Kern), Key
-`(tenantId, scopeType, scopeId, subjectType, subjectId)` → genau eine Rolle pro
-Subjekt und Scope; `tenantRole` bei Scope TENANT, `projectRole` bei PROJECT.
-Nur additiv, keine Deny-Einträge. `createdBy` ist, wer die Rolle zuletzt gesetzt
-hat (`bootstrap` für Seeds).
+**Storage.** `role_assignments` (`RoleAssignmentDocument`, core), key
+`(tenantId, scopeType, scopeId, subjectType, subjectId)` → exactly one role per
+subject and scope; `tenantRole` for scope TENANT, `projectRole` for PROJECT.
+Additive only, no deny entries. `createdBy` is who last set the role
+(`bootstrap` for seeds).
 
-**Bootstrap** (`RoleBootstrap`, schreibt ohne Vergaberegeln, idempotent):
+**Bootstrap** (`RoleBootstrap`, writes without assignment rules, idempotent):
 
-- **Tenant-Bootstrap-Admin** → TENANT_ADMIN (`BootstrapBrainService` für Acme, anus-Setup-Wizard für den ersten User eines Tenants — das „Root-Konto").
-- **Projekt-Ersteller** → Projekt-ADMIN (`ProjectLifecycleService.create`).
-- **Trillian-Konto** → MEMBER im Projekt der Control-Session; ein bewusst gesetzter Eintrag wird nicht überschrieben.
+- **Tenant bootstrap admin** → TENANT_ADMIN (`BootstrapBrainService` for Acme, anus setup wizard for the first user of a tenant — the "root account").
+- **Project creator** → Project ADMIN (`ProjectLifecycleService.create`).
+- **Trillian account** → MEMBER in the project of the control session; a deliberately set entry is not overwritten.
 
-- **`_user_<login>`-Hub** → Owner-Regel (§3.1), kein Eintrag nötig.
+- **`_user_<login>` hub** → owner rule (§3.1), no entry needed.
 
-**Verwaltung:**
+**Management:**
 
-- **REST** — `/brain/{tenant}/admin/roles/tenant` (GET Liste, PUT `/{user}` mit `TenantRoleSetRequest`; `USER` entfernt den Eintrag) und `/brain/{tenant}/admin/roles/projects/{project}` (GET, PUT `ProjectRoleSetRequest`, DELETE `?subjectType&subjectId`).
-- **Web-UI** — Tenant-Rolle in der Benutzerverwaltung (`users.html`, Karte „Tenant role", bietet nur Rollen bis zur eigenen an); Mitglieder im Projekt-Tab der Einstellungen (`ProjectMembersSection`, für Nicht-Admins verborgen).
-- **LLM-Tools** — `role_list` (ADMIN des Scopes); `role_grant`/`role_revoke` ändern direkt im Rahmen der eigenen Befugnis und werden darüber hinaus zur **Anfrage** (§8b); `role_request_grant`/`role_request_revoke` fragen immer nur an.
-- **anus** — `role list|show|set|remove` (Betreiber, SYSTEM; die strukturellen Regeln gelten), läuft headless über `--sudo`.
+- **REST** — `/brain/{tenant}/admin/roles/tenant` (GET list, PUT `/{user}` with `TenantRoleSetRequest`; `USER` removes the entry) and `/brain/{tenant}/admin/roles/projects/{project}` (GET, PUT `ProjectRoleSetRequest`, DELETE `?subjectType&subjectId`).
+- **Web UI** — tenant role in the user management (`users.html`, card "Tenant role", offers only roles up to one's own); members in the project tab of the settings (`ProjectMembersSection`, hidden for non-admins).
+- **LLM tools** — `role_list` (ADMIN of the scope); `role_grant`/`role_revoke` change directly within one's own authority and beyond that become a **request** (§8b); `role_request_grant`/`role_request_revoke` always only request.
+- **anus** — `role list|show|set|remove` (operator, SYSTEM; the structural rules apply), runs headless via `--sudo`.
 
-## 8a. Account-Lebenszyklus: Rollen folgen dem Namen, nicht dem Dokument
+## 8a. Account lifecycle: roles follow the name, not the document
 
-Eine Rolle ist auf `(tenant, username)` gekeyt, nicht auf die Mongo-Id — sie
-verschwindet also **nicht** mit dem User-Dokument. Und Namen kommen zurück:
-Service-Accounts folgen einem Schema (`_trillian-void-a7f3`), menschliche Logins
-werden wiederverwendet. Eine liegengebliebene TENANT_ADMIN-Rolle würde **still**
-vom nächsten Account gleichen Namens geerbt.
+A role is keyed on `(tenant, username)`, not on the Mongo ID — so it
+does **not** disappear with the user document. And names come back:
+service accounts follow a scheme (`_trillian-void-a7f3`), human logins
+are reused. A TENANT_ADMIN role left lying around would be **silently**
+inherited by the next account of the same name.
 
-Die Naht ist **`UserLifecycleListener`** (`vance-shared`) —
-`onUserCreated`/`onUserDeleted`. `RoleUserLifecycleListener` ruft in beiden
-Fällen `RoleBootstrap.revokeAll`: Rollen weg, Rollen-Anfragen auf den Namen
+The seam is **`UserLifecycleListener`** (`vance-shared`) —
+`onUserCreated`/`onUserDeleted`. `RoleUserLifecycleListener` calls in both
+cases `RoleBootstrap.revokeAll`: roles gone, role requests on the name
 expired.
 
-- **Beide Enden, nicht nur `delete`.** Wer beim Create aufräumt, macht das Erben unmöglich, *ohne* beweisen zu müssen, dass der Delete-Pfad jemals lief.
-- **Die Hälften scheitern verschieden.** `onUserDeleted` läuft **vor** dem Entfernen, eine Exception **bricht das Löschen ab**; `onUserCreated` läuft nach dem Insert, ein Fehler wird geloggt.
-- **Erst anlegen, dann seeden.** Der Create-Listener würde einen Seed vor dem Account wegwischen — alle Seeding-Pfade seeden nach dem Create.
+- **Both ends, not only `delete`.** Whoever cleans up at create makes inheriting impossible *without* having to prove that the delete path ever ran.
+- **The halves fail differently.** `onUserDeleted` runs **before** the removal, an exception **aborts the deletion**; `onUserCreated` runs after the insert, an error is logged.
+- **First create, then seed.** The create listener would wipe a seed before the account — all seeding paths seed after the create.
 
-`RoleBootstrap.revokeAll` bleibt für Aufräumer **ohne** User-Dokument
-(`TrillianSessionLifecycleHook`, `TrillianProjectDataHandler`); idempotent ist
-Pflicht. Für `user/project inspect|delete|rename` liefern
-`RoleSubjectUserDataHandler` (OWNED — Rollen gehen bzw. wandern mit),
-`RoleAuthorUserDataHandler` (RECORD — wer vergeben hat) und
-`RoleScopeProjectDataHandler` (Mitgliedschaften folgen dem Projekt) die Daten.
+`RoleBootstrap.revokeAll` stays for cleaners **without** a user document
+(`TrillianSessionLifecycleHook`, `TrillianProjectDataHandler`); idempotence is
+mandatory. For `user/project inspect|delete|rename`,
+`RoleSubjectUserDataHandler` (OWNED — roles go or move along),
+`RoleAuthorUserDataHandler` (RECORD — who assigned) and
+`RoleScopeProjectDataHandler` (memberships follow the project) provide the data.
 
-## 8b. Rollen-Anfragen
+## 8b. Role requests
 
-Ein Agent ändert Rollen mit der Befugnis des aufrufenden Users — und damit nie
-über sie hinaus: Niemand vergibt eine Tenant-Rolle über der eigenen, niemand
-ändert jemanden mit einer stärkeren, und eine Projekt-Mitgliedschaft braucht
-ADMIN auf dem Projekt (`RoleAdministrationService`). Was dort scheitert, weil
-es die eigene Befugnis übersteigt (`PermissionDeniedException` oder
-`RoleAssignmentException.Kind.BEYOND_AUTHORITY`), wird von `role_grant`,
-`role_revoke` und `account_create` automatisch zur **Anfrage**
-(`RoleChangeSupport`). Alle anderen Ablehnungen (letzter TENANT_ADMIN,
-Service-Account, unbekannter Name, externe Tenant-Rollen) bleiben Fehler — eine
-Anfrage würde dort auch beim Entscheider scheitern.
+An agent changes roles with the authority of the calling user — and thereby never
+beyond it: nobody assigns a tenant role above their own, nobody
+changes someone with a stronger one, and a project membership needs
+ADMIN on the project (`RoleAdministrationService`). What fails there because
+it exceeds one's own authority (`PermissionDeniedException` or
+`RoleAssignmentException.Kind.BEYOND_AUTHORITY`) automatically becomes a **request**
+in `role_grant`, `role_revoke` and `account_create`
+(`RoleChangeSupport`). All other rejections (last TENANT_ADMIN,
+service account, unknown name, external tenant roles) stay errors — a
+request would fail there at the decider too.
 
-Damit bleibt der Injection-Schutz, der früher „nie direkt“ hieß, auf das
-Nötige beschränkt: Ein Agent, der fremden Text liest, kann mit einem direkten
-Tool nichts erreichen, was der User nicht selbst in den Einstellungen könnte.
-Was darüber hinausgeht, entscheidet ein Mensch.
+Thus the injection protection, formerly called "never directly", stays limited to
+what is necessary: an agent reading foreign text cannot achieve with a direct
+tool anything that the user could not do themselves in the settings.
+What goes beyond that is decided by a human.
 
-`role_request_*` und
-`user_project_request` (Trillian) fragen immer nur an. Sie schreiben ein `RoleRequestDocument`
-(`role_requests`) und legen ein Inbox-Item (`APPROVAL`, nie `LOW`) bei jemandem
-an, der entscheiden darf (Projekt-ADMIN, sonst Tenant-ADMIN; für TENANT_ADMIN
-nur ein TENANT_ADMIN). Erst die Zustimmung führt `RoleRequestEffect` aus — als
-der Antwortende, durch `RoleAdministrationService`, also mit seiner Befugnis
-und allen Regeln zum Zeitpunkt der Entscheidung. Gleiche offene Anfragen werden
-wiederverwendet; unentschiedene verfallen nach sieben Tagen
-(`RoleRequestExpirySweeper`). Der angegebene Grund wird als unbestätigte
-Behauptung angezeigt, nie als Systemtext.
+`role_request_*` and
+`user_project_request` (Trillian) always only request. They write a `RoleRequestDocument`
+(`role_requests`) and create an inbox item (`APPROVAL`, never `LOW`) for someone
+who may decide (Project ADMIN, otherwise Tenant ADMIN; for TENANT_ADMIN
+only a TENANT_ADMIN). Only the approval executes `RoleRequestEffect` — as
+the answerer, through `RoleAdministrationService`, so with their authority
+and all rules at the time of the decision. Identical open requests are
+reused; undecided ones expire after seven days
+(`RoleRequestExpirySweeper`). The stated reason is shown as an unconfirmed
+claim, never as system text.
 
-## 8c. Agent-Tools für Konten, Teams und Rollen
+## 8c. Agent tools for accounts, teams and roles
 
-Für Tenant-Admins verwaltet Eddie Konten, Teams und Rollen über Tools. Sie
-prüfen wie die REST-Controller und handeln immer als der aufrufende User.
-Ohne User (headless) wird abgelehnt statt als SYSTEM zu laufen, ebenso aus
-einem auf sein Projekt gepinnten Prozess (`AdminToolSupport`). Alle Tools sind
-`deferred`, Labels OPERATOR/EXECUTIVE. Manual: `_vance/eddie/manuals/accounts-teams.md`.
+For tenant admins, Eddie manages accounts, teams and roles via tools. They
+check like the REST controllers and always act as the calling user.
+Without a user (headless) they are rejected instead of running as SYSTEM, likewise from
+a process pinned to its project (`AdminToolSupport`). All tools are
+`deferred`, labels OPERATOR/EXECUTIVE. Manual: `_vance/eddie/manuals/accounts-teams.md`.
 
-| Tool | Recht | Quota / Schutz |
+| Tool | Right | Quota / protection |
 |---|---|---|
-| `account_list`, `account_describe` | `Tenant WRITE` (`account_describe` fürs eigene Konto ohne) | ohne `_vance-*` und Tombstones; zeigt Tenant-Rolle, eigene Projektrollen, Teams + deren Projektrollen |
-| `account_create` | `Tenant WRITE` | Seats; nur Personen; **kein Passwort** (Chat-Verlauf, Export, Provider) — Login per Einstellungen oder SSO; optionale `tenantRole`/`projectRoles` über `RoleChangeSupport`, jede Rolle meldet ihr Ergebnis, eine abgelehnte macht das Konto nicht rückgängig |
-| `account_update` | `User ADMIN` | nur Titel/E-Mail |
-| `account_disable` / `account_enable` | `User ADMIN` | nie das eigene Konto; Enable prüft die Quota der Kontoart. Löschen bleibt anus (`user delete`) |
-| `team_create` | `Tenant WRITE` | Team-Quota; Mitglieder müssen existieren |
-| `team_update` | `Team ADMIN` | Titel/`enabled`, Einschalten prüft die Quota; ändert nie die Mitgliederliste |
-| `team_delete` | `Team ADMIN` | Name doppelt (`confirmName`); meldet die Projekte, deren Mitgliedschaft wegfällt |
-| `team_member_add` / `team_member_remove` | `Team ADMIN` | atomar (`$addToSet`/`$pull` in `TeamService`), sonst verliert ein Lesen-Ändern-Schreiben parallele Änderungen |
-| `role_grant` / `role_revoke` | wie §8 | direkt oder Anfrage (§8b); Revoke einer Tenant-Rolle setzt `USER` |
+| `account_list`, `account_describe` | `Tenant WRITE` (`account_describe` for the own account without) | without `_vance-*` and tombstones; shows tenant role, own project roles, teams + their project roles |
+| `account_create` | `Tenant WRITE` | Seats; persons only; **no password** (chat history, export, provider) — login via settings or SSO; optional `tenantRole`/`projectRoles` via `RoleChangeSupport`, every role reports its result, a rejected one does not undo the account |
+| `account_update` | `User ADMIN` | title/email only |
+| `account_disable` / `account_enable` | `User ADMIN` | never the own account; enable checks the quota of the account kind. Deleting stays anus (`user delete`) |
+| `team_create` | `Tenant WRITE` | team quota; members must exist |
+| `team_update` | `Team ADMIN` | title/`enabled`, enabling checks the quota; never changes the member list |
+| `team_delete` | `Team ADMIN` | name twice (`confirmName`); reports the projects whose membership lapses |
+| `team_member_add` / `team_member_remove` | `Team ADMIN` | atomic (`$addToSet`/`$pull` in `TeamService`), otherwise a read-modify-write loses parallel changes |
+| `role_grant` / `role_revoke` | as §8 | direct or request (§8b); revoking a tenant role sets `USER` |
 
-`team_member_add` wirkt direkt, obwohl ein Mitglied die Projektrollen des
-Teams erbt: `Team ADMIN` ist Tenant-ADMIN, und der hat ohnehin volle Rechte in
-jedem Projekt.
+`team_member_add` acts directly, although a member inherits the project roles of the
+team: `Team ADMIN` is Tenant ADMIN, and he has full rights in
+every project anyway.
 
-## 9. Übergang vom früheren Simple-Auth
+## 9. Transition from the former simple auth
 
-Keine automatische Migration. Die alte Collection `permission_grants` wird
-nicht mehr gelesen; nach dem Umstieg vergibt der Betreiber die Rollen über anus
-(`role set`), zuerst mindestens einen TENANT_ADMIN pro Tenant. Bis dahin ist
-jeder User `USER` ohne Mitgliedschaft. Orientierung: Tenant-Grant `ADMIN` →
-TENANT_ADMIN; Projekt-Grants `ADMIN`/`WRITER`/`READER` → `ADMIN`/`MEMBER`/`READER`;
-tenant-weite WRITER/READER → Mitgliedschaften pro Projekt oder ein Team, das
-alle enthält.
+No automatic migration. The old collection `permission_grants` is no
+longer read; after the switch the operator assigns the roles via anus
+(`role set`), first at least one TENANT_ADMIN per tenant. Until then
+every user is `USER` without membership. Orientation: tenant grant `ADMIN` →
+TENANT_ADMIN; project grants `ADMIN`/`WRITER`/`READER` → `ADMIN`/`MEMBER`/`READER`;
+tenant-wide WRITER/READER → memberships per project or a team containing
+everyone.
 
-## 10. Non-Goals
+## 10. Non-goals
 
-Bewusst ausgeschlossen: benutzerdefinierte Rollen, per-Dokument-ACLs,
-Feld-/Attribut-Level-Rechte, Deny-Einträge in der lokalen Speicherung (Verbote
-kommen nur vom Provider-Veto), Rollen-Ablauf, Cross-Tenant-Rechte, ein Provider
-pro Tenant, eine Betreiber-Rolle im Modell, Session-/Process-granulare Rechte.
-Der `document-lock` (`lockedFor`) bleibt orthogonal — weicher Edit-Schutz,
-nicht Autorisierung.
+Deliberately excluded: user-defined roles, per-document ACLs,
+field/attribute-level rights, deny entries in the local storage (prohibitions
+come only from the provider veto), role expiry, cross-tenant rights, a provider
+per tenant, an operator role in the model, session/process-granular rights.
+The `document-lock` (`lockedFor`) stays orthogonal — soft edit protection,
+not authorization.

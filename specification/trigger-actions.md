@@ -1,133 +1,133 @@
-# Trigger-Actions — Vereinheitlichtes Spawning-Modell
+# Trigger Actions — Unified Spawning Model
 
-> Verbindliches Schema für alle Spawn-Aktionen, die von außerhalb des
-> Engine-Layers ausgelöst werden — Scheduler, Events, Workflow-Tasks,
-> LLM-Tools (`process_spawn`, `script_run_*`,
-> `workflow_start`), REST-/WS-Spawns (`ScriptCortexController`,
-> `SessionBootstrapHandler`). Eine einzige `TriggerAction`-Sealed-Hierarchie
-> mit drei Variants (`Recipe`, `Script`, `Workflow`), eine zentrale
-> `ActionExecutorRegistry`, drei `ActionExecutor`-Beans
+> Binding schema for all spawn actions triggered from outside the
+> engine layer — scheduler, events, workflow tasks,
+> LLM tools (`process_spawn`, `script_run_*`,
+> `workflow_start`), REST/WS spawns (`ScriptCortexController`,
+> `SessionBootstrapHandler`). A single `TriggerAction` sealed hierarchy
+> with three variants (`Recipe`, `Script`, `Workflow`), a central
+> `ActionExecutorRegistry`, three `ActionExecutor` beans
 > (`SpawnActionExecutor`, `ScriptActionExecutor`, `WorkflowActionExecutor`).
 >
-> Layer:
+> Layers:
 > - `vance-api`: DTOs (`TriggerAction` sealed, `ScriptSource`)
-> - `vance-shared`: YAML-Parsing (`TriggerActionParser` + Document-Loader)
-> - `vance-brain`: Executor-Komponenten + Action-Registry
+> - `vance-shared`: YAML parsing (`TriggerActionParser` + document loader)
+> - `vance-brain`: executor components + action registry
 >
-> Engine-interne Child-Spawns (Marvin-Worker-Tree, Vogon-Phasen,
-> Slart→Hactar, Zaphod-Head, Agrajag) **bleiben absichtlich direct**:
-> sie haben Engine-spezifische Parent-Inheritance-Logik und gehören
-> zum Engine-Layer, nicht zum Trigger-Layer. Siehe
+> Engine-internal child spawns (Marvin worker tree, Vogon phases,
+> Slart→Hactar, Zaphod head, Agrajag) **deliberately stay direct**:
+> they have engine-specific parent inheritance logic and belong
+> to the engine layer, not the trigger layer. See
 > `planning/archive/trigger-pipeline-consolidation.md` §1.3.
 >
-> Siehe auch: [scheduler](scheduler.md) | [events](events.md) |
+> See also: [scheduler](scheduler.md) | [events](events.md) |
 > [ursahooks](ursahooks.md) | [workflows](workflows.md) |
 > [script-engine](script-engine.md)
 
-## 1. Ziel
+## 1. Goal
 
-Eine einzige, deklarative Action-Surface — egal ob ein Scheduler einen
-Lauf anstößt, ein externes Event einen Workflow zündet, eine
-Workflow-Task einen Sub-Schritt ausführt oder ein LLM-Tool/REST-Call
-einen Spawn auslöst. Jede Trigger-Stelle parst dasselbe
-`TriggerAction`-Schema und delegiert an denselben Executor.
+A single, declarative action surface — no matter whether a scheduler kicks off
+a run, an external event ignites a workflow, a
+workflow task executes a sub-step or an LLM tool/REST call
+triggers a spawn. Every trigger place parses the same
+`TriggerAction` schema and delegates to the same executor.
 
-Vier Spawn-Varianten:
+Four spawn variants:
 
-- **Recipe ausführen** — spawnt einen ThinkProcess via Engine + Recipe.
-- **Script ausführen, Quelle Document** — JS via `ScriptExecutor`, Code
-  liegt im Document-Layer (Kit/Project/Tenant — Cascade wie überall).
-- **Workflow starten** — spawnt einen Magrathea-Workflow-Run.
+- **Execute recipe** — spawns a ThinkProcess via engine + recipe.
+- **Execute script, source document** — JS via `ScriptExecutor`, the code
+  lies in the document layer (kit/project/tenant — cascade as everywhere).
+- **Start workflow** — spawns a Magrathea workflow run.
 
-Zusätzlich, **nur** innerhalb von Workflow-Tasks (nicht als
-Trigger-Action):
+Additionally, **only** within workflow tasks (not as a
+trigger action):
 
-- **Shell ausführen** — Shell-Command auf dem Runner des Projekts, in einem
-  RootDir dort.
+- **Execute shell** — a shell command on the runner of the project, in a
+  root dir there.
 
-Shell ist bewusst kein Trigger-Action, sondern bleibt auf
-Workflow-Task-Ebene. Begründung: Shell-Runs brauchen einen sauberen
-Runner-Scope mit definiertem RootDir, eine deterministische
-Sequenzierung und ein Outcome-Mapping (exitCode→Outcome). Das ist
-Magratheas Job — wer Shell aus einem Scheduler heraus will, ruft einen
-Workflow auf, der einen `shell_task` enthält.
+Shell is deliberately not a trigger action, but stays at the
+workflow task level. Rationale: shell runs need a clean
+runner scope with a defined root dir, a deterministic
+sequencing and an outcome mapping (exitCode→outcome). That is
+Magrathea's job — whoever wants shell from a scheduler calls a
+workflow that contains a `shell_task`.
 
-**Was Trigger-Actions nicht sind:** sie ersetzen nicht das LLM-Tool-Set
-(Tools laufen *innerhalb* eines bereits gespawnten Process), sind nicht
-das Ursahook-System (Ursahooks reagieren outbound auf Domain-Events, ohne
-selbst zu spawnen — siehe §11.2) und keine Permission-Schicht.
+**What trigger actions are not:** they do not replace the LLM tool set
+(tools run *inside* an already spawned process), are not
+the Ursahook system (Ursahooks react outbound to domain events without
+spawning themselves — see §11.2) and are no permission layer.
 
-## 3. `TriggerAction`-Schema
+## 3. `TriggerAction` schema
 
-Ein gemeinsames YAML-/DTO-Schema. Genau eines der vier Top-Level-Felder
-ist gesetzt (Disjunktion, validiert beim Load).
+A common YAML/DTO schema. Exactly one of the four top-level fields
+is set (disjunction, validated on load).
 
 ```yaml
-# Variante 1 — Recipe
+# Variant 1 — recipe
 recipe: analyze
 params:
   model: "default:fast"
 initialMessage: |
-  Bitte erstelle das Daily-Briefing.
+  Please create the daily briefing.
 runAs: wile
 
-# Variante 2 — Script (Document-Quelle)
+# Variant 2 — script (document source)
 script:
   source: document            # required: document
-  path: scripts/daily.js      # für document: doc-Pfad relativ zum Projekt
+  path: scripts/daily.js      # for document: doc path relative to the project
   params:
     cutoff: "07:55"
   timeoutSeconds: 60
   runAs: wile
 
-# Variante 3 — Workflow
+# Variant 3 — workflow
 workflow: pr-review
 params:
   pr_url: "..."
 runAs: wile
 ```
 
-### 3.1 Gemeinsame Felder
+### 3.1 Common fields
 
-| Feld | Typ | Wo | Bedeutung |
+| Field | Type | Where | Meaning |
 |---|---|---|---|
-| `params` | `Map<String,Object>` | alle | Frei durchgereicht an Recipe/Workflow/Script. Bei Events zusätzlich `params.payload` mit dem HTTP-Body |
-| `runAs` | `String` | alle | User-Identität. Default: Trigger-Owner (`createdBy` beim Scheduler/Event, Workflow-Owner beim Task, Caller-User beim Tool/REST) |
-| `timeoutSeconds` | `int` | nur `script` | Hard-Wallclock für `ScriptExecutor.run(...)` |
-| `initialMessage` | `String` | nur `recipe` | Erste User-Message an den ThinkProcess |
+| `params` | `Map<String,Object>` | all | Passed freely through to recipe/workflow/script. For events additionally `params.payload` with the HTTP body |
+| `runAs` | `String` | all | User identity. Default: trigger owner (`createdBy` for scheduler/event, workflow owner for the task, caller user for tool/REST) |
+| `timeoutSeconds` | `int` | `script` only | Hard wall clock for `ScriptExecutor.run(...)` |
+| `initialMessage` | `String` | `recipe` only | First user message to the ThinkProcess |
 
-### 3.2 Disjunktion
+### 3.2 Disjunction
 
-Genau eines von `recipe:`, `script:`, `workflow:` muss gesetzt sein.
-`ActionValidator.validate(action)` schlägt fehl mit:
+Exactly one of `recipe:`, `script:`, `workflow:` must be set.
+`ActionValidator.validate(action)` fails with:
 
-- `NONE_SET` — kein Feld gesetzt
-- `MULTIPLE_SET` — mehr als eins
-- `MISSING_FIELD` — Sub-Feld fehlt (z.B. `script.source`)
-- `BAD_VALUE` — z.B. `source: foo`, unbekannter Wert
+- `NONE_SET` — no field set
+- `MULTIPLE_SET` — more than one
+- `MISSING_FIELD` — sub-field missing (e.g. `script.source`)
+- `BAD_VALUE` — e.g. `source: foo`, unknown value
 
-Die Validierung läuft beim Document-Load (fail-fast, Bootstrap-Pfad)
-**und** beim Trigger-Tick (defensiv).
+Validation runs at document load (fail-fast, bootstrap path)
+**and** at the trigger tick (defensive).
 
-### 3.3 Was nicht hier rein gehört
+### 3.3 What does not belong here
 
-- **Cron, `at`, Trigger-Pattern, Webhook-Auth** — Trigger-spezifisch,
-  bleibt in `scheduler.md` / `events.md`. Das `TriggerAction`-Schema ist
-  nur die *Action*-Seite.
-- **Outcome-Mapping** — gehört zum Trigger-Kontext (Workflow-Task hat
-  ein, Scheduler hat keins, Event antwortet als HTTP-Response).
-- **Source-Tags fürs Event-Log** (`scheduler:<name>`, `event:<name>`,
-  …) — bleibt unverändert auf Trigger-Ebene.
+- **Cron, `at`, trigger pattern, webhook auth** — trigger-specific,
+  stays in `scheduler.md` / `events.md`. The `TriggerAction` schema is
+  only the *action* side.
+- **Outcome mapping** — belongs to the trigger context (a workflow task has
+  one, a scheduler has none, an event answers as an HTTP response).
+- **Source tags for the event log** (`scheduler:<name>`, `event:<name>`,
+  …) — stays unchanged at the trigger level.
 
-## 5. Code-Architektur
+## 5. Code architecture
 
-### 5.1 DTO-Layer (`vance-api`)
+### 5.1 DTO layer (`vance-api`)
 
-Package `de.mhus.vance.api.action`. Sealed-Hierarchie mit drei
-genesteten Record-Variants. Die `Recipe`-Variante ist die
-Spawn-Surface (sowohl Recipe-driven als auch Engine-direct über
-`engineOverride`), `Script` ist die JS-Execute-Surface, `Workflow`
-spawnt einen Magrathea-Workflow-Run:
+Package `de.mhus.vance.api.action`. Sealed hierarchy with three
+nested record variants. The `Recipe` variant is the
+spawn surface (both recipe-driven and engine-direct via
+`engineOverride`), `Script` is the JS execute surface, `Workflow`
+spawns a Magrathea workflow run:
 
 ```java
 public sealed interface TriggerAction
@@ -139,8 +139,8 @@ public sealed interface TriggerAction
     @Nullable Map<String, Object> params();
 
     record Recipe(
-            @Nullable String recipe,            // XOR mit engineOverride
-            @Nullable String engineOverride,    // direkt-engine-Pfad
+            @Nullable String recipe,            // XOR with engineOverride
+            @Nullable String engineOverride,    // direct-engine path
             @Nullable String processName,
             @Nullable String title,
             @Nullable String goal,
@@ -172,35 +172,35 @@ public sealed interface TriggerAction
 public enum ScriptSource { DOCUMENT }
 ```
 
-`Recipe.of(...)`-Factory ist die Minimalform für Caller, die nur den
-Recipe-driven Pfad mit Caller-Merged-Params brauchen (Scheduler,
-Event, Workflow-Task, Parser). Spawn-Tools (`process_spawn`,
-`process_spawn`, `SessionBootstrapHandler`) verwenden den vollen
-Constructor um Process-Name/Title/Goal/Profile selbst zu setzen.
+The `Recipe.of(...)` factory is the minimal form for callers that need only the
+recipe-driven path with caller-merged params (scheduler,
+event, workflow task, parser). Spawn tools (`process_spawn`,
+`process_spawn`, `SessionBootstrapHandler`) use the full
+constructor to set process name/title/goal/profile themselves.
 
-JSpecify-`@NullMarked` im `package-info.java`. Sealed-Hierarchie macht
-Pattern-Matching in Executors lesbar.
+JSpecify `@NullMarked` in `package-info.java`. The sealed hierarchy makes
+pattern matching in executors readable.
 
-### 5.2 YAML-Parsing (`vance-shared`)
+### 5.2 YAML parsing (`vance-shared`)
 
-Neuer `TriggerActionParser` mit:
+A new `TriggerActionParser` with:
 
-- `parse(Map<String,Object> yaml) → TriggerAction` — Disjunktions-Check,
-  Sub-Feld-Validierung, klare Fehlermeldungen.
+- `parse(Map<String,Object> yaml) → TriggerAction` — disjunction check,
+  sub-field validation, clear error messages.
 - `validate(TriggerAction) → List<ActionValidationError>` — defensive
-  Validierung beim Trigger-Tick.
+  validation at the trigger tick.
 
-Wird genutzt von:
+Used by:
 
-- `SchedulerLoader` (heute parst es selbst `recipe`/`workflow`-Felder
-  inline) — auf den Parser umstellen.
-- Neuer `EventLoader` (heute in `EventService` inline) — auf den Parser
-  umstellen.
-- `MagratheaWorkflowParser` (für die neuen `script_task`-Felder).
+- `SchedulerLoader` (today it parses `recipe`/`workflow` fields itself
+  inline) — switch to the parser.
+- New `EventLoader` (today inline in `EventService`) — switch to the
+  parser.
+- `MagratheaWorkflowParser` (for the new `script_task` fields).
 
-### 5.3 Executor-Komponenten (`vance-brain`)
+### 5.3 Executor components (`vance-brain`)
 
-Vier `ActionExecutor`-Beans, eine pro Variante. Gemeinsames Interface:
+Four `ActionExecutor` beans, one per variant. Common interface:
 
 ```java
 public interface ActionExecutor<A extends TriggerAction> {
@@ -216,365 +216,361 @@ public record ActionInvocation<A extends TriggerAction>(
 
 public record ActionResult(
         ActionOutcome outcome,         // SUCCESS | FAILURE | SCHEDULED (async)
-        @Nullable String spawnedId,    // processId | workflowRunId — falls async
-        @Nullable Map<String,Object> output,   // sync output (Script-Return, Tool-Result)
+        @Nullable String spawnedId,    // processId | workflowRunId — if async
+        @Nullable Map<String,Object> output,   // sync output (script return, tool result)
         @Nullable String errorMessage
 ) { }
 ```
 
-Konkret:
+Concretely:
 
-- **`SpawnActionExecutor`** — kapselt heute verteilte Spawn-Logik
+- **`SpawnActionExecutor`** — encapsulates the spawn logic distributed today
   (`SchedulerService.spawnRecipeProcess`,
   `WorkflowAgentTaskExecutor.spawnRecipeProcess`,
-  `ProcessCreateTool.execute`). Pfad: `RecipeResolver.applyDefaulting`
-  + `ThinkProcessService.create`. Outcome: `SCHEDULED` mit
+  `ProcessCreateTool.execute`). Path: `RecipeResolver.applyDefaulting`
+  + `ThinkProcessService.create`. Outcome: `SCHEDULED` with
   `spawnedId = processId`.
 
-  Schreibt außerdem — für **jede** Trigger-Art, nicht nur für Hooks —
+  Also writes — for **every** trigger kind, not only for hooks —
   `ThinkProcessDocument.triggerOrigin` (`kind` / `source` / `runId` /
-  `runAs`, letzteres als Snapshot der Identität zur Spawn-Zeit). Das ist
-  die Antwort auf „wer hat diesen Prozess gestartet", ohne dafür ein Log
-  abfragen zu müssen: die Hook-Zyklus-Bremse liest `kind`, der
-  Scheduler-Terminierungs-Listener `source` + `runId`, und `EngineChatFactory`
-  entscheidet an `kind`, ob ein Prozess unbeaufsichtigt läuft und ein
-  Retry-Budget bekommt ([llm-resource-management.md](llm-resource-management.md) §8.2).
-  Der Origin steht **schon auf der Instanz, mit der die Engine gestartet wird**,
-  nicht erst nach einem Neuladen aus der Datenbank: Engines, die ihre ganze
-  Arbeit in `start()` erledigen (`jeltz`), sehen sonst keinen Origin und gelten
-  als interaktiv. `TriggerKind` liegt
-  deshalb in `vance-api` (neben `TriggerAction`) statt in `vance-brain` —
-  ein persistiertes Feld in `vance-shared` darf nicht von `vance-brain`
-  abhängen. Herleitung: `planning/archive/megadodo.md`.
+  `runAs`, the latter as a snapshot of the identity at spawn time). That is
+  the answer to "who started this process", without having to query a log for it:
+  the hook cycle brake reads `kind`, the
+  scheduler termination listener `source` + `runId`, and `EngineChatFactory`
+  decides based on `kind` whether a process runs unattended and gets a
+  retry budget ([llm-resource-management.md](llm-resource-management.md) §8.2).
+  The origin stands **already on the instance with which the engine is started**,
+  not only after a reload from the database: engines that do all their
+  work in `start()` (`jeltz`) would otherwise see no origin and count
+  as interactive. `TriggerKind` therefore lives in `vance-api` (next to `TriggerAction`) instead of in `vance-brain`
+  — a persisted field in `vance-shared` must not depend on `vance-brain`. Derivation: `planning/archive/megadodo.md`.
 
-- **`ScriptActionExecutor`** — neu. Pfad:
-  1. `source == DOCUMENT` → `DocumentService.read(...)` mit
-     Cascade-Lookup. (`source: workspace` und `dirName` gibt es nicht mehr;
-     der Parser lehnt beides mit einer Fehlermeldung ab.)
-  2. `VanceScriptApi` instantiieren mit `scopeLevel` aus `TriggerKind`
-     (TRIGGER_SCOPED für SCHEDULER/EVENT/MANUAL,
-     PROCESS_SCOPED für WORKFLOW_TASK/TOOL — siehe §8).
+- **`ScriptActionExecutor`** — new. Path:
+  1. `source == DOCUMENT` → `DocumentService.read(...)` with
+     cascade lookup. (`source: workspace` and `dirName` no longer exist;
+     the parser rejects both with an error message.)
+  2. Instantiate `VanceScriptApi` with `scopeLevel` from `TriggerKind`
+     (TRIGGER_SCOPED for SCHEDULER/EVENT/MANUAL,
+     PROCESS_SCOPED for WORKFLOW_TASK/TOOL — see §8).
   3. `ScriptExecutor.run(source, params, vanceScriptApi, timeout)`.
-  4. Script-Return über das Outcome-Mapping in `ActionResult` packen
-     (siehe Tabelle unten).
-  Sandbox: derselbe GraalJS-Setup wie heute (`script-engine.md` §7) —
-  `IOAccess.NONE`, `allowNativeAccess=false`, Statement-Limit, frischer
-  Context pro Run.
+  4. Pack the script return into `ActionResult` via the outcome mapping
+     (see table below).
+  Sandbox: the same GraalJS setup as today (`script-engine.md` §7) —
+  `IOAccess.NONE`, `allowNativeAccess=false`, statement limit, fresh
+  context per run.
 
-  **Outcome-Mapping** (gilt überall, wo ein Script ausgeführt wird —
-  Workflow-`script_task`, Scheduler-`script:`, Event-`script:`,
-  `script_run_*`-Tool):
+  **Outcome mapping** (applies everywhere a script is executed —
+  workflow `script_task`, scheduler `script:`, event `script:`,
+  `script_run_*` tool):
 
-  | Script-Return | Outcome | `output` (= `state[<storeAs>]` in Workflows) |
+  | Script return | Outcome | `output` (= `state[<storeAs>]` in workflows) |
   |---|---|---|
-  | `{success: true, ...payload}` | `success` | `payload` (ohne `success`-Feld) |
-  | `{success: false, ...payload}` | `business_error` | `payload` (inkl. evt. `error`) |
-  | Object ohne `success`-Feld, z.B. `{foo: 1}` | `success` | das ganze Objekt |
-  | Object mit `success` als Nicht-Boolean (z.B. `{success: "yes"}`) | `technical_error` | `{error: "invalid-success-type"}` |
+  | `{success: true, ...payload}` | `success` | `payload` (without the `success` field) |
+  | `{success: false, ...payload}` | `business_error` | `payload` (incl. possibly `error`) |
+  | Object without a `success` field, e.g. `{foo: 1}` | `success` | the whole object |
+  | Object with `success` as a non-boolean (e.g. `{success: "yes"}`) | `technical_error` | `{error: "invalid-success-type"}` |
   | `null` / `undefined` / void | `success` | `{}` |
   | Primitive (String, Number, Boolean) | `success` | `{value: <primitive>}` |
   | Array | `success` | `{value: <array>}` |
-  | Function / Promise / sonstiges Non-Serializable | `technical_error` | `{error: "non-serializable-return:<type>"}` |
-  | `throw new Error("…")` (User-Exception) | `business_error` | `{error: e.message}` |
-  | GraalJS-Sandbox-Crash (Statement-Limit, Native-Crash) | `technical_error` | `{error: "<kind>"}` |
-  | Wallclock-Timeout (`timeoutSeconds` überschritten) | `timeout` | `{error: "timeout"}` |
-  | Script-Pfad nicht gefunden | `technical_error` | `{error: "script-not-found:<path>"}` |
+  | Function / Promise / other non-serializable | `technical_error` | `{error: "non-serializable-return:<type>"}` |
+  | `throw new Error("…")` (user exception) | `business_error` | `{error: e.message}` |
+  | GraalJS sandbox crash (statement limit, native crash) | `technical_error` | `{error: "<kind>"}` |
+  | Wall-clock timeout (`timeoutSeconds` exceeded) | `timeout` | `{error: "timeout"}` |
+  | Script path not found | `technical_error` | `{error: "script-not-found:<path>"}` |
 
-  Konvention: permissiv-strukturiert. Explizites `{success: bool}`
-  signalisiert das Outcome; ohne `success`-Feld ist alles Plausible
-  `success`, der Return wird zum `output`. Strikt-`technical_error` nur
-  bei kaputten Returns (falsche `success`-Typen, Non-Serializables) und
-  Sandbox-Problemen.
+  Convention: permissive-structured. An explicit `{success: bool}`
+  signals the outcome; without a `success` field everything plausible is
+  `success`, the return becomes the `output`. Strict `technical_error` only
+  for broken returns (wrong `success` types, non-serializables) and
+  sandbox problems.
 
-- **`WorkflowActionExecutor`** — kapselt heute verteilte Spawn-Logik
+- **`WorkflowActionExecutor`** — encapsulates the spawn logic distributed today
   (`SchedulerService.spawnWorkflow`, `EventService.dispatchEvent`,
-  `WorkflowStartTool`, `WorkflowTaskExecutor`). Pfad:
+  `WorkflowStartTool`, `WorkflowTaskExecutor`). Path:
   `MagratheaRunService.start(workflowName, params, ownerUserId,
-  startedBy)`. Outcome: `SCHEDULED` mit `spawnedId = runId`.
+  startedBy)`. Outcome: `SCHEDULED` with `spawnedId = runId`.
 
-- **`ShellActionExecutor`** — extrahieren aus heute
-  `ScriptTaskExecutor` (was nach Rename `shell_task` heißt). Nur von
-  Workflow-Tasks aus aufgerufen.
+- **`ShellActionExecutor`** — extract from today's
+  `ScriptTaskExecutor` (which after the rename is called `shell_task`). Called only from
+  workflow tasks.
 
 Dispatch via `ActionExecutorRegistry.executorFor(action.getClass())` —
-sealed types erzwingen exhaustive Spring-Bean-Discovery.
+sealed types enforce exhaustive Spring bean discovery.
 
-### 5.4 Trigger-Anbindung (sequenzielles Refactoring)
+### 5.4 Trigger connection (sequential refactoring)
 
-Migrations-Reihenfolge:
+Migration order:
 
-1. **Scheduler** — heute `SchedulerService` parst und spawnt selbst.
-   Umstellung auf `actionExecutorRegistry.executorFor(action).execute(...)`.
-2. **Workflow-Tasks** — `ScriptTaskExecutor` → `ShellTaskExecutor`
-   umbenennen, neuer `ScriptTaskExecutor` (mit
-   `TriggerAction.Script`). `AgentTaskExecutor` bleibt
-   eigenständig (hat Magrathea-spezifisches Outcome-Mapping, das nicht ins
-   `ActionExecutor`-Interface gehört — er ruft intern den
-   `SpawnActionExecutor` und hängt die Magrathea-Schicht oben drauf).
-3. **Events** — `EventService.dispatchEvent` heute hart auf Workflow.
-   Auf `actionExecutorRegistry` umstellen, neue Spec-Felder
-   freischalten.
-4. **LLM-Tools** — `ProcessRunTool` (heute Skill-Scripts) wird zu
-   `ScriptRunTool` (mit `source`-Param). `ProcessCreateTool` und
-   `WorkflowStartTool` bleiben unverändert (sind schon Single-Variant).
-5. **Manuelle REST/WS** — kein neuer Endpoint nötig, die heutigen REST-
-   und WS-Spawns sind variant-spezifisch und bleiben so. Wenn ein
-   einheitlicher `POST /action`-Endpoint später gewünscht ist, baut man
-   ihn obendrauf — kein v1-Ziel.
+1. **Scheduler** — today `SchedulerService` parses and spawns itself.
+   Switch to `actionExecutorRegistry.executorFor(action).execute(...)`.
+2. **Workflow tasks** — rename `ScriptTaskExecutor` → `ShellTaskExecutor`,
+   a new `ScriptTaskExecutor` (with
+   `TriggerAction.Script`). `AgentTaskExecutor` stays
+   standalone (it has Magrathea-specific outcome mapping that does not belong in the
+   `ActionExecutor` interface — it calls the
+   `SpawnActionExecutor` internally and puts the Magrathea layer on top).
+3. **Events** — `EventService.dispatchEvent` today hard on workflow.
+   Switch to `actionExecutorRegistry`, unlock new spec fields.
+4. **LLM tools** — `ProcessRunTool` (today skill scripts) becomes
+   `ScriptRunTool` (with a `source` param). `ProcessCreateTool` and
+   `WorkflowStartTool` stay unchanged (they are already single-variant).
+5. **Manual REST/WS** — no new endpoint needed, today's REST
+   and WS spawns are variant-specific and stay so. If a
+   uniform `POST /action` endpoint is wanted later, it is built
+   on top — not a v1 goal.
 
-## 6. Trigger-spezifische Einschränkungen
+## 6. Trigger-specific restrictions
 
-Nicht jeder Trigger kann jede Variante sinnvoll ausführen:
+Not every trigger can sensibly execute every variant:
 
 | Trigger | recipe | script:doc | script:ws | workflow |
 |---|---|---|---|---|
 | Scheduler | ✅ | ✅ | ✅ | ✅ |
 | Event | ✅ | ✅ | — | ✅ |
-| Workflow-Task | ✅ (als `agent_task`) | ✅ (als `script_task`) | ✅ (als `script_task`) | ✅ (als `workflow_task`) |
-| LLM-Tool | ✅ (`process_spawn`) | ✅ (`script_run`) | ✅ (`script_run`) | ✅ (`workflow_start`) |
-| Manuell | ✅ | ✅ | — | ✅ |
+| Workflow task | ✅ (as `agent_task`) | ✅ (as `script_task`) | ✅ (as `script_task`) | ✅ (as `workflow_task`) |
+| LLM tool | ✅ (`process_spawn`) | ✅ (`script_run`) | ✅ (`script_run`) | ✅ (`workflow_start`) |
+| Manual | ✅ | ✅ | — | ✅ |
 
 
-### 6.2 Recipe in Events
+### 6.2 Recipe in events
 
-Heute spawnen Events nur Workflows. Mit `recipe:`-Erweiterung können
-Webhooks auch ThinkProcesses direkt anstoßen — Use-Case: Slack-Command
-„analyze diesen Link" als REST-Event, das einen `analyze`-Recipe
-spawnt. Outcome an den Caller: `202 Accepted + processId`, dieselbe
-Response-Form wie heute beim Workflow-Spawn.
+Today events spawn only workflows. With the `recipe:` extension,
+webhooks can also kick off ThinkProcesses directly — use case: a Slack command
+"analyze this link" as a REST event that spawns an `analyze` recipe.
+Outcome to the caller: `202 Accepted + processId`, the same
+response form as today for the workflow spawn.
 
-## 8. Sandbox & Surface
+## 8. Sandbox & surface
 
-Scripts in Trigger-Actions teilen sich die Sandbox-Konfiguration aus
+Scripts in trigger actions share the sandbox configuration from
 `script-engine.md`:
 
-- GraalJS, `HostAccess` mit Allow-List
+- GraalJS, `HostAccess` with allow list
 - `IOAccess.NONE`, `allowNativeAccess=false`, `allowCreateThread=false`
-- Statement-Limit aus Setting `script.statementLimit`
-- Wall-Clock-Timeout aus `action.timeoutSeconds`
-- `VanceScriptApi` als Top-Level-Binding
+- Statement limit from setting `script.statementLimit`
+- Wall-clock timeout from `action.timeoutSeconds`
+- `VanceScriptApi` as a top-level binding
 
-**Aber:** wie weit die `VanceScriptApi` reicht (Tools rufen, Documents
-lesen, …), hängt vom Caller-Kontext ab. Zwei Scope-Level:
+**But:** how far the `VanceScriptApi` reaches (calling tools, reading documents,
+…) depends on the caller context. Two scope levels:
 
-- **`TRIGGER_SCOPED`** (Scheduler-/Event-Action ohne Process, manueller
-  REST-Trigger): Tool-Aufrufe sind gefiltert. Spawn-Tools werden hart
-  abgelehnt (siehe Deny-Liste unten). Read-Surface bleibt voll
+- **`TRIGGER_SCOPED`** (scheduler/event action without a process, manual
+  REST trigger): tool calls are filtered. Spawn tools are hard
+  rejected (see deny list below). The read surface stays full
   (`vance.doc.read`, `vance.setting`, `vance.context`, `vance.log`).
-- **`PROCESS_SCOPED`** (`script_run_*`-Tool aus einem ThinkProcess,
-  `script_task` aus einem Workflow): volle `VanceScriptApi` mit
-  Tool-Calls, Sub-Process-Spawn, Dokument-Schreibzugriff — wie heute.
+- **`PROCESS_SCOPED`** (`script_run_*` tool from a ThinkProcess,
+  `script_task` from a workflow): full `VanceScriptApi` with
+  tool calls, sub-process spawn, document write access — as today.
 
-`VanceScriptApi` bekommt einen zusätzlichen Konstruktor-Param
-`ScopeLevel scopeLevel` (default `PROCESS_SCOPED` für
-Backwards-Kompat). `ScriptToolsApi.call(name, params)` prüft im
-`TRIGGER_SCOPED`-Modus, ob das Tool die `@SpawnTool`-Marker-Annotation
-trägt — bei Treffer → `ScriptHostException("Tool '<name>' not allowed
+`VanceScriptApi` gets an additional constructor param
+`ScopeLevel scopeLevel` (default `PROCESS_SCOPED` for
+backwards compat). In `TRIGGER_SCOPED` mode `ScriptToolsApi.call(name, params)` checks
+whether the tool carries the `@SpawnTool` marker annotation
+— on a hit → `ScriptHostException("Tool '<name>' not allowed
 in trigger-scoped script — wrap in a workflow if you need it")`.
 
-**Spawn-Tool-Marker.** Neue Annotation `@SpawnTool` auf der Tool-Klasse
-(oder am `name()`-Return). Tools, die diese Annotation tragen:
+**Spawn tool marker.** A new annotation `@SpawnTool` on the tool class
+(or on the `name()` return). Tools that carry this annotation:
 
 - `process_spawn`, `process_create_delegate`
-- `process_spawn` (bzw. `script_run_doc` nach
-  Rename)
+- `process_spawn` (or `script_run_doc` after
+  the rename)
 - `workflow_start`
 - `scheduler_create`, `scheduler_update`, `scheduler_delete`
 - `event_create`, `event_update`, `event_delete`
 - `hook_create`, `hook_update`, `hook_delete`
 
-Statischer Test (`AllSpawnToolsAnnotatedTest` in `vance-brain`) scannt
-Reflection-basiert alle Tool-Implementierungen und matched gegen eine
-explizite Erwartungs-Liste — vergisst jemand die Annotation bei einem
-neuen Spawn-Tool, schlägt der Test fehl mit klarer Meldung.
+A static test (`AllSpawnToolsAnnotatedTest` in `vance-brain`) scans
+all tool implementations reflection-based and matches against an
+explicit expectation list — if someone forgets the annotation on a
+new spawn tool, the test fails with a clear message.
 
-Trade-off: die Annotation muss gepflegt werden. Der statische Test
-fängt Drift ab — ohne Annotation kann ein Tool nicht in den
-`@SpawnTool`-Allowed-Set, weil der Test gegen die Erwartungs-Liste
-spiegelt.
+Trade-off: the annotation has to be maintained. The static test
+catches drift — without the annotation a tool cannot enter the
+`@SpawnTool` allowed set, because the test mirrors against the expectation list.
 
-## 9. Telemetrie & Event-Log
+## 9. Telemetry & event log
 
-`event_log`-Schema bleibt unverändert. Pro Trigger-Variante (ein
-gemeinsames `TriggerAction`, aber drei verschiedene Spawning-Pfade)
-schreibt der Executor:
+The `event_log` schema stays unchanged. Per trigger variant (one
+common `TriggerAction`, but three different spawning paths)
+the executor writes:
 
-- `STARTED` — mit `payload.actionType: recipe|script|workflow`
-- `COMPLETED` / `FAILED` — mit `payload.spawnedId` (Process- bzw.
-  Workflow-Run-ID; bei `script` mit `null` und stattdessen
+- `STARTED` — with `payload.actionType: recipe|script|workflow`
+- `COMPLETED` / `FAILED` — with `payload.spawnedId` (process or
+  workflow run ID; for `script` with `null` and instead
   `payload.scriptOutput`)
-- Optional `SKIPPED` — bei Overlap-Policy, Validation-Fail, fehlendem
-  RootDir.
+- Optional `SKIPPED` — on overlap policy, validation fail, missing
+  root dir.
 
-Source-Tag bleibt trigger-spezifisch (`scheduler:<name>`,
+The source tag stays trigger-specific (`scheduler:<name>`,
 `event:<name>`, `workflow:<runId>:<taskState>`).
 
-## 10. Last begrenzen (Ursa)
+## 10. Limiting load (Ursa)
 
-Scheduler, Events und Ursahooks teilen den `TriggerAction`-Vertrag und damit **eine Rechnung für die Last, die sie erzeugen können:**
+Schedulers, events and Ursahooks share the `TriggerAction` contract and thereby **one calculation for the load they can generate:**
 
-> **Maximallast pro Projekt = Anzahl aktiver Configs × Last pro Config.**
+> **Maximum load per project = number of active configs × load per config.**
 
-Beide Faktoren sind begrenzt. Gezählt werden Configs (Dokumente), **nicht Läufe** — es gibt keinen projektweiten Laufzähler. Alles liegt im Speicher.
+Both factors are bounded. What is counted are configs (documents), **not runs** — there is no project-wide run counter. Everything lies in memory.
 
-### 10.1 Last pro Config
+### 10.1 Load per config
 
-| Quelle | Begrenzt durch |
+| Source | Bounded by |
 |---|---|
-| Scheduler | Cron-Granularität des Betreibers (`vance.scheduler.granularity`; in der Cloud `hours` → höchstens 24 Läufe pro Tag), Overlap-Policy |
-| Event | Token-Bucket pro Event (`rateLimit`, `429` + `Retry-After`) und Obergrenze für asynchrone Script-Events — [events §5.3b](events.md) |
-| Ursahook | Token-Bucket pro Hook (`rateLimit`) und `maxConcurrent` — [ursahooks §7.1](ursahooks.md) |
+| Scheduler | Cron granularity of the operator (`vance.scheduler.granularity`; in the cloud `hours` → at most 24 runs per day), overlap policy |
+| Event | Token bucket per event (`rateLimit`, `429` + `Retry-After`) and upper bound for asynchronous script events — [events §5.3b](events.md) |
+| Ursahook | Token bucket per hook (`rateLimit`) and `maxConcurrent` — [ursahooks §7.1](ursahooks.md) |
 
-Eine Quelle über ihrer Grenze wird **übersprungen, nie eingereiht** (ein Queue verschöbe die Last nur und wüchse hinter einer Quelle, die sich selbst füttert). Der Skip bleibt sichtbar: bei Events als `429`, bei Hooks und Schedulern als gedrosselte Zeile im [Aktivitäts-Feed](megadodo-system.md) (eine pro Config und Stunde, mit der Zahl der Läufe, für die sie steht).
+A source above its limit is **skipped, never queued** (a queue would only shift the load and would grow behind a source that feeds itself). The skip stays visible: for events as `429`, for hooks and schedulers as a throttled line in the [activity feed](megadodo-system.md) (one per config and hour, with the number of runs it stands for).
 
-### 10.2 Anzahl aktiver Configs (`ursa.quota.*`)
+### 10.2 Number of active configs (`ursa.quota.*`)
 
-Settings im Projekt `_tenant`, Setting-Form `ursa-quota` (Kategorie `quotas`, nur dort angeboten), im Muster von `project.quota.maxActive`:
+Settings in the project `_tenant`, setting form `ursa-quota` (category `quotas`, offered only there), in the pattern of `project.quota.maxActive`:
 
-| Setting | Zählt, pro Projekt |
+| Setting | Counts, per project |
 |---|---|
-| `ursa.quota.scheduler.maxActive` | aktive Scheduler |
-| `ursa.quota.event.maxActive` | aktive Events |
-| `ursa.quota.hook.maxActive` | aktive Ursahooks, über alle Ereignisse zusammen |
+| `ursa.quota.scheduler.maxActive` | active schedulers |
+| `ursa.quota.event.maxActive` | active events |
+| `ursa.quota.hook.maxActive` | active Ursahooks, across all events together |
 
-Leer, `0` oder negativ = unbegrenzt (Default). Die Keys stehen auf der Deny-Liste für Agent-Schreibzugriffe (`vance.settings.agent-write-deny-keys`): ein Agent darf sein eigenes Limit nicht anheben.
+Empty, `0` or negative = unlimited (default). The keys are on the deny list for agent writes (`vance.settings.agent-write-deny-keys`): an agent must not raise its own limit.
 
-**Gezählt wird, was das Projekt selbst besitzt** — `enabled` und aus dem Projekt-Layer. Vom Mandanten geerbte Configs (`_tenant`) schreibt der Betreiber, sie laufen immer und zählen nicht.
+**What the project itself owns is counted** — `enabled` and from the project layer. Configs inherited from the tenant (`_tenant`) are written by the operator, they always run and do not count.
 
-**Die Dokumente werden nie angefasst.** Eine Config über der Grenze behält `enabled: true`, wie ihr Autor sie geschrieben hat; sie wird nur **nicht ausgeführt**. Damit bleiben Kit-Dokumente unverändert (kein Drift, kein Konflikt beim Kit-Update), nichts geht verloren, wenn die Grenze steigt, und jeder Eingang ist abgedeckt — Kit-Apply, WebDAV, Restore, Move, REST —, weil die Entscheidung dort fällt, wo die Config **benutzt** wird, nicht dort, wo sie geschrieben wird.
+**The documents are never touched.** A config above the limit keeps `enabled: true`, as its author wrote it; it is merely **not executed**. Thus kit documents stay unchanged (no drift, no conflict on kit update), nothing is lost when the limit rises, and every entry path is covered — kit apply, WebDAV, restore, move, REST —, because the decision is made where the config is **used**, not where it is written.
 
-**Die ältesten bleiben aktiv** (`createdAt` des Dokuments aufsteigend; Gleichstand und unbekannte Zeit entscheidet der Name — auf jedem Pod dieselbe Wahl). Ein neu hinzugekommenes Dokument verdrängt nie eines, das schon läuft.
+**The oldest stay active** (`createdAt` of the document ascending; tie and unknown time are decided by the name — the same choice on every pod). A newly added document never displaces one that is already running.
 
-| Quelle | Wo geprüft | Was ein Überzähliger tut |
+| Source | Where checked | What a surplus one does |
 |---|---|---|
-| Scheduler | im Tick, **vor** Fire-Claim, Run-Log und Session | Tick entfällt (Metrik `skipped_quota`), Wakeup-Index rückt trotzdem weiter; `scheduler_fire` (manuell) ist nicht betroffen |
-| Event | nach dem Auflösen, vor Auth und Payload | `404` wie ein abgeschaltetes Event (kein Hinweis an einen Aufrufer, der sich noch nicht ausgewiesen hat), Outcome `over_quota` |
-| Ursahook | im Dispatcher, vor Rate-/Parallelitäts-Check | Lauf entfällt, gedrosselte Feed-Zeile |
+| Scheduler | at the tick, **before** fire claim, run log and session | Tick lapses (metric `skipped_quota`), the wakeup index advances nevertheless; `scheduler_fire` (manual) is not affected |
+| Event | after resolving, before auth and payload | `404` like a switched-off event (no hint to a caller who has not yet identified themselves), outcome `over_quota` |
+| Ursahook | in the dispatcher, before the rate/concurrency check | Run lapses, throttled feed line |
 
-**Die Entscheidung wird 30 Sekunden zwischengespeichert** (pro Projekt und Art; `vance.ursa.quota.cache-ttl`, Default `PT30S`). Eine geänderte Grenze oder ein neues Dokument wirkt also innerhalb einer halben Minute — ohne dass die Prüfung auf Pfaden, die pro Request laufen (Event-Endpoint), jedes Mal Dokumente lesen müsste. Ohne Grenze wird nichts gelesen.
+**The decision is cached for 30 seconds** (per project and kind; `vance.ursa.quota.cache-ttl`, default `PT30S`). A changed limit or a new document thus takes effect within half a minute — without the check having to read documents every time on paths that run per request (event endpoint). Without a limit nothing is read.
 
-**Frühe Ablehnung für interaktive Schreiber.** Wer über ein Werkzeug oder REST speichert — `scheduler_set`, `hook_set`, `event_set`, `PUT …/scheduler/{name}`, `PUT …/hooks/{event}/{name}` —, bekommt eine **Ablehnung**, wenn das Speichern eine aktive Config zu viel ergäbe: als Werkzeug-Fehler mit der Meldung („… already has 2 of 2 active hooks the tenant quota allows — disable another one, or ask an administrator to raise `ursa.quota.hook.maxActive`"), als `409` mit `{ error: "ursa_quota_exceeded", kind, active, limit, message }`. Der Autor erfährt es sofort, nicht erst daran, dass nichts läuft. Die Prüfung liest den Bestand **live**, nicht aus dem Cache. Sie greift nur, wenn die Config **aktiv gespeichert** wird und noch nicht mitzählt: eine laufende Config zu bearbeiten oder eine abgeschaltete zu speichern braucht nie einen freien Platz. Dokumente, die anders ankommen (Kit-Apply, Restore, WebDAV, der Dokument-Editor), werden **nie** abgelehnt — dort hält nur die Entscheidung oben den Überzähligen vom Laufen ab.
+**Early rejection for interactive writers.** Whoever saves via a tool or REST — `scheduler_set`, `hook_set`, `event_set`, `PUT …/scheduler/{name}`, `PUT …/hooks/{event}/{name}` — gets a **rejection** if saving would result in one active config too many: as a tool error with the message ("… already has 2 of 2 active hooks the tenant quota allows — disable another one, or ask an administrator to raise `ursa.quota.hook.maxActive`"), as `409` with `{ error: "ursa_quota_exceeded", kind, active, limit, message }`. The author learns it immediately, not only from the fact that nothing runs. The check reads the stock **live**, not from the cache. It applies only if the config is **saved active** and does not yet count: editing a running config or saving a switched-off one never needs a free slot. Documents that arrive another way (kit apply, restore, WebDAV, the document editor) are **never** rejected — there only the decision above keeps the surplus one from running.
 
-**Der Zustand ist sichtbar.** Die Listen führen `overQuota: true` an jeder Config, die aktiv geschrieben ist, aber nicht läuft: `GET …/scheduler`, `GET …/hooks`, `GET …/events` (`SchedulerSummary`, `UrsaHookSummary`, `EventSummary`) und die Listen-Werkzeuge `scheduler_list`, `hook_list`, `event_list`. Die Insights-Tabs Scheduler, Hooks und Events zeigen es als Hinweis neben `enabled`. Die Zahl der übersprungenen Läufe steht in der gedrosselten Feed-Zeile.
+**The state is visible.** The lists carry `overQuota: true` on every config that is written active but does not run: `GET …/scheduler`, `GET …/hooks`, `GET …/events` (`SchedulerSummary`, `UrsaHookSummary`, `EventSummary`) and the list tools `scheduler_list`, `hook_list`, `event_list`. The insights tabs Scheduler, Hooks and Events show it as a hint next to `enabled`. The number of skipped runs stands in the throttled feed line.
 
-**Was das nicht regelt:** was ein einzelner Lauf kostet (ein `recipe:` spawnt einen Prozess — das regeln die LLM-Kostenbudgets, [llm-resource-management §5a](llm-resource-management.md)), und die Rückkopplung zwischen Hooks (der direkte Fall ist gebrochen: ein von einem Hook gespawnter Prozess feuert keine Lifecycle-Hooks erneut; für indirekte Ketten ist das Limit pro Hook der Boden, nicht ein Netz).
+**What this does not regulate:** what a single run costs (a `recipe:` spawns a process — that is regulated by the LLM cost budgets, [llm-resource-management §5a](llm-resource-management.md)), and the feedback between hooks (the direct case is broken: a process spawned by a hook does not fire lifecycle hooks again; for indirect chains the limit per hook is the floor, not a net).
 
-## 11. Was Trigger-Actions NICHT machen
+## 11. What trigger actions do NOT do
 
-### 11.1 Kein Inline-Script-Block
+### 11.1 No inline script block
 
-Ein viertes `source: inline` mit Script-Body direkt im Trigger-YAML
-wird **nicht** unterstützt. Begründung:
+A fourth `source: inline` with a script body directly in the trigger YAML
+is **not** supported. Rationale:
 
-- YAML ist ein schlechter Editor für Code (kein Syntax-Highlight, kein
-  Lint).
-- Documents sind die Quelle, in die Code gehört — mit Versionierung
-  (Document-Layer), Diff-Tools und unabhängig editierbar.
-- Ursahooks haben Inline-Script (`script:`-Feld), aber das ist ein anderer
-  Use-Case (kurze Outbound-Reaktion ≤ 30s). Trigger-Actions sind
-  potenziell langlebig und sollten gemeinsame Pfade nutzen.
+- YAML is a bad editor for code (no syntax highlighting, no
+  lint).
+- Documents are the source into which code belongs — with versioning
+  (document layer), diff tools and independently editable.
+- Ursahooks have an inline script (`script:` field), but that is a different
+  use case (short outbound reaction ≤ 30s). Trigger actions are
+  potentially long-lived and should use shared paths.
 
-### 11.2 Ursahook-Vereinheitlichung — done
+### 11.2 Ursahook unification — done
 
-Ursahooks (`ursahooks.md`) routen seit der Pipeline-Konsolidierung durch
-dieselbe `ActionExecutorRegistry` wie Scheduler und Event. Ein
-Ursahook-YAML enthält eine `TriggerAction` (`recipe:` / `script:` /
-`workflow:`); der `UrsaHookDispatcher` ist ein dünner Adapter
-(Lifecycle-Event → `actionExecutorRegistry.execute(action, ctx,
-TriggerKind.HOOK)`). Die alten bespoke Runner (`JsHookRunner`,
-`LlmHookRunner`) und die Ursahook-spezifische Host-API (`HookHostApi` mit
-`http`/`inbox`/`workflows`/`log`) sind entfernt — Ursahook-Scripts nutzen
-den vollen `VanceScriptApi` im `TRIGGER_SCOPED`-Modus, LLM-Ursahooks
-werden als Script-Ursahook mit `vance.lightllm.call(...)` modelliert.
+Ursahooks (`ursahooks.md`) have routed since the pipeline consolidation through
+the same `ActionExecutorRegistry` as scheduler and event. An
+Ursahook YAML contains a `TriggerAction` (`recipe:` / `script:` /
+`workflow:`); the `UrsaHookDispatcher` is a thin adapter
+(lifecycle event → `actionExecutorRegistry.execute(action, ctx,
+TriggerKind.HOOK)`). The old bespoke runners (`JsHookRunner`,
+`LlmHookRunner`) and the Ursahook-specific host API (`HookHostApi` with
+`http`/`inbox`/`workflows`/`log`) are removed — Ursahook scripts use
+the full `VanceScriptApi` in `TRIGGER_SCOPED` mode, LLM Ursahooks
+are modeled as a script Ursahook with `vance.lightllm.call(...)`.
 
-Siehe `specification/ursahooks.md` für das aktuelle Ursahook-YAML-Schema
-und `planning/archive/hook-trigger-unification.md` für den Refactor-Verlauf.
+See `specification/ursahooks.md` for the current Ursahook YAML schema
+and `planning/archive/hook-trigger-unification.md` for the refactor history.
 
-### 11.3 Kein universeller `POST /action`-Endpoint
+### 11.3 No universal `POST /action` endpoint
 
-Manuelle REST-Aufrufe bleiben variant-spezifisch (`POST
+Manual REST calls stay variant-specific (`POST
 /projects/{p}/processes`, `POST /projects/{p}/workflows/{w}/start`).
-Ein generischer Endpoint, der `TriggerAction` als Body nimmt und einen
-Executor wählt, ist denkbar, aber kein v1-Ziel. Die REST-Surface ist
-heute pro Domain-Konzept getrennt — das passt zur Web-UI-Editor-
-Struktur (ein Endpoint pro Editor).
+A generic endpoint that takes `TriggerAction` as a body and chooses an
+executor is conceivable, but not a v1 goal. The REST surface is
+today separated per domain concept — that fits the web UI editor
+structure (one endpoint per editor).
 
-### 11.4 Kein automatisches Retry
+### 11.4 No automatic retry
 
-`ActionResult.outcome = FAILURE` bleibt terminal. Retry-Logik gehört in
-den Trigger-Kontext (Scheduler-Overlap, Workflow-`catch:`-Branches), nicht
-in den Executor.
+`ActionResult.outcome = FAILURE` stays terminal. Retry logic belongs in
+the trigger context (scheduler overlap, workflow `catch:` branches), not
+in the executor.
 
-### 11.5 Kein Cross-Trigger-Daten-Passing
+### 11.5 No cross-trigger data passing
 
-Trigger-Actions sind isoliert. Ein Scheduler kann nicht das Ergebnis
-eines vorherigen Tickts „weiterreichen" — das gehört in Workflows
-(Magrathea-State).
+Trigger actions are isolated. A scheduler cannot "hand on" the result of
+a previous tick — that belongs in workflows
+(Magrathea state).
 
-## 12. Entscheidungen
+## 12. Decisions
 
-Die fünf Fragen, die beim Plan-Schreiben offen waren — alle entschieden:
+The five questions that were open when writing the plan — all decided:
 
-### 12.1 `agent_task` bleibt als eigener Workflow-Task-Type
+### 12.1 `agent_task` stays as a workflow task type of its own
 
-`agent_task` wird **nicht** in `task_type: action` mit
-`action: { recipe: … }` konsolidiert. Begründung: `agent_task` trägt
-Magrathea-spezifische Felder (`storeAs:`, `catch:`-Branches pro Outcome,
-Jeltz-Wrapper-Parsing aus letzter Assistant-Message, CloseReason →
-Outcome-Mapping), die nicht zum generischen `TriggerAction`-Schema
-gehören. Eine Konsolidierung würde das Schema entweder aufblähen oder
-einen Wrapper-Layer erzwingen, der erst wieder einen Executor ruft.
+`agent_task` is **not** consolidated into `task_type: action` with
+`action: { recipe: … }`. Rationale: `agent_task` carries
+Magrathea-specific fields (`storeAs:`, `catch:` branches per outcome,
+Jeltz wrapper parsing from the last assistant message, CloseReason →
+outcome mapping) that do not belong in the generic `TriggerAction` schema.
+A consolidation would either bloat the schema or
+force a wrapper layer that again calls an executor.
 
-Konkret: `AgentTaskExecutor` ruft intern `SpawnActionExecutor.execute(...)`
-für den Spawn und hängt sein Magrathea-Outcome-Mapping oben drauf. Analog
-delegiert `WorkflowTaskExecutor` intern an `WorkflowActionExecutor`.
-Die Spawn-Logik liegt damit zentral, die Task-spezifische Semantik
-(Outcome-Mapping, Completion-Listener-Verkabelung) bleibt in den
-Task-Executoren.
+Concretely: `AgentTaskExecutor` internally calls `SpawnActionExecutor.execute(...)`
+for the spawn and puts its Magrathea outcome mapping on top. Analogously
+`WorkflowTaskExecutor` delegates internally to `WorkflowActionExecutor`.
+The spawn logic thus lies centrally, the task-specific semantics
+(outcome mapping, completion listener wiring) stay in the
+task executors.
 
-### 12.2 Sub-Spawn aus Trigger-Scripts: explizit verboten + Code
+### 12.2 Sub-spawn from trigger scripts: explicitly forbidden + code
 
-Trigger-scoped Scripts dürfen keine ThinkProcesses, Workflows,
-Scheduler oder Ursahooks spawnen. Durchsetzung über die `@SpawnTool`-
-Annotation und Tool-Filter in `ScriptToolsApi.call` — siehe §8.
+Trigger-scoped scripts must not spawn ThinkProcesses, workflows,
+schedulers or Ursahooks. Enforced via the `@SpawnTool`
+annotation and tool filter in `ScriptToolsApi.call` — see §8.
 
-Wer „Cron-Script entscheidet, ob Analyze läuft" will, baut einen
-Workflow mit `condition_task` (SpEL-Check oder Pre-`script_task`) und
-nachgeschaltetem `agent_task`. Die Entscheidung landet damit im
-Magrathea-State und ist im Event-Log nachvollziehbar — was bei einem
-verstecktem Spawn-aus-Script-Return nicht der Fall wäre.
+Whoever wants "a cron script decides whether analyze runs" builds a
+workflow with a `condition_task` (SpEL check or pre-`script_task`) and
+a downstream `agent_task`. The decision thereby lands in the
+Magrathea state and is traceable in the event log — which would not be the case with a
+hidden spawn from a script return.
 
-### 12.4 `script_run`-Tool
+### 12.4 `script_run` tool
 
-`script_run_doc(path, params)` baut das `TriggerAction.Script`-DTO und delegiert an
-`ScriptActionExecutor`. Eine Workspace-Variante gibt es nicht mehr; Code liegt im Document-Layer.
+`script_run_doc(path, params)` builds the `TriggerAction.Script` DTO and delegates to
+`ScriptActionExecutor`. A workspace variant no longer exists; code lies in the document layer.
 
-### 12.5 Outcome-Mapping für JS-Scripts: permissiv-strukturiert
+### 12.5 Outcome mapping for JS scripts: permissive-structured
 
-Vollständige Tabelle in §5.3. Kurz:
+Full table in §5.3. In short:
 
-- `{success: true, ...}` → `success` (Wrapper-Pattern wenn der Autor
-  ihn will).
+- `{success: true, ...}` → `success` (wrapper pattern if the author
+  wants it).
 - `{success: false, ...}` → `business_error`.
-- Object ohne `success`-Feld → `success`, das ganze Objekt wird zum
+- Object without a `success` field → `success`, the whole object becomes the
   `output`.
-- Primitive/Array → `success` mit `{value: <x>}`.
-- `null`/`undefined`/void → `success` mit `{}`.
-- Exception → `business_error`. Sandbox-Crash → `technical_error`.
-  Timeout → eigener `timeout`-Outcome (analog `shell_task`).
-- Kaputter Return (falscher `success`-Typ, Non-Serializable) →
+- Primitive/array → `success` with `{value: <x>}`.
+- `null`/`undefined`/void → `success` with `{}`.
+- Exception → `business_error`. Sandbox crash → `technical_error`.
+  Timeout → an outcome of its own `timeout` (analogous to `shell_task`).
+- Broken return (wrong `success` type, non-serializable) →
   `technical_error`.
 
-Konvention: das Wrapper-Pattern ist optional. Scripts müssen Trivialfälle
-nicht zwingend wrappen, signalisieren aber explizit mit `success: false`
-wenn sie Workflow-`catch:`-Routing brauchen.
+Convention: the wrapper pattern is optional. Scripts do not have to wrap trivial cases,
+but signal explicitly with `success: false`
+if they need workflow `catch:` routing.
 
-## 13. Referenz
+## 13. Reference
 
-- `specification/scheduler.md` — Trigger-Definition + Cron-/At-Pfad
-- `specification/events.md` — Webhook-Inbound + Auth + Payload-Routing
-- `specification/workflows.md` — Magrathea, Task-Types, Outcome-Mapping
-- `specification/script-engine.md` — Sandbox, Statement-Limit,
-  `VanceScriptApi`-Surface
-- `planning/kit-scripts.md` — Vorgänger-Plan für Skill-Script-Loop-Kits
-- `planning/archive/brain-hooks.md` — separates Hook-System, bleibt unangetastet
+- `specification/scheduler.md` — trigger definition + cron/at path
+- `specification/events.md` — webhook inbound + auth + payload routing
+- `specification/workflows.md` — Magrathea, task types, outcome mapping
+- `specification/script-engine.md` — sandbox, statement limit,
+  `VanceScriptApi` surface
+- `planning/kit-scripts.md` — predecessor plan for skill-script-loop kits
+- `planning/archive/brain-hooks.md` — separate hook system, stays untouched
