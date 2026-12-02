@@ -1,139 +1,139 @@
 # Vancetope — Setting Forms
 
-> Ein **Setting Form** ist ein benanntes Formular, das Settings strukturiert konfiguriert — analog zu Wizards, aber statt einen Prompt-Text zu erzeugen, schreibt es direkt in die `settings`-Collection. Anwendungsfälle: "LLM für dieses Projekt umstellen", "Quota-Preset wählen", "Externes System anbinden" — überall dort, wo der nackte Key/Value-Editor zu sperrig ist und ein User-freundliches Formular Sinn macht.
+> A **setting form** is a named form that configures settings in a structured way — analogous to wizards, but instead of producing a prompt text, it writes directly into the `settings` collection. Use cases: "switch the LLM for this project", "choose a quota preset", "connect an external system" — everywhere the bare key/value editor is too unwieldy and a user-friendly form makes sense.
 >
-> **Persistenz:** Setting Forms liegen als YAML-Dokumente unter `setting_forms/<name>.yaml` im Document-Layer. Der Cascade-Lookup `project → _user_<user> → _tenant → classpath:vance-defaults/setting_forms/` läuft über `DocumentService.lookupCascade` — dieselbe Mechanik wie Recipes, Wizards und Documents.
+> **Persistence:** setting forms lie as YAML documents under `setting_forms/<name>.yaml` in the document layer. The cascade lookup `project → _user_<user> → _tenant → classpath:vance-defaults/setting_forms/` runs via `DocumentService.lookupCascade` — the same mechanics as recipes, wizards and documents.
 >
-> Siehe auch: wizards (Shared Form-Engine) | [settings-system](settings-system.md) | [recipes](recipes.md) | [kits](kits.md)
+> See also: wizards (shared form engine) | [settings-system](settings-system.md) | [recipes](recipes.md) | [kits](kits.md)
 
 ---
 
-## 1. Begriffe und Abgrenzung
+## 1. Terms and delimitation
 
-| Begriff | Was es ist |
+| Term | What it is |
 |---|---|
-| **Setting Form** | YAML-Definition aus Form-Feldern + Settings-Output-Mapping. Produziert beim Submit eine Menge von Setting-Writes (und Deletes) auf einem definierten Scope. |
-| **Direct-Mapped Field** | Form-Field mit `bindsTo`: 1:1-Korrespondenz zwischen Field-Value und einem Setting-Key. UI zeigt aktuellen Wert + Cascade-Source live an. |
-| **UI-Only Field** | Form-Field **ohne** `bindsTo`: reines Preset (z.B. "Budget: small/medium/large"), wirkt nur auf abgeleitete `settings:`-Einträge. |
-| **Computed Setting** | Eintrag in der `settings:`-Section: Setting-Key + Scope + Pebble-Template, das aus Field-Values einen Wert berechnet. |
+| **Setting form** | YAML definition of form fields + settings output mapping. On submit it produces a set of setting writes (and deletes) on a defined scope. |
+| **Direct-mapped field** | Form field with `bindsTo`: 1:1 correspondence between field value and a setting key. The UI shows the current value + cascade source live. |
+| **UI-only field** | Form field **without** `bindsTo`: a pure preset (e.g. "budget: small/medium/large"), acts only on derived `settings:` entries. |
+| **Computed setting** | Entry in the `settings:` section: setting key + scope + Pebble template that computes a value from field values. |
 
-**Setting Forms sind kein Spawn-Pfad.** Sie laufen nicht durch eine Engine, schreiben kein Document, erzeugen keinen Prompt. Sie sind reine **Settings-Editoren mit Branding** — alle Writes laufen durch den normalen `SettingService`-Pfad (Auth, Audit, Encryption für `PASSWORD`-Typ).
+**Setting forms are no spawn path.** They do not run through an engine, write no document, produce no prompt. They are pure **settings editors with branding** — all writes run through the normal `SettingService` path (auth, audit, encryption for the `PASSWORD` type).
 
-**Verhältnis zu Wizards:** Setting Forms teilen sich die Form-Engine (`FormField`-Schema, `FormFields.vue`-Renderer, `FormValidator`) — alles, was Wizards an Form-Infrastruktur haben, ist hier wiederverwendet. Die Setting Form ergänzt zwei Konzepte oben drauf: `bindsTo` auf Field-Ebene (direct mapping) und eine separate `settings:`-Section (computed values mit Pebble).
+**Relation to wizards:** setting forms share the form engine (`FormField` schema, `FormFields.vue` renderer, `FormValidator`) — everything wizards have in form infrastructure is reused here. The setting form adds two concepts on top: `bindsTo` at field level (direct mapping) and a separate `settings:` section (computed values with Pebble).
 
 ---
 
-## 2. Setting-Form-Schema (YAML)
+## 2. Setting form schema (YAML)
 
-Eine Setting-Form-Datei hat folgende Top-Level-Felder. Der `name` kommt aus dem Dateinamen (`setting_forms/<name>.yaml`), nicht aus einem Feld:
+A setting form file has the following top-level fields. The `name` comes from the file name (`setting_forms/<name>.yaml`), not from a field:
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| `title` | `LocalizableText` | ja | Anzeigename in Tab / Card |
-| `description` | `LocalizableText` | ja | Kurze Beschreibung (1-2 Zeilen), erscheint unter dem Titel |
-| `icon` | `String` | nein | Heroicon-Name (siehe [web-ui](web-ui.md) §7) |
-| `category` | `String` | nein | Gruppierung für die Listing-Sortierung (z.B. `llm`, `quotas`, `integrations`) |
-| `defaultScope` | `String` | nein | Default-Scope für alle `bindsTo`/`settings`-Einträge, die kein eigenes Scope mitbringen. Werte: `project` (Default), `user`, `tenant`. Siehe §6 |
-| `fields` | `List<FormField>` | ja | UI-Eingabe-Felder, siehe §3 |
-| `settings` | `List<ComputedSetting>` | nein | Output-Mapping mit Pebble. Wird beim Apply zusätzlich zu den `bindsTo`-Mappings ausgewertet. Siehe §5 |
-| `clearable` | `boolean` | nein | Default `true`. Wenn `false`, kein "Reset"-Button im UI. Siehe §6.3 |
-| `availableIn` | `List<String>` | nein | Glob-Pattern-Liste auf `projectId` für die Listing-Sichtbarkeit. Default `["*"]`. Siehe §2a (identisch zu Wizards) |
+| `title` | `LocalizableText` | yes | Display name in tab / card |
+| `description` | `LocalizableText` | yes | Short description (1-2 lines), appears under the title |
+| `icon` | `String` | no | Heroicon name (see [web-ui](web-ui.md) §7) |
+| `category` | `String` | no | Grouping for the listing sort (e.g. `llm`, `quotas`, `integrations`) |
+| `defaultScope` | `String` | no | Default scope for all `bindsTo`/`settings` entries that bring no scope of their own. Values: `project` (default), `user`, `tenant`. See §6 |
+| `fields` | `List<FormField>` | yes | UI input fields, see §3 |
+| `settings` | `List<ComputedSetting>` | no | Output mapping with Pebble. Evaluated on apply in addition to the `bindsTo` mappings. See §5 |
+| `clearable` | `boolean` | no | Default `true`. If `false`, no "reset" button in the UI. See §6.3 |
+| `availableIn` | `List<String>` | no | Glob pattern list on `projectId` for listing visibility. Default `["*"]`. See §2a (identical to wizards) |
 
-**LocalizableText** ist eine Map von Sprachcode auf String, z.B. `{ de: "LLM-Einstellungen", en: "LLM Settings" }`. Beim Rendern wird die Tenant-Default-Sprache verwendet, mit Fallback auf den ersten verfügbaren Eintrag.
+**LocalizableText** is a map from language code to string, e.g. `{ de: "LLM-Einstellungen", en: "LLM Settings" }`. On rendering the tenant default language is used, with fallback to the first available entry.
 
 ---
 
-## 2a. `availableIn` — Listing-Filter pro Projekt-Kontext
+## 2a. `availableIn` — listing filter per project context
 
-Setting Forms aus den unteren Cascade-Layern (`RESOURCE`, `VANCE`) erscheinen sonst in *jedem* Projekt-Kontext, in dem das Setting-Form-Listing aufgerufen wird. Manche Forms passen aber nur in bestimmte Kontexte — z.B. ein "User-Notifications"-Form ergibt nur im User-Namespace Sinn (`_user_<user>`), ein "Tenant-Branding"-Form nur in `_tenant`, ein "LLM-Setup" überall *außer* in `_*`-System-Projekten. `availableIn` filtert beim **Listing** (`GET /setting-forms`) anhand des angefragten `projectId`.
+Setting forms from the lower cascade layers (`RESOURCE`, `VANCE`) would otherwise appear in *every* project context in which the setting form listing is called. But some forms fit only certain contexts — e.g. a "user notifications" form makes sense only in the user namespace (`_user_<user>`), a "tenant branding" form only in `_tenant`, an "LLM setup" everywhere *except* in `_*` system projects. `availableIn` filters at **listing** (`GET /setting-forms`) based on the requested `projectId`.
 
-**Pattern-Syntax** — identisch zu Wizards §2a:
+**Pattern syntax** — identical to wizards §2a:
 
-- Glob mit `*` als Wildcard für Zeichenfolgen ohne `/`.
-- `!`-Prefix kehrt das Pattern um (Exclude).
-- Ein Form ist sichtbar, wenn mindestens ein positives Pattern matched **und** kein Exclude-Pattern matched. Wenn nur Excludes angegeben sind, gilt implizit `*` als Include.
-- Default (`availableIn` fehlt oder ist leer): wie `["*"]` — überall sichtbar.
+- Glob with `*` as a wildcard for character sequences without `/`.
+- A `!` prefix inverts the pattern (exclude).
+- A form is visible if at least one positive pattern matches **and** no exclude pattern matches. If only excludes are given, `*` implicitly counts as include.
+- Default (`availableIn` missing or empty): like `["*"]` — visible everywhere.
 
-**Verglichen wird gegen den `projectId`-Query-Parameter des Listing-Aufrufs.** Fehlt der, gilt `_tenant` als Vergleichswert.
+**The comparison is against the `projectId` query parameter of the listing call.** If that is missing, `_tenant` counts as the comparison value.
 
-### Bezug zu `defaultScope`
+### Relation to `defaultScope`
 
-`availableIn` und `defaultScope` sind orthogonal, aber natürliche Partner. Faustregel pro Form-Kategorie:
+`availableIn` and `defaultScope` are orthogonal, but natural partners. Rule of thumb per form category:
 
-| Form-Kategorie | typischer `defaultScope` | typisches `availableIn` |
+| Form category | typical `defaultScope` | typical `availableIn` |
 |---|---|---|
-| Projekt-Konfiguration (LLM, Quotas, Integrationen) | `project` | `[ "!_*" ]` — nur in fachlichen Projekten, nicht in `_tenant`/`_user_*` |
-| User-Präferenzen (Notifications, UI, Per-User-Defaults) | `user` | `[ "_user_*" ]` — nur im User-Namespace, nicht in fachlichen Projekten |
-| Tenant-Defaults (Default-Modelle, globale Quotas) | `tenant` | `[ "_tenant" ]` — explizit nur im Tenant-Projekt-Kontext |
-| Universell (Anbindung externer Services, die überall greifen) | `project` mit User-Override-Fallback | `[ "*" ]` (Default) |
+| Project configuration (LLM, quotas, integrations) | `project` | `[ "!_*" ]` — only in domain projects, not in `_tenant`/`_user_*` |
+| User preferences (notifications, UI, per-user defaults) | `user` | `[ "_user_*" ]` — only in the user namespace, not in domain projects |
+| Tenant defaults (default models, global quotas) | `tenant` | `[ "_tenant" ]` — explicitly only in the tenant project context |
+| Universal (connection of external services that apply everywhere) | `project` with user override fallback | `[ "*" ]` (default) |
 
-Der Filter ist eine **Höflichkeit gegenüber dem User** — er erzwingt nichts. Ein `defaultScope: user`-Form *technisch* in einem fachlichen Projekt aufzurufen ist erlaubt; es schreibt halt trotzdem in `_user_<user>` und der User wundert sich, warum die Änderung nicht projekt-spezifisch greift. Der `availableIn`-Filter blendet solche Verwirrungen aus, indem das Form gar nicht erst im Listing auftaucht.
+The filter is a **courtesy to the user** — it enforces nothing. Calling a `defaultScope: user` form *technically* in a domain project is allowed; it then still writes into `_user_<user>` and the user wonders why the change does not apply project-specifically. The `availableIn` filter hides such confusions by not letting the form appear in the listing at all.
 
-### Beispiele
+### Examples
 
 ```yaml
-# LLM-Setup: in jedem fachlichen Projekt verfügbar, nicht in System-Projekten
+# LLM setup: available in every domain project, not in system projects
 availableIn: [ "!_*" ]
 ```
 
 ```yaml
-# User-Notifications: nur im User-Namespace
+# User notifications: only in the user namespace
 availableIn: [ "_user_*" ]
 ```
 
 ```yaml
-# Tenant-Branding: explizit nur im Tenant-Projekt
+# Tenant branding: explicitly only in the tenant project
 availableIn: [ "_tenant" ]
 ```
 
 ```yaml
-# Nur in einem ganz bestimmten Projekt (z.B. ein Form, das mit einem Kit kommt)
+# Only in one specific project (e.g. a form that comes with a kit)
 availableIn: [ "research-2026" ]
 ```
 
 ```yaml
-# Überall (= Default, kann weggelassen werden)
+# Everywhere (= default, can be omitted)
 availableIn: [ "*" ]
 ```
 
-### Wirkungsbereich
+### Area of effect
 
-- `availableIn` greift **nur beim Listing** (`GET /setting-forms`). Die `GET /{name}`-, `POST /{name}/apply`-, `POST /{name}/validate`- und `POST /{name}/reset`-Endpunkte bleiben pattern-blind — ein bekannt-gemachter Form-Name lässt sich also weiterhin direkt aufrufen (z.B. via Deep-Link oder programmatic).
-- Project-installierte Forms (Source `PROJECT`, z.B. aus einem Kit) brauchen das Feld typischerweise nicht — sie sind durch die Cascade ohnehin nur im jeweiligen Projekt sichtbar. Relevant ist es vor allem für `RESOURCE`- und `VANCE`-Forms, die sonst überall mitgerendert würden.
-- Auth-Checks (siehe §4.3) sind **unabhängig** vom Listing-Filter. Ein Form mit `defaultScope: tenant`, das einem Nicht-Admin-User durch fehlendes `availableIn` versehentlich gezeigt wird, scheitert spätestens beim Apply an der Permission. `availableIn` ist UX, kein Security-Boundary.
+- `availableIn` applies **only at listing** (`GET /setting-forms`). The `GET /{name}`, `POST /{name}/apply`, `POST /{name}/validate` and `POST /{name}/reset` endpoints stay pattern-blind — a form name that has become known can thus still be called directly (e.g. via deep link or programmatically).
+- Project-installed forms (source `PROJECT`, e.g. from a kit) typically do not need the field — they are visible only in the respective project anyway through the cascade. It is relevant above all for `RESOURCE` and `VANCE` forms, which would otherwise be rendered everywhere.
+- Auth checks (see §4.3) are **independent** of the listing filter. A form with `defaultScope: tenant` that is accidentally shown to a non-admin user through a missing `availableIn` fails at the latest at apply on the permission. `availableIn` is UX, no security boundary.
 
 ---
 
-## 3. Form-Field-Typen
+## 3. Form field types
 
-Setting Forms verwenden dasselbe `FormField`-Schema wie Wizards §3. Alle dortigen Typen (`string`, `textarea`, `password`, `integer`, `number`, `boolean`, `select`, `multi_select`, `repeat`) und Gemeinsam-Felder (`name`, `label`, `help`, `required`, `defaultValue`, `choices`, `rows`, `min`/`max`, …) gelten 1:1.
+Setting forms use the same `FormField` schema as wizards §3. All types there (`string`, `textarea`, `password`, `integer`, `number`, `boolean`, `select`, `multi_select`, `repeat`) and common fields (`name`, `label`, `help`, `required`, `defaultValue`, `choices`, `rows`, `min`/`max`, …) apply 1:1.
 
-Setting Forms ergänzen vier Felder pro `FormField`:
+Setting forms add four fields per `FormField`:
 
-| Feld | Typ | Bedeutung |
+| Field | Type | Meaning |
 |---|---|---|
-| `bindsTo` | `{ key: String, scope?: String }` | Direct-Mapping. Field-Value wird beim Submit als Setting unter `key` im angegebenen `scope` geschrieben. Ohne `scope` wird `defaultScope` aus dem Top-Level genommen. Siehe §4 |
-| `showIf` | `String` (Pebble-Expression) | Field nur sichtbar, wenn Expression truthy. Field-Wert wird trotzdem mitgeführt, falls Sub-Templates ihn brauchen — UI-Logik, nicht Datenfilter. Siehe §5 |
-| `writeIf` | `String` (Pebble-Expression) | Beim Apply: nur schreiben wenn truthy. Wenn falsy → Setting-Key wird **gelöscht** (Cascade-Reset). Greift sowohl für `bindsTo` als auch implizit für Computed Settings (siehe §5.2) |
-| `choicesFrom` | `String` (Source-Name) | `select`/`multi_select` beziehen ihre Choices zur Laufzeit aus einem Inventar statt aus einer festen `choices`-Liste. Quellen siehe unten |
-| `allowCustom` | `boolean` | nur `select`, Default `false`. `true` = das Feld akzeptiert Werte außerhalb der (dynamischen) Choices: Der Renderer wird zur filterbaren Combobox (Freitext + Filter), und die Submit-Validierung überspringt die Choice-Whitelist. Gedacht für Inventar-Listen (`choicesFrom`), deren Einträge verschwinden können — nicht für geschlossene Enums wie `provider`. |
+| `bindsTo` | `{ key: String, scope?: String }` | Direct mapping. The field value is written on submit as a setting under `key` in the given `scope`. Without `scope` the `defaultScope` from the top level is taken. See §4 |
+| `showIf` | `String` (Pebble expression) | Field visible only if the expression is truthy. The field value is still carried along in case sub-templates need it — UI logic, not data filter. See §5 |
+| `writeIf` | `String` (Pebble expression) | On apply: write only if truthy. If falsy → the setting key is **deleted** (cascade reset). Applies both to `bindsTo` and implicitly to computed settings (see §5.2) |
+| `choicesFrom` | `String` (source name) | `select`/`multi_select` obtain their choices at runtime from an inventory instead of a fixed `choices` list. Sources see below |
+| `allowCustom` | `boolean` | `select` only, default `false`. `true` = the field accepts values outside the (dynamic) choices: the renderer becomes a filterable combobox (free text + filter), and the submit validation skips the choice whitelist. Intended for inventory lists (`choicesFrom`) whose entries can disappear — not for closed enums like `provider`. |
 
-**Type-Coercion zwischen Field und Setting:** Beim Schreiben in die `settings`-Collection wird der Field-Wert anhand des Field-`type` in den entsprechenden `SettingType` übersetzt:
+**Type coercion between field and setting:** when writing into the `settings` collection the field value is translated into the corresponding `SettingType` based on the field `type`:
 
-| Field-Type | SettingType | Hinweis |
+| Field type | SettingType | Note |
 |---|---|---|
-| `string`, `textarea`, `select` | `STRING` | Leer-Eingabe = eigenen Override entfernen bzw. geerbten Wert abschalten (siehe §6.4) |
-| `password` | `PASSWORD` | Verschlüsselung durch `SettingService`. Leer-Eingabe = "nicht ändern" (siehe §6.4) |
-| `integer` | `INT` oder `LONG` | Abhängig vom Wertebereich. Bei `bindsTo` kann optional `bindsTo.settingType: "LONG"` erzwingen. |
-| `number` | `DOUBLE` | Geschrieben als schlichte Dezimalzahl ohne nachlaufende Nullen (`10` bleibt `10`, nicht `10.0`) — ein Integer-Leser desselben Keys parst ganze Werte weiter. Ein Typ außerhalb dieser Tabelle wird nicht gerendert und nicht gespeichert; `BundledSettingFormsTest` prüft das für alle mitgelieferten Forms. |
+| `string`, `textarea`, `select` | `STRING` | Empty input = remove own override or switch off the inherited value (see §6.4) |
+| `password` | `PASSWORD` | Encryption by `SettingService`. Empty input = "do not change" (see §6.4) |
+| `integer` | `INT` or `LONG` | Depending on the value range. With `bindsTo` optionally `bindsTo.settingType: "LONG"` can force it. |
+| `number` | `DOUBLE` | Written as a plain decimal number without trailing zeros (`10` stays `10`, not `10.0`) — an integer reader of the same key continues to parse whole values. A type outside this table is neither rendered nor stored; `BundledSettingFormsTest` checks that for all shipped forms. |
 | `boolean` | `BOOLEAN` | |
-| `multi_select`, `repeat` | nicht erlaubt für `bindsTo` | Nur in `settings:`-Section über Pebble (z.B. `{{ tags | join(",") }}`) |
+| `multi_select`, `repeat` | not allowed for `bindsTo` | Only in the `settings:` section via Pebble (e.g. `{{ tags | join(",") }}`) |
 
-**Nicht direct-mappable Felder müssen in `settings:`-Computed-Outputs verarbeitet werden** — `bindsTo` greift nur für skalare, deterministisch-typisierbare Werte. Die Validation beim Form-Load lehnt z.B. ein `multi_select`-Field mit `bindsTo` ab.
+**Fields that are not direct-mappable must be processed in `settings:` computed outputs** — `bindsTo` applies only to scalar, deterministically typeable values. The validation on form load rejects e.g. a `multi_select` field with `bindsTo`.
 
-### Dynamische Choices: `choicesFrom`
+### Dynamic choices: `choicesFrom`
 
-Statt einer festen `choices`-Liste kann ein `select`-Feld seine Optionen **zur Laufzeit aus einem Inventar** beziehen — für Werte, deren Menge sich mit der Konfiguration ändert (Modelle, Such-Quellen):
+Instead of a fixed `choices` list a `select` field can obtain its options **at runtime from an inventory** — for values whose set changes with the configuration (models, search sources):
 
 ```yaml
   - name: defaultWeb
@@ -143,28 +143,28 @@ Statt einer festen `choices`-Liste kann ein `select`-Feld seine Optionen **zur L
     bindsTo: { key: "research.default.web" }
 ```
 
-| Source | Inhalt | Wert eines Choices |
+| Source | Content | Value of a choice |
 |---|---|---|
-| `ai-models` | alle `(provider, modelName)` des [llm-resource-management](llm-resource-management.md)-Catalogs, sichtbar für die aktuelle Ansicht | `"<provider>:<modelName>"` |
-| `ai-image-models` | dasselbe, auf `kind: image` gefiltert (Fenchurch-Aliase) | `"<provider>:<modelName>"` |
-| `ai-fim-models` | dasselbe, auf Modelle mit `fimTemplate` gefiltert (Follow-up-Completion) | `"<provider>:<modelName>"` |
-| `research-sources` | die konfigurierten Search-Source-Instanzen (`_vance/config/research/`-Dokumente, siehe [zarniwoop-service §8](zarniwoop-service.md#8-quellen-verwalten)) | Instanz-ID (Datei-Stamm), genau der Wert von `research.default.<modality>` |
+| `ai-models` | all `(provider, modelName)` of the [llm-resource-management](llm-resource-management.md) catalog, visible for the current view | `"<provider>:<modelName>"` |
+| `ai-image-models` | the same, filtered to `kind: image` (Fenchurch aliases) | `"<provider>:<modelName>"` |
+| `ai-fim-models` | the same, filtered to models with `fimTemplate` (follow-up completion) | `"<provider>:<modelName>"` |
+| `research-sources` | the configured search source instances (`_vance/config/research/` documents, see [zarniwoop-service §8](zarniwoop-service.md#8-configuration)) | instance ID (file stem), exactly the value of `research.default.<modality>` |
 
-`choicesFrom` und `choices` schließen sich aus — beides zusammen ist ein Form-Load-Fehler. Der Loader validiert den Source-Namen gegen die obige Tabelle; eine Form mit unbekanntem Source erscheint nicht im Listing. Die Choices werden beim `GET` **und** beim `validate`/`apply` aufgelöst (nicht nur beim Rendern).
+`choicesFrom` and `choices` are mutually exclusive — both together is a form load error. The loader validates the source name against the table above; a form with an unknown source does not appear in the listing. The choices are resolved on `GET` **and** on `validate`/`apply` (not only at rendering).
 
-Stale-Werte blocken das Form nicht: ein ererbter oder gespeicherter Wert, der nicht mehr im Inventar steht, wird unverändert durchgereicht; erst eine echte Änderung wird gegen die Choices validiert (`invalid_choice` — außer auf Feldern mit `allowCustom: true`, wo die Änderung selbst durchläuft). Wer also eine Quelle löscht, auf die ein Routing noch zeigt, kann das Form weiterhin öffnen und den toten Eintrag löschen (= Cascade-Reset, §6.4).
+Stale values do not block the form: an inherited or stored value that is no longer in the inventory is passed through unchanged; only a real change is validated against the choices (`invalid_choice` — except on fields with `allowCustom: true`, where the change itself passes). So whoever deletes a source that a routing still points at can still open the form and delete the dead entry (= cascade reset, §6.4).
 
-Sichtbar ist der Stale-Wert trotzdem: `allowCustom`-Felder rendern als Combobox, die den aktuellen Wert auch dann anzeigt, wenn er nicht (mehr) in der Choice-Liste steht — mit Hinweis „eigener oder veralteter Wert“ statt einer leer wirkenden Auswahl. Die ausgelieferten `choicesFrom`-Felder (`llm-setup`, `research-routing`) tragen dafür `allowCustom: true`.
+The stale value is nevertheless visible: `allowCustom` fields render as a combobox that shows the current value even when it is not (any more) in the choice list — with the hint "custom or outdated value" instead of an empty-looking selection. The shipped `choicesFrom` fields (`llm-setup`, `research-routing`) carry `allowCustom: true` for that.
 
-### Was v1 NICHT kann
+### What v1 can NOT do
 
-Dieselben Limits wie Wizards §3: keine `date`/`file`/`hidden`-Types, keine Multi-Step-Wizards, kein `showIf`-equivalent zwischen Page-Wechseln. `showIf` als Pebble-Expression auf Field-Ebene ist hier in v1 dabei (anders als Wizards, wo es v2 ist) — siehe Spezial-Hinweis in §11.
+The same limits as wizards §3: no `date`/`file`/`hidden` types, no multi-step wizards, no `showIf` equivalent between page changes. `showIf` as a Pebble expression at field level is included here in v1 (unlike wizards, where it is v2) — see the special note in §11.
 
 ---
 
-## 4. Direct-Mapping mit `bindsTo`
+## 4. Direct mapping with `bindsTo`
 
-Direct-Mapping ist der einfache, deklarative Fall: ein Form-Field korrespondiert 1:1 mit einem Setting-Key.
+Direct mapping is the simple, declarative case: a form field corresponds 1:1 to a setting key.
 
 ```yaml
 fields:
@@ -173,7 +173,7 @@ fields:
     label: { de: "Default-Modell", en: "Default model" }
     bindsTo:
       key: "ai.default.model"
-      scope: "project"            # optional; sonst defaultScope
+      scope: "project"            # optional; otherwise defaultScope
     choices:
       - { value: "claude-sonnet-4-6",  label: { de: "Sonnet 4.6", en: "Sonnet 4.6" } }
       - { value: "claude-opus-4-7",    label: { de: "Opus 4.7",   en: "Opus 4.7"   } }
@@ -184,53 +184,53 @@ fields:
     bindsTo: { key: "ai.providers.anthropic.api_key", scope: "project" }
 ```
 
-### 4.1 Live-Source-Indikator
+### 4.1 Live source indicator
 
-Direct-Mapped Fields zeigen im UI live ihren aktuellen Cascade-Source — der Renderer ruft beim Mount `GET /setting-forms/{name}` (siehe §8) und bekommt pro Field ein `currentValue` und `currentSource`:
+Direct-mapped fields show their current cascade source live in the UI — the renderer calls `GET /setting-forms/{name}` on mount (see §8) and gets per field a `currentValue` and `currentSource`:
 
 ```
-Default-Modell:     [claude-sonnet-4-6 ▼]    (effektiv aus _tenant)
-Anthropic API Key:  [••••••••••••]            (gesetzt in project)
+Default model:      [claude-sonnet-4-6 ▼]    (effective from _tenant)
+Anthropic API key:  [••••••••••••]            (set in project)
 ```
 
-Für `PASSWORD`-Felder ist `currentValue` immer `"***"` oder `"[set]"` (oder `null` wenn unset) — nie der Klartext. Siehe §11.
+For `PASSWORD` fields `currentValue` is always `"***"` or `"[set]"` (or `null` if unset) — never the plain text. See §11.
 
-### 4.2 `bindsTo` ohne `scope`
+### 4.2 `bindsTo` without `scope`
 
-Wenn `bindsTo.scope` fehlt, gilt `defaultScope` aus dem Top-Level. Wenn auch das fehlt: `project`. Damit decken einfache "Projekt-Settings"-Forms ohne Scope-Wiederholung 90% der Fälle ab:
+If `bindsTo.scope` is missing, `defaultScope` from the top level applies. If that is missing too: `project`. Thereby simple "project settings" forms without scope repetition cover 90% of the cases:
 
 ```yaml
 defaultScope: project
 fields:
   - name: anthropicKey
     type: password
-    bindsTo: { key: "ai.providers.anthropic.api_key" }   # → project-scope
+    bindsTo: { key: "ai.providers.anthropic.api_key" }   # → project scope
   - name: openaiKey
     type: password
-    bindsTo: { key: "ai.providers.openai.api_key" }      # → project-scope
+    bindsTo: { key: "ai.providers.openai.api_key" }      # → project scope
 ```
 
-### 4.3 Erlaubte Scope-Werte
+### 4.3 Allowed scope values
 
-| Scope | Resolved To | Auth-Anforderung |
+| Scope | Resolved to | Auth requirement |
 |---|---|---|
-| `project` | aktuelles Projekt aus Aufruf-Kontext; **ohne `projectId` im Request: `_tenant`** | User muss Schreibrechte im Projekt haben (bei `_tenant` also Tenant-Admin) |
-| `user` | `_user_<currentUser>` | User darf nur eigenen Namespace beschreiben |
-| `tenant` | `_tenant` | nur Tenant-Admin (siehe identity-credentials) |
+| `project` | current project from the call context; **without `projectId` in the request: `_tenant`** | The user must have write rights in the project (for `_tenant` thus tenant admin) |
+| `user` | `_user_<currentUser>` | The user may only write their own namespace |
+| `tenant` | `_tenant` | tenant admin only (see identity-credentials) |
 
-**Fehlender `projectId` = Tenant-Kontext, kein Fehler.** Das gesamte Subsystem liest „kein Projekt im Request" als `_tenant`: der Loader überspringt den Projekt-Layer und filtert `availableIn` gegen `_tenant` (§2a), und die Live-Cascade-Werte kommen aus `_tenant`. Der Write-Pfad folgt derselben Regel — sonst würde ein `defaultScope: project`-Form, das bewusst auch im Tenant-Kontext angeboten wird (`llm-setup`, `vault`, `fenchurch-style`), seine Werte korrekt anzeigen und beim Speichern scheitern. Wer ein Form ausschließlich in fachlichen Projekten haben will, schließt den Tenant-Kontext über `availableIn: [ "!_*" ]` aus (siehe `integrations-jira`).
+**A missing `projectId` = tenant context, not an error.** The whole subsystem reads "no project in the request" as `_tenant`: the loader skips the project layer and filters `availableIn` against `_tenant` (§2a), and the live cascade values come from `_tenant`. The write path follows the same rule — otherwise a `defaultScope: project` form that is deliberately offered also in the tenant context (`llm-setup`, `vault`, `fenchurch-style`) would display its values correctly and fail on saving. Whoever wants a form exclusively in domain projects excludes the tenant context via `availableIn: [ "!_*" ]` (see `integrations-jira`).
 
-`think-process` ist als Scope **nicht erlaubt** — Setting Forms sind UI-Konstrukte für persistente Konfiguration, nicht für transiente Process-Overrides.
+`think-process` is **not allowed** as a scope — setting forms are UI constructs for persistent configuration, not for transient process overrides.
 
 ---
 
-## 5. Pebble in Setting Forms
+## 5. Pebble in setting forms
 
-Setting Forms verwenden Pebble an **drei** klar abgegrenzten Stellen — nicht in einem freien `promptTemplate` wie Wizards. Das ist absichtlich: damit bleibt das Form deterministisch analysierbar (welche Keys werden potenziell geschrieben?) und der "wo kommt der aktuelle Wert her?"-Indikator funktioniert pro Field.
+Setting forms use Pebble in **three** clearly delimited places — not in a free `promptTemplate` like wizards. That is intentional: it keeps the form deterministically analyzable (which keys are potentially written?) and the "where does the current value come from?" indicator works per field.
 
-### 5.1 `showIf` und `writeIf` (Field-Ebene)
+### 5.1 `showIf` and `writeIf` (field level)
 
-Beide sind **Pebble-Expressions**, kein vollständiges Template — sie geben `boolean` zurück:
+Both are **Pebble expressions**, not a complete template — they return `boolean`:
 
 ```yaml
 fields:
@@ -246,24 +246,24 @@ fields:
     bindsTo: { key: "ai.providers.anthropic.api_key" }
 ```
 
-`showIf=false` → Field wird im UI ausgeblendet, aber sein Default-Wert wird beim Rendern weiter mitgeführt (z.B. falls eine `settings:`-Section ihn liest).
+`showIf=false` → the field is hidden in the UI, but its default value continues to be carried along on rendering (e.g. in case a `settings:` section reads it).
 
-`writeIf=false` → der Setting-Key wird beim Apply **gelöscht** (statt geschrieben). Das ist der Conditional-Reset-Pfad: Provider von Anthropic auf OpenAI wechseln räumt automatisch `ai.providers.anthropic.api_key` weg.
+`writeIf=false` → the setting key is **deleted** on apply (instead of written). That is the conditional reset path: switching the provider from Anthropic to OpenAI automatically clears away `ai.providers.anthropic.api_key`.
 
-### 5.2 `settings:`-Section (Output-Ebene)
+### 5.2 `settings:` section (output level)
 
-Hier sitzt die Pebble-Templating-Logik für **berechnete Settings**. Jeder Eintrag ist:
+This is where the Pebble templating logic for **computed settings** sits. Each entry is:
 
-| Feld | Typ | Pflicht | Bedeutung |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| `key` | `String` | ja | Setting-Key (Dot-Notation, siehe [settings-system §5](settings-system.md#5-namenskonventionen-keys)) |
-| `scope` | `String` | nein | `project` / `user` / `tenant`. Default: `defaultScope` |
-| `settingType` | `String` | nein | `STRING` (Default) / `INT` / `LONG` / `DOUBLE` / `BOOLEAN` / `PASSWORD`. Coercion siehe unten |
-| `value` | `String` (Pebble-Template) | ja | Wird gerendert; Ergebnis wird je nach `settingType` geparst |
-| `writeIf` | `String` (Pebble-Expression) | nein | Falsy → Key wird gelöscht statt geschrieben (gleiche Semantik wie auf Field-Ebene) |
-| `description` | `LocalizableText` | nein | optional, landet als `description` am Setting-Document |
+| `key` | `String` | yes | Setting key (dot notation, see [settings-system §5](settings-system.md#5-naming-conventions-keys)) |
+| `scope` | `String` | no | `project` / `user` / `tenant`. Default: `defaultScope` |
+| `settingType` | `String` | no | `STRING` (default) / `INT` / `LONG` / `DOUBLE` / `BOOLEAN` / `PASSWORD`. Coercion see below |
+| `value` | `String` (Pebble template) | yes | Rendered; the result is parsed according to `settingType` |
+| `writeIf` | `String` (Pebble expression) | no | Falsy → key is deleted instead of written (same semantics as at field level) |
+| `description` | `LocalizableText` | no | optional, lands as `description` on the setting document |
 
-**Beispiel:**
+**Example:**
 
 ```yaml
 fields:
@@ -299,34 +299,34 @@ settings:
       {% else %}2000{% endif %}
 ```
 
-### 5.3 Render-Kontext
+### 5.3 Render context
 
-Alle drei Pebble-Stellen sehen denselben Variablen-Satz:
+All three Pebble places see the same variable set:
 
-| Variable | Quelle | Notes |
+| Variable | Source | Notes |
 |---|---|---|
-| `<feldname>` | aktuelle User-Eingabe pro Field | Auch für `showIf`/`writeIf` von Feldern, die selbst gerade geprüft werden |
-| `lang` | Tenant-Default-Sprache | für mehrsprachige Texte in `description` |
-| `user` | Username | für User-Scope-Forms |
-| `project` | Projekt-Name | für project-scope-Forms |
-| `current` | Map<String, ?>: aktuelle Setting-Werte aus der Cascade | Für `value`-Templates, die "alten Wert übernehmen wenn nichts geändert" brauchen: `{{ current['ai.default.model'] | default('claude-sonnet-4-6') }}` |
+| `<fieldname>` | current user input per field | Also for `showIf`/`writeIf` of fields that are themselves being checked right now |
+| `lang` | tenant default language | for multilingual texts in `description` |
+| `user` | username | for user-scope forms |
+| `project` | project name | for project-scope forms |
+| `current` | Map<String, ?>: current setting values from the cascade | For `value` templates that need "keep the old value if nothing changed": `{{ current['ai.default.model'] | default('claude-sonnet-4-6') }}` |
 
-**Pebble-Subset:** wie bei [Recipes](recipes.md) und Wizards — `{{ var }}`, `{% if/elseif/else/endif %}`, `{% for x in xs %}`, `{% raw %}`. Keine Java-Reflection, kein `{% include %}`, keine externe Datei-Zugriffe. Compile-Validation beim Form-Load (fail-fast: ungültige Forms erscheinen nicht im Listing).
+**Pebble subset:** as with [recipes](recipes.md) and wizards — `{{ var }}`, `{% if/elseif/else/endif %}`, `{% for x in xs %}`, `{% raw %}`. No Java reflection, no `{% include %}`, no external file access. Compile validation on form load (fail-fast: invalid forms do not appear in the listing).
 
 ---
 
-## 6. Apply, Validate, Reset
+## 6. Apply, validate, reset
 
-### 6.1 Apply (Submit)
+### 6.1 Apply (submit)
 
-`POST /setting-forms/{name}/apply` bekommt `{ values: Record<string, FormValue> }`. Pipeline:
+`POST /setting-forms/{name}/apply` receives `{ values: Record<string, FormValue> }`. Pipeline:
 
-1. **Form-Validation** (server-side, synchron): `required`-Checks, Bounds, Select-Whitelist — wie Wizards §6.
-2. **`showIf` evaluieren** für jedes Field — Felder mit `showIf=false` werden für Schritt 3+4 wie "ausgeblendet" behandelt (ihre `bindsTo` greifen nicht direkt; ihr Wert ist aber in Pebble weiterhin lesbar).
-3. **Plan bauen:** alle `bindsTo`-Mappings + alle `settings:`-Einträge in eine flache Liste von `{ key, scope, value | DELETE, settingType }` übersetzen. `writeIf=false` → `DELETE`. Leere Eingaben → siehe §6.4 (`DELETE` / `WRITE ""` / `SKIP`, je nach Cascade-Schicht des Live-Werts). Konflikte (zwei Einträge für denselben Key+Scope) sind ein Form-Definition-Fehler → HTTP 400.
-4. **Auth-Check** pro Scope: User darf in dieses Scope schreiben (siehe §4.3).
-5. **Atomar anwenden:** alle Writes/Deletes in einer einzigen `SettingService.applyBatch(...)`-Operation. Wenn ein einzelner Write fehlschlägt (z.B. Encryption-Fehler beim PASSWORD), wird der gesamte Batch zurückgerollt und HTTP 500 mit Detail-Liste zurückgegeben.
-6. **Audit:** `SettingService` loggt jeden Write/Delete einzeln über den normalen Audit-Pfad. Setting Forms machen nichts Spezielles — sie sind nur ein Dispatcher.
+1. **Form validation** (server-side, synchronous): `required` checks, bounds, select whitelist — like wizards §6.
+2. **Evaluate `showIf`** for each field — fields with `showIf=false` are treated for steps 3+4 as "hidden" (their `bindsTo` does not apply directly; their value is however still readable in Pebble).
+3. **Build the plan:** translate all `bindsTo` mappings + all `settings:` entries into a flat list of `{ key, scope, value | DELETE, settingType }`. `writeIf=false` → `DELETE`. Empty inputs → see §6.4 (`DELETE` / `WRITE ""` / `SKIP`, depending on the cascade layer of the live value). Conflicts (two entries for the same key+scope) are a form definition error → HTTP 400.
+4. **Auth check** per scope: the user may write into this scope (see §4.3).
+5. **Apply atomically:** all writes/deletes in a single `SettingService.applyBatch(...)` operation. If a single write fails (e.g. encryption error on the PASSWORD), the entire batch is rolled back and HTTP 500 with a detail list is returned.
+6. **Audit:** `SettingService` logs every write/delete individually via the normal audit path. Setting forms do nothing special — they are only a dispatcher.
 
 Response:
 
@@ -340,45 +340,45 @@ Response:
 }
 ```
 
-### 6.2 Validate (Dry-Run, ohne Side-Effects)
+### 6.2 Validate (dry run, without side effects)
 
-`POST /setting-forms/{name}/validate` läuft die Pipeline bis Schritt 3 inklusive, ohne anzuwenden. Response: dieselbe `applied`-Liste als Plan, plus Form-Validation-Errors falls vorhanden. Damit kann das Frontend einen "Vorschau" zeigen, bevor der User auf "Speichern" klickt — besonders für Forms mit vielen Computed Settings nützlich.
+`POST /setting-forms/{name}/validate` runs the pipeline up to and including step 3, without applying. Response: the same `applied` list as a plan, plus form validation errors if present. With that the frontend can show a "preview" before the user clicks "save" — particularly useful for forms with many computed settings.
 
 ### 6.3 Reset
 
-`POST /setting-forms/{name}/reset` (nur wenn `clearable: true`) löscht **alle** Keys, die das Form potenziell schreibt — gesammelt aus `fields[].bindsTo.key` ∪ `settings[].key` —, jeweils auf dem zugehörigen Scope. **Nicht** auf der gesamten Cascade: nur die Schicht, in die das Form schreiben würde. So fallen die Werte sauber auf die nächst-äußere Cascade-Schicht zurück.
+`POST /setting-forms/{name}/reset` (only if `clearable: true`) deletes **all** keys that the form potentially writes — collected from `fields[].bindsTo.key` ∪ `settings[].key` —, each on the associated scope. **Not** on the whole cascade: only the layer into which the form would write. This way the values fall back cleanly to the next outer cascade layer.
 
-Reset benötigt dieselben Auth-Checks wie Apply (User muss in alle betroffenen Scopes schreiben dürfen).
+Reset needs the same auth checks as apply (the user must be allowed to write into all affected scopes).
 
-### 6.4 Empty-Value-Semantik
+### 6.4 Empty-value semantics
 
-Eine leere Eingabe ist für sich genommen **ambig**: "Feld nicht angefasst" und "hier soll nichts stehen" sehen auf der Wire identisch aus. Aufgelöst wird das nicht über eine zusätzliche UI-Frage, sondern über die **Cascade-Schicht, die den aktuellen Wert hält** (`FormFieldDto.currentSource`, §4.1 — dieselbe Information, die die UI als Live-Source-Indikator anzeigt):
+An empty input is **ambiguous** in itself: "field not touched" and "nothing should stand here" look identical on the wire. This is resolved not by an additional UI question, but by the **cascade layer that holds the current value** (`FormFieldDto.currentSource`, §4.1 — the same information the UI shows as the live source indicator):
 
-| Live-Wert liegt … | Aktion | Bedeutung |
+| Live value lies … | Action | Meaning |
 |---|---|---|
-| im **editierten Scope selbst** | `DELETE` | "mein Override weg" — der Key verschwindet, die äußere Schicht wird wieder geerbt |
-| in einer **äußeren Schicht** (geerbt) | `WRITE ""` | "hier kein Wert, trotz äußerer Schicht" — bricht die Cascade auf diesem Scope |
-| **nirgends** | `SKIP` | es gibt weder Override zum Entfernen noch geerbten Wert zum Verdecken |
+| in the **edited scope itself** | `DELETE` | "my override gone" — the key disappears, the outer layer is inherited again |
+| in an **outer layer** (inherited) | `WRITE ""` | "no value here, despite the outer layer" — breaks the cascade on this scope |
+| **nowhere** | `SKIP` | there is neither an override to remove nor an inherited value to mask |
 
-Der Mittelfall ist der Grund, warum das Formular überhaupt `""` schreiben können muss: `SettingService.getStringValueCascade` stoppt an jeder Schicht, die den Key **gesetzt** hat — nur ein `null`-Wert kaskadiert weiter (siehe [settings-system.md §Empty vs. Unset](settings-system.md)). Consumer lesen blank durchgängig als "nicht konfiguriert" und fallen auf ihren eigenen Default zurück. Ohne diese Regel würde das Leeren eines geerbten Feldes **stillschweigend nichts tun** — der äußere Wert bliebe einfach in Kraft.
+The middle case is the reason why the form must be able to write `""` at all: `SettingService.getStringValueCascade` stops at every layer that has the key **set** — only a `null` value cascades on (see [settings-system.md §Empty vs. Unset](settings-system.md)). Consumers consistently read blank as "not configured" and fall back to their own default. Without this rule, clearing an inherited field would **silently do nothing** — the outer value would simply remain in force.
 
-Kanonisches Beispiel: Der Tenant leitet allen OpenAI-Verkehr über einen Firmen-Proxy (`ai.provider.openai.baseUrl = https://egress.acme.internal/openai/v1`), ein Projekt soll direkt raus. Feld im Projekt leeren → `WRITE ""` → Cascade stoppt im Projekt → `ChatBehaviorBuilder.resolveBaseUrl` liefert `null` → der Provider nimmt seinen Spring-Default (`api.openai.com`). Kein Duplizieren der Upstream-URL, kein Platzhalter-Sentinel.
+Canonical example: the tenant routes all OpenAI traffic through a company proxy (`ai.provider.openai.baseUrl = https://egress.acme.internal/openai/v1`), a project should go out directly. Clear the field in the project → `WRITE ""` → cascade stops in the project → `ChatBehaviorBuilder.resolveBaseUrl` returns `null` → the provider takes its Spring default (`api.openai.com`). No duplicating of the upstream URL, no placeholder sentinel.
 
-Beachte, was das Beispiel **nicht** ist: ein Gateway wie Cortecs gehört nicht auf `ai.provider.openai.baseUrl`, sondern in eine eigene Provider-Instanz (`ai.provider.cortecs.*`, siehe [llm-resource-management](llm-resource-management.md) §3). Der Proxy hier bleibt derselbe Anbieter unter derselben Kennung — nur der Weg dorthin ist ein anderer. Genau das ist die Trennlinie: `baseUrl` verlegt den Weg zu einer Instanz, es macht keine zweite daraus.
+Note what the example is **not**: a gateway like Cortecs does not belong on `ai.provider.openai.baseUrl`, but in a provider instance of its own (`ai.provider.cortecs.*`, see [llm-resource-management](llm-resource-management.md) §3). The proxy here stays the same provider under the same identifier — only the way there is different. That is precisely the dividing line: `baseUrl` relocates the way to an instance, it does not make a second one out of it.
 
-**Drei bewusste Ausnahmen** bleiben bei `SKIP`:
+**Three deliberate exceptions** stay with `SKIP`:
 
-- **Nicht submittierte Felder:** Ein Key, der im `values`-Objekt **fehlt** (oder als JSON-`null` drinsteht), gilt als "nicht angefasst", nicht als "geleert". Die Web-UI schickt zwar immer alle Felder mit (vorbelegt aus der Cascade), ein partieller Submit ist über die API aber legitim und darf nichts löschen oder leeren, was der Caller nie erwähnt hat. Explizit leer ist ausschließlich `"key": ""`.
-- **`password`-Field-Type:** eine leere Eingabe bedeutet weiterhin "nicht ändern" — der existierende Setting-Eintrag bleibt unangetastet. Das ist nötig, weil die UI den Wert nicht im Klartext zurückbekommt und der User daher nicht "den alten Wert tippen" kann. Wer einen Password-Setting löschen will, nutzt den Reset-Button (§6.3) oder eine explizite Boolean-Checkbox "API-Key zurücksetzen" mit `writeIf: "!resetApiKey"`. Credentials werden nie durch eine leere Eingabe gecleart.
-- **Nicht-`STRING`-Typen (`integer`, `boolean`, …) mit geerbtem Wert:** `""` ist kein parsebarer Wert dieser Typen. Die typisierten Getter behandeln blank als "nicht gesetzt", ein Consumer, der den Cascade-String direkt parst, würde aber fliegen. Der `DELETE`-Fall (eigenen Override entfernen) gilt für sie unverändert.
+- **Non-submitted fields:** a key that is **missing** from the `values` object (or stands in it as JSON `null`) counts as "not touched", not as "cleared". The web UI always sends all fields (prefilled from the cascade), but a partial submit is legitimate via the API and must not delete or clear anything the caller never mentioned. Explicitly empty is exclusively `"key": ""`.
+- **`password` field type:** an empty input continues to mean "do not change" — the existing setting entry stays untouched. That is necessary because the UI does not get the value back in plain text and the user therefore cannot "type the old value". Whoever wants to delete a password setting uses the reset button (§6.3) or an explicit boolean checkbox "reset API key" with `writeIf: "!resetApiKey"`. Credentials are never cleared by an empty input.
+- **Non-`STRING` types (`integer`, `boolean`, …) with an inherited value:** `""` is not a parseable value of these types. The typed getters treat blank as "not set", but a consumer that parses the cascade string directly would crash. The `DELETE` case (remove own override) applies to them unchanged.
 
-Der Unchanged-Check aus §6.1 greift **vorher**: ein Feld, dessen submittierter Wert dem effektiven Cascade-Wert entspricht, wird gar nicht erst geschrieben. Ein bereits explizit leeres Feld erneut leer abzuschicken ist damit ein `SKIP`, kein zweiter Write.
+The unchanged check from §6.1 applies **beforehand**: a field whose submitted value equals the effective cascade value is not even written. Resubmitting an already explicitly empty field as empty is thereby a `SKIP`, not a second write.
 
 ---
 
-## 7. Cascade — wie ein Setting-Form-Name aufgelöst wird
+## 7. Cascade — how a setting form name is resolved
 
-Identisch zur Wizard-Cascade (Wizards §4):
+Identical to the wizard cascade (wizards §4):
 
 ```
 load(tenantId, projectId, userId, name) → Optional<ResolvedSettingForm> :=
@@ -391,7 +391,7 @@ load(tenantId, projectId, userId, name) → Optional<ResolvedSettingForm> :=
     5. → empty
 ```
 
-Listing aggregiert alle vier Schichten und dedupliziert nach `name` (erste Schicht gewinnt).
+The listing aggregates all four layers and deduplicates by `name` (first layer wins).
 
 ---
 
@@ -399,11 +399,11 @@ Listing aggregiert alle vier Schichten und dedupliziert nach `name` (erste Schic
 
 ### `GET /brain/{tenant}/setting-forms`
 
-Listet aufgelöste Setting Forms für den aktuellen Kontext. Response wie bei Wizards — `name, title, description, icon, category, source` plus zusätzlich `clearable: boolean`. Keine Felder, keine `settings:`-Section, keine Werte.
+Lists resolved setting forms for the current context. Response as with wizards — `name, title, description, icon, category, source` plus additionally `clearable: boolean`. No fields, no `settings:` section, no values.
 
 ### `GET /brain/{tenant}/setting-forms/{name}?project={projectId}`
 
-Liefert die volle Form-Definition (Fields inkl. Field-Metadaten) **plus** pro direct-mapped Field die aktuellen Cascade-Werte für den angegebenen Projekt-Kontext:
+Delivers the full form definition (fields incl. field metadata) **plus** per direct-mapped field the current cascade values for the given project context:
 
 ```json
 {
@@ -432,104 +432,104 @@ Liefert die volle Form-Definition (Fields inkl. Field-Metadaten) **plus** pro di
 }
 ```
 
-Pebble-Templates (`value`, `showIf`, `writeIf`) werden **nicht** ausgeliefert — Backend-only.
+Pebble templates (`value`, `showIf`, `writeIf`) are **not** delivered — backend-only.
 
 ### `POST /brain/{tenant}/setting-forms/{name}/apply?project={projectId}`
 
-Body: `{ values: Record<string, FormValue> }`. Antwortet mit der `applied`-Liste — siehe §6.1.
+Body: `{ values: Record<string, FormValue> }`. Answers with the `applied` list — see §6.1.
 
 ### `POST /brain/{tenant}/setting-forms/{name}/validate?project={projectId}`
 
-Wie `/apply`, aber Dry-Run. Siehe §6.2.
+Like `/apply`, but dry run. See §6.2.
 
 ### `POST /brain/{tenant}/setting-forms/{name}/reset?project={projectId}`
 
-Löscht alle vom Form referenzierten Keys auf den jeweiligen Scopes. Siehe §6.3.
+Deletes all keys referenced by the form on the respective scopes. See §6.3.
 
 ---
 
-## 9. UI-Integration (Web)
+## 9. UI integration (web)
 
-### Aufruf-Kontexte
+### Call contexts
 
-Setting Forms erscheinen dort, wo der User Settings administriert:
-- **Settings-Page** (`settings.html`) — die geführte Einstellungs-Fläche für alle Scopes
-  (Nachfolger der Scopes-Page; das Forms-Listing läuft dort im Tab „Settings“)
-  (Tenant, `_user_<login>`, Projekt): listet Forms und Settings-Doc-Kinds pro
-  Kategorie-Gruppe, öffnet das Form inline über `SettingFormView.vue`. Der
-  User-Scope wird als `_user_<login>`-`projectId` übergeben, sodass
-  `availableIn: ["_user_*"]`-Forms dort erscheinen. Siehe
+Setting forms appear where the user administers settings:
+- **Settings page** (`settings.html`) — the guided settings surface for all scopes
+  (successor of the scopes page; the forms listing runs there in the "Settings" tab)
+  (tenant, `_user_<login>`, project): lists forms and settings doc kinds per
+  category group, opens the form inline via `SettingFormView.vue`. The
+  user scope is passed as the `_user_<login>` `projectId`, so that
+  `availableIn: ["_user_*"]` forms appear there. See
   [settings-panel.md](settings-panel.md).
-- **Profile-Editor** (`profile.html`) — behält den Self-Service-Kern (Sprache,
-  Timezone, Theme, Speech über den Allowlist-Pfad
-  `PUT /brain/{tenant}/profile/settings/<key>`); User-Scope-Forms zeigen
-  stattdessen in der Settings-Page, die Profile-Page verlinkt nicht mehr auf
-  ein eigenes Forms-Listing.
+- **Profile editor** (`profile.html`) — keeps the self-service core (language,
+  timezone, theme, speech via the allowlist path
+  `PUT /brain/{tenant}/profile/settings/<key>`); user-scope forms
+  show in the settings page instead, the profile page no longer links to
+  a forms listing of its own.
 
-Setting Forms erscheinen **nicht** im Chat-Editor (im Gegensatz zu Wizards) — sie sind Konfiguration, nicht Konversation. Wenn der User aus einem Chat heraus eine Setting-Änderung will, ist das ein normaler Workspace-Navigations-Schritt.
+Setting forms do **not** appear in the chat editor (unlike wizards) — they are configuration, not conversation. If the user wants a setting change from within a chat, that is a normal workspace navigation step.
 
 ### Renderer
 
-Die Vue-Komponente `FormFields.vue` aus dem Wizard-System wird **unverändert** wiederverwendet — sie kennt nur das `FormField`-Schema und gibt einen `Record<string, FormValue>` zurück. Die Setting-Form-spezifische Wrapper-Komponente `SettingFormView.vue`:
+The Vue component `FormFields.vue` from the wizard system is reused **unchanged** — it knows only the `FormField` schema and returns a `Record<string, FormValue>`. The setting-form-specific wrapper component `SettingFormView.vue`:
 
-1. Lädt `GET /setting-forms/{name}` und befüllt die Initial-Values aus `currentValue` pro Field.
-2. Rendert `FormFields.vue` mit dem Schema.
-3. Zeigt pro direct-mapped Field unter dem Input einen kleinen Subtitle `effektiv aus <source>` (mit Icon).
-4. Bietet drei Buttons: "Speichern" (→ `/apply`), "Vorschau" (→ `/validate`, zeigt Plan in Modal), "Zurücksetzen" (→ `/reset`, mit Bestätigung).
-5. Nach erfolgreichem `/apply`: Form-State wird mit den neuen `currentValue`/`currentSource` aktualisiert (kein vollständiges Reload nötig).
+1. Loads `GET /setting-forms/{name}` and fills the initial values from `currentValue` per field.
+2. Renders `FormFields.vue` with the schema.
+3. Shows per direct-mapped field below the input a small subtitle `effective from <source>` (with icon).
+4. Offers three buttons: "Save" (→ `/apply`), "Preview" (→ `/validate`, shows the plan in a modal), "Reset" (→ `/reset`, with confirmation).
+5. After a successful `/apply`: the form state is updated with the new `currentValue`/`currentSource` (no full reload needed).
 
 ### Style
 
-Wie [web-ui §7](web-ui.md#7-ui-konsistenz): nur `VButton`, `VInput`, `VTextarea`, `VSelect`, `VCheckbox`, `VPassword`, `VAlert`, `VCard` aus der Komponentenbibliothek. Keine DaisyUI-Klassen außerhalb von `src/components/`.
+As [web-ui §7](web-ui.md#7-ui-consistency): only `VButton`, `VInput`, `VTextarea`, `VSelect`, `VCheckbox`, `VPassword`, `VAlert`, `VCard` from the component library. No DaisyUI classes outside `src/components/`.
 
 ---
 
-## 10. CLI-Integration (Foot)
+## 10. CLI integration (Foot)
 
 `vance settings-form list`
-listet alle für die aktuelle Session verfügbaren Setting Forms.
+lists all setting forms available for the current session.
 
 `vance settings-form show <name>`
-zeigt die Felder + aktuelle Werte (PASSWORD maskiert).
+shows the fields + current values (PASSWORD masked).
 
 `vance settings-form apply <name>`
-öffnet einen interaktiven Picocli-/JLine-Prompt, der die Felder sequenziell abfragt — gleiche Pattern wie Wizards (§9 in `wizards.md`). Submit ruft denselben `/apply`-Endpunkt.
+opens an interactive Picocli/JLine prompt that asks the fields sequentially — the same pattern as wizards (§9 in `wizards.md`). Submit calls the same `/apply` endpoint.
 
 `vance settings-form reset <name>`
-ruft `/reset` mit Bestätigungs-Prompt.
+calls `/reset` with a confirmation prompt.
 
-CLI-Setting-Forms sind v1.x — nicht zwingend für v1, weil die Web-UI die primäre Bühne ist.
+CLI setting forms are v1.x — not mandatory for v1, because the web UI is the primary stage.
 
 ---
 
-## 11. Sicherheit & Kontrakte
+## 11. Security & contracts
 
-- **Pebble-Sandbox:** Wie bei Recipes und Wizards — nur das deklarative Syntax-Subset. Keine Reflection, kein `{% include %}`.
-- **Cascade-Quellen:** `_user_<userId>`-Schicht ist nur für den jeweiligen User sichtbar. Project- und Tenant-Schicht laufen über die normalen Permission-Regeln.
-- **PASSWORD-Werte:** Werden in `currentValue` ausschließlich als `"***"` (gesetzt) oder `null` (nicht gesetzt) zurückgegeben — niemals im Klartext, weder über `GET /{name}` noch über `/validate`. `/apply` schreibt sie verschlüsselt über `SettingService.setPassword(...)`.
-- **Scope-Auth:** Pro Scope-Wert getrennt geprüft (siehe §4.3). Ein Form mit gemischten Scopes (z.B. `bindsTo.scope: project` und `settings[*].scope: tenant`) braucht **alle** entsprechenden Permissions — ein User ohne Tenant-Admin sieht das Form gar nicht erst im Listing.
-- **Conflict-Detection:** Wenn zwei Einträge (Fields + Computed) denselben `(key, scope)`-Tupel referenzieren, lehnt der Form-Loader die Definition beim Boot ab (WARN-Log, fehlt im Listing). Damit gibt es kein "letzter Schreiber gewinnt"-Verhalten zur Laufzeit.
-- **Fail-Fast beim Load:** Forms mit ungültigem YAML, fehlenden Pflichtfeldern, Pebble-Syntax-Fehlern in `value`/`showIf`/`writeIf`, oder unbekanntem `settingType` werden beim Boot/Refresh **nicht** ins Listing aufgenommen.
-- **Audit-Trail:** Jeder Setting-Write durch ein Form geht über `SettingService` und landet im normalen Audit-Log mit `source: setting-form/<name>`. Damit ist später nachvollziehbar, *welches* Form einen Setting-Wert gesetzt hat.
+- **Pebble sandbox:** as with recipes and wizards — only the declarative syntax subset. No reflection, no `{% include %}`.
+- **Cascade sources:** the `_user_<userId>` layer is visible only to the respective user. Project and tenant layers run through the normal permission rules.
+- **PASSWORD values:** are returned in `currentValue` exclusively as `"***"` (set) or `null` (not set) — never in plain text, neither via `GET /{name}` nor via `/validate`. `/apply` writes them encrypted via `SettingService.setPassword(...)`.
+- **Scope auth:** checked separately per scope value (see §4.3). A form with mixed scopes (e.g. `bindsTo.scope: project` and `settings[*].scope: tenant`) needs **all** corresponding permissions — a user without tenant admin does not even see the form in the listing.
+- **Conflict detection:** if two entries (fields + computed) reference the same `(key, scope)` tuple, the form loader rejects the definition at boot (WARN log, missing from the listing). Thereby there is no "last writer wins" behavior at runtime.
+- **Fail-fast on load:** forms with invalid YAML, missing mandatory fields, Pebble syntax errors in `value`/`showIf`/`writeIf`, or an unknown `settingType` are **not** included in the listing at boot/refresh.
+- **Audit trail:** every setting write by a form goes via `SettingService` and lands in the normal audit log with `source: setting-form/<name>`. That makes it traceable later *which* form set a setting value.
 
 ---
 
 ## 12. Roadmap
 
-| Phase | Inhalt |
+| Phase | Content |
 |---|---|
-| **v1** | Schema + Backend-Service + Cascade + `GET /setting-forms`, `GET /{name}`, `POST /apply`, `POST /validate`, `POST /reset` + `SettingFormView.vue` (auf Basis `FormFields.vue`) + Workspace-Editor-Tab + Profile-Editor-Tab + 3 Bundled-Forms (`llm-setup`, `quota-preset`, `integrations-jira`) — `quota-preset` am 2026-10-16 entfernt: es schrieb `quota.*_tokens`, das nie jemand durchgesetzt hat; das echte Budget ist `llm-budget` ([llm-resource-management](llm-resource-management.md) §5a) |
-| **v1.x** | CLI-Integration (`vance settings-form ...`) + Tenant-Admin-Bereich + Mobile-Renderer (`vance-fingers`) |
-| **v2** | Conditional Fields (`showIf`) hat dieselbe Pebble-Syntax wie hier, wird aber in Wizards von v2 nachgezogen — gemeinsame Renderer-Logik kommt aus diesem Modul. Multi-Step-Forms (Pages). Cross-Field-Validation (z.B. "min-Wert ≤ max-Wert"). |
-| **v3** | User-Editor für eigene Setting Forms im Web-UI (Form-Definition als Form definieren — meta, analog Wizard-v3). |
+| **v1** | Schema + backend service + cascade + `GET /setting-forms`, `GET /{name}`, `POST /apply`, `POST /validate`, `POST /reset` + `SettingFormView.vue` (based on `FormFields.vue`) + workspace editor tab + profile editor tab + 3 bundled forms (`llm-setup`, `quota-preset`, `integrations-jira`) — `quota-preset` removed on 2026-10-16: it wrote `quota.*_tokens`, which nobody ever enforced; the real budget is `llm-budget` ([llm-resource-management](llm-resource-management.md) §5a) |
+| **v1.x** | CLI integration (`vance settings-form ...`) + tenant admin area + mobile renderer (`vance-fingers`) |
+| **v2** | Conditional fields (`showIf`) have the same Pebble syntax as here, but are brought along in wizards in v2 — shared renderer logic comes from this module. Multi-step forms (pages). Cross-field validation (e.g. "min value ≤ max value"). |
+| **v3** | User editor for own setting forms in the web UI (define the form definition as a form — meta, analogous to wizard v3). |
 
 ---
 
-## 13. Beispiel — Conditional-Reset (illustrativ, kein ausgeliefertes Form)
+## 13. Example — conditional reset (illustrative, not a shipped form)
 
-Das folgende Form gibt es **nicht** auf der Platte; es existiert hier, um vier Mechaniken in einem Stück zu zeigen. Die ausgelieferten Forms stehen unter `vance-brain/src/main/resources/vance-defaults/_vance/setting_forms/`.
+The following form does **not** exist on disk; it exists here to show four mechanics in one piece. The shipped forms are under `vance-brain/src/main/resources/vance-defaults/_vance/setting_forms/`.
 
-**Und es zeigt zugleich, was so nicht gebaut wird.** Ein `bindsTo.key` ist ein fester String, ein Form kann also genau eine Instanz adressieren. Ein Form mit einem Key-Feld je Provider — wie hier — verträgt darum keinen zweiten Endpunkt desselben Protokolls: die reale `llm-setup.yaml` hatte genau diese Form, und ein Gateway neben OpenAI war über die Oberfläche schlicht nicht konfigurierbar. Provider-Credentials liegen deshalb heute in **einem Form je Provider-Instanz** (`llm-provider-<instanz>.yaml`, siehe [llm-resource-management](llm-resource-management.md) §3); `llm-setup.yaml` behält nur, was tatsächlich global ist. Wer ein Form für eine Familie gleichartiger Ziele entwirft, entwirft ein Form **pro Ziel**.
+**And it shows at the same time what is not built this way.** A `bindsTo.key` is a fixed string, so a form can address exactly one instance. A form with one key field per provider — like here — therefore does not tolerate a second endpoint of the same protocol: the real `llm-setup.yaml` had exactly this shape, and a gateway next to OpenAI was simply not configurable via the surface. Provider credentials therefore today lie in **one form per provider instance** (`llm-provider-<instance>.yaml`, see [llm-resource-management](llm-resource-management.md) §3); `llm-setup.yaml` keeps only what is actually global. Whoever designs a form for a family of similar targets designs a form **per target**.
 
 ```yaml
 title:       { de: "LLM-Einstellungen (Beispiel)",     en: "LLM Settings (example)" }
@@ -598,9 +598,9 @@ settings:
     value: "1.0"
 ```
 
-Das Form deckt vier Szenarien sauber ab:
+The form covers four scenarios cleanly:
 
-- **Provider-Switch:** ändert `ai.default.provider`, blendet die anderen Key-Felder aus, und löscht via `writeIf` die alten Keys (Conditional-Reset).
-- **Modell-Wahl:** unabhängig vom Provider, direct mapped.
-- **Tracing-Toggle:** ein Boolean-Field steuert zwei Setting-Writes (`enabled` immer, `sample_rate` nur wenn aktiv).
-- **Reset-Button:** löscht alle sechs Keys (`ai.default.provider`, `ai.default.model`, drei Provider-API-Keys, `tracing.llm.enabled`, `tracing.llm.sample_rate`) auf Projekt-Ebene — Cascade fällt sauber zurück auf `_tenant`.
+- **Provider switch:** changes `ai.default.provider`, hides the other key fields, and deletes the old keys via `writeIf` (conditional reset).
+- **Model choice:** independent of the provider, direct mapped.
+- **Tracing toggle:** a boolean field controls two setting writes (`enabled` always, `sample_rate` only if active).
+- **Reset button:** deletes all six keys (`ai.default.provider`, `ai.default.model`, three provider API keys, `tracing.llm.enabled`, `tracing.llm.sample_rate`) at project level — the cascade falls back cleanly to `_tenant`.

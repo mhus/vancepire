@@ -1,35 +1,35 @@
 # Vancetope — Zarniwoop Service (Research / Search Provider System)
 
-> Persona: **Zarniwoop** (*The Hitchhiker's Guide to the Galaxy*) — der Imperium-Mitarbeiter, der ein elektronisches Modell des Universums in seinem Büro hat. Wer etwas wissen will, fragt nicht das Universum direkt — er fragt Zarniwoop, und der weiß, welcher Sub-Index zuständig ist.
+> Persona: **Zarniwoop** (*The Hitchhiker's Guide to the Galaxy*) — the Imperial employee who has an electronic model of the universe in his office. Whoever wants to know something does not ask the universe directly — they ask Zarniwoop, and he knows which sub-index is responsible.
 >
-> Zarniwoop ist Vancetope's **Research-/Search-Provider-System**: ein zentraler Dispatcher, eine Plugin-fähige Protocol-SPI, eine projekt-gebundene Factory und eine dünne LLM-Tool-Schicht über mehreren Provider-Backends (Serper, Wikipedia, OpenAlex, arXiv, PubMed, OpenLibrary, HackerNews). Ein Tool-Schema pro Aufgabe, eine Modality-Param-Achse, kein hartes Provider-Coupling im LLM-Vertrag.
+> Zarniwoop is Vancetope's **research / search provider system**: a central dispatcher, a plugin-capable protocol SPI, a project-bound factory and a thin LLM tool layer over several provider backends (Serper, Wikipedia, OpenAlex, arXiv, PubMed, OpenLibrary, HackerNews). One tool schema per task, a modality param axis, no hard provider coupling in the LLM contract.
 >
-> Siehe auch: [agrajag-engine](agrajag-engine.md) | [light-llm-service](light-llm-service.md) | [recipes](recipes.md) | [tool-availability](tool-availability.md) | [addon-system](addon-system.md)
+> See also: [agrajag-engine](agrajag-engine.md) | [light-llm-service](light-llm-service.md) | [recipes](recipes.md) | [tool-availability](tool-availability.md) | [addon-system](addon-system.md)
 
 ---
 
-## 1. Zweck & Abgrenzung
+## 1. Purpose & scope
 
-**Problem.** Ohne zentralen Layer braucht jede Such-Modalität (Web, Image, Video, PDF, Academic, Encyclopedia, Books, News) ein eigenes hart verdrahtetes Tool mit eigenem Setting-Key, eigener Result-Form und eigenem Quota-Check. Provider-Ausfall = Total-Ausfall der Modality; neuer Provider = neues Tool + neues LLM-Schema + neuer Migration-PR.
+**Problem.** Without a central layer every search modality (web, image, video, PDF, academic, encyclopedia, books, news) needs its own hard-wired tool with its own setting key, its own result shape and its own quota check. Provider outage = total outage of the modality; new provider = new tool + new LLM schema + new migration PR.
 
-**Lösung.** Zarniwoop trennt drei Schichten:
+**Solution.** Zarniwoop separates three layers:
 
-1. **`SearchProtocol`-SPI** — eine Spring-Bean pro Wire-Format (Serper-JSON, Wikipedia-REST, arXiv-Atom, OpenAlex-JSON, PubMed-E-utilities, …). Wissens-Implementierung des Adapters.
-2. **`SearchProviderInstance`** — eine konkrete URL + Credentials + Endpoint-Konfiguration, durch die `SearchProviderFactory` aus den Dokumenten unter `_vance/config/research/` instanziiert. Mehrere Instanzen desselben Protokolls sind erlaubt (`serper-main`, `serper-eu`).
-3. **`ZarniwoopService`** — der eine Dispatcher-Einstiegspunkt. Resolved Kandidaten-Cascade für `(scope, modality, tier)`, dispatched, fängt Hard-Failures ab und reicht sie an `AgrajagChecker` für Cooldown-Setzung weiter.
+1. **`SearchProtocol` SPI** — one Spring bean per wire format (Serper JSON, Wikipedia REST, arXiv Atom, OpenAlex JSON, PubMed E-utilities, …). Knowledge implementation of the adapter.
+2. **`SearchProviderInstance`** — a concrete URL + credentials + endpoint configuration, instantiated by the `SearchProviderFactory` from the documents under `_vance/config/research/`. Several instances of the same protocol are allowed (`serper-main`, `serper-eu`).
+3. **`ZarniwoopService`** — the one dispatcher entry point. Resolves the candidate cascade for `(scope, modality, tier)`, dispatches, catches hard failures and passes them on to `AgrajagChecker` for cooldown setting.
 
-Frontend-Surface sind fünf LLM-Tools (siehe §6), die mit Modality-Param arbeiten. Schema bleibt bei neuen Providern stabil — Add-ons bringen `SearchProtocol`-Beans mit, nicht neue Tools.
+The frontend surface is five LLM tools (see §6) that work with a modality param. The schema stays stable with new providers — add-ons bring `SearchProtocol` beans, not new tools.
 
-**Was Zarniwoop nicht ist:**
+**What Zarniwoop is not:**
 
-- **Kein URL-Loader.** [`web_fetch`](server-tools.md) bleibt orthogonal — Zarniwoop liefert Trefferlisten, fetch lädt Inhalte.
-- **Keine eigene Engine.** Single-Shot-Tool-Calls, kein `ThinkProcess`-Lifecycle, kein Lane-Lock. Bauform wie [Fenchurch](fenchurch-service.md) / Fook: Spring-`@Service` + Tool-Adapter.
-- **Kein RAG-Index-Owner.** Ein `LocalIndexProtocol` könnte die SPI implementieren und auf den RAG-Stack zugreifen; Zarniwoop bündelt nur Auswahl + Dispatch.
-- **Kein LLM-basiertes Re-Ranking pro Hit.** Das übernimmt der `ZarniwoopResearchService` (siehe §7) optional als kurated Pipeline — nicht der Dispatcher selbst.
+- **No URL loader.** [`web_fetch`](server-tools.md) stays orthogonal — Zarniwoop delivers hit lists, fetch loads content.
+- **No engine of its own.** Single-shot tool calls, no `ThinkProcess` lifecycle, no lane lock. Build like [Fenchurch](fenchurch-service.md) / Fook: Spring `@Service` + tool adapter.
+- **No RAG index owner.** A `LocalIndexProtocol` could implement the SPI and access the RAG stack; Zarniwoop bundles only selection + dispatch.
+- **No LLM-based re-ranking per hit.** The `ZarniwoopResearchService` (see §7) takes that over optionally as a curated pipeline — not the dispatcher itself.
 
 ---
 
-## 2. Architektur-Übersicht
+## 2. Architecture overview
 
 ```
                             ┌─────────────────────────┐
@@ -44,13 +44,13 @@ Frontend-Surface sind fünf LLM-Tools (siehe §6), die mit Modality-Param arbeit
                             ┌─────────────────────────┐
                             │ ZarniwoopService        │
                             │ (dispatch, gating,      │
-                            │  Agrajag-Cooldown)      │
+                            │  Agrajag cooldown)      │
                             └────────────┬────────────┘
                                          │
                             ┌────────────┴────────────┐
                             │ SearchProviderFactory   │
                             │ (per-project cache,     │
-                            │  ProjectStop-Eviction)  │
+                            │  ProjectStop eviction)  │
                             └────────────┬────────────┘
                                          │
        ┌──────────────────┬──────────────┼──────────────┬──────────────┐
@@ -59,80 +59,80 @@ Frontend-Surface sind fünf LLM-Tools (siehe §6), die mit Modality-Param arbeit
   (Web/Img/Vid/PDF) (Encyclopedia)     (Academic)   (Academic)    (Academic)
 ```
 
-**Beteiligte Klassen** (alle in `vance-brain`-Package `de.mhus.vance.brain.zarniwoop`):
+**Classes involved** (all in the `vance-brain` package `de.mhus.vance.brain.zarniwoop`):
 
-| Klasse | Verantwortung |
+| Class | Responsibility |
 |---|---|
-| `ZarniwoopService` | Single-Shot-Dispatcher. Resolvet Instanz-Cascade für `(scope, modality, tier)`, ruft `search()` auf der Instanz, fängt Throwables und gibt sie an `AgrajagChecker` weiter (Cooldown). |
-| `ZarniwoopResearchService` | Curated Multi-Source-Pipeline. Ruft Plan-Recipe → parallele Searches → Evaluate-Recipe → Ranking. Backend des `research_investigate`-Tools. |
-| `ZarniwoopGateService` | Pre-Dispatch-Gate. Liest `enabled` aus dem Konfigurations-Dokument (über den Factory-Cache, nicht per Setting-Query), prüft Cooldown via `ToolHealthService`, prüft Quota-Status. Hard-disabled Endpoints fliegen vor dem Call raus. |
-| `ZarniwoopContentStore` | Auf-Demand-Loader für Hits mit `ContentInline.STASH_ON_DEMAND`. Lädt Body über `loadContent()` der Instanz, persistiert im `workspaceService`-Temp-Root des Projekts. |
-| `ZarniwoopInsightsService` | Hits → Knowledge-Graph-Insights (siehe [knowledge-graph](knowledge-graph.md)). Optional, von `research_investigate` aktiviert. |
-| `ZarniwoopUsageCounter` | Persistente Aufzeichnung von Provider-Calls pro Instanz/Modality, MongoDB-Collection `research_call_records`. Speist `QuotaStatus`. |
-| `QuotaCache` | In-Memory-TTL-Cache für `QuotaStatus`-Antworten. Vermeidet pro-Call-Quota-Polling beim Provider. |
-| `SearchProviderFactory` | Baut pro Projekt aus den Dokumenten unter `_vance/config/research/` konkrete `SearchProviderInstance`-Objekte, cached (Caffeine, 5min TTL), räumt beim `ProjectEnginesStopRequested`-Event auf. Hält die geparsten Configs neben den Instanzen, damit das Gate sie liest statt Settings. |
-| `ZarniwoopSettings` | Setting-Key-Konstanten (`PREFIX_ENDPOINT`, `cooldownSubject(...)`, …). Eine Source of Truth für Factory, Dispatcher, Tools. |
-| `ZarniwoopException` | RuntimeException für Hard-Failures innerhalb der Service-Schicht. |
+| `ZarniwoopService` | Single-shot dispatcher. Resolves the instance cascade for `(scope, modality, tier)`, calls `search()` on the instance, catches throwables and passes them to `AgrajagChecker` (cooldown). |
+| `ZarniwoopResearchService` | Curated multi-source pipeline. Calls plan recipe → parallel searches → evaluate recipe → ranking. Backend of the `research_investigate` tool. |
+| `ZarniwoopGateService` | Pre-dispatch gate. Reads `enabled` from the configuration document (via the factory cache, not per setting query), checks cooldown via `ToolHealthService`, checks quota status. Hard-disabled endpoints are rejected before the call. |
+| `ZarniwoopContentStore` | On-demand loader for hits with `ContentInline.STASH_ON_DEMAND`. Loads the body via `loadContent()` of the instance, persists in the `workspaceService` temp root of the project. |
+| `ZarniwoopInsightsService` | Hits → knowledge graph insights (see [knowledge-graph](knowledge-graph.md)). Optional, activated by `research_investigate`. |
+| `ZarniwoopUsageCounter` | Persistent recording of provider calls per instance/modality, MongoDB collection `research_call_records`. Feeds `QuotaStatus`. |
+| `QuotaCache` | In-memory TTL cache for `QuotaStatus` answers. Avoids per-call quota polling at the provider. |
+| `SearchProviderFactory` | Builds concrete `SearchProviderInstance` objects per project from the documents under `_vance/config/research/`, caches them (Caffeine, 5min TTL), cleans up on the `ProjectEnginesStopRequested` event. Holds the parsed configs next to the instances, so that the gate reads them instead of settings. |
+| `ZarniwoopSettings` | Setting key constants (`PREFIX_ENDPOINT`, `cooldownSubject(...)`, …). One source of truth for factory, dispatcher, tools. |
+| `ZarniwoopException` | RuntimeException for hard failures within the service layer. |
 
 ---
 
-## 3. Lifecycle & Scope
+## 3. Lifecycle & scope
 
-**Provider-Instanzen sind projekt-gebunden.** Cache-Key ist `(tenantId, projectId)`. Aufruf ohne Projekt-Scope → `ZarniwoopException("research tools require a project scope")`. Das stellt sicher:
+**Provider instances are project-bound.** The cache key is `(tenantId, projectId)`. A call without project scope → `ZarniwoopException("research tools require a project scope")`. That ensures:
 
-- Lifetime hängt am `ProjectLifecycle`. Suspendiert sich das Projekt (`ProjectEnginesStopRequested`-Event), fliegen alle Instanzen aus dem Cache, `dispose()` wird auf jeder gerufen.
-- Geladene Bytes (PDFs, HTMLs, Image-Bins via `ZarniwoopContentStore`) landen im `workspaceService`-Temp-Root des Projekts. Der Temp-Root verschwindet mit dem Workspace (Close/Archive); ein Suspend lässt ihn liegen.
-- Doppelte Instanzen über Projekte hinweg (Projekt A und B beide mit `serper-main`) sind bewusst akzeptiert. Jede hat eigenen Quota-Cache, eigenen Cooldown, eigenen Workspace. Kein Reference-Counting.
+- Lifetime hangs on the `ProjectLifecycle`. If the project suspends (`ProjectEnginesStopRequested` event), all instances fly out of the cache, `dispose()` is called on each.
+- Loaded bytes (PDFs, HTMLs, image bins via `ZarniwoopContentStore`) land in the `workspaceService` temp root of the project. The temp root disappears with the workspace (close/archive); a suspend leaves it.
+- Duplicate instances across projects (project A and B both with `serper-main`) are deliberately accepted. Each has its own quota cache, its own cooldown, its own workspace. No reference counting.
 
-**Setting-Cascade.** Endpoint-Definitionen können auf jeder Ebene leben (Tenant, Project, Process). `SettingService.findByPrefixCascade(...)` löst sie auf — innerste Ebene gewinnt pro Key. Empfehlung: Endpoints werden tenant-weit (`_tenant`) gesetzt, Per-Projekt-Overrides nur im Ausnahmefall (z.B. `_user_*`-Projekt deaktiviert teure Provider).
+**Setting cascade.** Endpoint definitions can live on any level (tenant, project, process). `SettingService.findByPrefixCascade(...)` resolves them — innermost level wins per key. Recommendation: endpoints are set tenant-wide (`_tenant`), per-project overrides only in exceptional cases (e.g. a `_user_*` project deactivates expensive providers).
 
 ---
 
-## 4. Search-Contract
+## 4. Search contract
 
-Datentypen leben in `vance-toolpack`, Package `de.mhus.vance.toolpack.research`:
+Data types live in `vance-toolpack`, package `de.mhus.vance.toolpack.research`:
 
 ### 4.1 `SearchRequest`
 
 ```java
 record SearchRequest(
-    String query,                  // Freitext, required
+    String query,                  // free text, required
     SearchModality modality,       // ACADEMIC, WEB, …, required
     SearchTier tier,               // NORMAL | EXPERT, required
     int maxResults,                // > 0
     @Nullable Locale locale,
-    @Nullable String pinnedProviderId,    // EXPERT-only: instance-pin
+    @Nullable String pinnedProviderId,    // EXPERT-only: instance pin
     Map<String,Object> expertParams,      // site, filetype, dateFrom, …
-    Map<String,List<String>> facets       // deklarierte Dimensionen, §4.1a
+    Map<String,List<String>> facets       // declared dimensions, §4.1a
 )
 ```
 
-#### 4.1a Facetten
+#### 4.1a Facets
 
-`facets` ist der **strukturierte** Filter neben dem freien `expertParams`, und der Unterschied ist die Verbindlichkeit:
+`facets` is the **structured** filter next to the free `expertParams`, and the difference is the bindingness:
 
 | | `expertParams` | `facets` |
 |---|---|---|
-| Vokabular | quellen-eigen, frei | deklariert, mit Werten und Labels |
-| Unbekannter Schlüssel | die Quelle ignoriert ihn | die **Quelle fällt aus der Kandidatenliste** |
-| Tier | nur EXPERT | jedes |
+| Vocabulary | source-specific, free | declared, with values and labels |
+| Unknown key | the source ignores it | the **source drops out of the candidate list** |
+| Tier | EXPERT only | any |
 
-Deklariert wird über `SearchProviderInstance.facets()` (Typ `de.mhus.vance.toolpack.facet.Facet`, geteilt mit Centauri — siehe `centauri-service.md` §4.3a für Schlüssel-Konvention, Wertesysteme und den 500er-Deckel). Semantik: **Konjunktion über die Schlüssel, Disjunktion innerhalb eines Schlüssels.**
+Declared via `SearchProviderInstance.facets()` (type `de.mhus.vance.toolpack.facet.Facet`, shared with Centauri — see `centauri-service.md` §4.3a for key convention, value systems and the 500 cap). Semantics: **conjunction across the keys, disjunction within a key.**
 
-**Kein Feld am Treffer, und hier zwingender als beim Feed.** Eine Suche hat keinen Cursor: ein lokal verworfener Treffer ist einer, der nicht nachrückt, aus einer Rangliste von zwanzig würden drei, und nachladen kann man nicht. Deshalb wird ein Provider, der eine gewählte Dimension nicht deklariert, **übersprungen** statt gefragt — die unrestringierte Antwort still zu liefern wäre die schlechtere Hälfte.
+**No field on the hit, and here more compelling than with the feed.** A search has no cursor: a hit discarded locally is one that does not move up, from a ranking of twenty there would be three, and one cannot reload. Therefore a provider that does not declare a chosen dimension is **skipped** instead of asked — silently delivering the unrestricted answer would be the worse half.
 
-`OdeSearchCapabilities.facets` und `OdeSearchQuery.facets` tragen dasselbe über die Ode-Grenze; `GET /ode/search/facets?key=&parent=` liefert eine Baumebene für zu große Taxonomien.
+`OdeSearchCapabilities.facets` and `OdeSearchQuery.facets` carry the same across the Ode boundary; `GET /ode/search/facets?key=&parent=` delivers one tree level for taxonomies that are too large.
 
-### 4.2 `SearchModality` (enum, v1 fixiert)
+### 4.2 `SearchModality` (enum, fixed in v1)
 
-`WEB`, `IMAGE`, `VIDEO`, `PDF`, `NEWS`, `ACADEMIC`, `ENCYCLOPEDIA`, `BOOK`, `MAP`, `CODE`, `INTERNAL_DOC`, `RAG`. Neue Modalitäten sind PR-pflichtig — silent-add über Add-on ist bewusst nicht erlaubt, weil Tool-Schemas die Werte explizit aufzählen.
+`WEB`, `IMAGE`, `VIDEO`, `PDF`, `NEWS`, `ACADEMIC`, `ENCYCLOPEDIA`, `BOOK`, `MAP`, `CODE`, `INTERNAL_DOC`, `RAG`. New modalities require a PR — a silent add via add-on is deliberately not allowed, because tool schemas enumerate the values explicitly.
 
 ### 4.3 `SearchTier`
 
-| Tier | Verhalten |
+| Tier | Behavior |
 |---|---|
-| `NORMAL` | Standard-Dispatch. Cascade über alle aktivierten Instanzen der Modality; **erstes nicht-leeres Ergebnis gewinnt** (§9.3). |
-| `EXPERT` | Erweiterte Filter (`expertParams`). Wenn `pinnedProviderId` gesetzt: keine Cascade, exakt diese Instanz oder leer. |
+| `NORMAL` | Standard dispatch. Cascade over all enabled instances of the modality; **the first non-empty result wins** (§9.3). |
+| `EXPERT` | Extended filters (`expertParams`). If `pinnedProviderId` is set: no cascade, exactly this instance or empty. |
 
 ### 4.4 `SearchResult` & `SearchHit`
 
@@ -155,45 +155,45 @@ record SearchHit(
 )
 ```
 
-`ContentReference` mit `ContentInline.EMBED_TEXT` trägt kurze Bodies inline (Abstracts, Wiki-Lead-Snippets). `STASH_ON_DEMAND` markiert Bodies, die der `ZarniwoopContentStore` über `SearchProviderInstance.loadContent(...)` lazy lädt.
+`ContentReference` with `ContentInline.EMBED_TEXT` carries short bodies inline (abstracts, wiki lead snippets). `STASH_ON_DEMAND` marks bodies that the `ZarniwoopContentStore` loads lazily via `SearchProviderInstance.loadContent(...)`.
 
-#### 4.4.1 Der Body-Kanal — wer ihn liest, und wie viel davon
+#### 4.4.1 The body channel — who reads it, and how much of it
 
-Bis 2026-08-19 las ihn **niemand**: `ContentReference` kam im ganzen Baum nur in den Vertragsdateien
-und in den Protokollen vor, die es erzeugen. OpenAlex und arXiv holten den Abstract, Wikipedia den
-Artikel-Extract (mit einem eigenen HTTP-Call pro Treffer, Budget 3) — und die Tool-Schicht verwarf
-alles davon. Das ist behoben; die Regel gilt seitdem für beide Konsumenten, aber mit **zwei
-verschiedenen Grenzen**:
+Until 2026-08-19 **nobody** read it: `ContentReference` occurred in the whole tree only in the contract files
+and in the protocols that produce it. OpenAlex and arXiv fetched the abstract, Wikipedia the
+article extract (with an HTTP call of its own per hit, budget 3) — and the tool layer discarded
+all of it. That has been fixed; the rule has applied since to both consumers, but with **two
+different limits**:
 
-| Konsument | Feld | Kappung | Begründung |
+| Consumer | Field | Capping | Rationale |
 |---|---|---|---|
-| LLM-Tools (`research_search`, `_expert`, `_rich`) | `body` in der Treffer-Zeile | **1000 Zeichen**, Schnitt am letzten Wort, Ende auf `…` | ein Abstract ≈ 300–500 Token; zehn akademische Treffer wären 3–5k pro Suche |
-| Such-App (REST, app-search) | `SearchHitView.body` | **keine** | im Browser kosten Zeichen nichts |
+| LLM tools (`research_search`, `_expert`, `_rich`) | `body` in the hit row | **1000 characters**, cut at the last word, ending in `…` | an abstract ≈ 300–500 tokens; ten academic hits would be 3–5k per search |
+| Search app (REST, app-search) | `SearchHitView.body` | **none** | in the browser characters cost nothing |
 
-Die Kappung ist eine **Kostenentscheidung, keine technische**: tausend Zeichen reichen, um zu
-beurteilen, ob ein Paper das richtige ist, und genau dafür ist ein Suchergebnis da. Das `…` steht in
-der Tool-Beschreibung mit dem Hinweis, die URL zu lesen statt einen gekappten Body als vollständig zu
-zitieren — sonst zitiert ein Modell den halben Satz als ganzen.
+The capping is a **cost decision, not a technical one**: a thousand characters suffice to
+judge whether a paper is the right one, and that is exactly what a search result is for. The `…` is in
+the tool description with the hint to read the URL instead of quoting a capped body as complete
+— otherwise a model quotes half a sentence as a whole one.
 
-Die LLM-Form entsteht in **einem** Helper (`SearchHitRows.shape(hit)`), und das ist der eigentliche
-Grund, dass es einen gibt: es formten **drei** Tools ihre Treffer-Zeile selbst, und nur
-`research_search` schickte Titel/Snippet/Source durch `UntrustedContent.collapseWhitespace`. Eine
-Formungsregel in drei Kopien ist, wie zwei davon ohne eine Härtung enden, die die dritte hat — und
-einen tausend Zeichen langen Fremdtext dort ungeschützt einzuführen hätte aus einer Unsauberkeit ein
-Problem gemacht.
+The LLM form arises in **one** helper (`SearchHitRows.shape(hit)`), and that is the actual
+reason there is one: **three** tools shaped their hit row themselves, and only
+`research_search` ran title/snippet/source through `UntrustedContent.collapseWhitespace`. A
+shaping rule in three copies is how two of them end up without a hardening that the third
+has — and introducing a thousand-character foreign text there unprotected would have turned an untidiness into a
+problem.
 
-Gehärtet wird **alles, was der Provider geschrieben hat, `extras` eingeschlossen**, und die
-kanonischen Felder werden **zuletzt** gesetzt. Beide Hälften zählen: `extras` ist so fremd wie der
-Titel daneben, und ein Provider, der einen `title`-Key in `extras` legen kann, überschriebe damit den
-bereits kollabierten Wert mit Rohtext — die Härtung, die dieser Helper zentralisiert, wäre am fernen
-Ende abwählbar. Zahlen und Booleans gehen unverändert durch, alles Textuelle durch
+**Everything the provider wrote is hardened, `extras` included**, and the
+canonical fields are set **last**. Both halves count: `extras` is as foreign as the
+title next to it, and a provider that can put a `title` key into `extras` would overwrite the
+already collapsed value with raw text — the hardening this helper centralizes would be opt-out at the
+far end. Numbers and booleans pass through unchanged, everything textual through
 `collapseWhitespace`.
 
-**`STASH_ON_DEMAND` ist weiterhin halb verdrahtet.** `loadContent` ist nur in `OdeSearchInstance`
-implementiert (§5a), **keines** der zehn Built-in-Protokolle überschreibt es, und der einzige
-Aufrufer ist der `content`-Endpunkt der Such-App. Kurze Bodies gehören deshalb inline; für Wikipedia
-(Volltext statt Snippet) und PubMed (das heute gar keinen Abstract liefert) ist ein `loadContent`
-geplant.
+**`STASH_ON_DEMAND` is still half wired.** `loadContent` is implemented only in `OdeSearchInstance`
+(§5a), **none** of the ten built-in protocols overrides it, and the only
+caller is the `content` endpoint of the search app. Short bodies therefore belong inline; for Wikipedia
+(full text instead of snippet) and PubMed (which today delivers no abstract at all) a `loadContent`
+is planned.
 
 ### 4.5 `SearchProtocol` (SPI)
 
@@ -207,7 +207,7 @@ interface SearchProtocol {
 }
 ```
 
-`ProviderInstanceConfig` trägt `instanceId`, `protocolId`, `baseUrl`, `credentialKey` und `extras` (alle Setting-Suffixe außerhalb der vier Grundfelder).
+`ProviderInstanceConfig` carries `instanceId`, `protocolId`, `baseUrl`, `credentialKey` and `extras` (all setting suffixes outside the four basic fields).
 
 ### 4.6 `SearchProviderInstance`
 
@@ -227,62 +227,62 @@ interface SearchProviderInstance {
 }
 ```
 
-`promptHint()` ist die Markdown-Beschreibung, die der Plan-Recipe-Renderer in den Source-Catalog injiziert — *"PubMed indexes biomedical literature…"*. Add-on-Provider tragen ihren Hint selbst.
+`promptHint()` is the markdown description that the plan recipe renderer injects into the source catalog — *"PubMed indexes biomedical literature…"*. Add-on providers carry their hint themselves.
 
 ---
 
-## 5. Built-in Provider-Katalog
+## 5. Built-in provider catalog
 
-Der `vance-brain`-Default-Bundle bringt diese Protocols mit:
+The `vance-brain` default bundle brings these protocols:
 
-| Protocol-ID | Klasse | Modalities | Key benötigt? | Beschreibung |
+| Protocol ID | Class | Modalities | Key needed? | Description |
 |---|---|---|---|---|
-| `serper` | `SerperProtocol` | WEB, IMAGE, VIDEO, PDF, NEWS | **ja** (`X-API-KEY`) | Kommerzieller Google-SERP-Provider. Free-Tier 2 500 Calls/Monat. Bedient die vier Multi-Media-Modalities aus einer Quelle. |
-| `wikipedia` | `WikipediaProtocol` | ENCYCLOPEDIA, WEB (fallback) | nein | REST-API. Pro Tenant eine Sprache (Setting `baseUrl` mit `de.wikipedia.org` / `en.wikipedia.org`). Lead-Snippets inline. |
-| `openalex` | `OpenAlexProtocol` | ACADEMIC | nein | Scholarly Works, 250M+ Papers. Polite-Pool via `contactEmail`. Abstracts inline (inverse-index-Rekonstruktion). |
-| `arxiv` | `ArxivProtocol` | ACADEMIC | nein | Atom-XML-API. STEM-Preprints. Abstracts inline. |
-| `pubmed` | `PubMedProtocol` | ACADEMIC | nein (optional API-Key für 10 req/s) | NCBI E-utilities, zwei-Call-Flow (esearch → esummary). MEDLINE-Biomedizinik. Abstracts v2 (efetch). |
-| `openlibrary` | `OpenLibraryProtocol` | BOOK | nein | Internet-Archive-Buch-Index. |
-| `hackernews` | `HackerNewsProtocol` | NEWS, WEB (sekundär) | nein | Algolia-HN-Search-API. Tech-News + Discussions. |
-| `searxng` | `SearXNGProtocol` | WEB, NEWS, IMAGE, VIDEO, PDF, ACADEMIC, CODE | nein (self-hosted) | Metasearch über eine eigene Instanz (`GET /search?format=json`). Kategorie-Mapping pro Modality (`general`/`news`/`images`/`videos`/`files`/`science`/`it`); `format=json` muss auf der Instanz an sein — sonst eine **konfigurative** Meldung („does not serve JSON"), kein Cooldown. |
-| `exa` | `ExaProtocol` | WEB, NEWS, ACADEMIC | **ja** (`x-api-key`) | Neuronale Suche über die REST-API (`POST /search`). `category: news`/`publication` mappt NEWS/ACADEMIC; Highlights als Body-Kanal. Free-Account: 10 $ Credits/Monat, `402` = erschöpft (§9.3). |
-| `firecrawl` | `FirecrawlProtocol` | WEB, NEWS, IMAGE | **optional** (Bearer; keyless = Free-Tier) | `POST /v2/search`, `sources` pro Modality (Web-Treffer tragen `description` als Body, News `snippet`, Images `imageUrl` als Extra). `GET /v2/team/credit-usage` speist `currentQuota()`. Keyless: per-IP-Limits ohne SLA (Relaunch 2026-08-28) — gehört hinter Vertrags-Quellen in die Fallback-Kette. |
-| `ode` | `OdeSearchProtocol` | **deklariert die Quelle** | optional (Bearer) | Fremdanwendung, die `vance-ode-zarniwoop` einbettet. Siehe §5a. |
+| `serper` | `SerperProtocol` | WEB, IMAGE, VIDEO, PDF, NEWS | **yes** (`X-API-KEY`) | Commercial Google SERP provider. Free tier 2,500 calls/month. Serves the four multimedia modalities from one source. |
+| `wikipedia` | `WikipediaProtocol` | ENCYCLOPEDIA, WEB (fallback) | no | REST API. One language per tenant (setting `baseUrl` with `de.wikipedia.org` / `en.wikipedia.org`). Lead snippets inline. |
+| `openalex` | `OpenAlexProtocol` | ACADEMIC | no | Scholarly works, 250M+ papers. Polite pool via `contactEmail`. Abstracts inline (inverse-index reconstruction). |
+| `arxiv` | `ArxivProtocol` | ACADEMIC | no | Atom XML API. STEM preprints. Abstracts inline. |
+| `pubmed` | `PubMedProtocol` | ACADEMIC | no (optional API key for 10 req/s) | NCBI E-utilities, two-call flow (esearch → esummary). MEDLINE biomedicine. Abstracts v2 (efetch). |
+| `openlibrary` | `OpenLibraryProtocol` | BOOK | no | Internet Archive book index. |
+| `hackernews` | `HackerNewsProtocol` | NEWS, WEB (secondary) | no | Algolia HN search API. Tech news + discussions. |
+| `searxng` | `SearXNGProtocol` | WEB, NEWS, IMAGE, VIDEO, PDF, ACADEMIC, CODE | no (self-hosted) | Metasearch over an own instance (`GET /search?format=json`). Category mapping per modality (`general`/`news`/`images`/`videos`/`files`/`science`/`it`); `format=json` must be on at the instance — otherwise a **configuration** message ("does not serve JSON"), no cooldown. |
+| `exa` | `ExaProtocol` | WEB, NEWS, ACADEMIC | **yes** (`x-api-key`) | Neural search via the REST API (`POST /search`). `category: news`/`publication` maps NEWS/ACADEMIC; highlights as body channel. Free account: $10 credits/month, `402` = exhausted (§9.3). |
+| `firecrawl` | `FirecrawlProtocol` | WEB, NEWS, IMAGE | **optional** (bearer; keyless = free tier) | `POST /v2/search`, `sources` per modality (web hits carry `description` as body, news `snippet`, images `imageUrl` as extra). `GET /v2/team/credit-usage` feeds `currentQuota()`. Keyless: per-IP limits without SLA (relaunch 2026-08-28) — belongs behind contract sources in the fallback chain. |
+| `ode` | `OdeSearchProtocol` | **the source declares** | optional (bearer) | Third-party application that embeds `vance-ode-zarniwoop`. See §5a. |
 
-Routing-Hinweis: Bei mehreren ACADEMIC-Instanzen (OpenAlex + arXiv + PubMed gleichzeitig aktiv) entscheidet der `ZarniwoopResearchService` über das Plan-Recipe, welche Quelle welche Affinität zur konkreten Frage hat — der `ZarniwoopService`-Dispatcher allein cascadet stur in der definierten Reihenfolge.
+Routing hint: with several ACADEMIC instances (OpenAlex + arXiv + PubMed active at the same time) the `ZarniwoopResearchService` decides via the plan recipe which source has which affinity to the concrete question — the `ZarniwoopService` dispatcher alone cascades rigidly in the defined order.
 
-**Add-on-Protokolle.** Beliebige weitere `@Component`-Beans, die `SearchProtocol` implementieren, werden vom `SearchProviderFactory` beim Boot eingesammelt (Constructor `List<SearchProtocol>`). Add-ons brauchen keinen Eingriff in `vance-brain` — sie bringen ihr Protocol und ihre Setting-Form-Erweiterung mit.
+**Add-on protocols.** Any further `@Component` beans that implement `SearchProtocol` are collected by the `SearchProviderFactory` at boot (constructor `List<SearchProtocol>`). Add-ons need no intervention in `vance-brain` — they bring their protocol and their setting form extension.
 
 ---
 
-## 6. LLM-Tools
+## 6. LLM tools
 
-Sechs Tools, gemeinsame `research_`-Präfixierung. Alle laufen über den `ZarniwoopService`-Dispatcher; Modality ist Parameter, nicht Tool-Achse. Die ersten fünf sind read-only (Korpus zurück in den Turn); `research_document` ist das einzige **mutierende** — es persistiert das Ergebnis (siehe §7a).
+Six tools, common `research_` prefix. All run via the `ZarniwoopService` dispatcher; modality is a parameter, not a tool axis. The first five are read-only (corpus back into the turn); `research_document` is the only **mutating** one — it persists the result (see §7a).
 
-| Tool | Was es macht | Wann benutzen |
+| Tool | What it does | When to use |
 |---|---|---|
-| `research_search` | Standard-Treffer-Liste für `(query, modality)`. `tier=NORMAL`. | Erstkontakt mit einer Frage — der LLM kennt den Provider nicht, will Treffer sehen. |
-| `research_search_expert` | Erweiterte Filter (`site`, `filetype`, `dateFrom`, `dateTo`, `domain`, optional `pinnedProviderId`). `tier=EXPERT`. | Gezielte Vertiefung: "nur arxiv.org", "nur 2024-2026", "nur PDFs". |
-| `research_rich` | Mixed-Modality-Pass: WEB + IMAGE + VIDEO + NEWS in einem Call, eine query. | "Was gibt es zu X" — der LLM will visuellen Kontext + Web in einem Schritt. |
-| `research_investigate` | Curated Pipeline (siehe §7). Plan-Recipe → multi-source-search → Evaluate-Recipe → RankedHitSet. | Tiefe Recherche-Fragen, wo Hit-Filter Wert hat — biomed-Reviews, Cross-Discipline-Synthese. |
-| `research_document` | Curated Pipeline **+ Synthese + Persistierung** (siehe §7a): schreibt ein Markdown-Dokument, hängt Quellen als Notes an, gibt Pointer + Summary zurück. Mutierend (`CREATE`). | Wenn das Deliverable ein **Dokument** ist statt einer Chat-Antwort — "recherchiere X und schreib's auf", Hintergrund-Recherche, Übergabe an Sub-Arbeit. |
-| `research_providers` | Read-only: listet alle Instanzen im aktuellen Project-Scope plus Availability, Quota-Status, Cooldown-State. | LLM darf vor der Suche schauen, was überhaupt verfügbar ist. UI nutzt's für Provider-Übersicht. |
+| `research_search` | Standard hit list for `(query, modality)`. `tier=NORMAL`. | First contact with a question — the LLM does not know the provider, wants to see hits. |
+| `research_search_expert` | Extended filters (`site`, `filetype`, `dateFrom`, `dateTo`, `domain`, optional `pinnedProviderId`). `tier=EXPERT`. | Targeted deepening: "only arxiv.org", "only 2024-2026", "only PDFs". |
+| `research_rich` | Mixed-modality pass: WEB + IMAGE + VIDEO + NEWS in one call, one query. | "What is there about X" — the LLM wants visual context + web in one step. |
+| `research_investigate` | Curated pipeline (see §7). Plan recipe → multi-source search → evaluate recipe → RankedHitSet. | Deep research questions where hit filtering has value — biomed reviews, cross-discipline synthesis. |
+| `research_document` | Curated pipeline **+ synthesis + persistence** (see §7a): writes a markdown document, attaches sources as notes, returns pointer + summary. Mutating (`CREATE`). | When the deliverable is a **document** instead of a chat answer — "research X and write it down", background research, handover to sub-work. |
+| `research_providers` | Read-only: lists all instances in the current project scope plus availability, quota status, cooldown state. | The LLM may look before the search at what is available at all. The UI uses it for the provider overview. |
 
-Tool-Schemas sind in `vance-toolpack` modality-agnostisch — eine neue Modality kommt als neuer Enum-Value, kein neues Tool.
+Tool schemas are modality-agnostic in `vance-toolpack` — a new modality comes as a new enum value, not a new tool.
 
-Die Treffer-Zeile der drei Such-Tools trägt `title`/`url`/`snippet`/`source`, die per-Modality-`extras`
-(`imageUrl`, `doi`, `citedByCount`, `videoId`, …) und — wo die Quelle eigenen Text mitliefert — ein
-gekapptes `body` (§4.4.1).
+The hit row of the three search tools carries `title`/`url`/`snippet`/`source`, the per-modality `extras`
+(`imageUrl`, `doi`, `citedByCount`, `videoId`, …) and — where the source delivers text of its own — a
+capped `body` (§4.4.1).
 
 ---
 
-## 7. Curated Research Pipeline (`ZarniwoopResearchService`)
+## 7. Curated research pipeline (`ZarniwoopResearchService`)
 
-Drei-Phasen-Pipeline hinter `research_investigate`:
+Three-phase pipeline behind `research_investigate`:
 
 ### Phase 1 — Plan
 
-`LightLlmService.callForJson(...)` mit Recipe `zarniwoop-research-plan`. Eingabe: Freitext-Frage + verfügbare Provider (rendered als Pebble-Variable `{{ providers }}` aus den `promptHint()`-Strings). Antwort:
+`LightLlmService.callForJson(...)` with recipe `zarniwoop-research-plan`. Input: free-text question + available providers (rendered as the Pebble variable `{{ providers }}` from the `promptHint()` strings). Answer:
 
 ```json
 {
@@ -294,15 +294,15 @@ Drei-Phasen-Pipeline hinter `research_investigate`:
 }
 ```
 
-Plan-Recipe ist `internal: true` (siehe [light-llm-service §3](light-llm-service.md)) — kein Spawn-Pfad, nur LightLlm-API.
+The plan recipe is `internal: true` (see [light-llm-service §3](light-llm-service.md)) — no spawn path, only the LightLlm API.
 
-### Phase 2 — Multi-Source-Search
+### Phase 2 — Multi-source search
 
-Parallele `ZarniwoopService.search(...)`-Calls (eigener `ExecutorService`), eine `CompletableFuture` pro Plan-Entry. Hits werden mit ihrer Quelle (`providerInstanceId`) und der Plan-Affinität annotiert in einer `Map<HitKey, HitWithKey>` deduppliziert (URL-normalisiert).
+Parallel `ZarniwoopService.search(...)` calls (own `ExecutorService`), one `CompletableFuture` per plan entry. Hits are annotated with their source (`providerInstanceId`) and the plan affinity and deduplicated in a `Map<HitKey, HitWithKey>` (URL-normalized).
 
 ### Phase 3 — Evaluate
 
-`LightLlmService.callForJson(...)` mit Recipe `zarniwoop-research-evaluate`. Eingabe: die deduplizierten Hits + Original-Frage. Antwort pro Hit:
+`LightLlmService.callForJson(...)` with recipe `zarniwoop-research-evaluate`. Input: the deduplicated hits + original question. Answer per hit:
 
 ```json
 {
@@ -312,62 +312,62 @@ Parallele `ZarniwoopService.search(...)`-Calls (eigener `ExecutorService`), eine
 }
 ```
 
-Final-Score = `relevanceScore × sourceAffinity` (Plan-Output). Survivors werden sortiert, droppedHits separat als `DroppedHit` zurückgegeben (mit Begründung — wichtig für Audit + LLM-Erklärung).
+Final score = `relevanceScore × sourceAffinity` (plan output). Survivors are sorted, dropped hits are returned separately as `DroppedHit` (with reason — important for audit + LLM explanation).
 
-### v1-Lücken (bewusst)
+### v1 gaps (deliberate)
 
-`RankedHitSet.refineDepth = 0` markiert zwei reservierte Erweiterungspunkte:
+`RankedHitSet.refineDepth = 0` marks two reserved extension points:
 
-- **Deepen.** Kein per-Hit Content-Fetch. Evaluate-Recipe sieht Title + Snippet + Source und entscheidet ohne Body-Dive.
-- **Refine.** Keine zweite Query-Welle. Plan produziert eine Welle; bei dünnem Ergebnis entscheidet der Caller (oder End-User), ob er nachschärft.
+- **Deepen.** No per-hit content fetch. The evaluate recipe sees title + snippet + source and decides without a body dive.
+- **Refine.** No second query wave. The plan produces one wave; with a thin result the caller (or end user) decides whether to refine.
 
-Beide Lücken sind additiv erweiterbar ohne Vertragsänderung.
-
----
-
-## 7a. Curated Research → persistiertes Dokument (`research_document`)
-
-`ResearchDocumentService` sitzt **eine Schicht über** `ZarniwoopResearchService` und ist ein **Superset** von `research_investigate`, kein zweiter Research-Pfad: es ruft dasselbe `investigate(...)`, verarbeitet dessen `RankedHitSet` aber nicht im Turn, sondern zu einem persistierten Dokument.
-
-**Abgrenzung (die Kernentscheidung).** `research_investigate` gibt den Korpus **in den Turn** zurück — gut, wenn der Caller inline darüber nachdenkt. `research_document` gibt nur einen **Pointer + Summary** zurück; der Korpus landet im Dokument statt im Kontextfenster. Damit kann ein Parent-Process das (potenziell große) Dokument übergeben und danach mit Range-Reads / grep + der Summary weiterarbeiten, statt den ganzen Body im Kontext zu halten.
-
-**Ablauf (ein Call, kein Process-Spawn):**
-
-1. `investigate(question, scope, ctx)` → `RankedHitSet` (leere `keptHits` ⇒ Abbruch mit klarer Meldung, **kein** leeres Dokument).
-2. Synthese via `LightLlmService.callForJson(...)` mit Recipe `research-synthesize` (`internal: true`, engine `jeltz`, Alias `default:research-synthesize,default:analyze`). Input: Frage + die Top-Hits (Titel/URL/Snippet/relevanceNote) + `gaps` als Pebble-Vars. Output: `{title, body, summary, tags}`; `body` zitiert Quellen inline als `[n]`, **ohne** Referenz-Liste (die URLs hängen als Notes).
-3. `DocumentService.createText(...)` schreibt das Dokument (Default-Pfad `research/<slug-der-frage>.md`, Kollision → `-N`; expliziter `path` möglich).
-4. `setSummary(...)` stampt die Summary maschinen-lesbar auf das Dokument (billiger Wiederverwendungs-Handle für spätere Prozesse).
-5. Pro `RankedHit` ein `addNote(...)` — Quelle als Sticky-Note-Zitat (`Titel — relevanceNote`).
-
-**Rollen-Trennung im Dokument:** Notes = Quellen-Zitate; `summary`-Feld = Abstract; `tags` = Marker-Tag `research` + Synthesizer-Tags + Caller-Tags. Bewusst getrennt, nicht vermischt.
-
-**Permission.** Kein SYSTEM-Bypass: das Tool resolved das Projekt wie `doc_write`, enforced `Action.CREATE` **vor** der Recherche (fail-fast, keine verbrannten Tokens) und schreibt unter der `WriteActor`-Autorität des Callers. Ein Caller kann nur dort ein Dokument erzeugen, wo er `CREATE` hat.
-
-**Body-Tiefe** erbt die v1-Lücke aus §7: Synthese läuft aus Snippet + relevanceNote, nicht aus Volltexten. Der **Deepen**-Erweiterungspunkt (§12) ist der Hebel für tiefere Dokumente — orthogonal, ohne Vertragsänderung nachrüstbar.
-
-Routing-Hinweis für Agents: Manual `_vance/manuals/research-to-document.md` (+ Querverweis in `search-tools.md`), zusätzlich über `how_do_i` auffindbar.
+Both gaps are additively extensible without a contract change.
 
 ---
 
-## 8. Konfiguration
+## 7a. Curated research → persisted document (`research_document`)
 
-### 8.1 Endpoint-Dokumente
+`ResearchDocumentService` sits **one layer above** `ZarniwoopResearchService` and is a **superset** of `research_investigate`, not a second research path: it calls the same `investigate(...)`, but processes its `RankedHitSet` not in the turn, but into a persisted document.
 
-**Ein Dokument pro Provider-Instanz:** `_vance/config/research/<id>.yaml`. **Der
-Dateiname ist die Id** und ist frei wählbar (`serper-main`, `serper-eu`,
+**Delimitation (the core decision).** `research_investigate` returns the corpus **into the turn** — good when the caller thinks about it inline. `research_document` returns only a **pointer + summary**; the corpus lands in the document instead of in the context window. A parent process can thereby hand over the (potentially large) document and afterwards continue with range reads / grep + the summary, instead of keeping the whole body in context.
+
+**Flow (one call, no process spawn):**
+
+1. `investigate(question, scope, ctx)` → `RankedHitSet` (empty `keptHits` ⇒ abort with a clear message, **no** empty document).
+2. Synthesis via `LightLlmService.callForJson(...)` with recipe `research-synthesize` (`internal: true`, engine `jeltz`, alias `default:research-synthesize,default:analyze`). Input: question + the top hits (title/URL/snippet/relevanceNote) + `gaps` as Pebble vars. Output: `{title, body, summary, tags}`; `body` cites sources inline as `[n]`, **without** a reference list (the URLs hang on as notes).
+3. `DocumentService.createText(...)` writes the document (default path `research/<slug-of-the-question>.md`, collision → `-N`; explicit `path` possible).
+4. `setSummary(...)` stamps the summary machine-readably onto the document (cheap reuse handle for later processes).
+5. Per `RankedHit` one `addNote(...)` — source as sticky-note citation (`title — relevanceNote`).
+
+**Role separation in the document:** notes = source citations; `summary` field = abstract; `tags` = marker tag `research` + synthesizer tags + caller tags. Deliberately separated, not mixed.
+
+**Permission.** No SYSTEM bypass: the tool resolves the project like `doc_write`, enforces `Action.CREATE` **before** the research (fail-fast, no burned tokens) and writes under the `WriteActor` authority of the caller. A caller can only create a document where they have `CREATE`.
+
+**Body depth** inherits the v1 gap from §7: synthesis runs from snippet + relevanceNote, not from full texts. The **deepen** extension point (§12) is the lever for deeper documents — orthogonal, retrofittable without a contract change.
+
+Routing hint for agents: manual `_vance/manuals/research-to-document.md` (+ cross-reference in `search-tools.md`), also discoverable via `how_do_i`.
+
+---
+
+## 8. Configuration
+
+### 8.1 Endpoint documents
+
+**One document per provider instance:** `_vance/config/research/<id>.yaml`. **The
+file name is the id** and freely choosable (`serper-main`, `serper-eu`,
 `pubmed`, `wiki-de`, `home-searxng`).
 
-**Ausgelieferte Quellen-Dokumente.** Die Classpath-Schicht trägt die keyless
-Built-ins (`wikipedia`, `openalex`, `arxiv`, `pubmed`, `openlibrary`,
-`hackernews`, `firecrawl-keyless`) plus ein **deaktiviertes** `searxng`-Beispiel
-(eine lauffähige Instanz-URL kann niemand für den Betreiber erfinden). Eine
-frische Installation hat damit sofort Suchquellen; ein Dokument gleichen Namens
-unter `_tenant` oder im Projekt ersetzt das ausgelieferte vollständig.
+**Shipped source documents.** The classpath layer carries the keyless
+built-ins (`wikipedia`, `openalex`, `arxiv`, `pubmed`, `openlibrary`,
+`hackernews`, `firecrawl-keyless`) plus a **disabled** `searxng` example
+(a runnable instance URL cannot be invented by anyone for the operator). A
+fresh installation thereby has search sources immediately; a document of the same name
+under `_tenant` or in the project replaces the shipped one completely.
 
-Die Kaskade ist die des `DocumentService` — Projekt → `_tenant` → Classpath,
-innerster gewinnt, und zwar **ganzheitlich pro Pfad**: ein Projekt-Dokument
-ersetzt das gleichnamige `_tenant`-Dokument vollständig, es wird nicht pro Feld
-gemergt.
+The cascade is that of the `DocumentService` — project → `_tenant` → classpath,
+innermost wins, and does so **as a whole per path**: a project document
+replaces the same-named `_tenant` document completely, it is not merged
+per field.
 
 ```yaml
 # _vance/config/research/serper-main.yaml
@@ -379,81 +379,81 @@ apiKey: "{{secret:research.serper-main.apiKey}}"
 enabled: true
 ```
 
-| Feld | Typ | Required | Bedeutung |
+| Field | Type | Required | Meaning |
 |---|---|---|---|
-| `protocol` | string | **ja** | Protocol-ID — muss zu einer `SearchProtocol`-Bean passen. Ohne `protocol` wird die Quelle von der `SearchProviderFactory` ignoriert. |
-| `baseUrl` | string | abhängig | Provider-spezifischer Endpoint. Default fällt protokoll-intern zurück (z.B. PubMed → `https://eutils.ncbi.nlm.nih.gov/entrez/eutils`). |
-| `apiKey` | string | abhängig | Credential. Serper: required. PubMed: optional (lift rate-limit 3→10 req/s). Siehe unten. |
-| `enabled` | bool | nein | Fehlender Wert = `true`. `false` lässt die Instanz im Cache, aber `ZarniwoopGateService` weist Dispatches ab. |
-| beliebige weitere | frei | nein | Werden als `extras` an `instantiate(ProviderInstanceConfig)` durchgereicht — mit ihrer YAML-Form, eine Liste bleibt eine Liste. Beispiele: `contactEmail` (OpenAlex, PubMed), `capsTtlSeconds` (`ode`, §5a.4), `userAgent`. |
+| `protocol` | string | **yes** | Protocol ID — must match a `SearchProtocol` bean. Without `protocol` the source is ignored by the `SearchProviderFactory`. |
+| `baseUrl` | string | depends | Provider-specific endpoint. Default falls back protocol-internally (e.g. PubMed → `https://eutils.ncbi.nlm.nih.gov/entrez/eutils`). |
+| `apiKey` | string | depends | Credential. Serper: required. PubMed: optional (lifts rate limit 3→10 req/s). See below. |
+| `enabled` | bool | no | Missing value = `true`. `false` leaves the instance in the cache, but `ZarniwoopGateService` rejects dispatches. |
+| any further | free | no | Passed on as `extras` to `instantiate(ProviderInstanceConfig)` — in their YAML form, a list stays a list. Examples: `contactEmail` (OpenAlex, PubMed), `capsTtlSeconds` (`ode`, §5a.4), `userAgent`. |
 
-**Das Credential steht nicht zwangsläufig im Dokument.** `apiKey` nimmt zwei
-Formen, und welche davon richtig ist, entscheidet der Einsteller:
+**The credential does not necessarily stand in the document.** `apiKey` takes two
+forms, and which of them is right is decided by the person setting it up:
 
-- `"{{secret:<key>}}"` — Referenz auf ein `PASSWORD`- oder `HIDDEN`-Setting bzw.
-  einen Vault-Eintrag. At rest verschlüsselt.
-- `"{noop}sk-abc123"` — erklärtes Literal. Steht im Klartext im Dokument, ist
-  also für jeden mit Projekt-READ lesbar und reist über WebDAV und in einen
-  Export mit.
+- `"{{secret:<key>}}"` — reference to a `PASSWORD` or `HIDDEN` setting or
+  a vault entry. Encrypted at rest.
+- `"{noop}sk-abc123"` — declared literal. Stands in plain text in the document, is
+  therefore readable for anyone with project READ and travels via WebDAV and into an
+  export.
 
-Aufgelöst wird **pro Aufruf** in der Factory, über `resolveForConnector` (eine
-Suchquelle ist ein Konnektor, kein dynamisches Element) — ein rotiertes Secret
-wirkt ohne Cache-Ablauf. Die Protokolle bekommen einen `Supplier` in der
-`ProviderInstanceConfig` und lesen selbst keine Settings mehr; das ist der
-Grund, warum Serpers Fallback auf `web.serper.apiKey` entfallen ist (dieses
-Setting lebt weiter, gehört aber den eigenständigen `web_search`-Tools).
+It is resolved **per call** in the factory, via `resolveForConnector` (a
+search source is a connector, not a dynamic element) — a rotated secret
+takes effect without cache expiry. The protocols get a `Supplier` in the
+`ProviderInstanceConfig` and no longer read settings themselves; that is the
+reason why Serper's fallback on `web.serper.apiKey` was dropped (that
+setting lives on, but belongs to the standalone `web_search` tools).
 
-**Angelegt wird über Vorlagen.** Pro mitgeliefertem Protokoll gibt es ein
-Document Template `research-source-<protocol>`, Tag
-`source`. Es pinnt seinen Zielordner (`folder:`), fragt nur die
-protokoll-spezifischen Felder ab und schreibt die Datei an die richtige Stelle.
+**Creation happens via templates.** For every shipped protocol there is a
+document template `research-source-<protocol>`, tag
+`source`. It pins its target folder (`folder:`), asks only the
+protocol-specific fields and writes the file to the right place.
 
-**Das Dokument trägt einen Kind: `vance-research-source`.** Der Marker
-(`$meta.kind`) steht in jeder Vorlage, im Setup-Wizard und im Formular selbst;
-er ist es, der das Dokument in der Web-UI in sein Bearbeitungs-Formular öffnet
-(Kind-Registry, wie `vance-scheduler`). **Kind und Ort sind unabhängig**: ein
-Dokument mit diesem Kind ist überall im Projekt eine Quellen-Definition —
-*aktiv* ist es nur unter `_vance/config/research/`. Dokumente von vor dem Kind
-bekommen ihre Kind-Zeile von der Schema-Migration `2026-10-03_001` bzw. beim
-ersten Speichern aus dem Formular — und ein `doc_write` ohne `kind` in den
-Config-Tree vergibt sie automatisch über die Ortserkennung (nächster Absatz).
+**The document carries a kind: `vance-research-source`.** The marker
+(`$meta.kind`) stands in every template, in the setup wizard and in the form itself;
+it is what opens the document in the web UI in its editing form
+(kind registry, like `vance-scheduler`). **Kind and location are independent**: a
+document with this kind is a source definition anywhere in the project —
+it is *active* only under `_vance/config/research/`. Documents from before the kind
+get their kind line from the schema migration `2026-10-03_001` or on the
+first save from the form — and a `doc_write` without `kind` into the
+config tree assigns it automatically via location detection (next paragraph).
 
-**Validierung** über den `KindHandler` `ResearchSourceKindHandler`
-(`kind_validate` / `POST /documents/validate`) — Findings sind adverbial und
-blockieren keinen Schreibvorgang. Die Codes spiegeln, was die
-`SearchProviderFactory` sonst still tut (die Quelle fallen lassen):
+**Validation** via the `KindHandler` `ResearchSourceKindHandler`
+(`kind_validate` / `POST /documents/validate`) — findings are adverbial and
+block no write. The codes mirror what the
+`SearchProviderFactory` otherwise does silently (drop the source):
 
-| Code | Level | Auslöser |
+| Code | Level | Trigger |
 |---|---|---|
-| `research-source-parse` | ERROR | Body ist kein YAML-Mapping |
-| `research-source-protocol` | ERROR | kein `protocol` gesetzt |
-| `research-source-protocol-unknown` | ERROR | Protokoll-Id unbekannt (die Meldung nennt die hier installierten) |
-| `research-source-base-url` | WARNING | kein `baseUrl` — die meisten Protokolle verweigern `instantiate` |
-| `research-source-credential-undeclared` | WARNING | `apiKey` ist weder `{{secret:…}}`-Referenz noch erklärtes `{noop}`-Literal |
+| `research-source-parse` | ERROR | Body is not a YAML mapping |
+| `research-source-protocol` | ERROR | no `protocol` set |
+| `research-source-protocol-unknown` | ERROR | Protocol id unknown (the message names those installed here) |
+| `research-source-base-url` | WARNING | no `baseUrl` — most protocols refuse `instantiate` |
+| `research-source-credential-undeclared` | WARNING | `apiKey` is neither a `{{secret:…}}` reference nor a declared `{noop}` literal |
 
-`detects()` ist bei diesem Kind bewusst **nicht** implementiert: die Body-Form
-ist die geteilte `SourceConfig`-Form (Feeds und Jaglan-Mounts sehen genauso
-aus), ein Detector würde fremde Dokumente beanspruchen. Wohl aber
-`detectsPath()`: der Ordner `_vance/config/research/` gehört ausschließlich
-diesem Subsystem, also ist *der Ort* der Marker. Ein `doc_write` ohne `kind`
-in diesen Tree landet als `vance-research-source` statt als `text` — damit läuft
-die Validierung oben auch auf dem Weg, und ein kaputter Body meldet sich,
-statt still als Prosa zu verschwinden. Der Body-Marker `$meta.kind` bleibt die
-dauerhafte Absicherung; erkannt wird Ort vor Body (Reihenfolge in
+`detects()` is deliberately **not** implemented for this kind: the body form
+is the shared `SourceConfig` form (feeds and Jaglan mounts look exactly the same),
+a detector would claim foreign documents. But `detectsPath()` is:
+the folder `_vance/config/research/` belongs exclusively to
+this subsystem, so *the location* is the marker. A `doc_write` without `kind`
+into this tree lands as `vance-research-source` instead of as `text` — so that
+the validation above also runs on that path, and a broken body reports itself
+instead of silently disappearing as prose. The body marker `$meta.kind` remains the
+lasting safeguard; location is detected before body (order in
 `KindRegistry.detectKind(path, content)`).
 
-### 8.2 Routing-Defaults
+### 8.2 Routing defaults
 
-| Key | Bedeutung |
+| Key | Meaning |
 |---|---|
-| `research.default.<modality>` | Default-Provider-Instance-ID, die der Dispatcher zuerst probiert (Lower-Case-Modality). Z.B. `research.default.academic = openalex`. |
-| `research.fallback.<modality>` | Komma-getrennte Liste von Fallback-Instanzen. Z.B. `research.fallback.academic = pubmed,arxiv`. |
+| `research.default.<modality>` | Default provider instance ID that the dispatcher tries first (lower-case modality). E.g. `research.default.academic = openalex`. |
+| `research.fallback.<modality>` | Comma-separated list of fallback instances. E.g. `research.fallback.academic = pubmed,arxiv`. |
 
-**Ausgelieferte Defaults (seit 2026-10-05).** Ohne gesetztes Setting läuft die in
-`ZarniwoopSettings` hinterlegte Auslieferungskette — sie benennt Wunsch-Instanzen, und eine
-**nicht konfigurierte Instanz-Id wird still übersprungen**: die Kette degradiert, statt zu
-scheitern (was nicht als Quellen-Dokument existiert, zieht keine Kosten und erzeugt keinen
-Fehler).
+**Shipped defaults (since 2026-10-05).** Without a setting, the delivery chain stored in
+`ZarniwoopSettings` runs — it names desired instances, and an
+**unconfigured instance id is silently skipped**: the chain degrades instead of
+failing (what does not exist as a source document incurs no cost and creates no
+error).
 
 | Modality | `research.default.<m>` | `research.fallback.<m>` |
 |---|---|---|
@@ -466,153 +466,153 @@ Fehler).
 | `encyclopedia` | `wikipedia` | — |
 | `book` | `openlibrary` | — |
 
-Reihenlogik: **Vertrag vor Keyless vor selbstgehostet vor eingebaut** — eine bezahlte
-Quelle antwortet zuerst, eine erschöpfte tritt beiseite (§9.3), die nächste übernimmt.
-Ein gesetztes Setting ersetzt die Kette vollständig; ein **explizit leer** gesetztes Setting
-heißt „keine Kette" — dann greift die Reihenfolge aus `SearchProviderFactory.assemble(scope)`.
+Order logic: **contract before keyless before self-hosted before built-in** — a paid
+source answers first, an exhausted one steps aside (§9.3), the next takes over.
+A set setting replaces the chain completely; a setting set **explicitly empty**
+means "no chain" — then the order from `SearchProviderFactory.assemble(scope)` applies.
 
-Beide Keys werden bevorzugt über das Setting-Form **`research-routing`** gepflegt (§8.4); roh bleiben sie über `setting_set` setzbar, und Projekt-Overrides überschreiben die `_tenant`-Werte über die normale Cascade.
+Both keys are preferably maintained via the setting form **`research-routing`** (§8.4); raw they remain settable via `setting_set`, and project overrides override the `_tenant` values via the normal cascade.
 
-### 8.3 Service-weite Knobs
+### 8.3 Service-wide knobs
 
-| Key | Default | Bedeutung |
+| Key | Default | Meaning |
 |---|---|---|
-| `research.quota.cache.ttlMinutes` | 5 | `QuotaCache`-TTL pro Provider-Instanz/Modality. |
-| `research.factory.cache.ttlMinutes` | 5 | `SearchProviderFactory`-Cache-TTL bevor ein Re-Build aus den Dokumenten passiert. Eine Änderung an einem Quellen-Dokument verkürzt das über `SourceConfigDocumentListener` — ein `_tenant`-Schreiben invalidiert **alle** Projekte des Mandanten, weil die Konfiguration kaskadiert und der Cache pro Projekt gekeyt ist. |
-| `research.log.retentionDays` | 30 | Aufbewahrungsdauer des `research_call_records`-Audit-Logs. |
+| `research.quota.cache.ttlMinutes` | 5 | `QuotaCache` TTL per provider instance/modality. |
+| `research.factory.cache.ttlMinutes` | 5 | `SearchProviderFactory` cache TTL before a rebuild from the documents happens. A change to a source document shortens that via `SourceConfigDocumentListener` — a `_tenant` write invalidates **all** projects of the tenant, because the configuration cascades and the cache is keyed per project. |
+| `research.log.retentionDays` | 30 | Retention period of the `research_call_records` audit log. |
 
-### 8.4 Keine Setting-Form mehr
+### 8.4 No setting form any more
 
-Es gab eine (`_vance/setting_forms/research.yaml`) mit acht fest verdrahteten
-Instanz-Ids und einem `computed:`-Block pro Endpoint, der das `.protocol`-Setting
-nachtrug. Sie ist **gelöscht**. Der Grund war nie Bequemlichkeit: die Id saß im
-Setting-*Key*, und die Form-Engine rendert nur den *Wert* als Template — ein
-Formular für `research.endpoint.<frei-gewählt>.*` ist nicht baubar. Deshalb die
-festen Slots, deshalb „weitere laufen über Raw-Settings".
+There was one (`_vance/setting_forms/research.yaml`) with eight hard-wired
+instance ids and a `computed:` block per endpoint that added the `.protocol` setting.
+It is **deleted**. The reason was never convenience: the id sat in the
+setting *key*, and the form engine renders only the *value* as a template — a
+form for `research.endpoint.<freely-chosen>.*` is not buildable. Hence the
+fixed slots, hence "further ones run via raw settings".
 
-Mit einem Dokument pro Instanz verschwindet das Problem, und an die Stelle des
-Formulars treten die Vorlagen aus §8.1 und, am Dokument selbst, das
-Bearbeitungs-Formular des Kinds `vance-research-source`. Was **bleibt**, ist das Routing
-(§8.2): dort benennt der Key eine Modalität, also einen Enum-Wert, und das kann
-eine Form rendern: das Setting-Form **`research-routing`**
-(`_vance/setting_forms/research-routing.yaml`) — pro Modalität ein `default`-Feld
-als Picker über die konfigurierten Quellen (`choicesFrom: research-sources`,
-[setting-forms §3](setting-forms.md#dynamische-choices-choicesfrom)) und ein
-`fallback`-Feld als Komma-Liste. Damit hat die Research-Konfiguration für beide
-Seiten eine Oberfläche: Quellen als Dokumente mit Kinds-Formular (§8.1),
-Routing als Setting-Form. Beim Anlegen neuer Quellen-Vorlagen muss das Formular
-nicht angefasst werden — die Choices kommen live aus dem Dokument-Bestand.
+With one document per instance the problem disappears, and in place of the
+form come the templates from §8.1 and, on the document itself, the
+editing form of the kind `vance-research-source`. What **remains** is the routing
+(§8.2): there the key names a modality, i.e. an enum value, and a form can
+render that: the setting form **`research-routing`**
+(`_vance/setting_forms/research-routing.yaml`) — per modality a `default` field
+as a picker over the configured sources (`choicesFrom: research-sources`,
+[setting-forms §3](setting-forms.md#dynamic-choices-choicesfrom)) and a
+`fallback` field as a comma list. Research configuration thereby has a surface for both
+sides: sources as documents with a kind form (§8.1),
+routing as a setting form. When creating new source templates the form
+need not be touched — the choices come live from the document inventory.
 
-Add-on-Protokolle bringen ihre eigene Vorlage mit — sie liegt in den Resources
-des Moduls, das das Protokoll definiert. Eine Vorlage ohne ihr Protokoll wäre
-nutzlos.
+Add-on protocols bring their own template — it lies in the resources
+of the module that defines the protocol. A template without its protocol would be
+useless.
 
 ---
 
-## 9. Failure-Handling & Cooldowns
+## 9. Failure handling & cooldowns
 
-Zarniwoop hat **keine eigene Cooldown-Mechanik**. Hard-Failures werden an `AgrajagChecker` weitergereicht, der via `ToolHealthService` einen Cooldown-Eintrag schreibt:
+Zarniwoop has **no cooldown mechanics of its own**. Hard failures are passed on to `AgrajagChecker`, which writes a cooldown entry via `ToolHealthService`:
 
 ```
 Subject:    research:<providerInstanceId>:<modality>
 Scope:      PROJECT
-Source:     Throwable (Provider-spezifische Klassifikation in AgrajagChecker)
+Source:     Throwable (provider-specific classification in AgrajagChecker)
 ```
 
-Das hat zwei wichtige Eigenschaften:
+That has two important properties:
 
-1. **Modality-isoliert.** Ein Image-429 von `serper-main` kappt nicht Web-Searches derselben Instanz.
-2. **Instanz-isoliert.** Ein Ausfall von `serper-main` kappt nicht `serper-eu`.
+1. **Modality-isolated.** An image 429 from `serper-main` does not cut off web searches of the same instance.
+2. **Instance-isolated.** An outage of `serper-main` does not cut off `serper-eu`.
 
-Während eines aktiven Cooldowns überspringt `ZarniwoopGateService` die Instanz und der Dispatcher fällt durch die Cascade weiter.
+During an active cooldown `ZarniwoopGateService` skips the instance and the dispatcher continues through the cascade.
 
-### 9.1 ProviderAvailability-Schritte
+### 9.1 ProviderAvailability steps
 
-| `ProviderAvailability` | Was Dispatcher tut |
+| `ProviderAvailability` | What the dispatcher does |
 |---|---|
-| `READY` | Aufruf. |
-| `EXHAUSTED` (Quota leer) | Skip, ohne neuen Cooldown — quota-Zustand wird via `QuotaCache` periodisch revalidiert. |
-| `COOLDOWN` (`AgrajagChecker` aktiv) | Skip bis Cooldown-Ende. |
-| `DISABLED` (`enabled=false` oder kein `baseUrl`) | Skip permanent (bis Setting-Reload). |
+| `READY` | Call. |
+| `EXHAUSTED` (quota empty) | Skip, without a new cooldown — quota state is revalidated periodically via `QuotaCache`. |
+| `COOLDOWN` (`AgrajagChecker` active) | Skip until cooldown end. |
+| `DISABLED` (`enabled=false` or no `baseUrl`) | Skip permanently (until setting reload). |
 
-### 9.2 Soft- vs Hard-Failure
+### 9.2 Soft vs hard failure
 
-`SearchResult.errorMessage != null` → Soft-Failure, kein Cooldown, Dispatcher cascadet weiter. (Beispiel: PubMed wird mit `modality=WEB` aufgerufen — Soft-Failure, da Modality nicht supported.)
+`SearchResult.errorMessage != null` → soft failure, no cooldown, dispatcher cascades on. (Example: PubMed is called with `modality=WEB` — soft failure, since the modality is not supported.)
 
-Throwable aus `search(...)` → Hard-Failure, geht an Agrajag, Cooldown-Eintrag.
+Throwable from `search(...)` → hard failure, goes to Agrajag, cooldown entry.
 
-### 9.3 Typisierte Zustände: Erschöpfung und Rate-Limit (seit 2026-10-05)
+### 9.3 Typed states: exhaustion and rate limit (since 2026-10-05)
 
-Zwei Zustände sind **keine Analyse-Fälle** und laufen deshalb nicht als generischer
-Hard-Failure durch Agrajag:
+Two states are **not analysis cases** and therefore do not run as a generic
+hard failure through Agrajag:
 
-| Zustand | Signal (Vertrag in `vance-toolpack.research`) | Was der Dispatcher tut |
+| State | Signal (contract in `vance-toolpack.research`) | What the dispatcher does |
 |---|---|---|
-| **Quota erschöpft** | `SearchQuotaExceededException` mit `resetsAt` — die Protokolle werfen sie bei `402` / „out of credits" (Exa: Credits/Key-Budget, Firecrawl: Plan-Credits) | Quota-Cooldown bis `resetsAt` (sonst 24 h) auf `research:<instanz>:<modality>`, **Kaskade läuft weiter**: die Quelle tritt beiseite, statt die Suche mitzunehmen. Kein Agrajag — eine leere Quota ist ein bekannter, terminierter Zustand, kein Defekt |
-| **Rate-Limit / Druck** | `SearchProviderHttpException` (Status + geparster `Retry-After`; implementiert `RetryAfterError`) | Hard-Failure → Agrajag; die Pattern-Regel `cooldown: header:retry-after` löst jetzt den **echten** Hinweis aus — die Zeile stand seit jeher in `_vance/agrajag/error-patterns.yaml`, vorher fiel sie still auf 30 s zurück |
+| **Quota exhausted** | `SearchQuotaExceededException` with `resetsAt` — the protocols throw it on `402` / "out of credits" (Exa: credits/key budget, Firecrawl: plan credits) | Quota cooldown until `resetsAt` (otherwise 24 h) on `research:<instance>:<modality>`, **cascade continues**: the source steps aside instead of taking the search with it. No Agrajag — an empty quota is a known, scheduled state, not a defect |
+| **Rate limit / pressure** | `SearchProviderHttpException` (status + parsed `Retry-After`; implements `RetryAfterError`) | Hard failure → Agrajag; the pattern rule `cooldown: header:retry-after` now triggers the **real** hint — the line had always stood in `_vance/agrajag/error-patterns.yaml`, before it silently fell back to 30 s |
 
-Beide Pfade teilen sich `applyQuotaCooldown` mit dem proaktiven Gate (§9.1): dieselbe
-Subject-Form, dieselbe UserId-Logik. Dass **leere Ergebnisse weiterreichen** (§4.3), ist
-dieselbe Denkweise: ein Default, der nichts weiß, verhungert seine Fallbacks nicht —
-„leer ist kein Fehler" und „leer ist kein Ergebnis" gelten gleichzeitig.
+Both paths share `applyQuotaCooldown` with the proactive gate (§9.1): the same
+subject form, the same userId logic. That **empty results are passed on** (§4.3) is
+the same way of thinking: a default that knows nothing does not starve its fallbacks —
+"empty is no error" and "empty is no result" apply at the same time.
 
 ---
 
 ## 10. Metrics
 
-Micrometer-Counter und -Timer, alle unter `vance.research.*`. Tags sind low-cardinality (siehe CLAUDE.md §Metriken) — `tenantId`/`projectId`/Mongo-IDs niemals als Tag.
+Micrometer counters and timers, all under `vance.research.*`. Tags are low-cardinality (see CLAUDE.md §Metrics) — never `tenantId`/`projectId`/Mongo ids as a tag.
 
-| Metric | Tags | Was |
+| Metric | Tags | What |
 |---|---|---|
-| `vance.research.dispatch` | `modality`, `tier`, `outcome` (`success`/`empty`/`error`/`disabled`/`cooldown`) | Counter aller Dispatcher-Aufrufe. |
-| `vance.research.provider.calls` | `protocol`, `instance`, `modality`, `outcome` | Counter pro Provider-Instance-Aufruf. |
-| `vance.research.provider.duration` | `protocol`, `instance`, `outcome` | Timer pro Provider-Aufruf. |
-| `vance.research.curated.runs` | `outcome` (`success`/`plan_failed`/`evaluate_failed`/`empty`) | Counter über `ZarniwoopResearchService`-Pipeline-Runs. |
-| `vance.research.curated.duration` | `outcome` | Timer der Curated-Pipeline (Phase-1 + Phase-2 + Phase-3 zusammen). |
-| `vance.research.quota.lookups` | `instance`, `modality`, `source` (`cache`/`provider`) | Wie oft Quota aus Cache vs. Provider-Call gezogen wurde. |
+| `vance.research.dispatch` | `modality`, `tier`, `outcome` (`success`/`empty`/`error`/`disabled`/`cooldown`) | Counter of all dispatcher calls. |
+| `vance.research.provider.calls` | `protocol`, `instance`, `modality`, `outcome` | Counter per provider instance call. |
+| `vance.research.provider.duration` | `protocol`, `instance`, `outcome` | Timer per provider call. |
+| `vance.research.curated.runs` | `outcome` (`success`/`plan_failed`/`evaluate_failed`/`empty`) | Counter over `ZarniwoopResearchService` pipeline runs. |
+| `vance.research.curated.duration` | `outcome` | Timer of the curated pipeline (phase 1 + phase 2 + phase 3 together). |
+| `vance.research.quota.lookups` | `instance`, `modality`, `source` (`cache`/`provider`) | How often quota was drawn from cache vs. provider call. |
 
-Scrape-Endpoint: `/actuator/prometheus`.
+Scrape endpoint: `/actuator/prometheus`.
 
 ---
 
-## 11. Audit & Usage-Counter
+## 11. Audit & usage counter
 
-`ZarniwoopUsageCounter` schreibt für jeden Provider-Call eine Zeile in die MongoDB-Collection `research_call_records`:
+`ZarniwoopUsageCounter` writes a row into the MongoDB collection `research_call_records` for every provider call:
 
 ```
 { tenantId, projectId, instanceId, protocol, modality, tier,
-  queryHash,                  // SHA-256 des query-Strings, nicht der Klartext
+  queryHash,                  // SHA-256 of the query string, not the plain text
   hitCount, ok, errorMessage,
   startedAt, durationMs }
 ```
 
-Retention via `research.log.retentionDays`. Kein Klartext-Query in der Persistenz (Datenschutz / Logs sind nicht für Inhalt). Daraus gewinnt `currentQuota()` (Provider-spezifisch) seine Verbrauchszahlen für lokal getrackte Quotas.
+Retention via `research.log.retentionDays`. No plain-text query in persistence (privacy / logs are not for content). From it `currentQuota()` (provider-specific) gets its consumption numbers for locally tracked quotas.
 
 ---
 
-## 12. Status & Roadmap
+## 12. Status & roadmap
 
-**v1 (produktiv).** Alle in §2 genannten Klassen sind implementiert, alle in §5 gelisteten Protokolle laufen — inklusive `ode` (§5a), dessen Ode-Gegenstück `vance-ode-zarniwoop` im Ode-Repo liegt, und seit **2026-10-05** die drei REST-Quellen `searxng`/`exa`/`firecrawl` samt Exhaustion-Fallbacks (§9.3), Auslieferungs-Routing (§8.2) und ausgelieferten keyless Quellen-Dokumenten (§8.1). Wire-Entscheidung „REST statt MCP" inkl. Free-Tier-Rechnung und Live-Probes: `planning/archive/zarniwoop-exa-firecrawl-searxng.md`. Setting-Form `research-routing.yaml` (§8.4) pflegt das Routing. `ZarniwoopResearchService` läuft hinter `research_investigate`; `ResearchDocumentService` hinter `research_document` (§7a). Tests in `vance-brain/src/test/java/de/mhus/vance/brain/zarniwoop/`.
+**v1 (productive).** All classes named in §2 are implemented, all protocols listed in §5 run — including `ode` (§5a), whose Ode counterpart `vance-ode-zarniwoop` lies in the Ode repo, and since **2026-10-05** the three REST sources `searxng`/`exa`/`firecrawl` including exhaustion fallbacks (§9.3), delivery routing (§8.2) and shipped keyless source documents (§8.1). Wire decision "REST instead of MCP" incl. free-tier calculation and live probes: `planning/archive/zarniwoop-exa-firecrawl-searxng.md`. Setting form `research-routing.yaml` (§8.4) maintains the routing. `ZarniwoopResearchService` runs behind `research_investigate`; `ResearchDocumentService` behind `research_document` (§7a). Tests in `vance-brain/src/test/java/de/mhus/vance/brain/zarniwoop/`.
 
-**v2 — Erweiterungspunkte:**
+**v2 — extension points:**
 
-- **Deepen.** Per-Hit-Body-Fetch (`loadContent()`) als optionaler Step zwischen Phase 2 und Phase 3 der Curated-Pipeline. Hilft bei Abstracts, die nicht inline kommen (z.B. PubMed-efetch). Aktivierungs-Flag: `RankedHitSet.refineDepth > 0`.
-- **Refine.** Zweite Plan-Welle, wenn Phase-3 unter Threshold-Hits liefert. LightLlm-Recipe rendert "die ersten Treffer waren X, formuliere die Suche neu".
-- **Re-Rank-Recipe** (`research.rerank.recipe`) — generisches LLM-basiertes Re-Ranking als optionale Phase, orthogonal zur Curated-Pipeline.
-- **`LocalIndexProtocol`** — Anbindung des RAG-Stacks an die SPI, sodass Knowledge-Base-Treffer in derselben Pipeline wie Web/Academic-Hits landen.
-- **Multi-Sprache Wikipedia** — pro Tenant aktuell eine Sprache. v2: mehrere `wiki-<lang>`-Instanzen parallel mit Sprach-Routing.
+- **Deepen.** Per-hit body fetch (`loadContent()`) as an optional step between phase 2 and phase 3 of the curated pipeline. Helps with abstracts that do not come inline (e.g. PubMed efetch). Activation flag: `RankedHitSet.refineDepth > 0`.
+- **Refine.** Second plan wave if phase 3 delivers hits under threshold. The LightLlm recipe renders "the first hits were X, rephrase the search".
+- **Re-rank recipe** (`research.rerank.recipe`) — generic LLM-based re-ranking as an optional phase, orthogonal to the curated pipeline.
+- **`LocalIndexProtocol`** — connecting the RAG stack to the SPI, so that knowledge base hits land in the same pipeline as web/academic hits.
+- **Multi-language Wikipedia** — per tenant currently one language. v2: several `wiki-<lang>` instances in parallel with language routing.
 
-Reihenfolge ist priorisiert nach Caller-Bedarf — bisher gibt es keinen harten Treiber für eine konkrete Roadmap.
+The order is prioritized by caller need — so far there is no hard driver for a concrete roadmap.
 
 ---
 
-## Referenzen
+## References
 
-- Implementierung: `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/zarniwoop/`
-- Toolpack-Contract: `repos/vance/server/vance-toolpack/src/main/java/de/mhus/vance/toolpack/research/`
-- Setting-Form: `repos/vance/server/vance-brain/src/main/resources/vance-defaults/_vance/setting_forms/research.yaml`
+- Implementation: `repos/vance/server/vance-brain/src/main/java/de/mhus/vance/brain/zarniwoop/`
+- Toolpack contract: `repos/vance/server/vance-toolpack/src/main/java/de/mhus/vance/toolpack/research/`
+- Setting form: `repos/vance/server/vance-brain/src/main/resources/vance-defaults/_vance/setting_forms/research.yaml`
 - Recipes: `repos/vance/server/vance-brain/src/main/resources/vance-defaults/_vance/recipes/zarniwoop-research-plan.yaml`, `zarniwoop-research-evaluate.yaml`, `web-research.yaml`, `research-synthesize.yaml` (§7a)
 - Manuals: `_vance/manuals/search-tools.md`, `_vance/manuals/research-to-document.md` (§7a), `_vance/manuals/ode-search-source.md` (§5a)
-- Ode-Gegenstück (§5a): `repos/vance-ode/vance-ode-zarniwoop/`, Wache in `repos/vance-ode/vance-ode-core/src/main/java/de/mhus/vance/ode/inbound/`
+- Ode counterpart (§5a): `repos/vance-ode/vance-ode-zarniwoop/`, guard in `repos/vance-ode/vance-ode-core/src/main/java/de/mhus/vance/ode/inbound/`
 - Tests: `repos/vance/server/vance-brain/src/test/java/de/mhus/vance/brain/zarniwoop/`
-- Planning-Historie (älter, breiter, teilweise forward-looking): `planning/archive/zarniwoop-service.md`, `planning/zarniwoop-ode.md` (§5a)
+- Planning history (older, broader, partly forward-looking): `planning/archive/zarniwoop-service.md`, `planning/zarniwoop-ode.md` (§5a)
