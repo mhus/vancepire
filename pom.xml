@@ -26,7 +26,7 @@
         <lombok.version>1.18.48</lombok.version>
         <spring.boot.version>4.2.0</spring.boot.version>
         <langchain4j.version>1.24.1</langchain4j.version>
-        <langgraph4j.version>1.9.10</langgraph4j.version>
+        <langgraph4j.version>1.9.11</langgraph4j.version>
         <picocli.version>4.7.7</picocli.version>
         <jspecify.version>1.0.1</jspecify.version>
         <jjwt.version>0.13.0</jjwt.version>
@@ -35,7 +35,7 @@
         <lanterna.version>3.1.5</lanterna.version>
         <graaljs.version>25.4.4.1.1</graaljs.version>
         <jgit.version>7.8.1.202611041320-r</jgit.version>
-        <anthropic.sdk.version>3.14.0</anthropic.sdk.version>
+        <anthropic.sdk.version>3.16.0</anthropic.sdk.version>
         <!-- swagger-parser 2.x supports both OpenAPI 3.x and Swagger 2.x. Used by
              RestApiToolPackFactory to materialise REST-API packs into Vance Tools. -->
         <swagger.parser.version>2.1.49</swagger.parser.version>
@@ -54,7 +54,7 @@
              planning/archive/prompt-template-migration.md. -->
         <pebble.version>4.2.0</pebble.version>
         <angus.mail.version>2.0.5</angus.mail.version>
-        <greenmail.version>2.1.15</greenmail.version>
+        <greenmail.version>2.1.16</greenmail.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <!-- Build stamp injected into application.yml via the resource filtering
