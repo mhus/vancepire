@@ -25,6 +25,10 @@ updates:
     commit-message:
       prefix: "deps"
       include: "scope"
+    ignore:
+      # GraalJS must match the JVMCI of the GraalVM JDK (25.4); a newer
+      # polyglot fails to initialise Truffle. Bump together with the JDK.
+      - dependency-name: "org.graalvm.polyglot:*"
     groups:
       maven-minor-and-patch:
         patterns:

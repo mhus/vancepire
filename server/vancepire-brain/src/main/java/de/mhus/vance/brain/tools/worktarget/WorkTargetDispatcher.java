@@ -160,8 +160,29 @@ public class WorkTargetDispatcher {
                                 + " on the runner, or use '" + runnerName + "' directly.",
                         e);
             }
+            if (isMissingFile(wrapper.name(), e.getMessage())) {
+                throw new ToolException(e.getMessage() + DOC_HINT, e);
+            }
             throw e;
         }
+    }
+
+    /**
+     * A {@code file_*} miss may mean the user's "document" lives in the
+     * Document Cabinet; the other family is named so the model can switch.
+     */
+    static final String DOC_HINT = ". If you meant a document in the project's Document Cabinet (not the filesystem),"
+            + " try doc_read / doc_find.";
+
+    private static final java.util.Set<String> READ_TOOLS =
+            java.util.Set.of("file_read", "file_list", "file_head_tail", "file_find", "file_grep");
+
+    static boolean isMissingFile(String toolName, @Nullable String message) {
+        if (message == null || !READ_TOOLS.contains(toolName)) {
+            return false;
+        }
+        String m = message.toLowerCase(java.util.Locale.ROOT);
+        return m.contains("not found") || m.contains("no such file") || m.contains("does not exist");
     }
 
     /**

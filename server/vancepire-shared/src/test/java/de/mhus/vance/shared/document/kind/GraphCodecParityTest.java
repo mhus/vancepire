@@ -38,7 +38,7 @@ class GraphCodecParityTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** From module basedir {@code server/vance-shared} the repo root is {@code ../..}. */
-    private static final File FIXTURE_DIR = new File("../test-fixtures/kind-codecs/graph");
+    private static final File FIXTURE_DIR = new File("../../test-fixtures/kind-codecs/graph");
 
     @TestFactory
     List<DynamicTest> graphParityCorpus() throws IOException {

@@ -19,6 +19,12 @@ import type {
 export interface MoveChunkArgs {
   ids?: string[];
   folders?: string[];
+  /** Destination project; omitted = same project. Across projects the document keeps its id. */
+  targetProjectId?: string;
+  /** Cross-project only: the version history follows (default) or is deleted. */
+  keepArchives?: boolean;
+  /** New file name — honoured for exactly one id and no folders. */
+  targetName?: string;
   targetFolder: string;
   limit?: number;
   cursor?: string;
@@ -28,6 +34,8 @@ export interface CopyChunkArgs {
   ids?: string[];
   folders?: string[];
   targetProjectId?: string;
+  /** New file name — honoured for exactly one id and no folders. */
+  targetName?: string;
   targetFolder: string;
   /** Replace documents that already exist at the destination (default: skip). */
   overwrite?: boolean;

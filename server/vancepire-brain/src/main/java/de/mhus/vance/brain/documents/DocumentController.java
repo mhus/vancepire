@@ -110,6 +110,7 @@ public class DocumentController {
     private final RequestAuthority authority;
     private final MarkdownReportService markdownReportService;
     private final de.mhus.vance.brain.tools.report.ReportThemeResolver reportThemeResolver;
+    private final de.mhus.vance.brain.rag.ProjectRagService projectRagService;
 
     @GetMapping("/brain/{tenant}/documents")
     public DocumentListResponse list(
@@ -1578,14 +1579,21 @@ public class DocumentController {
             HttpServletRequest httpRequest) {
 
         String target = normalizeMoveFolder(request.getTargetFolder());
+        String targetProject = (request.getTargetProjectId() == null
+                        || request.getTargetProjectId().isBlank())
+                ? projectId
+                : request.getTargetProjectId();
+        boolean crossProject = !targetProject.equals(projectId);
+        boolean keepArchives = !Boolean.FALSE.equals(request.getKeepArchives());
         int limit = Math.max(1, Math.min(request.getLimit() == null ? 25 : request.getLimit(), MOVE_CHUNK_MAX));
         // Selected folders, cycle-guarded: a folder whose target would land
         // inside itself is dropped entirely (its members are never scanned).
+        // Across projects nothing can cycle — the destination is another tree.
         List<String> folders = new ArrayList<>();
         if (request.getFolders() != null) {
             for (String f : request.getFolders()) {
                 String norm = normalizeFolderPrefixTrailing(f);
-                if (!norm.isEmpty() && !moveWouldCycle(norm, target)) folders.add(norm);
+                if (!norm.isEmpty() && (crossProject || !moveWouldCycle(norm, target))) folders.add(norm);
             }
         }
 
@@ -1604,7 +1612,15 @@ public class DocumentController {
                         || isUnderAnyFolder(doc.getPath(), folders)) {
                     continue;
                 }
-                MoveOutcome o = tryMoveDoc(tenant, doc, moveNewPath(doc, folders, target), writer, httpRequest);
+                String explicit = explicitTargetPath(request.getTargetName(), request.getIds(), folders, target);
+                MoveOutcome o = tryMoveDoc(
+                        tenant,
+                        doc,
+                        targetProject,
+                        explicit != null ? explicit : moveNewPath(doc, folders, target),
+                        keepArchives,
+                        writer,
+                        httpRequest);
                 if (o == MoveOutcome.MOVED) moved++;
                 else if (o == MoveOutcome.SKIPPED) skipped++;
             }
@@ -1618,7 +1634,14 @@ public class DocumentController {
                     documentService.listUnderFoldersAfter(tenant, projectId, folders, cursor, limit);
             for (DocumentDocument doc : batch) {
                 cursor = doc.getPath();
-                MoveOutcome o = tryMoveDoc(tenant, doc, moveNewPath(doc, folders, target), writer, httpRequest);
+                MoveOutcome o = tryMoveDoc(
+                        tenant,
+                        doc,
+                        targetProject,
+                        moveNewPath(doc, folders, target),
+                        keepArchives,
+                        writer,
+                        httpRequest);
                 if (o == MoveOutcome.MOVED) moved++;
                 else if (o == MoveOutcome.SKIPPED) skipped++;
             }
@@ -1636,13 +1659,45 @@ public class DocumentController {
     private MoveOutcome tryMoveDoc(
             String tenant,
             DocumentDocument doc,
+            String targetProjectId,
             String newPath,
+            boolean keepArchives,
             DocumentService.WriterIdentity writer,
             HttpServletRequest httpRequest) {
-        if (newPath.equals(doc.getPath())) return MoveOutcome.NOOP;
+        boolean crossProject = !targetProjectId.equals(doc.getProjectId());
+        if (!crossProject && newPath.equals(doc.getPath())) return MoveOutcome.NOOP;
         if (!authority.check(
                 httpRequest, new Resource.Document(tenant, doc.getProjectId(), doc.getPath()), Action.WRITE)) {
             return MoveOutcome.SKIPPED;
+        }
+        if (crossProject) {
+            // CREATE on the destination, like copy: the caller must be allowed
+            // to put a document there, not only to take it from here.
+            if (!authority.check(httpRequest, new Resource.Document(tenant, targetProjectId, newPath), Action.CREATE)) {
+                return MoveOutcome.SKIPPED;
+            }
+            String fromProject = doc.getProjectId();
+            try {
+                documentService.moveToProject(
+                        doc.getId(), targetProjectId, newPath, keepArchives, writer, actor(httpRequest));
+            } catch (DocumentService.DocumentAlreadyExistsException
+                    | DocumentService.DocumentLockedException
+                    | IllegalArgumentException e) {
+                return MoveOutcome.SKIPPED;
+            }
+            // The row is already re-homed; a failing RAG cleanup must not turn
+            // a completed move into a reported failure. The stale chunks are
+            // then a leftover, logged for the operator.
+            try {
+                projectRagService.purgeDocument(tenant, fromProject, doc.getId());
+            } catch (RuntimeException e) {
+                log.warn(
+                        "Moved document id='{}' out of '{}' but its RAG chunks could not be purged: {}",
+                        doc.getId(),
+                        fromProject,
+                        e.toString());
+            }
+            return MoveOutcome.MOVED;
         }
         try {
             documentService.update(
@@ -1651,6 +1706,25 @@ public class DocumentController {
         } catch (DocumentService.DocumentAlreadyExistsException | IllegalArgumentException e) {
             return MoveOutcome.SKIPPED;
         }
+    }
+
+    /**
+     * Destination path of the single explicit document when the caller named a
+     * new file, otherwise {@code null}. Several documents or a folder selection
+     * cannot share one name, so the name is then ignored. A name with a slash
+     * is a path, not a name — rejected rather than silently creating folders;
+     * so are {@code .} and {@code ..}, as {@code rename-chunk} does.
+     */
+    private static @Nullable String explicitTargetPath(
+            @Nullable String targetName, @Nullable List<String> ids, List<String> folders, String targetFolder) {
+        if (targetName == null || targetName.isBlank()) return null;
+        if (ids == null || ids.size() != 1 || !folders.isEmpty()) return null;
+        String name = targetName.trim();
+        if (name.contains("/") || name.contains("\\") || name.equals(".") || name.equals("..")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "targetName must be a plain file name (no '/', '\\', '.' or '..')");
+        }
+        return targetFolder.isEmpty() ? name : targetFolder + "/" + name;
     }
 
     /** Target folder for a document being moved, folder structure preserved. */
@@ -1763,8 +1837,15 @@ public class DocumentController {
                         || isUnderAnyFolder(doc.getPath(), folders)) {
                     continue;
                 }
+                String explicit = explicitTargetPath(request.getTargetName(), request.getIds(), folders, target);
                 CopyOutcome o = tryCopyDoc(
-                        tenant, doc, targetProject, moveNewPath(doc, folders, target), overwrite, writer, httpRequest);
+                        tenant,
+                        doc,
+                        targetProject,
+                        explicit != null ? explicit : moveNewPath(doc, folders, target),
+                        overwrite,
+                        writer,
+                        httpRequest);
                 if (o == CopyOutcome.COPIED) copied++;
                 else if (o == CopyOutcome.OVERWRITTEN) overwritten++;
                 else if (o == CopyOutcome.SKIPPED) skipped++;
@@ -1986,7 +2067,7 @@ public class DocumentController {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             int slash = path.lastIndexOf('/');
             String parent = slash >= 0 ? path.substring(0, slash + 1) : "";
-            MoveOutcome o = tryMoveDoc(tenant, doc, parent + newName, writer, httpRequest);
+            MoveOutcome o = tryMoveDoc(tenant, doc, doc.getProjectId(), parent + newName, true, writer, httpRequest);
             return DocumentRenameChunkResponse.builder()
                     .renamed(o == MoveOutcome.MOVED ? 1 : 0)
                     .skipped(o == MoveOutcome.SKIPPED ? 1 : 0)
@@ -2013,7 +2094,7 @@ public class DocumentController {
             for (DocumentDocument doc : batch) {
                 cursor = doc.getPath();
                 String newPath = newPrefix + doc.getPath().substring(oldPrefix.length());
-                MoveOutcome o = tryMoveDoc(tenant, doc, newPath, writer, httpRequest);
+                MoveOutcome o = tryMoveDoc(tenant, doc, doc.getProjectId(), newPath, true, writer, httpRequest);
                 if (o == MoveOutcome.MOVED) renamed++;
                 else if (o == MoveOutcome.SKIPPED) skipped++;
             }

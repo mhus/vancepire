@@ -29,7 +29,13 @@ import { fileURLToPath } from 'node:url';
 export default defineConfig({
   plugins: [vue()],
   resolve: {
-    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // Same aliases as vite.config.ts: the `@/components` barrel pulls in SFCs
+      // that import through them.
+      '@components': fileURLToPath(new URL('./src/components', import.meta.url)),
+      '@composables': fileURLToPath(new URL('./src/composables', import.meta.url)),
+    },
   },
   test: {
     environment: 'node',

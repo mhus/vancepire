@@ -44,11 +44,11 @@
   },
   "dependencies": {
     "@vance/generated": "workspace:*",
-    "js-yaml": "^5.4.3"
+    "js-yaml": "^5.5.0"
   },
   "devDependencies": {
     "typescript": "7.0.2",
-    "vitest": "^5.0.4"
+    "vitest": "^5.1.2"
   },
   "peerDependenciesMeta": {
     "vue": {

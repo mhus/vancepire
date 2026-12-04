@@ -184,7 +184,6 @@ fields:
 
 - `manual_read('vance-sources')` — verify the schema against the
   running version's sources.
-- `manual_read('storage-surfaces')` — where documents live at all.
 - `manual_read('ai-alias')` — pointing `ai.alias.default.*` at the new
   instance so recipes actually use it (the natural finishing step
   after discovery).

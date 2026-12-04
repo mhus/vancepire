@@ -29,6 +29,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class DocReadTool implements Tool {
 
+    /**
+     * Appended to not-found errors: "document" is ambiguous for the model, so a
+     * miss in the Document Cabinet points at the filesystem family.
+     */
+    static final String FILE_HINT = ". If you meant a file in the work target's filesystem (not the Document Cabinet),"
+            + " try file_read / file_list.";
+
     /** Default window: about 3k tokens. A document that is longer is paged, not dumped. */
     static final int DEFAULT_BODY_CHARS = 12_000;
 
@@ -128,14 +135,14 @@ public class DocReadTool implements Tool {
         if (id != null) {
             doc = documentService
                     .findById(id)
-                    .orElseThrow(() -> new ToolException("Document with id '" + id + "' not found"));
+                    .orElseThrow(() -> new ToolException("Document with id '" + id + "' not found" + FILE_HINT));
             eddieContext.requireReadableById(ctx, doc, id);
         } else {
             ProjectDocument project = eddieContext.resolveProject(params, ctx, false);
             doc = documentService
                     .findByPath(ctx.tenantId(), project.getName(), path)
                     .orElseThrow(() -> new ToolException(
-                            "Document '" + path + "' not found in project '" + project.getName() + "'"));
+                            "Document '" + path + "' not found in project '" + project.getName() + "'" + FILE_HINT));
         }
 
         AgeDocumentGuard.requireReadable(doc);

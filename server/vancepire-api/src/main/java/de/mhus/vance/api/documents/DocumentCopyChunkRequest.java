@@ -42,6 +42,13 @@ public class DocumentCopyChunkRequest {
     /** Destination project ({@code null} or blank = same project as the source). */
     private @Nullable String targetProjectId;
 
+    /**
+     * New file name for the destination ({@code null} or blank = keep the
+     * source name). Honoured only for exactly one explicit id and no folders —
+     * a selection of several documents cannot share one name.
+     */
+    private @Nullable String targetName;
+
     /** Destination folder (empty string = project root). */
     @NotNull
     private String targetFolder;

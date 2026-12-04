@@ -39,12 +39,19 @@ interface Props {
   customValueHint?: string;
   /** Shown inside the dropdown when the filter matches no option. */
   noMatchesHint?: string;
+  /**
+   * Select the current text when the control gains focus, so typing replaces
+   * it instead of appending. For pickers where the value is a choice to
+   * change, not a text to edit (a project name, say).
+   */
+  selectOnFocus?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   customValueHint: 'Custom value (not in the list)',
   noMatchesHint: 'No matches',
+  selectOnFocus: false,
 });
 
 const emit = defineEmits<{
@@ -82,6 +89,11 @@ const isCustomValue = computed(() => {
   const v = props.modelValue;
   return !!v && !props.options.some((o) => o.value === v);
 });
+
+function onFocus(event: FocusEvent): void {
+  openList();
+  if (props.selectOnFocus) (event.target as HTMLInputElement).select();
+}
 
 function openList(): void {
   if (props.disabled || open.value) return;
@@ -173,7 +185,7 @@ function scrollActiveIntoView(): void {
         :disabled="disabled"
         :class="['input', 'w-full', 'pr-8', { 'input-error': !!error }]"
         autocomplete="off"
-        @focus="openList"
+        @focus="onFocus"
         @input="onInput"
         @blur="commit"
         @keydown="onKeydown"

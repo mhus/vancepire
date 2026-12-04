@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   applyTheme,
+  getMe,
   type WebUiLevel,
   type WebUiTheme,
 } from '@/platform';
@@ -44,6 +45,9 @@ const { t } = useI18n();
 const {
   profile, loading, error, load, saveIdentity, saveSetting, deleteSetting, changePassword,
 } = useProfile();
+
+/** Tenant role of the signed-in user, from the current `/me` answer. */
+const tenantRole = computed(() => getMe()?.tenantRole ?? null);
 
 // Left-rail tabs. Ids double as the URL hash fragment (deep-linkable:
 // profile.html#speech) and the VSideTabs slot names.
@@ -545,9 +549,14 @@ async function onResetTalkCommands(): Promise<void> {
               </span>
             </div>
             <div
-              v-if="profile.brainVersion"
+              v-if="profile.brainVersion || tenantRole"
               class="text-xs text-(--v-label-tertiary) pt-2 mt-1 border-t border-(--v-separator)"
             >
+              <template v-if="tenantRole">
+                {{ $t('profile.identity.role') }}:
+                <span class="font-mono">{{ $t('users.role.options.' + tenantRole) }}</span>
+                <span class="mx-1">·</span>
+              </template>
               {{ $t('profile.identity.serverVersion') }}:
               <span class="font-mono">{{ profile.brainVersion }}</span>
               <span v-if="profile.brainBuildTime"> · {{ profile.brainBuildTime }}</span>

@@ -69,13 +69,17 @@ class DocumentControllerExportPdfTest {
     private ReportThemeResolver reportThemeResolver;
 
     @Mock
+    private de.mhus.vance.brain.rag.ProjectRagService projectRagService;
+
+    @Mock
     private HttpServletRequest httpRequest;
 
     private DocumentController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new DocumentController(documentService, authority, markdownReportService, reportThemeResolver);
+        controller = new DocumentController(
+                documentService, authority, markdownReportService, reportThemeResolver, projectRagService);
         when(httpRequest.getAttribute(AccessFilterBase.ATTR_USERNAME)).thenReturn("alice");
         when(authority.contextOf(httpRequest)).thenReturn(SecurityContext.user("alice", TENANT, List.of()));
         when(markdownReportService.render(eq("pdf"), any()))

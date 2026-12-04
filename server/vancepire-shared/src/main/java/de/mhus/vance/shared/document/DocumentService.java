@@ -2369,8 +2369,10 @@ public class DocumentService {
                     throw new DocumentAlreadyExistsException("Document '" + normalized + "' already exists in "
                             + doc.getTenantId() + "/" + doc.getProjectId());
                 }
+                boolean leavesTrash = isTrash(doc.getPath()) && !isTrash(normalized);
                 doc.setPath(normalized);
                 doc.setName(extractName(normalized));
+                if (leavesTrash) clearTrashOrigin(doc);
                 pathChanged = true;
             }
         }
@@ -2399,6 +2401,157 @@ public class DocumentService {
                 saved.getId(),
                 describeChanges(newTitle, newTags, newInlineText, newPath, newMimeType));
         return publishUpserted(saved, contentChanged || pathChanged, identity);
+    }
+
+    /**
+     * Move a document into another project, keeping its id, content and
+     * metadata. The row is re-homed (project + path), so links by id stay
+     * valid. Needs {@code WRITE} at the source and {@code CREATE} at the
+     * destination; refuses mounted paths on either side and an occupied
+     * destination path.
+     *
+     * <p>The version history is a separate choice: with {@code keepArchives}
+     * the archive entries of the lineage follow the document, without it they
+     * are deleted (blobs included). They cannot stay behind — the orphan sweep
+     * asks "does this lineage have a live document anywhere", and this one
+     * does, so left-behind entries would never be reclaimed.
+     *
+     * <p>The caller owns what lives outside the document store and is keyed by
+     * the old project (the project RAG index): this method marks the row
+     * {@code ragDirty} for the new project but cannot purge the old one.
+     *
+     * @return the document at its new location.
+     * @throws IllegalArgumentException if the id is unknown or the target is
+     *         the document's own project
+     * @throws DocumentAlreadyExistsException if {@code newPath} is taken in
+     *         the target project
+     */
+    public DocumentDocument moveToProject(
+            String id,
+            String targetProjectId,
+            String newPath,
+            boolean keepArchives,
+            WriterIdentity identity,
+            de.mhus.vance.shared.permission.WriteActor actor) {
+        DocumentDocument doc = repository
+                .findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown document id='" + id + "'"));
+        if (targetProjectId == null || targetProjectId.isBlank()) {
+            throw new IllegalArgumentException("targetProjectId must not be blank");
+        }
+        if (targetProjectId.equals(doc.getProjectId())) {
+            throw new IllegalArgumentException("Document is already in project '" + targetProjectId + "'");
+        }
+        String normalized = normalizePath(newPath);
+        enforceWrite(
+                doc.getTenantId(),
+                doc.getProjectId(),
+                doc.getPath(),
+                de.mhus.vance.shared.permission.Action.WRITE,
+                actor);
+        enforceWrite(
+                doc.getTenantId(), targetProjectId, normalized, de.mhus.vance.shared.permission.Action.CREATE, actor);
+        enforcePrivilegedAdmin(doc, actor);
+        enforcePrivilegedAdmin(doc, targetProjectId, normalized, actor);
+        // The identity rule, like update() and restore(): at the source path
+        // (the document may be executed there today) and at the destination
+        // (it may become executed there — _vance/scheduler/…).
+        enforceExecutionIdentity(doc, actor, null);
+        enforceExecutionIdentity(doc, normalized, actor, null);
+        requireWriteAllowed(doc, identity);
+        // A trashed document may be moved out — that is how it comes back, into
+        // another project too. Moving *into* the trash is trash()'s job: it
+        // records the original path, which a plain move would not.
+        if (isTrash(normalized)) {
+            throw new IllegalArgumentException("Destination must not be in the trash — use trash instead");
+        }
+        boolean fromTrash = isTrash(doc.getPath());
+        if (repository.existsByTenantIdAndProjectIdAndPath(doc.getTenantId(), targetProjectId, normalized)) {
+            throw new DocumentAlreadyExistsException(
+                    "Document '" + normalized + "' already exists in " + doc.getTenantId() + "/" + targetProjectId);
+        }
+
+        if (doc.getLineageId() == null || doc.getLineageId().isBlank()) {
+            doc.setLineageId(java.util.UUID.randomUUID().toString());
+        }
+        String fromProjectId = doc.getProjectId();
+        String fromPath = doc.getPath();
+        String fromName = doc.getName();
+        boolean fromRagDirty = doc.isRagDirty();
+        java.util.Map<String, String> fromHeaders =
+                doc.getHeaders() == null ? null : new java.util.LinkedHashMap<>(doc.getHeaders());
+        String lineageId = doc.getLineageId();
+
+        doc.setProjectId(targetProjectId);
+        doc.setPath(normalized);
+        doc.setName(extractName(normalized));
+        if (fromTrash) clearTrashOrigin(doc);
+        doc.setRagDirty(true);
+        markChanged(doc);
+        DocumentDocument saved;
+        try {
+            saved = repository.save(doc);
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            // Lost the race for the destination path between the check above and
+            // the save — the same answer as the check, not a server error.
+            DocumentAlreadyExistsException taken = new DocumentAlreadyExistsException(
+                    "Document '" + normalized + "' already exists in " + doc.getTenantId() + "/" + targetProjectId);
+            taken.initCause(e);
+            throw taken;
+        }
+
+        if (keepArchives) {
+            try {
+                archiveService.moveLineage(doc.getTenantId(), fromProjectId, targetProjectId, lineageId);
+            } catch (RuntimeException e) {
+                // The history must not be stranded under the old project: the
+                // orphan sweep asks only whether the lineage has a live document
+                // anywhere, so it would never be reclaimed, and the new project
+                // could not see it. Undo the move — row first, archives best-effort
+                // (an updateMulti may have moved some of them already).
+                doc.setProjectId(fromProjectId);
+                doc.setPath(fromPath);
+                doc.setName(fromName);
+                doc.setRagDirty(fromRagDirty);
+                doc.setHeaders(fromHeaders);
+                repository.save(doc);
+                try {
+                    archiveService.moveLineage(doc.getTenantId(), targetProjectId, fromProjectId, lineageId);
+                } catch (RuntimeException undo) {
+                    log.warn(
+                            "Could not move archives of lineage '{}' back to '{}' after a failed move: {}",
+                            lineageId,
+                            fromProjectId,
+                            undo.toString());
+                }
+                throw e;
+            }
+        } else {
+            // The caller chose to drop the history. The document is already
+            // where it should be, so a failing cleanup is a leftover to report,
+            // not a reason to fail (or undo) a move that happened.
+            try {
+                archiveService.deleteAllForLineage(doc.getTenantId(), fromProjectId, lineageId);
+            } catch (RuntimeException e) {
+                log.warn(
+                        "Moved document id='{}' but could not delete its archives (lineage '{}', project '{}'): {}",
+                        id,
+                        lineageId,
+                        fromProjectId,
+                        e.toString());
+            }
+        }
+        log.info(
+                "Moved document id='{}' tenantId='{}' from '{}:{}' to '{}:{}' keepArchives={}",
+                id,
+                doc.getTenantId(),
+                fromProjectId,
+                fromPath,
+                targetProjectId,
+                normalized,
+                keepArchives);
+        publishDeleted(fromPath, doc.getTenantId(), fromProjectId, saved.getId(), identity);
+        return publishUpserted(saved, true, identity);
     }
 
     /**
@@ -3452,6 +3605,16 @@ public class DocumentService {
         }
     }
 
+    /**
+     * Drop the recorded pre-trash path once a document is live again. Leaving it
+     * would keep claiming the document is trashed from a place it no longer is
+     * trashed from; {@link #restore} removes it the same way.
+     */
+    private static void clearTrashOrigin(DocumentDocument doc) {
+        java.util.Map<String, String> headers = doc.getHeaders();
+        if (headers != null) headers.remove(TRASH_ORIGINAL_PATH_HEADER);
+    }
+
     /** {@code true} when the path lives under the project's trash
      *  folder. Useful for filtering trash out of regular listings. */
     public static boolean isTrash(@Nullable String path) {
@@ -4482,13 +4645,23 @@ public class DocumentService {
      */
     private void enforcePrivilegedAdmin(
             DocumentDocument doc, String path, de.mhus.vance.shared.permission.WriteActor actor) {
+        enforcePrivilegedAdmin(doc, doc.getProjectId(), path, actor);
+    }
+
+    /**
+     * The same rule at {@code projectId}/{@code path} — for a move across
+     * projects, where the document will live in a project other than the one it
+     * sits in now. ADMIN is asked where the privileged document lands: the
+     * source project's role says nothing about the destination.
+     */
+    private void enforcePrivilegedAdmin(
+            DocumentDocument doc, String projectId, String path, de.mhus.vance.shared.permission.WriteActor actor) {
         if (!doc.isPrivileged()) return;
         permissionServiceProvider
                 .getObject()
                 .enforce(
                         actor.subject(),
-                        new de.mhus.vance.shared.permission.Resource.Document(
-                                doc.getTenantId(), doc.getProjectId(), path),
+                        new de.mhus.vance.shared.permission.Resource.Document(doc.getTenantId(), projectId, path),
                         de.mhus.vance.shared.permission.Action.ADMIN,
                         de.mhus.vance.shared.permission.WriteReason.USER);
     }

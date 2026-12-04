@@ -445,4 +445,21 @@ class WorkTargetDispatcherTest {
                 .isInstanceOf(de.mhus.vance.toolpack.ToolException.class)
                 .hasMessageContaining("No runner is registered");
     }
+
+    @Test
+    void missingFileOnReadTool_namesTheDocumentFamily() {
+        org.junit.jupiter.api.Assertions.assertTrue(
+                WorkTargetDispatcher.isMissingFile("file_read", "File not found: a.txt"));
+        org.junit.jupiter.api.Assertions.assertTrue(
+                WorkTargetDispatcher.isMissingFile("file_list", "no such file or directory"));
+    }
+
+    @Test
+    void missingFileHint_skipsEditsAndUnrelatedErrors() {
+        org.junit.jupiter.api.Assertions.assertFalse(
+                WorkTargetDispatcher.isMissingFile("file_edit", "old string not found"));
+        org.junit.jupiter.api.Assertions.assertFalse(
+                WorkTargetDispatcher.isMissingFile("file_read", "permission denied"));
+        org.junit.jupiter.api.Assertions.assertFalse(WorkTargetDispatcher.isMissingFile("file_read", null));
+    }
 }

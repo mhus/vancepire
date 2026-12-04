@@ -41,7 +41,7 @@ import org.slf4j.LoggerFactory;
  * <p>Typical use:
  * <pre>{@code
  * ScriptHarness harness = ScriptHarness.builder()
- *     .scriptFile(Path.of("../qa/kits/hello-script-kit/.../greet.js"))
+ *     .scriptFile(Path.of("../../qa/kits/hello-script-kit/.../greet.js"))
  *     .args(Map.of("name", "Klaus"))
  *     .mockTool("doc_write", params -> Map.of("size", 42))
  *     .build();

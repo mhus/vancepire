@@ -7,6 +7,7 @@ export interface DocumentCopyChunkRequest {
   ids?: string[];
   folders?: string[];
   targetProjectId?: string;
+  targetName?: string;
   targetFolder: string;
   overwrite?: boolean;
   limit?: number;

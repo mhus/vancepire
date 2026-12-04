@@ -61,6 +61,9 @@ class DocumentControllerCopyChunkTest {
     private ReportThemeResolver reportThemeResolver;
 
     @Mock
+    private de.mhus.vance.brain.rag.ProjectRagService projectRagService;
+
+    @Mock
     private HttpServletRequest httpRequest;
 
     private DocumentController controller;
@@ -72,7 +75,8 @@ class DocumentControllerCopyChunkTest {
 
     @BeforeEach
     void setUp() {
-        controller = new DocumentController(documentService, authority, markdownReportService, reportThemeResolver);
+        controller = new DocumentController(
+                documentService, authority, markdownReportService, reportThemeResolver, projectRagService);
         // Simulate an authenticated request — writerIdentity() and actor()
         // both call authority.contextOf(request).
         when(httpRequest.getAttribute(AccessFilterBase.ATTR_USERNAME)).thenReturn(USERNAME);

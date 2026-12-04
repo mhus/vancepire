@@ -298,7 +298,6 @@ To hand a model back to automation, re-add the marker.
 
 ## Related
 
-- `manual_read('storage-surfaces')` — Document vs. Scratch vs. Client-File
 - Run discovery: `POST /brain/{tenant}/admin/ai-models/discover` (the
   UI button, or the creator's `ai_models_discover` tool). Deployments
   may opt into a scheduled tick (`vance.ai-models.discovery.enabled`,

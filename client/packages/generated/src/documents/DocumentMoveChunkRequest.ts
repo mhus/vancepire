@@ -6,6 +6,9 @@
 export interface DocumentMoveChunkRequest {
   ids?: string[];
   folders?: string[];
+  targetProjectId?: string;
+  keepArchives?: boolean;
+  targetName?: string;
   targetFolder: string;
   limit?: number;
   cursor?: string;

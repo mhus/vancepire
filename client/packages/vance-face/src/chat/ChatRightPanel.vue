@@ -13,11 +13,14 @@ interface Props {
   projectId?: string;
   /** Active session id — only used by the panels to decide when to refresh. */
   sessionKey?: string;
+  /** Session id shown in the header strip (click copies it). */
+  sessionId?: string;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   projectId: undefined,
   sessionKey: undefined,
+  sessionId: undefined,
 });
 
 const emit = defineEmits<{
@@ -46,6 +49,15 @@ function openWizard(name: string, prefill: Record<string, string> = {}): void {
 
 defineExpose({ openWizard });
 
+const copied = ref(false);
+
+async function copySessionId(): Promise<void> {
+  if (!props.sessionId || !navigator.clipboard) return;
+  await navigator.clipboard.writeText(props.sessionId);
+  copied.value = true;
+  setTimeout(() => { copied.value = false; }, 1500);
+}
+
 function onPanelPromptReady(prompt: string): void {
   emit('prompt-ready', prompt);
 }
@@ -53,6 +65,22 @@ function onPanelPromptReady(prompt: string): void {
 
 <template>
   <div class="h-full flex flex-col">
+    <div
+      v-if="sessionId"
+      class="flex items-center gap-2 px-3 py-1.5 border-b border-base-300 text-xs"
+    >
+      <span class="uppercase tracking-wide font-semibold opacity-60">
+        {{ $t('chat.sessionIdLabel') }}
+      </span>
+      <button
+        type="button"
+        class="font-mono truncate opacity-80 hover:opacity-100"
+        :title="sessionId"
+        @click="copySessionId"
+      >
+        {{ copied ? $t('chat.sessionIdCopied') : sessionId }}
+      </button>
+    </div>
     <div class="flex border-b border-base-300 text-xs uppercase tracking-wide font-semibold">
       <button
         type="button"
