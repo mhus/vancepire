@@ -18,10 +18,13 @@ permissions:
 jobs:
   cla:
     runs-on: ubuntu-latest
+    # Dependabot commits are committed by GitHub's web-flow user, which the
+    # allowlist below does not match, so its pull requests skip the check.
     if: >
-      (github.event.comment.body == 'recheck'
+      github.actor != 'dependabot[bot]'
+      && ((github.event.comment.body == 'recheck'
        || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA')
-      || github.event_name == 'pull_request_target'
+      || github.event_name == 'pull_request_target')
     steps:
       - name: CLA Assistant
         uses: contributor-assistant/github-action@v2.6.1
