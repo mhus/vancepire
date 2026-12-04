@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   VCheckbox,
@@ -38,10 +38,12 @@ const emit = defineEmits<{ (e: 'update:modelValue', value: McpParams): void }>()
 const { t } = useI18n();
 
 const initial: McpParams = { ...props.modelValue };
-const leaseIsInline = hasInlineLease(initial);
-const state = reactive(stateFromParams(initial));
+// Refs, not reactive()/plain consts: vue-tsc (3.3.14) types every template
+// binding that a v-if narrows as `.value`-access, which is only right for refs.
+const leaseIsInline = computed(() => hasInlineLease(initial));
+const form = ref(stateFromParams(initial));
 
-watch(state, () => emit('update:modelValue', paramsFromState(initial, state)), { deep: true });
+watch(form, () => emit('update:modelValue', paramsFromState(initial, form.value)), { deep: true });
 
 // ─── Options ───────────────────────────────────────────────────────────
 
@@ -63,10 +65,10 @@ const authOptions = computed(() => [
     <!-- Connection -->
     <section class="flex flex-col gap-3">
       <h4 class="text-xs uppercase text-(--v-label-secondary)">{{ $t('tools.mcp.connection') }}</h4>
-      <VSegment v-model="state.transport" :options="transportOptions" :aria-label="$t('tools.mcp.transport')" :disabled="disabled" />
-      <template v-if="state.transport === 'http'">
+      <VSegment v-model="form.transport" :options="transportOptions" :aria-label="$t('tools.mcp.transport')" :disabled="disabled" />
+      <template v-if="form.transport === 'http'">
         <VInput
-          v-model="state.url"
+          v-model="form.url"
           type="url"
           :label="$t('tools.mcp.url')"
           :help="$t('tools.mcp.urlHelp')"
@@ -77,66 +79,66 @@ const authOptions = computed(() => [
       </template>
       <template v-else>
         <VTextarea
-          v-model="state.command"
+          v-model="form.command"
           :label="$t('tools.mcp.command')"
           :help="$t('tools.mcp.commandHelp')"
           :rows="3"
           :disabled="disabled"
         />
-        <VInput v-model="state.cwd" :label="$t('tools.mcp.cwd')" :disabled="disabled" />
-        <VTextarea v-model="state.env" :label="$t('tools.mcp.env')" :help="$t('tools.mcp.mapHelp')" :rows="3" :disabled="disabled" />
+        <VInput v-model="form.cwd" :label="$t('tools.mcp.cwd')" :disabled="disabled" />
+        <VTextarea v-model="form.env" :label="$t('tools.mcp.env')" :help="$t('tools.mcp.mapHelp')" :rows="3" :disabled="disabled" />
       </template>
     </section>
 
     <!-- Authentication (HTTP only) -->
-    <section v-if="state.transport === 'http'" class="flex flex-col gap-3">
+    <section v-if="form.transport === 'http'" class="flex flex-col gap-3">
       <h4 class="text-xs uppercase text-(--v-label-secondary)">{{ $t('tools.mcp.authentication') }}</h4>
-      <VSelect v-model="state.authType" :options="authOptions" :label="$t('tools.mcp.authType')" :disabled="disabled" />
-      <template v-if="state.authType === 'bearer'">
-        <VInput v-model="state.token" :label="$t('tools.mcp.token')" :help="$t('tools.mcp.secretHelp')" :disabled="disabled" />
+      <VSelect v-model="form.authType" :options="authOptions" :label="$t('tools.mcp.authType')" :disabled="disabled" />
+      <template v-if="form.authType === 'bearer'">
+        <VInput v-model="form.token" :label="$t('tools.mcp.token')" :help="$t('tools.mcp.secretHelp')" :disabled="disabled" />
       </template>
-      <template v-else-if="state.authType === 'apiKey'">
+      <template v-else-if="form.authType === 'apiKey'">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div><VInput v-model="state.headerName" :label="$t('tools.mcp.headerName')" placeholder="X-API-Key" :disabled="disabled" /></div>
-          <div><VInput v-model="state.apiKeyValue" :label="$t('tools.mcp.apiKeyValue')" :help="$t('tools.mcp.secretHelp')" :disabled="disabled" /></div>
+          <div><VInput v-model="form.headerName" :label="$t('tools.mcp.headerName')" placeholder="X-API-Key" :disabled="disabled" /></div>
+          <div><VInput v-model="form.apiKeyValue" :label="$t('tools.mcp.apiKeyValue')" :help="$t('tools.mcp.secretHelp')" :disabled="disabled" /></div>
         </div>
       </template>
-      <template v-else-if="state.authType === 'basic'">
+      <template v-else-if="form.authType === 'basic'">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div><VInput v-model="state.user" :label="$t('tools.mcp.user')" :disabled="disabled" /></div>
-          <div><VInput v-model="state.password" :label="$t('tools.mcp.password')" :help="$t('tools.mcp.secretHelp')" :disabled="disabled" /></div>
+          <div><VInput v-model="form.user" :label="$t('tools.mcp.user')" :disabled="disabled" /></div>
+          <div><VInput v-model="form.password" :label="$t('tools.mcp.password')" :help="$t('tools.mcp.secretHelp')" :disabled="disabled" /></div>
         </div>
       </template>
     </section>
 
     <!-- TLS (HTTP only) -->
-    <section v-if="state.transport === 'http'" class="flex flex-col gap-3">
+    <section v-if="form.transport === 'http'" class="flex flex-col gap-3">
       <h4 class="text-xs uppercase text-(--v-label-secondary)">{{ $t('tools.mcp.tls') }}</h4>
       <VCheckbox
-        v-model="state.skipVerification"
+        v-model="form.skipVerification"
         :label="$t('tools.mcp.skipVerification')"
         :help="$t('tools.mcp.skipVerificationHelp')"
         :disabled="disabled"
       />
-      <VTextarea v-model="state.trustedCaPem" :label="$t('tools.mcp.trustedCaPem')" :rows="3" :disabled="disabled" />
+      <VTextarea v-model="form.trustedCaPem" :label="$t('tools.mcp.trustedCaPem')" :rows="3" :disabled="disabled" />
     </section>
 
     <!-- Runtime -->
     <section class="flex flex-col gap-3">
       <h4 class="text-xs uppercase text-(--v-label-secondary)">{{ $t('tools.mcp.runtime') }}</h4>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div><VInput v-model="state.timeoutSeconds" type="number" :label="$t('tools.mcp.timeoutSeconds')" :disabled="disabled" /></div>
-        <div><VInput v-model="state.initTimeoutSeconds" type="number" :label="$t('tools.mcp.initTimeoutSeconds')" :disabled="disabled" /></div>
+        <div><VInput v-model="form.timeoutSeconds" type="number" :label="$t('tools.mcp.timeoutSeconds')" :disabled="disabled" /></div>
+        <div><VInput v-model="form.initTimeoutSeconds" type="number" :label="$t('tools.mcp.initTimeoutSeconds')" :disabled="disabled" /></div>
       </div>
       <VTextarea
-        v-model="state.defaultArgs"
+        v-model="form.defaultArgs"
         :label="$t('tools.mcp.defaultArgs')"
         :help="$t('tools.mcp.defaultArgsHelp')"
         :rows="3"
         :disabled="disabled"
       />
       <p v-if="leaseIsInline" class="text-xs text-(--v-label-secondary)">{{ $t('tools.mcp.leaseInline') }}</p>
-      <VInput v-else v-model="state.lease" :label="$t('tools.mcp.lease')" :help="$t('tools.mcp.leaseHelp')" :disabled="disabled" />
+      <VInput v-else v-model="form.lease" :label="$t('tools.mcp.lease')" :help="$t('tools.mcp.leaseHelp')" :disabled="disabled" />
     </section>
   </div>
 </template>
