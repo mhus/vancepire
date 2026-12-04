@@ -6,6 +6,7 @@ import com.anthropic.models.messages.CacheControlEphemeral;
 import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.DocumentBlockParam;
 import com.anthropic.models.messages.ImageBlockParam;
+import com.anthropic.models.messages.MessageContentParam;
 import com.anthropic.models.messages.MessageParam;
 import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.ToolResultBlockParam;
@@ -60,16 +61,44 @@ final class AnthropicMessageParams {
         if (!(role instanceof String roleName) || content == null) {
             throw new IllegalStateException("Anthropic message needs 'role' and 'content': " + raw.keySet());
         }
-        MessageParam.Builder builder = MessageParam.builder().role(MessageParam.Role.of(roleName));
+        return switch (roleName) {
+            case "user" -> MessageParam.ofUser(messageContent(content));
+            case "assistant" -> MessageParam.ofAssistant(messageContent(content));
+            case "system" -> systemMessage(content);
+            default -> throw new IllegalStateException("Unsupported Anthropic message role: " + roleName);
+        };
+    }
+
+    /** A system message carries a string or text blocks only; the SDK types it apart from user/assistant. */
+    private static MessageParam systemMessage(Object content) {
         if (content instanceof String text) {
-            return builder.content(text).build();
+            return MessageParam.ofSystem(text);
+        }
+        if (content instanceof List<?> blocks) {
+            List<TextBlockParam> texts = new ArrayList<>(blocks.size());
+            for (Object block : blocks) {
+                ContentBlockParam param = contentBlock(asMap(block, "content block"));
+                if (!param.isText()) {
+                    throw new IllegalStateException("Anthropic system message takes text blocks only: " + block);
+                }
+                texts.add(param.asText());
+            }
+            return MessageParam.ofSystemOfBlocks(texts);
+        }
+        throw new IllegalStateException("Unsupported Anthropic message content shape: "
+                + content.getClass().getName());
+    }
+
+    private static MessageContentParam messageContent(Object content) {
+        if (content instanceof String text) {
+            return MessageContentParam.ofString(text);
         }
         if (content instanceof List<?> blocks) {
             List<ContentBlockParam> params = new ArrayList<>(blocks.size());
             for (Object block : blocks) {
                 params.add(contentBlock(asMap(block, "content block")));
             }
-            return builder.contentOfBlockParams(params).build();
+            return MessageContentParam.ofContentBlockParams(params);
         }
         throw new IllegalStateException("Unsupported Anthropic message content shape: "
                 + content.getClass().getName());

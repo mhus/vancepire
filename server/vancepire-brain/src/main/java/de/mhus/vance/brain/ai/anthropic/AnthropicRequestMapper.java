@@ -85,7 +85,9 @@ final class AnthropicRequestMapper {
             MessageCreateParams.Builder builder, ChatRequest request, AiChatOptions options, ModelInfo modelInfo) {
         @Nullable Double temperature = readTemperature(request, options);
         if (temperature != null) {
-            builder.temperature(temperature);
+            // SDK 3.x dropped the typed temperature setter; the Messages API
+            // still takes the field, so it travels as a raw body property.
+            builder.putAdditionalBodyProperty("temperature", JsonValue.from(temperature));
         }
 
         Map<String, Object> body = buildBody(request, options, modelInfo);
