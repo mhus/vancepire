@@ -25,6 +25,7 @@ import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationOptions;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 /**
@@ -328,6 +329,39 @@ public class DocumentArchiveService {
                     lineageId);
         }
         return deleted;
+    }
+
+    /**
+     * Re-home every archive entry of a lineage into another project. Used when
+     * the live document moves across projects: the history follows it. The
+     * entries keep their blobs and their original {@code path} (the path a
+     * version had when it was current stays a historical fact).
+     *
+     * @return number of entries moved.
+     */
+    public long moveLineage(String tenantId, String fromProjectId, String toProjectId, String lineageId) {
+        if (lineageId == null || lineageId.isBlank()) return 0;
+        long moved = mongoTemplate
+                .updateMulti(
+                        Query.query(Criteria.where("tenantId")
+                                .is(tenantId)
+                                .and("projectId")
+                                .is(fromProjectId)
+                                .and("lineageId")
+                                .is(lineageId)),
+                        new Update().set("projectId", toProjectId),
+                        DocumentArchiveDocument.class)
+                .getModifiedCount();
+        if (moved > 0) {
+            log.info(
+                    "Moved {} archive entries tenantId='{}' from projectId='{}' to '{}' lineageId='{}'",
+                    moved,
+                    tenantId,
+                    fromProjectId,
+                    toProjectId,
+                    lineageId);
+        }
+        return moved;
     }
 
     public Optional<DocumentArchiveDocument> findById(String archiveId) {

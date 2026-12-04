@@ -38,7 +38,7 @@ class TreeCodecParityTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** From module basedir {@code server/vance-shared} the repo root is {@code ../..}. */
-    private static final File FIXTURE_DIR = new File("../test-fixtures/kind-codecs/tree");
+    private static final File FIXTURE_DIR = new File("../../test-fixtures/kind-codecs/tree");
 
     @TestFactory
     List<DynamicTest> treeParityCorpus() throws IOException {

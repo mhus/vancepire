@@ -92,6 +92,20 @@ public class ProjectRagService {
     }
 
     /**
+     * Drop every chunk the project's {@code _documents}-RAG holds for one
+     * document. Used when a document leaves the project: the indexer only ever
+     * purges in the project the document currently lives in, so without this
+     * the old project would keep serving the moved document's content.
+     *
+     * @return number of chunks removed (0 when the project has no default RAG)
+     */
+    public long purgeDocument(String tenantId, String projectId, String documentId) {
+        return findDefaultRag(tenantId, projectId)
+                .map(rag -> ragService.removeBySource(rag.getId(), documentId))
+                .orElse(0L);
+    }
+
+    /**
      * Re-index the project's documents into the {@code _documents}-RAG.
      *
      * <p>{@code rebuild=false}: marks every ACTIVE document dirty; the

@@ -1006,6 +1006,7 @@ function openInCortex(): void {
         :events="progressEvents"
         :project-id="chatProjectId || undefined"
         :session-key="chatProcessName ?? undefined"
+        :session-id="activeSessionId ?? undefined"
         @prompt-ready="onPromptReadyFromRightPanel"
       />
     </template>

@@ -34,6 +34,28 @@ public class DocumentMoveChunkRequest {
     /** Folder prefixes to drain (each should end with {@code '/'}). */
     private @Nullable List<String> folders;
 
+    /**
+     * Destination project ({@code null} or blank = same project as the source).
+     * A cross-project move re-homes the document row — id, content and
+     * metadata are kept; see {@link #keepArchives} for the version history.
+     */
+    private @Nullable String targetProjectId;
+
+    /**
+     * Cross-project moves only: whether the document's archive entries (its
+     * version history) follow it ({@code null} = {@code true}). {@code false}
+     * deletes them. Ignored for a move inside one project, which never
+     * touches archives.
+     */
+    private @Nullable Boolean keepArchives;
+
+    /**
+     * New file name for the destination ({@code null} or blank = keep the
+     * source name). Honoured only for exactly one explicit id and no folders —
+     * a selection of several documents cannot share one name.
+     */
+    private @Nullable String targetName;
+
     /** Destination folder (empty string = project root). */
     @NotNull
     private String targetFolder;

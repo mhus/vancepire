@@ -38,7 +38,7 @@ class ChecklistCodecParityTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** From module basedir {@code server/vance-shared} the repo root is {@code ../..}. */
-    private static final File FIXTURE_DIR = new File("../test-fixtures/kind-codecs/checklist");
+    private static final File FIXTURE_DIR = new File("../../test-fixtures/kind-codecs/checklist");
 
     @TestFactory
     List<DynamicTest> checklistParityCorpus() throws IOException {

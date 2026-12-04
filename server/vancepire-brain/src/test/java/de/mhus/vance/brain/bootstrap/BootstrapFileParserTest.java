@@ -60,7 +60,7 @@ class BootstrapFileParserTest {
 
     @Test
     void shippedExample_parses() throws Exception {
-        String example = Files.readString(Path.of("../bootstrap.example.yaml"));
+        String example = Files.readString(Path.of("../../bootstrap.example.yaml"));
 
         assertThat(BootstrapFileParser.parse(example).tenants()).hasSize(1);
     }

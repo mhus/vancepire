@@ -69,7 +69,10 @@ import CreateDocumentModal, {
 } from './components/CreateDocumentModal.vue';
 import NewFolderModal from './components/NewFolderModal.vue';
 import NewMarkdownModal from './components/NewMarkdownModal.vue';
+import MoveCopyDocumentModal from './components/MoveCopyDocumentModal.vue';
+import { moveOrCopyDocument, type MoveCopyRequest } from './moveCopyDocument';
 import RenameDocumentModal from './components/RenameDocumentModal.vue';
+import { useDocuments } from '@/composables/useDocuments';
 import OpenDocumentModal from './components/OpenDocumentModal.vue';
 import TranslateDialog from './components/TranslateDialog.vue';
 import AgeTransformDialog from './components/AgeTransformDialog.vue';
@@ -239,6 +242,8 @@ const showNewMarkdown = ref(false);
 const newMarkdownInitial = ref('');
 
 const showRename = ref(false);
+const showMoveCopy = ref(false);
+const documentsApi = useDocuments();
 
 const showOpenDocument = ref(false);
 
@@ -1280,6 +1285,49 @@ async function renameActive(newName: string): Promise<void> {
   await store.moveFile(tab.id, newPath);
 }
 
+/**
+ * Move or copy the active document (see MoveCopyDocumentModal).
+ *
+ * <p>A move inside the project is the ordinary path change; across projects the
+ * server re-homes the row (same id, history optional). A copy goes through the
+ * chunk endpoint, which reports skips — a name taken at the target is an error
+ * here, not a silent no-op.
+ *
+ * <p>"Open afterwards" stays in the current context when the result is in this
+ * project; otherwise the Cortex jumps to the target project with the document
+ * open — the same hard jump a cross-project `vance:` link takes, since the whole
+ * view state lives in the URL.
+ */
+async function runMoveCopy(req: MoveCopyRequest): Promise<void> {
+  const tab = activeTab.value;
+  const sourceProject = store.projectId;
+  if (!tab || !sourceProject) return;
+  await moveOrCopyDocument(req, {
+    sourceProject,
+    sourceId: tab.id,
+    saveAllDirty: () => store.saveAllDirty(true),
+    moveFile: (id, newPath) => store.moveFile(id, newPath),
+    moveChunk: (project, args) => documentsApi.moveChunk(project, args),
+    copyChunk: (project, args) => documentsApi.copyChunk(project, args),
+    lastError: () => documentsApi.error.value,
+    closeTab: (id) => store.closeTab(id),
+    loadList: (project) => store.loadList(project),
+    openFile: (id) => store.openFile(id),
+    revealCreated,
+    findByPath: (project, path) =>
+      brainFetch<DocumentDto>(
+        'GET',
+        `documents/by-path?${new URLSearchParams({ projectId: project, path })}`,
+      ),
+    navigate: (url) => window.location.assign(url),
+    messages: {
+      failed: msg('cortex.moveCopy.failed'),
+      moveSkipped: msg('cortex.moveCopy.moveSkipped'),
+      copySkipped: msg('cortex.moveCopy.copySkipped'),
+    },
+  });
+}
+
 function isKnownPath(path: string): boolean {
   return store.files.some((f) => f.path === path);
 }
@@ -1919,6 +1967,15 @@ async function switchToSessionInPlace(sid: string): Promise<void> {
               <a
                 :class="{ 'menu-disabled': !activeTab }"
                 :aria-disabled="!activeTab || undefined"
+                @click="menuAction(!!activeTab, () => (showMoveCopy = true))"
+              >
+                <span class="flex-1">{{ $t('cortex.menu.moveCopy') }}</span>
+              </a>
+            </li>
+            <li>
+              <a
+                :class="{ 'menu-disabled': !activeTab }"
+                :aria-disabled="!activeTab || undefined"
                 @click="menuAction(!!activeTab, () => (showRename = true))"
               >
                 <span class="flex-1">{{ $t('cortex.menu.rename') }}</span>
@@ -2214,6 +2271,13 @@ async function switchToSessionInPlace(sid: string): Promise<void> {
     v-model:open="showRename"
     :current-name="activeTab?.name ?? ''"
     :rename="renameActive"
+  />
+
+  <MoveCopyDocumentModal
+    v-model:open="showMoveCopy"
+    :current-project="store.projectId ?? ''"
+    :current-path="activeTab?.path ?? ''"
+    :run="runMoveCopy"
   />
 
   <NewFolderModal

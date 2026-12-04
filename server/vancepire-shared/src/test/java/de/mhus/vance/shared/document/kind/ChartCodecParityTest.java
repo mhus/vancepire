@@ -38,7 +38,7 @@ class ChartCodecParityTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** From module basedir {@code server/vance-shared} the repo root is {@code ../..}. */
-    private static final File FIXTURE_DIR = new File("../test-fixtures/kind-codecs/chart");
+    private static final File FIXTURE_DIR = new File("../../test-fixtures/kind-codecs/chart");
 
     @TestFactory
     List<DynamicTest> chartParityCorpus() throws IOException {

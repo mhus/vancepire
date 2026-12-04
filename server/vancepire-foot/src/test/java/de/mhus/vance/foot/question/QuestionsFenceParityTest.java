@@ -31,7 +31,7 @@ import tools.jackson.databind.node.ObjectNode;
 class QuestionsFenceParityTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final File FIXTURE_DIR = new File("../test-fixtures/kind-codecs/questions");
+    private static final File FIXTURE_DIR = new File("../../test-fixtures/kind-codecs/questions");
 
     @TestFactory
     List<DynamicTest> questionsParityCorpus() throws IOException {
