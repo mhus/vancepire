@@ -65,7 +65,16 @@ public class ToolDescriptionTool implements Tool {
                                             + "one call (e.g. every sub-tool of "
                                             + "a pack) instead of calling "
                                             + "repeatedly — max "
-                                            + MAX_BATCH + " per call.")),
+                                            + MAX_BATCH + " per call."),
+                            "activate",
+                            Map.of(
+                                    "type",
+                                    "boolean",
+                                    "description",
+                                    "Default true: a deferred tool is activated, so you can call it "
+                                            + "directly from your next step. Pass false to only read the "
+                                            + "description — nothing is activated and it does not count as "
+                                            + "interest in the tool.")),
             "required", List.of("names"));
 
     private final ObjectProvider<ToolDispatcher> dispatcher;
@@ -90,8 +99,10 @@ public class ToolDescriptionTool implements Tool {
     public String description() {
         return "Returns the full specification (description + parameter "
                 + "schema) for the named tools — pass several names at once. "
-                + "Describing a deferred tool also activates it for the rest "
-                + "of this session.";
+                + "Describing a deferred tool also activates it: from your next "
+                + "step on it is in your tool list and you call it directly by "
+                + "its own name, with its own parameters. Pass activate=false to "
+                + "only read the description without activating anything.";
     }
 
     @Override
@@ -127,6 +138,7 @@ public class ToolDescriptionTool implements Tool {
             throw new ToolException(
                     "'names' is required — pass one or more tool names " + "(use tool_list to see what exists)");
         }
+        boolean activate = parseActivate(params == null ? null : params.get("activate"));
         List<String> names = requested.size() > MAX_BATCH ? requested.subList(0, MAX_BATCH) : requested;
         List<String> skipped =
                 requested.size() > MAX_BATCH ? List.copyOf(requested.subList(MAX_BATCH, requested.size())) : List.of();
@@ -160,7 +172,7 @@ public class ToolDescriptionTool implements Tool {
                 unknown.add(name);
                 continue;
             }
-            tools.add(describe(resolved.get(), name, ctx, bus, usageRole));
+            tools.add(describe(resolved.get(), name, ctx, bus, usageRole, activate));
         }
         if (tools.isEmpty()) {
             // Nothing resolved — surface it on the error channel rather
@@ -205,7 +217,8 @@ public class ToolDescriptionTool implements Tool {
             String name,
             ToolInvocationContext ctx,
             ToolBus bus,
-            @Nullable String usageRole) {
+            @Nullable String usageRole,
+            boolean activate) {
         Tool tool = r.tool();
         // Engine-context deferral wins over the tool's static default:
         // a recipe-driven ToolFilter can demote a tool whose default is
@@ -216,7 +229,10 @@ public class ToolDescriptionTool implements Tool {
         boolean wasDeferred =
                 bus instanceof ContextToolsApi tools ? tools.deferred().contains(name) : tool.deferred();
         boolean activated = false;
-        if (wasDeferred && ctx.processId() != null && !ctx.processId().isBlank()) {
+        if (activate
+                && wasDeferred
+                && ctx.processId() != null
+                && !ctx.processId().isBlank()) {
             activated = thinkProcessService.activateDeferredTool(ctx.processId(), name);
         }
         // Demand measured *before* the deferral hurdle. Counting only
@@ -227,7 +243,10 @@ public class ToolDescriptionTool implements Tool {
         // The role comes from the process, not from the ToolInvocationContext
         // (which carries no recipe) — resolved once per batch by the caller,
         // since it is the same for every name in this invocation.
-        toolUsageService.recordDiscovery(ctx.tenantId(), ctx.projectId(), usageRole, name, ToolFamily.of(name));
+        // Reading only (activate=false) is no such signal: the caller said it does not intend to use the tool.
+        if (activate) {
+            toolUsageService.recordDiscovery(ctx.tenantId(), ctx.projectId(), usageRole, name, ToolFamily.of(name));
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", tool.name());
         out.put("description", tool.description());
@@ -238,6 +257,17 @@ public class ToolDescriptionTool implements Tool {
         out.put("searchHint", tool.searchHint());
         out.put("activated", activated);
         return out;
+    }
+
+    /**
+     * {@code activate} defaults to {@code true}; only an explicit {@code false} (a boolean, or the text a model
+     * sometimes sends instead) turns activation off.
+     */
+    static boolean parseActivate(@Nullable Object raw) {
+        if (raw instanceof Boolean b) {
+            return b;
+        }
+        return !(raw instanceof String text && "false".equalsIgnoreCase(text.trim()));
     }
 
     /**

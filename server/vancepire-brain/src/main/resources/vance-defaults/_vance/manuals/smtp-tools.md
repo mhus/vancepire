@@ -116,7 +116,7 @@ XOAUTH2 is not supported — for Gmail use an app password.
 Sending mail is a write/side-effect tool. Conversational engines
 (Eddie) defer `@side-effect` to the discovery block by default — so
 the model has to deliberately call `tool_list(prefix="smtp")` and
-then `invoke_tool` to use it. That's intentional: the model doesn't
+then `tool_description` to activate it. That's intentional: the model doesn't
 accidentally send mail just because it's chatty.
 
 For notification-recipes that **should** send mail directly (e.g.

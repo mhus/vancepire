@@ -28,8 +28,8 @@ tool_template_apply(name, projectId, inputs, token?)
 ```
 
 All three are deferred-by-default (`@tool-template` label). Find them
-via `tool_list(prefix="tool_template")`. Promote with `invoke_tool` once
-the user has confirmed a direction.
+via `tool_list(prefix="tool_template")`. Activate them with `tool_description` once
+the user has confirmed a direction, then call them by their own name.
 
 ## Canonical flow
 

@@ -52,7 +52,10 @@ class InvokeToolToolTest {
         when(allowedTarget.invoke(any(), any())).thenReturn(Map.of("ran", true));
         when(allowedTarget.invoke(any(), any(), any())).thenReturn(Map.of("ran", true));
 
-        Tool invokeTool = new InvokeToolTool();
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<ToolDispatcher> provider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        Tool invokeTool = new InvokeToolTool(provider);
 
         ToolSource src = mock(ToolSource.class);
         when(src.sourceId()).thenReturn("test");
@@ -95,7 +98,7 @@ class InvokeToolToolTest {
 
     @Test
     void invokeTool_withoutBus_failsClosed() {
-        assertThatThrownBy(() -> new InvokeToolTool().invoke(Map.of("name", "gated.tool"), CTX))
+        assertThatThrownBy(() -> new InvokeToolTool(null).invoke(Map.of("name", "gated.tool"), CTX))
                 .isInstanceOf(ToolException.class)
                 .hasMessageContaining("requires an engine tool surface");
     }

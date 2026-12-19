@@ -1,5 +1,6 @@
 package de.mhus.vance.brain.tools.builtins;
 
+import de.mhus.vance.brain.tools.ToolDispatcher;
 import de.mhus.vance.toolpack.Tool;
 import de.mhus.vance.toolpack.ToolBus;
 import de.mhus.vance.toolpack.ToolException;
@@ -7,6 +8,8 @@ import de.mhus.vance.toolpack.ToolInvocationContext;
 import de.mhus.vance.toolpack.ToolLabels;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
@@ -32,6 +35,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class InvokeToolTool implements Tool {
 
+    private final @Nullable ObjectProvider<ToolDispatcher> dispatcher;
+
+    public InvokeToolTool(@Nullable ObjectProvider<ToolDispatcher> dispatcher) {
+        this.dispatcher = dispatcher;
+    }
+
     @SuppressWarnings("unchecked")
     private static final Map<String, Object> SCHEMA = Map.of(
             "type", "object",
@@ -46,7 +55,9 @@ public class InvokeToolTool implements Tool {
                                             "type",
                                             "object",
                                             "description",
-                                            "Parameter object for the tool, matching " + "its paramsSchema.")),
+                                            "All arguments of the target tool, as one object, matching its "
+                                                    + "paramsSchema — e.g. {\"path\": \"a.md\"}. Never put "
+                                                    + "them next to 'name'; omit only for a tool without parameters.")),
             "required", List.of("name"));
 
     @Override
@@ -62,9 +73,10 @@ public class InvokeToolTool implements Tool {
 
     @Override
     public String description() {
-        return "Invokes any tool your engine is allowed to use, by name, with "
-                + "a parameter object. Use this to call a tool discovered "
-                + "through tool_list.";
+        return "Invokes a tool by name for one call, without activating it: "
+                + "invoke_tool({name: \"<tool>\", params: {<the tool's own arguments>}}). "
+                + "Prefer activating the tool with tool_description and calling it "
+                + "directly by its own name; use invoke_tool only when that is not possible.";
     }
 
     @Override
@@ -90,28 +102,85 @@ public class InvokeToolTool implements Tool {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Map<String, Object> invoke(Map<String, Object> params, ToolInvocationContext ctx, ToolBus bus) {
         String name = params == null ? null : (String) params.get("name");
         if (name == null || name.isBlank()) {
-            throw new ToolException("'name' is required");
+            throw new ToolException("'name' is required: the name of the tool to invoke");
         }
         if (name.equals(name())) {
             throw new ToolException("invoke_tool cannot invoke itself");
+        }
+        List<String> stray = params.keySet().stream()
+                .filter(k -> !k.equals("name") && !k.equals("params"))
+                .sorted()
+                .toList();
+        if (!stray.isEmpty()) {
+            throw new ToolException("invoke_tool takes only 'name' and 'params', but also got " + stray
+                    + ". The arguments of '" + name + "' belong inside 'params': {\"name\": \"" + name
+                    + "\", \"params\": {"
+                    + String.join(
+                            ", ", stray.stream().map(k -> "\"" + k + "\": ...").toList())
+                    + "}}. Nothing was invoked.");
         }
         Object rawParams = params.get("params");
         Map<String, Object> inner;
         if (rawParams == null) {
             inner = Map.of();
         } else if (rawParams instanceof Map<?, ?> m) {
-            inner = (Map<String, Object>) m;
+            @SuppressWarnings("unchecked")
+            Map<String, Object> cast = (Map<String, Object>) m;
+            inner = cast;
         } else {
-            throw new ToolException("'params' must be an object");
+            throw new ToolException("'params' must be an object holding the arguments of '" + name + "', but was "
+                    + rawParams.getClass().getSimpleName() + ". Nothing was invoked.");
         }
-        // Route through the engine's bound surface so the target name is
-        // gated exactly like a direct LLM call (allow-set / engine-role /
-        // profile). A tool outside the engine's allow-set is rejected by
-        // the bus with a "not available to this engine" ToolException.
+        checkTarget(name, inner, rawParams == null, ctx, bus);
+        // Route through the engine's bound surface so the target name is gated exactly like a direct LLM call
+        // (allow-set / engine-role / profile). A tool outside the engine's allow-set is rejected by the bus with a
+        // "not available to this engine" ToolException.
         return bus.invoke(name, inner);
+    }
+
+    /**
+     * Says precisely what is wrong before anything runs: a name that does not exist, or required arguments that are
+     * absent. A tool the engine may not use is left to the bus, whose refusal must not reveal whether it exists.
+     */
+    private void checkTarget(
+            String name, Map<String, Object> given, boolean paramsOmitted, ToolInvocationContext ctx, ToolBus bus) {
+        java.util.Set<String> invocable = bus.invocableToolNames();
+        if (!invocable.isEmpty() && !invocable.contains(name)) {
+            return;
+        }
+        ToolDispatcher resolver = dispatcher == null ? null : dispatcher.getIfAvailable();
+        if (resolver == null) {
+            return;
+        }
+        java.util.Optional<ToolDispatcher.Resolved> resolved = resolver.resolve(name, ctx);
+        if (resolved.isEmpty()) {
+            throw new ToolException("Unknown tool '" + name + "': no tool of that name exists. "
+                    + "List the available tools with tool_list. Nothing was invoked.");
+        }
+        List<String> required = requiredOf(resolved.get().tool().paramsSchema());
+        List<String> missing =
+                required.stream().filter(r -> !given.containsKey(r)).toList();
+        if (missing.isEmpty()) {
+            return;
+        }
+        String shape = "{\"name\": \"" + name + "\", \"params\": {"
+                + String.join(
+                        ", ", required.stream().map(k -> "\"" + k + "\": ...").toList()) + "}}";
+        if (paramsOmitted) {
+            throw new ToolException("'" + name + "' needs arguments " + required + ", but invoke_tool got no 'params'. "
+                    + "Call it as " + shape + ". Nothing was invoked.");
+        }
+        throw new ToolException("'params' for '" + name + "' lacks the required " + missing + " (it has "
+                + new java.util.TreeSet<>(given.keySet()) + "). Nothing was invoked.");
+    }
+
+    private static List<String> requiredOf(@Nullable Map<String, Object> schema) {
+        if (schema == null || !(schema.get("required") instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream().map(String::valueOf).toList();
     }
 }

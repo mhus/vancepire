@@ -147,6 +147,49 @@ class ToolDescriptionToolTest {
     }
 
     @Test
+    void activateFalse_onlyReadsTheDescription() {
+        register("history_search", true);
+
+        Map<String, Object> out = tool.invoke(Map.of("names", List.of("history_search"), "activate", false), CTX);
+
+        verify(thinkProcessService, never()).activateDeferredTool(any(), any());
+        verify(toolUsageService, never()).recordDiscovery(any(), any(), any(), any(), any());
+        assertThat(described(out).getFirst())
+                .containsEntry("activated", false)
+                .containsEntry("deferred", true)
+                .containsKeys("description", "paramsSchema");
+    }
+
+    @Test
+    void activateAsText_false_alsoOnlyReads() {
+        register("history_search", true);
+
+        tool.invoke(Map.of("names", List.of("history_search"), "activate", " False "), CTX);
+
+        verify(thinkProcessService, never()).activateDeferredTool(any(), any());
+        verify(toolUsageService, never()).recordDiscovery(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void activateTrueOrOmitted_activatesAndCountsTheInterest() {
+        register("history_search", true);
+        register("jira_rest__getIssue", true);
+
+        tool.invoke(Map.of("names", List.of("history_search"), "activate", true), CTX);
+        tool.invoke(Map.of("names", List.of("jira_rest__getIssue")), CTX);
+
+        verify(thinkProcessService).activateDeferredTool("p-1", "history_search");
+        verify(thinkProcessService).activateDeferredTool("p-1", "jira_rest__getIssue");
+        verify(toolUsageService, org.mockito.Mockito.times(2)).recordDiscovery(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void theSchemaOffersActivateWithoutRequiringIt() {
+        assertThat(tool.paramsSchema().toString()).contains("activate");
+        assertThat(tool.paramsSchema()).containsEntry("required", List.of("names"));
+    }
+
+    @Test
     void primaryTool_isNotActivated() {
         register("doc_read", false);
 
