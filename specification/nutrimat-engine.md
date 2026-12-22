@@ -6,7 +6,7 @@
 > loop types live in exchangeable **natures** — the first five
 > (`janx`, `redbull`, `clubmate`, `absint`, `salitos`) and the coffee natures
 > (`filter`, `cappuccino`, `espresso`, `ristretto`, `mokka`, `affogato`,
-> `macchiato`, `cortado`, `lungo`). A comparison lane in `qa/benchmark`
+> `macchiato`, `cortado`, `lungo`) and `doppio`. A comparison lane in `qa/benchmark`
 > measures them against each other (§8).
 >
 > See also: think-engines (registry, lifecycle),
@@ -47,6 +47,7 @@ vance-addon-brain-nutrimat/                     (addon module, de.mhus.vance.add
   janx/NutrimatJanx + JanxSafetyNet  redbull/NutrimatRedbull  clubmate/NutrimatClubmate  absint/NutrimatAbsint  salitos/NutrimatSalitos
   filter/  cappuccino/  espresso/  ristretto/ (+ RistrettoSafetyNet)  mokka/
   affogato/ (+ AffogatoCritic)  macchiato/  cortado/  lungo/        — the coffee natures, one package each
+  doppio/NutrimatDoppio
   NutrimatCommandHandler      //nutrimat control plane (EngineCommandHandler)
 ```
 
@@ -104,7 +105,7 @@ What a spawner sees of **every** nature — independent of the loop:
 | `steer` | Blocks the lane until the turn is finished and returns the reply (`asyncSteer = false`) |
 | Turn end | The reply is the assistant message; persisted are user input + final reply as well as the intermediate round texts as an interim work log (`kind=interim`, filtered from every LLM path — see §7) |
 | Status | A reply leaves the process in both roles `IDLE` (Ford state: `BLOCKED` means obstacle, not "done" — orchestrators read it as a question) |
-| Runaway / hard case | Per nature (§4): redbull/clubmate their budget, janx the Ford nets, clubmate additionally a 30-min wall clock against a duration-extending judge, salitos/absint deliberately none (endless, the interrupt remains). An **empty answer** ends in every nature as a hard failure with text, never as a silent turn without a reply. Hard exits close a worker terminally `INCOMPLETE` (FAILED ProcessEvent to the parent) |
+| Runaway / hard case | Per nature (§4): redbull/clubmate their budget, janx the Ford nets, clubmate additionally a 30-min wall clock against a duration-extending judge, salitos/absint/doppio deliberately none (endless, the interrupt remains). An **empty answer** ends in every nature as a hard failure with text, never as a silent turn without a reply. Hard exits close a worker terminally `INCOMPLETE` (FAILED ProcessEvent to the parent) |
 | Drain after turn | **Every drained inbox is processed exactly once as a turn** (live finding 2026-10-04: the double call let the original order restart after exhausted as a second turn — the continue gate saw a UserChatInput and correctly opened, the second processing of the same inbox was the error). The auto-wakeup loop stops when a turn has closed/parked the process (hard failure turn, ESC/`/pause`, CLOSED/PAUSED/SUSPENDED) — mid-turn messages from sub-workers stay in the queue, they fire **no** further turn on a terminated process (live finding redbull: the exhausted error had been sent, the drain loop nevertheless kept running) |
 | Continue gate (redbull) | After a hard failure turn of a **primary** the shell discards incoming background events (exec_finished & friends) with a narration note instead of spinning a new loop — only a user input (e.g. "continue") starts the next loop run. Such a kick **resets the run state immediately** (not only at turn end): narration "loop reopened by user input", `nutrimatState` anew with `turns=0`, `awaitingUserContinue=false`, `lastOutcome=running` — `//nutrimat status` shows in the middle of the new run the open run, not the expired closed one. Marker: `nutrimatState.awaitingUserContinue`, hook `exhaustedStopsUntilUserInput()` (default `false` = Ford baseline; only redbull `true`) |
 | Mid-loop ESC / `/pause` | Before every model call — structurally in `round()`, so for every nature, also with its own loop |
@@ -130,6 +131,7 @@ hard failure. A comparison against `janx` measures a whole loop.
 | `clubmate` | **Budget with judge:** one budget segment of `params.maxIterations` rounds (default 12); exhausted → a **judge** (one LightLlm call, §5) sees the work (longest text **and** the tool calls) and decides: fresh budget with nudge (`extend`, without a fixed upper limit) or answer (`synthesize`, normal turn completion). Its own 30-min wall-clock net per turn brakes a duration-extending judge; a model error rescues the partial work |
 | `absint` | **The stop is an accounting that the loop itself delivers:** a turn-local system instruction demands at the stop exactly one JSON object with a string field — `{"report": "…"}` (what the loop did and what came out). The report **is** the reply, is appended in the loop state (`nutrimatState.roundReports`, capped) and pushed as NOTIFY; no continue decision. No JSON → format correction, after 2 corrections the raw text counts as the report (the accountability is never empty). Round note with the words of the model. No nets except the interrupt |
 | `salitos` | **The stop is a decision that the loop itself makes:** at the stop exactly one JSON object `{"done": true\|false, "reason": "…", "answer": "…"}` (turn-local system instruction). `done=false` → continue, the own reasoning is the nudge; `done=true` → `answer` is the reply (without `answer` = format error). **Endless by design:** no round limit, no decision limit. Every decision is published via `report()`. No JSON → format correction, after 2 corrections the raw text counts as the reply. No nets except the interrupt |
+| `doppio` | **Every round is followed by a decision:** a work round (one model call, its tool calls dispatched), then always a separate decision call that must answer `{"done": true\|false, "reason": "…", "answer": "…"}`. Tool calls and their absence decide nothing; only `done=true` ends the turn, `done=false` puts the reason back as the nudge. The question is transient (not kept in the history); the call keeps the tool specs so the cached prompt prefix holds, a tool call there is not dispatched and counts as a format error. After 2 corrections the latest work text (else the raw decision text) is the reply. About twice the model calls of `salitos`. **Endless by design**, no nets except the interrupt |
 
 ### 4.1 The coffee natures
 
@@ -185,7 +187,7 @@ loop itself, as JSON (§4).
 
 ## 6. Recipes, prompt, category
 
-- **One recipe per nature:** `nutrimat-<nature>` for all fourteen
+- **One recipe per nature:** `nutrimat-<nature>` for all fifteen
   natures — `listed: true`, `category: experimental`, bundled in the addon
   (`vance-defaults/_vance/recipes/`). Internal LightLlm recipes:
   `nutrimat-judge-clubmate`, `nutrimat-critic-affogato`.
@@ -371,4 +373,4 @@ follow-up context. Implementation:
   accounting). New natures are named after coffee drinks; the first five
   keep their names.
 - Open: `//nutrimat info` diagnosis; first lane runs (baseline across all
-  fourteen natures).
+  fifteen natures).

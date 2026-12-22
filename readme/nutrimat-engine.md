@@ -25,13 +25,14 @@ vance-addon-brain-nutrimat/src/main/java/de/mhus/vance/addon/brain/nutrimat/
   NutrimatCommandHandler      //nutrimat Control-Plane (EngineCommandHandler)
   janx/ redbull/ clubmate/ absint/ salitos/   je eine Nature + package-info
                               (janx zusätzlich JanxSafetyNet — eigene Netze)
+  doppio/                     Entscheidung nach jeder Runde
   filter/ cappuccino/ espresso/ ristretto/ mokka/ affogato/ macchiato/ cortado/ lungo/
                               die Kaffee-Natures (ristretto: RistrettoSafetyNet,
                               affogato: AffogatoCritic — je eigene Kopie/eigener Service)
 ```
 
 Ressourcen: geteilter Prompt `_vance/prompts/nutrimat-prompt.md`, ein
-Recipe pro Nature (`nutrimat-<nature>` für alle vierzehn, `listed: true`,
+Recipe pro Nature (`nutrimat-<nature>` für alle fünfzehn, `listed: true`,
 Kategorie `experimental`), zwei interne LightLlm-Recipes
 (`nutrimat-judge-clubmate`, `nutrimat-critic-affogato`, `internal: true`), das
 Chat-Theme `_vance/chat-themes/nutrimat.css` und das Creator-Manual
@@ -74,6 +75,7 @@ sein:
 | `clubmate` | Budget-Segment (Default 12), bei Erschöpfung Judge mit Text **und** Tool-Calls: `extend` oder `synthesize`; eigenes 30-min-Wallclock |
 | `salitos` | Am Stop JSON `{done, reason, answer}` vom Loop selbst; `done=false` → weiter mit der eigenen Begründung; endlos, kein Limit; jede Entscheidung über `report()` |
 | `absint` | Am Stop JSON `{report}` vom Loop selbst; der Bericht ist die Reply und wird über `report()` vermerkt |
+| `doppio` | Nach jeder Arbeitsrunde ein eigener Entscheidungsaufruf `{done, reason, answer}`; Tool-Calls entscheiden nichts, nur `done=true` beendet den Turn; endlos |
 | `filter` | Kontext pro Runde neu: Prompt/History + Notiz-Message + nur der Austausch der Vorrunde; der Agent trägt Wissen per `NOTES:` weiter |
 | `cappuccino` | redbull-Budget (Recipe 12), aber jede Runde sieht „round n of N, x min elapsed" (transient, nach dem Call entfernt); kein Continue-Gate |
 | `espresso` | Tool-lose Planrunde, danach Ausführung mit `STEP n:`; `PLAN REVISED:` wird gemeldet |
@@ -148,7 +150,7 @@ für Loop-Experiment-Recipes.
   (exactly-once, Terminal-Gates), `NutrimatPrimitivesTest` (Interim-Log,
   Tool-Dispatch, Interrupt, Report-Kanal, Narration, `jsonObjectOf`),
   `NutrimatCommandHandlerTest`, pro Nature ein Loop-Test über
-  `NutrimatLoopHarness` (alle vierzehn Natures, 149 Tests) plus
+  `NutrimatLoopHarness` (alle fünfzehn Natures) plus
   `NutrimatJudgeTest`. Tool-Surface pro Runde prüfen die Tests über einen
   `ArgumentCaptor` auf `in.aiChat().streamingChatModel()`.
 - E2E (`qa/ai-test`, über `scripts/qa.sh`): `NutrimatBootE2ETest` (`@Tag("it")`,

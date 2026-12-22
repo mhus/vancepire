@@ -1,5 +1,5 @@
 ---
-triggers: nutrimat, loop experiment, loop lab, experiment recipe, compare loops, exhausted loop, judge loop, janx, redbull, clubmate, absint, salitos, filter, cappuccino, espresso, ristretto, mokka, affogato, macchiato, cortado, lungo, worker loop variant
+triggers: nutrimat, loop experiment, loop lab, experiment recipe, compare loops, exhausted loop, judge loop, janx, redbull, clubmate, absint, salitos, filter, cappuccino, espresso, ristretto, mokka, affogato, macchiato, cortado, lungo, doppio, worker loop variant
 summary: How to author a Nutrimat loop-experiment recipe — a worker recipe that pins one loop nature (janx, redbull, clubmate, absint, salitos or one of the coffee natures) with its own model, budget and prompt. Read this before writing a `_vance/recipes/<name>.yaml` experiment document.
 ---
 # Nutrimat loop experiments
@@ -19,6 +19,7 @@ therefore just a **recipe** that pins one nature plus its knobs.
 | `nutrimat-clubmate` | Budget **with a judge**: at exhaustion a cheap LLM call looks at the work (text and tool calls) and decides "fresh budget, keep going" vs. "synthesize the answer". |
 | `nutrimat-absint` | Every stop is an **account the loop gives itself**: the model must answer with a JSON `{"report": "…"}` — what it did and what came out. The report is the reply, recorded in the loop state and notified to the client. |
 | `nutrimat-salitos` | Every stop is a **decision the loop makes itself**: the model must answer with a JSON `{"done": true/false, "reason": "…", "answer": "…"}`; "not done" sends it back to work with its own reason. Endless by design — no round or decision cap. Every decision is recorded and notified. |
+| `nutrimat-doppio` | **A decision after every round**: each work round (tool calls included) is followed by a separate call that must answer `{"done": true/false, "reason": "…", "answer": "…"}`; only "done" ends the turn. About twice the model calls. Endless by design. |
 | `nutrimat-filter` | **Fresh context every round**: the model sees the task, its own running `NOTES:` and only the last round's tool results — older results are dropped. Knob: opt-in `maxIterations`. |
 | `nutrimat-cappuccino` | The redbull budget **made visible**: every round is told "round n of N, x min elapsed", the last one "answer now". No continue-gate. Knob: `maxIterations` (recipe 12, like redbull). |
 | `nutrimat-espresso` | **Plan first**: a tool-less planning round, then step-by-step execution (`STEP n:`), plan revisions reported. Knob: opt-in `maxIterations`. |
@@ -33,6 +34,7 @@ Every nature owns its own loop; `janx` is the reference. A comparison
 between two natures measures their whole loops — `redbull` vs. `clubmate`
 isolates the judge best, `redbull` vs. `cappuccino` the visible budget,
 `salitos` vs. `cortado` the protocol form (JSON vs. tool), `salitos` vs.
+`doppio` asking at the stop vs. after every round, `salitos` vs.
 `affogato` self-decision vs. an external critic, `absint` vs. `lungo` the
 report frequency, `janx` vs. `ristretto`/`mokka` the forced reflection. Keep everything else identical when you tune two recipes against
 each other.

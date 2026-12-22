@@ -30,7 +30,12 @@ class NutrimatBootE2ETest extends AbstractAiTest {
     @Test
     void nutrimatEnginesAndTheCommandHandlerAreRegistered() {
         for (String name : List.of(
-                "nutrimat-janx", "nutrimat-redbull", "nutrimat-clubmate", "nutrimat-absint", "nutrimat-salitos")) {
+                "nutrimat-janx",
+                "nutrimat-redbull",
+                "nutrimat-clubmate",
+                "nutrimat-absint",
+                "nutrimat-salitos",
+                "nutrimat-doppio")) {
             assertThat(thinkEngineService.resolve(name))
                     .as("engine %s should be registered at boot", name)
                     .isPresent();
