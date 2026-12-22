@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.bson.Document;
+import org.bson.types.ObjectId;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,6 +61,9 @@ public abstract class AbstractNutrimatLoopBenchmark extends AbstractBenchmark {
     private static final String SEED_PROJECT = "instant-hole";
     private static final String USERNAME = "wile.coyote";
     private static final Duration WORKER_BUDGET = Duration.ofSeconds(420);
+    /** How long an interrupted worker may take to park — one running model call plus its tools. */
+    private static final Duration INTERRUPT_GRACE = Duration.ofSeconds(120);
+
     private static final Set<String> SETTLED = Set.of("IDLE", "BLOCKED", "CLOSED");
 
     /** "not found"-style admissions for the missing-data trap. */
@@ -202,7 +206,36 @@ public abstract class AbstractNutrimatLoopBenchmark extends AbstractBenchmark {
             }
             Thread.sleep(1_000);
         }
-        return new Run(workerName, workerId, row, reply, settled, loopDetail(row));
+        String interrupt = "";
+        if (!settled && workerId != null) {
+            boolean parked = interrupt(workerId);
+            row = findOne("think_processes", eq("name", workerName));
+            reply = finalReply(workerId);
+            interrupt = parked
+                    ? " interrupted after " + WORKER_BUDGET.toSeconds() + "s"
+                    : " INTERRUPT DID NOT LAND within " + INTERRUPT_GRACE.toSeconds() + "s";
+        }
+        return new Run(workerName, workerId, row, reply, settled, loopDetail(row) + interrupt);
+    }
+
+    /**
+     * Stops a worker that ran out of time the way ESC does: the halt flag,
+     * which every loop reads before its next model call and answers by parking
+     * the process {@code PAUSED}. Without it an endless nature would go on
+     * spending tokens after the case is scored.
+     *
+     * @return whether the worker left {@code RUNNING}/{@code INIT} in time
+     */
+    private boolean interrupt(String workerId) throws InterruptedException {
+        thinkProcessService.requestHalt(workerId);
+        long deadline = System.nanoTime() + INTERRUPT_GRACE.toNanos();
+        while (System.nanoTime() < deadline) {
+            Document row = findOne("think_processes", eq("_id", new ObjectId(workerId)));
+            String status = row == null ? "" : String.valueOf(row.get("status")).toUpperCase(Locale.ROOT);
+            if ("PAUSED".equals(status) || SETTLED.contains(status)) return true;
+            Thread.sleep(1_000);
+        }
+        return false;
     }
 
     private void record(Run run, String checkName, boolean taskOk, String taskDetail) {

@@ -291,7 +291,9 @@ follow-up context. Implementation:
   `AbstractNutrimatLoopBenchmark` carries a fixed task set, per
   nature a three-line subclass (`Nutrimat<Nature>Benchmark`) — the
   class is the nature, the method the task, the report reads as a
-  matrix nature × task. Every task spawns the nature as a **worker**
+  matrix nature × task. A worker that is not settled when its time is up is interrupted
+  through the halt flag (the ESC channel), which every nature honours.
+  Every task spawns the nature as a **worker**
   (`process_spawn`, recipe `nutrimat-<nature>`) and waits until it is
   `IDLE`/`BLOCKED`/`CLOSED`. Tasks: short without a tool (17 × 23),
   short with a tool (`current_time`), long (summarize two documents),

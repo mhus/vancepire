@@ -577,6 +577,7 @@ public abstract class AbstractNutrimat implements ThinkEngine {
                         natureId(),
                         process.getId(),
                         interruptForcePause);
+                persistNutrimatState(process, stats, outcome);
                 return outcome;
             }
             if (outcome.recovered()) {
