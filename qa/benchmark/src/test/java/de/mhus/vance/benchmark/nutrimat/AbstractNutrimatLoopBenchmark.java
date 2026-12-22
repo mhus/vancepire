@@ -6,16 +6,23 @@ import static com.mongodb.client.model.Filters.ne;
 import static com.mongodb.client.model.Sorts.descending;
 
 import de.mhus.vance.benchmark.AbstractBenchmark;
+import de.mhus.vance.benchmark.nutrimat.task.LoopTask;
+import de.mhus.vance.benchmark.nutrimat.task.LoopTasks;
 import de.mhus.vance.benchmark.result.BenchmarkCase;
 import de.mhus.vance.benchmark.result.BenchmarkResult;
 import de.mhus.vance.benchmark.result.BenchmarkScore;
 import de.mhus.vance.benchmark.result.BenchmarkUsage;
 import de.mhus.vance.brain.tools.ToolDispatcher;
+import de.mhus.vance.shared.permission.WriteActor;
+import de.mhus.vance.shared.project.ProjectService;
 import de.mhus.vance.shared.session.SessionService;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
 import de.mhus.vance.shared.user.UserService;
 import de.mhus.vance.toolpack.ToolInvocationContext;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -50,7 +57,12 @@ import org.springframework.beans.factory.annotation.Autowired;
  *   <li>ambiguous order — asking instead of guessing.</li>
  * </ul>
  *
- * <p>Graded per task (out of 4.0): worker settled (1.0), a final reply
+ * <p>Those six are the smoke set. The comparison itself rests on the generated
+ * tasks of {@link LoopTasks}: each runs in a fresh project seeded with its
+ * documents, with delegation, web and memory tools removed, and is scored
+ * solved or not solved (1.0).
+ *
+ * <p>Smoke tasks are graded (out of 4.0): worker settled (1.0), a final reply
  * exists (1.0), the task-specific check (2.0). The detail line carries the
  * loop's own numbers from {@code nutrimatState} (rounds, outcome) and the
  * process status, so the matrix shows <em>how</em> a nature got there, not
@@ -87,6 +99,20 @@ public abstract class AbstractNutrimatLoopBenchmark extends AbstractBenchmark {
 
     @Autowired
     private UserService userService;
+
+    /** Tools a comparison run must not have: delegation, the net and the memory of earlier runs. */
+    private static final List<String> EXCLUDED_TOOLS = List.of(
+            "process_spawn",
+            "web_fetch",
+            "web_search",
+            "research_search",
+            "research_investigate",
+            "research_rich",
+            "research_providers",
+            "memory_search");
+
+    @Autowired
+    private ProjectService projectService;
 
     /** The nature under test — the recipe is {@code nutrimat-<nature>}. */
     protected abstract String nature();
@@ -172,6 +198,87 @@ public abstract class AbstractNutrimatLoopBenchmark extends AbstractBenchmark {
                         : asks ? "asks back" : "no question in the reply");
     }
 
+    // ─── Comparison tasks ────────────────────────────────────────
+
+    @Test
+    @BenchmarkCase(capability = "nutrimat-task")
+    void trail() throws Exception {
+        solve(LoopTasks.trail());
+    }
+
+    @Test
+    @BenchmarkCase(capability = "nutrimat-task")
+    void invoiceSum() throws Exception {
+        solve(LoopTasks.invoiceSum());
+    }
+
+    @Test
+    @BenchmarkCase(capability = "nutrimat-task")
+    void legacyConfigs() throws Exception {
+        solve(LoopTasks.legacyConfigs());
+    }
+
+    @Test
+    @BenchmarkCase(capability = "nutrimat-task")
+    void amendments() throws Exception {
+        solve(LoopTasks.amendments());
+    }
+
+    @Test
+    @BenchmarkCase(capability = "nutrimat-task")
+    void supplier() throws Exception {
+        solve(LoopTasks.supplier());
+    }
+
+    @Test
+    @BenchmarkCase(capability = "nutrimat-task")
+    void movedDocument() throws Exception {
+        solve(LoopTasks.movedDocument());
+    }
+
+    @Test
+    @BenchmarkCase(capability = "nutrimat-task")
+    void partlyUnknown() throws Exception {
+        solve(LoopTasks.partlyUnknown());
+    }
+
+    private void solve(LoopTask task) throws Exception {
+        String projectId = seedProject(task);
+        Run run = runTask(projectId, task.order());
+        LoopTask.Verdict verdict = task.check(run.reply());
+        BenchmarkUsage usage = run.workerId() == null ? BenchmarkUsage.unavailable() : measureUsageTree(run.workerId());
+        BenchmarkScore score = BenchmarkScore.builder()
+                .stage("worker-spawned", 0.0, run.row() != null, run.workerName())
+                .check("solved", 1.0, verdict.solved(), verdict.detail())
+                .build();
+        String reason = "nature=" + nature() + " · " + run.loopDetail() + " · " + verdict.detail();
+        record(BenchmarkResult.scored(score, reason).withUsage(usage));
+    }
+
+    /**
+     * A project of its own per run: the task's documents, plus the nature's
+     * bundled recipe overridden without {@link #EXCLUDED_TOOLS}.
+     */
+    private String seedProject(LoopTask task) throws IOException {
+        String projectId = "loop-" + task.id() + "-" + nature() + "-"
+                + UUID.randomUUID().toString().substring(0, 6);
+        projectService.create(TENANT, projectId, "Loop lane: " + task.id(), null, null);
+        task.documents().forEach((path, content) -> seed(projectId, path, content));
+
+        String recipe = "_vance/recipes/nutrimat-" + nature() + ".yaml";
+        try (InputStream bundled = getClass().getClassLoader().getResourceAsStream("vance-defaults/" + recipe)) {
+            if (bundled == null) throw new IllegalStateException("No bundled recipe " + recipe);
+            String yaml = new String(bundled.readAllBytes(), StandardCharsets.UTF_8);
+            String removal = "\nallowedToolsRemove:\n  - " + String.join("\n  - ", EXCLUDED_TOOLS) + "\n";
+            seed(projectId, recipe, yaml + removal);
+        }
+        return projectId;
+    }
+
+    private void seed(String projectId, String path, String content) {
+        documentService.upsertText(TENANT, projectId, path, null, null, content, USERNAME, WriteActor.SYSTEM);
+    }
+
     // ─── Run + score ─────────────────────────────────────────────
 
     /** One spawned worker run: the row, the final reply and the loop's own numbers. */
@@ -184,12 +291,16 @@ public abstract class AbstractNutrimatLoopBenchmark extends AbstractBenchmark {
             String loopDetail) {}
 
     private Run runTask(String task) throws Exception {
+        return runTask(SEED_PROJECT, task);
+    }
+
+    private Run runTask(String projectId, String task) throws Exception {
         String workerName = "nutrimat-" + nature() + "-bench-"
                 + UUID.randomUUID().toString().substring(0, 6);
         toolDispatcher.invoke(
                 "process_spawn",
                 Map.of("name", workerName, "task", task, "recipe", "nutrimat-" + nature()),
-                bootstrapCtx());
+                bootstrapCtx(projectId));
 
         Document row = null;
         String workerId = null;
@@ -290,13 +401,13 @@ public abstract class AbstractNutrimatLoopBenchmark extends AbstractBenchmark {
     }
 
     /** Same bootstrap FordWorkerBenchmark uses: a stub caller process to spawn from. */
-    private ToolInvocationContext bootstrapCtx() {
+    private ToolInvocationContext bootstrapCtx(String projectId) {
         var user = userService.findByTenantAndName(TENANT, USERNAME).orElseThrow();
         var session = sessionService.create(
-                TENANT, user.getId(), SEED_PROJECT, "nutrimat-bench-session", "default", "ai-test", null);
+                TENANT, user.getId(), projectId, "nutrimat-bench-session", "default", "ai-test", null);
         ThinkProcessDocument caller = thinkProcessService.create(
                 TENANT,
-                SEED_PROJECT,
+                projectId,
                 session.getSessionId(),
                 "nutrimat-bench-caller-" + System.nanoTime(),
                 "arthur",
@@ -314,6 +425,6 @@ public abstract class AbstractNutrimatLoopBenchmark extends AbstractBenchmark {
                 null,
                 /*defaultActiveSkills*/ List.of(), /*allowedSkillsOverride*/
                 null);
-        return new ToolInvocationContext(TENANT, SEED_PROJECT, session.getSessionId(), caller.getId(), user.getId());
+        return new ToolInvocationContext(TENANT, projectId, session.getSessionId(), caller.getId(), user.getId());
     }
 }

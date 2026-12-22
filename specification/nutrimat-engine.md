@@ -305,6 +305,16 @@ follow-up context. Implementation:
   `nutrimatState`; usage (tokens/costs) from the process tree. Call:
   `scripts/qa.sh benchmark -Dtest='Nutrimat*Benchmark'` (or one class);
   results like every benchmark into `qa/benchmark/results/`.
+- **Comparison tasks (same lane, `…benchmark.nutrimat.task.LoopTasks`):**
+  the six tasks above are the smoke set; loops are compared on generated
+  tasks with a known solution — `trail` (ten-station reference chain),
+  `invoiceSum` (thirty documents), `legacyConfigs` (completeness with near
+  misses), `amendments`, `supplier` (five conditions), `movedDocument` (dead
+  reference), `partlyUnknown`. The worker answers on an `ANSWER:` line; the
+  score is solved or not (1.0). Each run gets a fresh project with the
+  documents and a recipe override without `process_spawn`, the web and
+  research tools and `memory_search`. `LoopTasksTest` proves without a model
+  that every task is solvable from its documents.
 
 ## 9. Creating a new nature
 
