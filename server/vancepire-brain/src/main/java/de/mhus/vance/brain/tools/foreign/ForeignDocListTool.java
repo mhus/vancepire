@@ -112,6 +112,7 @@ public class ForeignDocListTool implements Tool {
             r.put("path", d.getPath());
             if (d.getTitle() != null) r.put("title", d.getTitle());
             if (d.getKind() != null) r.put("kind", d.getKind());
+            r.put("size", d.getSize());
             if (d.getMimeType() != null) r.put("mimeType", d.getMimeType());
             files.add(r);
         }
@@ -122,6 +123,11 @@ public class ForeignDocListTool implements Tool {
         out.put("folders", folders);
         out.put("files", files);
         out.put("fileCount", files.size());
+        // One level only: without this a model reads "files": [] as "nothing
+        // there" and lists the same level again.
+        if (!folders.isEmpty()) {
+            out.put("hint", "Files inside a sub-folder are not listed here; call again with folder='<name>'.");
+        }
         return out;
     }
 }

@@ -46,13 +46,21 @@ class TrillianControlReportsTest {
     }
 
     @Test
-    void sendsOneReportPerRound() {
+    void aResultStillGoesOutAfterAProblem() {
+        assertThat(reports.report("loop", "cannot read the project")).isNull();
         assertThat(reports.report("loop", "two open points")).isNull();
-        assertThat(reports.report("loop", "and another")).contains("this round");
+    }
+
+    @Test
+    void stopsARunawayRoundAndStartsAgainWithTheNext() {
+        for (int i = 0; i < TrillianControlReports.MAX_PER_ROUND; i++) {
+            assertThat(reports.report("loop", "report " + i)).isNull();
+        }
+        assertThat(reports.report("loop", "one more")).contains("this round");
 
         reports.newRound(loop);
 
-        assertThat(reports.report("loop", "and another")).isNull();
+        assertThat(reports.report("loop", "one more")).isNull();
     }
 
     @Test

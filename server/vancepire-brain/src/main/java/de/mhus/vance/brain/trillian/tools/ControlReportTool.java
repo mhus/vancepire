@@ -38,10 +38,10 @@ public class ControlReportTool implements Tool {
 
     @Override
     public String description() {
-        return "Tell Control something nobody asked for, so it reaches the human: a finding of a schedule, a goal "
-                + "or a self-check. Only when something is new or needs a decision, never to say that nothing "
-                + "happened. One report per round, so put everything into it. A task you were given is answered "
-                + "with task_complete or task_failed instead.";
+        return "Tell Control something nobody asked for, so it reaches the human: the result of work you started "
+                + "on your own (a schedule, a goal, a self-check), or a problem you cannot solve yourself. Not "
+                + "for 'nothing new' and not for steps you are still working on. A task you were given is "
+                + "answered with task_complete or task_failed instead.";
     }
 
     @Override

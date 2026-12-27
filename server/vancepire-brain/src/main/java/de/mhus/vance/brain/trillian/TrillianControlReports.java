@@ -17,8 +17,8 @@ import org.springframework.stereotype.Component;
  * The working side speaking up on its own: a report to Control that answers no task, for what a schedule, a goal or
  * a self-check turned up. Switched on by the recipe param {@code controlReport}.
  *
- * <p>Bounded, because a Trillian that reports all the time is ignored and every report costs a Control turn: one
- * report per wake-up or new task, and never the same text twice in a row.
+ * <p>What is worth reporting is said in the prompt. The code only stops a runaway loop, because every report costs a
+ * Control turn: a generous cap per wake-up or new task, and never the same text twice in a row.
  */
 @Component
 @RequiredArgsConstructor
@@ -30,6 +30,8 @@ public class TrillianControlReports {
     static final String PARAM_STATE = "controlReports";
 
     static final String KEY_SENT = "sentThisRound";
+
+    static final int MAX_PER_ROUND = 5;
     static final String KEY_LAST = "lastDigest";
 
     static final int MAX_CHARS = 1500;
@@ -42,7 +44,7 @@ public class TrillianControlReports {
         return params != null && Boolean.parseBoolean(String.valueOf(params.get(PARAM_ENABLED)));
     }
 
-    /** A wake-up or a new task arrived: the loop may report once again. */
+    /** A wake-up or a new task arrived: the count of reports starts again. */
     public void newRound(ThinkProcessDocument loop) {
         if (isEnabled(loop)) {
             thinkProcessService.setEngineParamEntry(loop.getId(), PARAM_STATE, KEY_SENT, null);
@@ -56,8 +58,9 @@ public class TrillianControlReports {
             return "Reports to Control are switched off for this Trillian.";
         }
         Map<?, ?> state = loop.getEngineParams().get(PARAM_STATE) instanceof Map<?, ?> m ? m : Map.of();
-        if (Boolean.TRUE.equals(state.get(KEY_SENT))) {
-            return "Already reported in this round. Keep the rest for the next one.";
+        int sent = state.get(KEY_SENT) instanceof Number n ? n.intValue() : 0;
+        if (sent >= MAX_PER_ROUND) {
+            return "Too many reports in this round. Keep the rest for the next one.";
         }
         String report = StringUtils.abbreviate(text.strip(), MAX_CHARS);
         String digest = digest(report);
@@ -67,7 +70,7 @@ public class TrillianControlReports {
         if (api.report(loopProcessId, report).isEmpty()) {
             return "The report could not be delivered to Control.";
         }
-        thinkProcessService.setEngineParamEntry(loopProcessId, PARAM_STATE, KEY_SENT, true);
+        thinkProcessService.setEngineParamEntry(loopProcessId, PARAM_STATE, KEY_SENT, sent + 1);
         thinkProcessService.setEngineParamEntry(loopProcessId, PARAM_STATE, KEY_LAST, digest);
         return null;
     }

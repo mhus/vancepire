@@ -133,6 +133,11 @@ public class TrillianUserEngine implements ThinkEngine {
         // not call them directly; cross-project document work goes
         // through spawned workers via cross_process_create instead.
         base.add("project_list");
+        // Looking at another project needs no worker: the read-only foreign_doc_*
+        // tools name their project and check READ on it.
+        base.add("foreign_doc_list");
+        base.add("foreign_doc_read");
+        base.add("foreign_doc_search");
         // Worker spawn + observation
         base.add("process_spawn"); // same-project (caller's home)
         base.add("cross_process_create"); // cross-project (NEW, role-gated)
@@ -400,12 +405,7 @@ public class TrillianUserEngine implements ThinkEngine {
                     + bundle.primaryConfig().modelName();
 
             ContextToolsApi tools = ctx.tools();
-            List<ToolSpecification> toolSpecs = tools.primaryAsLc4j();
-            if (!TrillianControlReports.isEnabled(process)) {
-                toolSpecs = toolSpecs.stream()
-                        .filter(spec -> !"control_report".equals(spec.name()))
-                        .toList();
-            }
+            List<ToolSpecification> toolSpecs = offeredTools(tools, process);
             ModelInfo modelInfo = modelCatalog.lookupOrDefault(
                     process.getTenantId(),
                     process.getProjectId(),
@@ -565,6 +565,10 @@ public class TrillianUserEngine implements ThinkEngine {
                     }
                 }
                 executeToolBatch(reply.toolExecutionRequests(), tools, messages, process.getId());
+                // Again after every batch: tool_description may have activated a
+                // deferred tool, and the next call must be able to use it.
+                tools = ctx.tools();
+                toolSpecs = offeredTools(tools, process);
             }
             log.warn(
                     "TrillianUser id='{}' exceeded {} tool-loop iterations — surfacing IDLE "
@@ -845,6 +849,17 @@ public class TrillianUserEngine implements ThinkEngine {
     }
 
     /** Whether this message is the heartbeat's self-check, not real input. */
+    /** The manifest of the next model call; control_report only where the recipe allows it. */
+    private static List<ToolSpecification> offeredTools(ContextToolsApi tools, ThinkProcessDocument process) {
+        List<ToolSpecification> specs = tools.primaryAsLc4j();
+        if (TrillianControlReports.isEnabled(process)) {
+            return specs;
+        }
+        return specs.stream()
+                .filter(spec -> !"control_report".equals(spec.name()))
+                .toList();
+    }
+
     private static boolean isTaskRequest(SteerMessage m) {
         return m instanceof SteerMessage.ProcessEvent pe
                 && pe.payload() != null

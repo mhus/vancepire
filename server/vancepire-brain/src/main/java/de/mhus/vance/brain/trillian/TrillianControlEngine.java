@@ -466,6 +466,10 @@ public class TrillianControlEngine implements ThinkEngine {
                     }
                 }
                 executeToolBatch(reply.toolExecutionRequests(), tools, messages, process.getId());
+                // Again after every batch: tool_description may have activated a
+                // deferred tool, and the next call must be able to use it.
+                tools = ctx.tools();
+                toolSpecs = tools.primaryAsLc4j();
                 // Tool-call success resets the retry budget.
                 emptyRetryUsed = false;
             }
