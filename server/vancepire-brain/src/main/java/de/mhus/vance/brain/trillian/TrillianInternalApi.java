@@ -103,6 +103,9 @@ public class TrillianInternalApi {
     public static final String TASK_EVENT_FAILED = "task_failed";
     public static final String TASK_EVENT_NEEDS_INPUT = "task_needs_input";
 
+    /** A report of the working side that answers no task; see {@link TrillianControlReports}. */
+    public static final String TASK_EVENT_REPORT = "report";
+
     /**
      * {@code engineParams} key under which the Trillian-User
      * process holds its free-form attribute map (typed as
@@ -220,6 +223,42 @@ public class TrillianInternalApi {
                 targetProcessId,
                 eventId);
         notifyNatureOfConclusion(senderProcessId, taskEvent, taskId, humanSummary);
+        return Optional.of(eventId);
+    }
+
+    /**
+     * Sends Control a report that belongs to no task. The whole text is the summary, because that is what Control's
+     * prompt shows.
+     *
+     * @return the dispatched event id, empty when there is no peer or the dispatch failed
+     */
+    public Optional<String> report(String loopProcessId, String text) {
+        Optional<ThinkProcessDocument> peer = findPeer(loopProcessId);
+        if (peer.isEmpty()) {
+            return Optional.empty();
+        }
+        String eventId = UUID.randomUUID().toString();
+        PendingMessageDocument message = PendingMessageDocument.builder()
+                .type(PendingMessageType.PROCESS_EVENT)
+                .at(Instant.now())
+                .sourceProcessId(loopProcessId)
+                .eventType(ProcessEventType.SUMMARY)
+                .content("Unasked report from your working side: " + text)
+                .payload(Map.of(PAYLOAD_KEY_TASK_EVENT, TASK_EVENT_REPORT, PAYLOAD_KEY_RESULT, text))
+                .eventId(eventId)
+                .build();
+        if (!messageRouter.dispatch(loopProcessId, peer.get().getId(), message)) {
+            log.warn(
+                    "Trillian report from '{}' to '{}' could not be dispatched",
+                    loopProcessId,
+                    peer.get().getId());
+            return Optional.empty();
+        }
+        log.info(
+                "Trillian report sender='{}' target='{}' eventId='{}'",
+                loopProcessId,
+                peer.get().getId(),
+                eventId);
         return Optional.of(eventId);
     }
 

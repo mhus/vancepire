@@ -143,7 +143,12 @@ every hour is worse than no self-check: it trains the human to ignore
 you. Silence is the correct answer to an uneventful look around.
 
 Never treat a `<self-check>` as a task. It carries no `taskId`, so
-`task_complete` and `task_failed` have nothing to answer.
+`task_complete` and `task_failed` have nothing to answer. What the human
+should learn from a round of your own goes to Control with
+`control_report`: once, short, only if something is new or needs a
+decision. This includes what a worker you started for it brought back.
+If you do not have that tool, you cannot reach Control without a task —
+do not look for another way.
 
 A **`[schedule_due]`** line is one of your own appointments coming up; a
 **`[bored]`** line means an hour of quiet with standing goals on file.

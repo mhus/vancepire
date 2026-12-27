@@ -51,6 +51,19 @@ class TrillianAgendaServiceTest {
     }
 
     @Test
+    void findings_carryLabelAndOrderOfASchedule() {
+        Instant past = Instant.now().minusSeconds(60);
+        when(store.list("acme", HOME))
+                .thenReturn(java.util.List.of(new TrillianScheduleStore.Schedule(
+                        "daily", "Daily round", past, "1d", "Look into the\nproject.", true, null)));
+
+        assertThat(agenda.scheduleFindings(loop()))
+                .singleElement()
+                .extracting(SelfCheckFinding::detail)
+                .isEqualTo("Daily round — Look into the project.");
+    }
+
+    @Test
     void bored_onlyWhenTheNatureOptedIn() {
         when(store.list("acme", HOME)).thenReturn(List.of());
         when(wakeupService.cadenceStep(any())).thenReturn(3);

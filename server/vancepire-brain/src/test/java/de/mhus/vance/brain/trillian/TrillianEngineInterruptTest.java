@@ -343,6 +343,7 @@ class TrillianEngineInterruptTest {
                 promptResolver(),
                 promptComposer(),
                 natureRegistry(),
+                mock(TrillianControlReports.class),
                 wakeupService,
                 leaseGranting(),
                 mock(org.springframework.beans.factory.ObjectProvider.class),

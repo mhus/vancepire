@@ -17,6 +17,12 @@ params:
   # Standing instructions live under _vance/ — a head is MEMBER on the hub
   # and must not be able to rewrite what the loop and its workers obey.
   agentDocument: _vance/trillian/agent.md
+  # The working side may tell Control something nobody asked for (control_report).
+  controlReport: true
+  # The loop's prompt and its wake-up frame point at manuals (trillian-schedules);
+  # without a path manual_read fails and every such turn starts a tool diagnosis.
+  manualPaths:
+    - _vance/manuals/
   nature: 'void'
   model: trillian-void:analyze,trillian:analyze,default:analyze,default:fast
   fallbackModels:

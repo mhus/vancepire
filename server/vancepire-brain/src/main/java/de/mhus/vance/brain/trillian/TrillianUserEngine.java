@@ -151,6 +151,8 @@ public class TrillianUserEngine implements ThinkEngine {
         base.add("task_complete");
         base.add("task_failed");
         base.add("task_needs_input");
+        // Offered only when the recipe says controlReport, see runTurnLeased.
+        base.add("control_report");
         base.add("peer_read_chat_memory");
         // Durable appointments in the own hub (A4) — role-gated, so they
         // must be in the base set to be visible at all.
@@ -195,6 +197,7 @@ public class TrillianUserEngine implements ThinkEngine {
     private final EnginePromptResolver enginePromptResolver;
     private final SystemPromptComposer systemPromptComposer;
     private final TrillianNatureRegistry natureRegistry;
+    private final TrillianControlReports controlReports;
     private final TrillianWakeupService wakeupService;
     private final TrillianWakeupClaimService claimService;
 
@@ -371,6 +374,10 @@ public class TrillianUserEngine implements ThinkEngine {
             drained = ctx.drainPending();
             List<SteerMessage> extras = persistUserInputAndCollectExtras(process, chatLog, drained);
             recordReplyAddresses(process, drained);
+            // A wake-up or a new task opens a round: one unasked report is allowed again.
+            if (drained.stream().anyMatch(m -> isSelfCheck(m) || isTaskRequest(m))) {
+                controlReports.newRound(process);
+            }
 
             log.debug(
                     "TrillianUser.runTurn id='{}' drained={} (uci={}, extras={})",
@@ -394,6 +401,11 @@ public class TrillianUserEngine implements ThinkEngine {
 
             ContextToolsApi tools = ctx.tools();
             List<ToolSpecification> toolSpecs = tools.primaryAsLc4j();
+            if (!TrillianControlReports.isEnabled(process)) {
+                toolSpecs = toolSpecs.stream()
+                        .filter(spec -> !"control_report".equals(spec.name()))
+                        .toList();
+            }
             ModelInfo modelInfo = modelCatalog.lookupOrDefault(
                     process.getTenantId(),
                     process.getProjectId(),
@@ -833,6 +845,13 @@ public class TrillianUserEngine implements ThinkEngine {
     }
 
     /** Whether this message is the heartbeat's self-check, not real input. */
+    private static boolean isTaskRequest(SteerMessage m) {
+        return m instanceof SteerMessage.ProcessEvent pe
+                && pe.payload() != null
+                && TrillianInternalApi.TASK_EVENT_REQUEST.equals(
+                        pe.payload().get(TrillianInternalApi.PAYLOAD_KEY_TASK_EVENT));
+    }
+
     private static boolean isSelfCheck(SteerMessage m) {
         return m instanceof SteerMessage.ExternalCommand ec
                 && TrillianWakeupService.COMMAND_SELF_CHECK.equals(ec.command());

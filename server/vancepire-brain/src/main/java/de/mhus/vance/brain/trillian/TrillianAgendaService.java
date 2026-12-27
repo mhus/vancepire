@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -42,6 +43,9 @@ public class TrillianAgendaService {
      * minutes-tick nervousness the ladder starts at.
      */
     private static final int BORED_RUNG = 3;
+
+    /** A wake-up line stays readable; the whole payload is one schedule_list away. */
+    private static final int MAX_PAYLOAD_CHARS = 600;
 
     private final TrillianScheduleStore scheduleStore;
     private final TrillianWakeupService wakeupService;
@@ -91,12 +95,21 @@ public class TrillianAgendaService {
                 continue;
             }
             out.add(new SelfCheckFinding(
-                    SelfCheckFinding.Kind.SCHEDULE_DUE,
-                    s.name(),
-                    s.name(),
-                    firstLine(s.label() == null ? s.payload() : s.label())));
+                    SelfCheckFinding.Kind.SCHEDULE_DUE, s.name(), s.name(), appointment(s.label(), s.payload())));
         }
         return out;
+    }
+
+    /**
+     * What a due appointment says in the wake-up frame: its label and what it asks for. The payload is the order
+     * itself, so a label must not replace it.
+     */
+    private static String appointment(@Nullable String label, @Nullable String payload) {
+        String name = StringUtils.normalizeSpace(StringUtils.defaultString(label));
+        String order = StringUtils.abbreviate(
+                StringUtils.normalizeSpace(StringUtils.defaultString(payload)), MAX_PAYLOAD_CHARS);
+        if (name.isEmpty()) return order;
+        return order.isEmpty() ? name : name + " — " + order;
     }
 
     /**
