@@ -1,5 +1,7 @@
 package de.mhus.vance.brain.thinkengine;
 
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -15,6 +17,16 @@ public final class ChildReply {
     public static final String END = "--- END CHILD REPLY ---";
 
     private ChildReply() {}
+
+    /**
+     * The event id under which a parent engine books an explicit {@code Reply} for relaying.
+     * Derived from the message itself, so the booking and the prompt rendering agree on it.
+     */
+    public static String eventId(SteerMessage.Reply reply) {
+        String identity =
+                reply.sourceProcessId() + '|' + reply.at() + '|' + reply.idempotencyKey() + '|' + reply.content();
+        return UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString();
+    }
 
     /** {@code summary} with the child's verbatim reply appended inside the markers. */
     public static String wrap(String summary, String reply) {

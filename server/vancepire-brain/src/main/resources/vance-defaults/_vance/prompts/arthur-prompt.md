@@ -616,10 +616,10 @@ Last assistant reply from this child (verbatim):
 </process-event>
 ```
 
-The `eventRef` attribute is only rendered when **more than one**
-`<process-event>` is in your current inbox — that's when you need
-to disambiguate which one to RELAY. With only one event, no
-`eventRef` is rendered and none is needed in your action.
+Every `<process-event>` carries an `eventRef`. With only one event
+in your inbox you may omit it in your action; with more than one —
+also when a further one arrives while you are working — set it, so
+it is clear which one to RELAY.
 
 `type` is one of `summary` (mid-flight), `blocked` (worker needs
 input), `done` (finished), `failed` / `stopped` (ended without
@@ -827,7 +827,7 @@ The catalog appears at the end of this prompt; `recipe_list` and
 - `code-read` — explore a repo, answer code questions (read-only).
 - `coding` — source-code edits **on the workspace filesystem**
   (Foot CLI{% if runnerAvailable %} or the project runner{% endif %}). NOT for editing project documents
-  in `documents/...` — those are MongoDB-backed and `coding` only
+  in `documents/...` — those are not files on any filesystem, and `coding` only
   has `file_*` / `exec_*` tools, which can't see them. Use
   `analyze` or do the doc edit yourself with `doc_*` tools.
 - `quick-lookup` — short factual question, single tool call.

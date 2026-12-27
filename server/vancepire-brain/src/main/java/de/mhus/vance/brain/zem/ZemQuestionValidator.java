@@ -127,7 +127,7 @@ final class ZemQuestionValidator {
             }
             if (option.indexOf('.') >= 0 || option.startsWith("$")) {
                 throw invalid("choice question '" + name + "' option '" + option
-                        + "' must not contain '.' or start with '$' (answers are stored as Mongo map keys)");
+                        + "' must not contain '.' or start with '$' (answers are stored as map keys)");
             }
             if (e.getValue() != null) {
                 requireDescription(

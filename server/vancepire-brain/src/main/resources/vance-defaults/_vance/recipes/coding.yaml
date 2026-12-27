@@ -37,7 +37,7 @@ relevantSkills:
 # does not include these (other recipes may not need them).
 #
 # Document tools — needed when the caller wants Frankie to refactor or
-# rewrite a MongoDB-stored document (project notes, specs, recipes, the
+# rewrite a stored document (project notes, specs, recipes, the
 # user's docs in /documents/...). Without them the worker falls back to
 # file_*/file_* which look at the workspace filesystem and can't
 # find documents. The READ side is on the shared worker core

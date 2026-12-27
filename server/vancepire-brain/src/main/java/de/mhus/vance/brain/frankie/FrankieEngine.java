@@ -8,6 +8,7 @@ import de.mhus.vance.api.thinkprocess.TodoItem;
 import de.mhus.vance.api.thinkprocess.TodoStatus;
 import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.brain.ai.AiChat;
+import de.mhus.vance.brain.ai.AiChatConfig;
 import de.mhus.vance.brain.ai.AiChatException;
 import de.mhus.vance.brain.ai.EngineChatFactory;
 import de.mhus.vance.brain.ai.ModelCatalog;
@@ -30,6 +31,7 @@ import de.mhus.vance.brain.skill.SkillResolver;
 import de.mhus.vance.brain.skill.SkillScopeContext;
 import de.mhus.vance.brain.skill.UnknownSkillException;
 import de.mhus.vance.brain.thinkengine.EnginePromptResolver;
+import de.mhus.vance.brain.thinkengine.MidTurnPickup;
 import de.mhus.vance.brain.thinkengine.SteerMessage;
 import de.mhus.vance.brain.thinkengine.SystemPromptComposer;
 import de.mhus.vance.brain.thinkengine.ThinkEngine;
@@ -426,7 +428,15 @@ public class FrankieEngine implements ThinkEngine {
                             modelInfo.capabilities())
                     : null;
             List<ChatMessage> messages = buildPromptMessages(
-                    process, chatLog, extras, drained, activeSkills, modelInfo, attachmentContext, tools);
+                    process,
+                    chatLog,
+                    extras,
+                    drained,
+                    activeSkills,
+                    modelInfo,
+                    attachmentContext,
+                    tools,
+                    java.util.Set.of());
 
             // Turn-start compaction: identical to Arthur/Eddie/Ford.
             // Trigger ratio uses outgoing prompt vs model context window;
@@ -443,7 +453,15 @@ public class FrankieEngine implements ThinkEngine {
                         cr0.summaryChars(),
                         cr0.memoryId());
                 messages = buildPromptMessages(
-                        process, chatLog, extras, drained, activeSkills, modelInfo, attachmentContext, tools);
+                        process,
+                        chatLog,
+                        extras,
+                        drained,
+                        activeSkills,
+                        modelInfo,
+                        attachmentContext,
+                        tools,
+                        java.util.Set.of());
             }
 
             // Context-scaled streaming timeout: rebuild the chat model with
@@ -471,6 +489,10 @@ public class FrankieEngine implements ThinkEngine {
             // the in-flight tail untouched, so open tool-call/result pairs
             // stay intact.
             int anchorSize = messages.size();
+            // Input taken up mid-turn: turn-long view of the inbox, and the chat
+            // entries that live in the in-flight tail instead of the prefix.
+            List<SteerMessage> turnInbox = new ArrayList<>(drained);
+            java.util.Set<String> midTurnHistoryIds = new java.util.HashSet<>();
 
             // 3) Pi-style loop — no max-iters, only natural / terminate / external / safety stops.
             Deque<String> recentToolHashes = new ArrayDeque<>(properties.getIdleStuckThreshold());
@@ -554,9 +576,31 @@ public class FrankieEngine implements ThinkEngine {
                             cr.memoryId());
                     List<ChatMessage> inflightTail = new ArrayList<>(messages.subList(anchorSize, messages.size()));
                     messages = buildPromptMessages(
-                            process, chatLog, extras, drained, activeSkills, modelInfo, attachmentContext, tools);
+                            process,
+                            chatLog,
+                            extras,
+                            drained,
+                            activeSkills,
+                            modelInfo,
+                            attachmentContext,
+                            tools,
+                            midTurnHistoryIds);
                     anchorSize = messages.size();
                     messages.addAll(inflightTail);
+                }
+
+                // Active message queue: read before every model call. What
+                // arrived is appended behind the anchor, so it survives a
+                // compaction rebuild like the tool results do.
+                if (MidTurnPickup.enabled(process) && ctx.hasPending()) {
+                    messages.addAll(takeUpPending(
+                            process, ctx, turnInbox, midTurnHistoryIds, bundle.primaryConfig(), modelInfo));
+                    // A taken-up message may have activated a skill with tools.
+                    ThinkProcessDocument fresh =
+                            thinkProcessService.findById(process.getId()).orElse(process);
+                    tools = ctx.tools()
+                            .withAdditional(skillTurnSupport.turnTools(fresh, skillTurnSupport.resolveActive(fresh)));
+                    toolSpecs = tools.primaryAsLc4j();
                 }
 
                 ChatRequest.Builder req =
@@ -619,13 +663,13 @@ public class FrankieEngine implements ThinkEngine {
                                 chatLog,
                                 ctx,
                                 streamed.emptyReplyMessage(MODEL_COLLAPSE_MESSAGE, WORKER_PARKED_NOTE),
-                                drained,
+                                turnInbox,
                                 tools,
                                 toolsThisTurn);
                         exitStatus = ThinkProcessStatus.BLOCKED;
                         return;
                     }
-                    persistAssistantReply(process, chatLog, ctx, finalText, drained, tools, toolsThisTurn);
+                    persistAssistantReply(process, chatLog, ctx, finalText, turnInbox, tools, toolsThisTurn);
                     log.info(
                             "Frankie id='{}' natural stop — awaiting follow-up ({} chars)",
                             process.getId(),
@@ -787,23 +831,105 @@ public class FrankieEngine implements ThinkEngine {
      */
     protected List<SteerMessage> persistUserInputAndCollectExtras(
             ThinkProcessDocument process, ChatMessageService chatLog, List<SteerMessage> inbox) {
+        return persistUserInputAndCollectExtras(process, saved -> {}, chatLog, inbox);
+    }
+
+    private List<SteerMessage> persistUserInputAndCollectExtras(
+            ThinkProcessDocument process,
+            java.util.function.Consumer<ChatMessageDocument> onSaved,
+            ChatMessageService chatLog,
+            List<SteerMessage> inbox) {
         List<SteerMessage> extras = new ArrayList<>();
         for (SteerMessage m : inbox) {
             if (m instanceof SteerMessage.UserChatInput uci
                     && uci.content() != null
                     && !uci.content().isBlank()) {
-                chatLog.append(ChatMessageDocument.builder()
+                ChatMessageDocument saved = chatLog.append(ChatMessageDocument.builder()
                         .tenantId(process.getTenantId())
                         .sessionId(process.getSessionId())
                         .thinkProcessId(process.getId())
                         .role(ChatRole.USER)
                         .content(uci.content())
                         .build());
+                if (saved != null) onSaved.accept(saved);
             } else if (!(m instanceof SteerMessage.UserChatInput)) {
                 extras.add(m);
             }
         }
         return extras;
+    }
+
+    /**
+     * Takes up what arrived while this turn runs. User input is persisted like at
+     * turn start and its chat id remembered in {@code tailHistoryIds}, so a prefix
+     * rebuild does not add it a second time.
+     */
+    private List<ChatMessage> takeUpPending(
+            ThinkProcessDocument process,
+            ThinkEngineContext ctx,
+            List<SteerMessage> turnInbox,
+            java.util.Set<String> tailHistoryIds,
+            AiChatConfig config,
+            ModelInfo modelInfo) {
+        List<SteerMessage> fresh = ctx.drainPending();
+        if (fresh.isEmpty()) {
+            return List.of();
+        }
+        turnInbox.addAll(fresh);
+        java.util.Set<String> activeBefore = skillTurnSupport.resolveActive(process).stream()
+                .map(ResolvedSkill::name)
+                .collect(java.util.stream.Collectors.toSet());
+        guardService.guardsOnTurnStart(process, fresh);
+        ChatMessageService chatLog = ctx.chatMessageService();
+        List<SteerMessage> extras = persistUserInputAndCollectExtras(
+                process,
+                saved -> {
+                    if (saved.getId() != null) tailHistoryIds.add(saved.getId());
+                },
+                chatLog,
+                fresh);
+        List<ChatMessage> arrived = new ArrayList<>();
+        StringBuilder userText = new StringBuilder();
+        for (SteerMessage.UserChatInput uci : userChatInputs(fresh)) {
+            if (uci.content() != null && !uci.content().isBlank()) {
+                userText.append(uci.content()).append('\n');
+            }
+            if (uci.attachments() != null && !uci.attachments().isEmpty()) {
+                AttachedUserMessageComposer.Context attachments = new AttachedUserMessageComposer.Context(
+                        process.getTenantId(),
+                        process.getProjectId(),
+                        process.getId(),
+                        config.fullName(),
+                        de.mhus.vance.brain.ai.ProviderType.requireWireName(config.provider()),
+                        modelInfo.capabilities());
+                arrived.add(attachedUserMessageComposer.compose(attachments, uci.content(), uci.attachments()));
+            } else if (uci.content() != null && !uci.content().isBlank()) {
+                arrived.add(UserMessage.from(uci.content()));
+            }
+        }
+        for (SteerMessage m : extras) {
+            String wrapped = renderForLlm(m);
+            if (wrapped != null) arrived.add(UserMessage.from(wrapped));
+        }
+        if (!userText.isEmpty()) {
+            skillTriggerMatcher.detectAndActivate(process, userText.toString().strip());
+        }
+        List<ResolvedSkill> added = skillTurnSupport.resolveActive(process).stream()
+                .filter(skill -> !activeBefore.contains(skill.name()))
+                .toList();
+        if (!added.isEmpty()) {
+            String section = skillTurnSupport.composeSection(
+                    process,
+                    added,
+                    de.mhus.vance.brain.prompt.PromptContextBuilder.forProcess(process, modelInfo)
+                            .engine(name())
+                            .build());
+            if (section != null && !section.isBlank()) {
+                arrived.add(SystemMessage.from(section));
+            }
+        }
+        log.info("Frankie id='{}' took up queued input ({} item(s))", process.getId(), fresh.size());
+        return arrived;
     }
 
     /**
@@ -993,7 +1119,8 @@ public class FrankieEngine implements ThinkEngine {
             List<ResolvedSkill> activeSkills,
             @Nullable ModelInfo modelInfo,
             AttachedUserMessageComposer.@Nullable Context attachmentContext,
-            ContextToolsApi tools) {
+            ContextToolsApi tools,
+            java.util.Set<String> tailHistoryIds) {
         List<ChatMessage> messages = new ArrayList<>();
         // Per-turn client context: which app the reader has open, the
         // bound document and selection, voice mode, inbox thread, collab.
@@ -1069,7 +1196,9 @@ public class FrankieEngine implements ThinkEngine {
             messages.add(VanceSystemMessage.dynamic(todoBlock));
         }
         List<ChatMessageDocument> history =
-                chatLog.activeHistory(process.getTenantId(), process.getSessionId(), process.getId());
+                chatLog.activeHistory(process.getTenantId(), process.getSessionId(), process.getId()).stream()
+                        .filter(m -> m.getId() == null || !tailHistoryIds.contains(m.getId()))
+                        .toList();
         // Attachment-free turns — the overwhelming majority — render
         // exactly as before: straight from the persisted history.
         List<SteerMessage.UserChatInput> rebuild =

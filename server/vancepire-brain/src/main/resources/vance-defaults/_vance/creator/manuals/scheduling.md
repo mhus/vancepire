@@ -218,7 +218,7 @@ _vance/logs/scheduler/<schedulerName>/<isoStamp>-<correlationId>.md
 
 with YAML front matter (`outcome`, `trigger`, `firedAt`, `completedAt`,
 `durationMs`, `processId`, …) and a timeline section in the body. The
-documents are deleted automatically via MongoDB TTL — default 7 days,
+documents are deleted automatically by expiry — default 7 days,
 configurable per tenant or project via the setting
 `scheduler.log.retentionDays` (tri-state):
 - **> 0** → retention in days (≤ 365).

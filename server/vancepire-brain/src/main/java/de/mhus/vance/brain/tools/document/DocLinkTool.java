@@ -72,7 +72,7 @@ public class DocLinkTool implements Tool {
                 "id",
                 Map.of(
                         "type", "string",
-                        "description", "Alternative: Mongo id of the document. Use one of path/id."));
+                        "description", "Alternative: id of the document. Use one of path/id."));
         p.put(
                 "projectId",
                 Map.of(

@@ -237,6 +237,22 @@ class FrankieEngineSkeletonTest {
         verify(ctx).emitReply(eq("Done. Renamed two methods."), any(), any());
     }
 
+    // ─── Active message queue ───────────────────────────────────────────
+
+    @Test
+    void queuedInput_isReadBeforeTheModelCall_notAtTurnEnd() {
+        when(ctx.drainPending()).thenReturn(List.of(userInput("fix the bug")), List.of(userInput("and the tests")));
+        when(ctx.hasPending()).thenReturn(true, false);
+        chatModel.script(AiMessage.from("Both done."));
+
+        engine.runTurn(process, ctx);
+
+        assertThat(chatModel.callCount()).isEqualTo(1);
+        // Both inputs and the reply are persisted within the one turn.
+        verify(chatMessageService, org.mockito.Mockito.times(3)).append(any());
+        verify(ctx, org.mockito.Mockito.times(2)).drainPending();
+    }
+
     // ─── Empty wake-up: one lane-turn per inbox append, one drain ───────
 
     @Test

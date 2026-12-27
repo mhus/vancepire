@@ -32,7 +32,7 @@ Counterparts in the manual library:
 | Param | Type | Required | Notes |
 |---|---|---|---|
 | `path` | string | one of | Document path inside the project |
-| `id` | string | one of | Mongo id of the document |
+| `id` | string | one of | Id of the document |
 | `projectId` | string | no | Project name; defaults to active project |
 | `pages` | string | no | 1-based page range. Examples: `"3"`, `"1-5"`, `"7-"`, `"-4"`. Default: whole PDF. End beyond doc length is silently clamped |
 

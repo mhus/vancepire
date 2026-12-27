@@ -16,6 +16,8 @@ import de.mhus.vance.brain.thinkengine.TurnContextHandlerRegistry;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
 import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.UserMessage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,14 +27,11 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Mid-turn pickup of queued messages at the action-loop boundary
- * ("active message queue", {@code planning/archive/active-message-queue.md} §4 P1).
+ * Take-up of queued input inside a running turn ("active message queue").
  *
- * <p>The contract under test: when the engine opted in and a message is
- * queued while the turn is already running, the loop yields at the next
- * boundary — after at least one full LLM round, never before one, never
- * mid tool-chain — and carries the in-turn narration out so the next turn
- * keeps the record of what happened.
+ * <p>The contract under test: what arrives while the turn is running joins the
+ * conversation before the next LLM call. The turn is not cut short — only Stop
+ * and Pause do that — and engines that did not opt in leave the queue alone.
  */
 class StructuredActionEnginePendingPickupTest {
 
@@ -53,99 +52,143 @@ class StructuredActionEnginePendingPickupTest {
     }
 
     @Test
-    void queuedInputMidTurn_yieldsAtTheNextLoopBoundary() {
+    void queuedInputMidTurn_joinsTheRunningTurn() {
         ScriptedEngine pickup = new PickupEngine();
-        pickup.replyText = "refactored the parser";
-        when(ctx.hasPending()).thenReturn(true);
+        when(ctx.hasPending()).thenReturn(false, true, false);
+        List<ChatMessage> conversation = conversation();
 
-        StructuredActionEngine.ActionLoopResult result = runOn(pickup, 4);
+        runOn(pickup, conversation, 3, () -> takenUp(UserMessage.from("and also the tests")));
 
-        assertThat(result.isPendingInput()).isTrue();
         assertThat(pickup.llmRounds)
-                .as("the running round finishes, the yield happens at the next boundary")
-                .isEqualTo(1);
-        assertThat(result.fallbackText())
-                .as("the in-turn narration rides out as the next turn's record")
-                .isEqualTo("refactored the parser");
-    }
-
-    @Test
-    void firstIteration_neverYields() {
-        ScriptedEngine pickup = new PickupEngine();
-        when(ctx.hasPending()).thenReturn(true);
-
-        StructuredActionEngine.ActionLoopResult result = runOn(pickup, 1);
-
-        assertThat(result.isPendingInput())
-                .as("a turn handed its input directly must get a full round first")
-                .isFalse();
-        assertThat(pickup.llmRounds).isEqualTo(1);
-    }
-
-    @Test
-    void pickupDisabled_runsTheTurnUnaffected() {
-        ScriptedEngine disabled = new ScriptedEngine() {
-            @Override
-            protected boolean pickupPendingMidLoop(ThinkProcessDocument process) {
-                return false;
-            }
-        };
-        when(ctx.hasPending()).thenReturn(true);
-
-        StructuredActionEngine.ActionLoopResult result = runOn(disabled, 3);
-
-        assertThat(result.isPendingInput()).isFalse();
-        assertThat(disabled.llmRounds)
-                .as("deterministic runners keep turn-atomic processing")
+                .as("queued input does not end the turn — the budget runs on")
                 .isEqualTo(3);
+        assertThat(conversation)
+                .filteredOn(m -> m instanceof UserMessage u && u.singleText().equals("and also the tests"))
+                .hasSize(1);
     }
 
     @Test
-    void noQueuedInput_runsTheTurnUnaffected() {
+    void queuedInput_isSeenByTheVeryNextLlmCall() {
         ScriptedEngine pickup = new PickupEngine();
-        when(ctx.hasPending()).thenReturn(false);
+        when(ctx.hasPending()).thenReturn(false, true, false);
 
-        StructuredActionEngine.ActionLoopResult result = runOn(pickup, 3);
+        runOn(pickup, conversation(), 2, () -> takenUp(UserMessage.from("<process-event/>")));
 
-        assertThat(result.isPendingInput()).isFalse();
-        assertThat(pickup.llmRounds).isEqualTo(3);
+        assertThat(pickup.lastRequest)
+                .anyMatch(m -> m instanceof UserMessage u && u.singleText().equals("<process-event/>"));
     }
 
     @Test
-    void baseEngine_doesNotPickUpByDefault() {
-        // The capability is opt-in: engines that never override the hook
-        // (hactar, wowbagger, vogon, workers) must keep their behaviour.
+    void pickupDisabled_leavesTheQueueAlone() {
         when(ctx.hasPending()).thenReturn(true);
+        List<String> taken = new ArrayList<>();
 
-        StructuredActionEngine.ActionLoopResult result = runOn(engine, 3);
+        runOn(engine, conversation(), 3, () -> {
+            taken.add("drained");
+            return takenUp();
+        });
 
-        assertThat(result.isPendingInput()).isFalse();
+        assertThat(taken)
+                .as("deterministic runners and workers keep turn-atomic processing")
+                .isEmpty();
         assertThat(engine.llmRounds).isEqualTo(3);
     }
 
     @Test
-    void pendingInputResult_isNeitherActionNorFallback() {
-        StructuredActionEngine.ActionLoopResult result =
-                StructuredActionEngine.ActionLoopResult.pendingInput("notes", 2);
-        assertThat(result.isAction()).isFalse();
-        assertThat(result.isFallback())
-                .as("consumers branch on isPendingInput(); a fallback verdict would trigger the judge")
-                .isFalse();
-        assertThat(result.isInterrupted()).isFalse();
-        assertThat(result.toolInvocations()).isEqualTo(2);
+    void noQueuedInput_drainsNothing() {
+        ScriptedEngine pickup = new PickupEngine();
+        when(ctx.hasPending()).thenReturn(false);
+        List<String> taken = new ArrayList<>();
+
+        runOn(pickup, conversation(), 3, () -> {
+            taken.add("drained");
+            return takenUp();
+        });
+
+        assertThat(taken).isEmpty();
+        assertThat(pickup.llmRounds).isEqualTo(3);
     }
 
-    private StructuredActionEngine.ActionLoopResult runOn(ScriptedEngine target, int maxIters) {
+    @Test
+    void wallclockExceeded_leavesTheQueueForTheNextTurn() {
+        ScriptedEngine pickup = new PickupEngine();
+        when(ctx.hasPending()).thenReturn(true);
+        List<String> taken = new ArrayList<>();
+
+        pickup.runStructuredActionLoop(
+                mock(AiChat.class),
+                tools -> List.of(),
+                conversation(),
+                ctx,
+                process,
+                3,
+                "default:fast",
+                /*maxCorrections*/ 2,
+                System.currentTimeMillis() - 1,
+                Set.of(),
+                null,
+                () -> {
+                    taken.add("drained");
+                    return takenUp();
+                });
+
+        assertThat(taken)
+                .as("no LLM call follows — draining would swallow the message")
+                .isEmpty();
+        assertThat(pickup.llmRounds).isZero();
+    }
+
+    @Test
+    void userMessage_restartsTheIterationCount() {
+        ScriptedEngine pickup = new PickupEngine();
+        when(ctx.hasPending()).thenReturn(false, false, true, false);
+
+        pickup.runStructuredActionLoop(
+                mock(AiChat.class),
+                tools -> List.of(),
+                conversation(),
+                ctx,
+                process,
+                3,
+                "default:fast",
+                // Enough that prose replies do not end the loop before its budget does.
+                /*maxCorrections*/ 10,
+                System.currentTimeMillis() + 60_000L,
+                Set.of(),
+                null,
+                () -> new StructuredActionEngine.TakenUp(List.of(UserMessage.from("one more thing")), 3));
+
+        assertThat(pickup.llmRounds)
+                .as("two rounds spent, then a fresh budget of three")
+                .isEqualTo(5);
+    }
+
+    private static StructuredActionEngine.TakenUp takenUp(ChatMessage... messages) {
+        return new StructuredActionEngine.TakenUp(List.of(messages), 0);
+    }
+
+    private static List<ChatMessage> conversation() {
+        return new ArrayList<>(List.of(UserMessage.from("hello")));
+    }
+
+    private StructuredActionEngine.ActionLoopResult runOn(
+            ScriptedEngine target,
+            List<ChatMessage> messages,
+            int maxIters,
+            StructuredActionEngine.MidTurnInbox midTurnInbox) {
         return target.runStructuredActionLoop(
                 mock(AiChat.class),
                 tools -> List.of(),
-                new ArrayList<>(List.of(dev.langchain4j.data.message.UserMessage.from("hello"))),
+                messages,
                 ctx,
                 process,
                 maxIters,
                 "default:fast",
                 /*maxCorrections*/ 2,
-                System.currentTimeMillis() + 60_000L);
+                System.currentTimeMillis() + 60_000L,
+                Set.of(),
+                null,
+                midTurnInbox);
     }
 
     /**
@@ -156,7 +199,8 @@ class StructuredActionEnginePendingPickupTest {
     private static class ScriptedEngine extends StructuredActionEngine {
 
         private int llmRounds = 0;
-        private String replyText = "working on it";
+        private List<ChatMessage> lastRequest = List.of();
+        private final String replyText = "working on it";
 
         ScriptedEngine() {
             super(
@@ -179,6 +223,7 @@ class StructuredActionEnginePendingPickupTest {
                 ThinkProcessDocument process,
                 String modelAlias) {
             llmRounds++;
+            lastRequest = List.copyOf(request.messages());
             return AiMessage.from(replyText);
         }
 

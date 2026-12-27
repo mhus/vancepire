@@ -63,7 +63,7 @@ public class DocReadTool implements Tool {
                                             "type",
                                             "string",
                                             "description",
-                                            "Alternative: Mongo id of the " + "document. Use one of path/id."),
+                                            "Alternative: id of the " + "document. Use one of path/id."),
                             "maxChars",
                                     Map.of(
                                             "type",

@@ -78,7 +78,7 @@ public class ReportFromMarkdownTool implements Tool {
                                             "type",
                                             "string",
                                             "description",
-                                            "Path (or Mongo id) of an "
+                                            "Path (or id) of an "
                                                     + "existing markdown document to "
                                                     + "render. Provide this OR markdown."),
                             "projectId",

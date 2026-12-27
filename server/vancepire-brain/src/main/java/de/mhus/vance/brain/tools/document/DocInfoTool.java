@@ -67,7 +67,7 @@ public class DocInfoTool implements Tool {
                                             "type",
                                             "string",
                                             "description",
-                                            "Alternative: Mongo id of the " + "document. Use one of path/id."),
+                                            "Alternative: id of the " + "document. Use one of path/id."),
                             "stats",
                                     Map.of(
                                             "type",

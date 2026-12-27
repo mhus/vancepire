@@ -6,8 +6,13 @@ import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.TextContent;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.data.message.UserMessage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Static helpers shared by every engine that wires
@@ -44,12 +49,13 @@ public final class ActionLoopJudgeHelpers {
      */
     public static final int JUDGE_EXTENSION_ITERS = 10;
 
-    /**
-     * Cap on the number of tool-call entries shipped to the judge —
-     * older calls drop off the front of the list. Keeps the judge
-     * prompt cheap even when the action-loop ran for many iterations.
-     */
-    public static final int JUDGE_TOOLS_USED_MAX = 30;
+    private static final int JUDGE_EARLIER_ASKS = 3;
+    private static final int JUDGE_BEFORE_MAX_CHARS = 8_000;
+    private static final int JUDGE_NEW_MAX_CHARS = 16_000;
+    private static final int JUDGE_USER_MAX_CHARS = 2_000;
+    private static final int JUDGE_TEXT_MAX_CHARS = 1_000;
+    private static final int JUDGE_ARGS_MAX_CHARS = 200;
+    private static final int JUDGE_RESULT_MAX_CHARS = 600;
 
     private ActionLoopJudgeHelpers() {}
 
@@ -93,28 +99,98 @@ public final class ActionLoopJudgeHelpers {
     }
 
     /**
-     * Walk the per-turn message list and pull out the names (and a
-     * short arg preview) of every tool the LLM called this turn — the
-     * judge uses this list to spot "called the same fetch three times"
-     * style loops. Limited to {@link #JUDGE_TOOLS_USED_MAX} entries to
-     * keep the prompt cheap; older calls drop off the front.
+     * What the judge reads. Earlier turns only contribute the last few user messages; the
+     * running turn is rendered with calls and (shortened) results. From the second check on,
+     * {@code previousVerdict} is placed at {@code checkedUpTo}, so the judge decides on what
+     * happened since then instead of on the same history again.
+     *
+     * @param turnStart   index of the message that opened this turn
+     * @param checkedUpTo number of messages the previous check had seen; {@code 0} on the first
      */
-    public static List<String> extractToolCallNames(List<ChatMessage> messages) {
-        List<String> out = new ArrayList<>();
-        for (ChatMessage m : messages) {
-            if (m instanceof AiMessage am && am.hasToolExecutionRequests()) {
-                for (ToolExecutionRequest call : am.toolExecutionRequests()) {
-                    String args = call.arguments();
-                    if (args != null && args.length() > 80) {
-                        args = args.substring(0, 80) + "…";
-                    }
-                    out.add(call.name() + "(" + (args == null ? "" : args) + ")");
-                }
+    public static String transcript(
+            List<ChatMessage> messages, int turnStart, int checkedUpTo, @Nullable String previousVerdict) {
+        List<String> earlier = new ArrayList<>();
+        for (int i = 0; i < turnStart; i++) {
+            if (messages.get(i) instanceof UserMessage user) {
+                earlier.add("USER: " + clip(textOf(user), JUDGE_TEXT_MAX_CHARS));
             }
         }
-        if (out.size() > JUDGE_TOOLS_USED_MAX) {
-            out.subList(0, out.size() - JUDGE_TOOLS_USED_MAX).clear();
+        if (earlier.size() > JUDGE_EARLIER_ASKS) {
+            earlier.subList(0, earlier.size() - JUDGE_EARLIER_ASKS).clear();
         }
-        return out;
+        List<String> before = new ArrayList<>();
+        List<String> since = new ArrayList<>();
+        for (int i = Math.max(0, turnStart); i < messages.size(); i++) {
+            String entry = entryOf(messages.get(i));
+            if (entry != null) (i < checkedUpTo ? before : since).add(entry);
+        }
+        StringBuilder out = new StringBuilder();
+        if (!earlier.isEmpty()) {
+            out.append("--- earlier requests (background) ---\n");
+            earlier.forEach(e -> out.append(e).append('\n'));
+        }
+        out.append("--- this turn ---\n");
+        if (checkedUpTo > 0) {
+            appendNewest(out, before, JUDGE_BEFORE_MAX_CHARS);
+            out.append("--- your last check: extend (")
+                    .append(previousVerdict == null ? "" : previousVerdict)
+                    .append("). New since then ---\n");
+        }
+        appendNewest(out, since, JUDGE_NEW_MAX_CHARS);
+        return out.toString().strip();
+    }
+
+    /** The newest entries up to {@code maxChars}; user messages are always kept. */
+    private static void appendNewest(StringBuilder out, List<String> entries, int maxChars) {
+        boolean[] keep = new boolean[entries.size()];
+        int used = 0;
+        boolean full = false;
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            full |= used + entries.get(i).length() > maxChars;
+            keep[i] = !full || entries.get(i).startsWith("USER: ");
+            if (keep[i]) used += entries.get(i).length();
+        }
+        boolean omitted = false;
+        for (int i = 0; i < entries.size(); i++) {
+            if (!keep[i]) {
+                omitted = true;
+                continue;
+            }
+            if (omitted) out.append("[… older entries omitted …]\n");
+            omitted = false;
+            out.append(entries.get(i)).append('\n');
+        }
+    }
+
+    private static @Nullable String entryOf(ChatMessage message) {
+        if (message instanceof UserMessage user) {
+            return "USER: " + clip(textOf(user), JUDGE_USER_MAX_CHARS);
+        }
+        if (message instanceof ToolExecutionResultMessage result) {
+            return "RESULT " + result.toolName() + ": " + clip(result.text(), JUDGE_RESULT_MAX_CHARS);
+        }
+        if (!(message instanceof AiMessage ai)) return null;
+        List<String> lines = new ArrayList<>();
+        if (ai.text() != null && !ai.text().isBlank()) {
+            lines.add("ASSISTANT: " + clip(ai.text(), JUDGE_TEXT_MAX_CHARS));
+        }
+        if (ai.hasToolExecutionRequests()) {
+            for (ToolExecutionRequest call : ai.toolExecutionRequests()) {
+                lines.add("CALL " + call.name() + "(" + clip(call.arguments(), JUDGE_ARGS_MAX_CHARS) + ")");
+            }
+        }
+        return lines.isEmpty() ? null : String.join("\n", lines);
+    }
+
+    private static String textOf(UserMessage user) {
+        return user.contents().stream()
+                .filter(TextContent.class::isInstance)
+                .map(content -> ((TextContent) content).text())
+                .collect(Collectors.joining("\n"));
+    }
+
+    private static String clip(@Nullable String text, int max) {
+        if (text == null) return "";
+        return text.length() <= max ? text : text.substring(0, max) + "…";
     }
 }

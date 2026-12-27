@@ -61,7 +61,7 @@ public class PdfMetadataTool implements Tool {
                                             "type",
                                             "string",
                                             "description",
-                                            "Alternative: Mongo id. " + "Use one of path/id.")),
+                                            "Alternative: document id. " + "Use one of path/id.")),
             "required", List.of());
 
     private final EddieContext eddieContext;

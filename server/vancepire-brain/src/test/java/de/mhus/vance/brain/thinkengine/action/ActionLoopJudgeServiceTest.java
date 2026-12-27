@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 import de.mhus.vance.brain.ai.light.LightLlmException;
 import de.mhus.vance.brain.ai.light.LightLlmService;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -116,6 +115,6 @@ class ActionLoopJudgeServiceTest {
                 .sessionId("sess_xyz")
                 .build();
         return new ActionLoopJudgeService.JudgeRequest(
-                process, "Wie macht pi das?", gathered, List.of("research_search(query=pi)", "web_fetch(url=...)"), 12);
+                process, "Wie macht pi das?", gathered, "CALL research_search(query=pi)\nCALL web_fetch(url=...)", 12);
     }
 }

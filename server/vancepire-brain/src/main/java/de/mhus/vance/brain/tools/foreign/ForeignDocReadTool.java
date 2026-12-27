@@ -45,7 +45,7 @@ public class ForeignDocReadTool implements Tool {
                                             "type",
                                             "string",
                                             "description",
-                                            "Alternative: Mongo id of the document (must belong to "
+                                            "Alternative: id of the document (must belong to "
                                                     + "the named project). Use one of path/id.")),
             "required", List.of("projectId"));
 

@@ -44,6 +44,9 @@ class StructuredActionEngineJudgeExtensionTest {
 
     private static final Set<String> SKILL_TOOLS = Set.of("skill_tool_a", "skill_tool_b");
 
+    private static final StructuredActionEngine.MidTurnInbox MID_TURN_INBOX =
+            () -> new StructuredActionEngine.TakenUp(List.of(), 0);
+
     private ActionLoopJudgeService judgeService;
     private RecordingEngine engine;
     private ThinkProcessDocument process;
@@ -76,7 +79,8 @@ class StructuredActionEngineJudgeExtensionTest {
                 2,
                 List.<SteerMessage>of(),
                 SKILL_TOOLS,
-                attachments);
+                attachments,
+                MID_TURN_INBOX);
         return new ActionLoopResultHolder(result, attachments);
     }
 
@@ -106,6 +110,16 @@ class StructuredActionEngineJudgeExtensionTest {
         assertThat(engine.calls.get(1).attachmentContext())
                 .as("without it a tool-produced image never reaches the model")
                 .isSameAs(run.attachments());
+    }
+
+    @Test
+    void extensionRound_keepsTakingUpQueuedInput() {
+        when(judgeService.judge(any())).thenReturn(ActionLoopJudgeService.Judgment.extend("still working"));
+        engine.scriptRounds(2);
+
+        run();
+
+        assertThat(engine.calls.get(1).midTurnInbox()).isSameAs(MID_TURN_INBOX);
     }
 
     @Test
@@ -156,7 +170,8 @@ class StructuredActionEngineJudgeExtensionTest {
             int maxIters,
             long deadlineMs,
             Set<String> extraTools,
-            AttachedUserMessageComposer.@Nullable Context attachmentContext) {}
+            AttachedUserMessageComposer.@Nullable Context attachmentContext,
+            StructuredActionEngine.@Nullable MidTurnInbox midTurnInbox) {}
 
     /**
      * Records the arguments of every loop round and returns a
@@ -188,8 +203,9 @@ class StructuredActionEngineJudgeExtensionTest {
                 int maxCorrections,
                 long deadlineMs,
                 Set<String> extraTools,
-                AttachedUserMessageComposer.@Nullable Context attachmentContext) {
-            calls.add(new LoopCall(maxIters, deadlineMs, extraTools, attachmentContext));
+                AttachedUserMessageComposer.@Nullable Context attachmentContext,
+                StructuredActionEngine.@Nullable MidTurnInbox midTurnInbox) {
+            calls.add(new LoopCall(maxIters, deadlineMs, extraTools, attachmentContext, midTurnInbox));
             if (calls.size() >= roundsBeforeTerminal) {
                 return ActionLoopResult.fallback("gathered", "done-here", null, 3);
             }

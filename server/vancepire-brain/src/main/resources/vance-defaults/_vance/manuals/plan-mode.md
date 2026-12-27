@@ -133,7 +133,7 @@ If the user accepts (APPROVAL with `approved=true`), the
 plan-range (everything from `MODE:plan` to "now") is folded into a
 single `ARCHIVED_CHAT` memory entry and a one-message SYSTEM
 summary is inserted at the end of the range. The original turns
-stay in Mongo (audit-readable via `history` + `history_search`),
+stay stored (audit-readable via `history` + `history_search`),
 but they drop out of the LLM's active-history replay — the next
 turn sees the pre-plan Topic-A chitchat, the SYSTEM summary, and
 the user's follow-up. The sub-topic stops crowding the prompt.

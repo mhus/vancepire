@@ -5,7 +5,6 @@ import de.mhus.vance.brain.ai.light.LightLlmRequest;
 import de.mhus.vance.brain.ai.light.LightLlmService;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -56,7 +55,7 @@ public class ActionLoopJudgeService {
         Map<String, Object> vars = new LinkedHashMap<>();
         vars.put("userGoal", req.userGoal() == null ? "" : req.userGoal());
         vars.put("gatheredText", req.gatheredText() == null ? "" : req.gatheredText());
-        vars.put("toolsUsed", formatToolsUsed(req.toolsUsed()));
+        vars.put("transcript", req.transcript());
         vars.put("iterations", req.iterations());
 
         ThinkProcessDocument process = req.process();
@@ -126,24 +125,13 @@ public class ActionLoopJudgeService {
                 + "specifically or let's try a different approach.";
     }
 
-    private static String formatToolsUsed(@Nullable List<String> toolsUsed) {
-        if (toolsUsed == null || toolsUsed.isEmpty()) {
-            return "(none recorded)";
-        }
-        return String.join("\n", toolsUsed);
-    }
-
     private static @Nullable String stringOrNull(@Nullable Object v) {
         return v instanceof String s && !s.isBlank() ? s : null;
     }
 
     /** Input bundle for {@link #judge(JudgeRequest)}. */
     public record JudgeRequest(
-            ThinkProcessDocument process,
-            String userGoal,
-            String gatheredText,
-            List<String> toolsUsed,
-            int iterations) {}
+            ThinkProcessDocument process, String userGoal, String gatheredText, String transcript, int iterations) {}
 
     /**
      * Decision the engine acts on. {@link #extend()} returns

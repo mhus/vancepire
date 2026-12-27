@@ -22,6 +22,7 @@ import de.mhus.vance.brain.skill.SkillResolver;
 import de.mhus.vance.brain.skill.SkillScopeContext;
 import de.mhus.vance.brain.skill.SkillTurnSupport;
 import de.mhus.vance.brain.skill.UnknownSkillException;
+import de.mhus.vance.brain.thinkengine.MidTurnPickup;
 import de.mhus.vance.brain.thinkengine.SteerMessage;
 import de.mhus.vance.brain.thinkengine.SystemPrompts;
 import de.mhus.vance.brain.thinkengine.ThinkEngine;
@@ -341,6 +342,8 @@ public class Ford implements ThinkEngine {
         // interrupt status as-is (or parks PAUSED for the halt-flag path).
         boolean interrupted = false;
         boolean interruptForcePause = false;
+        // Everything this turn works on — grows by what is taken up mid-turn.
+        List<SteerMessage> turnInbox = new ArrayList<>(inbox);
         try {
             ChatMessageService chatLog = ctx.chatMessageService();
             // Persist UserChatInput entries to chat history so future
@@ -423,8 +426,17 @@ public class Ford implements ThinkEngine {
                 log.info("Ford.turn id='{}' validation=on limits={}", process.getId(), limits);
             }
             String modelAlias = config.providerInstance() + ":" + config.modelName();
-            TurnOutcome outcome =
-                    runToolLoop(aiChat, toolSpecs, tools, messages, ctx, process, limits, validation, modelAlias);
+            TurnOutcome outcome = runToolLoop(
+                    aiChat,
+                    toolSpecs,
+                    tools,
+                    messages,
+                    ctx,
+                    process,
+                    limits,
+                    validation,
+                    modelAlias,
+                    () -> takeUpPending(process, ctx, turnInbox, modelInfo, effectiveSize));
             if (outcome.interrupted()) {
                 // ESC / /pause bailed the loop: surface no answer, drop
                 // buffered history tags, let the finally park the status.
@@ -481,7 +493,7 @@ public class Ford implements ThinkEngine {
             // ASSISTANT message — an IDLE exit has no ProcessEvent
             // (mapStatus(IDLE) → null), so this is the only signal.
             if (finalText != null && !finalText.isBlank()) {
-                Instant inResponseToAt = lastUserInputAt(inbox);
+                Instant inResponseToAt = lastUserInputAt(turnInbox);
                 ctx.emitReply(finalText, inResponseToAt, null);
             }
 
@@ -632,6 +644,66 @@ public class Ford implements ThinkEngine {
     }
 
     /**
+     * Takes up what arrived while this turn runs: user input goes to the chat
+     * log and the conversation, everything else is rendered like at turn start.
+     */
+    private List<ChatMessage> takeUpPending(
+            ThinkProcessDocument process,
+            ThinkEngineContext ctx,
+            List<SteerMessage> turnInbox,
+            ModelInfo modelInfo,
+            ModelSize modelSize) {
+        List<SteerMessage> fresh = ctx.drainPending();
+        if (fresh.isEmpty()) {
+            return List.of();
+        }
+        turnInbox.addAll(fresh);
+        java.util.Set<String> activeBefore = skillTurnSupport.resolveActive(process).stream()
+                .map(ResolvedSkill::name)
+                .collect(java.util.stream.Collectors.toSet());
+        guardService.guardsOnTurnStart(process, fresh);
+        List<ChatMessage> arrived = new ArrayList<>();
+        StringBuilder userText = new StringBuilder();
+        for (SteerMessage m : fresh) {
+            if (m instanceof SteerMessage.UserChatInput uci) {
+                if (uci.content() == null || uci.content().isBlank()) continue;
+                arrived.add(toLangchain(ctx.chatMessageService()
+                        .append(ChatMessageDocument.builder()
+                                .tenantId(process.getTenantId())
+                                .sessionId(process.getSessionId())
+                                .thinkProcessId(process.getId())
+                                .role(ChatRole.USER)
+                                .content(uci.content())
+                                .build())));
+                userText.append(uci.content()).append('\n');
+            } else {
+                String wrapped = renderForLlm(m);
+                if (wrapped != null) arrived.add(UserMessage.from(wrapped));
+            }
+        }
+        if (!userText.isEmpty()) {
+            skillTriggerMatcher.detectAndActivate(process, userText.toString().strip());
+        }
+        List<ResolvedSkill> added = skillTurnSupport.resolveActive(process).stream()
+                .filter(skill -> !activeBefore.contains(skill.name()))
+                .toList();
+        if (!added.isEmpty()) {
+            String section = skillTurnSupport.composeSection(
+                    process,
+                    added,
+                    de.mhus.vance.brain.prompt.PromptContextBuilder.forProcess(process, modelInfo)
+                            .tier(modelSize)
+                            .engine(NAME)
+                            .build());
+            if (section != null && !section.isBlank()) {
+                arrived.add(SystemMessage.from(section));
+            }
+        }
+        log.info("Ford id='{}' took up queued input ({} item(s))", process.getId(), fresh.size());
+        return arrived;
+    }
+
+    /**
      * Tool-call loop in streaming mode. Each iteration drives the
      * {@link AiChat#streamingChatModel()} and funnels text partials
      * through a {@link ChunkBatcher} into the event publisher.
@@ -660,7 +732,8 @@ public class Ford implements ThinkEngine {
             ThinkProcessDocument process,
             LoopLimits limits,
             boolean validation,
-            String modelAlias) {
+            String modelAlias,
+            java.util.function.Supplier<List<ChatMessage>> midTurnInbox) {
         // Mutable within the turn: a skill activated mid-turn widens them.
         List<ToolSpecification> toolSpecs = initialToolSpecs;
         ContextToolsApi tools = initialTools;
@@ -695,6 +768,18 @@ public class Ford implements ThinkEngine {
             SafetyStop beforeRound = net.beforeRound(iter, bestFreeText);
             if (beforeRound != null) {
                 return TurnOutcome.safetyStop(beforeRound);
+            }
+
+            // Active message queue: read before every model call, behind the
+            // stop checks so nothing is drained that no call would answer.
+            if (MidTurnPickup.enabled(process) && ctx.hasPending()) {
+                messages.addAll(midTurnInbox.get());
+                // A taken-up message may have activated a skill with tools.
+                ThinkProcessDocument fresh =
+                        thinkProcessService.findById(process.getId()).orElse(process);
+                tools = ctx.tools()
+                        .withAdditional(skillTurnSupport.turnTools(fresh, skillTurnSupport.resolveActive(fresh)));
+                toolSpecs = tools.primaryAsLc4j();
             }
 
             ChatRequest.Builder req = ChatRequest.builder().messages(turnContextHandlers.apply(messages, ctx, process));

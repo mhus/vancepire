@@ -40,7 +40,7 @@ in the worker's tool-call results, not in its final message).
 ```text
 process_history_text(
   name?: string                     # process name within current session
-  id?: string                       # OR Mongo id of the process
+  id?: string                       # OR id of the process
   roles?: ["USER","ASSISTANT","SYSTEM"]   # default: USER + ASSISTANT
   since?: ISO-8601 timestamp        # only messages at-or-after this point
   includeArchived?: bool = false    # also surface ARCHIVED_CHAT memories

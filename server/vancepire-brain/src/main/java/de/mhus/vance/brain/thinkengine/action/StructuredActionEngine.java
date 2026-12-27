@@ -20,8 +20,6 @@ import de.mhus.vance.brain.thinkengine.loop.ToolLoopSafetyNet;
 import de.mhus.vance.brain.tools.ContextToolsApi;
 import de.mhus.vance.brain.tools.Lc4jSchema;
 import de.mhus.vance.brain.tools.ToolErrorPayload;
-import de.mhus.vance.shared.chat.ChatMessageDocument;
-import de.mhus.vance.shared.chat.ChatMessageService;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessService;
 import de.mhus.vance.toolpack.ToolException;
@@ -503,6 +501,7 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                 maxCorrections,
                 deadlineMs,
                 Set.of(),
+                null,
                 null);
     }
 
@@ -526,7 +525,8 @@ public abstract class StructuredActionEngine implements ThinkEngine {
             int maxCorrections,
             long deadlineMs,
             Set<String> extraTools,
-            de.mhus.vance.brain.ai.attachment.AttachedUserMessageComposer.@Nullable Context attachmentContext) {
+            de.mhus.vance.brain.ai.attachment.AttachedUserMessageComposer.@Nullable Context attachmentContext,
+            @Nullable MidTurnInbox midTurnInbox) {
 
         // Fresh tools + spec list per loop. Refreshed after any
         // iteration that called read tools so tool_description
@@ -548,7 +548,8 @@ public abstract class StructuredActionEngine implements ThinkEngine {
         String unsentProse = "";
         java.util.Deque<String> recentReadBatches = new java.util.ArrayDeque<>();
 
-        for (int iter = 0; iter < maxIters; iter++) {
+        int budget = maxIters;
+        for (int iter = 0; iter < budget; iter++) {
             // Mid-loop interrupt — checked before the next LLM call so
             // ESC / /pause stops a running tool loop promptly instead of
             // grinding through another round. Mirrors FrankieEngine's
@@ -575,19 +576,6 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                 return ActionLoopResult.interrupted(true, toolInvocations);
             }
 
-            // Active message queue (planning/archive/active-message-queue.md §4 P1):
-            // a message arrived while this turn was already running. Take it
-            // up at the next loop boundary — never mid tool-chain — by ending
-            // this turn without a terminal action; the outer drain loop folds
-            // the message into the next turn. Opt-in per engine via
-            // pickupPendingMidLoop(). The iter > 0 gate guarantees a turn that
-            // was handed its input directly (engine.steer) always gets at
-            // least one full round before yielding.
-            if (iter > 0 && pickupPendingMidLoop(process) && ctx.hasPending()) {
-                log.info("{} id='{}' action-loop pending input — yielding at loop boundary", name(), process.getId());
-                return ActionLoopResult.pendingInput(bestFreeText, toolInvocations);
-            }
-
             // Wallclock safety net — the automatic backstop for a runaway
             // judge that keeps extending. Spans the whole turn (the same
             // deadlineMs rides every extension round). Surfaces the best
@@ -601,6 +589,35 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                         TURN_WALLCLOCK_MINUTES,
                         toolInvocations);
                 return ActionLoopResult.fallback(bestFreeText, "max-wallclock", null, toolInvocations);
+            }
+
+            // Active message queue: whatever arrived while this turn was
+            // running — a user message as much as a process event — joins
+            // the conversation before the next LLM call. The turn goes on;
+            // only Stop / Pause (above) ends it early, so nothing the model
+            // has read so far gets lost. The tool results of the previous
+            // round are already appended, so no tool chain is split. Placed
+            // behind the wallclock check: the queue is only drained when an
+            // LLM call follows, else the message would be consumed unanswered.
+            if (midTurnInbox != null && pickupPendingMidLoop(process) && ctx.hasPending()) {
+                TakenUp takenUp = midTurnInbox.takeUp();
+                List<ChatMessage> arrived = takenUp.messages();
+                messages.addAll(arrived);
+                // A new user message is new work: the count towards the judge
+                // starts over. The turn wallclock does not.
+                if (takenUp.iterationBudget() > 0) {
+                    budget = takenUp.iterationBudget();
+                    iter = 0;
+                }
+                // The take-up may have activated a skill that brings tools.
+                tools = toolsFor(ctx, extraTools);
+                allSpecs = new ArrayList<>(readToolSpecsFactory.apply(tools));
+                allSpecs.add(buildActionToolSpec());
+                log.info(
+                        "{} id='{}' action-loop took up queued input ({} message(s))",
+                        name(),
+                        process.getId(),
+                        arrived.size());
             }
 
             ChatRequest req = ChatRequest.builder()
@@ -960,6 +977,7 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                 maxCorrections,
                 inbox,
                 Set.of(),
+                null,
                 null);
     }
 
@@ -980,11 +998,16 @@ public abstract class StructuredActionEngine implements ThinkEngine {
             int maxCorrections,
             List<SteerMessage> inbox,
             Set<String> extraTools,
-            de.mhus.vance.brain.ai.attachment.AttachedUserMessageComposer.@Nullable Context attachmentContext) {
+            de.mhus.vance.brain.ai.attachment.AttachedUserMessageComposer.@Nullable Context attachmentContext,
+            @Nullable MidTurnInbox midTurnInbox) {
         // One deadline for the whole turn — initial budget plus every
         // judge extension share it, so the wallclock net actually bounds
         // the turn instead of resetting each extension round.
         long deadlineMs = System.currentTimeMillis() + TURN_WALLCLOCK_MINUTES * 60_000L;
+        // Where this turn begins, and what the judge has already seen.
+        int turnStart = Math.max(0, lastUserMessageIndex(messages));
+        int checkedUpTo = 0;
+        @Nullable String previousVerdict = null;
         ActionLoopResult loopResult = runStructuredActionLoop(
                 aiChat,
                 readToolSpecsFactory,
@@ -996,7 +1019,8 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                 maxCorrections,
                 deadlineMs,
                 extraTools,
-                attachmentContext);
+                attachmentContext,
+                midTurnInbox);
 
         // When the loop max-iters out (and isn't a plan-mode-yield case,
         // which the engine's own continuation handles), consult the judge
@@ -1038,10 +1062,12 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                     process,
                     ActionLoopJudgeHelpers.lastUserGoal(inbox, process),
                     loopResult.fallbackText() == null ? "" : loopResult.fallbackText(),
-                    ActionLoopJudgeHelpers.extractToolCallNames(messages),
+                    ActionLoopJudgeHelpers.transcript(messages, turnStart, checkedUpTo, previousVerdict),
                     loopResult.toolInvocations());
             ActionLoopJudgeService.Judgment j = actionLoopJudgeService.judge(req);
             if (j.extend()) {
+                checkedUpTo = messages.size();
+                previousVerdict = j.reason();
                 log.info(
                         "{} id='{}' judge extends action loop (+{} iters, reason='{}')",
                         name(),
@@ -1065,7 +1091,8 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                         maxCorrections,
                         deadlineMs,
                         extraTools,
-                        attachmentContext);
+                        attachmentContext,
+                        midTurnInbox);
                 continue;
             }
             log.info(
@@ -1079,6 +1106,13 @@ public abstract class StructuredActionEngine implements ThinkEngine {
             break;
         }
         return loopResult;
+    }
+
+    private static int lastUserMessageIndex(List<ChatMessage> messages) {
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if (messages.get(i) instanceof dev.langchain4j.data.message.UserMessage) return i;
+        }
+        return 0;
     }
 
     /**
@@ -1105,49 +1139,21 @@ public abstract class StructuredActionEngine implements ThinkEngine {
     }
 
     /**
-     * Persists the narration of a "pending input" yield and logs the yield —
-     * the shared half of the mid-turn-pickup exit in Arthur and Eddie. The
-     * narration is the LLM's in-turn work text (same reasoning as the
-     * max-iters yield: the chat log is the only cross-turn record of what
-     * happened) — without this block the text the user was reading vanishes
-     * between rounds. The history tags ride on the saved message or are
-     * dropped with the empty narration.
-     *
-     * <p>The caller ends the turn without a terminal action; the outer
-     * runTurn loop drains the queued message into the next turn. No
-     * completion guard here — a yield is not a natural completion, and a
-     * guard follow-up would race the queued message.
-     *
-     * @return {@code true} when a narration was saved (the caller maps it
-     *     onto its turn signal)
+     * Takes up what arrived while the turn was running: the engine drains its
+     * queue, books the items on the running turn (chat log, event references,
+     * guards) and returns them rendered for the conversation.
      */
-    protected final boolean yieldToPendingInput(
-            ThinkProcessDocument process, ThinkEngineContext ctx, @Nullable String narration, int toolInvocations) {
-        boolean narrated = narration != null && !narration.isBlank();
-        if (narrated) {
-            ChatMessageService chatLog = ctx.chatMessageService();
-            ChatMessageDocument saved = chatLog.append(ChatMessageDocument.builder()
-                    .tenantId(process.getTenantId())
-                    .sessionId(process.getSessionId())
-                    .thinkProcessId(process.getId())
-                    .role(ChatRole.ASSISTANT)
-                    .content(narration)
-                    .thinking(ctx.reasoning() == null ? null : ctx.reasoning().snapshot())
-                    .build());
-            if (saved != null && saved.getId() != null) {
-                ctx.historyTagSink().flushTo(saved.getId(), chatLog);
-            }
-        } else {
-            ctx.historyTagSink().discard();
-        }
-        log.info(
-                "{}.turn id='{}' yielding to queued input (toolInvocations={}, narration={} chars)",
-                name(),
-                process.getId(),
-                toolInvocations,
-                narrated ? narration.length() : 0);
-        return narrated;
+    @FunctionalInterface
+    protected interface MidTurnInbox {
+        TakenUp takeUp();
     }
+
+    /**
+     * What a take-up brought in. {@code iterationBudget} above zero restarts the
+     * loop's count with that budget (a user message arrived); {@code 0} leaves it
+     * running (events only — they must not let a loop postpone the judge forever).
+     */
+    public record TakenUp(List<ChatMessage> messages, int iterationBudget) {}
 
     /**
      * Result of the action loop. Either the LLM produced a valid
@@ -1168,8 +1174,6 @@ public abstract class StructuredActionEngine implements ThinkEngine {
         static final String REASON_INTERRUPTED = "interrupted";
         /** Loop bailed on an out-of-band halt flag (engine parks PAUSED). */
         static final String REASON_INTERRUPTED_HALT = "interrupted-halt";
-        /** Loop bailed to take up queued input at the loop boundary. */
-        static final String REASON_PENDING_INPUT = "pending-input";
 
         static ActionLoopResult action(EngineAction a, int toolInvocations) {
             return new ActionLoopResult(a, null, null, null, toolInvocations, null);
@@ -1190,16 +1194,6 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                     null, "", forcePause ? REASON_INTERRUPTED_HALT : REASON_INTERRUPTED, null, toolInvocations, null);
         }
 
-        /**
-         * The loop stopped because a message arrived mid-turn and the engine
-         * takes it up at the loop boundary. No terminal action, no synthesized
-         * answer — the outer drain loop handles the message in the next turn.
-         */
-        static ActionLoopResult pendingInput(String text, int toolInvocations) {
-            return new ActionLoopResult(
-                    null, text == null ? "" : text, REASON_PENDING_INPUT, null, toolInvocations, null);
-        }
-
         ActionLoopResult withDroppedProse(@Nullable String prose) {
             return new ActionLoopResult(action, fallbackText, fallbackReason, cause, toolInvocations, prose);
         }
@@ -1209,17 +1203,12 @@ public abstract class StructuredActionEngine implements ThinkEngine {
         }
 
         public boolean isFallback() {
-            return action == null && !isInterrupted() && !isPendingInput();
+            return action == null && !isInterrupted();
         }
 
         /** True when the loop bailed on a mid-loop interrupt. */
         public boolean isInterrupted() {
             return REASON_INTERRUPTED.equals(fallbackReason) || REASON_INTERRUPTED_HALT.equals(fallbackReason);
-        }
-
-        /** True when the loop yielded to take up queued input. */
-        public boolean isPendingInput() {
-            return REASON_PENDING_INPUT.equals(fallbackReason);
         }
 
         /**

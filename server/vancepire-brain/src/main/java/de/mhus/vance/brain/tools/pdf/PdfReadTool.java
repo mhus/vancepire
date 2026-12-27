@@ -71,7 +71,7 @@ public class PdfReadTool implements Tool {
                                             "type",
                                             "string",
                                             "description",
-                                            "Alternative: Mongo id of the " + "PDF document. Use one of path/id."),
+                                            "Alternative: id of the " + "PDF document. Use one of path/id."),
                             "pages",
                                     Map.of(
                                             "type",

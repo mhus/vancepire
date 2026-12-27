@@ -87,7 +87,7 @@ public class ProcessHistoryTextTool implements Tool {
                                     "type",
                                     "string",
                                     "description",
-                                    "Mongo id (`sourceProcessId`) — alternative to `name` when "
+                                    "Process id (`sourceProcessId`) — alternative to `name` when "
                                             + "the name is ambiguous across sessions."));
                     put(
                             "roles",

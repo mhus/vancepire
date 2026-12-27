@@ -409,7 +409,7 @@ public class KindToolSupport {
                 "id",
                         Map.of(
                                 "type", "string",
-                                "description", "Alternative: Mongo id of the document. Use one of path/id."));
+                                "description", "Alternative: id of the document. Use one of path/id."));
     }
 
     // ── If-Match (contentHash) guard ────────────────────────────────

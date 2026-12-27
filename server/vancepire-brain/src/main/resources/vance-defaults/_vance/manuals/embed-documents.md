@@ -138,7 +138,7 @@ Same tenant only:
 ```
 
 The authority part (`templates-shared`) is the project's `name`,
-not its Mongo id. Cross-tenant links are not supported by the
+not its internal id. Cross-tenant links are not supported by the
 URI schema — exports are the only path.
 
 ## Hard rules

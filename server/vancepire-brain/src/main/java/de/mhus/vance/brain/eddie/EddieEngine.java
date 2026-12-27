@@ -588,17 +588,12 @@ public class EddieEngine extends StructuredActionEngine {
     }
 
     /**
-     * Mid-turn pickup of queued messages (planning/archive/active-message-queue.md
-     * §4 P1) — enabled for user-facing top-level chat processes only. A
-     * sub-process worker's turn is awaited by its parent ({@code process_steer}
-     * blocks on the steer round-trip), so cutting it short would hand the
-     * parent a "steered" result for work that has not happened; workers keep
-     * turn-atomic processing. Recipe override: {@code params.midTurnPickup}
-     * (default on).
+     * Messages queued while a turn runs join it at the next loop head, see
+     * {@link de.mhus.vance.brain.thinkengine.MidTurnPickup}.
      */
     @Override
     protected boolean pickupPendingMidLoop(ThinkProcessDocument process) {
-        return process.getParentProcessId() == null && paramBool(process, "midTurnPickup", true);
+        return de.mhus.vance.brain.thinkengine.MidTurnPickup.enabled(process);
     }
 
     @Override
@@ -816,6 +811,178 @@ public class EddieEngine extends StructuredActionEngine {
     }
 
     /**
+     * Mid-turn take-up: what arrived while this turn was running joins it, in
+     * arrival order of the user messages, followed by the events.
+     */
+    private TakenUp takeUpPending(
+            ThinkProcessDocument process,
+            ThinkEngineContext ctx,
+            ModelInfo modelInfo,
+            ModelSize modelSize,
+            List<SteerMessage> turnInbox,
+            java.util.Set<String> turnTools,
+            int iterationBudget) {
+        List<SteerMessage> fresh = ctx.drainPending();
+        turnInbox.addAll(fresh);
+        registerTurnInput(process, fresh);
+        // Before the guards: a START guard may activate a skill as well.
+        java.util.Set<String> activeBefore = fresh.isEmpty()
+                ? java.util.Set.of()
+                : skillTurnSupport.resolveActive(process).stream()
+                        .map(de.mhus.vance.brain.skill.ResolvedSkill::name)
+                        .collect(java.util.stream.Collectors.toSet());
+        guardsOnTurnStart(process, fresh);
+        List<ChatMessage> arrived = new ArrayList<>();
+        StringBuilder userText = new StringBuilder();
+        boolean collabActive = false;
+        if (fresh.stream().anyMatch(SteerMessage.UserChatInput.class::isInstance)) {
+            // Also resolves the multi-user flag.
+            collabActive = clientTurnContextResolver.resolve(process, fresh).collabActive();
+        }
+        for (SteerMessage m : fresh) {
+            if (m instanceof SteerMessage.UserChatInput uci) {
+                arrived.add(toLangchain(appendUserInput(ctx.chatMessageService(), process, uci), collabActive));
+                if (uci.content() != null && !uci.content().isBlank()) {
+                    userText.append(uci.content()).append('\n');
+                }
+            }
+        }
+        if (userText.length() > 0) {
+            skillTriggerMatcher.detectAndActivate(process, userText.toString());
+        }
+        // A skill woken by a queued message applies to this turn: its body joins the
+        // conversation and its tools the turn's surface — the one-shot would
+        // otherwise be dropped unseen at turn end.
+        if (userText.length() > 0) {
+            List<de.mhus.vance.brain.skill.ResolvedSkill> active = skillTurnSupport.resolveActive(process);
+            List<de.mhus.vance.brain.skill.ResolvedSkill> added = active.stream()
+                    .filter(skill -> !activeBefore.contains(skill.name()))
+                    .toList();
+            if (!added.isEmpty()) {
+                turnTools.addAll(skillTurnSupport.turnTools(process, active));
+                String section = skillTurnSupport.composeSection(
+                        process,
+                        added,
+                        de.mhus.vance.brain.prompt.PromptContextBuilder.forProcess(process, modelInfo)
+                                .tier(modelSize)
+                                .engine(NAME)
+                                .build());
+                if (section != null && !section.isBlank()) {
+                    arrived.add(SystemMessage.from(section));
+                }
+            }
+        }
+        appendInboxItems(arrived, process, fresh);
+        return new TakenUp(arrived, userText.length() > 0 ? iterationBudget : 0);
+    }
+
+    /**
+     * Books one drain batch on the running turn: whether a user spoke, and the
+     * short tokens under which its events can be relayed. Additive — input
+     * taken up mid-turn joins what the turn already knows.
+     */
+    private void registerTurnInput(ThinkProcessDocument process, List<SteerMessage> inbox) {
+        // Same RELAY-attribution map as Arthur — see ArthurEngine.runTurnFor.
+        // Keys are short stable tokens (ev1, ev2, ...) so the LLM
+        // doesn't have to copy a 36-char UUID.
+        boolean hadUserInput = currentTurnHadUserInput.getOrDefault(process.getId(), false);
+        Map<String, SteerMessage.ProcessEvent> eventsByRef =
+                new LinkedHashMap<>(currentTurnEventsByRef.getOrDefault(process.getId(), Map.of()));
+        int eventCounter = eventsByRef.size();
+        for (SteerMessage m : inbox) {
+            if (m instanceof SteerMessage.UserChatInput uci
+                    && uci.content() != null
+                    && !uci.content().isBlank()) {
+                hadUserInput = true;
+            }
+            if (m instanceof SteerMessage.ProcessEvent pe
+                    && pe.eventId() != null
+                    && !pe.eventId().isBlank()) {
+                String token = "ev" + (++eventCounter);
+                eventsByRef.put(token, pe);
+            }
+            // REPLY-channel: synthesize a ProcessEvent for every
+            // Reply so handleRelay's eventRef machinery resolves it
+            // identically to a legacy BLOCKED ProcessEvent — see
+            // ArthurEngine for the same pattern and
+            // planning/archive/process-engine-reply-channel.md.
+            if (m instanceof SteerMessage.Reply r
+                    && r.content() != null
+                    && !r.content().isBlank()) {
+                String token = "ev" + (++eventCounter);
+                String wrapped = "Child reply from "
+                        + (r.sourceProcessName() == null ? r.sourceProcessId() : r.sourceProcessName())
+                        + "\n\nLast assistant reply from this child (verbatim):\n"
+                        + "--- BEGIN CHILD REPLY ---\n"
+                        + r.content()
+                        + "\n--- END CHILD REPLY ---";
+                SteerMessage.ProcessEvent synthetic = new SteerMessage.ProcessEvent(
+                        r.at(),
+                        r.idempotencyKey(),
+                        r.sourceProcessId(),
+                        de.mhus.vance.api.thinkprocess.ProcessEventType.BLOCKED,
+                        wrapped,
+                        r.payload(),
+                        de.mhus.vance.brain.thinkengine.ChildReply.eventId(r),
+                        r.inResponseToAt());
+                eventsByRef.put(token, synthetic);
+            }
+        }
+        currentTurnHadUserInput.put(process.getId(), hadUserInput);
+        currentTurnEventsByRef.put(process.getId(), eventsByRef);
+    }
+
+    /** Writes one user message into the chat log. */
+    private ChatMessageDocument appendUserInput(
+            ChatMessageService chatLog, ThinkProcessDocument process, SteerMessage.UserChatInput uci) {
+        return chatLog.append(ChatMessageDocument.builder()
+                .tenantId(process.getTenantId())
+                .sessionId(process.getSessionId())
+                .thinkProcessId(process.getId())
+                .role(ChatRole.USER)
+                .content(uci.content())
+                .senderUserId(uci.fromUser())
+                .senderDisplayName(uci.fromUserDisplayName())
+                .build());
+    }
+
+    /**
+     * Appends the non-user items of a drain batch (process events, replies,
+     * tool results, commands) as XML-wrapped user-role messages.
+     */
+    private void appendInboxItems(List<ChatMessage> messages, ThinkProcessDocument process, List<SteerMessage> inbox) {
+        // Short-token map for the renderer — only events present in
+        // THIS drain map (built in runTurnFor) get a multi-drain
+        // eventRef rendered.
+        Map<String, String> eventIdToToken =
+                invertToShortTokens(currentTurnEventsByRef.getOrDefault(process.getId(), Map.of()));
+        // REPLY-channel dedup (process-engine-reply-channel migration):
+        // when a worker emits an explicit Reply the legacy lifecycle
+        // listener still queues a ProcessEvent for the same content
+        // — skip the redundant ProcessEvent so the LLM sees the body
+        // once. Symmetric to ArthurEngine.
+        java.util.Set<String> sourcesWithReplyInDrain = new java.util.HashSet<>();
+        for (SteerMessage m : inbox) {
+            if (m instanceof SteerMessage.Reply r && r.sourceProcessId() != null) {
+                sourcesWithReplyInDrain.add(r.sourceProcessId());
+            }
+        }
+        for (SteerMessage m : inbox) {
+            if (m instanceof SteerMessage.ProcessEvent pe
+                    && sourcesWithReplyInDrain.contains(pe.sourceProcessId())
+                    && (pe.type() == de.mhus.vance.api.thinkprocess.ProcessEventType.BLOCKED
+                            || pe.type() == de.mhus.vance.api.thinkprocess.ProcessEventType.DONE
+                            || pe.type() == de.mhus.vance.api.thinkprocess.ProcessEventType.FAILED)) {
+                continue;
+            }
+            String wrapped = renderForLlm(m, eventIdToToken);
+            if (wrapped != null) {
+                messages.add(UserMessage.from(wrapped));
+            }
+        }
+    }
+
+    /**
      * Initial greeting plus, if there's recent peer activity, a
      * one-line recap.
      */
@@ -854,63 +1021,16 @@ public class EddieEngine extends StructuredActionEngine {
     private TurnSignal runTurnFor(ThinkProcessDocument process, ThinkEngineContext ctx, List<SteerMessage> inbox) {
 
         thinkProcessService.updateStatus(process.getId(), ThinkProcessStatus.RUNNING);
-        // Per-turn flag for handleAction: was this turn triggered by a
-        // fresh user message, or purely by an in-bound process-event /
-        // tool-result? Event-only turns must not emit spawn-actions
-        // (DELEGATE_PROJECT / STEER_PROJECT / ASK_USER) — the root cause
-        // of the recurring "Eddie keeps trying" cascade the user has
-        // observed across sessions.
-        boolean hadUserInput = false;
-        // Same RELAY-attribution map as Arthur — see ArthurEngine.runTurnFor.
-        // Keys are short stable tokens (ev1, ev2, ...) so the LLM
-        // doesn't have to copy a 36-char UUID.
-        Map<String, SteerMessage.ProcessEvent> eventsByRef = new LinkedHashMap<>();
-        int eventCounter = 0;
-        for (SteerMessage m : inbox) {
-            if (m instanceof SteerMessage.UserChatInput uci
-                    && uci.content() != null
-                    && !uci.content().isBlank()) {
-                hadUserInput = true;
-            }
-            if (m instanceof SteerMessage.ProcessEvent pe
-                    && pe.eventId() != null
-                    && !pe.eventId().isBlank()) {
-                String token = "ev" + (++eventCounter);
-                eventsByRef.put(token, pe);
-            }
-            // REPLY-channel: synthesize a ProcessEvent for every
-            // Reply so handleRelay's eventRef machinery resolves it
-            // identically to a legacy BLOCKED ProcessEvent — see
-            // ArthurEngine for the same pattern and
-            // planning/archive/process-engine-reply-channel.md.
-            if (m instanceof SteerMessage.Reply r
-                    && r.content() != null
-                    && !r.content().isBlank()) {
-                String token = "ev" + (++eventCounter);
-                String wrapped = "Child reply from "
-                        + (r.sourceProcessName() == null ? r.sourceProcessId() : r.sourceProcessName())
-                        + "\n\nLast assistant reply from this child (verbatim):\n"
-                        + "--- BEGIN CHILD REPLY ---\n"
-                        + r.content()
-                        + "\n--- END CHILD REPLY ---";
-                SteerMessage.ProcessEvent synthetic = new SteerMessage.ProcessEvent(
-                        r.at(),
-                        r.idempotencyKey(),
-                        r.sourceProcessId(),
-                        de.mhus.vance.api.thinkprocess.ProcessEventType.BLOCKED,
-                        wrapped,
-                        r.payload(),
-                        java.util.UUID.randomUUID().toString(),
-                        r.inResponseToAt());
-                eventsByRef.put(token, synthetic);
-            }
-        }
-        currentTurnHadUserInput.put(process.getId(), hadUserInput);
-        currentTurnEventsByRef.put(process.getId(), eventsByRef);
+        currentTurnHadUserInput.put(process.getId(), false);
+        currentTurnEventsByRef.put(process.getId(), new LinkedHashMap<>());
+        registerTurnInput(process, inbox);
         // Genuine user input restarts the guard budget and runs the START-point guards (see
         // StructuredActionEngine#guardsOnTurnStart) — the
         // guard's own follow-up injections don't.
         guardsOnTurnStart(process, inbox);
+        // The batch this turn answers, growing with whatever is taken up
+        // mid-turn — the reply correlates to the latest user message.
+        List<SteerMessage> turnInbox = new ArrayList<>(inbox);
         boolean awaitingUserInput = false;
         // Set when the action loop bailed on a mid-loop interrupt (ESC /
         // /pause): no fake reply, and the finally leaves the interrupt
@@ -930,15 +1050,7 @@ public class EddieEngine extends StructuredActionEngine {
                         if (userTextForTriggers.length() > 0) userTextForTriggers.append('\n');
                         userTextForTriggers.append(uci.content());
                     }
-                    chatLog.append(ChatMessageDocument.builder()
-                            .tenantId(process.getTenantId())
-                            .sessionId(process.getSessionId())
-                            .thinkProcessId(process.getId())
-                            .role(ChatRole.USER)
-                            .content(uci.content())
-                            .senderUserId(uci.fromUser())
-                            .senderDisplayName(uci.fromUserDisplayName())
-                            .build());
+                    appendUserInput(chatLog, process, uci);
                 }
             }
 
@@ -963,7 +1075,9 @@ public class EddieEngine extends StructuredActionEngine {
             // Active skills — body into the prompt, tools: entries onto
             // the loop's surface (add-only).
             List<de.mhus.vance.brain.skill.ResolvedSkill> activeSkills = skillTurnSupport.resolveActive(process);
-            java.util.Set<String> skillTools = skillTurnSupport.turnTools(process, activeSkills);
+            // Mutable: a skill woken by input taken up mid-turn adds its tools.
+            java.util.Set<String> skillTools =
+                    new java.util.LinkedHashSet<>(skillTurnSupport.turnTools(process, activeSkills));
 
             List<ChatMessage> messages =
                     buildPromptMessages(process, chatLog, inbox, modelInfo, effectiveSize, ctx, activeSkills);
@@ -999,6 +1113,7 @@ public class EddieEngine extends StructuredActionEngine {
             // inbox_post are reached from action handlers via
             // tools.invokeInternal() — same dispatch pool, just
             // bypassing the LLM-visibility gate.
+            int turnBudget = maxIters;
             ActionLoopResult loopResult = runActionLoopWithJudge(
                     aiChat,
                     ContextToolsApi::primaryAsLc4j,
@@ -1018,7 +1133,8 @@ public class EddieEngine extends StructuredActionEngine {
                             process.getId(),
                             config.fullName(),
                             de.mhus.vance.brain.ai.ProviderType.requireWireName(config.provider()),
-                            modelInfo.capabilities()));
+                            modelInfo.capabilities()),
+                    () -> takeUpPending(process, ctx, modelInfo, effectiveSize, turnInbox, skillTools, turnBudget));
 
             // Mid-loop interrupt (ESC / /pause): stop before a terminal
             // action, surface no answer, drop buffered history tags, and
@@ -1032,18 +1148,6 @@ public class EddieEngine extends StructuredActionEngine {
                         process.getId(),
                         interruptForcePause);
                 return new TurnSignal(false, loopResult.madeProgress());
-            }
-
-            // Mid-turn pickup (planning/archive/active-message-queue.md §4 P1): the
-            // action loop yielded at a loop boundary because a fresh message
-            // is queued. Persist the narration and end this turn without a
-            // terminal action — the outer runTurn loop drains the queued
-            // message and folds it into the next turn (shared exit:
-            // StructuredActionEngine#yieldToPendingInput).
-            if (loopResult.isPendingInput()) {
-                boolean narrated =
-                        yieldToPendingInput(process, ctx, loopResult.fallbackText(), loopResult.toolInvocations());
-                return new TurnSignal(narrated, loopResult.madeProgress());
             }
 
             ActionTurnOutcome outcome;
@@ -1155,7 +1259,7 @@ public class EddieEngine extends StructuredActionEngine {
                 // parent), but peer-of-peer setups can chain her.
                 if (process.getParentProcessId() != null
                         && !process.getParentProcessId().isBlank()) {
-                    ctx.emitReply(chatMessage, lastUserInputAt(inbox), null);
+                    ctx.emitReply(chatMessage, lastUserInputAt(turnInbox), null);
                 }
                 String preview = chatMessage.length() > 120 ? chatMessage.substring(0, 120) + "…" : chatMessage;
                 log.info("Eddie.turn id='{}' awaiting={} -> '{}'", process.getId(), awaitingUserInput, preview);
@@ -2569,36 +2673,8 @@ public class EddieEngine extends StructuredActionEngine {
             messages.add(toLangchain(msg, client.collabActive()));
         }
 
-        // Short-token map for the renderer — only events present in
-        // THIS drain map (built in runTurnFor) get a multi-drain
-        // eventRef rendered.
-        Map<String, String> eventIdToToken =
-                invertToShortTokens(currentTurnEventsByRef.getOrDefault(process.getId(), Map.of()));
-        boolean multiEventDrain = eventIdToToken.size() > 1;
-        // REPLY-channel dedup (process-engine-reply-channel migration):
-        // when a worker emits an explicit Reply the legacy lifecycle
-        // listener still queues a ProcessEvent for the same content
-        // — skip the redundant ProcessEvent so the LLM sees the body
-        // once. Symmetric to ArthurEngine.
-        java.util.Set<String> sourcesWithReplyInDrain = new java.util.HashSet<>();
-        for (SteerMessage m : inbox) {
-            if (m instanceof SteerMessage.Reply r && r.sourceProcessId() != null) {
-                sourcesWithReplyInDrain.add(r.sourceProcessId());
-            }
-        }
-        for (SteerMessage m : inbox) {
-            if (m instanceof SteerMessage.ProcessEvent pe
-                    && sourcesWithReplyInDrain.contains(pe.sourceProcessId())
-                    && (pe.type() == de.mhus.vance.api.thinkprocess.ProcessEventType.BLOCKED
-                            || pe.type() == de.mhus.vance.api.thinkprocess.ProcessEventType.DONE
-                            || pe.type() == de.mhus.vance.api.thinkprocess.ProcessEventType.FAILED)) {
-                continue;
-            }
-            String wrapped = renderForLlm(m, eventIdToToken, multiEventDrain);
-            if (wrapped != null) {
-                messages.add(UserMessage.from(wrapped));
-            }
-        }
+        appendInboxItems(messages, process, inbox);
+
         return messages;
     }
 
@@ -2883,7 +2959,7 @@ public class EddieEngine extends StructuredActionEngine {
                 .orElse(null);
     }
 
-    private @Nullable String renderForLlm(SteerMessage m, Map<String, String> eventIdToToken, boolean multiEventDrain) {
+    private @Nullable String renderForLlm(SteerMessage m, Map<String, String> eventIdToToken) {
         if (m instanceof SteerMessage.UserChatInput) {
             return null; // already in chat history
         }
@@ -2898,12 +2974,11 @@ public class EddieEngine extends StructuredActionEngine {
                         .append(escapeAttr(sourceName))
                         .append("\"");
             }
-            // eventRef: only rendered when the drain has more than one
-            // event — single-event drains auto-pick in resolveRelayEvent.
-            // The token (ev1, ev2, ...) is what the LLM passes back; the
-            // UUID stays internal for cross-process logs.
+            // eventRef: the token the LLM passes back when emitting RELAY. Rendered
+            // for a single event too — input taken up mid-turn can add a second
+            // one, and the first must stay addressable then.
             String token = pe.eventId() == null ? null : eventIdToToken.get(pe.eventId());
-            if (multiEventDrain && token != null) {
+            if (token != null) {
                 sb.append(" eventRef=\"").append(escapeAttr(token)).append("\"");
             }
             if (pe.inResponseToAt() != null) {
@@ -2972,6 +3047,10 @@ public class EddieEngine extends StructuredActionEngine {
                         .append(escapeAttr(r.inResponseToAt().toString()))
                         .append("\"");
             }
+            String replyToken = eventIdToToken.get(de.mhus.vance.brain.thinkengine.ChildReply.eventId(r));
+            if (replyToken != null) {
+                sb.append(" eventRef=\"").append(escapeAttr(replyToken)).append("\"");
+            }
             sb.append(" type=\"reply\">");
             sb.append(escapeText(r.content()));
             sb.append("</process-event>");
@@ -3034,13 +3113,6 @@ public class EddieEngine extends StructuredActionEngine {
                 return fallback;
             }
         }
-        return fallback;
-    }
-
-    private static boolean paramBool(ThinkProcessDocument process, String key, boolean fallback) {
-        Object v = param(process, key);
-        if (v instanceof Boolean b) return b;
-        if (v instanceof String s) return Boolean.parseBoolean(s.trim());
         return fallback;
     }
 
