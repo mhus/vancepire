@@ -10,6 +10,7 @@ contextWindowTokens: 1048576
 # cover thinking + answer, so keep it generous for every reasoning-capable
 # model in this catalog.
 defaultMaxOutputTokens: 32768
+maxOutputTokens: 131072
 size: LARGE
 # Rates: Cortecs catalog (api.cortecs.ai/v1/models), snapshot 2026-10-17.
 pricing:

@@ -5,6 +5,7 @@
 # agent engines, only plain chat / LightLlm calls.
 contextWindowTokens: 8192
 defaultMaxOutputTokens: 7372
+maxOutputTokens: 7372
 size: SMALL
 
 # Rates: OpenRouter catalog (openrouter.ai/api/v1/models), snapshot 2026-10-17.

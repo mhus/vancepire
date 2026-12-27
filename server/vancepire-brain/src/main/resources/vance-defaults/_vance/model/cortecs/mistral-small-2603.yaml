@@ -1,5 +1,6 @@
 contextWindowTokens: 262144
 defaultMaxOutputTokens: 8192
+maxOutputTokens: 256000
 size: SMALL
 capabilities:
 - vision

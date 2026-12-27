@@ -3,6 +3,7 @@ contextWindowTokens: 1048576
 # visible answer (see glm-5.2.yaml for the failure mode). The flash
 # variant is multimodal (cortecs tags: Tools, Reasoning, Image).
 defaultMaxOutputTokens: 32768
+maxOutputTokens: 1048576
 size: SMALL
 capabilities:
 - vision

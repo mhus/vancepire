@@ -1,5 +1,6 @@
 contextWindowTokens: 262144
 defaultMaxOutputTokens: 8192
+maxOutputTokens: 262144
 size: LARGE
 capabilities:
 - thinking

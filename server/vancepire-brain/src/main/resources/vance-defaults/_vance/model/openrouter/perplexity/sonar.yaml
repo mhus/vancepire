@@ -5,6 +5,7 @@
 # agent engines, only plain chat / LightLlm calls.
 contextWindowTokens: 127072
 defaultMaxOutputTokens: 8192
+maxOutputTokens: 114364
 size: LARGE
 capabilities:
 - vision

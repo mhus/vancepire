@@ -2,6 +2,7 @@ contextWindowTokens: 1000000
 # Reasoning model — the cap must cover the thinking pass, not just the
 # visible answer (see glm-5.2.yaml for the failure mode).
 defaultMaxOutputTokens: 32768
+maxOutputTokens: 384000
 
 # Synthesis-class turns run past the 60s call default. Observed
 # 2026-09-28: a Zaphod synthesis (20k chars in, 4.3k out) timed out at

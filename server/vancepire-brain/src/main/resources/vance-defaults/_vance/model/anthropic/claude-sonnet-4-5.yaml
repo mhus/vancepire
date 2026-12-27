@@ -1,5 +1,6 @@
 contextWindowTokens: 200000
 defaultMaxOutputTokens: 8192
+maxOutputTokens: 64000
 minCacheableInputTokens: 1024
 size: LARGE
 capabilities:

@@ -4,6 +4,7 @@
 
 contextWindowTokens: 128000
 defaultMaxOutputTokens: 5120
+maxOutputTokens: 5120
 size: SMALL
 
 # Rates: OpenRouter catalog (openrouter.ai/api/v1/models), snapshot 2026-10-17.
