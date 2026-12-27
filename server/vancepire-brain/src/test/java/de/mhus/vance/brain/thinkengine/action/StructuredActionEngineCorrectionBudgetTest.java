@@ -76,6 +76,22 @@ class StructuredActionEngineCorrectionBudgetTest {
         assertThat(run(2).action().reason()).isEqualTo("r");
     }
 
+    @Test
+    void aModelThatNeedsIt_isMadeToCallATool_everyoneElseKeepsTheProviderDefault() {
+        engine.replies.add(action("ANSWER"));
+        AiChat demanding = mock(AiChat.class);
+        org.mockito.Mockito.when(demanding.requiresToolCall()).thenReturn(true);
+        run(demanding, 0);
+
+        engine.replies.add(action("ANSWER"));
+        run(mock(AiChat.class), 0);
+
+        assertThat(engine.requests).hasSize(2);
+        assertThat(engine.requests.get(0).toolChoice())
+                .isEqualTo(dev.langchain4j.model.chat.request.ToolChoice.REQUIRED);
+        assertThat(engine.requests.get(1).toolChoice()).isNull();
+    }
+
     private static AiMessage action(String type) {
         return AiMessage.from(ToolExecutionRequest.builder()
                 .id("call-1")
@@ -85,8 +101,12 @@ class StructuredActionEngineCorrectionBudgetTest {
     }
 
     private StructuredActionEngine.ActionLoopResult run(int maxCorrections) {
+        return run(mock(AiChat.class), maxCorrections);
+    }
+
+    private StructuredActionEngine.ActionLoopResult run(AiChat chat, int maxCorrections) {
         return engine.runStructuredActionLoop(
-                mock(AiChat.class),
+                chat,
                 tools -> List.of(),
                 new ArrayList<>(List.of(dev.langchain4j.data.message.UserMessage.from("hello"))),
                 ctx,
@@ -101,6 +121,7 @@ class StructuredActionEngineCorrectionBudgetTest {
     private static final class ScriptedEngine extends StructuredActionEngine {
 
         private final Deque<AiMessage> replies = new ArrayDeque<>();
+        private final List<dev.langchain4j.model.chat.request.ChatRequest> requests = new ArrayList<>();
         private boolean rejectWait;
 
         @Override
@@ -134,6 +155,7 @@ class StructuredActionEngineCorrectionBudgetTest {
                 ThinkEngineContext ctx,
                 ThinkProcessDocument process,
                 String modelAlias) {
+            requests.add(request);
             return replies.removeFirst();
         }
 

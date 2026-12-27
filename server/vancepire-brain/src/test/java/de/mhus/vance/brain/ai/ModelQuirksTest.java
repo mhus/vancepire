@@ -203,4 +203,37 @@ class ModelQuirksTest {
     private static ByteArrayResource asResource(String yaml) {
         return new ByteArrayResource(yaml.getBytes(), "inline-test-yaml");
     }
+
+    @Test
+    void bundledRules_demandAToolCallFromDeepseekV4_inEveryHostingForm() {
+        ModelQuirks quirks = new ModelQuirks(new ClassPathResource("vance-defaults/model-quirks.yaml"));
+        assertThat(quirks.toolCallRequiredFor("deepseek-v4-pro")).contains(true);
+        assertThat(quirks.toolCallRequiredFor("deepseek/deepseek-v4-pro-0813")).contains(true);
+        assertThat(quirks.toolCallRequiredFor("eu/deepseek-v4-flash")).contains(true);
+    }
+
+    @Test
+    void aSlashPrefix_isIgnoredForMatching_forEveryRule() {
+        ModelQuirks quirks = new ModelQuirks(new ClassPathResource("vance-defaults/model-quirks.yaml"));
+        assertThat(quirks.messageParserFor("eu/gemma-4-31b-it")).contains("gemma4");
+        assertThat(quirks.messageParserFor("z-ai/glm-5.2")).contains("deepseek-v4");
+        assertThat(quirks.outputTokenParamFor("openai/gpt-5-mini")).contains(OutputTokenParam.MAX_COMPLETION_TOKENS);
+        assertThat(quirks.outputTokenParamFor("int/o3")).contains(OutputTokenParam.MAX_COMPLETION_TOKENS);
+    }
+
+    @Test
+    void aPrefixWithoutASlash_isNotStripped_andAnchoredPatternsStayAnchored() {
+        ModelQuirks quirks = new ModelQuirks(new ClassPathResource("vance-defaults/model-quirks.yaml"));
+        assertThat(quirks.outputTokenParamFor("eu-gpt-5")).isEmpty();
+        assertThat(quirks.outputTokenParamFor("vendor/xo3-model")).isEmpty();
+    }
+
+    @Test
+    void otherModels_keepTheProviderDefaultForToolChoice() {
+        ModelQuirks quirks = new ModelQuirks(new ClassPathResource("vance-defaults/model-quirks.yaml"));
+        assertThat(quirks.toolCallRequiredFor("qwen/qwen3.7-flash")).isEmpty();
+        assertThat(quirks.toolCallRequiredFor("claude-sonnet-5.5")).isEmpty();
+        assertThat(quirks.toolCallRequiredFor("deepseek-chat")).isEmpty();
+        assertThat(quirks.toolCallRequiredFor(null)).isEmpty();
+    }
 }

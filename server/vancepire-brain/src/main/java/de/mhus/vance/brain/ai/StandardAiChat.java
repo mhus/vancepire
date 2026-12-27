@@ -56,6 +56,7 @@ public class StandardAiChat implements AiChat {
     private final ChatModel sync;
     private final StreamingChatModel streaming;
     private final AiChatOptions options;
+    private final boolean toolCallRequired;
 
     public StandardAiChat(
             String name,
@@ -94,6 +95,32 @@ public class StandardAiChat implements AiChat {
             boolean stripThinkTags,
             @Nullable LlmResponseSanitizer sanitizer,
             @Nullable MessageParser messageParser) {
+        this(
+                name,
+                providerType,
+                modelCapabilities,
+                sync,
+                streaming,
+                options,
+                stripThinkTags,
+                sanitizer,
+                messageParser,
+                false);
+    }
+
+    /** As above, with the model's {@code toolChoice: required} quirk (see {@link AiChat#requiresToolCall()}). */
+    public StandardAiChat(
+            String name,
+            ProviderType providerType,
+            Set<ModelCapability> modelCapabilities,
+            ChatModel sync,
+            StreamingChatModel streaming,
+            AiChatOptions options,
+            boolean stripThinkTags,
+            @Nullable LlmResponseSanitizer sanitizer,
+            @Nullable MessageParser messageParser,
+            boolean toolCallRequired) {
+        this.toolCallRequired = toolCallRequired;
         this.name = name;
         this.providerType = providerType;
         this.modelCapabilities = modelCapabilities == null ? Set.of() : Set.copyOf(modelCapabilities);
@@ -283,6 +310,11 @@ public class StandardAiChat implements AiChat {
     @Override
     public StreamingChatModel streamingChatModel() {
         return streaming;
+    }
+
+    @Override
+    public boolean requiresToolCall() {
+        return toolCallRequired;
     }
 
     @Override

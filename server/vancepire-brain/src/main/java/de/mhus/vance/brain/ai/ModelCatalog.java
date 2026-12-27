@@ -1096,6 +1096,8 @@ public class ModelCatalog {
             "defaultMaxOutputTokens",
             // The model's own maximum as its endpoint reports it; defaultMaxOutputTokens is what requests send
             "maxOutputTokens",
+            // "required": the action loop demands a tool call in every request (tool_choice)
+            "toolChoice",
             "size",
             "kind",
             "capabilities",
@@ -1180,6 +1182,11 @@ public class ModelCatalog {
         if (fimTemplate == null) {
             fimTemplate = modelQuirks.fimTemplateFor(modelName).orElse(null);
         }
+        // Same two-layer resolution: explicit YAML wins, family pattern fills the gap.
+        String toolChoice = readString(spec.get("toolChoice"));
+        boolean toolCallRequired = toolChoice != null
+                ? "required".equalsIgnoreCase(toolChoice)
+                : modelQuirks.toolCallRequiredFor(modelName).orElse(false);
         // Smallest cacheable prompt — Anthropic refuses to cache below a
         // per-family floor (512–4.096 tokens) and says nothing about it.
         // Absent = no known minimum.
@@ -1224,7 +1231,8 @@ public class ModelCatalog {
                 mergeSystemMessages,
                 fimTemplate,
                 minCacheableInputTokens,
-                readInt(spec.get("maxOutputTokens"), 0));
+                readInt(spec.get("maxOutputTokens"), 0),
+                toolCallRequired);
     }
 
     /**

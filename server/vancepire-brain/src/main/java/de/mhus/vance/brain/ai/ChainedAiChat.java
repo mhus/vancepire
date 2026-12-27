@@ -110,6 +110,12 @@ class ChainedAiChat implements AiChat {
         return entries.stream().allMatch(AiChat::isAvailable);
     }
 
+    /** The primary entry decides; a fallback only takes over a failed call. */
+    @Override
+    public boolean requiresToolCall() {
+        return entries.get(0).requiresToolCall();
+    }
+
     @Override
     public String ask(String question, List<ResolvedAttachment> attachments) {
         return entries.get(0).ask(question, attachments);

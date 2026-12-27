@@ -49,7 +49,11 @@ import org.yaml.snakeyaml.Yaml;
  * <ul>
  *   <li>{@code match} is a simple glob over the model wire name
  *       (case-insensitive). Supported: {@code *} (zero-or-more
- *       characters) and {@code ?} (exactly one character).</li>
+ *       characters) and {@code ?} (exactly one character).
+ *       A name with a slash ({@code openai/gpt-5}, {@code eu/gemma-4})
+ *       is matched as a whole and again without everything up to the
+ *       last slash, so a rule written for {@code gpt-5*} also holds
+ *       for the prefixed forms.</li>
  *   <li>A rule carries at least one quirk field; any combination is
  *       allowed.</li>
  *   <li>Rule order = priority, <b>resolved per field</b>: the first
@@ -124,15 +128,29 @@ public class ModelQuirks {
         return firstMatch(modelName, Rule::fimTemplate);
     }
 
+    /**
+     * Whether the action loop must demand a tool call from {@code modelName}
+     * ({@code toolChoice: required}), or empty when no rule speaks about it.
+     */
+    public Optional<Boolean> toolCallRequiredFor(@Nullable String modelName) {
+        return firstMatch(modelName, Rule::toolCallRequired);
+    }
+
     private <T> Optional<T> firstMatch(
             @Nullable String modelName, java.util.function.Function<Rule, @Nullable T> field) {
         if (modelName == null || modelName.isBlank()) {
             return Optional.empty();
         }
         String lower = modelName.toLowerCase(Locale.ROOT);
+        // A slash separates a vendor or hosting prefix from the model (openai/gpt-5, z-ai/glm-5.2,
+        // eu/gemma-4): the rules describe the model, so they also see what follows the last slash.
+        String bare = lower.substring(lower.lastIndexOf('/') + 1);
         for (Rule rule : rules) {
             T value = field.apply(rule);
-            if (value != null && rule.compiled.matcher(lower).matches()) {
+            if (value != null
+                    && (rule.compiled.matcher(lower).matches()
+                            || (!bare.equals(lower)
+                                    && rule.compiled.matcher(bare).matches()))) {
                 return Optional.of(value);
             }
         }
@@ -216,18 +234,43 @@ public class ModelQuirks {
                         fimTemplate);
                 fimTemplate = null;
             }
+            Boolean toolCallRequired = readToolChoice(rmap.get("toolChoice"), index);
             if (parser == null
                     && tokenParam == null
                     && unsupported == null
                     && reasoningOff == null
-                    && fimTemplate == null) {
+                    && fimTemplate == null
+                    && toolCallRequired == null) {
                 log.warn("ModelQuirks: rule #{} ('{}') carries no quirk field — skipped", index, pattern);
                 continue;
             }
             out.add(new Rule(
-                    pattern, parser, tokenParam, unsupported, reasoningOff, fimTemplate, globToRegex(pattern)));
+                    pattern,
+                    parser,
+                    tokenParam,
+                    unsupported,
+                    reasoningOff,
+                    fimTemplate,
+                    toolCallRequired,
+                    globToRegex(pattern)));
         }
         return List.copyOf(out);
+    }
+
+    /** A rule's {@code toolChoice}: {@code required} or {@code auto}; anything else is ignored. */
+    private static @Nullable Boolean readToolChoice(@Nullable Object raw, int index) {
+        if (raw == null) {
+            return null;
+        }
+        String value = raw.toString().trim();
+        if (value.equalsIgnoreCase("required")) {
+            return Boolean.TRUE;
+        }
+        if (value.equalsIgnoreCase("auto")) {
+            return Boolean.FALSE;
+        }
+        log.warn("ModelQuirks: rule #{} has unknown toolChoice '{}' — ignored (expected required / auto)", index, raw);
+        return null;
     }
 
     /**
@@ -298,5 +341,6 @@ public class ModelQuirks {
             @Nullable Set<SamplingParam> unsupportedParams,
             @Nullable String reasoningEffortWhenOff,
             @Nullable String fimTemplate,
+            @Nullable Boolean toolCallRequired,
             Pattern compiled) {}
 }

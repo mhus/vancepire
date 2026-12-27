@@ -131,7 +131,10 @@ class RunnerToolsEndToEndTest {
                 new de.mhus.vance.brain.tools.exec.ExecProperties(),
                 java.time.Duration.ofMillis(50),
                 java.time.Duration.ofMillis(100),
-                5);
+                // About ten seconds of failed polls before a job counts as orphaned: a
+                // loaded machine drops a connection to the in-process runner now and then,
+                // and at this pace five misses were under half a second.
+                100);
     }
 
     @AfterEach

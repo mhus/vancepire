@@ -30,6 +30,7 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.ToolChoice;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.chat.response.PartialThinking;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
@@ -620,10 +621,16 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                         arrived.size());
             }
 
-            ChatRequest req = ChatRequest.builder()
+            // Every iteration of this loop ends in a tool call (the action tool); a model whose
+            // catalog entry says so is made to call one instead of answering in prose. Everyone
+            // else keeps the provider default, nothing is sent.
+            ChatRequest.Builder reqBuilder = ChatRequest.builder()
                     .messages(turnContextHandlers.apply(messages, ctx, process))
-                    .toolSpecifications(allSpecs)
-                    .build();
+                    .toolSpecifications(allSpecs);
+            if (aiChat.requiresToolCall()) {
+                reqBuilder.toolChoice(ToolChoice.REQUIRED);
+            }
+            ChatRequest req = reqBuilder.build();
 
             AiMessage reply;
             try {

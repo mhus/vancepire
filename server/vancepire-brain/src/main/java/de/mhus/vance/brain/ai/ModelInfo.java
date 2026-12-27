@@ -57,7 +57,58 @@ public record ModelInfo(
          * Requests send {@link #defaultMaxOutputTokens}; this is the room a second attempt may
          * take after a reply was cut off.
          */
-        int maxOutputTokens) {
+        int maxOutputTokens,
+        /**
+         * The model must call a tool in every request that offers tools ({@code tool_choice:
+         * required}). Some models fill the optional fields of a wide action schema carelessly
+         * under {@code auto} and answer correctly when a call is demanded. Only the action loop
+         * acts on it, its requests always end in a tool call.
+         */
+        boolean toolCallRequired) {
+
+    /** Without the tool-choice quirk. */
+    public ModelInfo(
+            String provider,
+            String modelName,
+            int contextWindowTokens,
+            int defaultMaxOutputTokens,
+            ModelSize size,
+            Set<ModelCapability> capabilities,
+            int timeoutSeconds,
+            int actionLoopCorrections,
+            boolean stripThinkTags,
+            @Nullable String messageParser,
+            @Nullable Pricing pricing,
+            OutputTokenParam outputTokenParam,
+            Set<SamplingParam> unsupportedParams,
+            @Nullable String reasoningEffortWhenOff,
+            @Nullable Integer maxTools,
+            boolean mergeSystemMessages,
+            @Nullable String fimTemplate,
+            @Nullable Integer minCacheableInputTokens,
+            int maxOutputTokens) {
+        this(
+                provider,
+                modelName,
+                contextWindowTokens,
+                defaultMaxOutputTokens,
+                size,
+                capabilities,
+                timeoutSeconds,
+                actionLoopCorrections,
+                stripThinkTags,
+                messageParser,
+                pricing,
+                outputTokenParam,
+                unsupportedParams,
+                reasoningEffortWhenOff,
+                maxTools,
+                mergeSystemMessages,
+                fimTemplate,
+                minCacheableInputTokens,
+                maxOutputTokens,
+                /*toolCallRequired*/ false);
+    }
 
     /** Without a known output maximum. */
     public ModelInfo(

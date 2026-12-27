@@ -11,7 +11,9 @@
 #   3. THIS FILE (cross-provider pattern)
 #   4. null  (no parser — pass through)
 #
-# Matching: case-insensitive glob over the model wire name.
+# Matching: case-insensitive glob over the model wire name. A name with a
+# slash (openai/gpt-5, z-ai/glm-5.2, eu/gemma-4) is also matched without
+# everything up to its last slash, so write the rule for the bare model.
 #   *  zero-or-more characters
 #   ?  exactly one character
 # Resolution is per field: the first matching rule that carries the
@@ -40,6 +42,16 @@ rules:
   # FAIL_ON_TRAILING_TOKENS=false so the garbage drops out.
   - match: "deepseek-v4*"
     messageParser: "deepseek-v4"
+
+  # DeepSeek V4 under the action loop.
+  - match: "deepseek-v4*"
+    # The action schema has many optional fields. Under tool_choice=auto the
+    # model fills some of them with stand-ins and leaves the one the action
+    # needs empty (LEARN without `content`, DELEGATE without `prompt`); with a
+    # tool call demanded it answers correctly. Verified against OpenRouter,
+    # deepseek-v4-pro-0813, real system prompt: 4/4 wrong under auto, 4/4
+    # right under required.
+    toolChoice: required
 
   # GLM-5.x family (Zhipu, via cortecs): the model occasionally emits
   # structurally invalid JSON in function.arguments — observed
