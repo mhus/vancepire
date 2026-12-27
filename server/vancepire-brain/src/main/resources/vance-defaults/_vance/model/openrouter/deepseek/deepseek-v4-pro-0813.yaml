@@ -8,6 +8,8 @@ contextWindowTokens: 1048576
 # The provider flags reasoning — the cap must cover a thinking pass, not
 # just the visible answer (see cortecs/glm-5.2.yaml for the failure mode).
 defaultMaxOutputTokens: 32768
+# The endpoint's own maximum (OpenRouter listing): lets a reply cut off at the cap be asked again with more room.
+maxOutputTokens: 393216
 size: LARGE
 
 # DeepSeek V4 often answers in prose without the action-tool wrapper. Skip the
