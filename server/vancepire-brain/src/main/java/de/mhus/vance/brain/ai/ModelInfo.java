@@ -409,7 +409,9 @@ public record ModelInfo(
         if (timeoutSeconds <= 0) {
             timeoutSeconds = DEFAULT_TIMEOUT_SECONDS;
         }
-        if (actionLoopCorrections <= 0) {
+        // 0 is a real setting: take prose without an action call as the answer
+        // right away. Only a negative value means "not set".
+        if (actionLoopCorrections < 0) {
             actionLoopCorrections = DEFAULT_ACTION_LOOP_CORRECTIONS;
         }
     }

@@ -464,7 +464,8 @@ public abstract class StructuredActionEngine implements ThinkEngine {
      * @param maxIters      per-turn iteration cap
      * @param modelAlias    label for LLM-call telemetry
      * @param maxCorrections action-loop "free text without tool call"
-     *                      correction budget. Engines pass a per-model
+     *                      correction budget; 0 takes such text as it is
+     *                      (invalid or rejected actions are still retried). Engines pass a per-model
      *                      value from {@code ai-models.yaml} (via
      *                      {@link de.mhus.vance.brain.ai.ModelInfo#actionLoopCorrections()},
      *                      which defaults to
@@ -535,6 +536,11 @@ public abstract class StructuredActionEngine implements ThinkEngine {
         allSpecs.add(buildActionToolSpec());
 
         int corrections = 0;
+        // A budget of 0 only switches off the correction for "prose without an
+        // action call". A broken or rejected action has no usable prose to
+        // fall back on, so it keeps the default number of retries.
+        int actionRetries =
+                maxCorrections > 0 ? maxCorrections : de.mhus.vance.brain.ai.ModelInfo.DEFAULT_ACTION_LOOP_CORRECTIONS;
         int toolInvocations = 0;
         String bestFreeText = "";
         // Prose of a reply that skipped the action call and was sent into a
@@ -805,14 +811,14 @@ public abstract class StructuredActionEngine implements ThinkEngine {
             // Parse + validate the action.
             ParseResult parsed = parseAction(actionCall);
             if (!parsed.valid()) {
-                if (corrections < maxCorrections) {
+                if (corrections < actionRetries) {
                     log.info(
                             "{} id='{}' action-loop: invalid action ({}), correcting ({}/{})",
                             name(),
                             process.getId(),
                             parsed.error(),
                             corrections + 1,
-                            maxCorrections);
+                            actionRetries);
                     messages.add(ToolExecutionResultMessage.from(actionCall, invalidActionToolResult(parsed.error())));
                     corrections++;
                     continue;
@@ -832,14 +838,14 @@ public abstract class StructuredActionEngine implements ThinkEngine {
             // into the chat as the assistant's reply.
             String semanticReject = validateActionSemantics(parsed.action(), process, ctx);
             if (semanticReject != null) {
-                if (corrections < maxCorrections) {
+                if (corrections < actionRetries) {
                     log.info(
                             "{} id='{}' action-loop: semantic reject ({}), correcting ({}/{})",
                             name(),
                             process.getId(),
                             summarise(semanticReject),
                             corrections + 1,
-                            maxCorrections);
+                            actionRetries);
                     messages.add(ToolExecutionResultMessage.from(actionCall, semanticRejectToolResult(semanticReject)));
                     corrections++;
                     continue;
