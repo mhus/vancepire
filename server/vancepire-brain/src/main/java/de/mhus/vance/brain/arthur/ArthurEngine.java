@@ -1450,8 +1450,12 @@ public class ArthurEngine extends de.mhus.vance.brain.thinkengine.action.Structu
                     + "or ANSWER (with a short status note), or WAIT — and let "
                     + "the user decide whether more work is wanted.";
         }
-        return de.mhus.vance.brain.thinkengine.action.RequiredActionFields.missing(
-                action, ArthurActionSchema.REQUIRED_FIELDS);
+        return null;
+    }
+
+    @Override
+    protected java.util.Map<String, java.util.List<String>> requiredActionFields() {
+        return ArthurActionSchema.REQUIRED_FIELDS;
     }
 
     @Override

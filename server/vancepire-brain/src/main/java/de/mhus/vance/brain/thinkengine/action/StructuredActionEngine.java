@@ -892,6 +892,23 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                 return ActionLoopResult.fallback(bestFreeText, "semantic-reject", null, toolInvocations);
             }
 
+            // A missing field is worth a correction, not the turn: once the budget is spent the action goes to
+            // its handler, which derives the value or tells the user what could not be done.
+            String missingField = RequiredActionFields.missing(parsed.action(), requiredActionFields());
+            if (missingField != null && corrections < actionRetries) {
+                log.info(
+                        "{} id='{}' action-loop: {}, correcting ({}/{})",
+                        name(),
+                        process.getId(),
+                        summarise(missingField),
+                        corrections + 1,
+                        actionRetries);
+                messages.add(ToolExecutionResultMessage.from(actionCall, semanticRejectToolResult(missingField)));
+                corrections++;
+                correcting = true;
+                continue;
+            }
+
             log.info(
                     "{} id='{}' action='{}' reason='{}'",
                     name(),
@@ -1545,6 +1562,14 @@ public abstract class StructuredActionEngine implements ThinkEngine {
         } catch (RuntimeException e) {
             return "{\"error\":\"semantic_reject\",\"hint\":\"" + hint.replace("\"", "'") + "\"}";
         }
+    }
+
+    /**
+     * Subclass hook: per action type the fields it should carry, see {@link RequiredActionFields}. Unlike
+     * {@link #validateActionSemantics} this never ends the turn — the handler still gets the action.
+     */
+    protected Map<String, List<String>> requiredActionFields() {
+        return Map.of();
     }
 
     /**

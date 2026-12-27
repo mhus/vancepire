@@ -1611,8 +1611,12 @@ public class EddieEngine extends StructuredActionEngine {
                     + "RELAY_INBOX (notification → user), ANSWER (short status), "
                     + "or WAIT — and let the user decide whether more work is wanted.";
         }
-        return de.mhus.vance.brain.thinkengine.action.RequiredActionFields.missing(
-                action, EddieActionSchema.REQUIRED_FIELDS);
+        return null;
+    }
+
+    @Override
+    protected java.util.Map<String, java.util.List<String>> requiredActionFields() {
+        return EddieActionSchema.REQUIRED_FIELDS;
     }
 
     @Override

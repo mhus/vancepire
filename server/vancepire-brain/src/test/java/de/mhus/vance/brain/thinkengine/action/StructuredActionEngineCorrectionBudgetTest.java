@@ -111,6 +111,19 @@ class StructuredActionEngineCorrectionBudgetTest {
                 .containsExactly("test_action");
     }
 
+    @Test
+    void aMissingField_isAskedFor_andTheHandlerStillGetsTheActionWhenItStaysMissing() {
+        engine.required = Map.of("ANSWER", List.of("content"));
+        engine.replies.add(action("ANSWER"));
+        engine.replies.add(action("ANSWER"));
+
+        StructuredActionEngine.ActionLoopResult result = run(1);
+
+        assertThat(engine.requests).hasSize(2);
+        assertThat(result.action().type()).isEqualTo("ANSWER");
+        assertThat(result.action().params().get("message")).isEqualTo("ok");
+    }
+
     private static AiMessage action(String type) {
         return AiMessage.from(ToolExecutionRequest.builder()
                 .id("call-1")
@@ -142,6 +155,12 @@ class StructuredActionEngineCorrectionBudgetTest {
         private final Deque<AiMessage> replies = new ArrayDeque<>();
         private final List<dev.langchain4j.model.chat.request.ChatRequest> requests = new ArrayList<>();
         private boolean rejectWait;
+        private Map<String, List<String>> required = Map.of();
+
+        @Override
+        protected Map<String, List<String>> requiredActionFields() {
+            return required;
+        }
 
         @Override
         protected EngineAction answerActionFromText(String text) {
