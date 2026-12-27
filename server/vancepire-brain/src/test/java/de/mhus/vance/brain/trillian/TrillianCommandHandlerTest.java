@@ -2,8 +2,11 @@ package de.mhus.vance.brain.trillian;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.mhus.vance.api.command.EngineCommandOutcome;
@@ -44,6 +47,12 @@ class TrillianCommandHandlerTest {
     @Mock
     de.mhus.vance.brain.trillian.nature.TrillianNatureRegistry natureRegistry;
 
+    @Mock
+    TrillianActivationGate activationGate;
+
+    @Mock
+    de.mhus.vance.shared.settings.SettingService settingService;
+
     @InjectMocks
     TrillianCommandHandler handler;
 
@@ -66,6 +75,33 @@ class TrillianCommandHandlerTest {
         // is shown is the axis of the Nature that actually runs.
         assertThat(control(result)).containsEntry("heads", "single");
         assertThat(result.message()).contains("single-headed");
+    }
+
+    @Test
+    void disable_writesFalseIntoTheTrilliansOwnHub() {
+        EngineCommandResult result = handler.handle(wiredControl(), command("disable"));
+
+        verify(settingService).setBooleanValue(TENANT, "project", "_user_" + ACCOUNT, "trillian.enabled", false);
+        assertThat(result.message()).contains("trillian.enabled = false").contains("//trillian stop");
+    }
+
+    @Test
+    void enable_removesTheHubEntryInsteadOfOverridingOuterScopes() {
+        EngineCommandResult result = handler.handle(wiredControl(), command("enable"));
+
+        verify(settingService).delete(TENANT, "project", "_user_" + ACCOUNT, "trillian.enabled");
+        verify(settingService, never()).setBooleanValue(any(), any(), any(), any(), anyBoolean());
+        assertThat(result.message()).contains("still switched off");
+    }
+
+    @Test
+    void enabled_onlyReads() {
+        when(activationGate.loopsEnabled(eq(TENANT), eq(ACCOUNT), any())).thenReturn(true);
+
+        EngineCommandResult result = handler.handle(wiredControl(), command("enabled"));
+
+        assertThat(result.message()).isEqualTo("trillian.enabled = true.");
+        verifyNoInteractions(settingService);
     }
 
     @Test
@@ -441,6 +477,16 @@ class TrillianCommandHandlerTest {
         params.put(TrillianSessionBootstrapper.PARAM_NATURE, "0");
         doc.setEngineParams(params);
         return doc;
+    }
+
+    private static ThinkProcessDocument wiredControl() {
+        ThinkProcessDocument control = control();
+        control.setThinkEngine(TrillianSessionBootstrapper.CONTROL_ENGINE_NAME);
+        Map<String, Object> params = new java.util.LinkedHashMap<>();
+        if (control.getEngineParams() != null) params.putAll(control.getEngineParams());
+        params.put(TrillianSessionBootstrapper.PARAM_TRILLIAN_USER_NAME, ACCOUNT);
+        control.setEngineParams(params);
+        return control;
     }
 
     private static ThinkProcessDocument peer(ThinkProcessStatus status) {

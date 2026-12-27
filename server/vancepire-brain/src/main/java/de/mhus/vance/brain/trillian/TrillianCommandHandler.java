@@ -49,6 +49,8 @@ public class TrillianCommandHandler implements EngineCommandHandler {
     private final ThinkProcessService thinkProcessService;
     private final de.mhus.vance.shared.user.UserService userService;
     private final TrillianNatureRegistry natureRegistry;
+    private final TrillianActivationGate activationGate;
+    private final de.mhus.vance.shared.settings.SettingService settingService;
 
     @Override
     public String verb() {
@@ -64,6 +66,12 @@ public class TrillianCommandHandler implements EngineCommandHandler {
     public EngineCommandResult handle(ThinkProcessDocument process, EngineCommand command) {
         String[] head = splitFirstToken(argText(command));
         String sub = head[0].isEmpty() ? "info" : head[0].toLowerCase(Locale.ROOT);
+
+        // Before anything builds or needs a working side: this is the switch
+        // for exactly that, and it must answer while there is none.
+        if (sub.equals("enabled") || sub.equals("enable") || sub.equals("disable")) {
+            return enabled(process, sub);
+        }
 
         // D1: fluid loop session — rebuild before resolving the peer.
         // Lazy on purpose: a constructor reference closes a bean cycle
@@ -105,8 +113,63 @@ public class TrillianCommandHandler implements EngineCommandHandler {
             default ->
                 EngineCommandResult.error("unknown subcommand '" + sub
                         + "' (info | queue | task <description> | attr [set|del|clear] "
-                        + "| stop | continue | clear [all])");
+                        + "| enabled | enable | disable | stop | continue | clear [all])");
         };
+    }
+
+    /**
+     * Shows or changes {@code trillian.enabled} for this one Trillian, in
+     * its own hub.
+     *
+     * <p>{@code enable} removes the hub's entry instead of writing
+     * {@code true}: the hub is the first layer of the cascade, and a
+     * {@code true} there would override a switch an operator set for the
+     * project or the tenant.
+     */
+    private EngineCommandResult enabled(ThinkProcessDocument control, String sub) {
+        if (!TrillianSessionBootstrapper.CONTROL_ENGINE_NAME.equals(control.getThinkEngine())) {
+            return EngineCommandResult.error("//trillian only works in a Trillian-Control session");
+        }
+        String account =
+                java.util.Objects.toString(param(control, TrillianSessionBootstrapper.PARAM_TRILLIAN_USER_NAME), null);
+        String tenant = control.getTenantId();
+        String key = TrillianActivationGate.ENABLED_KEY;
+        if (!sub.equals("enabled")) {
+            if (account == null) {
+                return EngineCommandResult.error("This Trillian has no home yet, so there is nothing to set on it. "
+                        + key + " comes from the project or tenant setting.");
+            }
+            String hub = de.mhus.vance.shared.home.HomeBootstrapService.hubProjectName(account);
+            if (sub.equals("disable")) {
+                settingService.setBooleanValue(
+                        tenant, de.mhus.vance.shared.settings.SettingService.SCOPE_PROJECT, hub, key, false);
+            } else {
+                settingService.delete(tenant, de.mhus.vance.shared.settings.SettingService.SCOPE_PROJECT, hub, key);
+            }
+        }
+        boolean on = activationGate.loopsEnabled(tenant, account, control.getProjectId());
+        if (on && sub.equals("enable")) {
+            TrillianSessionBootstrapper bootstrapper = sessionBootstrapper.getIfAvailable();
+            if (bootstrapper != null) {
+                bootstrapper.ensureUserLoop(control);
+            }
+        }
+        boolean running = api.findPeer(control.getId()).isPresent();
+        StringBuilder message = new StringBuilder(key + " = " + on + ".");
+        if (!on) {
+            if (sub.equals("enable")) {
+                message.append(" It is still switched off by the project or tenant setting.");
+            } else if (running) {
+                message.append(" The working side that is already running keeps going, schedules included; "
+                        + "//trillian stop pauses it.");
+            } else {
+                message.append(" No working side is started.");
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("enabled", on);
+        out.put("workerRunning", running);
+        return EngineCommandResult.ok(message.toString(), out);
     }
 
     /**
