@@ -155,13 +155,32 @@ class PlanModeServiceTest {
     // ─── PROPOSE_PLAN ───────────────────────────────────────────────
 
     @Test
-    void proposePlan_missingPlanText_isRejectedAsRetry() {
+    void proposePlan_withoutPlanTextAndTodos_isRejectedAsRetry() {
         ActionTurnOutcome out = service.dispatch(
                 new EngineAction(PlanModeActionSchema.TYPE_PROPOSE_PLAN, "...", Map.of()), process(), ctx);
 
         assertThat(out).isNotNull();
-        assertThat(out.chatMessage()).contains("missing plan text");
+        assertThat(out.chatMessage()).contains("3–8 todos");
         verify(thinkProcessService, never()).setTodos(any(), any());
+    }
+
+    @Test
+    void proposePlan_withoutPlanText_rendersItFromSummaryAndTodos() {
+        ThinkProcessDocument p = process();
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put(PlanModeActionSchema.PARAM_SUMMARY, "Refactor X");
+        params.put(
+                PlanModeActionSchema.PARAM_TODOS,
+                List.of(Map.of("id", "1", "content", "Do A"), Map.of("id", "2", "content", "Do B")));
+
+        ActionTurnOutcome out = service.dispatch(
+                new EngineAction(PlanModeActionSchema.TYPE_PROPOSE_PLAN, "plan ready", params), p, ctx);
+
+        assertThat(out).isNotNull();
+        assertThat(out.chatMessage()).isEqualTo("Refactor X\n\n1. Do A\n2. Do B");
+        assertThat(out.awaitingUserInput()).isTrue();
+        assertThat(p.getMode()).isEqualTo(ProcessMode.PLANNING);
+        verify(thinkProcessService).setTodos(eq("p-1"), any());
     }
 
     @Test

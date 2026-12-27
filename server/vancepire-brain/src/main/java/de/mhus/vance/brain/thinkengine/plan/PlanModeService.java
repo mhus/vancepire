@@ -145,15 +145,6 @@ public class PlanModeService {
         String plan = action.stringParam(PlanModeActionSchema.PARAM_PLAN);
         String summary = action.stringParam(PlanModeActionSchema.PARAM_SUMMARY);
         List<TodoItem> todos = parseTodos(action.params().get(PlanModeActionSchema.PARAM_TODOS));
-        if (plan == null || plan.isBlank()) {
-            log.warn(
-                    "{}.PROPOSE_PLAN id='{}' missing plan — reason='{}'",
-                    engineName(process),
-                    process.getId(),
-                    action.reason());
-            return new ActionTurnOutcome(
-                    "(internal: PROPOSE_PLAN missing plan text — re-emit with the full plan markdown)", false);
-        }
         if (todos.isEmpty()) {
             log.warn(
                     "{}.PROPOSE_PLAN id='{}' missing todos — reason='{}'",
@@ -161,6 +152,17 @@ public class PlanModeService {
                     process.getId(),
                     action.reason());
             return new ActionTurnOutcome("(internal: PROPOSE_PLAN must include 3–8 todos — re-emit)", false);
+        }
+        if (plan == null || plan.isBlank()) {
+            // The model sent summary + todos but left the prose out. The turn ends after a
+            // rejection, so it would never get to re-emit; the user still needs something to
+            // approve, and the two fields hold the whole plan.
+            plan = renderPlanFromTodos(summary, todos);
+            log.info(
+                    "{}.PROPOSE_PLAN id='{}' without plan text — rendered from summary and {} todo(s)",
+                    engineName(process),
+                    process.getId(),
+                    todos.size());
         }
         ProcessMode prior = process.getMode();
         thinkProcessService.setTodos(process.getId(), todos);
@@ -181,6 +183,19 @@ public class PlanModeService {
                 todos.size(),
                 action.reason());
         return new ActionTurnOutcome(plan, /*awaitingUserInput*/ true);
+    }
+
+    /** Plan markdown made of the summary and the todos, for a proposal that came without its own text. */
+    static String renderPlanFromTodos(@Nullable String summary, List<TodoItem> todos) {
+        StringBuilder out = new StringBuilder();
+        if (summary != null && !summary.isBlank()) {
+            out.append(summary.strip()).append("\n\n");
+        }
+        int n = 1;
+        for (TodoItem todo : todos) {
+            out.append(n++).append(". ").append(todo.getContent()).append('\n');
+        }
+        return out.toString().stripTrailing();
     }
 
     /**
