@@ -47,7 +47,7 @@ rules:
   # reply is sent back for correction (a required action field is missing).
   # Demanded on every request, some hosts repeat the call that just succeeded
   # instead of closing with the action (dozens of timers for one request).
-  # Measured per host on OpenRouter, 2026-12-23.
+  # Measured per host, see readme/llm-tool-param-order.md.
   - match: "deepseek-v4*"
     toolChoice: correction
 
