@@ -11,6 +11,7 @@ import de.mhus.vance.api.slartibartfast.RecoveryRequest;
 import de.mhus.vance.api.slartibartfast.Subgoal;
 import de.mhus.vance.brain.ai.EngineChatFactory;
 import de.mhus.vance.brain.progress.LlmCallTracker;
+import de.mhus.vance.brain.slartibartfast.ReplyTruncatedException;
 import de.mhus.vance.brain.thinkengine.ThinkEngineContext;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import dev.langchain4j.data.message.AiMessage;
@@ -170,6 +171,7 @@ public class DecomposingPhase {
                 validationError = null;
                 break;
             } catch (DecomposeValidationException ve) {
+                ReplyTruncatedException.throwIfTruncated(response, "DECOMPOSING", modelAlias);
                 validationError = ve.getMessage();
                 log.info(
                         "Slartibartfast id='{}' DECOMPOSING attempt {} validation failed: {}",

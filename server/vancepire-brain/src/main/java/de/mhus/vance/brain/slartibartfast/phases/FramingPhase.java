@@ -10,6 +10,7 @@ import de.mhus.vance.api.slartibartfast.PhaseIteration;
 import de.mhus.vance.api.slartibartfast.Rationale;
 import de.mhus.vance.brain.ai.EngineChatFactory;
 import de.mhus.vance.brain.progress.LlmCallTracker;
+import de.mhus.vance.brain.slartibartfast.ReplyTruncatedException;
 import de.mhus.vance.brain.thinkengine.ThinkEngineContext;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import dev.langchain4j.data.message.AiMessage;
@@ -194,6 +195,7 @@ public class FramingPhase {
                 validationError = null;
                 break;
             } catch (FramingValidationException ve) {
+                ReplyTruncatedException.throwIfTruncated(response, "FRAMING", modelAlias);
                 validationError = ve.getMessage();
                 log.info(
                         "Slartibartfast id='{}' FRAMING attempt {} validation failed: {}",

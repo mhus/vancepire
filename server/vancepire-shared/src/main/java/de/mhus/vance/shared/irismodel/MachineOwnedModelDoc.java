@@ -14,6 +14,20 @@ public final class MachineOwnedModelDoc {
 
     private MachineOwnedModelDoc() {}
 
+    /** Ceiling of the default output cap, the value the curated catalog files use. */
+    private static final int DEFAULT_OUTPUT_CEILING = 32_768;
+
+    /**
+     * The {@code defaultMaxOutputTokens} to write for a model whose endpoint reports
+     * {@code maxOutputTokens} as its maximum. The catalog value is sent with every
+     * request, and reported maxima reach the whole context window, so it is held
+     * below {@link #DEFAULT_OUTPUT_CEILING} and half of the window.
+     */
+    public static int defaultOutputCap(int maxOutputTokens, @Nullable Integer contextWindowTokens) {
+        int cap = Math.min(maxOutputTokens, DEFAULT_OUTPUT_CEILING);
+        return contextWindowTokens == null ? cap : Math.min(cap, Math.max(1, contextWindowTokens / 2));
+    }
+
     /** The class of a model, stated by the endpoint that owns the list. */
     public record Classification(
             String kind,
@@ -61,6 +75,9 @@ public final class MachineOwnedModelDoc {
         }
         if (maxOutputTokens != null) {
             yaml.append("maxOutputTokens: ").append(maxOutputTokens).append('\n');
+            yaml.append("defaultMaxOutputTokens: ")
+                    .append(defaultOutputCap(maxOutputTokens, contextWindowTokens))
+                    .append('\n');
         }
         if (classification != null) {
             yaml.append("kind: ").append(yamlString(classification.kind())).append('\n');

@@ -48,6 +48,7 @@ public class ModelDocKindHandler implements KindHandler {
     private static final Set<String> NUMERIC_FIELDS = Set.of(
             "contextWindowTokens",
             "defaultMaxOutputTokens",
+            "maxOutputTokens",
             "timeoutSeconds",
             "actionLoopCorrections",
             "maxTools",

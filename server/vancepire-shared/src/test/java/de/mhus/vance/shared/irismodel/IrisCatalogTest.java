@@ -50,8 +50,17 @@ class IrisCatalogTest {
                 .containsEntry("kind", "chat")
                 .containsEntry("costCurrency", "EUR")
                 .containsEntry("contextWindowTokens", 128000)
-                .containsEntry("maxOutputTokens", 8000);
+                .containsEntry("maxOutputTokens", 8000)
+                .containsEntry("defaultMaxOutputTokens", 8000);
         assertThat((Map<String, Object>) doc.get("pricing")).containsEntry("cacheReadPerMTok", 0.05);
+    }
+
+    @Test
+    void defaultOutputCapStaysBelowCeilingAndHalfTheContext() {
+        assertThat(MachineOwnedModelDoc.defaultOutputCap(8_000, 128_000)).isEqualTo(8_000);
+        assertThat(MachineOwnedModelDoc.defaultOutputCap(943_718, 1_048_576)).isEqualTo(32_768);
+        assertThat(MachineOwnedModelDoc.defaultOutputCap(32_768, 32_768)).isEqualTo(16_384);
+        assertThat(MachineOwnedModelDoc.defaultOutputCap(65_536, null)).isEqualTo(32_768);
     }
 
     @Test

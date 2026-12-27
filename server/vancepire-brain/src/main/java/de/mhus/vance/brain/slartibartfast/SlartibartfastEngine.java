@@ -557,7 +557,12 @@ public class SlartibartfastEngine implements ThinkEngine {
 
             ArchitectStatus statusBefore = state.getStatus();
             int iterationsBefore = state.getIterations().size();
-            advanceOnePhase(process, ctx, state);
+            try {
+                advanceOnePhase(process, ctx, state);
+            } catch (ReplyTruncatedException e) {
+                state.setFailureReason(e.getMessage());
+                state.setStatus(ArchitectStatus.FAILED);
+            }
             persistState(process, state);
             emitPhaseProgress(process, statusBefore, state, iterationsBefore);
 

@@ -7,8 +7,10 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -100,12 +102,12 @@ public abstract class AbstractChatProvider implements AiModelProvider {
         // catalog default; otherwise OpenAI-wire gateways reserve the
         // entire remaining context window as output and overflow the
         // context limit on large prompts.
-        AiChatOptions effective = gated.getMaxTokens() != null
+        AiChatOptions capped = gated.getMaxTokens() != null
                 ? gated
                 : gated.toBuilder()
                         .maxTokens(modelInfo.effectiveMaxOutputTokens(null))
                         .build();
-        effective = stripUnsupportedParams(effective, modelInfo);
+        AiChatOptions effective = stripUnsupportedParams(capped, modelInfo);
         MessageParser parser =
                 messageParserRegistry.get(modelInfo.messageParser()).orElse(null);
         if (parser == null && modelInfo.messageParser() != null) {
@@ -115,17 +117,18 @@ public abstract class AbstractChatProvider implements AiModelProvider {
                     modelInfo.messageParser());
         }
         try {
-            BuiltChat built = withUsageGate(
-                    withAccounting(
-                            withCacheAwareUsage(
-                                    mergeSystemMessages(buildModels(config, effective, modelInfo), modelInfo)),
-                            attribution,
-                            modelInfo,
-                            config.providerInstance(),
-                            usageSink),
-                    attribution,
+            // A cap the caller or recipe chose is a decision and is not raised.
+            BuiltChat built = withOutputCap(
+                    assemble(config, effective, modelInfo, attribution),
                     modelInfo,
-                    usageGate);
+                    effective.getMaxTokens(),
+                    gated.getMaxTokens() != null
+                            ? null
+                            : larger -> assemble(
+                                    config,
+                                    effective.toBuilder().maxTokens(larger).build(),
+                                    modelInfo,
+                                    attribution));
             return new StandardAiChat(
                     config.fullName(),
                     getType(),
@@ -144,6 +147,42 @@ public abstract class AbstractChatProvider implements AiModelProvider {
             TEMPLATE_LOG.debug("Provider '{}' failed for '{}': {}", wireName, config.fullName(), e.toString());
             throw new AiChatException("Failed to build " + wireName + " chat for " + config.fullName(), e);
         }
+    }
+
+    /** The provider's models with accounting, usage gate and the request fixes around them. */
+    private BuiltChat assemble(
+            AiChatConfig config, AiChatOptions options, ModelInfo modelInfo, CallAttribution attribution) {
+        return withUsageGate(
+                withAccounting(
+                        withCacheAwareUsage(mergeSystemMessages(buildModels(config, options, modelInfo), modelInfo)),
+                        attribution,
+                        modelInfo,
+                        config.providerInstance(),
+                        usageSink),
+                attribution,
+                modelInfo,
+                usageGate);
+    }
+
+    /**
+     * Wraps the pair so a reply stopping at the output cap gets one attempt with more room and is
+     * marked when it stays cut off.
+     *
+     * @param larger builds the pair again with another cap; {@code null} keeps the cap fixed
+     * @see OutputCap
+     */
+    static BuiltChat withOutputCap(
+            BuiltChat built, ModelInfo modelInfo, int cap, @Nullable IntFunction<BuiltChat> larger) {
+        IntFunction<ChatModel> sync =
+                larger == null ? null : c -> larger.apply(c).sync();
+        IntFunction<StreamingChatModel> streaming = larger == null
+                ? null
+                : c -> Objects.requireNonNull(larger.apply(c).streaming());
+        return new BuiltChat(
+                new OutputCapChatModel(built.sync(), modelInfo, cap, sync),
+                built.streaming() == null
+                        ? null
+                        : new OutputCapStreamingChatModel(built.streaming(), modelInfo, cap, streaming));
     }
 
     /**

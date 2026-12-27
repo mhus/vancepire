@@ -13,6 +13,7 @@ import de.mhus.vance.brain.ai.EngineChatFactory;
 import de.mhus.vance.brain.progress.LlmCallTracker;
 import de.mhus.vance.brain.recipe.RecipeLoader;
 import de.mhus.vance.brain.recipe.ResolvedRecipe;
+import de.mhus.vance.brain.slartibartfast.ReplyTruncatedException;
 import de.mhus.vance.brain.slartibartfast.architect.SchemaArchitect;
 import de.mhus.vance.brain.thinkengine.ThinkEngineContext;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
@@ -172,6 +173,7 @@ public class ProposingPhase {
                 validationError = null;
                 break;
             } catch (ProposeValidationException ve) {
+                ReplyTruncatedException.throwIfTruncated(response, "PROPOSING", modelAlias);
                 validationError = ve.getMessage();
                 log.info(
                         "Slartibartfast id='{}' PROPOSING attempt {} validation failed: {}",

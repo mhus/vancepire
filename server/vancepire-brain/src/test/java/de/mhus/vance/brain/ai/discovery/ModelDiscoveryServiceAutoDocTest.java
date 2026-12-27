@@ -84,6 +84,7 @@ class ModelDiscoveryServiceAutoDocTest {
                 .contains("wireName: \"coding-proxy:acme-coding-ultra\"")
                 .contains("contextWindowTokens: 131072")
                 .contains("maxOutputTokens: 32768")
+                .contains("defaultMaxOutputTokens: 32768")
                 .contains("ownedBy: \"acme\"")
                 .doesNotContain("kind:");
     }
@@ -97,7 +98,8 @@ class ModelDiscoveryServiceAutoDocTest {
         assertThat(yaml)
                 .contains("ownedBy: \"openai\"")
                 .doesNotContain("contextWindowTokens:")
-                .doesNotContain("maxOutputTokens:");
+                .doesNotContain("maxOutputTokens:")
+                .doesNotContain("defaultMaxOutputTokens:");
     }
 
     @Test

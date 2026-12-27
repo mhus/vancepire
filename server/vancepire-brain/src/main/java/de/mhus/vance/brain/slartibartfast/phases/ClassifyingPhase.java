@@ -10,6 +10,7 @@ import de.mhus.vance.api.slartibartfast.PhaseIteration;
 import de.mhus.vance.api.slartibartfast.Rationale;
 import de.mhus.vance.brain.ai.EngineChatFactory;
 import de.mhus.vance.brain.progress.LlmCallTracker;
+import de.mhus.vance.brain.slartibartfast.ReplyTruncatedException;
 import de.mhus.vance.brain.thinkengine.ThinkEngineContext;
 import de.mhus.vance.shared.thinkprocess.ThinkProcessDocument;
 import dev.langchain4j.data.message.AiMessage;
@@ -260,6 +261,7 @@ public class ClassifyingPhase {
                 List<ParsedClaim> claims = parseAndValidate(text);
                 return new ClassifyResult(claims, attempt);
             } catch (ClassifyValidationException ve) {
+                ReplyTruncatedException.throwIfTruncated(response, "CLASSIFYING", modelAlias);
                 validationError = ve.getMessage();
                 log.info(
                         "Slartibartfast id='{}' CLASSIFYING source='{}' " + "attempt {} validation failed: {}",

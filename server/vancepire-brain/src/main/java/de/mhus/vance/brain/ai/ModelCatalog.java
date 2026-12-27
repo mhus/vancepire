@@ -1094,6 +1094,8 @@ public class ModelCatalog {
             // Chat
             "contextWindowTokens",
             "defaultMaxOutputTokens",
+            // The model's own maximum as its endpoint reports it; defaultMaxOutputTokens is what requests send
+            "maxOutputTokens",
             "size",
             "kind",
             "capabilities",
@@ -1221,7 +1223,8 @@ public class ModelCatalog {
                 maxTools,
                 mergeSystemMessages,
                 fimTemplate,
-                minCacheableInputTokens);
+                minCacheableInputTokens,
+                readInt(spec.get("maxOutputTokens"), 0));
     }
 
     /**

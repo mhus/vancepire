@@ -2,6 +2,7 @@ package de.mhus.vance.brain.tools;
 
 import de.mhus.vance.api.toolhealth.ToolHealthStatus;
 import de.mhus.vance.api.tools.ToolSpec;
+import de.mhus.vance.brain.ai.OutputCap;
 import de.mhus.vance.brain.history.HistoryTagBuilder;
 import de.mhus.vance.brain.history.HistoryTagSink;
 import de.mhus.vance.brain.recipe.RecipeResolver.ToolFilter;
@@ -717,6 +718,9 @@ public final class ContextToolsApi implements ToolBus {
      * checks against the broader dispatch pool.
      */
     public Map<String, Object> invoke(String name, Map<String, Object> params) {
+        if (params.containsKey(OutputCap.CUT_OFF_ARGUMENT)) {
+            throw new ToolException(OutputCap.CUT_OFF_TOOL_MESSAGE);
+        }
         if (isLlmVisible(name)) {
             return doInvoke(name, params);
         }

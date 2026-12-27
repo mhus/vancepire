@@ -51,7 +51,55 @@ public record ModelInfo(
          * Insights say "0 % cache hits because the prompts were too small"
          * instead of implying a fault.
          */
-        @Nullable Integer minCacheableInputTokens) {
+        @Nullable Integer minCacheableInputTokens,
+        /**
+         * The model's own output maximum as its endpoint reports it, {@code 0} when unknown.
+         * Requests send {@link #defaultMaxOutputTokens}; this is the room a second attempt may
+         * take after a reply was cut off.
+         */
+        int maxOutputTokens) {
+
+    /** Without a known output maximum. */
+    public ModelInfo(
+            String provider,
+            String modelName,
+            int contextWindowTokens,
+            int defaultMaxOutputTokens,
+            ModelSize size,
+            Set<ModelCapability> capabilities,
+            int timeoutSeconds,
+            int actionLoopCorrections,
+            boolean stripThinkTags,
+            @Nullable String messageParser,
+            @Nullable Pricing pricing,
+            OutputTokenParam outputTokenParam,
+            Set<SamplingParam> unsupportedParams,
+            @Nullable String reasoningEffortWhenOff,
+            @Nullable Integer maxTools,
+            boolean mergeSystemMessages,
+            @Nullable String fimTemplate,
+            @Nullable Integer minCacheableInputTokens) {
+        this(
+                provider,
+                modelName,
+                contextWindowTokens,
+                defaultMaxOutputTokens,
+                size,
+                capabilities,
+                timeoutSeconds,
+                actionLoopCorrections,
+                stripThinkTags,
+                messageParser,
+                pricing,
+                outputTokenParam,
+                unsupportedParams,
+                reasoningEffortWhenOff,
+                maxTools,
+                mergeSystemMessages,
+                fimTemplate,
+                minCacheableInputTokens,
+                /*maxOutputTokens*/ 0);
+    }
 
     /**
      * Pre-{@code minCacheableInputTokens} constructor — defaults the field to

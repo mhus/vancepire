@@ -328,6 +328,9 @@ public class ModelDiscoveryService {
         }
         if (model.maxOutputTokens() != null) {
             yaml.append("maxOutputTokens: ").append(model.maxOutputTokens()).append('\n');
+            yaml.append("defaultMaxOutputTokens: ")
+                    .append(MachineOwnedModelDoc.defaultOutputCap(model.maxOutputTokens(), model.contextWindowTokens()))
+                    .append('\n');
         }
         if (model.ownedBy() != null) {
             yaml.append("ownedBy: ").append(yamlString(model.ownedBy())).append('\n');
