@@ -8,6 +8,7 @@ contextWindowTokens: 262144
 # The provider flags reasoning — the cap must cover a thinking pass, not
 # just the visible answer (see cortecs/glm-5.2.yaml for the failure mode).
 defaultMaxOutputTokens: 16384
+maxOutputTokens: 131072
 size: SMALL
 capabilities:
 - vision
