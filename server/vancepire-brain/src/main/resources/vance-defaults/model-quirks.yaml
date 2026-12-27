@@ -43,11 +43,13 @@ rules:
   - match: "deepseek-v4*"
     messageParser: "deepseek-v4"
 
-  # No `toolChoice: required` for DeepSeek V4: with a tool call demanded, some
-  # hosts repeat the call that just succeeded instead of closing with the
-  # action (dozens of timers for one request), and several leave required
-  # action fields empty more often than under auto. Measured per host, see
-  # readme/llm-tool-param-order.md.
+  # DeepSeek V4 under the action loop: a tool call is demanded only when a
+  # reply is sent back for correction (a required action field is missing).
+  # Demanded on every request, some hosts repeat the call that just succeeded
+  # instead of closing with the action (dozens of timers for one request).
+  # Measured per host, see readme/llm-tool-param-order.md.
+  - match: "deepseek-v4*"
+    toolChoice: correction
 
   # GLM-5.x family (Zhipu, via cortecs): the model occasionally emits
   # structurally invalid JSON in function.arguments — observed

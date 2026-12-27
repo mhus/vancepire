@@ -139,7 +139,7 @@ public abstract class AbstractChatProvider implements AiModelProvider {
                     modelInfo.stripThinkTags(),
                     responseSanitizer,
                     parser,
-                    modelInfo.toolCallRequired());
+                    modelInfo.toolChoice());
         } catch (AiChatException e) {
             // Subclass already produced a typed message — pass through
             // verbatim so call sites see the precise failure cause.

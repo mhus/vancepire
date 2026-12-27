@@ -1611,7 +1611,8 @@ public class EddieEngine extends StructuredActionEngine {
                     + "RELAY_INBOX (notification → user), ANSWER (short status), "
                     + "or WAIT — and let the user decide whether more work is wanted.";
         }
-        return null;
+        return de.mhus.vance.brain.thinkengine.action.RequiredActionFields.missing(
+                action, EddieActionSchema.REQUIRED_FIELDS);
     }
 
     @Override

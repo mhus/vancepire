@@ -6,6 +6,7 @@ import de.mhus.vance.api.thinkprocess.ThinkProcessStatus;
 import de.mhus.vance.api.ws.MessageType;
 import de.mhus.vance.brain.ai.AiChat;
 import de.mhus.vance.brain.ai.AiChatException;
+import de.mhus.vance.brain.ai.ToolChoicePolicy;
 import de.mhus.vance.brain.events.ChunkBatcher;
 import de.mhus.vance.brain.events.ClientEventPublisher;
 import de.mhus.vance.brain.events.StreamingProperties;
@@ -548,6 +549,8 @@ public abstract class StructuredActionEngine implements ThinkEngine {
         // correction round. The user has already seen it stream in.
         String unsentProse = "";
         java.util.Deque<String> recentReadBatches = new java.util.ArrayDeque<>();
+        // The reply was sent back, the next one has to be the action.
+        boolean correcting = false;
 
         int budget = maxIters;
         for (int iter = 0; iter < budget; iter++) {
@@ -604,6 +607,8 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                 TakenUp takenUp = midTurnInbox.takeUp();
                 List<ChatMessage> arrived = takenUp.messages();
                 messages.addAll(arrived);
+                // New input may need read tools again.
+                correcting = false;
                 // A new user message is new work: the count towards the judge
                 // starts over. The turn wallclock does not.
                 if (takenUp.iterationBudget() > 0) {
@@ -621,13 +626,15 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                         arrived.size());
             }
 
-            // Every iteration of this loop ends in a tool call (the action tool); a model whose
-            // catalog entry says so is made to call one instead of answering in prose. Everyone
-            // else keeps the provider default, nothing is sent.
+            // Every turn of this loop ends in a tool call (the action tool). A model whose catalog entry says
+            // so is made to call one instead of answering in prose, always or only when it is correcting — see
+            // ToolChoicePolicy. Everyone else keeps the provider default, nothing is sent.
+            boolean demandAction = correcting && aiChat.toolChoicePolicy() == ToolChoicePolicy.CORRECTION;
+            correcting = false;
             ChatRequest.Builder reqBuilder = ChatRequest.builder()
                     .messages(turnContextHandlers.apply(messages, ctx, process))
-                    .toolSpecifications(allSpecs);
-            if (aiChat.requiresToolCall()) {
+                    .toolSpecifications(demandAction ? List.of(buildActionToolSpec()) : allSpecs);
+            if (demandAction || aiChat.toolChoicePolicy() == ToolChoicePolicy.REQUIRED) {
                 reqBuilder.toolChoice(ToolChoice.REQUIRED);
             }
             ChatRequest req = reqBuilder.build();
@@ -693,6 +700,7 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                     messages.add(reply);
                     messages.add(SystemMessage.from(noActionCorrection()));
                     corrections++;
+                    correcting = true;
                     continue;
                 }
                 // Recovery: the LLM sometimes refuses the tool-call
@@ -845,6 +853,7 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                             actionRetries);
                     messages.add(ToolExecutionResultMessage.from(actionCall, invalidActionToolResult(parsed.error())));
                     corrections++;
+                    correcting = true;
                     continue;
                 }
                 log.warn(
@@ -872,6 +881,7 @@ public abstract class StructuredActionEngine implements ThinkEngine {
                             actionRetries);
                     messages.add(ToolExecutionResultMessage.from(actionCall, semanticRejectToolResult(semanticReject)));
                     corrections++;
+                    correcting = true;
                     continue;
                 }
                 log.warn(

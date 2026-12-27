@@ -80,7 +80,8 @@ class StructuredActionEngineCorrectionBudgetTest {
     void aModelThatNeedsIt_isMadeToCallATool_everyoneElseKeepsTheProviderDefault() {
         engine.replies.add(action("ANSWER"));
         AiChat demanding = mock(AiChat.class);
-        org.mockito.Mockito.when(demanding.requiresToolCall()).thenReturn(true);
+        org.mockito.Mockito.when(demanding.toolChoicePolicy())
+                .thenReturn(de.mhus.vance.brain.ai.ToolChoicePolicy.REQUIRED);
         run(demanding, 0);
 
         engine.replies.add(action("ANSWER"));
@@ -90,6 +91,24 @@ class StructuredActionEngineCorrectionBudgetTest {
         assertThat(engine.requests.get(0).toolChoice())
                 .isEqualTo(dev.langchain4j.model.chat.request.ToolChoice.REQUIRED);
         assertThat(engine.requests.get(1).toolChoice()).isNull();
+    }
+
+    @Test
+    void aModelThatDemandsOnlyOnCorrection_isLeftFree_thenOfferedTheActionToolAlone() {
+        engine.replies.add(AiMessage.from("The board has three cards."));
+        engine.replies.add(action("ANSWER"));
+        AiChat correcting = mock(AiChat.class);
+        org.mockito.Mockito.when(correcting.toolChoicePolicy())
+                .thenReturn(de.mhus.vance.brain.ai.ToolChoicePolicy.CORRECTION);
+        run(correcting, 2);
+
+        assertThat(engine.requests).hasSize(2);
+        assertThat(engine.requests.get(0).toolChoice()).isNull();
+        assertThat(engine.requests.get(1).toolChoice())
+                .isEqualTo(dev.langchain4j.model.chat.request.ToolChoice.REQUIRED);
+        assertThat(engine.requests.get(1).toolSpecifications())
+                .extracting(dev.langchain4j.agent.tool.ToolSpecification::name)
+                .containsExactly("test_action");
     }
 
     private static AiMessage action(String type) {

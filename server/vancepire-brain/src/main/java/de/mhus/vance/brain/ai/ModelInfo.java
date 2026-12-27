@@ -58,13 +58,8 @@ public record ModelInfo(
          * take after a reply was cut off.
          */
         int maxOutputTokens,
-        /**
-         * The model must call a tool in every request that offers tools ({@code tool_choice:
-         * required}). Some models fill the optional fields of a wide action schema carelessly
-         * under {@code auto} and answer correctly when a call is demanded. Only the action loop
-         * acts on it, its requests always end in a tool call.
-         */
-        boolean toolCallRequired) {
+        /** When a tool call is demanded from the model, see {@link ToolChoicePolicy}. */
+        ToolChoicePolicy toolChoice) {
 
     /** Without the tool-choice quirk. */
     public ModelInfo(
@@ -107,7 +102,7 @@ public record ModelInfo(
                 fimTemplate,
                 minCacheableInputTokens,
                 maxOutputTokens,
-                /*toolCallRequired*/ false);
+                ToolChoicePolicy.AUTO);
     }
 
     /** Without a known output maximum. */

@@ -112,8 +112,8 @@ class ChainedAiChat implements AiChat {
 
     /** The primary entry decides; a fallback only takes over a failed call. */
     @Override
-    public boolean requiresToolCall() {
-        return entries.get(0).requiresToolCall();
+    public ToolChoicePolicy toolChoicePolicy() {
+        return entries.get(0).toolChoicePolicy();
     }
 
     @Override

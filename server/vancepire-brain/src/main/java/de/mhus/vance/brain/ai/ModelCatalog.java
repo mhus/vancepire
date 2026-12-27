@@ -1184,9 +1184,11 @@ public class ModelCatalog {
         }
         // Same two-layer resolution: explicit YAML wins, family pattern fills the gap.
         String toolChoice = readString(spec.get("toolChoice"));
-        boolean toolCallRequired = toolChoice != null
-                ? "required".equalsIgnoreCase(toolChoice)
-                : modelQuirks.toolCallRequiredFor(modelName).orElse(false);
+        ToolChoicePolicy toolChoicePolicy = java.util.Arrays.stream(ToolChoicePolicy.values())
+                .filter(policy -> policy.name().equalsIgnoreCase(toolChoice))
+                .findFirst()
+                .or(() -> modelQuirks.toolChoiceFor(modelName))
+                .orElse(ToolChoicePolicy.AUTO);
         // Smallest cacheable prompt — Anthropic refuses to cache below a
         // per-family floor (512–4.096 tokens) and says nothing about it.
         // Absent = no known minimum.
@@ -1232,7 +1234,7 @@ public class ModelCatalog {
                 fimTemplate,
                 minCacheableInputTokens,
                 readInt(spec.get("maxOutputTokens"), 0),
-                toolCallRequired);
+                toolChoicePolicy);
     }
 
     /**

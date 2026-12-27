@@ -585,4 +585,14 @@ public final class ArthurActionSchema {
         root.put("required", List.of("type", "reason"));
         return root;
     }
+
+    /**
+     * What an action cannot be carried out without, see {@link de.mhus.vance.brain.thinkengine.action.RequiredActionFields}.
+     * Types with a fallback for their text (ANSWER, ASK_USER, REJECT) are not listed.
+     */
+    public static final java.util.Map<String, java.util.List<String>> REQUIRED_FIELDS = java.util.Map.of(
+            TYPE_DELEGATE, java.util.List.of(PARAM_PROMPT),
+            TYPE_LEARN, java.util.List.of(PARAM_SCOPE, PARAM_CONTENT),
+            TYPE_NOTIFY_USER, java.util.List.of(PARAM_MESSAGE),
+            TYPE_PROPOSE_PLAN, java.util.List.of(PARAM_PLAN, PARAM_TODOS));
 }

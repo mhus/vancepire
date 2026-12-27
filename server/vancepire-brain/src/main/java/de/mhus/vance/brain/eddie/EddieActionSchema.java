@@ -597,4 +597,16 @@ public final class EddieActionSchema {
         root.put("required", List.of("type", "reason"));
         return root;
     }
+
+    /**
+     * What an action cannot be carried out without, see {@link de.mhus.vance.brain.thinkengine.action.RequiredActionFields}.
+     * Types with a fallback for their text (ANSWER, ASK_USER, REJECT) are not listed.
+     */
+    public static final java.util.Map<String, java.util.List<String>> REQUIRED_FIELDS = java.util.Map.of(
+            TYPE_DELEGATE_PROJECT, java.util.List.of(PARAM_PROJECT_NAME, PARAM_PROJECT_GOAL),
+            TYPE_STEER_PROJECT, java.util.List.of(PARAM_CONTENT),
+            TYPE_RELAY_INBOX, java.util.List.of(PARAM_INBOX_TITLE, PARAM_SPOKEN),
+            TYPE_MEDIATE, java.util.List.of(PARAM_TARGET),
+            TYPE_LEARN, java.util.List.of(PARAM_SCOPE, PARAM_CONTENT),
+            TYPE_NOTIFY_USER, java.util.List.of(PARAM_MESSAGE));
 }

@@ -129,11 +129,11 @@ public class ModelQuirks {
     }
 
     /**
-     * Whether the action loop must demand a tool call from {@code modelName}
-     * ({@code toolChoice: required}), or empty when no rule speaks about it.
+     * When the action loop demands a tool call from {@code modelName} ({@code toolChoice:}), or empty when no
+     * rule speaks about it.
      */
-    public Optional<Boolean> toolCallRequiredFor(@Nullable String modelName) {
-        return firstMatch(modelName, Rule::toolCallRequired);
+    public Optional<ToolChoicePolicy> toolChoiceFor(@Nullable String modelName) {
+        return firstMatch(modelName, Rule::toolChoice);
     }
 
     private <T> Optional<T> firstMatch(
@@ -234,13 +234,13 @@ public class ModelQuirks {
                         fimTemplate);
                 fimTemplate = null;
             }
-            Boolean toolCallRequired = readToolChoice(rmap.get("toolChoice"), index);
+            ToolChoicePolicy toolChoice = readToolChoice(rmap.get("toolChoice"), index);
             if (parser == null
                     && tokenParam == null
                     && unsupported == null
                     && reasoningOff == null
                     && fimTemplate == null
-                    && toolCallRequired == null) {
+                    && toolChoice == null) {
                 log.warn("ModelQuirks: rule #{} ('{}') carries no quirk field — skipped", index, pattern);
                 continue;
             }
@@ -251,25 +251,27 @@ public class ModelQuirks {
                     unsupported,
                     reasoningOff,
                     fimTemplate,
-                    toolCallRequired,
+                    toolChoice,
                     globToRegex(pattern)));
         }
         return List.copyOf(out);
     }
 
     /** A rule's {@code toolChoice}: {@code required} or {@code auto}; anything else is ignored. */
-    private static @Nullable Boolean readToolChoice(@Nullable Object raw, int index) {
+    private static @Nullable ToolChoicePolicy readToolChoice(@Nullable Object raw, int index) {
         if (raw == null) {
             return null;
         }
         String value = raw.toString().trim();
-        if (value.equalsIgnoreCase("required")) {
-            return Boolean.TRUE;
+        for (ToolChoicePolicy policy : ToolChoicePolicy.values()) {
+            if (policy.name().equalsIgnoreCase(value)) {
+                return policy;
+            }
         }
-        if (value.equalsIgnoreCase("auto")) {
-            return Boolean.FALSE;
-        }
-        log.warn("ModelQuirks: rule #{} has unknown toolChoice '{}' — ignored (expected required / auto)", index, raw);
+        log.warn(
+                "ModelQuirks: rule #{} has unknown toolChoice '{}' — ignored (expected auto / required / correction)",
+                index,
+                raw);
         return null;
     }
 
@@ -341,6 +343,6 @@ public class ModelQuirks {
             @Nullable Set<SamplingParam> unsupportedParams,
             @Nullable String reasoningEffortWhenOff,
             @Nullable String fimTemplate,
-            @Nullable Boolean toolCallRequired,
+            @Nullable ToolChoicePolicy toolChoice,
             Pattern compiled) {}
 }

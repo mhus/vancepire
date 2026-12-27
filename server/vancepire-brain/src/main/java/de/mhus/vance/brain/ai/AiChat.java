@@ -93,10 +93,10 @@ public interface AiChat {
     boolean isAvailable();
 
     /**
-     * Whether a request that offers tools must demand a tool call ({@code tool_choice: required}).
-     * Set per model in the catalog; only a loop that always ends in a tool call may act on it.
+     * When a request that offers tools must demand a tool call. Only a loop that always ends in a tool call may
+     * act on it.
      */
-    default boolean requiresToolCall() {
-        return false;
+    default ToolChoicePolicy toolChoicePolicy() {
+        return ToolChoicePolicy.AUTO;
     }
 }

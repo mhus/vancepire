@@ -205,12 +205,12 @@ class ModelQuirksTest {
     }
 
     @Test
-    void bundledRules_leaveDeepseekV4ToTheProviderDefault_inEveryHostingForm() {
-        // A demanded tool call made some hosts repeat a successful call over and over.
+    void bundledRules_demandAToolCallFromDeepseekV4_onlyOnCorrection_inEveryHostingForm() {
+        // A call demanded on every request made some hosts repeat a successful one over and over.
         ModelQuirks quirks = new ModelQuirks(new ClassPathResource("vance-defaults/model-quirks.yaml"));
-        assertThat(quirks.toolCallRequiredFor("deepseek-v4-pro")).isEmpty();
-        assertThat(quirks.toolCallRequiredFor("deepseek/deepseek-v4-pro-0813")).isEmpty();
-        assertThat(quirks.toolCallRequiredFor("eu/deepseek-v4-flash")).isEmpty();
+        assertThat(quirks.toolChoiceFor("deepseek-v4-pro")).contains(ToolChoicePolicy.CORRECTION);
+        assertThat(quirks.toolChoiceFor("deepseek/deepseek-v4-pro-0813")).contains(ToolChoicePolicy.CORRECTION);
+        assertThat(quirks.toolChoiceFor("eu/deepseek-v4-flash")).contains(ToolChoicePolicy.CORRECTION);
     }
 
     @Test
@@ -232,9 +232,9 @@ class ModelQuirksTest {
     @Test
     void otherModels_keepTheProviderDefaultForToolChoice() {
         ModelQuirks quirks = new ModelQuirks(new ClassPathResource("vance-defaults/model-quirks.yaml"));
-        assertThat(quirks.toolCallRequiredFor("qwen/qwen3.7-flash")).isEmpty();
-        assertThat(quirks.toolCallRequiredFor("claude-sonnet-5.5")).isEmpty();
-        assertThat(quirks.toolCallRequiredFor("deepseek-chat")).isEmpty();
-        assertThat(quirks.toolCallRequiredFor(null)).isEmpty();
+        assertThat(quirks.toolChoiceFor("qwen/qwen3.7-flash")).isEmpty();
+        assertThat(quirks.toolChoiceFor("claude-sonnet-5.5")).isEmpty();
+        assertThat(quirks.toolChoiceFor("deepseek-chat")).isEmpty();
+        assertThat(quirks.toolChoiceFor(null)).isEmpty();
     }
 }
