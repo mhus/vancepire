@@ -43,15 +43,11 @@ rules:
   - match: "deepseek-v4*"
     messageParser: "deepseek-v4"
 
-  # DeepSeek V4 under the action loop.
-  - match: "deepseek-v4*"
-    # The action schema has many optional fields. Under tool_choice=auto the
-    # model fills some of them with stand-ins and leaves the one the action
-    # needs empty (LEARN without `content`, DELEGATE without `prompt`); with a
-    # tool call demanded it answers correctly. Verified against OpenRouter,
-    # deepseek-v4-pro-0813, real system prompt: 4/4 wrong under auto, 4/4
-    # right under required.
-    toolChoice: required
+  # No `toolChoice: required` for DeepSeek V4: with a tool call demanded, some
+  # hosts repeat the call that just succeeded instead of closing with the
+  # action (dozens of timers for one request), and several leave required
+  # action fields empty more often than under auto. Measured per host, see
+  # readme/llm-tool-param-order.md.
 
   # GLM-5.x family (Zhipu, via cortecs): the model occasionally emits
   # structurally invalid JSON in function.arguments — observed

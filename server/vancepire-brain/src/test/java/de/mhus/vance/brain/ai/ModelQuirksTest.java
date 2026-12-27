@@ -205,11 +205,12 @@ class ModelQuirksTest {
     }
 
     @Test
-    void bundledRules_demandAToolCallFromDeepseekV4_inEveryHostingForm() {
+    void bundledRules_leaveDeepseekV4ToTheProviderDefault_inEveryHostingForm() {
+        // A demanded tool call made some hosts repeat a successful call over and over.
         ModelQuirks quirks = new ModelQuirks(new ClassPathResource("vance-defaults/model-quirks.yaml"));
-        assertThat(quirks.toolCallRequiredFor("deepseek-v4-pro")).contains(true);
-        assertThat(quirks.toolCallRequiredFor("deepseek/deepseek-v4-pro-0813")).contains(true);
-        assertThat(quirks.toolCallRequiredFor("eu/deepseek-v4-flash")).contains(true);
+        assertThat(quirks.toolCallRequiredFor("deepseek-v4-pro")).isEmpty();
+        assertThat(quirks.toolCallRequiredFor("deepseek/deepseek-v4-pro-0813")).isEmpty();
+        assertThat(quirks.toolCallRequiredFor("eu/deepseek-v4-flash")).isEmpty();
     }
 
     @Test
