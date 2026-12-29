@@ -65,6 +65,30 @@ class ModelCatalogTest {
     }
 
     @Test
+    void bundled_currentClaudeModels_thinkAdaptively_withRoomForIt() {
+        for (String model : List.of("claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-haiku-5-5")) {
+            ModelInfo info = catalog.lookup("anthropic", model).orElseThrow();
+
+            assertThat(info.contextWindowTokens()).as(model).isEqualTo(1_000_000);
+            assertThat(info.defaultMaxOutputTokens()).as(model).isEqualTo(32_768);
+            assertThat(info.thinkingMode()).as(model).isEqualTo(ThinkingMode.ADAPTIVE);
+            assertThat(info.capabilities())
+                    .as(model)
+                    .contains(ModelCapability.VISION, ModelCapability.PDF, ModelCapability.THINKING);
+            assertThat(info.pricing()).as(model).isNotNull();
+        }
+    }
+
+    /** Haiku 5.5 may ignore a system message that follows a tool result. */
+    @Test
+    void bundled_haiku55_keepsSystemBlocksOutOfTheConversation() {
+        assertThat(catalog.lookupOrDefault("anthropic", "claude-haiku-5-5").capabilities())
+                .doesNotContain(ModelCapability.MID_CONVERSATION_SYSTEM);
+        assertThat(catalog.lookupOrDefault("anthropic", "claude-opus-5-6").capabilities())
+                .contains(ModelCapability.MID_CONVERSATION_SYSTEM);
+    }
+
+    @Test
     void bundled_unknown_model_returns_fallback_via_lookupOrDefault() {
         ModelInfo info = catalog.lookupOrDefault("nonexistent", "ghost-1");
 

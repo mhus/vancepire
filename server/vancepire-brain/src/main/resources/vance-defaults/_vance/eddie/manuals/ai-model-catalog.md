@@ -190,9 +190,11 @@ breakpoint — the conversation history is written into the prompt cache once
 and read on every later turn instead of being re-billed at full input price.
 Declaring it for a model that rejects those messages fails every call with a
 provider-side 400 *and* throws away the cache win. List it only when the
-vendor documentation confirms it (as of 2026-10: Opus 4.8, Opus 5/5.5, Sonnet
-5.5, Fable 5/5.1, Mythos 5/5.1 — never Haiku, never the 4.x families, and not
-Sonnet 5). Models without the flag keep today's layout: system + tools
+vendor documentation confirms it (as of 2026-12: Opus 4.8, Opus 5/5.5/5.6,
+Sonnet 5.5/5.6, Fable 5/5.1/5.2, Mythos 5/5.1/5.2, Haiku 5.5 — not Sonnet 5 and
+no other 4.x model). Haiku 5.5 and Sonnet 5.5 accept it but may ignore a system
+message right after a tool result, which is where it lands in a tool loop; the
+bundled Haiku 5.5 entry leaves it out for that reason. Models without the flag keep today's layout: system + tools
 cached, history uncached.
 
 ### Image-only fields (when `kind: image`)

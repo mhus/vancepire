@@ -38,9 +38,10 @@ public enum ModelCapability {
     THINKING,
     /**
      * Model accepts {@code {role:"system"}} messages inside the conversation
-     * without that invalidating the prompt cache (Anthropic: Opus 4.8/5/5.5,
-     * Sonnet 5.5, Fable/Mythos 5 and 5.1 — <b>not</b> Sonnet 5, Haiku or the
-     * 4.x families). The Anthropic mapper needs this to move the dynamic
+     * without that invalidating the prompt cache (Anthropic: Opus 4.8/5/5.5/5.6,
+     * Sonnet 5.5/5.6, Fable/Mythos 5/5.1/5.2, Haiku 5.5 — <b>not</b> Sonnet 5
+     * or the other 4.x models). Haiku 5.5 and Sonnet 5.5 may ignore such a
+     * message right after a tool result. The Anthropic mapper needs this to move the dynamic
      * system blocks out of the top-level {@code system} array, which is what
      * makes the history cache breakpoint (see {@link CacheBoundary}) hit at
      * all. Unknown models are treated as <i>without</i> the capability:

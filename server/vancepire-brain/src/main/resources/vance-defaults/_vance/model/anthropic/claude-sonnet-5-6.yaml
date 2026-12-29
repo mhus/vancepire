@@ -1,0 +1,21 @@
+contextWindowTokens: 1000000
+# Thinking is always on for this model and counts as output —
+# the cap must cover a thinking pass, not just the visible answer.
+defaultMaxOutputTokens: 32768
+maxOutputTokens: 128000
+minCacheableInputTokens: 512
+timeoutSeconds: 300
+size: LARGE
+capabilities:
+- vision
+- pdf
+- thinking
+- mid-conversation-system
+
+# Rates: platform.claude.com/docs/en/about-claude/pricing, 2026-12-29.
+pricing:
+  currency: USD
+  inputPerMTok: 2.0
+  outputPerMTok: 10.0
+  cacheReadPerMTok: 0.1
+  cacheWritePerMTok: 2.5

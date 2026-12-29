@@ -1,0 +1,26 @@
+contextWindowTokens: 1000000
+# Thinking is on by default for this model and counts as output —
+# the cap must cover a thinking pass, not just the visible answer.
+defaultMaxOutputTokens: 32768
+maxOutputTokens: 128000
+minCacheableInputTokens: 512
+timeoutSeconds: 120
+size: SMALL
+# No mid-conversation-system: the API accepts it, but this model may treat a
+# system message right after a tool result as untrusted text and ignore it.
+# That is where the dynamic system blocks land in a tool loop.
+capabilities:
+- vision
+- pdf
+- thinking
+
+# Rates: platform.claude.com/docs/en/about-claude/pricing, 2026-12-29.
+# Valid for prompts up to 100k tokens. Longer prompts cost five times as much
+# (0.50 / 2.50 / 0.05 / 0.625); the catalog has no price tiers, so reported
+# costs are too low for them.
+pricing:
+  currency: USD
+  inputPerMTok: 0.1
+  outputPerMTok: 0.5
+  cacheReadPerMTok: 0.01
+  cacheWritePerMTok: 0.125
