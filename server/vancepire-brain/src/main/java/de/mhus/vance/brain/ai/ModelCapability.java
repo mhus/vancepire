@@ -17,7 +17,7 @@ import java.util.Optional;
  *       a PDFBox text-extract fallback applied before the call.</li>
  *   <li>{@link #THINKING} — model accepts an explicit reasoning /
  *       extended-thinking control on the request (Anthropic's
- *       {@code thinking={type:enabled,…}}, Gemini 2.5's
+ *       {@code thinking={type:adaptive}}, Gemini 2.5's
  *       {@code thinkingConfig}, OpenAI o-series reasoning_effort).
  *       Without this flag a recipe's {@code thinking: high} request is
  *       silently downgraded to off by the provider — the API would

@@ -9,6 +9,7 @@ import de.mhus.vance.brain.ai.ModelCapability;
 import de.mhus.vance.brain.ai.ModelInfo;
 import de.mhus.vance.brain.ai.SystemBlockKind;
 import de.mhus.vance.brain.ai.ThinkingLevel;
+import de.mhus.vance.brain.ai.ThinkingMode;
 import de.mhus.vance.brain.ai.VanceSystemMessage;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -127,10 +128,7 @@ final class AnthropicRequestMapper {
         }
 
         // ─── Thinking ──────────────────────────────────────────────
-        @Nullable Map<String, Object> thinking = buildThinking(options.getThinkingLevel());
-        if (thinking != null) {
-            body.put("thinking", thinking);
-        }
+        putThinking(body, options.getThinkingLevel(), modelInfo.thinkingMode());
 
         // ─── Stop sequences ────────────────────────────────────────
         // The only knob of this group Anthropic still takes. temperature /
@@ -147,33 +145,54 @@ final class AnthropicRequestMapper {
     }
 
     /**
-     * Build Anthropic's {@code thinking} block — {@code null} when
-     * {@link ThinkingLevel#OFF} (no extended-thinking, fastest path).
-     * Token budgets are tuned to match the analogous tiers on other
-     * providers ({@code reasoning_effort} on OpenAI,
-     * {@code thinkingLevel} on Gemini): MINIMAL=1024 (Anthropic's
-     * documented minimum), LOW=2000, MEDIUM=8000, HIGH=16000.
-     *
-     * <p>Anthropic uses {@code budget_tokens}; max_tokens on the request
-     * must be ≥ budget_tokens, but that's the engine's responsibility —
-     * we don't second-guess it here.
+     * Writes the requested reasoning level in the form the model takes (see {@link ThinkingMode}); nothing for
+     * {@link ThinkingLevel#OFF}. Off then means "not asked for": Claude 5 and newer still think on their own
+     * default effort, and most of them reject an explicit {@code disabled}.
      */
-    static @Nullable Map<String, Object> buildThinking(ThinkingLevel level) {
+    private static void putThinking(Map<String, Object> body, @Nullable ThinkingLevel level, ThinkingMode mode) {
         if (level == null || level == ThinkingLevel.OFF) {
-            return null;
+            return;
         }
-        int budget =
-                switch (level) {
-                    case MINIMAL -> 1024;
-                    case LOW -> 2000;
-                    case MEDIUM -> 8000;
-                    case HIGH -> 16000;
-                    case OFF -> throw new IllegalStateException("OFF handled above");
-                };
-        Map<String, Object> block = new LinkedHashMap<>();
-        block.put("type", "enabled");
-        block.put("budget_tokens", budget);
-        return block;
+        Map<String, Object> thinking = new LinkedHashMap<>();
+        switch (mode) {
+            case ADAPTIVE -> {
+                thinking.put("type", "adaptive");
+                // From Claude 4.7 on the default is "omitted": thinking blocks with empty
+                // text, which would silence the thoughts side-channel.
+                thinking.put("display", "summarized");
+                body.put("output_config", Map.of("effort", effort(level)));
+            }
+            case BUDGET -> {
+                thinking.put("type", "enabled");
+                thinking.put("budget_tokens", budgetTokens(level));
+            }
+        }
+        body.put("thinking", thinking);
+    }
+
+    /** {@code output_config.effort} for a level. Anthropic has no tier below {@code low}. */
+    private static String effort(ThinkingLevel level) {
+        return switch (level) {
+            case MINIMAL, LOW -> "low";
+            case MEDIUM -> "medium";
+            case HIGH -> "high";
+            case OFF -> throw new IllegalStateException("OFF carries no effort");
+        };
+    }
+
+    /**
+     * {@code budget_tokens} for a level; 1024 is Anthropic's documented minimum. The request's
+     * {@code max_tokens} must be larger, but that's the engine's responsibility — we don't
+     * second-guess it here.
+     */
+    private static int budgetTokens(ThinkingLevel level) {
+        return switch (level) {
+            case MINIMAL -> 1024;
+            case LOW -> 2000;
+            case MEDIUM -> 8000;
+            case HIGH -> 16000;
+            case OFF -> throw new IllegalStateException("OFF carries no budget");
+        };
     }
 
     /**

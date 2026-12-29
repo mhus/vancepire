@@ -251,6 +251,28 @@ class ModelCatalogTest {
     }
 
     @Test
+    void thinkingMode_yamlWins_thenTheFamilyRule_thenAdaptive() {
+        stubModelDoc(TENANT, PROJECT, "anthropic/claude-future.yaml", """
+                contextWindowTokens: 200000
+                """);
+        stubModelDoc(TENANT, PROJECT, "anthropic/renamed-old-claude.yaml", """
+                contextWindowTokens: 200000
+                thinkingMode: budget
+                """);
+        catalog.refresh();
+
+        assertThat(catalog.lookupOrDefault(TENANT, PROJECT, "anthropic", "claude-future")
+                        .thinkingMode())
+                .isEqualTo(ThinkingMode.ADAPTIVE);
+        assertThat(catalog.lookupOrDefault(TENANT, PROJECT, "anthropic", "renamed-old-claude")
+                        .thinkingMode())
+                .isEqualTo(ThinkingMode.BUDGET);
+        assertThat(catalog.lookupOrDefault(TENANT, PROJECT, "anthropic", "claude-sonnet-4-5")
+                        .thinkingMode())
+                .isEqualTo(ThinkingMode.BUDGET);
+    }
+
+    @Test
     void capabilities_are_replaced_not_concatenated() {
         // Bundled gives claude-sonnet-4-5 capabilities=[vision, pdf, thinking].
         // Project explicitly lists only [vision]. Final result: [vision].

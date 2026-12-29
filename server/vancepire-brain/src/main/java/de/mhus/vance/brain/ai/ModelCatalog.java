@@ -1098,6 +1098,8 @@ public class ModelCatalog {
             "maxOutputTokens",
             // "required": the action loop demands a tool call in every request (tool_choice)
             "toolChoice",
+            // Anthropic wire: "adaptive" (default) or "budget" (Claude 4.5 and older)
+            "thinkingMode",
             "size",
             "kind",
             "capabilities",
@@ -1189,6 +1191,19 @@ public class ModelCatalog {
                 .findFirst()
                 .or(() -> modelQuirks.toolChoiceFor(modelName))
                 .orElse(ToolChoicePolicy.AUTO);
+        // Same two-layer resolution; the default is what every Claude since 4.6 takes.
+        String thinkingModeRaw = readString(spec.get("thinkingMode"));
+        ThinkingMode thinkingMode = ThinkingMode.fromYaml(thinkingModeRaw);
+        if (thinkingMode == null) {
+            if (thinkingModeRaw != null) {
+                log.warn(
+                        "ModelCatalog: '{}/{}' has unknown thinkingMode '{}' — ignored (expected adaptive / budget)",
+                        provider,
+                        modelName,
+                        thinkingModeRaw);
+            }
+            thinkingMode = modelQuirks.thinkingModeFor(modelName).orElse(ThinkingMode.ADAPTIVE);
+        }
         // Smallest cacheable prompt — Anthropic refuses to cache below a
         // per-family floor (512–4.096 tokens) and says nothing about it.
         // Absent = no known minimum.
@@ -1234,7 +1249,8 @@ public class ModelCatalog {
                 fimTemplate,
                 minCacheableInputTokens,
                 readInt(spec.get("maxOutputTokens"), 0),
-                toolChoicePolicy);
+                toolChoicePolicy,
+                thinkingMode);
     }
 
     /**

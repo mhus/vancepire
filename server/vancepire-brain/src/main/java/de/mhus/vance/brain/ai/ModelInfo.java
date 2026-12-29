@@ -59,7 +59,55 @@ public record ModelInfo(
          */
         int maxOutputTokens,
         /** When a tool call is demanded from the model, see {@link ToolChoicePolicy}. */
-        ToolChoicePolicy toolChoice) {
+        ToolChoicePolicy toolChoice,
+        /** How the Anthropic wire carries a thinking level for this model, see {@link ThinkingMode}. */
+        ThinkingMode thinkingMode) {
+
+    /** With the default thinking form. */
+    public ModelInfo(
+            String provider,
+            String modelName,
+            int contextWindowTokens,
+            int defaultMaxOutputTokens,
+            ModelSize size,
+            Set<ModelCapability> capabilities,
+            int timeoutSeconds,
+            int actionLoopCorrections,
+            boolean stripThinkTags,
+            @Nullable String messageParser,
+            @Nullable Pricing pricing,
+            OutputTokenParam outputTokenParam,
+            Set<SamplingParam> unsupportedParams,
+            @Nullable String reasoningEffortWhenOff,
+            @Nullable Integer maxTools,
+            boolean mergeSystemMessages,
+            @Nullable String fimTemplate,
+            @Nullable Integer minCacheableInputTokens,
+            int maxOutputTokens,
+            ToolChoicePolicy toolChoice) {
+        this(
+                provider,
+                modelName,
+                contextWindowTokens,
+                defaultMaxOutputTokens,
+                size,
+                capabilities,
+                timeoutSeconds,
+                actionLoopCorrections,
+                stripThinkTags,
+                messageParser,
+                pricing,
+                outputTokenParam,
+                unsupportedParams,
+                reasoningEffortWhenOff,
+                maxTools,
+                mergeSystemMessages,
+                fimTemplate,
+                minCacheableInputTokens,
+                maxOutputTokens,
+                toolChoice,
+                ThinkingMode.ADAPTIVE);
+    }
 
     /** Without the tool-choice quirk. */
     public ModelInfo(

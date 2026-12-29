@@ -2,6 +2,7 @@ package de.mhus.vance.brain.ai.anthropic;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.messages.MessageCreateParams;
 import de.mhus.vance.brain.ai.AiChatOptions;
 import de.mhus.vance.brain.ai.CacheBoundary;
@@ -11,6 +12,8 @@ import de.mhus.vance.brain.ai.ModelSize;
 import de.mhus.vance.brain.ai.OutputTokenParam;
 import de.mhus.vance.brain.ai.SystemBlockKind;
 import de.mhus.vance.brain.ai.ThinkingLevel;
+import de.mhus.vance.brain.ai.ThinkingMode;
+import de.mhus.vance.brain.ai.ToolChoicePolicy;
 import de.mhus.vance.brain.ai.VanceSystemMessage;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -31,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 /**
  * Cache-marker placement rules in {@link AnthropicRequestMapper}.
@@ -164,38 +168,94 @@ class AnthropicRequestMapperTest {
 
         Map<String, Object> body = buildBody(request, options);
 
-        assertThat(body).doesNotContainKey("thinking");
+        assertThat(body).doesNotContainKeys("thinking", "output_config");
     }
 
     @Test
-    void thinking_high_emitsEnabledBlockWith16kBudget() {
-        ChatRequest request = buildRequest(List.of(SystemMessage.from("rule"), UserMessage.from("hi")));
+    void thinking_adaptive_carriesTheLevelAsEffort() {
+        Map<String, Object> body = thinkingBody(ThinkingLevel.HIGH, ThinkingMode.ADAPTIVE);
+
+        assertThat(body.get("thinking")).isEqualTo(Map.of("type", "adaptive", "display", "summarized"));
+        assertThat(body.get("output_config")).isEqualTo(Map.of("effort", "high"));
+    }
+
+    @Test
+    void thinking_adaptive_mapsMinimalToTheLowestEffort() {
+        assertThat(thinkingBody(ThinkingLevel.MINIMAL, ThinkingMode.ADAPTIVE).get("output_config"))
+                .isEqualTo(Map.of("effort", "low"));
+        assertThat(thinkingBody(ThinkingLevel.LOW, ThinkingMode.ADAPTIVE).get("output_config"))
+                .isEqualTo(Map.of("effort", "low"));
+        assertThat(thinkingBody(ThinkingLevel.MEDIUM, ThinkingMode.ADAPTIVE).get("output_config"))
+                .isEqualTo(Map.of("effort", "medium"));
+    }
+
+    @Test
+    void thinking_budget_emitsEnabledBlockWith16kBudget_andNoEffort() {
+        Map<String, Object> body = thinkingBody(ThinkingLevel.HIGH, ThinkingMode.BUDGET);
+
+        assertThat(body.get("thinking")).isEqualTo(Map.of("type", "enabled", "budget_tokens", 16000));
+        assertThat(body).doesNotContainKey("output_config");
+    }
+
+    @Test
+    void thinking_budgetsRiseMonotonically_fromTheDocumentedMinimum() {
+        List<Integer> budgets = new ArrayList<>();
+        for (ThinkingLevel level :
+                List.of(ThinkingLevel.MINIMAL, ThinkingLevel.LOW, ThinkingLevel.MEDIUM, ThinkingLevel.HIGH)) {
+            Map<?, ?> thinking =
+                    (Map<?, ?>) thinkingBody(level, ThinkingMode.BUDGET).get("thinking");
+            budgets.add((Integer) thinking.get("budget_tokens"));
+        }
+
+        assertThat(budgets).isSorted().doesNotHaveDuplicates();
+        assertThat(budgets.get(0)).isGreaterThanOrEqualTo(1024);
+    }
+
+    @Test
+    void interleavedThinkingHeader_onlyForTheBudgetForm() {
+        assertThat(betaHeaders(ThinkingMode.BUDGET)).containsExactly("interleaved-thinking-2025-05-14");
+        assertThat(betaHeaders(ThinkingMode.ADAPTIVE)).isEmpty();
+    }
+
+    private static List<String> betaHeaders(ThinkingMode mode) {
         AiChatOptions options =
                 AiChatOptions.builder().thinkingLevel(ThinkingLevel.HIGH).build();
-
-        Map<String, Object> body = buildBody(request, options);
-
-        assertThat(body).containsKey("thinking");
-        assertThat(body.get("thinking")).isEqualTo(Map.of("type", "enabled", "budget_tokens", 16000));
+        return new AnthropicDirectChatModel(
+                        Mockito.mock(AnthropicClient.class), "claude-test", 32000, options, modelWith(mode))
+                .buildParams(buildRequest(List.of(UserMessage.from("hi"))))
+                ._additionalHeaders()
+                .values("anthropic-beta");
     }
 
-    @Test
-    void thinking_budgetsRiseMonotonically() {
-        Map<String, Object> minimal = AnthropicRequestMapper.buildThinking(ThinkingLevel.MINIMAL);
-        Map<String, Object> low = AnthropicRequestMapper.buildThinking(ThinkingLevel.LOW);
-        Map<String, Object> medium = AnthropicRequestMapper.buildThinking(ThinkingLevel.MEDIUM);
-        Map<String, Object> high = AnthropicRequestMapper.buildThinking(ThinkingLevel.HIGH);
+    private static Map<String, Object> thinkingBody(ThinkingLevel level, ThinkingMode mode) {
+        ChatRequest request = buildRequest(List.of(SystemMessage.from("rule"), UserMessage.from("hi")));
+        AiChatOptions options = AiChatOptions.builder().thinkingLevel(level).build();
+        return buildBody(request, options, modelWith(mode));
+    }
 
-        int budgetMinimal = (int) minimal.get("budget_tokens");
-        int budgetLow = (int) low.get("budget_tokens");
-        int budgetMedium = (int) medium.get("budget_tokens");
-        int budgetHigh = (int) high.get("budget_tokens");
-
-        assertThat(budgetMinimal).isLessThan(budgetLow);
-        assertThat(budgetLow).isLessThan(budgetMedium);
-        assertThat(budgetMedium).isLessThan(budgetHigh);
-        // Anthropic's documented minimum is 1024 tokens.
-        assertThat(budgetMinimal).isGreaterThanOrEqualTo(1024);
+    private static ModelInfo modelWith(ThinkingMode mode) {
+        return new ModelInfo(
+                "anthropic",
+                "claude-test",
+                200_000,
+                8192,
+                ModelSize.LARGE,
+                Set.of(ModelCapability.THINKING),
+                60,
+                0,
+                false,
+                /*messageParser*/ null,
+                /*pricing*/ null,
+                OutputTokenParam.MAX_TOKENS,
+                Set.of(),
+                /*reasoningEffortWhenOff*/ null,
+                /*maxTools*/ null,
+                /*mergeSystemMessages*/ false,
+                /*fimTemplate*/ null,
+                /*minCacheableInputTokens*/ null,
+                /*maxOutputTokens*/ 0,
+                ToolChoicePolicy.AUTO,
+                mode);
     }
 
     @Test

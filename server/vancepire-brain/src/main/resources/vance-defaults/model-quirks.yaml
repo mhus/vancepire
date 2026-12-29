@@ -129,6 +129,26 @@ rules:
   - match: "gemini-2.5*"
     messageParser: "gemini-tool-code"
 
+  # Claude 4.5 and older: reasoning takes a token budget
+  # (thinking: {type: enabled, budget_tokens: N}) and `adaptive` is a 400.
+  # Everything newer is the other way round and is the default, so this
+  # list is closed. `4?5` covers 4-5 (Anthropic) and 4.5 (gateways); the
+  # Claude 4.0 names come bare, with -0 or with their 2025 date.
+  - match: "claude-3*"
+    thinkingMode: budget
+  - match: "claude-opus-4"
+    thinkingMode: budget
+  - match: "claude-sonnet-4"
+    thinkingMode: budget
+  - match: "claude-*-4-0"
+    thinkingMode: budget
+  - match: "claude-*-4-2025*"
+    thinkingMode: budget
+  - match: "claude-opus-4?1*"
+    thinkingMode: budget
+  - match: "claude-*-4?5*"
+    thinkingMode: budget
+
   # ── Fill-In-the-Middle families ──────────────────────
   # Completion-trained code models (Qwen2.5/Qwen3-Coder, DeepSeek-Coder,
   # Codestral, StarCoder) fill a hole between prefix and suffix when the

@@ -2,6 +2,7 @@ package de.mhus.vance.brain.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
@@ -236,5 +237,39 @@ class ModelQuirksTest {
         assertThat(quirks.toolChoiceFor("claude-sonnet-5.5")).isEmpty();
         assertThat(quirks.toolChoiceFor("deepseek-chat")).isEmpty();
         assertThat(quirks.toolChoiceFor(null)).isEmpty();
+    }
+
+    @Test
+    void bundledRules_giveOldClaudeModelsATokenBudget() {
+        ModelQuirks quirks = new ModelQuirks(new ClassPathResource("vance-defaults/model-quirks.yaml"));
+        for (String name : List.of(
+                "claude-3-7-sonnet-20250219",
+                "claude-opus-4",
+                "claude-opus-4-0",
+                "claude-sonnet-4-20250514",
+                "claude-opus-4-1",
+                "claude-opus-4-1-20250805",
+                "claude-sonnet-4-5",
+                "claude-haiku-4-5-20251001",
+                "anthropic/claude-opus-4.5")) {
+            assertThat(quirks.thinkingModeFor(name)).as(name).contains(ThinkingMode.BUDGET);
+        }
+    }
+
+    @Test
+    void bundledRules_leaveNewerClaudeModelsOnTheAdaptiveDefault() {
+        ModelQuirks quirks = new ModelQuirks(new ClassPathResource("vance-defaults/model-quirks.yaml"));
+        for (String name : List.of(
+                "claude-opus-4-6",
+                "claude-sonnet-4-6",
+                "claude-opus-4-8",
+                "claude-opus-5",
+                "claude-opus-5-5",
+                "claude-sonnet-5-6",
+                "claude-haiku-5-5",
+                "claude-fable-5-1",
+                "anthropic/claude-opus-5.5")) {
+            assertThat(quirks.thinkingModeFor(name)).as(name).isEmpty();
+        }
     }
 }

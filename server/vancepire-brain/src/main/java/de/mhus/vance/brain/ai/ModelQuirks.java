@@ -24,7 +24,8 @@ import org.yaml.snakeyaml.Yaml;
  * {@code ModelInfo.outputTokenParam()},
  * {@code ModelInfo.unsupportedParams()},
  * {@code ModelInfo.reasoningEffortWhenOff()},
- * {@code ModelInfo.fimTemplate()}) — applied during
+ * {@code ModelInfo.fimTemplate()},
+ * {@code ModelInfo.thinkingMode()}) — applied during
  * {@link ModelCatalog#lookup} when no per-model YAML has set the field
  * explicitly. Single bundled file
  * ({@code vance-defaults/model-quirks.yaml}) covers every provider
@@ -136,6 +137,11 @@ public class ModelQuirks {
         return firstMatch(modelName, Rule::toolChoice);
     }
 
+    /** Which thinking form {@code modelName} takes on the Anthropic wire, or empty when no rule speaks about it. */
+    public Optional<ThinkingMode> thinkingModeFor(@Nullable String modelName) {
+        return firstMatch(modelName, Rule::thinkingMode);
+    }
+
     private <T> Optional<T> firstMatch(
             @Nullable String modelName, java.util.function.Function<Rule, @Nullable T> field) {
         if (modelName == null || modelName.isBlank()) {
@@ -235,12 +241,22 @@ public class ModelQuirks {
                 fimTemplate = null;
             }
             ToolChoicePolicy toolChoice = readToolChoice(rmap.get("toolChoice"), index);
+            Object thinkingModeRaw = rmap.get("thinkingMode");
+            ThinkingMode thinkingMode =
+                    ThinkingMode.fromYaml(thinkingModeRaw == null ? null : thinkingModeRaw.toString());
+            if (thinkingModeRaw != null && thinkingMode == null) {
+                log.warn(
+                        "ModelQuirks: rule #{} has unknown thinkingMode '{}' — ignored (expected adaptive / budget)",
+                        index,
+                        thinkingModeRaw);
+            }
             if (parser == null
                     && tokenParam == null
                     && unsupported == null
                     && reasoningOff == null
                     && fimTemplate == null
-                    && toolChoice == null) {
+                    && toolChoice == null
+                    && thinkingMode == null) {
                 log.warn("ModelQuirks: rule #{} ('{}') carries no quirk field — skipped", index, pattern);
                 continue;
             }
@@ -252,6 +268,7 @@ public class ModelQuirks {
                     reasoningOff,
                     fimTemplate,
                     toolChoice,
+                    thinkingMode,
                     globToRegex(pattern)));
         }
         return List.copyOf(out);
@@ -344,5 +361,6 @@ public class ModelQuirks {
             @Nullable String reasoningEffortWhenOff,
             @Nullable String fimTemplate,
             @Nullable ToolChoicePolicy toolChoice,
+            @Nullable ThinkingMode thinkingMode,
             Pattern compiled) {}
 }

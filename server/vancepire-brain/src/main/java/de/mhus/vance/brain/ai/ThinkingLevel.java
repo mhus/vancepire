@@ -12,8 +12,10 @@ import java.util.Optional;
  *   <li>OpenAI / LM Studio → {@code reasoning_effort}
  *       ({@code minimal} / {@code low} / {@code medium} / {@code high},
  *       only honored by reasoning models like o1, o3, gpt-5).</li>
- *   <li>Anthropic → {@code thinking: {type:"enabled", budget_tokens: N}},
- *       with {@code budget_tokens} mapped from the level.</li>
+ *   <li>Anthropic → {@code thinking: {type:"adaptive"}} with the level as
+ *       {@code output_config.effort}; Claude 4.5 and older take
+ *       {@code {type:"enabled", budget_tokens: N}} instead
+ *       (see {@link ThinkingMode}).</li>
  *   <li>Gemini → {@code thinkingConfig.thinkingLevel} on Gemini 2.5+.</li>
  *   <li>Ollama / Ollama Cloud → {@code think: true} when the level is
  *       not {@link #OFF} (boolean, no graduation in the API).</li>

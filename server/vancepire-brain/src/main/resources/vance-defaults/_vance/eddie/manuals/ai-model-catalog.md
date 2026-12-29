@@ -96,6 +96,7 @@ outputTokenParam: max_tokens            # OpenAI-wire output cap field, see belo
 unsupportedParams: []                   # sampling knobs the model rejects, see below
 reasoningEffortWhenOff: null            # explicit "no reasoning" wire value, see below
 fimTemplate: null                       # Fill-In-the-Middle prompt shape, see below
+thinkingMode: adaptive                  # Claude only: adaptive | budget, see below
 
 pricing:                                # USD/EUR/… per 1M tokens
   currency: USD
@@ -144,6 +145,16 @@ reasoning. Reasoning-native models (gpt-5.x) reason by default and then
 refuse to combine that with function tools, so they need the value
 spelled out — `"none"`. Set it only for models that document that
 value; sending `none` to a model that doesn't know it is itself a 400.
+
+### `thinkingMode` — which thinking form a Claude model takes
+
+Only relevant for models on the **Anthropic wire**. `adaptive` (default) sends
+`thinking: {type: adaptive}` with the level as `output_config.effort`;
+`budget` sends a fixed `budget_tokens`. Each model accepts one of them and
+answers the other with HTTP 400: Claude 4.5 and older need `budget`, everything
+newer `adaptive`. The old names are covered by bundled patterns — write the
+field only when a gateway renames such a model. Either way the model needs the
+`thinking` capability, otherwise the level is dropped.
 
 ### `fimTemplate` — the Fill-In-the-Middle prompt shape
 
