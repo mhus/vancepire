@@ -2,6 +2,7 @@ package de.mhus.vance.brain.ai.anthropic;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.anthropic.models.messages.MessageCreateParams;
 import de.mhus.vance.brain.ai.AiChatOptions;
 import de.mhus.vance.brain.ai.CacheBoundary;
 import de.mhus.vance.brain.ai.ModelCapability;
@@ -298,33 +299,56 @@ class AnthropicRequestMapperTest {
     }
 
     @Test
-    void samplingParams_emitWhenSet() {
+    void stopSequences_emitWhenSet() {
         ChatRequest request = buildRequest(List.of(UserMessage.from("hi")));
         AiChatOptions options = AiChatOptions.builder()
-                .topP(0.9)
-                .topK(40)
                 .stopSequences(List.of("STOP", "</answer>"))
                 .build();
 
         Map<String, Object> body = buildBody(request, options);
 
-        assertThat(body).containsEntry("top_p", 0.9);
-        assertThat(body).containsEntry("top_k", 40);
         assertThat(body).containsEntry("stop_sequences", List.of("STOP", "</answer>"));
     }
 
     @Test
-    void samplingParams_absentWhenNull() {
+    void samplingParams_neverReachTheWire_evenWhenSet() {
+        // API version 2026-10-21 answers each of these with a 400. Goes through
+        // the full SDK params, not just buildBody: temperature used to be
+        // written past the body map.
+        ChatRequest request = ChatRequest.builder()
+                .messages(List.of(UserMessage.from("hi")))
+                .temperature(0.3)
+                .topP(0.8)
+                .topK(20)
+                .build();
+        AiChatOptions options = AiChatOptions.builder()
+                .temperature(0.2)
+                .topP(0.9)
+                .topK(40)
+                .stopSequences(List.of("STOP"))
+                .build();
+        MessageCreateParams.Builder builder =
+                MessageCreateParams.builder().model("claude-test").maxTokens(100);
+
+        AnthropicRequestMapper.apply(builder, request, options, modelWith());
+
+        assertThat(builder.build()._additionalBodyProperties())
+                .containsKey("stop_sequences")
+                .doesNotContainKeys("temperature", "top_p", "top_k");
+    }
+
+    @Test
+    void stopSequences_absentWhenNull() {
         ChatRequest request = buildRequest(List.of(UserMessage.from("hi")));
         AiChatOptions options = AiChatOptions.builder().build();
 
         Map<String, Object> body = buildBody(request, options);
 
-        assertThat(body).doesNotContainKeys("top_p", "top_k", "stop_sequences");
+        assertThat(body).doesNotContainKey("stop_sequences");
     }
 
     @Test
-    void samplingParams_emptyStopSequences_omitted() {
+    void stopSequences_omittedWhenEmpty() {
         ChatRequest request = buildRequest(List.of(UserMessage.from("hi")));
         AiChatOptions options = AiChatOptions.builder().stopSequences(List.of()).build();
 

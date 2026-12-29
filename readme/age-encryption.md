@@ -62,7 +62,7 @@ Lernausbeute: jaggeds Bech32-Decoder wirft ungeprüfte `IllegalArgumentException
 
 ### TS-Crypto — `client/packages/age/` (`@vance/age`)
 
-Dünner Wrapper um `age-encryption` 0.3.x (typage) — eigenes Workspace-Package, damit der
+Dünner Wrapper um `age-encryption` 0.4.x (typage) — eigenes Workspace-Package, damit der
 noble-Dep-Baum nicht jeden Consumer mitzieht. `encryptArmored*`/`decryptArmored`, Armor-Handling,
 Identity-Parsing, `splitAgePath` (Doppel-Extension) und die **Konstanten-Zwillinge** zu
 `AgeDocumentKind` (kind/MIME/Armor-Probe-Limit — müssen synchron bleiben). Nur Standard-v1:

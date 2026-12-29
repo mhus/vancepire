@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 @Builder(toBuilder = true)
 public class AiChatOptions {
 
-    /** Sampling temperature, typically 0.0–2.0. */
+    /** Sampling temperature, typically 0.0–2.0. Never sent to Anthropic, whose API rejects it. */
     @Builder.Default
     private Double temperature = 0.7;
 
@@ -39,14 +39,15 @@ public class AiChatOptions {
     /**
      * Nucleus-sampling cutoff (0..1). {@code null} → provider default.
      * Honored by every provider that exposes a sampling control
-     * (OpenAI, Anthropic, Gemini, Ollama, LM Studio). Recipes set this
-     * via {@code params.topP}.
+     * (OpenAI, Gemini, Ollama, LM Studio). Not sent to Anthropic, whose API
+     * rejects it. Recipes set this via {@code params.topP}.
      */
     private @Nullable Double topP;
 
     /**
      * Top-K sampling cutoff. {@code null} → provider default. Supported
-     * by Anthropic, Gemini, and Ollama. OpenAI / LM Studio ignore it
+     * by Gemini and Ollama. Not sent to Anthropic, whose API rejects it.
+     * OpenAI / LM Studio ignore it
      * silently because the Chat-Completions wire protocol has no
      * matching field. Recipes set this via {@code params.topK}.
      */

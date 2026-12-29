@@ -22,7 +22,6 @@ import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.request.json.JsonArraySchema;
 import dev.langchain4j.model.chat.request.json.JsonBooleanSchema;
 import dev.langchain4j.model.chat.request.json.JsonEnumSchema;
@@ -63,8 +62,13 @@ import tools.jackson.databind.ObjectMapper;
  * </ul>
  *
  * <p>Top-level params that the SDK validates strictly ({@code model},
- * {@code max_tokens}, {@code temperature}) are still set via the typed
- * builder so the SDK's own bound checks apply.
+ * {@code max_tokens}) are still set via the typed builder so the SDK's
+ * own bound checks apply.
+ *
+ * <p>{@code temperature}, {@code top_p} and {@code top_k} are never sent:
+ * since API version {@code 2026-10-21} (the SDK default from 3.0.0 on) the
+ * Messages API answers any of them with HTTP 400, on every model and even
+ * at the default value.
  */
 final class AnthropicRequestMapper {
 
@@ -83,13 +87,6 @@ final class AnthropicRequestMapper {
      */
     static void apply(
             MessageCreateParams.Builder builder, ChatRequest request, AiChatOptions options, ModelInfo modelInfo) {
-        @Nullable Double temperature = readTemperature(request, options);
-        if (temperature != null) {
-            // SDK 3.x dropped the typed temperature setter; the Messages API
-            // still takes the field, so it travels as a raw body property.
-            builder.putAdditionalBodyProperty("temperature", JsonValue.from(temperature));
-        }
-
         Map<String, Object> body = buildBody(request, options, modelInfo);
         for (Map.Entry<String, Object> e : body.entrySet()) {
             if ("messages".equals(e.getKey())) {
@@ -135,17 +132,11 @@ final class AnthropicRequestMapper {
             body.put("thinking", thinking);
         }
 
-        // ─── Sampling params ───────────────────────────────────────
-        // top_p / top_k / stop_sequences. Anthropic ignores the wire
-        // fields when absent; we only emit when the recipe set them.
-        // seed / frequencyPenalty / presencePenalty are silently
-        // dropped — Anthropic's Messages API has no equivalent.
-        if (options.getTopP() != null) {
-            body.put("top_p", options.getTopP());
-        }
-        if (options.getTopK() != null) {
-            body.put("top_k", options.getTopK());
-        }
+        // ─── Stop sequences ────────────────────────────────────────
+        // The only knob of this group Anthropic still takes. temperature /
+        // topP / topK are rejected with a 400 (see class comment); seed /
+        // frequencyPenalty / presencePenalty have no equivalent. All of
+        // them are silently dropped.
         if (options.getStopSequences() != null && !options.getStopSequences().isEmpty()) {
             body.put("stop_sequences", List.copyOf(options.getStopSequences()));
         }
@@ -183,14 +174,6 @@ final class AnthropicRequestMapper {
         block.put("type", "enabled");
         block.put("budget_tokens", budget);
         return block;
-    }
-
-    private static @Nullable Double readTemperature(ChatRequest request, AiChatOptions options) {
-        ChatRequestParameters params = request.parameters();
-        if (params != null && params.temperature() != null) {
-            return params.temperature();
-        }
-        return options.getTemperature();
     }
 
     /**

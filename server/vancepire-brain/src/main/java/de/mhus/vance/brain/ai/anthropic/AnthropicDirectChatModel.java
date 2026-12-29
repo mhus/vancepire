@@ -26,7 +26,7 @@ import lombok.extern.slf4j.Slf4j;
  * Vance keeps using langchain4j's generic {@link ChatModel} abstraction.
  *
  * <p>The {@link AiChatOptions} are immutable per-call config (model,
- * max tokens, temperature, cache boundary, TTL). One adapter instance
+ * max tokens, cache boundary, TTL). One adapter instance
  * binds one config; engines call {@link #chat(ChatRequest)} with as
  * many requests as they like.
  */

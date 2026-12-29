@@ -60,7 +60,11 @@ public class AnthropicProvider extends AbstractChatProvider {
     /** Default Anthropic API host — overridden per call by {@link ProviderListingRequest#baseUrl()}. */
     private static final String DEFAULT_LISTING_BASE_URL = "https://api.anthropic.com";
 
-    /** Anthropic API version header. Matches what the SDK uses internally. */
+    /**
+     * API version header for the raw model listing only. Chat calls go through
+     * the SDK, which sends its own, newer default; {@code /v1/models} behaves
+     * the same on both.
+     */
     private static final String ANTHROPIC_VERSION = "2023-06-01";
 
     /** Listing API returns up to 1000 models per page — Anthropic only has ~10 today. */
@@ -131,8 +135,8 @@ public class AnthropicProvider extends AbstractChatProvider {
      * a different host — {@code https://openrouter.ai/api} for an OpenRouter
      * instance, for example — so the only thing that changes is the base URL.
      * {@code null} keeps the SDK default ({@code https://api.anthropic.com}).
-     * Authentication stays the API key ({@code x-api-key}); gateways that expose
-     * an Anthropic-compatible endpoint accept the same header.
+     * The SDK (3.0.0 and later) sends the API key as {@code Authorization: Bearer},
+     * no longer as {@code x-api-key}; a gateway has to accept that header.
      */
     private static AnthropicClient newClient(String apiKey, @Nullable String baseUrl, Duration timeout) {
         AnthropicOkHttpClient.Builder builder =
