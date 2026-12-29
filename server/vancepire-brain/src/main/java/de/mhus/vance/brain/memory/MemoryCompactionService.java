@@ -91,7 +91,7 @@ public class MemoryCompactionService {
     private static final String SETTING_AI_MODEL = "ai.default.model";
     private static final String SETTING_PROVIDER_API_KEY_FMT = "ai.provider.%s.apiKey";
     private static final ProviderType DEFAULT_PROVIDER = ProviderType.ANTHROPIC;
-    private static final String DEFAULT_MODEL = "claude-sonnet-4-5";
+    private static final String DEFAULT_MODEL = "claude-sonnet-5-6";
 
     private final ChatMessageService chatMessageService;
     private final MemoryService memoryService;

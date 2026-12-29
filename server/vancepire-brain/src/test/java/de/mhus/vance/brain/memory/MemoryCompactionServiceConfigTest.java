@@ -89,15 +89,15 @@ class MemoryCompactionServiceConfigTest {
     void onlyTheProviderConfigured_theModelComesFromTheBuiltInDefault() {
         when(settingService.getStringValueCascade("t", null, "p-1", "ai.default.provider"))
                 .thenReturn("openrouter");
-        when(aiModelResolver.resolve("openrouter:claude-sonnet-4-5", "t", null, "p-1"))
-                .thenReturn(new AiModelResolver.Resolved("openai", "openrouter", "claude-sonnet-4-5", false));
+        when(aiModelResolver.resolve("openrouter:claude-sonnet-5-6", "t", null, "p-1"))
+                .thenReturn(new AiModelResolver.Resolved("openai", "openrouter", "claude-sonnet-5-6", false));
         when(settingService.getDecryptedPasswordCascade("t", null, "p-1", "ai.provider.openrouter.apiKey"))
                 .thenReturn("key-or");
 
         AiChatConfig config = service.resolveAiConfig(process());
 
         assertThat(config.providerInstance()).isEqualTo("openrouter");
-        assertThat(config.modelName()).isEqualTo("claude-sonnet-4-5");
+        assertThat(config.modelName()).isEqualTo("claude-sonnet-5-6");
     }
 
     @Test
@@ -109,6 +109,6 @@ class MemoryCompactionServiceConfigTest {
 
         assertThat(config.provider()).isEqualTo("anthropic");
         assertThat(config.providerInstance()).isEqualTo("anthropic");
-        assertThat(config.modelName()).isEqualTo("claude-sonnet-4-5");
+        assertThat(config.modelName()).isEqualTo("claude-sonnet-5-6");
     }
 }
